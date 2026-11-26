@@ -56,6 +56,7 @@ class PreferenceStoreV8MigrationTest {
             SettingsStore.FAST_MODEL to ggufModel,
             SettingsStore.TRANSLATE_MODEL to onnxModel,
             SettingsStore.MEMORY_MODEL to onnxModel,
+            SettingsStore.MODEL_FINGERPRINT_MODEL to onlineModel,
             SettingsStore.IMAGE_GENERATION_MODEL to ggufModel,
             SettingsStore.OCR_MODEL to liteRtModel,
             SettingsStore.THEME_ID to "custom-theme",
@@ -92,6 +93,7 @@ class PreferenceStoreV8MigrationTest {
         assertFalse("ocrModelId" in root)
         val settings = JsonInstant.decodeFromString<Settings>(migrated)
         assertEquals(listOf("模型"), settings.providerGroups)
+        assertEquals(Uuid.parse(onlineModel), settings.modelFingerprintModelId)
         assertMigratedSettings(settings)
     }
 
