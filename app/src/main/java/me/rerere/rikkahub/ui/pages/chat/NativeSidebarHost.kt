@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,7 @@ import kotlin.uuid.Uuid
  * 布局本体是 Java（[NativeSidebar]）：外壳、快捷入口、文件夹条、底部按钮、会话列表
  * 全在 View 体系里。这个文件只做三件事：
  *
- * 1. **数据摊平** —— 把 VM 的 `ConversationListItem` 流翻成 [SidebarRow] 推给 Java；
+ * 1. **数据摊平** —— 把 VM 的 [SidebarHistory] 变成 Tab 和 [SidebarRow] 推给 Java；
  * 2. **图标** —— HugeIcons 的 pathData 是编译后的 `ImageVector.Builder` 字节码，
  *    Java 侧取不到，所以图标一律用 `ComposeView` 渲染；
  * 3. **整块 Compose 组件** —— 备份卡、头像、问候语、助手选择器要读 koin 与
@@ -89,8 +90,8 @@ internal fun NativeSidebarHost(
     val scope = rememberCoroutineScope()
     val hostView = LocalView.current
 
-    val verticalItems by drawerVm.verticalItems.collectAsStateWithLifecycle()
-    val folders by drawerVm.folders.collectAsStateWithLifecycle()
+    val historyState = drawerVm.sidebarHistory.collectAsStateWithLifecycle()
+    val history = historyState.value
     val collapsedDates by drawerVm.collapsedDates.collectAsStateWithLifecycle()
     val collapsedFolders by drawerVm.collapsedFolders.collectAsStateWithLifecycle()
     val conversationJobs by listVm.conversationJobs.collectAsStateWithLifecycle(
@@ -100,40 +101,42 @@ internal fun NativeSidebarHost(
     val animationsEnabled = LocalAnimationsEnabled.current
     val duration = slideDurationMillis()
 
-    // 长按某一行时弹出的操作菜单。状态放在这一层：菜单不在 RecyclerView 里，
-    // 跟着行一起回收会丢
-    // 当前选中的文件夹 Tab。null 表示「默认」—— 全部文件夹按段列出
-    var selectedFolderId by remember { mutableStateOf<String?>(null) }
-    // 上一次已经推给列表的文件夹。用来判断这一次是「换文件夹」还是「同文件夹内刷新」：
-    // 前者要 fade through，后者只做 DiffUtil 增量
-    var lastSubmittedFolder by remember { mutableStateOf<String?>(null) }
+    // null 表示「聊天」全量视图。文件夹消失时，指示条和列表在同一轮更新里回退。
+    var requestedFolderId by remember { mutableStateOf<Uuid?>(null) }
+    val requestedId = requestedFolderId
+    val selectedFolderId = history.resolveFolderId(requestedId)
+    LaunchedEffect(requestedId, selectedFolderId) {
+        if (requestedId != selectedFolderId && requestedFolderId == requestedId) {
+            requestedFolderId = selectedFolderId
+        }
+    }
 
     // 多选模式：进入后每行变成 Outline Toggle 按钮
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    // 操作菜单的状态独立于 RecyclerView 行的回收。
     var menuRow by remember { mutableStateOf<SidebarRow?>(null) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var renameTarget by remember { mutableStateOf<Conversation?>(null) }
 
     val rows = remember(
-        verticalItems,
+        history.sections,
+        selectedFolderId,
         collapsedDates,
         collapsedFolders,
         conversationJobs,
-        currentConversationId,
         selectedIds,
-        selectedFolderId,
     ) {
         buildSidebarRows(
-            items = verticalItems,
+            sections = history.sections,
+            folderId = selectedFolderId,
             collapsedDates = collapsedDates,
             collapsedFolders = collapsedFolders,
             runningIds = conversationJobs.keys.map { it.toString() }.toSet(),
             checkedIds = selectedIds,
             defaultLabel = appContext.getString(R.string.chat_page_folder_default),
             pinnedLabel = appContext.getString(R.string.pinned_chats),
-            filterFolderId = selectedFolderId,
         )
     }
 
@@ -248,8 +251,7 @@ internal fun NativeSidebarHost(
                         override fun onOpenTranslator() = navController.navigate(Screen.Translator)
                         override fun onEditNickname() = Unit
                         override fun onSelectFolder(folderId: String?) {
-                            if (selectedFolderId == folderId) return
-                            selectedFolderId = folderId
+                            requestedFolderId = folderId?.let { Uuid.parse(it) }
                         }
                         override fun onCreateFolder() = Unit
                         override fun onRenameFolder(folderId: String) = Unit
@@ -266,10 +268,7 @@ internal fun NativeSidebarHost(
                             if (conversationIds.isEmpty()) return
                             scope.launch {
                                 conversationIds.forEach { id ->
-                                    val conversation = verticalItems
-                                        .filterIsInstance<ConversationListItem.Item>()
-                                        .firstOrNull { it.conversation.id.toString() == id }
-                                        ?.conversation
+                                    val conversation = historyState.value.findConversation(id)
                                     if (conversation != null) {
                                         listVm.deleteConversation(conversation).join()
                                     }
@@ -297,26 +296,17 @@ internal fun NativeSidebarHost(
                 sidebar.setTransformDuration(duration)
                 sidebar.setSelectionMode(selectionMode)
                 sidebar.updateSelectionCount(selectedIds.size)
-                // 换文件夹时整批换内容，走 fade through；
-                // 其余情况（流式输出刷新标题、勾选变化）走 DiffUtil 增量，不播转场
-                if (lastSubmittedFolder != selectedFolderId) {
-                    lastSubmittedFolder = selectedFolderId
-                    sidebar.submitRowsWithFadeThrough(rows)
-                } else {
-                    sidebar.submitRows(rows)
-                }
                 sidebar.setCurrentConversationId(currentConversationId?.toString())
                 sidebar.setUser(
                     settings.displaySetting.userNickname
                         .ifBlank { appContext.getString(R.string.user_default_name) },
                     "",
                 )
-                sidebar.setFolders(
-                    folders.map { it.id.toString() },
-                    folders.map { it.name },
-                    // 之前这里写死 null，每次 update 都把 Tab 拨回「默认」，
-                    // 内容却已经按 selectedFolderId 切走了 —— 两边不同步的根因
-                    selectedFolderId,
+                sidebar.setHistory(
+                    history.folders.map { it.id.toString() },
+                    history.folders.map { it.name },
+                    selectedFolderId?.toString(),
+                    rows,
                 )
             },
         )
@@ -325,10 +315,7 @@ internal fun NativeSidebarHost(
     // 会话操作菜单
     val target = menuRow
     if (target != null) {
-        val conversation = verticalItems
-            .filterIsInstance<ConversationListItem.Item>()
-            .firstOrNull { it.conversation.id.toString() == target.conversationId }
-            ?.conversation
+        val conversation = history.findConversation(target.conversationId)
 
         if (conversation == null) {
             menuRow = null

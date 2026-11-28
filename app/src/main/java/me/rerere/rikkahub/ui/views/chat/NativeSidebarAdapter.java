@@ -99,6 +99,13 @@ public final class NativeSidebarAdapter
         diff.dispatchUpdatesTo(this);
     }
 
+    /** Tab 切换时整批替换，由列表容器负责淡入。 */
+    void replaceList(@NonNull List<SidebarRow> next) {
+        rows.clear();
+        rows.addAll(next);
+        notifyDataSetChanged();
+    }
+
     @NonNull
     public List<SidebarRow> snapshot() {
         return new ArrayList<>(rows);

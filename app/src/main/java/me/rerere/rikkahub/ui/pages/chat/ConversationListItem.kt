@@ -2,43 +2,102 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.Folder
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import kotlin.uuid.Uuid
 
-/**
- * 侧栏会话列表的一项。
- *
- * 只是一个数据模型：[ChatDrawerVM] 用它把会话按「文件夹 → 置顶 / 周 → 会话」
- * 归好堆，桥接层再把它摊平成 Java 侧的 `SidebarRow`。
- *
- * 渲染在 `NativeSidebarAdapter` 里 —— 原来这里还有一整套 Compose 渲染
- * （`ConversationItem` / `DateHeaderItem` / `CollapsibleSectionItem` 等），
- * 侧栏改成 Java View 之后那些都成了孤儿代码，已删。
- */
-sealed class ConversationListItem {
+/** 文件夹用于 Tab，分组用于渲染会话。两者按文件夹 ID 对应。 */
+internal data class SidebarHistory(
+    val folders: List<Folder> = emptyList(),
+    val sections: List<SidebarSection> = emptyList(),
+) {
+    fun resolveFolderId(id: Uuid?): Uuid? = id?.takeIf { folders.any { folder -> folder.id == id } }
 
-    /** 日期段标题。收起状态由 `ChatDrawerVM.collapsedDates` 持有。 */
-    data class DateHeader(
-        val date: LocalDate,
-        val label: String,
-        val sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
-    ) : ConversationListItem()
-
-    /** 「已置顶」段标题。不可折叠。 */
-    data object PinnedHeader : ConversationListItem()
-
-    /**
-     * 文件夹段标题。
-     *
-     * @param folderId null 表示「未归类」那一段 —— 它不是真实文件夹，长按不该弹编辑菜单
-     */
-    data class FolderHeader(
-        val folderId: Uuid?,
-        val label: String,
-    ) : ConversationListItem()
-
-    /** 一条会话。 */
-    data class Item(
-        val conversation: Conversation,
-    ) : ConversationListItem()
+    fun findConversation(id: String): Conversation? = sections.asSequence()
+        .flatMap { it.items.asSequence() }
+        .filterIsInstance<ConversationListItem.Item>()
+        .firstOrNull { it.conversation.id.toString() == id }
+        ?.conversation
 }
+
+/** folderId 为 null 时表示未归类段。 */
+internal data class SidebarSection(
+    val folderId: Uuid?,
+    val label: String,
+    val items: List<ConversationListItem>,
+)
+
+internal sealed class ConversationListItem {
+    data class DateHeader(val date: LocalDate, val label: String) : ConversationListItem()
+    data object PinnedHeader : ConversationListItem()
+    data class Item(val conversation: Conversation) : ConversationListItem()
+}
+
+internal fun buildSidebarHistory(
+    folders: List<Folder>,
+    conversations: List<Conversation>,
+    sortOrder: ConversationSortOrder,
+    defaultLabel: String,
+    weekLabel: (LocalDate) -> String,
+): SidebarHistory {
+    val byFolder = conversations.groupBy { it.folderId }
+    val zoneId = ZoneId.systemDefault()
+
+    fun section(folder: Folder?): SidebarSection {
+        val chats = byFolder[folder?.id].orEmpty()
+        return SidebarSection(
+            folderId = folder?.id,
+            label = folder?.name ?: defaultLabel,
+            items = buildSectionItems(chats, sortOrder, zoneId, weekLabel),
+        )
+    }
+
+    // 全量视图沿用活跃时间排序，Tab 保留文件夹仓库给出的顺序。
+    val latestByFolder = byFolder.mapValues { (_, chats) -> chats.maxOf { it.updateAt } }
+    val sections = buildList {
+        if (null in byFolder) add(section(null))
+        for (folder in folders.sortedByDescending { latestByFolder[it.id] ?: Instant.MIN }) {
+            add(section(folder))
+        }
+    }
+    return SidebarHistory(folders, sections)
+}
+
+private fun buildSectionItems(
+    conversations: List<Conversation>,
+    sortOrder: ConversationSortOrder,
+    zoneId: ZoneId,
+    weekLabel: (LocalDate) -> String,
+): List<ConversationListItem> = buildList {
+    var pinnedHeaderAdded = false
+    var lastWeek: LocalDate? = null
+    for (conversation in conversations) {
+        if (conversation.isPinned) {
+            if (!pinnedHeaderAdded) {
+                add(ConversationListItem.PinnedHeader)
+                pinnedHeaderAdded = true
+            }
+        } else {
+            val instant = when (sortOrder) {
+                ConversationSortOrder.UPDATE_TIME -> conversation.updateAt
+                ConversationSortOrder.CREATE_TIME -> conversation.createAt
+            }
+            val week = instant.atZone(zoneId).toLocalDate().weekStart()
+            if (week != lastWeek) {
+                add(ConversationListItem.DateHeader(week, weekLabel(week)))
+                lastWeek = week
+            }
+        }
+        add(ConversationListItem.Item(conversation))
+    }
+}
+
+internal fun LocalDate.weekStart(): LocalDate =
+    with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+/** 文件夹折叠状态的键；folderId 为 null 时表示「未归类」那一段 */
+internal fun folderCollapseKey(folderId: Uuid?): String = folderId?.toString() ?: "unfiled"

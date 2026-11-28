@@ -121,9 +121,9 @@ public final class SidebarRow {
                 "", "", false, false, false, 1);
     }
 
-    public static SidebarRow pinnedHeader(@NonNull String label) {
+    public static SidebarRow pinnedHeader(@NonNull String key, @NonNull String label) {
         return new SidebarRow(
-                Kind.PINNED_HEADER, "pinned", label, 0, false, null, null,
+                Kind.PINNED_HEADER, key, label, 0, false, null, null,
                 "", "", false, false, false, 0);
     }
 

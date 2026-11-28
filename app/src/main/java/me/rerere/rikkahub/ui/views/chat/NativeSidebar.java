@@ -22,9 +22,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import me.rerere.rikkahub.R;
@@ -124,13 +126,7 @@ public final class NativeSidebar extends LinearLayout {
     // 顶栏里那些需要在数据变化时改文字 / 重挂图标的 View
     @Nullable private TextView userName;
     @Nullable private TextView greeting;
-    @Nullable private com.google.android.material.tabs.TabLayout folderTabs;
-    /**
-     * Tab 与文件夹 id 的对应表。第 0 项固定是「默认」（null）。
-     *
-     * <p>TabLayout 的 Tab 只存文字，不认 id，所以另存一份顺序表按 index 查。
-     */
-    private final List<String> folderTabIds = new ArrayList<>();
+    @Nullable private TabLayout folderTabs;
     /** 上一轮推下来的文件夹 id / 名称，用来判断要不要重建 Tab。 */
     private List<String> folderIdsSnapshot = new ArrayList<>();
     private List<String> folderNamesSnapshot = new ArrayList<>();
@@ -168,9 +164,10 @@ public final class NativeSidebar extends LinearLayout {
     /** 用户头像位，整块交给 Compose。 */
     @Nullable private FrameLayout avatarSlot;
 
-    /** 当前选中的文件夹 id，null 表示「默认（全部）」。 */
-    @Nullable private String selectedFolderId;
+    /** 当前已提交到列表的文件夹 ID，null 表示「聊天」全量视图。 */
+    @Nullable private String displayedFolderId;
 
+    private static final long FOLDER_FADE_IN_MS = 210L;
     private boolean animationsEnabled = true;
     private int transformDurationMillis = 300;
 
@@ -224,14 +221,14 @@ public final class NativeSidebar extends LinearLayout {
         adapter.setTheme(theme);
     }
 
-    /**
-     * 系统关掉动画时直接切。
-     *
-     * <p>这个类自己不做动画，值往下传给会话菜单 —— 菜单的展开收起走容器变换，
-     * 时长要跟主题里的「动画速度」档位对齐。
-     */
+    /** 系统关掉动画时直接切换列表，也停止尚未播完的淡入。 */
     public void setAnimationsEnabled(boolean enabled) {
-        this.animationsEnabled = enabled;
+        if (animationsEnabled == enabled) return;
+        animationsEnabled = enabled;
+        if (!enabled) {
+            list.animate().cancel();
+            list.setAlpha(1f);
+        }
     }
 
     /** 容器变换时长。调用方从 Compose 的动画档位读出来传进来。 */
@@ -248,48 +245,18 @@ public final class NativeSidebar extends LinearLayout {
         return transformDurationMillis;
     }
 
-    /** 换一批会话行。DiffUtil 增量更新，不播转场。 */
-    public void submitRows(@NonNull List<SidebarRow> rows) {
-        adapter.submitList(rows);
-    }
-
-    /**
-     * 换一批会话行，并播一次 Fade Through。
-     *
-     * <p>切换文件夹 Tab 时用这个：内容是整批换掉，没有「哪一行变成哪一行」的对应关系，
-     * 用 DiffUtil 的增删动画会看到一堆行各自飞出飞入，很乱。
-     * M3 对这种情况的规定是 fade through —— 旧内容先淡出，新内容再淡入，
-     * 两段不重叠，中间有一小段两边都看不见。
-     *
-     * <p>时长按 M3 的 fade through 比例：淡出 90ms、淡入 210ms。
-     * 淡入用 delay 压在淡出结束之后，避免两段重叠成普通交叉淡入。
-     */
-    public void submitRowsWithFadeThrough(@NonNull List<SidebarRow> rows) {
-        if (!animationsEnabled) {
-            adapter.submitList(rows);
-            return;
-        }
+    private void showFolderRows(@NonNull List<SidebarRow> rows) {
+        // 同步换数据，淡入只负责绘制。连续点击时取消旧动画即可。
+        list.stopScroll();
         list.animate().cancel();
-        list.animate()
-                .alpha(0f)
-                .setDuration(FADE_THROUGH_OUT_MS)
-                .withEndAction(() -> {
-                    adapter.submitList(rows);
-                    // 数据落定后再淡入：立刻淡入会看到旧内容最后那一帧
-                    list.post(() -> {
-                        list.animate()
-                                .alpha(1f)
-                                .setDuration(FADE_THROUGH_IN_MS)
-                                .start();
-                    });
-                })
-                .start();
+        RecyclerView.ItemAnimator itemAnimator = list.getItemAnimator();
+        if (itemAnimator != null) itemAnimator.endAnimations();
+        adapter.replaceList(rows);
+        scrollToPosition(0, 0);
+        boolean fadeIn = animationsEnabled && list.isLaidOut() && !rows.isEmpty();
+        list.setAlpha(fadeIn ? 0f : 1f);
+        if (fadeIn) list.animate().alpha(1f).setDuration(FOLDER_FADE_IN_MS).start();
     }
-
-    /** Fade through 的淡出时长。与 M3 的比例一致（90ms）。 */
-    private static final long FADE_THROUGH_OUT_MS = 90L;
-    /** Fade through 的淡入时长。与 M3 的比例一致（210ms）。 */
-    private static final long FADE_THROUGH_IN_MS = 210L;
 
     /**
      * 进出多选模式。
@@ -343,80 +310,64 @@ public final class NativeSidebar extends LinearLayout {
         updateCardSlot.setVisibility(visible ? VISIBLE : GONE);
     }
 
-    /**
-     * 文件夹 Tab。
-     *
-     * <p>第一项固定是「默认」，代表不筛文件夹。选中项按 {@code selectedId} 对齐；
-     * 对不上时退回「默认」—— 比如刚删掉了一个正被选中的文件夹。
-     *
-     * <p>只有文件夹列表本身变了才重建 Tab。之前是无条件 {@code removeAllTabs()}，
-     * 而桥接层的 {@code update} 因为任何原因都会跑（流式输出刷新标题都会），
-     * 于是每次跑完指示条都被拆掉重装、动画从头播一遍 —— 看起来就是
-     * 「Tab 视觉」和「内容」各走各的。选中项的同步走 {@link #selectFolder}。
-     */
-    public void setFolders(
+    /** 同步渲染一份快照中的文件夹 Tab、高亮与会话列表。 */
+    public void setHistory(
+            @NonNull List<String> ids,
+            @NonNull List<String> names,
+            @Nullable String selectedId,
+            @NonNull List<SidebarRow> rows
+    ) {
+        updateFolderTabs(ids, names, selectedId);
+        if (Objects.equals(displayedFolderId, selectedId)) {
+            adapter.submitList(rows);
+        } else {
+            displayedFolderId = selectedId;
+            showFolderRows(rows);
+        }
+    }
+
+    private void updateFolderTabs(
             @NonNull List<String> ids,
             @NonNull List<String> names,
             @Nullable String selectedId
     ) {
-        if (folderTabs == null) return;
+        TabLayout tabs = folderTabs;
+        if (tabs == null) return;
+        suppressTabCallback = true;
+        try {
+            if (tabs.getTabCount() == 0
+                    || !ids.equals(folderIdsSnapshot) || !names.equals(folderNamesSnapshot)) {
+                rebuildFolderTabs(tabs, ids, names);
+                folderIdsSnapshot = new ArrayList<>(ids);
+                folderNamesSnapshot = new ArrayList<>(names);
+            }
 
-        // 列表没变就只同步选中项，不重建
-        if (!ids.equals(folderIdsSnapshot) || !names.equals(folderNamesSnapshot)) {
-            folderIdsSnapshot = new ArrayList<>(ids);
-            folderNamesSnapshot = new ArrayList<>(names);
-            rebuildFolderTabs(ids, names);
+            TabLayout.Tab target = tabs.getTabAt(0);
+            if (selectedId != null) {
+                for (int i = 1; i < tabs.getTabCount(); i++) {
+                    TabLayout.Tab tab = tabs.getTabAt(i);
+                    if (tab != null && selectedId.equals(tab.getTag())) {
+                        target = tab;
+                        break;
+                    }
+                }
+            }
+            if (target != null && !target.isSelected()) target.select();
+        } finally {
+            suppressTabCallback = false;
         }
-        selectFolder(selectedId);
     }
 
-    private void rebuildFolderTabs(@NonNull List<String> ids, @NonNull List<String> names) {
-        // 重建 Tab：先摘监听，否则 removeAllTabs 会触发一堆 onTabUnselected
-        suppressTabCallback = true;
-        folderTabs.removeAllTabs();
-        folderTabIds.clear();
-
-        // 「默认」永远排第一
-        folderTabIds.add(null);
-        folderTabs.addTab(folderTabs.newTab().setText(
-                getContext().getString(R.string.chat_page_folder_default)));
-
+    private void rebuildFolderTabs(
+            @NonNull TabLayout tabs,
+            @NonNull List<String> ids,
+            @NonNull List<String> names
+    ) {
+        tabs.removeAllTabs();
+        tabs.addTab(tabs.newTab().setText(R.string.chat_page_folder_default), false);
         for (int i = 0; i < ids.size(); i++) {
-            String id = ids.get(i);
-            String name = i < names.size() ? names.get(i) : "";
-            folderTabIds.add(id);
-            folderTabs.addTab(folderTabs.newTab().setText(name));
+            tabs.addTab(tabs.newTab().setTag(ids.get(i)).setText(names.get(i)), false);
         }
-        suppressTabCallback = false;
-    }
-
-    /**
-     * 把 Tab 的选中态对齐到 {@code selectedId}，不回调 {@code onSelectFolder}。
-     *
-     * <p>内容切换（fade through）和指示条走的是同一次状态变化，
-     * 所以这里只在真的不一样时 {@code select()}，否则会打断指示条自己的动画。
-     */
-    public void selectFolder(@Nullable String selectedId) {
-        if (folderTabs == null) return;
-        this.selectedFolderId = selectedId;
-
-        int target = 0;
-        if (selectedId != null) {
-            int index = folderTabIds.indexOf(selectedId);
-            if (index >= 0) target = index;
-        }
-        if (folderTabs.getSelectedTabPosition() == target) return;
-
-        suppressTabCallback = true;
-        com.google.android.material.tabs.TabLayout.Tab tab = folderTabs.getTabAt(target);
-        if (tab != null) tab.select();
-        suppressTabCallback = false;
-    }
-
-    /** 当前选中的文件夹 id，null 表示「默认」。 */
-    @Nullable
-    public String selectedFolderId() {
-        return selectedFolderId;
     }
 
     /** 滚动到指定行。用于恢复上次的位置。 */
@@ -577,34 +528,22 @@ public final class NativeSidebar extends LinearLayout {
         folderLp.topMargin = dp(4);
         header.addView(folderBar, folderLp);
         folderTabs = folderBar.findViewById(R.id.l3_native_folder_tabs);
-        folderTabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+        folderTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
-            public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) {
+            public void onTabSelected(TabLayout.Tab tab) {
                 // 程序化选中时不上报：那是桥接层同步下来的结果，再报回去会绕一圈
                 if (suppressTabCallback || listener == null) return;
-                int index = tab.getPosition();
-                if (index < 0 || index >= folderTabIds.size()) return;
-                listener.onSelectFolder(folderTabIds.get(index));
+                listener.onSelectFolder((String) tab.getTag());
             }
 
             @Override
-            public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) { }
+            public void onTabUnselected(TabLayout.Tab tab) { }
 
             @Override
-            public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) {
-                // 再点一次当前 Tab：回到「默认」的筛选状态
-                if (suppressTabCallback || listener == null) return;
-                // 已经停在「默认」上就没什么可退的
-                if (tab.getPosition() == 0) return;
-
-                // 把指示条拨回第一项，再报一次 null。
-                // 之前这里报的是当前 tab 自己的 id，而桥接层对「id 没变」直接 return，
-                // 这个手势等于没接上。
-                suppressTabCallback = true;
-                com.google.android.material.tabs.TabLayout.Tab first = folderTabs.getTabAt(0);
-                if (first != null) first.select();
-                suppressTabCallback = false;
-                listener.onSelectFolder(null);
+            public void onTabReselected(TabLayout.Tab tab) {
+                if (suppressTabCallback || listener == null || tab.getTag() == null) return;
+                // 等当前 Tab 的列表提交后才处理再次点击，避免两次点击在同一帧内抵消。
+                if (tab.getTag().equals(displayedFolderId)) listener.onSelectFolder(null);
             }
         });
 

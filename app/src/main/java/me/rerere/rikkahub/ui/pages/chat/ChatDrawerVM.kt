@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +21,9 @@ import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
-import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
-import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -36,11 +32,7 @@ import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.hooks.readStringSetPreference
 import me.rerere.rikkahub.ui.hooks.writeStringSetPreference
 import me.rerere.rikkahub.utils.toLocalString
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 import kotlin.uuid.Uuid
 
 class ChatDrawerVM(
@@ -83,22 +75,6 @@ class ChatDrawerVM(
     )
     val collapsedFolders: StateFlow<Set<String>> = _collapsedFolders.asStateFlow()
 
-    // 当前助手的文件夹列表（Room Flow，增删改自动刷新）。
-    // 顺序由内容决定，不看手工排列：按分组里最新一条会话的时间倒序，
-    // 没有会话的分组沉到最后，彼此之间保持建立顺序（sortedWith 是稳定排序）
-    val folders: StateFlow<List<Folder>> = assistantIdFlow
-        .flatMapLatest { assistantId ->
-            combine(
-                folderRepo.getFoldersOfAssistant(assistantId),
-                folderRepo.getFolderLatestActivity(assistantId),
-            ) { list, latestAt ->
-                list.sortedWith(
-                    compareByDescending<Folder> { latestAt[it.id] ?: Instant.MIN },
-                )
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     // 文件夹能绑定的工作区
     val workspaces: StateFlow<List<WorkspaceEntity>> = workspaceRepository.listFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -117,64 +93,26 @@ class ChatDrawerVM(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    // 所有会话按文件夹归堆，再依次插文件夹头、置顶头和周标题
-    private val lightConversations: Flow<List<Conversation>> =
-        combine(assistantIdFlow, sortOrderFlow) { assistantId, sortOrder -> assistantId to sortOrder }
-            .flatMapLatest { (assistantId, sortOrder) ->
-                conversationRepo.getLightConversationsOfAssistant(assistantId, sortOrder)
-            }
-
-    val verticalItems: StateFlow<List<ConversationListItem>> =
-        combine(assistantIdFlow, sortOrderFlow, folders, lightConversations) { assistantId, sortOrder, folderList, conversations ->
-            buildVerticalItems(
-                folders = folderList,
-                conversations = conversations.filter { it.assistantId == assistantId },
-                sortOrder = sortOrder,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private fun buildVerticalItems(
-        folders: List<Folder>,
-        conversations: List<Conversation>,
-        sortOrder: ConversationSortOrder,
-    ): List<ConversationListItem> {
-        val byFolder = conversations.groupBy { it.folderId }
-        val items = mutableListOf<ConversationListItem>()
-
-        fun appendSection(folder: Folder?, conversationsOfFolder: List<Conversation>) {
-            items += ConversationListItem.FolderHeader(
-                folderId = folder?.id,
-                label = folder?.name ?: context.getString(R.string.chat_page_folder_default),
-            )
-            var pinnedHeaderAdded = false
-            var lastWeek: LocalDate? = null
-            conversationsOfFolder.forEach { conversation ->
-                if (conversation.isPinned) {
-                    if (!pinnedHeaderAdded) {
-                        items += ConversationListItem.PinnedHeader
-                        pinnedHeaderAdded = true
-                    }
-                } else {
-                    val week = conversation.sortDate(sortOrder).weekStart()
-                    if (week != lastWeek) {
-                        items += ConversationListItem.DateHeader(
-                            date = week,
-                            label = getWeekLabel(week),
-                            sortOrder = sortOrder,
-                        )
-                        lastWeek = week
-                    }
-                }
-                items += ConversationListItem.Item(conversation)
+    // Tab 和会话分组共享一份状态。切换助手时一起切换数据源。
+    internal val sidebarHistory: StateFlow<SidebarHistory> = assistantIdFlow
+        .flatMapLatest { assistantId ->
+            combine(
+                folderRepo.getFoldersOfAssistant(assistantId),
+                sortOrderFlow.flatMapLatest { sortOrder ->
+                    conversationRepo.getLightConversationsOfAssistant(assistantId, sortOrder)
+                        .map { conversations -> sortOrder to conversations }
+                },
+            ) { folders, (sortOrder, conversations) ->
+                buildSidebarHistory(
+                    folders = folders,
+                    conversations = conversations,
+                    sortOrder = sortOrder,
+                    defaultLabel = context.getString(R.string.chat_page_folder_default),
+                    weekLabel = ::getWeekLabel,
+                )
             }
         }
-
-        // 「未归类」排在最前，其余按文件夹自己的顺序；空文件夹也留下标题，拖拽排序时看得见落点
-        val unfiled = byFolder[null].orEmpty()
-        if (unfiled.isNotEmpty()) appendSection(null, unfiled)
-        folders.forEach { folder -> appendSection(folder, byFolder[folder.id].orEmpty()) }
-        return items
-    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SidebarHistory())
 
     val verticalScrollIndex: Int get() = savedStateHandle[KEY_VERTICAL_SCROLL_INDEX] ?: 0
     val verticalScrollOffset: Int get() = savedStateHandle[KEY_VERTICAL_SCROLL_OFFSET] ?: 0
@@ -224,7 +162,7 @@ class ChatDrawerVM(
         viewModelScope.launch {
             // 连点几下会起好几个协程，整组覆盖的 UPDATE 之间没有顺序保证，串起来才不会丢一次勾选
             folderWriteMutex.withLock {
-                val current = folders.value.firstOrNull { it.id == folderId }
+                val current = sidebarHistory.value.folders.firstOrNull { it.id == folderId }
                 folderRepo.updateFolderWorkspaces(
                     id = folderId,
                     primary = current?.primaryWorkspaceId ?: workspaceIds.firstOrNull(),
@@ -263,17 +201,6 @@ class ChatDrawerVM(
         }
     }
 
-    private fun Conversation.sortDate(sortOrder: ConversationSortOrder): LocalDate {
-        val instant = when (sortOrder) {
-            ConversationSortOrder.UPDATE_TIME -> updateAt
-            ConversationSortOrder.CREATE_TIME -> createAt
-        }
-        return instant.atZone(ZoneId.systemDefault()).toLocalDate()
-    }
-
-    private fun LocalDate.weekStart(): LocalDate =
-        with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
     private companion object {
         // 这两个是 SharedPreferences 的键，不再是 SavedStateHandle 的
         const val KEY_COLLAPSED_DATES = "drawer_collapsed_dates"
@@ -299,6 +226,3 @@ class ChatDrawerVM(
         }
     }
 }
-
-/** 文件夹折叠状态的键；folderId 为 null 时表示「未归类」那一段 */
-internal fun folderCollapseKey(folderId: Uuid?): String = folderId?.toString() ?: "unfiled"
