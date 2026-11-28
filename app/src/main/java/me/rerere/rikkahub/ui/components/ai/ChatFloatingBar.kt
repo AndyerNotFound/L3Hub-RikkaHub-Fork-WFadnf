@@ -27,8 +27,8 @@ internal object FloatingBarSizing {
     const val MIN_SCALE = 0.8f
     const val MAX_SCALE = 1.4f
 
-    private const val BASE_BUTTON_DP = 44
-    private const val BASE_ICON_DP = 20
+    private const val BASE_BUTTON_DP = 56
+    private const val BASE_ICON_DP = 24
 
     /** 比例与设置页滑块的上下限对齐；读盘拿到坏值时回到默认大小。 */
     fun clampScale(value: Float): Float =
@@ -77,7 +77,5 @@ internal fun FloatingBarItem.label(): String = stringResource(
     }
 )
 
-// 悬浮菜单的容器与动画已经搬到 Java（NativeFloatingMenu + NativeFloatingMenuHost）：
-// MaterialContainerTransform 需要两个 View 共享父容器，而这一层在 Compose 里拿不到
-// 那个父容器。这个文件只留「槽位 → 图标 / 文案」和尺寸换算 —— 设置页与 Java 桥接层
-// 都还要用它们。
+// 悬浮菜单的容器与动画由 Java NativeFloatingMenu 管理；这里保留「槽位 → 图标 / 文案」
+// 和 56dp / 24dp 基准下的尺寸换算，供设置页与原生桥接层共用。

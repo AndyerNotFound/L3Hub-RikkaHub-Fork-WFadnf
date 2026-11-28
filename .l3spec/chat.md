@@ -272,9 +272,9 @@
 1. **任务清单 / 引导卡**（`ConversationTodoCard`）→ `fillMaxWidth()` + `adaptiveHorizontalPadding(12dp)` + `padding(vertical = 4dp)`；清单、引导、待回答的 `ask_user` 问题共用一张卡、一次折叠。显示条件：`!LocalConversationStatusInSidePanel`（非三栏）且（有未完成清单 或 有引导 或 `pendingAskUser` 非空）；`hideCompletedTodoCard` 开启且清单全部完成时整块收起。
 2. **消息队列面板**（`MessageQueuePanel`，见 6.4）→ 传入的是 `visibleQueue`：`enableMessageQueue` 关闭时，若队列里只剩「绕过队列直接发送」的过渡项就传空表（不闪一下「待发送」），还压着别的条目或暂停中则照常显示。
 3. **世界书提示**：`Text`「已注入世界书 %1$d 条」（`chat_page_worldbook_injected`），`labelSmall`，`onSurfaceVariant`，`padding(horizontal = 8dp)`；条件 `injectedLorebookCount > 0`。
-4. **上下文计量条**（`ContextMeterSwitcher`）→ 条件 `chatModel != null && contextMeterStyle != OFF`（「模型 MAX 为正」那道门槛在计量条内部，本轮未复核）；`speedIndicator` 槽位传 `TokenSpeedGauge(generationSpeed, running = loading, fallbackSpeed = usageTokenSpeed)`，见 5.3。
-5. **输入卡片**（`Surface`）→ 见 5.2。
-6. **悬浮栏**（`ChatFloatingBar`，`ChatFloatingBar.kt`）→ 和输入卡片同一个 `Column` 里排在它下面，条件 `enableFloatingBar && floatingBarItems 非空`，`material = settings.chatDockMaterial()`；入口高度 `16dp + FloatingBarSizing.buttonExtent(floatingBarScale)`。聚焦时收起、上滑输入框 24dp 阈值重新拉起、自动隐藏开启时静默 5s 收起。
+4. **快捷入口 FAB**（`NativeFloatingMenuHost`）→ 条件 `enableFloatingBar && floatingBarItems 非空 && !inputFocused`；使用 Material 3 Expressive 56dp FAB（24dp 图标），与菜单卡共用窗口并通过 `MaterialContainerTransform` 展开/收起。输入框获焦时淡出，焦点离开后淡入。
+5. **上下文计量条**（`ContextMeterSwitcher`）→ 条件 `chatModel != null && contextMeterStyle != OFF`（「模型 MAX 为正」那道门槛在计量条内部，本轮未复核）；`speedIndicator` 槽位传 `TokenSpeedGauge(generationSpeed, running = loading, fallbackSpeed = usageTokenSpeed)`，见 5.3。
+6. **输入卡片**（`Surface`）→ 见 5.2。
 
 ### 5.2 输入卡片内部（自上而下，`spacedBy(2dp)`）
 外壳 `Surface`：`fillMaxWidth()` → `onSizeChanged`（`expandProgress == 0f` 时记 `collapsedCardHeightPx`，每次都记 `cardHeightPx`）→ 上滑拉悬浮栏的手势 → `clip(containerShape)`；`shape = containerShape = adaptiveShape(if (docked) 0.dp else uiCornerRadius.dp)`（贴底是直角，抬到英雄卡下面时保留用户的圆角设置；全宽模式由 `adaptiveShape` 再归 0）；`tonalElevation = 0dp`；描边只在 `!docked` 且（`composerStyle == null || needsFlatOutline()`）时给 `BorderStroke(1dp, outlineVariant alpha 0.5)`。贴底时没有四周描边，只有外层的 1dp 顶边线；内层底色 `color = if (docked || composerStyle != null) Color.Transparent else containerColor`（`containerColor = LocalUiSlots.inputBar`），避免与外层半透明底色重复叠加。`composerStyle != null` 时保留 `advancedMaterial(shape, base = containerColor, material = composerStyle, hazeState, readableFloor = .35f)` 入口；当前 `composerMaterial()` 恒返回 `null`，使用静态底色。内边距 `horizontal = inputPadding.dp, vertical = 4dp`；内层形状 `innerShape = adaptiveShape((uiCornerRadius - 8).coerceAtLeast(2).dp)`。

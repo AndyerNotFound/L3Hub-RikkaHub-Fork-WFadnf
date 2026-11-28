@@ -2671,6 +2671,7 @@
   <string name="setting_display_page_floating_bar_clear">清除槽位</string>
   <string name="setting_display_page_floating_bar_size_title">懸浮欄大小</string>
   <string name="setting_display_page_floating_bar_size_desc">按比例縮放懸浮欄的高度與圖示。</string>
+  <string name="floating_bar_open_menu">開啟快捷入口</string>
   <string name="floating_bar_item_chat">聊天</string>
   <string name="floating_bar_item_media_creation">媒體創作</string>
   <string name="floating_bar_item_translator">翻譯</string>

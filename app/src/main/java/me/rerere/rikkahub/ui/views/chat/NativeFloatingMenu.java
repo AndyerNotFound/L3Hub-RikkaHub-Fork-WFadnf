@@ -1,195 +1,370 @@
 package me.rerere.rikkahub.ui.views.chat;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.util.AttributeSet;
+import android.graphics.Color;
+import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.OnBackPressedDispatcherOwner;
+import androidx.activity.ViewTreeOnBackPressedDispatcherOwner;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
+import androidx.transition.Transition;
+import androidx.transition.TransitionListenerAdapter;
+import androidx.transition.TransitionManager;
 
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.transition.MaterialContainerTransform;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import me.rerere.rikkahub.R;
 
 /**
- * 快捷入口按钮：一颗 M3 FAB，点开是一张通用选择菜单。
- *
- * <p>这个类只负责那颗按钮本身 —— 尺寸、图标、显隐、点击回调。
- * 展开后的面板由 {@link NativeSelectMenu} 画，容器变换也归它：
- * 从这颗按钮的窗口矩形长成菜单卡，与仓库里其他选择菜单（文件夹、排序、会话操作）
- * 是同一套观感。
- *
- * <p>为什么不在这里自己画面板：早先这里有一份横向槽位面板 + 自绘容器变换，
- * 与通用菜单是两套实现。结果是同一屏里「点会话」和「点快捷入口」弹出两种
- * 不同的菜单，圆角、间距、项高都对不上。现在统一走通用菜单，
- * 顺带把「只有图标没有文字」的问题一起解决 —— 通用菜单的项是图标 + 文案。
+ * Chat shortcuts. The card is attached above Compose in the same window so the Material
+ * transition can draw the actual FAB and card, not a rectangle standing in for the button.
  */
 public final class NativeFloatingMenu extends FrameLayout {
 
-    /** 按钮被点。桥接层据此打开通用菜单。 */
-    public interface Listener {
-        /**
-         * @param anchor 这颗按钮本身。桥接层拿它的窗口矩形当容器变换的起点
-         */
-        void onOpenRequested(@NonNull View anchor);
-    }
+    private enum Phase { PLACING, OPENING, OPEN, CLOSING }
 
-    /** 收起态按钮的基准直径。实际尺寸由 {@link #setScale} 按比例算。 */
-    private static final int BASE_BUTTON_DP = 56;
-    /** 基准图标尺寸。 */
-    private static final int BASE_ICON_DP = 24;
+    private static final int[][] RIPPLE_STATES = {
+        {android.R.attr.state_pressed, android.R.attr.state_enabled},
+        {android.R.attr.state_focused, android.R.attr.state_enabled},
+        {android.R.attr.state_hovered, android.R.attr.state_enabled},
+        {android.R.attr.state_enabled}
+    };
 
     private final FloatingActionButton button;
-
-    /** 当前 scale，由桥接层从设置里读出来传进来。 */
+    private final NativeSelectMenu rows;
+    private final int defaultButtonSize;
+    private final int defaultIconSize;
+    @Nullable private final ColorStateList defaultRipple;
+    @Nullable private NativeChatTheme theme;
+    @Nullable private OpenMenu openMenu;
+    private List<String> labels = Collections.emptyList();
+    private List<?> itemKeys = Collections.emptyList();
     private float scale = 1f;
-
-    @Nullable
-    private Listener listener;
     private boolean visible = true;
-    private boolean animationsEffective = true;
-    /** 显隐淡入淡出的时长。由桥接层从 Compose 的动画档位读出来传进来。 */
-    private int fadeDurationMillis = 120;
+    private boolean animationsEnabled = true;
+    private int durationMillis = 300;
 
     public NativeFloatingMenu(@NonNull Context context) {
-        this(context, null);
-    }
-
-    public NativeFloatingMenu(@NonNull Context context, @Nullable AttributeSet attrs) {
-        super(context, attrs);
+        super(context);
+        setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        setClipChildren(false);
+        setClipToPadding(false);
         LayoutInflater.from(context).inflate(R.layout.l3_native_floating_menu, this, true);
-
         button = findViewById(R.id.l3_native_floating_menu_button);
-        button.setOnClickListener(v -> {
-            if (listener != null) listener.onOpenRequested(v);
-        });
-
-        applyButtonSize();
+        int customSize = button.getCustomSize();
+        defaultButtonSize = customSize > 0 ? customSize : dp(56);
+        int iconSize = button.getDrawable() != null
+                ? button.getDrawable().getIntrinsicWidth() : 0;
+        defaultIconSize = iconSize > 0 ? iconSize : dp(24);
+        defaultRipple = button.getRippleColorStateList();
+        rows = new NativeSelectMenu(context);
+        button.setOnClickListener(v -> open());
     }
 
-    public void setListener(@Nullable Listener listener) {
-        this.listener = listener;
+    public void setItems(@NonNull List<String> labels, @NonNull List<?> itemKeys,
+            @NonNull List<Runnable> actions, @NonNull NativeSelectMenu.IconBinder icons) {
+        if (labels.size() != actions.size() || labels.size() != itemKeys.size()) {
+            throw new IllegalArgumentException("Shortcut labels, keys and actions must match");
+        }
+        boolean rebuild = !this.labels.equals(labels) || !this.itemKeys.equals(itemKeys);
+        if (rebuild) dismiss();
+        this.labels = Collections.unmodifiableList(new ArrayList<>(labels));
+        this.itemKeys = Collections.unmodifiableList(new ArrayList<>(itemKeys));
+        if (rebuild) {
+            rows.clearItems();
+            for (int i = 0; i < labels.size(); i++) {
+                rows.addItem(labels.get(i), null, false, actions.get(i));
+            }
+        }
+        rows.setIconBinder(icons);
     }
 
-    /**
-     * 运行期调色板。
-     *
-     * <p>按钮的底色 / 图标色 / 涟漪色在 XML 里写的是 {@code ?attr/colorSurfaceContainerHigh}
-     * 这类静态主题属性，那套是 Material3 baseline 紫灰；不接这一份，
-     * 悬浮按钮就跟界面其余部分不是一个配色。
-     */
-    public void setTheme(@Nullable NativeChatTheme theme) {
-        if (theme == null) return;
-        button.setBackgroundTintList(ColorStateList.valueOf(theme.surfaceContainerHigh));
-        button.setImageTintList(ColorStateList.valueOf(theme.onSurfaceVariant));
-        button.setRippleColor(ColorStateList.valueOf(theme.primary));
+    public void clearItems() {
+        dismiss();
+        labels = Collections.emptyList();
+        itemKeys = Collections.emptyList();
+        rows.clearItems();
+        rows.setIconBinder(null);
     }
 
-    /** 系统关掉动画时直接切。 */
-    public void setAnimationsEnabled(boolean enabled) {
-        animationsEffective = enabled;
+    public void setTheme(@NonNull NativeChatTheme theme) {
+        if (this.theme == theme) return;
+        dismiss();
+        this.theme = theme;
+        rows.setTheme(theme);
+        // Use the same color roles as the official Expressive style, from the active app palette.
+        button.setBackgroundTintList(ColorStateList.valueOf(theme.primaryContainer));
+        button.setImageTintList(ColorStateList.valueOf(theme.onPrimaryContainer));
+        if (defaultRipple != null) {
+            int[] colors = new int[RIPPLE_STATES.length];
+            for (int i = 0; i < colors.length; i++) {
+                int alpha = Color.alpha(defaultRipple.getColorForState(
+                        RIPPLE_STATES[i], defaultRipple.getDefaultColor()));
+                colors[i] = (theme.onPrimaryContainer & 0x00ffffff) | (alpha << 24);
+            }
+            button.setRippleColor(new ColorStateList(RIPPLE_STATES, colors));
+        }
     }
 
-    /**
-     * 显隐淡入淡出的时长。
-     *
-     * <p>由桥接层从「动画速度」档位读出来传进来 —— 这个 View 读不到
-     * {@code MaterialTheme.motionScheme}，只能被喂。
-     */
-    public void setFadeDuration(int millis) {
-        fadeDurationMillis = Math.max(1, millis);
+    public void setMotion(boolean enabled, int durationMillis) {
+        animationsEnabled = enabled;
+        this.durationMillis = Math.max(1, durationMillis);
     }
 
-    public boolean isAnimationsEnabled() {
-        return animationsEffective;
-    }
-
-    /**
-     * 设置整体缩放。按钮边长与图标尺寸都跟着走。
-     *
-     * <p>早先这个值只在 Compose 侧算出来定图标大小，按钮本身写死 44dp ——
-     * 设置里拖动「大小」滑块时按钮纹丝不动。
-     */
     public void setScale(float value) {
-        float next = clampScale(value);
+        float next = Float.isNaN(value) ? 1f : Math.max(0.8f, Math.min(1.4f, value));
         if (Math.abs(next - scale) < 0.001f) return;
+        dismiss();
         scale = next;
-        applyButtonSize();
+        button.setCustomSize(Math.round(defaultButtonSize * scale));
+        button.setMaxImageSize(Math.round(defaultIconSize * scale));
     }
 
-    private static float clampScale(float value) {
-        if (Float.isNaN(value)) return 1f;
-        return Math.max(0.8f, Math.min(1.4f, value));
-    }
-
-    /** 把 scale 落到按钮的尺寸上。 */
-    private void applyButtonSize() {
-        int size = buttonSizePx();
-        ViewGroup.LayoutParams lp = button.getLayoutParams();
-        lp.width = size;
-        lp.height = size;
-        button.setLayoutParams(lp);
-        button.setCustomSize(size);
-        button.setMaxImageSize(iconSizePx());
-    }
-
-    /** 收起态按钮的边长（像素）。 */
-    public int buttonSizePx() {
-        return Math.round(BASE_BUTTON_DP * clampScale(scale)
-                * getResources().getDisplayMetrics().density);
-    }
-
-    /** 图标边长（像素）。 */
-    public int iconSizePx() {
-        return Math.round(BASE_ICON_DP * clampScale(scale)
-                * getResources().getDisplayMetrics().density);
-    }
-
-    /** 那颗 FAB 本身。桥接层要用它当菜单的锚点。 */
-    @NonNull
-    public View anchorView() {
-        return button;
-    }
-
-    /**
-     * 整块显隐。键盘弹起时收起，把上方那一条留给内容。
-     *
-     * <p>用 alpha 而不是直接 GONE：淡出期间仍占位，布局不会跳一下。
-     */
     public void setVisible(boolean show) {
         if (visible == show) return;
         visible = show;
+        if (!show) dismiss();
         animate().cancel();
-        if (!animationsEffective) {
+        if (!shouldAnimate() || !isLaidOut()) {
             setAlpha(show ? 1f : 0f);
             setVisibility(show ? VISIBLE : GONE);
             return;
         }
-        if (show) {
-            setVisibility(VISIBLE);
-            animate().alpha(1f).setDuration(fadeDuration()).start();
-        } else {
-            animate()
-                    .alpha(0f)
-                    .setDuration(fadeDuration())
-                    .withEndAction(() -> {
-                        // 淡出期间可能又被叫回来
-                        if (!visible) setVisibility(GONE);
-                    })
-                    .start();
+        if (show) setVisibility(VISIBLE);
+        animate().alpha(show ? 1f : 0f)
+                .setDuration(Math.max(1, durationMillis * 2 / 3))
+                .withEndAction(() -> {
+                    if (!visible) setVisibility(GONE);
+                })
+                .start();
+    }
+
+    public void dismiss() {
+        if (openMenu != null) {
+            openMenu.pendingAction = null;
+            finish(openMenu, null);
         }
     }
 
-    public boolean isVisible() {
-        return visible;
+    @Override
+    protected void onDetachedFromWindow() {
+        dismiss();
+        super.onDetachedFromWindow();
     }
 
-    /** 淡入淡出用档位的三分之二：显隐比页面转场轻一档。 */
-    private int fadeDuration() {
-        return Math.max(1, fadeDurationMillis * 2 / 3);
+    private boolean shouldAnimate() {
+        return animationsEnabled && ValueAnimator.areAnimatorsEnabled();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void open() {
+        if (openMenu != null || !visible || labels.isEmpty() || !button.isLaidOut()
+                || !button.isAttachedToWindow()) return;
+        View root = getRootView();
+        View content = root.findViewById(android.R.id.content);
+        if (!(content instanceof FrameLayout)) return;
+        OpenMenu menu = new OpenMenu((FrameLayout) content);
+        openMenu = menu;
+
+        if (theme != null) {
+            menu.panel.setCardBackgroundColor(theme.surfaceContainer);
+            menu.panel.setStrokeColor(theme.outlineVariant);
+        }
+        rows.bindRows(menu.layer.findViewById(R.id.l3_native_floating_menu_items), action -> {
+            if (menu.phase == Phase.OPEN || menu.phase == Phase.OPENING) close(menu, action);
+        });
+        menu.layer.setOnClickListener(v -> close(menu, null));
+        OnBackPressedDispatcherOwner owner = ViewTreeOnBackPressedDispatcherOwner.get(this);
+        if (owner != null) owner.getOnBackPressedDispatcher().addCallback(menu.backCallback);
+
+        for (int i = 0; i < menu.content.getChildCount(); i++) {
+            View child = menu.content.getChildAt(i);
+            menu.accessibility.put(child, child.getImportantForAccessibility());
+            child.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        menu.content.addView(menu.layer);
+        if (!isInTouchMode()) menu.layer.requestFocus();
+        OneShotPreDrawListener.add(menu.layer, () -> placePanel(menu, root));
+    }
+
+    private void placePanel(@NonNull OpenMenu menu, @NonNull View root) {
+        if (openMenu != menu) return;
+        int[] location = new int[2];
+        menu.layer.getLocationOnScreen(location);
+        Rect safe = NativeSelectMenu.safeBoundsInLayer(root, menu.layer, location);
+        if (safe.isEmpty()) {
+            finish(menu, null);
+            return;
+        }
+        int[] anchorLocation = new int[2];
+        button.getLocationOnScreen(anchorLocation);
+        int x = anchorLocation[0] - location[0];
+        int y = anchorLocation[1] - location[1];
+        Rect anchor = new Rect(x, y, x + button.getWidth(), y + button.getHeight());
+        LinearLayout items = menu.layer.findViewById(R.id.l3_native_floating_menu_items);
+        Rect bounds = rows.menuBounds(items, safe, anchor,
+                getLayoutDirection() != LAYOUT_DIRECTION_RTL, true);
+
+        // The invisible card gets its final bounds first. Then both views are laid out when
+        // TransitionManager captures the start and end values.
+        menu.panel.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                view.removeOnLayoutChangeListener(this);
+                if (openMenu == menu) reveal(menu);
+            }
+        });
+        NativeSelectMenu.place(menu.panel, bounds.left, bounds.top, bounds.width(), bounds.height());
+    }
+
+    private void reveal(@NonNull OpenMenu menu) {
+        if (shouldAnimate()) {
+            menu.phase = Phase.OPENING;
+            transform(menu, true, () -> onOpened(menu));
+        }
+        button.setVisibility(INVISIBLE); // Keep the FAB's layout slot for the return transform.
+        menu.panel.setVisibility(VISIBLE);
+        if (menu.phase == Phase.PLACING) onOpened(menu);
+    }
+
+    private void onOpened(@NonNull OpenMenu menu) {
+        menu.phase = Phase.OPEN;
+        menu.panel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        ViewCompat.setAccessibilityPaneTitle(menu.panel,
+                getResources().getText(R.string.setting_display_page_floating_bar_title));
+        if (menu.closeRequested) {
+            close(menu, menu.pendingAction);
+            return;
+        }
+        if (!isInTouchMode()) menu.panel.requestFocus();
+    }
+
+    private void close(@NonNull OpenMenu menu, @Nullable Runnable action) {
+        if (openMenu != menu || menu.phase == Phase.CLOSING) return;
+        if (menu.phase == Phase.OPENING) {
+            if (!menu.closeRequested) {
+                menu.closeRequested = true;
+                menu.pendingAction = action;
+            }
+            return;
+        }
+        if (menu.phase != Phase.OPEN || !shouldAnimate()) {
+            finish(menu, action);
+            return;
+        }
+        menu.pendingAction = action;
+        menu.phase = Phase.CLOSING;
+        transform(menu, false, () -> finish(menu, menu.pendingAction));
+        menu.panel.setVisibility(INVISIBLE);
+        button.setVisibility(VISIBLE);
+    }
+
+    private void transform(@NonNull OpenMenu menu, boolean opening, @NonNull Runnable onEnd) {
+        View start = opening ? button : menu.panel;
+        View end = opening ? menu.panel : button;
+        MaterialContainerTransform transition = new MaterialContainerTransform(getContext(), opening);
+        transition.setStartView(start);
+        transition.setEndView(end);
+        // Explicit targeting avoids capturing every view under the Activity content root.
+        transition.addTarget(end);
+        transition.setScrimColor(Color.TRANSPARENT);
+        transition.setDuration(durationMillis);
+        transition.addListener(new TransitionListenerAdapter() {
+            @Override
+            public void onTransitionEnd(@NonNull Transition ended) {
+                ended.removeListener(this);
+                // Let the library restore the real views and remove its drawable before cleanup.
+                if (openMenu == menu) menu.layer.post(() -> {
+                    if (openMenu == menu) onEnd.run();
+                });
+            }
+
+            @Override
+            public void onTransitionCancel(@NonNull Transition ended) {
+                ended.removeListener(this);
+                button.setAlpha(1f);
+                menu.panel.setAlpha(1f);
+                if (openMenu == menu) menu.layer.post(() -> {
+                    if (openMenu == menu) onEnd.run();
+                });
+            }
+        });
+        // Explicit targets include the external FAB; draw their morph in the shared content ancestor.
+        // Keep this scene root paired with endTransitions(menu.layer) in finish().
+        transition.setDrawingViewId(menu.content.getId());
+        TransitionManager.beginDelayedTransition(menu.layer, transition);
+    }
+
+    private void finish(@NonNull OpenMenu menu, @Nullable Runnable action) {
+        openMenu = null;
+        if (menu.phase == Phase.OPENING || menu.phase == Phase.CLOSING) {
+            TransitionManager.endTransitions(menu.layer);
+        }
+        if (action == null) action = menu.pendingAction;
+        menu.pendingAction = null;
+        menu.backCallback.remove();
+        menu.content.removeView(menu.layer);
+        for (Map.Entry<View, Integer> entry : menu.accessibility.entrySet()) {
+            entry.getKey().setImportantForAccessibility(entry.getValue());
+        }
+        button.setAlpha(1f);
+        button.setVisibility(VISIBLE);
+        View focusTarget = menu.focusedView;
+        if (focusTarget != null && focusTarget.isAttachedToWindow() && focusTarget.isFocusable()) {
+            focusTarget.requestFocus();
+        } else if (visible && !isInTouchMode() && isAttachedToWindow()) {
+            button.requestFocus();
+        }
+        if (action != null) action.run();
+    }
+
+    private final class OpenMenu {
+        final FrameLayout content;
+        final FrameLayout layer;
+        final MaterialCardView panel;
+        @Nullable final View focusedView;
+        final Map<View, Integer> accessibility = new HashMap<>();
+        final OnBackPressedCallback backCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                close(OpenMenu.this, null);
+            }
+        };
+        Phase phase = Phase.PLACING;
+        boolean closeRequested;
+        @Nullable Runnable pendingAction;
+
+        OpenMenu(@NonNull FrameLayout content) {
+            this.content = content;
+            focusedView = content.findFocus();
+            layer = (FrameLayout) LayoutInflater.from(getContext())
+                    .inflate(R.layout.l3_native_floating_menu_panel, content, false);
+            layer.setFocusableInTouchMode(true);
+            layer.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            panel = layer.findViewById(R.id.l3_native_floating_menu_panel);
+            panel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
     }
 }

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+  <!-- The transform ends at the visible card, even when the rows scroll. -->
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_floating_menu_panel"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:visibility="invisible"
+      app:cardBackgroundColor="?attr/colorSurfaceContainer"
+      app:cardCornerRadius="16dp"
+      app:cardElevation="3dp"
+      app:strokeColor="?attr/colorOutlineVariant"
+      app:strokeWidth="1dp">
+
+    <ScrollView
+        android:id="@+id/l3_native_floating_menu_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:overScrollMode="ifContentScrolls">
+
+      <LinearLayout
+          android:id="@+id/l3_native_floating_menu_items"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical"
+          android:paddingTop="6dp"
+          android:paddingBottom="6dp" />
+    </ScrollView>
+  </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

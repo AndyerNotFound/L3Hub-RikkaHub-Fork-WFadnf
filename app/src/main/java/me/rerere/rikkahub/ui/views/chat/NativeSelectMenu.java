@@ -356,12 +356,13 @@ public final class NativeSelectMenu {
                         hostScreen[1] - hostWindow[1] - popupScreen[1]);
                 place(placeholder, anchor.left, anchor.top, anchor.width(), anchor.height());
             }
-            Rect safe = safeBoundsInPopup(hostRoot, root, popupScreen);
+            Rect safe = safeBoundsInLayer(hostRoot, root, popupScreen);
             if (safe.isEmpty()) {
                 shown.dismiss();
                 return;
             }
-            positionMenu(viewport, groups, safe, anchor);
+            Rect bounds = menuBounds(groups, safe, anchor, false, false);
+            place(viewport, bounds.left, bounds.top, bounds.width(), bounds.height());
 
             // LayoutParams 生效后才显示菜单，容器变换也用这一帧的布局捕获终点。
             OneShotPreDrawListener.add(root, () -> {
@@ -399,8 +400,8 @@ public final class NativeSelectMenu {
     // region 内部
 
     @NonNull
-    private Rect safeBoundsInPopup(
-            @NonNull View hostRoot, @NonNull View popupRoot, @NonNull int[] popupScreen
+    static Rect safeBoundsInLayer(
+            @NonNull View hostRoot, @NonNull View layer, @NonNull int[] layerScreen
     ) {
         Rect safe = new Rect();
         WindowInsetsCompat windowInsets = ViewCompat.getRootWindowInsets(hostRoot);
@@ -415,15 +416,16 @@ public final class NativeSelectMenu {
         } else {
             hostRoot.getWindowVisibleDisplayFrame(safe);
         }
-        safe.offset(-popupScreen[0], -popupScreen[1]);
+        safe.offset(-layerScreen[0], -layerScreen[1]);
         // 弹层可能已由系统栏或分屏窗口裁过，取交集，避免在弹层上再扣一次 insets。
-        if (!safe.intersect(0, 0, popupRoot.getWidth(), popupRoot.getHeight())) safe.setEmpty();
+        if (!safe.intersect(0, 0, layer.getWidth(), layer.getHeight())) safe.setEmpty();
         return safe;
     }
 
-    private void positionMenu(
-            @NonNull ScrollView viewport, @NonNull LinearLayout groups,
-            @NonNull Rect safe, @Nullable Rect anchor
+    @NonNull
+    Rect menuBounds(
+            @NonNull LinearLayout groups, @NonNull Rect safe, @Nullable Rect anchor,
+            boolean alignRight, boolean preferAbove
     ) {
         int margin = dp(EDGE_MARGIN_DP);
         safe.inset(Math.min(margin, (safe.width() - 1) / 2),
@@ -437,30 +439,36 @@ public final class NativeSelectMenu {
         int x = safe.left;
         int y = safe.top;
         if (anchor != null) {
-            x = Math.max(safe.left, Math.min(anchor.left, safe.right - width));
+            int left = alignRight ? anchor.right - width : anchor.left;
+            x = Math.max(safe.left, Math.min(left, safe.right - width));
             int top = Math.max(safe.top, Math.min(anchor.top, safe.bottom));
             int bottom = Math.max(safe.top, Math.min(anchor.bottom, safe.bottom));
             int above = top - safe.top;
             int below = safe.bottom - bottom;
-            if (height <= below) {
+            if (preferAbove && height <= above) {
+                y = top - height;
+            } else if (height <= below) {
                 y = bottom;
             } else if (height <= above) {
                 y = top - height;
             } else if (Math.max(above, below) < dp(48)) {
                 // 两侧都放不下一项时允许盖住锚点，给可滚动区域留足高度。
                 y = Math.min(bottom, safe.bottom - height);
-            } else if (below >= above) {
-                height = below;
-                y = bottom;
             } else {
-                height = above;
-                y = top - height;
+                boolean chooseAbove = preferAbove ? above >= below : above > below;
+                if (chooseAbove) {
+                    height = above;
+                    y = top - height;
+                } else {
+                    height = below;
+                    y = bottom;
+                }
             }
         }
-        place(viewport, x, y, width, height);
+        return new Rect(x, y, x + width, y + height);
     }
 
-    private void place(@NonNull View view, int left, int top, int width, int height) {
+    static void place(@NonNull View view, int left, int top, int width, int height) {
         // 实体边距使用物理坐标，让 FrameLayout 重排时仍把触摸区域摆在原处。
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height,
                 Gravity.LEFT | Gravity.TOP);
@@ -486,6 +494,11 @@ public final class NativeSelectMenu {
         transform.setDrawingViewId(root.getId());
         transform.setDuration(transformDurationMillis);
         TransitionManager.beginDelayedTransition(root, transform);
+    }
+
+    /** The chat FAB has one scrollable card; reuse the selection menu's row renderer. */
+    void bindRows(@NonNull LinearLayout container, @NonNull Consumer<Runnable> selectAction) {
+        for (Item item : items) addItemView(container, item, selectAction);
     }
 
     private void bindItems(

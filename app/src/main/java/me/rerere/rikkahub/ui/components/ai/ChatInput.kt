@@ -289,17 +289,12 @@ fun ChatInput(
     // 输入框是否拿着输入法焦点。只驱动一件事：键盘弹起时把悬浮菜单收起来，
     // 把键盘上方那一条留给内容；焦点离开再放出来。
     var inputFocused by remember { mutableStateOf(false) }
-    // 快捷菜单开没开。只用来让 Compose 侧知道（比如以后要联动画布遮罩），
-    // 真正的展开动作在 Java 侧，这里不回推。
-    var floatingMenuExpanded by remember { mutableStateOf(false) }
-
     // 悬浮菜单：开关打开且至少配了一个槽位才出现。
     //
     // 显隐只有焦点这一条：键盘弹起时淡出，收起键盘再淡入。
     // 原来还有「静默 5 秒自动隐藏 + 上滑输入框拉起 + 点按重置计时」那一套，
-    // 现在收起态只是一颗 44dp 的贴角按钮、不挡输入框，不需要为了省地方藏它。
+    // 收起态是 Material 3 56dp FAB，不挡输入框，不需要为了省地方藏它。
     val floatingBarEnabled = settings.displaySetting.enableFloatingBar && floatingBarItems.isNotEmpty()
-    val floatingBarAutoHide = settings.displaySetting.floatingBarAutoHide
 
     fun sendMessage() {
         focusManager.clearFocus(force = true)
@@ -507,14 +502,10 @@ fun ChatInput(
                 // 菜单本体是 Java（NativeFloatingMenu），容器变换用
                 // MaterialContainerTransform；图标仍由 Compose 渲染。
                 //
-                // 展开状态由 Java 侧自己维护（点按钮、点槽位、按返回都在那边），
-                // 这里只收一个通知：不反向下发，免得两边各推一次打架。
                 NativeFloatingMenuHost(
                     items = floatingBarItems,
                     scale = settings.displaySetting.floatingBarScale,
                     visible = !inputFocused,
-                    expanded = floatingMenuExpanded,
-                    onExpandedChange = { floatingMenuExpanded = it },
                     onItemClick = onFloatingBarItemClick,
                     // 贴右：与输入卡右边对齐。整块占满宽度、内容靠右，
                     // 这样面板展开时往左长，不会顶出屏幕
