@@ -108,6 +108,7 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStripDashboard
+import me.rerere.rikkahub.ui.components.ai.FloatingBarSizing
 import me.rerere.rikkahub.ui.components.ai.FullScreenEditor
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
@@ -821,6 +822,42 @@ private fun ChatPageContent(
         if (quotaExpanded) quotaExpanded = false else showDetails = false
     }
 
+    // 快捷入口的点击映射。FAB 挂在 Scaffold 的悬浮按钮槽里，输入卡的调用点也收
+    // 同一份回调，两处共用，避免映射逻辑出现两份。
+    val onFloatingBarItemClick: (FloatingBarItem) -> Unit = { item ->
+        when (item) {
+            // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
+            FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
+            FloatingBarItem.MEDIA_CREATION -> state.navController.navigate(Screen.MediaCreationSessions)
+            FloatingBarItem.TRANSLATOR -> state.navController.navigate(Screen.Translator)
+            FloatingBarItem.ASSISTANT -> state.navController.navigate(Screen.Assistant)
+            FloatingBarItem.FAVORITE -> state.navController.navigate(Screen.Favorite)
+            FloatingBarItem.HISTORY -> state.navController.navigate(Screen.History)
+            FloatingBarItem.STATS -> state.navController.navigate(Screen.Stats)
+            FloatingBarItem.IMAGE_GEN -> state.navController.navigate(Screen.ImageGen)
+            FloatingBarItem.WORKSPACES -> state.navController.navigate(Screen.Workspaces)
+            FloatingBarItem.TERMINAL -> when {
+                floatingBarTerminalWorkspaces.isEmpty() ->
+                    state.navController.navigate(Screen.Workspaces)
+
+                state.threePane -> paneTabs.open(ChatSidePane.Terminal)
+
+                floatingBarTerminalWorkspaces.size == 1 ->
+                    state.navController.navigate(
+                        Screen.WorkspaceTerminal(floatingBarTerminalWorkspaces.first().id)
+                    )
+
+                else -> showTerminalPicker = true
+            }
+            FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
+            FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
+        }
+    }
+    // 输入框是否拿着焦点：快捷 FAB 键盘弹起时要收起来，状态由 ChatInput 上报
+    var inputFocused by remember { mutableStateOf(false) }
+    // 输入框随 Tab 显隐；快捷 FAB 的显隐要跟底栏对齐，提到这一层共用
+    val inputVisible = state.threePane || portraitTab == 0
+
     @Composable
     fun ChatInputContent(
         todos: List<TodoItem> = emptyList(),
@@ -928,36 +965,7 @@ private fun ChatPageContent(
             onMoreClick = {
                 openPane(ChatSidePane.Files)
             },
-            floatingBarItems = state.setting.displaySetting.floatingBarItems,
-            onFloatingBarItemClick = { item ->
-                when (item) {
-                    // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
-                    FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
-                    FloatingBarItem.MEDIA_CREATION -> state.navController.navigate(Screen.MediaCreationSessions)
-                    FloatingBarItem.TRANSLATOR -> state.navController.navigate(Screen.Translator)
-                    FloatingBarItem.ASSISTANT -> state.navController.navigate(Screen.Assistant)
-                    FloatingBarItem.FAVORITE -> state.navController.navigate(Screen.Favorite)
-                    FloatingBarItem.HISTORY -> state.navController.navigate(Screen.History)
-                    FloatingBarItem.STATS -> state.navController.navigate(Screen.Stats)
-                    FloatingBarItem.IMAGE_GEN -> state.navController.navigate(Screen.ImageGen)
-                    FloatingBarItem.WORKSPACES -> state.navController.navigate(Screen.Workspaces)
-                    FloatingBarItem.TERMINAL -> when {
-                        floatingBarTerminalWorkspaces.isEmpty() ->
-                            state.navController.navigate(Screen.Workspaces)
-
-                        state.threePane -> paneTabs.open(ChatSidePane.Terminal)
-
-                        floatingBarTerminalWorkspaces.size == 1 ->
-                            state.navController.navigate(
-                                Screen.WorkspaceTerminal(floatingBarTerminalWorkspaces.first().id)
-                            )
-
-                        else -> showTerminalPicker = true
-                    }
-                    FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
-                    FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
-                }
-            },
+            onInputFocusChange = { inputFocused = it },
             modifier = modifier,
             liftedBy = liftedBy,
             applyWindowInsets = applyWindowInsets,
@@ -1086,6 +1094,25 @@ private fun ChatPageContent(
                     }
                 }
             },
+            floatingActionButton = {
+                // 快捷入口 FAB 用 Scaffold 自己的悬浮按钮槽：M3 原版位置，悬浮在
+                // 底栏上方、右下角，不计入内容高度——不再从输入栏 Column 里占走
+                // 一行，聊天列表的视口拿回这 64dp。
+                //
+                // 菜单本体是 Java（NativeFloatingMenu），容器变换用
+                // MaterialContainerTransform；图标仍由 Compose 渲染。
+                // 显隐两条：输入框拿着焦点（键盘弹起）时淡出；底栏随 Tab 淡出时一起淡出。
+                if (state.setting.displaySetting.enableFloatingBar &&
+                    state.setting.displaySetting.floatingBarItems.isNotEmpty()
+                ) {
+                    NativeFloatingMenuHost(
+                        items = state.setting.displaySetting.floatingBarItems,
+                        scale = state.setting.displaySetting.floatingBarScale,
+                        visible = inputVisible && !inputFocused,
+                        onItemClick = onFloatingBarItemClick,
+                    )
+                }
+            },
             bottomBar = {
                 // 输入框只跟着 Chat 页：切到地图/任务/用量时它淡出并让出位置。
                 // 原来它常驻在 bottomBar，四个 Tab 都挂着，切走以后底栏还占着一块高度。
@@ -1094,7 +1121,8 @@ private fun ChatPageContent(
                 // 这里不是 fade through：fade through 是「同层换内容」，适合 Tab 本体；
                 // 输入框是「这一层在不在」的开关，退场位移会看成收起而不是换掉。
                 // 竖屏才受 Tab 影响；横屏三栏没有 Tab，始终显示。
-                val inputVisible = state.threePane || portraitTab == 0
+                // inputVisible 提到页面层：快捷 FAB 的显隐与底栏共用这一份。
+                //
                 // 外面套一层 Column：AnimatedVisibility 只有 RowScope / ColumnScope 两个
                 // 带隐式接收者的重载，直接写在 bottomBar 的 lambda 里会因 DSL marker
                 // 把外层的 RowScope 挡掉而报「cannot be called with an implicit receiver」
@@ -1262,6 +1290,15 @@ private fun ChatPageContent(
                                 },
                                 onToolApproval = { toolCallId, approved, reason ->
                                     state.vm.handleToolApproval(toolCallId, approved, reason)
+                                },
+                                // 快捷 FAB 悬浮在列表右下角（Scaffold 悬浮按钮槽），
+                                // 贴底判断与底部留白都要让出这一段，最后一条消息不被盖住
+                                floatingBarExtent = if (state.setting.displaySetting.enableFloatingBar &&
+                                    state.setting.displaySetting.floatingBarItems.isNotEmpty()
+                                ) {
+                                    FloatingBarSizing.buttonExtent(state.setting.displaySetting.floatingBarScale)
+                                } else {
+                                    0.dp
                                 },
                                 onToolAnswer = { toolCallId, answer ->
                                     state.vm.handleToolAnswer(toolCallId, answer)

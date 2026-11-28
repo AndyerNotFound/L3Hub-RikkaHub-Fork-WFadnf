@@ -66,7 +66,6 @@ import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.Guidance
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.TodoItem
@@ -97,7 +96,6 @@ import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.ui.theme.rowEnter
 import me.rerere.rikkahub.ui.theme.rowExit
-import me.rerere.rikkahub.ui.pages.chat.NativeFloatingMenuHost
 import me.rerere.rikkahub.ui.theme.swapEnter
 import me.rerere.rikkahub.ui.theme.swapExit
 import me.rerere.rikkahub.utils.SoundEffectPlayer
@@ -132,9 +130,9 @@ fun ChatInput(
     onUpdateChatModel: (Model) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onMoreClick: () -> Unit,
-    // 输入框下方悬浮栏的槽位与点击回调；空列表时不显示悬浮栏
-    floatingBarItems: List<FloatingBarItem> = emptyList(),
-    onFloatingBarItemClick: (FloatingBarItem) -> Unit = {},
+    // 输入框焦点变化上报：快捷 FAB 挂在页面 Scaffold 的悬浮按钮槽里（M3 原版位置，
+    // 不占内容高度），键盘弹起时由页面把它收起来，焦点状态从这里上报
+    onInputFocusChange: ((Boolean) -> Unit)? = null,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
     onLongSendClick: () -> Unit,
@@ -286,15 +284,10 @@ fun ChatInput(
     // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
     var cardHeightPx by remember { mutableIntStateOf(0) }
 
-    // 输入框是否拿着输入法焦点。只驱动一件事：键盘弹起时把悬浮菜单收起来，
-    // 把键盘上方那一条留给内容；焦点离开再放出来。
+    // 输入框是否拿着输入法焦点。只驱动一件事：上报给页面，让挂在 Scaffold
+    // 悬浮按钮槽里的快捷 FAB 键盘弹起时淡出、焦点离开再淡入。
     var inputFocused by remember { mutableStateOf(false) }
-    // 悬浮菜单：开关打开且至少配了一个槽位才出现。
-    //
-    // 显隐只有焦点这一条：键盘弹起时淡出，收起键盘再淡入。
-    // 原来还有「静默 5 秒自动隐藏 + 上滑输入框拉起 + 点按重置计时」那一套，
-    // 收起态是 Material 3 56dp FAB，不挡输入框，不需要为了省地方藏它。
-    val floatingBarEnabled = settings.displaySetting.enableFloatingBar && floatingBarItems.isNotEmpty()
+    LaunchedEffect(inputFocused) { onInputFocusChange?.invoke(inputFocused) }
 
     fun sendMessage() {
         focusManager.clearFocus(force = true)
@@ -490,30 +483,8 @@ fun ChatInput(
                         .padding(horizontal = 8.dp),
                 )
             }
-            // 悬浮菜单贴在上下文进度条上方、右对齐，收起态只是一颗按钮。
-            //
-            // 位置放在进度条之前（也就是视觉上更高一层）：
-            // 早先它在输入卡上方、进度条下方，展开时会盖住进度条。
-            //
-            // 走流式布局而不是 offset / 负偏移的 layout：offset 挪出父边界
-            // 会被外层 Surface 的 clip 裁掉，画到父边界外也收不到触摸
-            // （NodeCoordinator.isPointerInBounds 要求坐标落在 0..measuredHeight）。
-            if (floatingBarEnabled) {
-                // 菜单本体是 Java（NativeFloatingMenu），容器变换用
-                // MaterialContainerTransform；图标仍由 Compose 渲染。
-                //
-                NativeFloatingMenuHost(
-                    items = floatingBarItems,
-                    scale = settings.displaySetting.floatingBarScale,
-                    visible = !inputFocused,
-                    onItemClick = onFloatingBarItemClick,
-                    // 贴右：与输入卡右边对齐。整块占满宽度、内容靠右，
-                    // 这样面板展开时往左长，不会顶出屏幕
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .adaptiveHorizontalPadding(12.dp),
-                )
-            }
+            // 快捷 FAB 不在这里：它挂在页面 Scaffold 的 floatingActionButton 槽里
+            // （M3 原版位置，悬浮在底栏上方、不计入内容高度），见 ChatPage。
             if (chatModel != null && settings.displaySetting.contextMeterStyle != ContextMeterStyle.OFF) {
                 ContextMeterSwitcher(
                     tokens = contextTokens,

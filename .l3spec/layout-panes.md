@@ -99,18 +99,19 @@
 1. `ConversationTodoCard`（清单 + 引导合并成一张卡；横屏三栏时由 `LocalConversationStatusInSidePanel` 关掉，改由右栏呈现）
 2. `MessageQueuePanel`（消息队列）
 3. 世界书注入提示行（labelSmall）
-4. Material 3 Expressive 快捷 FAB（`NativeFloatingMenuHost`，`enableFloatingBar`、槽位非空且输入框未获焦时）
-5. `ContextMeterSwitcher`（上下文计量 + 速度表盘，`contextMeterStyle != OFF` 才画）
-6. 卡片槽 `Box(cardSlotMinHeight)` → 输入卡片 `Surface`（1dp 描边 `outlineVariant 0.5f`、`chatInputHaze`）
+4. `ContextMeterSwitcher`（上下文计量 + 速度表盘，`contextMeterStyle != OFF` 才画）
+5. 卡片槽 `Box(cardSlotMinHeight)` → 输入卡片 `Surface`（1dp 描边 `outlineVariant 0.5f`、`chatInputHaze`）
+
+快捷 FAB 不在这一列：挂在 `Scaffold` 的 `floatingActionButton` 槽（M3 原版位置，悬浮在底栏上方右下角），不占输入栏与聊天列表的布局高度；列表 `contentPadding` 底部按 `FloatingBarSizing.buttonExtent(scale)` 让位，贴底判断同步加这一段。
 
 【尺寸/阈值】
-- 悬浮栏：使用 Material 3 Expressive FAB，基础尺寸 `56.dp`，图标 `24.dp`，缩放 `0.8f..1.4f`；FAB 由外层 `Column` 独立测量，不计入输入卡槽高度。
+- 悬浮栏：使用 Material 3 Expressive FAB，基础尺寸 `56.dp`，图标 `24.dp`，缩放 `0.8f..1.4f`。
 - 卡片内部：`padding(horizontal = inputPadding.dp, vertical = 4.dp)`，`spacedBy 2.dp`。
 - 卡片槽高度 = `max(卡片实测高, 收起高 + 一档展开)`，两个高度都在测量阶段读，避免收放动画逐帧重排底栏。
 
 【文案】输入区「+」按钮 `contentDescription = "更多选项"`；插话按钮 `contentDescription = "插话"`；世界书注入提示「已注入世界书 %1$d 条」；悬浮栏终端槽位标题「终端」。
 
-【触发】快捷 FAB 显示：`enableFloatingBar && items 非空 && !inputFocused`；输入框获焦时淡出，焦点离开后淡入。展开菜单时按项点击执行对应快捷动作，点空白或按返回收起。
+【触发】快捷 FAB 显示：`enableFloatingBar && items 非空 && inputVisible && !inputFocused`（与底栏同进退 + 键盘弹起收起）。输入框获焦时淡出，焦点离开后淡入。展开菜单时按项点击执行对应快捷动作，点空白或按返回收起。
 
 ### 2.5 空会话：英雄卡与输入区的落点
 

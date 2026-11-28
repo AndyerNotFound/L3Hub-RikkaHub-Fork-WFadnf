@@ -86,6 +86,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -171,6 +172,10 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 @Composable
 fun ChatList(
     innerPadding: PaddingValues,
+    // 快捷 FAB 悬浮在列表右下角（Scaffold 悬浮按钮槽，不占内容高度）。
+    // 底部留白与「贴底」判断要让出这一段，收起时最后一条消息不被按钮盖住；
+    // 滚动时内容从按钮底下穿过，与 M3 的 FAB 行为一致。
+    floatingBarExtent: Dp = 0.dp,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
     // 就会跟着整页重组。把读取留在列表自己的作用域里，流式输出只重组列表。
     conversationState: State<Conversation>,
@@ -252,6 +257,7 @@ fun ChatList(
         ) {
             ChatListNormal(
                 innerPadding = innerPadding,
+                floatingBarExtent = floatingBarExtent,
                 conversationState = conversationState,
                 state = state,
                 loading = loading,
@@ -314,6 +320,7 @@ fun ChatList(
 @Composable
 private fun ChatListNormal(
     innerPadding: PaddingValues,
+    floatingBarExtent: Dp = 0.dp,
     conversationState: State<Conversation>,
     state: LazyListState,
     loading: Boolean,
@@ -361,7 +368,8 @@ private fun ChatListNormal(
             if (settings.displaySetting.enableVolumeKeyScroll) {
                 // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
                 val coveredPx = with(density) {
-                    (innerPadding.calculateTopPadding() + 32.dp + innerPadding.calculateBottomPadding()).toPx()
+                    (innerPadding.calculateTopPadding() + 32.dp +
+                        innerPadding.calculateBottomPadding() + floatingBarExtent).toPx()
                 }
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
                     settings.displaySetting.volumeKeyScrollRatio
@@ -378,7 +386,9 @@ private fun ChatListNormal(
     fun List<LazyListItemInfo>.isAtBottom(): Boolean {
         // 还没布局出任何 item（新会话第一条消息刚进来）也算在底部
         val lastItem = lastOrNull() ?: return true
-        val inputBarHeight = with(density) { innerPadding.calculateBottomPadding().toPx() }
+        val inputBarHeight = with(density) {
+            (innerPadding.calculateBottomPadding() + floatingBarExtent).toPx()
+        }
         val lastPos = lastItem.offset + lastItem.size
         val inputPos = (state.layoutInfo.viewportEndOffset - inputBarHeight.roundToInt())
         return lastPos <= inputPos - 8
@@ -602,7 +612,7 @@ private fun ChatListNormal(
             vertical = 16.dp,
         ) + PaddingValues(
             top = innerPadding.calculateTopPadding(),
-            bottom = 32.dp + innerPadding.calculateBottomPadding(),
+            bottom = 32.dp + innerPadding.calculateBottomPadding() + floatingBarExtent,
         )
 
         // 自动滚动到底部：只补最后一项到视口底部之间差的那一段。
