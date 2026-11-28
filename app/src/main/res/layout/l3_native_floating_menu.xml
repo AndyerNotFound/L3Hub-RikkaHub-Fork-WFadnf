@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- Use floatingActionButtonStyle from the Material 3 Expressive theme. -->
+  <!-- M3 Expressive Small FAB（40dp 容器 / 24dp 图标 / CornerMedium），样式见 l3_native_floating_menu_styles.xml -->
   <com.google.android.material.floatingactionbutton.FloatingActionButton
       android:id="@+id/l3_native_floating_menu_button"
+      style="@style/Widget.L3Hub.FloatingActionButton.Small"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="bottom|end"

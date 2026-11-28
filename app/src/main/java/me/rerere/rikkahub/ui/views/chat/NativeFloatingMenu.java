@@ -64,13 +64,17 @@ public final class NativeFloatingMenu extends FrameLayout {
 
     public NativeFloatingMenu(@NonNull Context context) {
         super(context);
-        setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        // 只活在 Scaffold 的悬浮按钮槽里：收缩到按钮本身，让 Scaffold 的
+        // 16dp 端边距按标准算法落位（match_parent 会被算成负偏移）。
+        setLayoutParams(new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         setClipChildren(false);
         setClipToPadding(false);
         LayoutInflater.from(context).inflate(R.layout.l3_native_floating_menu, this, true);
         button = findViewById(R.id.l3_native_floating_menu_button);
+        // 尺寸基准来自布局里的 Small 样式（40dp 容器 / 24dp 图标，M3 Expressive
+        // md.comp.fab.small）；fallback 只是样式链失效时的兜底。
         int customSize = button.getCustomSize();
-        defaultButtonSize = customSize > 0 ? customSize : dp(56);
+        defaultButtonSize = customSize > 0 ? customSize : dp(40);
         int iconSize = button.getDrawable() != null
                 ? button.getDrawable().getIntrinsicWidth() : 0;
         defaultIconSize = iconSize > 0 ? iconSize : dp(24);

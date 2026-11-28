@@ -105,7 +105,7 @@
 快捷 FAB 不在这一列：挂在 `Scaffold` 的 `floatingActionButton` 槽（M3 原版位置，悬浮在底栏上方右下角），不占输入栏与聊天列表的布局高度；列表 `contentPadding` 底部按 `FloatingBarSizing.buttonExtent(scale)` 让位，贴底判断同步加这一段。
 
 【尺寸/阈值】
-- 悬浮栏：使用 Material 3 Expressive FAB，基础尺寸 `56.dp`，图标 `24.dp`，缩放 `0.8f..1.4f`。
+- 悬浮栏：使用 Material 3 Expressive Small FAB，基础尺寸 `40.dp`，图标 `24.dp`，缩放 `0.8f..1.4f`（样式 `Widget.L3Hub.FloatingActionButton.Small`，`FloatingBarSizing` 基准与之一致）。
 - 卡片内部：`padding(horizontal = inputPadding.dp, vertical = 4.dp)`，`spacedBy 2.dp`。
 - 卡片槽高度 = `max(卡片实测高, 收起高 + 一档展开)`，两个高度都在测量阶段读，避免收放动画逐帧重排底栏。
 

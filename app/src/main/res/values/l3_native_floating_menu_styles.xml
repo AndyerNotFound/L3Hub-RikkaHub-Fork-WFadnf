@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  快捷入口 FAB 用 Small 档。
+
+  这份 material（1.14）只有 Medium/Large 的现成样式，Small 的 token 已经在库里
+  （fab_tokens.xml：容器 40dp、图标 24dp、形状 CornerMedium）但没有暴露样式，
+  所以按官方 token 在 app 侧补一份，尺寸与库的 dimen 对齐。
+-->
+<resources>
+  <style name="Widget.L3Hub.FloatingActionButton.Small" parent="Widget.Material3Expressive.FloatingActionButton">
+    <item name="fabCustomSize">40dp</item>
+    <item name="maxImageSize">24dp</item>
+    <item name="shapeAppearance">?attr/shapeAppearanceCornerMedium</item>
+  </style>
+</resources>

@@ -27,7 +27,9 @@ internal object FloatingBarSizing {
     const val MIN_SCALE = 0.8f
     const val MAX_SCALE = 1.4f
 
-    private const val BASE_BUTTON_DP = 56
+    // M3 Expressive Small FAB：容器 40dp、图标 24dp（fab_tokens 里的 md.comp.fab.small），
+    // 原生样式见 l3_native_floating_menu_styles.xml，两边的基准必须一致。
+    private const val BASE_BUTTON_DP = 40
     private const val BASE_ICON_DP = 24
 
     /** 比例与设置页滑块的上下限对齐；读盘拿到坏值时回到默认大小。 */
@@ -78,4 +80,4 @@ internal fun FloatingBarItem.label(): String = stringResource(
 )
 
 // 悬浮菜单的容器与动画由 Java NativeFloatingMenu 管理；这里保留「槽位 → 图标 / 文案」
-// 和 56dp / 24dp 基准下的尺寸换算，供设置页与原生桥接层共用。
+// 和 40dp / 24dp 基准下的尺寸换算，供设置页与原生桥接层共用。
