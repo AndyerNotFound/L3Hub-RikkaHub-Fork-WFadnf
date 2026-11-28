@@ -57,23 +57,16 @@ class ChatDrawerVM(
     // 文件夹绑定的写操作串行化，见 updateFolderWorkspaces
     private val folderWriteMutex = Mutex()
 
-    // 收起的日期分组。停在 SharedPreferences 里，而不是 SavedStateHandle：
-    // 后者只活到这一份 activity 实例，换主题重进、从最近任务里恢复、冷启动都会回到展开态。
-    // 折叠是用户自己收的，任何一次刷新都不该替他拉开
-    private val _collapsedDates = MutableStateFlow(
-        context.readStringSetPreference(KEY_COLLAPSED_DATES)
-            .mapNotNullTo(mutableSetOf<LocalDate>()) { raw ->
-                raw.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
-            }
-            .toSet()
+    // 旧的日期和未归类记录没有归属，只有真实文件夹的折叠状态可以迁移。
+    private val _collapsedSections = MutableStateFlow(
+        context.readStringSetPreference(
+            KEY_COLLAPSED_SECTIONS,
+            context.readStringSetPreference(KEY_LEGACY_COLLAPSED_FOLDERS)
+                .filter { it != "unfiled" }
+                .mapTo(mutableSetOf(), ::sidebarFolderHeaderKey),
+        )
     )
-    val collapsedDates: StateFlow<Set<LocalDate>> = _collapsedDates.asStateFlow()
-
-    // 收起的文件夹段。竖排排序下文件夹头可点，收起后只剩标题；与日期分组同一份存储
-    private val _collapsedFolders = MutableStateFlow(
-        context.readStringSetPreference(KEY_COLLAPSED_FOLDERS)
-    )
-    val collapsedFolders: StateFlow<Set<String>> = _collapsedFolders.asStateFlow()
+    val collapsedSections: StateFlow<Set<String>> = _collapsedSections.asStateFlow()
 
     // 文件夹能绑定的工作区
     val workspaces: StateFlow<List<WorkspaceEntity>> = workspaceRepository.listFlow()
@@ -104,6 +97,7 @@ class ChatDrawerVM(
                 },
             ) { folders, (sortOrder, conversations) ->
                 buildSidebarHistory(
+                    assistantId = assistantId,
                     folders = folders,
                     conversations = conversations,
                     sortOrder = sortOrder,
@@ -129,28 +123,9 @@ class ChatDrawerVM(
             .forEach { key -> savedStateHandle.remove<Any>(key) }
     }
 
-    fun toggleDateCollapsed(date: LocalDate) {
-        _collapsedDates.update { dates ->
-            if (date in dates) dates - date else dates + date
-        }
-        persistCollapsedDates()
-    }
-
-    private fun persistCollapsedDates() {
-        context.writeStringSetPreference(
-            KEY_COLLAPSED_DATES,
-            _collapsedDates.value.mapTo(mutableSetOf<String>()) { it.toEpochDay().toString() },
-        )
-    }
-
-    fun toggleFolderCollapsed(folderId: Uuid?) {
-        val key = folderCollapseKey(folderId)
-        _collapsedFolders.update { keys -> if (key in keys) keys - key else keys + key }
-        persistCollapsedFolders()
-    }
-
-    private fun persistCollapsedFolders() {
-        context.writeStringSetPreference(KEY_COLLAPSED_FOLDERS, _collapsedFolders.value)
+    fun toggleSectionCollapsed(key: String) {
+        _collapsedSections.update { keys -> if (key in keys) keys - key else keys + key }
+        context.writeStringSetPreference(KEY_COLLAPSED_SECTIONS, _collapsedSections.value)
     }
 
     /**
@@ -202,9 +177,8 @@ class ChatDrawerVM(
     }
 
     private companion object {
-        // 这两个是 SharedPreferences 的键，不再是 SavedStateHandle 的
-        const val KEY_COLLAPSED_DATES = "drawer_collapsed_dates"
-        const val KEY_COLLAPSED_FOLDERS = "drawer_collapsed_folders"
+        const val KEY_COLLAPSED_SECTIONS = "drawer_collapsed_sections"
+        const val KEY_LEGACY_COLLAPSED_FOLDERS = "drawer_collapsed_folders"
         const val KEY_VERTICAL_SCROLL_INDEX = "verticalScrollIndex"
         const val KEY_VERTICAL_SCROLL_OFFSET = "verticalScrollOffset"
     }

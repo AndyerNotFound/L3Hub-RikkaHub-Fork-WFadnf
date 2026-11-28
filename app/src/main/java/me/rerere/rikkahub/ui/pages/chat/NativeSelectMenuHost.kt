@@ -104,7 +104,7 @@ internal fun rememberSelectMenuAnchor(): SelectMenuAnchor {
  *
  * @param expanded 显隐。true 展开，false 收起
  * @param onDismiss 菜单自己关掉时回调（点外面、按返回键、点中某项之后）
- * @param anchorBounds 容器变换的起点矩形（窗口坐标）。为 null 时退化成菜单原地淡入
+ * @param anchorBounds 容器变换的起点矩形（窗口坐标）。为 null 时在安全区域左上显示
  * @param icons 每项的图标，按 [NativeSelectMenu.addItem] 的调用顺序。null 表示该项没有图标。
  *   图标必须是 Compose 的 [ImageVector] —— HugeIcons 的 pathData 在 Java 侧取不到
  * @param content 往菜单里加项
@@ -172,12 +172,11 @@ internal fun rememberNativeSelectMenu(
         onDispose { menu.setIconBinder(null) }
     }
 
-    // 点中一项：Java 侧会先播收起动画再执行那一项自己的 action，
-    // 这里只负责把 expanded 同步回 false，让下一帧不再要求它展开
+    // 弹层实际关闭后再同步显隐。点选、点外部和系统返回都从同一个入口通知。
     DisposableEffect(menu) {
-        menu.setOnItemClickListener { latestDismiss.value() }
+        menu.setOnDismissListener { latestDismiss.value() }
         onDispose {
-            menu.setOnItemClickListener(null)
+            menu.setOnDismissListener(null)
             menu.dismiss()
         }
     }

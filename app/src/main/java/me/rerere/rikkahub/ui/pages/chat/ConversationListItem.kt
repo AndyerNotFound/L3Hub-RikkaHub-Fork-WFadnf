@@ -26,6 +26,7 @@ internal data class SidebarHistory(
 
 /** folderId 为 null 时表示未归类段。 */
 internal data class SidebarSection(
+    val key: String,
     val folderId: Uuid?,
     val label: String,
     val items: List<ConversationListItem>,
@@ -38,6 +39,7 @@ internal sealed class ConversationListItem {
 }
 
 internal fun buildSidebarHistory(
+    assistantId: Uuid,
     folders: List<Folder>,
     conversations: List<Conversation>,
     sortOrder: ConversationSortOrder,
@@ -50,6 +52,7 @@ internal fun buildSidebarHistory(
     fun section(folder: Folder?): SidebarSection {
         val chats = byFolder[folder?.id].orEmpty()
         return SidebarSection(
+            key = folder?.id?.toString() ?: "unfiled:$assistantId",
             folderId = folder?.id,
             label = folder?.name ?: defaultLabel,
             items = buildSectionItems(chats, sortOrder, zoneId, weekLabel),
@@ -98,6 +101,3 @@ private fun buildSectionItems(
 
 internal fun LocalDate.weekStart(): LocalDate =
     with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-/** 文件夹折叠状态的键；folderId 为 null 时表示「未归类」那一段 */
-internal fun folderCollapseKey(folderId: Uuid?): String = folderId?.toString() ?: "unfiled"

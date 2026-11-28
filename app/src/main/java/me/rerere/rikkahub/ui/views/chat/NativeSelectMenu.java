@@ -9,14 +9,20 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.transition.TransitionManager;
 
 import com.google.android.material.card.MaterialCardView;
@@ -26,6 +32,7 @@ import com.google.android.material.transition.MaterialContainerTransform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import me.rerere.rikkahub.R;
 
@@ -36,14 +43,8 @@ import me.rerere.rikkahub.R;
  * 原地长成整张菜单卡。不是淡入淡出，也不是缩放 —— 容器变换的起点是按钮的屏幕矩形，
  * 所以看起来是「这个按钮变大了」，而不是「旁边冒出一张卡」。
  *
- * <p>实现上用一个 {@link PopupWindow} 铺满窗口，里面同时放两块东西：
- * <ul>
- *   <li>{@code anchor} —— 透明的占位 View，尺寸与位置按触发按钮的屏幕矩形设置，
- *       只提供「起点」；</li>
- *   <li>{@code card} —— 真正的菜单卡，按 M3 的边缘避让规则摆位。</li>
- * </ul>
- * 两者在同一个 FrameLayout 里，这是 {@code MaterialContainerTransform} 的硬性要求：
- * 起点与终点必须共享父容器，动画期间两者都会被绘制到父容器的 overlay 层。
+ * <p>{@link PopupWindow} 铺满窗口。透明背景层接收菜单外的点击，占位 View 提供锚点矩形，
+ * 可滚动区域容纳各组菜单卡。容器变换绘制在弹层根的 overlay 上。
  *
  * <p>为什么不用 M3 的 {@code DropdownMenu}：它内部的进出场是
  * {@code DropdownMenuContent} 里写死的 scale + alpha（{@code ExpandedScaleTarget} /
@@ -64,11 +65,6 @@ import me.rerere.rikkahub.R;
  * }</pre>
  */
 public final class NativeSelectMenu {
-
-    /** 一项被点中。 */
-    public interface OnItemClickListener {
-        void onItemClick(@NonNull Item item);
-    }
 
     /**
      * 往菜单项的图标位里填东西。
@@ -157,16 +153,11 @@ public final class NativeSelectMenu {
 
     @Nullable
     private PopupWindow popup;
+    private boolean closing;
     @Nullable
-    private MaterialCardView card;
+    private Runnable pendingAction;
     @Nullable
-    private LinearLayout itemContainer;
-    @Nullable
-    private LinearLayout groupsContainer;
-    @Nullable
-    private Rect anchorBounds;
-    @Nullable
-    private OnItemClickListener listener;
+    private PopupWindow.OnDismissListener dismissListener;
     @Nullable
     private IconBinder iconBinder;
     @Nullable
@@ -186,11 +177,13 @@ public final class NativeSelectMenu {
         this.theme = theme;
     }
 
-    public void setOnItemClickListener(@Nullable OnItemClickListener listener) {
-        this.listener = listener;
+    /** 菜单自行关闭（点选、点外部或系统返回）时通知宿主。 */
+    public void setOnDismissListener(@Nullable PopupWindow.OnDismissListener listener) {
+        dismissListener = listener;
     }
 
-    public void setIconBinder(@Nullable IconBinder binder) {        this.iconBinder = binder;
+    public void setIconBinder(@Nullable IconBinder binder) {
+        iconBinder = binder;
     }
 
     /** 系统关掉动画时直接切。 */
@@ -319,65 +312,70 @@ public final class NativeSelectMenu {
     }
 
     /**
-     * 以 {@code anchorBounds} 为起点展开。
-     *
-     * <p>{@code anchorBounds} 是触发按钮的窗口矩形 —— 容器变换从它长出来，
-     * 所以视觉上是「这个按钮变成了菜单」。传 null 时退化成原地淡入。
-     *
-     * <p>为什么传矩形而不是 View：调用方在 Compose 里，拿不到「那颗按钮」的
-     * android View（它是 Compose 节点）。能拿到的是它的窗口矩形。
+     * 按触发位置的窗口矩形展开。{@code windowAnchor} 提供宿主窗口的 token 和坐标系，
+     * 可以传已经 attach 的 Compose LocalView。没有有效矩形时在安全区域左上显示。
      */
-    public void show(@Nullable Rect anchorBounds) {
-        show(anchorBounds, null);
-    }
+    public void show(@Nullable Rect anchorBounds, @NonNull View windowAnchor) {
+        View hostRoot = windowAnchor.getRootView();
+        if (popup != null || items.isEmpty() || hostRoot.getWindowToken() == null) return;
+        Rect anchor = anchorBounds != null && !anchorBounds.isEmpty() ? new Rect(anchorBounds) : null;
+        FrameLayout root = (FrameLayout) LayoutInflater.from(context)
+                .inflate(R.layout.l3_native_select_menu, null);
+        View backdrop = root.findViewById(R.id.l3_native_select_backdrop);
+        View placeholder = root.findViewById(R.id.l3_native_select_anchor);
+        ScrollView viewport = root.findViewById(R.id.l3_native_select_viewport);
+        LinearLayout groups = root.findViewById(R.id.l3_native_select_groups);
+        MaterialCardView firstCard = root.findViewById(R.id.l3_native_select_card);
 
-    /**
-     * 以 {@code anchorBounds} 为起点展开，并用 {@code windowAnchor} 取窗口 token。
-     *
-     * <p>{@code windowAnchor} 必须是一个已经 attach 到窗口的 View —— 弹层内容自己还没挂上，
-     * 拿不到 token。Compose 侧传 {@code LocalView} 即可。
-     */
-    public void show(@Nullable Rect anchorBounds, @Nullable View windowAnchor) {
-        if (isShowing()) return;
-        if (items.isEmpty()) return;
-        this.anchorBounds = anchorBounds;
-
-        View content = LayoutInflater.from(context).inflate(R.layout.l3_native_select_menu, null);
-        View anchorPlaceholder = content.findViewById(R.id.l3_native_select_anchor);
-        card = content.findViewById(R.id.l3_native_select_card);
-        itemContainer = content.findViewById(R.id.l3_native_select_items);
-        groupsContainer = content.findViewById(R.id.l3_native_select_groups);
-
-        bindItems();
-        placeAnchor(anchorBounds, anchorPlaceholder);
-
-        popup = new PopupWindow(
-                content,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                true
+        PopupWindow shown = new PopupWindow(
+                root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                true // 让弹层窗口先处理系统返回
         );
-        // 透明背景 + 不拦外部触摸：点外面由 PopupWindow 自己关掉
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-        popup.setTouchable(true);
-        popup.setAnimationStyle(0);
-        popup.setOnDismissListener(this::onDismissed);
+        // 点击全屏弹层内的空白处由 backdrop 接收。保留窗口外事件用于弹层被系统裁剪的情形。
+        shown.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        shown.setOutsideTouchable(true);
+        shown.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        shown.setAnimationStyle(0);
+        shown.setOnDismissListener(() -> onDismissed(shown));
+        backdrop.setOnClickListener(v -> dismissWithAnimation(shown, null));
+        bindItems(groups, firstCard, action -> dismissWithAnimation(shown, action));
 
-        // 有真实锚点时按它定位；没有就退回占位 View（此时多半会因为没有 token 而失败，
-        // 但保留了「有人已经把它挂上去」的情形）
-        View tokenSource = windowAnchor != null ? windowAnchor : anchorPlaceholder;
-        popup.showAtLocation(tokenSource.getRootView(), Gravity.TOP | Gravity.START, 0, 0);
+        shown.showAtLocation(hostRoot, Gravity.TOP | Gravity.LEFT, 0, 0);
+        popup = shown;
+        OneShotPreDrawListener.add(root, () -> {
+            if (popup != shown || closing) return;
+            int[] popupScreen = new int[2];
+            root.getLocationOnScreen(popupScreen);
+            if (anchor != null) {
+                int[] hostScreen = new int[2];
+                int[] hostWindow = new int[2];
+                hostRoot.getLocationOnScreen(hostScreen);
+                hostRoot.getLocationInWindow(hostWindow);
+                anchor.offset(
+                        hostScreen[0] - hostWindow[0] - popupScreen[0],
+                        hostScreen[1] - hostWindow[1] - popupScreen[1]);
+                place(placeholder, anchor.left, anchor.top, anchor.width(), anchor.height());
+            }
+            Rect safe = safeBoundsInPopup(hostRoot, root, popupScreen);
+            if (safe.isEmpty()) {
+                shown.dismiss();
+                return;
+            }
+            positionMenu(viewport, groups, safe, anchor);
 
-        // 布局落定后再算菜单位置与容器变换：此时才知道菜单卡的实际高度
-        content.post(() -> {
-            if (popup == null || card == null) return;
-            positionCard(anchorBounds);
-            playOpenTransform(anchorPlaceholder, card);
+            // LayoutParams 生效后才显示菜单，容器变换也用这一帧的布局捕获终点。
+            OneShotPreDrawListener.add(root, () -> {
+                if (popup != shown || closing) return;
+                viewport.setVisibility(View.VISIBLE);
+                if (anchor != null && canTransform(viewport)) {
+                    beginTransform(root, placeholder, firstCard, true);
+                }
+                firstCard.setVisibility(View.VISIBLE);
+            });
         });
     }
 
-    /** 以某个 View 的屏幕矩形为起点展开。非 Compose 场景用。 */
+    /** 以某个 View 的窗口矩形为起点展开。非 Compose 场景用。 */
     public void show(@NonNull View anchor) {
         int[] location = new int[2];
         anchor.getLocationInWindow(location);
@@ -386,201 +384,115 @@ public final class NativeSelectMenu {
                 location[1],
                 location[0] + anchor.getWidth(),
                 location[1] + anchor.getHeight()
-        ));
+        ), anchor);
     }
 
+    /** 宿主主动关闭时不回调，也不执行尚在等待关闭的动作。 */
     public void dismiss() {
-        if (popup != null) popup.dismiss();
+        PopupWindow shown = popup;
+        if (shown == null) return;
+        shown.setOnDismissListener(null);
+        shown.dismiss();
+        resetPopup();
     }
 
     // region 内部
 
-    /** 把占位 View 摆到触发按钮的窗口矩形上 —— 这就是容器变换的起点。 */
-    private void placeAnchor(@Nullable Rect bounds, @NonNull View placeholder) {
-        if (bounds == null) {
-            // 没有起点信息：占位收到 0 尺寸，容器变换退化成从一点淡入
-            ViewGroup.LayoutParams lp = placeholder.getLayoutParams();
-            lp.width = 0;
-            lp.height = 0;
-            placeholder.setLayoutParams(lp);
-            return;
-        }
-        ViewGroup.LayoutParams lp = placeholder.getLayoutParams();
-        lp.width = Math.max(1, bounds.width());
-        lp.height = Math.max(1, bounds.height());
-        placeholder.setLayoutParams(lp);
-        placeholder.setX(bounds.left);
-        placeholder.setY(bounds.top);
-    }
-
-    /**
-     * 按 M3 的规则给菜单卡定位：优先在按钮下方，放不下翻到上方；
-     * 水平方向超界就往回收。
-     *
-     * <p>这段逻辑对应 M3 {@code DropdownMenuPositionProvider} 的行为，
-     * 只是这里要同时处理占位 View 与卡片两块，所以自己算。
-     */
-    private void positionCard(@Nullable Rect anchor) {
-        if (card == null) return;
-        // 多组时高度是所有组之和，所以要量最外层那个竖排容器，不是第一张卡
-        View measured = groupsContainer != null ? groupsContainer : card;
-        View root = (View) measured.getParent();
-        if (root == null) root = (View) card.getParent();
-        if (root == null) return;
-
-        int margin = dp(EDGE_MARGIN_DP);
-        int minWidth = dp(MIN_WIDTH_DP);
-        int maxWidth = dp(MAX_WIDTH_DP);
-
-        int anchorLeft = anchor != null ? anchor.left : 0;
-        int anchorTop = anchor != null ? anchor.top : 0;
-        int anchorWidth = anchor != null ? anchor.width() : 0;
-        int anchorHeight = anchor != null ? anchor.height() : 0;
-
-        int availableWidth = root.getWidth() - margin * 2;
-        int targetWidth = Math.max(minWidth, Math.min(anchorWidth, maxWidth));
-        targetWidth = Math.min(targetWidth, availableWidth);
-
-        // 先按目标宽度量一遍，拿到真实高度
-        measured.measure(
-                View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        );
-        int cardWidth = measured.getMeasuredWidth();
-        int cardHeight = measured.getMeasuredHeight();
-
-        // 垂直：优先下方，放不下翻到上方，都不行就贴边并让内部滚动
-        int spaceBelow = root.getHeight() - (anchorTop + anchorHeight) - margin;
-        int spaceAbove = anchorTop - margin;
-        int y;
-        if (cardHeight <= spaceBelow) {
-            y = anchorTop + anchorHeight;
-        } else if (cardHeight <= spaceAbove) {
-            y = anchorTop - cardHeight;
+    @NonNull
+    private Rect safeBoundsInPopup(
+            @NonNull View hostRoot, @NonNull View popupRoot, @NonNull int[] popupScreen
+    ) {
+        Rect safe = new Rect();
+        WindowInsetsCompat windowInsets = ViewCompat.getRootWindowInsets(hostRoot);
+        if (windowInsets != null) {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            int[] hostScreen = new int[2];
+            hostRoot.getLocationOnScreen(hostScreen);
+            safe.set(hostScreen[0] + insets.left, hostScreen[1] + insets.top,
+                    hostScreen[0] + hostRoot.getWidth() - insets.right,
+                    hostScreen[1] + hostRoot.getHeight() - insets.bottom);
         } else {
-            // 两边都放不下：选空间大的一侧，高度收到该侧可用空间
-            boolean below = spaceBelow >= spaceAbove;
-            int limit = Math.max(dp(96), below ? spaceBelow : spaceAbove);
-            measured.measure(
-                    View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST)
-            );
-            cardWidth = measured.getMeasuredWidth();
-            cardHeight = measured.getMeasuredHeight();
-            y = below ? anchorTop + anchorHeight : anchorTop - cardHeight;
+            hostRoot.getWindowVisibleDisplayFrame(safe);
         }
-
-        // 水平：与按钮左边缘对齐；右边超界就向左收，左边超界就贴左边
-        int x = anchorLeft;
-        if (x + cardWidth > root.getWidth() - margin) {
-            x = root.getWidth() - margin - cardWidth;
-        }
-        if (x < margin) x = margin;
-
-        // 先让所有分组卡同宽，再设容器尺寸。
-        // 顺序很重要：alignGroupWidths 改的是子卡的 LayoutParams，
-        // 必须在父容器 measure 之前改，否则量出来的高度是旧宽度下的
-        alignGroupWidths(cardWidth);
-
-        ViewGroup.LayoutParams lp = measured.getLayoutParams();
-        lp.width = cardWidth;
-        lp.height = cardHeight;
-        measured.setLayoutParams(lp);
-
-        // 显式走一遍测量与布局：改 LayoutParams 之后如果没有后续的
-        // requestLayout 周期，子卡还是按旧宽度画。
-        //
-        // 只用 layout() 不用 setX/setY —— 两者都会落到 layout()，
-        // 混着调后一次会覆盖前一次，位置会飘。
-        // 这里父容器是 Popup 根，铺满窗口且没有 padding，
-        // 所以窗口坐标可以直接当父容器内坐标用
-        measured.measure(
-                View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(cardHeight, View.MeasureSpec.EXACTLY)
-        );
-        measured.layout(x, y, x + cardWidth, y + cardHeight);
+        safe.offset(-popupScreen[0], -popupScreen[1]);
+        // 弹层可能已由系统栏或分屏窗口裁过，取交集，避免在弹层上再扣一次 insets。
+        if (!safe.intersect(0, 0, popupRoot.getWidth(), popupRoot.getHeight())) safe.setEmpty();
+        return safe;
     }
 
-    /** 让所有分组卡同宽。第一张卡是容器变换的终点，宽度以它为准。 */
-    private void alignGroupWidths(int width) {
-        if (groupsContainer == null) return;
-        for (int i = 1; i < groupsContainer.getChildCount(); i++) {
-            View child = groupsContainer.getChildAt(i);
-            ViewGroup.LayoutParams lp = child.getLayoutParams();
-            lp.width = width;
-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            child.setLayoutParams(lp);
+    private void positionMenu(
+            @NonNull ScrollView viewport, @NonNull LinearLayout groups,
+            @NonNull Rect safe, @Nullable Rect anchor
+    ) {
+        int margin = dp(EDGE_MARGIN_DP);
+        safe.inset(Math.min(margin, (safe.width() - 1) / 2),
+                Math.min(margin, (safe.height() - 1) / 2));
+        int anchorWidth = anchor != null ? anchor.width() : 0;
+        int width = Math.min(safe.width(), Math.max(dp(MIN_WIDTH_DP),
+                Math.min(anchorWidth, dp(MAX_WIDTH_DP))));
+        groups.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int height = Math.min(safe.height(), groups.getMeasuredHeight());
+        int x = safe.left;
+        int y = safe.top;
+        if (anchor != null) {
+            x = Math.max(safe.left, Math.min(anchor.left, safe.right - width));
+            int top = Math.max(safe.top, Math.min(anchor.top, safe.bottom));
+            int bottom = Math.max(safe.top, Math.min(anchor.bottom, safe.bottom));
+            int above = top - safe.top;
+            int below = safe.bottom - bottom;
+            if (height <= below) {
+                y = bottom;
+            } else if (height <= above) {
+                y = top - height;
+            } else if (Math.max(above, below) < dp(48)) {
+                // 两侧都放不下一项时允许盖住锚点，给可滚动区域留足高度。
+                y = Math.min(bottom, safe.bottom - height);
+            } else if (below >= above) {
+                height = below;
+                y = bottom;
+            } else {
+                height = above;
+                y = top - height;
+            }
         }
+        place(viewport, x, y, width, height);
     }
 
-    /** 展开：从占位 View 长成菜单卡。 */
-    private void playOpenTransform(@NonNull View start, @NonNull View end) {
-        View root = findPopupRoot();
-        if (root == null) return;
+    private void place(@NonNull View view, int left, int top, int width, int height) {
+        // 实体边距使用物理坐标，让 FrameLayout 重排时仍把触摸区域摆在原处。
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height,
+                Gravity.LEFT | Gravity.TOP);
+        lp.leftMargin = left;
+        lp.topMargin = top;
+        view.setLayoutParams(lp);
+    }
 
-        if (!animationsEffective) {
-            end.setVisibility(View.VISIBLE);
-            return;
-        }
+    private boolean canTransform(@NonNull ScrollView viewport) {
+        // 变换会把卡绘制到根的 overlay，长菜单不能借此绕过滚动区域的裁剪。
+        return animationsEffective && viewport.isShown()
+                && viewport.getChildAt(0).getHeight() <= viewport.getHeight();
+    }
 
-        MaterialContainerTransform transform = new MaterialContainerTransform(context, true);
+    private void beginTransform(
+            @NonNull FrameLayout root, @NonNull View start, @NonNull View end, boolean opening
+    ) {
+        MaterialContainerTransform transform = new MaterialContainerTransform(context, opening);
         transform.setStartView(start);
         transform.setEndView(end);
-        // 只让终点参与，起点那份不跟着播
         transform.addTarget(end);
         transform.setScrimColor(Color.TRANSPARENT);
-        // drawingViewId 指到 Popup 的根：MaterialContainerTransform 内部会走
-        // findAncestorById(endView, id) 那条分支（因为 id 不等于 endView 自己的 id），
-        // 找到的就是 Popup 自己的根 View，坐标不会跨窗口算错
         transform.setDrawingViewId(root.getId());
         transform.setDuration(transformDurationMillis);
-
-        TransitionManager.beginDelayedTransition((ViewGroup) root, transform);
-        end.setVisibility(View.VISIBLE);
+        TransitionManager.beginDelayedTransition(root, transform);
     }
 
-    /** 收起：菜单卡缩回触发按钮。 */
-    private void playCloseTransform(@NonNull Runnable afterDismiss) {
-        if (card == null || !animationsEffective) {
-            afterDismiss.run();
-            return;
-        }
-        // card 的父是 groupsContainer（第一组那张卡），不是 Popup 根。
-        // 要往上找到 Popup 根，anchor 才在它里面
-        View root = findPopupRoot();
-        if (root == null) {
-            afterDismiss.run();
-            return;
-        }
-
-        // 收起：卡片缩回那块占位 View（它的位置就是触发按钮的位置）。
-        // 两端仍在同一个 Popup 里，所以这段容器变换成立 —— 视觉上是「菜单缩回按钮」。
-        View placeholder = root.findViewById(R.id.l3_native_select_anchor);
-        if (placeholder == null) {
-            afterDismiss.run();
-            return;
-        }
-
-        MaterialContainerTransform transform = new MaterialContainerTransform(context, false);
-        transform.setStartView(card);
-        transform.setEndView(placeholder);
-        transform.addTarget(placeholder);
-        transform.setScrimColor(Color.TRANSPARENT);
-        // drawingViewId 指到 Popup 的根：MaterialContainerTransform 内部会走
-        // findAncestorById(endView, id) 那条分支（因为 id 不等于 endView 自己的 id），
-        // 找到的就是 Popup 自己的根 View，坐标不会跨窗口算错
-        transform.setDrawingViewId(root.getId());
-        transform.setDuration(transformDurationMillis);
-
-        TransitionManager.beginDelayedTransition((ViewGroup) root, transform);
-        card.setVisibility(View.INVISIBLE);
-        // 等动画走完再真正关窗口
-        root.postDelayed(afterDismiss, transformDurationMillis);
-    }
-
-    private void bindItems() {
-        if (itemContainer == null) return;
-        itemContainer.removeAllViews();
+    private void bindItems(
+            @NonNull LinearLayout groupsContainer, @NonNull MaterialCardView firstCard,
+            @NonNull Consumer<Runnable> selectAction
+    ) {
+        LinearLayout itemContainer = firstCard.findViewById(R.id.l3_native_select_items);
 
         // 按 groupIndex 切成若干段，每段一张卡
         List<List<Item>> groups = new ArrayList<>();
@@ -593,15 +505,13 @@ public final class NativeSelectMenu {
 
         // 第一张卡的圆角也要按组数算：只有一组时四角 16dp，
         // 多组时它是首组（上 16、下 8）。XML 里写死的 16dp 只适用于单组
-        if (card != null) {
-            applyGroupCorners(card, 0, groups.size());
-        }
+        applyGroupCorners(firstCard, 0, groups.size());
 
         for (int g = 0; g < groups.size(); g++) {
-            LinearLayout container = g == 0 ? itemContainer : createGroupContainer(g, groups.size());
-            if (container == null) continue;
+            LinearLayout container = g == 0 ? itemContainer
+                    : createGroupContainer(groupsContainer, g, groups.size());
             for (Item item : groups.get(g)) {
-                addItemView(container, item, groups.get(g));
+                addItemView(container, item, selectAction);
             }
         }
     }
@@ -612,13 +522,13 @@ public final class NativeSelectMenu {
      * <p>圆角按 M3 的 {@code MenuDefaults.groupShape} 规则：
      * 只有一组时四角 16dp；首组上 16 下 8；末组上 8 下 16；中间四角 8。
      */
-    @Nullable
-    private LinearLayout createGroupContainer(int groupIndex, int groupCount) {
-        if (groupsContainer == null || card == null) return null;
-
+    @NonNull
+    private LinearLayout createGroupContainer(
+            @NonNull LinearLayout groupsContainer, int groupIndex, int groupCount
+    ) {
         MaterialCardView groupCard = new MaterialCardView(context);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(2);
         groupCard.setLayoutParams(cardLp);
         groupCard.setCardBackgroundColor(colorAttr(
@@ -636,7 +546,6 @@ public final class NativeSelectMenu {
         groupCard.addView(inner, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // 保持与第一张卡同宽：等第一张卡量完之后再对齐，这里先按 wrap 放进去
         groupsContainer.addView(groupCard);
         return inner;
     }
@@ -691,7 +600,7 @@ public final class NativeSelectMenu {
     private void addItemView(
             @NonNull LinearLayout container,
             @NonNull Item item,
-            @NonNull List<Item> group
+            @NonNull Consumer<Runnable> selectAction
     ) {
         switch (item.kind) {
             case DIVIDER: {
@@ -782,15 +691,11 @@ public final class NativeSelectMenu {
                         item.selected && !item.destructive ? View.VISIBLE : View.GONE);
 
                 if (item.enabled) {
-                    row.setOnClickListener(v -> {
-                        if (listener != null) listener.onItemClick(item);
-                        dismissWithAnimation(item.action);
-                    });
+                    row.setOnClickListener(v -> selectAction.accept(item.action));
                     // 长按：快捷消息菜单用来「替换」而不是「追加」
                     if (item.longAction != null) {
                         row.setOnLongClickListener(v -> {
-                            if (listener != null) listener.onItemClick(item);
-                            dismissWithAnimation(item.longAction);
+                            selectAction.accept(item.longAction);
                             return true;
                         });
                     }
@@ -801,32 +706,35 @@ public final class NativeSelectMenu {
         }
     }
 
-    /** 点中一项：先播收起动画，动画结束再执行动作。 */
-    private void dismissWithAnimation(@Nullable Runnable action) {
-        playCloseTransform(() -> {
-            if (popup != null) popup.dismiss();
-            if (action != null) action.run();
-        });
-    }
-
-    /** 往上找到 Popup 的根（id = l3_native_select_root）。 */
-    @Nullable
-    private View findPopupRoot() {
-        View current = card;
-        while (current != null) {
-            if (current.getId() == R.id.l3_native_select_root) return current;
-            View parent = (View) current.getParent();
-            current = parent;
+    private void dismissWithAnimation(@NonNull PopupWindow shown, @Nullable Runnable action) {
+        if (popup != shown || closing) return;
+        closing = true;
+        pendingAction = action;
+        FrameLayout root = (FrameLayout) shown.getContentView();
+        ScrollView viewport = root.findViewById(R.id.l3_native_select_viewport);
+        View placeholder = root.findViewById(R.id.l3_native_select_anchor);
+        if (placeholder.getWidth() == 0 || placeholder.getHeight() == 0 || !canTransform(viewport)) {
+            shown.dismiss();
+            return;
         }
-        return null;
+        View firstCard = root.findViewById(R.id.l3_native_select_card);
+        beginTransform(root, firstCard, placeholder, false);
+        viewport.setVisibility(View.INVISIBLE);
+        root.postDelayed(shown::dismiss, transformDurationMillis);
     }
 
-    private void onDismissed() {
+    private void onDismissed(@NonNull PopupWindow shown) {
+        if (popup != shown) return;
+        Runnable action = pendingAction;
+        resetPopup();
+        if (dismissListener != null) dismissListener.onDismiss();
+        if (action != null) action.run();
+    }
+
+    private void resetPopup() {
         popup = null;
-        card = null;
-        itemContainer = null;
-        groupsContainer = null;
-        anchorBounds = null;
+        closing = false;
+        pendingAction = null;
     }
 
     private int dp(int value) {

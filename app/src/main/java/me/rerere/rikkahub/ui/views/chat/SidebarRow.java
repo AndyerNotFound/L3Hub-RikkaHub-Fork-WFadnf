@@ -45,8 +45,6 @@ public final class SidebarRow {
      * 长按不该弹编辑菜单。
      */
     @Nullable public final String folderId;
-    /** 日期段的 ISO 日期（yyyy-MM-dd）。只有 {@link Kind#DATE_HEADER} 有值。 */
-    @Nullable public final String date;
     // endregion
 
     // region 会话行用
@@ -75,7 +73,6 @@ public final class SidebarRow {
             int count,
             boolean collapsed,
             @Nullable String folderId,
-            @Nullable String date,
             @NonNull String conversationId,
             @NonNull String title,
             boolean pinned,
@@ -89,7 +86,6 @@ public final class SidebarRow {
         this.count = count;
         this.collapsed = collapsed;
         this.folderId = folderId;
-        this.date = date;
         this.conversationId = conversationId;
         this.title = title;
         this.pinned = pinned;
@@ -106,24 +102,23 @@ public final class SidebarRow {
             @Nullable String folderId
     ) {
         return new SidebarRow(
-                Kind.FOLDER_HEADER, key, label, count, collapsed, folderId, null,
+                Kind.FOLDER_HEADER, key, label, count, collapsed, folderId,
                 "", "", false, false, false, 0);
     }
 
     public static SidebarRow dateHeader(
             @NonNull String key,
             @NonNull String label,
-            boolean collapsed,
-            @NonNull String isoDate
+            boolean collapsed
     ) {
         return new SidebarRow(
-                Kind.DATE_HEADER, key, label, 0, collapsed, null, isoDate,
+                Kind.DATE_HEADER, key, label, 0, collapsed, null,
                 "", "", false, false, false, 1);
     }
 
     public static SidebarRow pinnedHeader(@NonNull String key, @NonNull String label) {
         return new SidebarRow(
-                Kind.PINNED_HEADER, key, label, 0, false, null, null,
+                Kind.PINNED_HEADER, key, label, 0, false, null,
                 "", "", false, false, false, 0);
     }
 
@@ -136,7 +131,7 @@ public final class SidebarRow {
             int depth
     ) {
         return new SidebarRow(
-                Kind.CONVERSATION, "c:" + conversationId, title, 0, false, null, null,
+                Kind.CONVERSATION, "c:" + conversationId, title, 0, false, null,
                 conversationId, title, pinned, loading, checked, depth);
     }
 
@@ -158,16 +153,6 @@ public final class SidebarRow {
     @NonNull
     public UUID requireConversationId() {
         return UUID.fromString(conversationId);
-    }
-
-    @Nullable
-    public UUID folderUuid() {
-        if (folderId == null) return null;
-        try {
-            return UUID.fromString(folderId);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     /**

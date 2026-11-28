@@ -52,7 +52,6 @@ import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
 import org.koin.androidx.compose.koinViewModel
-import java.time.LocalDate
 import kotlin.uuid.Uuid
 
 /**
@@ -81,7 +80,7 @@ internal fun NativeSidebarHost(
     val themedContext = rememberNativeChatContext()
     // 运行期调色板：侧边栏是 Java View，颜色不走 Compose，得显式喂进去
     val theme = nativeChatTheme()
-    // ChatDrawerVM 要 SavedStateHandle（记滚动位置与折叠状态），
+    // ChatDrawerVM 要 SavedStateHandle（记滚动位置），
     // 而 SavedStateHandle 只有能提供 SavedStateRegistry 的 owner 才给得出来。
     // 用默认 owner 会抛 InstanceCreationException: Could not create instance for ChatDrawerVM。
     // 这里钉到 Activity：它一定是 ComponentActivity，注册表齐全。
@@ -92,8 +91,7 @@ internal fun NativeSidebarHost(
 
     val historyState = drawerVm.sidebarHistory.collectAsStateWithLifecycle()
     val history = historyState.value
-    val collapsedDates by drawerVm.collapsedDates.collectAsStateWithLifecycle()
-    val collapsedFolders by drawerVm.collapsedFolders.collectAsStateWithLifecycle()
+    val collapsedSections by drawerVm.collapsedSections.collectAsStateWithLifecycle()
     val conversationJobs by listVm.conversationJobs.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
@@ -123,16 +121,14 @@ internal fun NativeSidebarHost(
     val rows = remember(
         history.sections,
         selectedFolderId,
-        collapsedDates,
-        collapsedFolders,
+        collapsedSections,
         conversationJobs,
         selectedIds,
     ) {
         buildSidebarRows(
             sections = history.sections,
             folderId = selectedFolderId,
-            collapsedDates = collapsedDates,
-            collapsedFolders = collapsedFolders,
+            collapsedSections = collapsedSections,
             runningIds = conversationJobs.keys.map { it.toString() }.toSet(),
             checkedIds = selectedIds,
             defaultLabel = appContext.getString(R.string.chat_page_folder_default),
@@ -212,20 +208,7 @@ internal fun NativeSidebarHost(
                         }
 
                         override fun onHeaderClick(row: SidebarRow) {
-                            when (row.kind) {
-                                SidebarRow.Kind.FOLDER_HEADER ->
-                                    drawerVm.toggleFolderCollapsed(
-                                        row.folderUuid()?.let { Uuid.parse(it.toString()) }
-                                    )
-
-                                SidebarRow.Kind.DATE_HEADER ->
-                                    row.date?.let { iso ->
-                                        runCatching { LocalDate.parse(iso) }.getOrNull()
-                                            ?.let { drawerVm.toggleDateCollapsed(it) }
-                                    }
-
-                                else -> Unit
-                            }
+                            if (row.isCollapsible) drawerVm.toggleSectionCollapsed(row.key)
                         }
 
                         override fun onFolderHeaderLongClick(rowView: View, row: SidebarRow) {

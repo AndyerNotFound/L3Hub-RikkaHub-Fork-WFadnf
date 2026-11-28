@@ -1,64 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  公用选择菜单的 Popup 内容。
-
-  结构是为容器变换服务的：
-  - anchor 是一块透明的占位，尺寸 = 触发按钮的大小，位置 = 触发按钮的屏幕位置。
-    它不画任何东西，只提供一个「起点矩形」。
-  - card 是真正参与容器变换的那张卡（第一组）。展开时从 anchor 长到这里。
-
-  两者在同一个 FrameLayout 里 —— MaterialContainerTransform 要求起点和终点共享父容器，
-  因为动画期间两者都会被绘制到父容器的 overlay 层。
-
-  为什么外层还有一层 groups：
-  菜单可能分成多段（比如「概览/导出」一段、「删除」单独一段），每段是独立的一张卡，
-  段间留 2dp 空隙。容器变换只作用在第一段上 —— 多张卡同时做变换会各自缩放，
-  看起来很乱；其余几段跟着第一段一起淡入就行。
--->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/l3_native_select_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-  <!--
-    起点占位：透明、不接收触摸。位置与尺寸由 Java 侧按触发按钮的窗口矩形设置。
-  -->
+  <!-- 在菜单及其触摸区域后面，只接收空白处的点击。 -->
+  <View
+      android:id="@+id/l3_native_select_backdrop"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:focusable="false"
+      android:importantForAccessibility="no" />
+
+  <!-- 透明的容器变换起点。尺寸和位置使用弹层根的局部坐标。 -->
   <View
       android:id="@+id/l3_native_select_anchor"
-      android:layout_width="1dp"
-      android:layout_height="1dp"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
       android:visibility="invisible" />
 
-  <!-- 所有分组竖排；每段一张卡，段间 2dp -->
-  <LinearLayout
-      android:id="@+id/l3_native_select_groups"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:orientation="vertical">
+  <!-- 定位后再显示，以免菜单各组先在原点闪现。 -->
+  <ScrollView
+      android:id="@+id/l3_native_select_viewport"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:clickable="true"
+      android:overScrollMode="ifContentScrolls"
+      android:visibility="invisible">
 
-    <!--
-      第一组：容器变换的终点。后面几组由 Java 侧动态插入到这个容器之后。
-    -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/l3_native_select_card"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/l3_native_select_groups"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minWidth="200dp"
-        android:visibility="invisible"
-        app:cardBackgroundColor="?attr/colorSurfaceContainer"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="3dp"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp">
+        android:orientation="vertical">
 
-      <LinearLayout
-          android:id="@+id/l3_native_select_items"
+      <!-- 第一组参与容器变换，其余组由 Java 插入。 -->
+      <com.google.android.material.card.MaterialCardView
+          android:id="@+id/l3_native_select_card"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:orientation="vertical"
-          android:paddingTop="6dp"
-          android:paddingBottom="6dp" />
-    </com.google.android.material.card.MaterialCardView>
-  </LinearLayout>
+          android:visibility="invisible"
+          app:cardBackgroundColor="?attr/colorSurfaceContainer"
+          app:cardCornerRadius="16dp"
+          app:cardElevation="3dp"
+          app:strokeColor="?attr/colorOutlineVariant"
+          app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:id="@+id/l3_native_select_items"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp" />
+      </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+  </ScrollView>
 </FrameLayout>

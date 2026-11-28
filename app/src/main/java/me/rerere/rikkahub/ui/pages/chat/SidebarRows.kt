@@ -1,8 +1,9 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import me.rerere.rikkahub.ui.views.chat.SidebarRow
-import java.time.LocalDate
 import kotlin.uuid.Uuid
+
+internal fun sidebarFolderHeaderKey(sectionKey: String): String = "f:$sectionKey"
 
 /**
  * 把当前 Tab 的会话分组摊平成 Java 行模型。
@@ -11,8 +12,7 @@ import kotlin.uuid.Uuid
 internal fun buildSidebarRows(
     sections: List<SidebarSection>,
     folderId: Uuid?,
-    collapsedDates: Set<LocalDate>,
-    collapsedFolders: Set<String>,
+    collapsedSections: Set<String>,
     runningIds: Set<String>,
     checkedIds: Set<String>,
     defaultLabel: String,
@@ -21,13 +21,13 @@ internal fun buildSidebarRows(
     val rows = ArrayList<SidebarRow>()
     for (section in sections) {
         if (folderId != null && section.folderId != folderId) continue
-        val sectionKey = folderCollapseKey(section.folderId)
 
         // 文件夹折叠属于全量视图。单独打开文件夹 Tab 时没有文件夹标题可以展开。
         if (folderId == null) {
-            val collapsed = sectionKey in collapsedFolders
+            val key = sidebarFolderHeaderKey(section.key)
+            val collapsed = key in collapsedSections
             rows += SidebarRow.folderHeader(
-                "f:$sectionKey",
+                key,
                 section.label.ifBlank { defaultLabel },
                 section.items.count { it is ConversationListItem.Item },
                 collapsed,
@@ -41,20 +41,16 @@ internal fun buildSidebarRows(
         for (item in section.items) {
             when (item) {
                 is ConversationListItem.DateHeader -> {
-                    collapsedWeek = item.date in collapsedDates
+                    val key = "d:${section.key}:${item.date}"
+                    collapsedWeek = key in collapsedSections
                     conversationDepth = 2
-                    rows += SidebarRow.dateHeader(
-                        "d:$sectionKey:${item.date}",
-                        item.label,
-                        collapsedWeek,
-                        item.date.toString(),
-                    )
+                    rows += SidebarRow.dateHeader(key, item.label, collapsedWeek)
                 }
 
                 ConversationListItem.PinnedHeader -> {
                     collapsedWeek = false
                     conversationDepth = 2
-                    rows += SidebarRow.pinnedHeader("p:$sectionKey", pinnedLabel)
+                    rows += SidebarRow.pinnedHeader("p:${section.key}", pinnedLabel)
                 }
 
                 is ConversationListItem.Item -> {
