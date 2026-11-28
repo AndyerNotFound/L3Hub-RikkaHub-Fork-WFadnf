@@ -6,11 +6,19 @@
   weight=1 的 spacer 不是 MaterialButton，塞进组里会在
   getChildButton() 的硬 cast 上炸掉，所以按 spacer 切成左右两组。
 
-  挤压效果（M3 Expressive 的 child size change）不写属性：
-  Widget.Material3Expressive.MaterialButtonGroup 默认就带
-  @xml/m3_button_group_child_size_change —— 按下 15%、其余 0%，
-  按下时那一颗撑开、把旁边的挤窄，就是「挤压」。写 app:buttonSizeChange="@null"
-  才会关掉它（composer 那两组是故意关的，因为旁边挂着 weight 撑满的模型胶囊）。
+  buttonSizeChange 清成 @null：这里不要 M3 Expressive 的 15% 按压挤压。
+
+  组默认带 @xml/m3_button_group_child_size_change（按下 15%、其余 0%），而这份形变
+  是直接改子按钮的 layoutParams.width 做出来的
+  （MaterialButton#updatePaddingsAndSizeForWidthAnimation），基准 originalWidth 在
+  MaterialButton#onLayout 里按 getMeasuredWidth() 记一次；可组自己的
+  onLayout(changed) 又会 recoverAllChildrenLayoutParams() 把原 params 换回去、把
+  originalWidth 清成 UNSET。两边来回拉扯，形变途中的宽度就被当成新基准 ——
+  每点一次，按钮永久宽一点或窄一点，旁边的再跟着缩一点，也就是「点按后宽度持续变化」。
+  顺带形变每帧 setLayoutParams 都会 requestLayout，空转的 measure/layout 循环停不下来。
+
+  底栏这几颗是固定 40dp 的纯图标按钮，本来也没有可供挤压的余量，清掉最干净。
+  按下的反馈仍由 ripple（NativeSidebar#bindActionButton 里的 setRippleColor）给。
 
   子按钮用 ?attr/materialIconButtonFilledStyle：primary 容器、onPrimary 内容、
   没有描边。容器色和图标色由 NativeSidebar#bindActionButton 从运行期调色板覆写，
@@ -32,6 +40,7 @@
       android:layout_height="wrap_content"
       android:gravity="center_vertical"
       android:spacing="4dp"
+      app:buttonSizeChange="@null"
       app:overflowMode="none">
 
     <com.google.android.material.button.MaterialButton
@@ -95,6 +104,7 @@
       android:layout_height="wrap_content"
       android:gravity="center_vertical"
       android:spacing="4dp"
+      app:buttonSizeChange="@null"
       app:overflowMode="none">
 
     <com.google.android.material.button.MaterialButton

@@ -661,9 +661,12 @@ public final class NativeSidebar extends LinearLayout {
      * 这里只把颜色从运行期调色板灌进去 —— 布局里的 {@code ?attr} 解析的是静态的
      * {@code Theme.L3Hub.NativeChat}，那是 baseline 紫，跟界面对不上。
      *
-     * <p>按下时的「挤压」不用在这里做：{@code MaterialButtonGroup} 默认带
-     * {@code @xml/m3_button_group_child_size_change}，按下 15%、其余 0%，
-     * 组会把宽度变化分给相邻的按钮。
+     * <p>按下时的「挤压」不在这里做，而且刻意关掉了：布局里两组都写了
+     * {@code app:buttonSizeChange="@null"}。组默认的 15% 形变是改子按钮的
+     * {@code layoutParams.width}，而组的 {@code onLayout(changed)} 又会把原 params
+     * 换回去、把基准宽度清成 UNSET —— 两边打架的结果是每按一次按钮就永久变宽或变窄
+     * 一点，连带动画帧不停 {@code requestLayout}（详见布局文件里的注释）。
+     * 按下反馈只剩 ripple。
      */
     private void bindActionButton(
             @Nullable MaterialButton button,
