@@ -358,7 +358,7 @@
 ### 6.2 生成期间的界面行为
 - 停止按钮：见 5.4（输入框为空时发送位变 `Cancel01` + `errorContainer`）。
 - 输入框非空时多出「插话」按钮（`MessageAdd01`），打断当前回复立刻发送。
-- 列表自动贴底：`enableAutoScroll` 开时每帧按缺口 `scrollBy`；新助手消息追加时先 `animateScrollToItem`。
+- 列表底部锁定：`enableAutoScroll` 开时，只要 `isAtBottom` 就按缺口逐帧 `scrollBy` 补位，任何来源的高度变化（生成增长、键盘收放、卡片收放、图片加载）都锁回底部，不限生成期间；手动滚动时不补，滚离底部不拽回，滚回底部锁定恢复。新助手消息追加时先 `animateScrollToItem`。
 - 为省帧：生成中撤掉列表的 `hazeSource`、顶部渐隐（`topFadingEdge(enabled = !loading)`）与滚动模糊（`followScrollBlurPaused`）；气泡与思考卡在流式期间改用静态底色（不重采样模糊）。
 
 ### 6.3 错误提示

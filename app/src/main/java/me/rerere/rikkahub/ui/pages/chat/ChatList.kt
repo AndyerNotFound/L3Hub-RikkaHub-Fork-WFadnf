@@ -615,9 +615,14 @@ private fun ChatListNormal(
             bottom = 32.dp + innerPadding.calculateBottomPadding() + floatingBarExtent,
         )
 
-        // 自动滚动到底部：只补最后一项到视口底部之间差的那一段。
-        // 原来每次都 requestScrollToItem 一把贴底，内容每长一截就跳一次，流式输出看着是一格一格地窜；
-        // 按缺口逐帧补，每帧只挪内容真正长出来的那几像素，位移才连得起来，滚动模糊也才有东西可跟。
+        // 底部锁定：处在最底部时锁定位置，任何来源的高度变化（生成中的正文增长、
+        // 键盘收放、清单卡收放、图片加载撑高）都按缺口补回去，不只限生成期间——
+        // 否则一收键盘，贴底的位置就丢了。
+        // 只补最后一项到视口底部之间差的那一段：原来每次都 requestScrollToItem 一把贴底，
+        // 内容每长一截就跳一次，流式输出看着是一格一格地窜；按缺口逐帧补，每帧只挪
+        // 内容真正长出来的那几像素，位移才连得起来，滚动模糊也才有东西可跟。
+        // 手动滚动不锁定：滚动中跳过；滚离底部后 isAtBottom 不再成立，不会被拽回，
+        // 滚回底部锁定自然恢复。开关仍是 enableAutoScroll——关掉就是完全手动。
         if (settings.displaySetting.enableAutoScroll) {
             // 滚到底时最后一项的底边停在 contentPadding 的上沿，这里取同一份额度
             val bottomPadding = with(LocalDensity.current) {
@@ -625,7 +630,7 @@ private fun ChatListNormal(
             }
             LaunchedEffect(state, bottomPadding) {
                 snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
-                    if (state.isScrollInProgress || !loadingState) return@collect
+                    if (state.isScrollInProgress) return@collect
                     // 用户往回翻过就不再跟随，和跳转按钮用的是同一条「在底部」判定
                     if (!visibleItemsInfo.isAtBottom()) return@collect
                     val lastItem = visibleItemsInfo.lastOrNull() ?: return@collect
