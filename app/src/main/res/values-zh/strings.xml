@@ -2980,7 +2980,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_floating_bar_switch">显示快捷菜单</string>
   <string name="setting_display_page_floating_bar_desc">在输入卡右上方放一颗快捷按钮，点开后菜单往左上角展开，按钮本身不遮挡输入框。至少需要一个槽位。</string>
   <string name="setting_display_page_floating_bar_auto_hide_title">自动隐藏</string>
-  <string name="setting_display_page_floating_bar_auto_hide_desc">展开的菜单静默五秒后自动收起；关闭后菜单一直开着，直到点空白处或选中一项。</string>
+  <string name="setting_display_page_floating_bar_auto_hide_desc">滚动聊天列表时收起快捷按钮，停下来后浮现；关闭后按钮常驻（键盘弹起时仍会收起）。</string>
   <string name="setting_display_page_floating_bar_slot">槽位 %1$d</string>
   <string name="setting_display_page_floating_bar_add_slot">添加槽位</string>
   <string name="setting_display_page_floating_bar_slots_count">已设置 %1$d / %2$d 个槽位</string>

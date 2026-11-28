@@ -111,7 +111,7 @@
 
 【文案】输入区「+」按钮 `contentDescription = "更多选项"`；插话按钮 `contentDescription = "插话"`；世界书注入提示「已注入世界书 %1$d 条」；悬浮栏终端槽位标题「终端」。
 
-【触发】快捷 FAB 显示：`enableFloatingBar && items 非空 && inputVisible && !inputFocused`（与底栏同进退 + 键盘弹起收起）。输入框获焦时淡出，焦点离开后淡入。展开菜单时按项点击执行对应快捷动作，点空白或按返回收起。
+【触发】快捷 FAB 显示：`enableFloatingBar && items 非空 && inputVisible && !inputFocused && fabIdle`（与底栏同进退 + 键盘弹起收起 + 滚动隐身）。列表滚动时收起，静默 600ms 后浮现（连续轻扫的间隙不当成静默；生成中的贴底自动滚动也算在动）；`floatingBarAutoHide` 关闭时按钮常驻。展开菜单时按项点击执行对应快捷动作，点空白或按返回收起。
 
 ### 2.5 空会话：英雄卡与输入区的落点
 

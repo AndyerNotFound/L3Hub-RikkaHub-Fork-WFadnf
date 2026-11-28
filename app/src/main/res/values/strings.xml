@@ -2986,7 +2986,7 @@
   <string name="setting_display_page_floating_bar_switch">Show shortcut menu</string>
   <string name="setting_display_page_floating_bar_desc">Put a shortcut button above the input card. Tapping it expands the menu towards the top-left; the button itself never covers the input. At least one slot is required.</string>
   <string name="setting_display_page_floating_bar_auto_hide_title">Auto-hide</string>
-  <string name="setting_display_page_floating_bar_auto_hide_desc">Collapse the expanded menu after five seconds of inactivity. When off, the menu stays open until you tap outside or pick an item.</string>
+  <string name="setting_display_page_floating_bar_auto_hide_desc">Hide the shortcut button while the chat list is scrolling and bring it back once things settle. When off, the button stays put (it still hides while the keyboard is open).</string>
   <string name="setting_display_page_floating_bar_slot">Slot %1$d</string>
   <string name="setting_display_page_floating_bar_add_slot">Add slot</string>
   <string name="setting_display_page_floating_bar_slots_count">Configured slots: %1$d of %2$d</string>

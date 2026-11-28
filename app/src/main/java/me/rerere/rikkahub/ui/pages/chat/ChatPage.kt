@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -858,6 +859,24 @@ private fun ChatPageContent(
     // 输入框随 Tab 显隐；快捷 FAB 的显隐要跟底栏对齐，提到这一层共用
     val inputVisible = state.threePane || portraitTab == 0
 
+    // 快捷 FAB 的滚动隐身：列表滚动时收起，静默片刻再浮现，阅读时不挡正文。
+    // 接在设置里旧的 floatingBarAutoHide 开关上；生成中的贴底自动滚动每帧都
+    // scrollBy 一下，isScrollInProgress 跟着亮，列表在动时按钮同样让位。
+    val listScrolling by remember(state.chatListState) {
+        derivedStateOf { state.chatListState.isScrollInProgress }
+    }
+    var fabIdle by remember { mutableStateOf(true) }
+    LaunchedEffect(listScrolling, state.setting.displaySetting.floatingBarAutoHide) {
+        if (!state.setting.displaySetting.floatingBarAutoHide || !listScrolling) {
+            // 关闭开关时按钮常驻；滚动停了也要等一拍再浮现——
+            // 连续轻扫的间隙不当成静默，免得按钮一隐一现地闪
+            if (!listScrolling) delay(600)
+            fabIdle = true
+        } else {
+            fabIdle = false
+        }
+    }
+
     @Composable
     fun ChatInputContent(
         todos: List<TodoItem> = emptyList(),
@@ -1108,7 +1127,7 @@ private fun ChatPageContent(
                     NativeFloatingMenuHost(
                         items = state.setting.displaySetting.floatingBarItems,
                         scale = state.setting.displaySetting.floatingBarScale,
-                        visible = inputVisible && !inputFocused,
+                        visible = inputVisible && !inputFocused && fabIdle,
                         onItemClick = onFloatingBarItemClick,
                     )
                 }
