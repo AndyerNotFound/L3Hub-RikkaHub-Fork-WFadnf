@@ -185,6 +185,25 @@ fun slideDurationMillis(): Int = when (LocalAnimationSpeed.current) {
     AnimationSpeed.GENTLE -> 420
 }
 
+/**
+ * View 侧收放动画的时长表（原生思维链卡片等 Java View 用）。
+ *
+ * 数值与上面三档 MotionScheme 的 defaultSpatial / defaultEffects 同源：
+ * 档位只改时长、曲线在 View 侧用 FastOutSlowInEasing 的 PathInterpolator 对齐。
+ * 关闭动效不走这里——View 侧按「动画开关」直接落端点。
+ */
+data class MotionDurationTable(
+    val spatialMillis: Int,
+    val effectsMillis: Int,
+)
+
+@Composable
+fun rememberMotionDurationTable(): MotionDurationTable = when (LocalAnimationSpeed.current) {
+    AnimationSpeed.SYSTEM -> MotionDurationTable(spatialMillis = 200, effectsMillis = 160)
+    AnimationSpeed.FAST -> MotionDurationTable(spatialMillis = 140, effectsMillis = 120)
+    AnimationSpeed.GENTLE -> MotionDurationTable(spatialMillis = 320, effectsMillis = 320)
+}
+
 // ---------------------------------------------------------------------------
 // 取用顺序
 //

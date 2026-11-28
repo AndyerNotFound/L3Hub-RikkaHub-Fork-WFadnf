@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -22,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Idea01
@@ -53,8 +52,8 @@ import me.rerere.rikkahub.data.model.AssistantAffectScope
 import me.rerere.rikkahub.data.model.replaceRegexes
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
+import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtHeaderUnit
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
-import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
@@ -77,7 +76,7 @@ enum class ReasoningCardState(val expanded: Boolean) {
 }
 
 @Stable
-private class ReasoningState(
+internal class ReasoningState(
     val scrollState: ScrollState,
     initialDuration: Duration,
 ) {
@@ -94,23 +93,32 @@ private class ReasoningState(
 }
 
 /**
- * [running] 是这段思考此刻确实还在写，由这一轮真实的生成状态推出来，不是从数据字段猜的。
- * 计时只跟它走：进程被杀留下的段没有真实任务在跑，就不会自己在界面上一直涨。
+ * 造一份思考段的状态。原生思维链卡的桥接层按步骤 id 直造并持有：
+ * 折叠区收了再开，状态原样都在——这是「早前步骤展不开」那颗 bug 的修法之一环，
+ * 不能再交给随组合生灭的 remember。
+ *
+ * [running] 是这段思考此刻确实还在写。断在半路的段猜不出写了多久：
+ * 收尾时刻不知道，拿现在减开始会把停机时长也算进来，所以只有还在写才起表。
+ */
+internal fun createReasoningState(reasoning: UIMessagePart.Reasoning, running: Boolean): ReasoningState =
+    ReasoningState(
+        scrollState = ScrollState(initial = 0),
+        initialDuration = reasoning.finishedAt?.let { it - reasoning.createdAt }
+            ?: if (running) Clock.System.now() - reasoning.createdAt else ZERO
+    )
+
+/**
+ * 思考段的策略效果：流式预览与贴底、收尾按设置收起、还在写的那段计时。
+ * 放在头部单元的组合里跑——行复用，组合常驻，效果跟旧 remember 生命周期一致。
  */
 @Composable
-private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning, running: Boolean): ReasoningState {
+internal fun ReasoningStepEffects(
+    state: ReasoningState,
+    reasoning: UIMessagePart.Reasoning,
+    running: Boolean,
+) {
     val settings = LocalSettings.current
     val loading = reasoning.finishedAt == null
-    val scrollState = rememberScrollState()
-
-    val state = remember(reasoning.createdAt) {
-        ReasoningState(
-            scrollState = scrollState,
-            // 断在半路的段猜不出写了多久：收尾时刻不知道，拿现在减开始会把停机时长也算进来
-            initialDuration = reasoning.finishedAt?.let { it - reasoning.createdAt }
-                ?: if (running) Clock.System.now() - reasoning.createdAt else ZERO
-        )
-    }
 
     LaunchedEffect(reasoning.reasoning, loading) {
         if (loading) {
@@ -119,7 +127,7 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning, running: 
             // 每来一个 token 就 animateScrollTo 一次，等于在整段思考输出期间
             // 反复重启一条滚动动画，主线程上一直有动画在排队。预览卡只是跟着
             // 最新一行走，直接贴底，不参与动画。
-            scrollState.scrollTo(scrollState.maxValue)
+            state.scrollState.scrollTo(state.scrollState.maxValue)
         } else {
             if (state.expandState.expanded) {
                 state.expandState = if (settings.displaySetting.autoCloseThinking)
@@ -139,12 +147,10 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning, running: 
             }
         }
     }
-
-    return state
 }
 
 @Composable
-private fun ReasoningContent(
+internal fun ReasoningContent(
     reasoning: UIMessagePart.Reasoning,
     assistant: Assistant?,
     expandState: ReasoningCardState,
@@ -230,24 +236,19 @@ private fun ReasoningContent(
     }
 }
 
+/**
+ * 思考段的头部槽单元：图标、标题行与状态行（原生思维链卡用）。
+ *
+ * 展开态直接读 [state]——收放的真身在那里，指示器只是个镜像。
+ */
 @Composable
-fun ChainOfThoughtScope.ChatMessageReasoningStep(
+internal fun ReasoningStepHeaderUnit(
+    state: ReasoningState,
     reasoning: UIMessagePart.Reasoning,
-    model: Model?,
-    assistant: Assistant?,
-    fadeHeight: Float = 64f,
-    collapsedAdaptiveWidth: Boolean = false,
-    // 这条消息是否还在生成：生成都结束了思考还没收尾，说明这一步失败了
-    generating: Boolean = false,
-    // 这段思考是否还在写：思考停下后模型会接着出正文或调工具，卡片这时就该收成 100%
-    streaming: Boolean = generating,
+    running: Boolean,
+    failed: Boolean,
 ) {
-    val loading = reasoning.finishedAt == null
-    // 没写完、已经不在生成、也不是正在写的那一段：只能是断在半路
-    val failed = loading && !generating && !streaming
-    // 只有正在写的那段才画波浪，后面出的正文或工具说明思考已经结束
-    val running = loading && streaming
-    val state = rememberReasoningState(reasoning, running)
+    ReasoningStepEffects(state = state, reasoning = reasoning, running = running)
     val settings = LocalSettings.current
     val summaryEnabled = settings.displaySetting.showThinkingSummary
     // 只解析一段窗口：流式输出时思考内容每帧都在变长，全文扫一遍太贵。
@@ -266,11 +267,9 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     }
     val showBoldTitle = running && boldTitle != null
     val chatFontFamily = LocalTextStyle.current.fontFamily
+    val expanded = remember { derivedStateOf { state.expandState == ReasoningCardState.Expanded } }
 
-    ControlledChainOfThoughtStep(
-        expanded = state.expandState == ReasoningCardState.Expanded,
-        // 正在写的段收起时留 100dp 预览，已经断掉的段要和跑完的一样能整段收起
-        onExpandedChange = { state.onExpandedChange(it, running) },
+    ChainOfThoughtHeaderUnit(
         icon = {
             Icon(
                 imageVector = HugeIcons.Idea01,
@@ -293,6 +292,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                 )
             }
         },
+        expanded = expanded,
         progress = ChainOfThoughtProgress(
             running = running,
             failed = failed,
@@ -312,18 +312,27 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                 )
             },
         ),
-        collapsedAdaptiveWidth = collapsedAdaptiveWidth,
-        contentVisible = state.expandState != ReasoningCardState.Collapsed,
-        content = {
-            ReasoningContent(
-                reasoning = reasoning,
-                assistant = assistant,
-                expandState = state.expandState,
-                scrollState = state.scrollState,
-                fadeHeight = fadeHeight,
-                loading = loading,
-            )
-        },
+    )
+}
+
+/**
+ * 思考段的内容槽单元：正文 Markdown 与收起时的预览窗口。
+ * 状态行预览逻辑都在 [ReasoningContent] 里，这里只搬运。
+ */
+@Composable
+internal fun ReasoningStepContentUnit(
+    state: ReasoningState,
+    reasoning: UIMessagePart.Reasoning,
+    assistant: Assistant?,
+    fadeHeight: Float = 64f,
+) {
+    ReasoningContent(
+        reasoning = reasoning,
+        assistant = assistant,
+        expandState = state.expandState,
+        scrollState = state.scrollState,
+        fadeHeight = fadeHeight,
+        loading = reasoning.finishedAt == null,
     )
 }
 

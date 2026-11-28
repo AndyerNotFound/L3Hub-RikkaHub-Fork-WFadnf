@@ -153,6 +153,8 @@
 
 所有「思考/工具」都收在同一种时间线卡片 `ChainOfThought` 里（`ui/components/ui/ChainOfThought.kt`），每步一行 + 状态行 + 展开内容。
 
+> **聊天列表已换原生卡（本轮）**：消息里 ThinkingBlock 的呈现改走 `NativeChainOfThought`（`ui/components/message/NativeChainOfThought.kt`，AndroidView 桥）+ Java 侧 `ui/views/chat/ChainOfThoughtCard.java`（MaterialCardView 外壳、开关行、按 id 复用的 `ChainOfThoughtStepRow`、`ChainOfThoughtModelState` 纯状态层 + JUnit）。头部/内容单元仍是 Compose（`ChainOfThoughtHeaderUnit` 及思考/工具/通知的槽单元，ComposeView 塞槽），连线、折叠区收放、步骤展开与点击路由归 Java。换它修的是「点开『再显示 N 步』后，先前藏起来的步骤展不开」：Compose 版早前步骤在 AnimatedVisibility 里随开合重组，展开态与点击跟着丢；Java 行按 id 复用，问题在结构上不存在。下述尺寸与配色两条路线共用；导出预览（ConversationExport）仍走 Compose 版 `ChainOfThought`。
+
 ### 3.1 卡片外壳
 - 卡片：`Card`，形状 `adaptiveShape(20dp)`，底色默认 `surfaceContainerHigh`；消息里实际传的是：
   - 无模糊源时 `chainBaseColor.copy(alpha = bubbleOpacity)`（特效关闭）或 `.copy(alpha = effectSurfaceAlpha)`；

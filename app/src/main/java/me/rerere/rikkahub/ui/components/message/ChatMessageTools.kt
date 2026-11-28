@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
@@ -58,14 +58,14 @@ import me.rerere.rikkahub.data.ai.todoReminderText
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.toolCallTimeout
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.ui.components.message.tools.DefaultToolPreview
-import me.rerere.rikkahub.ui.components.message.tools.LocalToolDetailHost
-import me.rerere.rikkahub.ui.components.message.tools.ToolDetailRequest
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIContext
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
+import me.rerere.rikkahub.ui.components.message.tools.ToolUIRenderer
 import me.rerere.rikkahub.ui.components.richtext.ZoomableAsyncImage
+import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtHeaderUnit
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
+import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtStep
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -76,11 +76,16 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.DotLoading
-import me.rerere.ui.components.AppModalSheet
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 
+/**
+ * 服务端工具步骤（Compose 思维链版）。
+ *
+ * 聊天列表已换原生卡（见 [ServerToolStepHeaderUnit]），导出预览
+ * （ConversationExport）仍走 Compose 思维链，连线与折叠由那边负责。
+ */
 @Composable
 fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
     val loading = !tool.isFinished
@@ -134,181 +139,22 @@ fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool
     )
 }
 
-/** 发给模型的运行时通知，例如后台命令结束；展开后显示发给模型的原文 */
+/**
+ * 服务端工具步骤的头部槽单元（原生思维链卡用）。
+ *
+ * 服务端工具拿不到耗时和超时预算，只画状态：进行中滚动、成功填满、失败转错误色归零。
+ */
 @Composable
-fun ChainOfThoughtScope.ChatMessageNoticeStep(notice: UIMessagePart.Notice) {
-    ChainOfThoughtStep(
-        icon = {
-            Icon(
-                imageVector = HugeIcons.Notification01,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = LocalContentColor.current.copy(alpha = 0.7f),
-            )
-        },
-        label = {
-            Text(
-                text = notice.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        content = {
-            Text(
-                text = notice.text,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-/** 应用注入的引导：模型看到的是工具结果，界面上是一张提示卡片 */
-@Composable
-fun ChainOfThoughtScope.GuidanceToolStep(text: String) {
-    ChainOfThoughtStep(
-        icon = {
-            Icon(
-                imageVector = HugeIcons.Notification01,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = LocalContentColor.current.copy(alpha = 0.7f),
-            )
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.guidance_tool_label),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        content = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-/** 应用注入的任务清单：每次清单变动后在工具间隙补一份 */
-@Composable
-fun ChainOfThoughtScope.TodoReminderToolStep(text: String) {
-    ChainOfThoughtStep(
-        icon = {
-            Icon(
-                imageVector = HugeIcons.Tick01,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = LocalContentColor.current.copy(alpha = 0.7f),
-            )
-        },
-        label = {
-            Text(
-                text = stringResource(R.string.todo_reminder_tool_label),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        content = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-@Composable
-fun ChainOfThoughtScope.ChatMessageToolStep(
-    tool: UIMessagePart.Tool,
-    loading: Boolean = false,
-    assistant: Assistant? = null,
-    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
-    onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
-    onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
-) {
-    // 引导和任务清单是应用注入的合成工具调用：模型没有真的调用过它们，
-    // 走下面的通用渲染会显示成一个不存在的工具，这里单独画成提示卡片
-    tool.guidanceText()?.let { text ->
-        GuidanceToolStep(text = text)
-        return
-    }
-    tool.todoReminderText()?.let { text ->
-        TodoReminderToolStep(text = text)
-        return
-    }
-
-    // ask_user 是交互式问答流程, 不走注册式渲染框架
-    if (tool.toolName == ASK_USER_TOOL_NAME) {
-        AskUserToolStep(tool = tool, loading = loading, onOpenAskUserSheet = onOpenAskUserSheet)
-        return
-    }
-
-    val renderer = remember(tool.toolName) { ToolUIRegistry.resolve(tool.toolName) }
-    val outputJson = remember(tool) {
-        if (tool.isExecuted) {
-            runCatching {
-                JsonInstant.parseToJsonElement(
-                    tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
-                )
-            }.getOrNull()
-        } else {
-            null
-        }
-    }
-    // 输出不是 JSON (例如超长被截断后只剩文本预览) 时, 定制渲染器读不到任何字段, 详情改用默认渲染展示原文
-    val outputUnparsable = tool.isExecuted && outputJson == null
-    val context = remember(tool, loading, assistant) {
-        ToolUIContext(
-            tool = tool,
-            arguments = tool.inputAsJson(),
-            content = if (tool.isExecuted) outputJson ?: JsonObject(emptyMap()) else null,
-            loading = loading,
-            assistant = assistant,
-        )
-    }
-
-    val displaySetting = LocalSettings.current.displaySetting
-    // 横屏时详情交给聊天页的右侧看板；没有宿主（或竖屏）就还是弹 BottomSheet
-    val toolDetailHost = LocalToolDetailHost.current
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var showResult by remember { mutableStateOf(false) }
-    var showDenyDialog by remember { mutableStateOf(false) }
-    var expanded by remember(tool.toolCallId, displaySetting.showToolCallOutput) {
-        mutableStateOf(displaySetting.showToolCallOutput)
-    }
-    val isPending = tool.isPending
-    val isDenied = tool.approvalState is ToolApprovalState.Denied
-    val images = tool.output.filterIsInstance<UIMessagePart.Image>()
-    val duration = rememberToolDuration(tool, loading)
-    // 这次调用真正的超时预算：进度条按「耗时 / 超时时长」填充；没有时限的工具为 null
-    val timeout = remember(tool.toolName, context.arguments) {
-        toolCallTimeout(tool.toolName, context.arguments)
-    }
-    // 失败只有两种样子：被拒绝，或者结果就是一条 {"error": ...}（被停止的工具也落在这条）
-    val failed = isDenied || (outputJson as? JsonObject)?.containsKey("error") == true
-
-    // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
-    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty()
-
+internal fun ServerToolStepHeaderUnit(tool: UIMessagePart.ServerTool) {
+    val loading = !tool.isFinished
+    val failed = tool.status == ServerToolStatus.FAILED
     // 图标在「运行中 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
     // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
     val iconSlideSpec = rememberSlideSpec<IntOffset>()
     val iconScaleSpec = rememberSlideSpec<Float>()
     val iconFadeSpec = rememberEffectsSpec<Float>()
 
-    ControlledChainOfThoughtStep(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
+    ChainOfThoughtHeaderUnit(
         icon = {
             AnimatedContent(
                 targetState = loading,
@@ -323,22 +169,20 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 label = "toolStatusIcon",
             ) { isRunning ->
                 if (isRunning) {
-                    DotLoading(
-                        size = 10.dp
-                    )
+                    DotLoading(size = 10.dp)
                 } else {
                     Icon(
-                        imageVector = renderer.icon(context),
+                        imageVector = HugeIcons.Tools,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = LocalContentColor.current.copy(alpha = 0.7f)
+                        tint = LocalContentColor.current.copy(alpha = 0.7f),
                     )
                 }
             }
         },
         label = {
             Text(
-                text = renderer.title(context),
+                text = stringResource(R.string.chat_message_tool_call_generic, tool.toolName),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.shimmer(isLoading = loading),
@@ -346,171 +190,82 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        extra = if (isPending && onToolApproval != null) {
-            {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilledTonalIconButton(
-                        onClick = { showDenyDialog = true },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.Cancel01,
-                            contentDescription = stringResource(R.string.chat_message_tool_deny),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { onToolApproval(tool.toolCallId, true, "") },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.Tick01,
-                            contentDescription = stringResource(R.string.chat_message_tool_approve),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
-        } else {
-            null
-        },
-        // 每张工具卡都留一条进度：跑完就是 100%，失败转错误色，没有计时的工具只画状态
         progress = ChainOfThoughtProgress(
             running = loading,
             failed = failed,
-            // 失败时停在失败那一刻的比例；正常完成由卡片画成 100%
-            fraction = duration?.let { spent -> timeout?.let { (spent / it).toFloat() } },
-            label = duration?.let { spent ->
-                @Composable {
-                    Text(
-                        text = spent.toString(DurationUnit.SECONDS, 1),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (failed) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.secondary
-                        },
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .widthIn(min = 40.dp)
-                            .shimmer(isLoading = loading),
-                    )
-                }
-            },
         ),
-        onClick = {
-            if (landscape && toolDetailHost != null) {
-                toolDetailHost.request = ToolDetailRequest(
-                    context = context,
-                    renderer = renderer,
-                    outputUnparsable = outputUnparsable,
-                )
-            } else {
-                showResult = true
-            }
-        },
-        content = if (hasExtraContent) {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    renderer.Summary(context)
-                    if (images.isNotEmpty()) {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.wrapContentWidth(),
-                        ) {
-                            items(images) { image ->
-                                ZoomableAsyncImage(
-                                    model = image.url,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .height(64.dp)
-                                        .wrapContentWidth(),
-                                )
-                            }
-                        }
-                    }
-                    if (isDenied) {
-                        val reason = (tool.approvalState as ToolApprovalState.Denied).reason
-                        Text(
-                            text = stringResource(R.string.chat_message_tool_denied) +
-                                if (reason.isNotBlank()) ": $reason" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-        } else {
-            null
-        },
     )
+}
 
-    if (showDenyDialog && onToolApproval != null) {
-        ToolDenyReasonDialog(
-            onDismiss = { showDenyDialog = false },
-            onConfirm = { reason ->
-                showDenyDialog = false
-                onToolApproval(tool.toolCallId, false, reason)
-            }
-        )
-    }
-
-    AppModalSheet(
-        visible = showResult,
-        onDismissRequest = { showResult = false },
-        // 详情抽屉用调用的工具作标题：与折叠卡上的展示名一致
-        title = renderer.title(context),
-        content = {
-            if (outputUnparsable) {
-                DefaultToolPreview(context = context)
-            } else {
-                renderer.Preview(
-                    context = context,
-                    onDismissRequest = { showResult = false },
-                )
-            }
+/** 通知 / 引导 / 任务清单这类纯文本步骤共用的头部槽单元。 */
+@Composable
+internal fun SimpleStepHeaderUnit(
+    icon: @Composable () -> Unit,
+    title: String,
+    expanded: State<Boolean>,
+) {
+    ChainOfThoughtHeaderUnit(
+        icon = icon,
+        label = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
+        expanded = expanded,
+    )
+}
+
+/** 通知 / 引导 / 任务清单这类纯文本步骤的内容槽单元。 */
+@Composable
+internal fun SimpleStepContentUnit(text: String, monospace: Boolean = false) {
+    Text(
+        text = text,
+        style = if (monospace) {
+            MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+        } else {
+            MaterialTheme.typography.bodySmall
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** 通知类步骤的默认图标（发给模型的运行时通知）。 */
+@Composable
+internal fun NoticeStepIcon() {
+    Icon(
+        imageVector = HugeIcons.Notification01,
+        contentDescription = null,
+        modifier = Modifier.size(16.dp),
+        tint = LocalContentColor.current.copy(alpha = 0.7f),
+    )
+}
+
+/** 任务清单提醒步骤的图标。 */
+@Composable
+internal fun TodoReminderStepIcon() {
+    Icon(
+        imageVector = HugeIcons.Tick01,
+        contentDescription = null,
+        modifier = Modifier.size(16.dp),
+        tint = LocalContentColor.current.copy(alpha = 0.7f),
     )
 }
 
 /**
- * 工具执行耗时；执行中随时间刷新，没有计时（拒绝、问答、旧消息）时为 null
+ * ask_user 步骤的头部槽单元：问答标题，待回答时是交互入口。
  */
 @Composable
-private fun rememberToolDuration(tool: UIMessagePart.Tool, loading: Boolean): Duration? {
-    val startedAt = tool.startedAt
-    val finishedAt = tool.finishedAt
-    val running = loading && startedAt != null && finishedAt == null
-    val now by produceState(Clock.System.now(), running) {
-        while (running) {
-            value = Clock.System.now()
-            delay(100)
-        }
-    }
-    return when {
-        startedAt == null -> null
-        finishedAt != null -> finishedAt - startedAt
-        running -> now - startedAt
-        else -> null
-    }
-}
-
-@Composable
-private fun ChainOfThoughtScope.AskUserToolStep(
+internal fun AskUserStepHeaderUnit(
     tool: UIMessagePart.Tool,
     loading: Boolean,
-    onOpenAskUserSheet: ((toolCallId: String) -> Unit)?,
+    expanded: State<Boolean>,
 ) {
-    val isPending = tool.isPending
-    val isAnswered = tool.approvalState is ToolApprovalState.Answered
     val questions = remember(tool) { tool.parseAskUserQuestions() }
-    val answeredState = tool.approvalState as? ToolApprovalState.Answered
-
     val firstQuestion = questions.firstOrNull()?.question ?: "..."
-
-    var expanded by remember { mutableStateOf(true) }
 
     // 图标在「待回答 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
     // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
@@ -518,9 +273,7 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     val iconScaleSpec = rememberSlideSpec<Float>()
     val iconFadeSpec = rememberEffectsSpec<Float>()
 
-    ControlledChainOfThoughtStep(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
+    ChainOfThoughtHeaderUnit(
         icon = {
             AnimatedContent(
                 targetState = loading,
@@ -559,74 +312,340 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        content = {
-            // 只读摘要：作答在抽屉（AskUserSheet）里完成
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                questions.forEach { q ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        q.header?.let { header ->
-                            Text(
-                                text = header,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                        Text(
-                            text = q.question,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (q.options.isNotEmpty()) {
-                            Text(
-                                text = q.options.joinToString(" / ") { it.label },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (isAnswered && answeredState != null) {
-                            val answerText = formatAskUserAnswer(answeredState.answer, q.id)
-                            if (answerText != null) {
-                                Text(
-                                    text = answerText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.ask_user_question_skipped),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+        expanded = expanded,
+    )
+}
 
-                // 待回答时打开抽屉
-                if (isPending && onOpenAskUserSheet != null) {
-                    FilledTonalButton(
-                        onClick = { onOpenAskUserSheet(tool.toolCallId) },
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.BubbleChatQuestion,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
+/**
+ * ask_user 步骤的内容槽单元：只读摘要，作答在抽屉（AskUserSheet）里完成。
+ */
+@Composable
+internal fun AskUserStepContentUnit(
+    tool: UIMessagePart.Tool,
+    loading: Boolean,
+    onOpenAskUserSheet: ((toolCallId: String) -> Unit)?,
+) {
+    val isPending = tool.isPending
+    val isAnswered = tool.approvalState is ToolApprovalState.Answered
+    val questions = remember(tool) { tool.parseAskUserQuestions() }
+    val answeredState = tool.approvalState as? ToolApprovalState.Answered
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        questions.forEach { q ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                q.header?.let { header ->
+                    Text(
+                        text = header,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                Text(
+                    text = q.question,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (q.options.isNotEmpty()) {
+                    Text(
+                        text = q.options.joinToString(" / ") { it.label },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (isAnswered && answeredState != null) {
+                    val answerText = formatAskUserAnswer(answeredState.answer, q.id)
+                    if (answerText != null) {
                         Text(
-                            text = stringResource(R.string.ask_user_question_answer),
-                            modifier = Modifier.padding(start = 4.dp),
+                            text = answerText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.ask_user_question_skipped),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-        },
+        }
+
+        // 待回答时打开抽屉
+        if (isPending && onOpenAskUserSheet != null) {
+            FilledTonalButton(
+                onClick = { onOpenAskUserSheet(tool.toolCallId) },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Icon(
+                    imageVector = HugeIcons.BubbleChatQuestion,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.ask_user_question_answer),
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 工具步骤的展示数据：头部、内容与原生卡的绑定器共用的那份推导。
+ *
+ * 输出不是 JSON（例如超长被截断后只剩文本预览）时，定制渲染器读不到任何字段，
+ * 详情改用默认渲染展示原文。
+ */
+internal class ToolStepPresentation(
+    val renderer: ToolUIRenderer,
+    val context: ToolUIContext,
+    val outputUnparsable: Boolean,
+    val isPending: Boolean,
+    val isDenied: Boolean,
+    val images: List<UIMessagePart.Image>,
+    val failed: Boolean,
+    val hasExtraContent: Boolean,
+)
+
+/** 从工具调用推导展示数据；组合内外都能用（绑定器判断可展开性时也是它）。 */
+internal fun buildToolStepPresentation(
+    tool: UIMessagePart.Tool,
+    loading: Boolean,
+    assistant: Assistant?,
+): ToolStepPresentation {
+    val renderer = ToolUIRegistry.resolve(tool.toolName)
+    val outputJson = if (tool.isExecuted) {
+        runCatching {
+            JsonInstant.parseToJsonElement(
+                tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+            )
+        }.getOrNull()
+    } else {
+        null
+    }
+    val context = ToolUIContext(
+        tool = tool,
+        arguments = tool.inputAsJson(),
+        content = if (tool.isExecuted) outputJson ?: JsonObject(emptyMap()) else null,
+        loading = loading,
+        assistant = assistant,
+    )
+    val isDenied = tool.approvalState is ToolApprovalState.Denied
+    val images = tool.output.filterIsInstance<UIMessagePart.Image>()
+    // 失败只有两种样子：被拒绝，或者结果就是一条 {"error": ...}（被停止的工具也落在这条）
+    val failed = isDenied || (outputJson as? JsonObject)?.containsKey("error") == true
+    // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
+    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty()
+    return ToolStepPresentation(
+        renderer = renderer,
+        context = context,
+        outputUnparsable = tool.isExecuted && outputJson == null,
+        isPending = tool.isPending,
+        isDenied = isDenied,
+        images = images,
+        failed = failed,
+        hasExtraContent = hasExtraContent,
     )
 }
 
+/**
+ * 工具步骤的头部槽单元。
+ *
+ * 头部点击语义是「打开详情」，但点击本身由原生卡路由、详情由桥接层统一渲染
+ * （横屏进右侧看板，竖屏弹 BottomSheet）——指示器是右箭头。待审批时额外露出
+ * 批准 / 拒绝两颗按钮，拒绝的理由对话框归这个单元。
+ */
+@Composable
+internal fun ToolStepHeaderUnit(
+    tool: UIMessagePart.Tool,
+    toolLoading: Boolean,
+    assistant: Assistant?,
+    onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)?,
+) {
+    val presentation = remember(tool, toolLoading, assistant) {
+        buildToolStepPresentation(tool, toolLoading, assistant)
+    }
+    var showDenyDialog by remember { mutableStateOf(false) }
+    val duration = rememberToolDuration(tool, toolLoading)
+    // 这次调用真正的超时预算：进度条按「耗时 / 超时时长」填充；没有时限的工具为 null
+    val timeout = remember(tool.toolName, presentation.context.arguments) {
+        toolCallTimeout(tool.toolName, presentation.context.arguments)
+    }
+
+    // 图标在「运行中 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
+    // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+    val iconSlideSpec = rememberSlideSpec<IntOffset>()
+    val iconScaleSpec = rememberSlideSpec<Float>()
+    val iconFadeSpec = rememberEffectsSpec<Float>()
+
+    ChainOfThoughtHeaderUnit(
+        icon = {
+            AnimatedContent(
+                targetState = toolLoading,
+                transitionSpec = {
+                    (slideInVertically(iconSlideSpec) { it / 2 } +
+                        fadeIn(iconFadeSpec) +
+                        scaleIn(iconScaleSpec, initialScale = 0.6f)) togetherWith
+                        (slideOutVertically(iconSlideSpec) { it / 2 } +
+                            fadeOut(iconFadeSpec) +
+                            scaleOut(iconScaleSpec, targetScale = 0.6f))
+                },
+                label = "toolStatusIcon",
+            ) { isRunning ->
+                if (isRunning) {
+                    DotLoading(
+                        size = 10.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = presentation.renderer.icon(presentation.context),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = LocalContentColor.current.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        },
+        label = {
+            Text(
+                text = presentation.renderer.title(presentation.context),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.shimmer(isLoading = toolLoading),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        extra = if (presentation.isPending && onToolApproval != null) {
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { showDenyDialog = true },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = HugeIcons.Cancel01,
+                            contentDescription = stringResource(R.string.chat_message_tool_deny),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = { onToolApproval(tool.toolCallId, true, "") },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = HugeIcons.Tick01,
+                            contentDescription = stringResource(R.string.chat_message_tool_approve),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            null
+        },
+        onIcon = true,
+        // 每张工具卡都留一条进度：跑完就是 100%，失败转错误色，没有计时的工具只画状态
+        progress = ChainOfThoughtProgress(
+            running = toolLoading,
+            failed = presentation.failed,
+            // 失败时停在失败那一刻的比例；正常完成由卡片画成 100%
+            fraction = duration?.let { spent -> timeout?.let { (spent / it).toFloat() } },
+            label = duration?.let { spent ->
+                {
+                    @Composable {
+                        Text(
+                            text = spent.toString(DurationUnit.SECONDS, 1),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (presentation.failed) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.secondary
+                            },
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .widthIn(min = 40.dp)
+                                .shimmer(isLoading = toolLoading),
+                        )
+                    }
+                }
+            },
+        ),
+    )
+
+    if (showDenyDialog && onToolApproval != null) {
+        ToolDenyReasonDialog(
+            onDismiss = { showDenyDialog = false },
+            onConfirm = { reason ->
+                showDenyDialog = false
+                onToolApproval(tool.toolCallId, false, reason)
+            }
+        )
+    }
+}
+
+/**
+ * 工具步骤的内容槽单元：内联摘要（渲染器摘要 + 图片输出 + 拒绝原因）。
+ */
+@Composable
+internal fun ToolStepContentUnit(presentation: ToolStepPresentation) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        presentation.renderer.Summary(presentation.context)
+        if (presentation.images.isNotEmpty()) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.wrapContentWidth(),
+            ) {
+                items(presentation.images) { image ->
+                    ZoomableAsyncImage(
+                        model = image.url,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .height(64.dp)
+                            .wrapContentWidth(),
+                    )
+                }
+            }
+        }
+        if (presentation.isDenied) {
+            val reason = (presentation.context.tool.approvalState as ToolApprovalState.Denied).reason
+            Text(
+                text = stringResource(R.string.chat_message_tool_denied) +
+                    if (reason.isNotBlank()) ": $reason" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/**
+ * 工具执行耗时；执行中随时间刷新，没有计时（拒绝、问答、旧消息）时为 null
+ */
+@Composable
+private fun rememberToolDuration(tool: UIMessagePart.Tool, loading: Boolean): Duration? {
+    val startedAt = tool.startedAt
+    val finishedAt = tool.finishedAt
+    val running = loading && startedAt != null && finishedAt == null
+    val now by produceState(Clock.System.now(), running) {
+        while (running) {
+            value = Clock.System.now()
+            delay(100)
+        }
+    }
+    return when {
+        startedAt == null -> null
+        finishedAt != null -> finishedAt - startedAt
+        running -> now - startedAt
+        else -> null
+    }
+}
 
 @Composable
 private fun ToolDenyReasonDialog(

@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -226,7 +227,7 @@ class ChainOfThoughtProgress(
  * 没有进度的归零，两者都不再滚动。
  */
 @Composable
-private fun ChainOfThoughtProgressBar(
+internal fun ChainOfThoughtProgressBar(
     running: Boolean,
     fraction: Float?,
     modifier: Modifier = Modifier,
@@ -261,6 +262,7 @@ private fun ChainOfThoughtProgressBar(
  * 并复用统一的时间线布局与交互行为。
  */
 interface ChainOfThoughtScope {
+
     /**
      * 声明一个非受控步骤，由组件内部管理展开/折叠状态。
      *
@@ -589,6 +591,107 @@ private class ChainOfThoughtScopeImpl(
                         expandableContent()
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 步骤头部单元（供原生思维链卡的头部槽用）。
+ *
+ * 与 [ChainOfThoughtStepContent] 的头两行同构：图标列、标题、附加信息、
+ * 指示器，加可选的进度行。差异只有两条——不画时间线连线、不带点击，
+ * 因为这两件事归 Java 卡：连线画在行 View 背后，点击路由在步骤行上。
+ * 竖向 8dp 的内边距同样由槽位负责，这里只管内容本身。
+ *
+ * @param icon 节点图标；null 画默认圆点
+ * @param label 标题区域
+ * @param extra 标题右侧的附加信息（如待审批按钮）
+ * @param expanded 展开态；非 null 且 [onIcon] 为 false 时画上/下箭头指示器
+ * @param onIcon 指示器换成「打开详情」的右箭头（工具卡点击进详情，不是收放）
+ * @param progress 第二行状态行；null 只显示标题行
+ */
+@Composable
+internal fun ChainOfThoughtHeaderUnit(
+    icon: (@Composable () -> Unit)?,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    extra: (@Composable () -> Unit)? = null,
+    expanded: State<Boolean>? = null,
+    onIcon: Boolean = false,
+    progress: ChainOfThoughtProgress? = null,
+) {
+    Column(modifier = modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.width(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier.size(20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier.size(14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            icon()
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                label()
+            }
+
+            if (extra != null) {
+                extra()
+            }
+
+            when {
+                onIcon -> Icon(
+                    imageVector = HugeIcons.ArrowRight01,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                expanded != null -> Icon(
+                    imageVector = if (expanded.value) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (progress != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 32.dp, end = 2.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChainOfThoughtProgressBar(
+                    running = progress.running,
+                    fraction = progress.fraction,
+                    failed = progress.failed,
+                    modifier = Modifier.weight(1f),
+                )
+                progress.label?.invoke()
             }
         }
     }
