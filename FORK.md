@@ -434,7 +434,35 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 - 显示模式是全局偏好：设置窗口也跟着 `displayMode` 请求方向，否则点开设置突然变横的
 - 顶栏与快捷入口里的「设置」也全部改走同一个窗口：`ChatPage`、`SidebarPage` 的
   备份卡与助手选择器都不再 `navController.navigate(Screen.Setting)`，
-  统一 `startActivity(SettingsActivity.intent(context))`
+  统一 `SettingsActivity.launch(context)`
+- 剩下八个入口（历史、收藏、助手、图生、统计、翻译、搜索、媒体创作）也全部拆成窗口：
+  - 窗口样板抽成基类 `ui/activity/NavActivity.kt`：共享元素进出场、应用锁、
+    显示方向、首帧放行、进程级 Decompose 开关、跨窗口路由归属，一份写在基类里。
+    子类只回答「栈底是哪一页、属于哪一类」—— 八个类各抄一遍必然分叉
+  - 八个入口**不各开一个 Activity**：它们之间唯一的不同就是栈底那一页，
+    所以合成一个 `DestinationActivity`，栈底由 extra 带进来。
+    再拆成八个类只会让清单越来越长，Manifest 也跟着长八行
+  - 路由整条序列化过去（`JsonInstant.encodeToString<Screen>`），不拆成
+    `type` + 若干字段：目的地一多，字段表就要跟着改两处，迟早对不上；
+    而 `Screen` 本来就是可序列化的（导航栈靠它恢复），现成的
+  - 哪一页归哪个窗口收成一条纯函数 `windowOwnerOf`（`RouteWindowPolicy.kt`）：
+    顶层入口 → 独立窗口；会话页 / 侧边栏 / 分享页 → 主窗口；
+    其余下钻页 → 留在当前窗口。列成白名单而不是按前缀猜 —— 猜法一改，
+    下钻页就会开始莫名跳出窗口，而那种问题只在「从某个特定页面进去」时才出现
+  - 跨窗口的动作集中在 `WindowAwareNavigator`：交给别的独立窗口时**本窗口不退出**
+    （从设置里点助手，返回该回设置）；交还主窗口时本窗口退出，
+    并且明确要求「换掉整条栈」（从历史页点一个会话，主窗口整条换成那个会话，
+    而不是把会话压在历史上面）
+  - 设置窗口把跨窗口关掉（`crossWindow = false`）：它的左栏本身就是换分区的开关，
+    从设置里点助手必须留在同一个窗口里换中列 —— 开新窗口的话，
+    左栏还在背后指着原来的分区，两层界面互相矛盾
+  - 侧边栏那八个回调改成带 `View anchor`（`NativeSidebar.Listener`），
+    和设置那颗一样：容器变换要起点，没有起点就只能是整窗淡入。
+    快捷栏那几颗传 null —— 它们的位置随滚动变，拿它当锚点反而会飘
+  - `RouteActivity` 不套 `WindowAwareNavigator`：主窗口的路由语义就是「往这条栈里加一页」，
+    横屏设置板要靠这一点把分区页放进中列。要去独立窗口的入口是直接 startActivity 的
+  - 判据补了单测 `RouteOwnerTest`：顶层入口不能落到 STAY、会话页必须是 HOST、
+    下钻页必须留在当前窗口。这三条错任何一条，症状都只在特定路径上出现
 
 ## 后台运行与视图增强（fork）
 

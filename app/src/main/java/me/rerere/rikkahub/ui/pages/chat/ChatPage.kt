@@ -91,6 +91,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.activity.DestinationActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -217,7 +218,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     // 才能让「侧边栏那颗按钮长成整页设置」成立
     val appContext = LocalContext.current
     val openSettingsFromDrawer: () -> Unit = {
-        appContext.startActivity(SettingsActivity.intent(appContext))
+        SettingsActivity.launch(appContext)
     }
     // 新会话直接换掉栈底那一页；侧边栏如果开着，它会跟着整条栈一起退场
     val startNewChat: () -> Unit = { vm.switchConversation(Uuid.random()) }
@@ -833,13 +834,17 @@ private fun ChatPageContent(
         when (item) {
             // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
             FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
-            FloatingBarItem.MEDIA_CREATION -> state.navController.navigate(Screen.MediaCreationSessions)
-            FloatingBarItem.TRANSLATOR -> state.navController.navigate(Screen.Translator)
-            FloatingBarItem.ASSISTANT -> state.navController.navigate(Screen.Assistant)
-            FloatingBarItem.FAVORITE -> state.navController.navigate(Screen.Favorite)
-            FloatingBarItem.HISTORY -> state.navController.navigate(Screen.History)
-            FloatingBarItem.STATS -> state.navController.navigate(Screen.Stats)
-            FloatingBarItem.IMAGE_GEN -> state.navController.navigate(Screen.ImageGen)
+            // 这七个和侧边栏那几行是同一批入口，落到同一个地方去：各开一个独立窗口，
+            // 这样「从侧边栏点历史」和「从快捷栏点历史」看到的是同一段动画、同一条栈。
+            // 起点传 null：这颗是悬浮条上的图标，位置随滚动变，拿它当锚点反而会飘
+            FloatingBarItem.MEDIA_CREATION ->
+                DestinationActivity.launch(context, Screen.MediaCreationSessions)
+            FloatingBarItem.TRANSLATOR -> DestinationActivity.launch(context, Screen.Translator)
+            FloatingBarItem.ASSISTANT -> DestinationActivity.launch(context, Screen.Assistant)
+            FloatingBarItem.FAVORITE -> DestinationActivity.launch(context, Screen.Favorite)
+            FloatingBarItem.HISTORY -> DestinationActivity.launch(context, Screen.History)
+            FloatingBarItem.STATS -> DestinationActivity.launch(context, Screen.Stats)
+            FloatingBarItem.IMAGE_GEN -> DestinationActivity.launch(context, Screen.ImageGen)
             FloatingBarItem.WORKSPACES -> state.navController.navigate(Screen.Workspaces)
             FloatingBarItem.TERMINAL -> when {
                 floatingBarTerminalWorkspaces.isEmpty() ->
@@ -854,8 +859,8 @@ private fun ChatPageContent(
 
                 else -> showTerminalPicker = true
             }
-            FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
-            FloatingBarItem.SETTINGS -> context.startActivity(SettingsActivity.intent(context))
+            FloatingBarItem.SEARCH -> DestinationActivity.launch(context, Screen.MessageSearch)
+            FloatingBarItem.SETTINGS -> SettingsActivity.launch(context)
         }
     }
     // 输入框是否拿着焦点：快捷 FAB 键盘弹起时要收起来，状态由 ChatInput 上报
@@ -1101,9 +1106,7 @@ private fun ChatPageContent(
                                         selectionState.start(state.conversationState.value.messageNodes.map { it.id })
                                     },
                                     onDelete = { showDeleteConfirm = true },
-                                    onOpenSettings = {
-                                        context.startActivity(SettingsActivity.intent(context))
-                                    },
+                                    onOpenSettings = { SettingsActivity.launch(context) },
                                 )
                             }
                         }
@@ -1400,7 +1403,10 @@ private fun ChatPageContent(
                             3 -> ChatUsageTab(
                                 conversationState = state.conversationState,
                                 contextLength = state.currentChatModel?.effectiveContextWindow,
-                                onShowStatistics = { state.navController.navigate(Screen.Stats) },
+                                // 统计也是侧边栏那一批入口，落到同一个窗口去：
+                                // 两处各走一条路，用户会发现「从侧边栏点」和「从用量页点」
+                                // 的返回行为不一样
+                                onShowStatistics = { DestinationActivity.launch(context, Screen.Stats) },
                                 modifier = tabModifier,
                             )
                         }

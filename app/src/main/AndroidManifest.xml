@@ -89,6 +89,18 @@
       android:launchMode="singleTop"
       android:theme="@style/Theme.Rikkahub"
       android:windowSoftInputMode="adjustResize" />
+    <!--
+      侧边栏那八个入口（历史、收藏、助手、图生、统计、翻译、搜索、媒体创作）共用的窗口。
+      栈底由 extra 带进来，所以只需要注册这一个，不必给每页各开一个 Activity。
+      launchMode 用 standard 而不是 singleTop：从历史里再点开收藏，应该是两个窗口叠着，
+      各自有自己的一条栈。
+    -->
+    <activity
+      android:name=".ui.activity.DestinationActivity"
+      android:configChanges="keyboardHidden|orientation|screenSize"
+      android:exported="false"
+      android:theme="@style/Theme.Rikkahub"
+      android:windowSoftInputMode="adjustResize" />
     <activity
       android:name=".RouteActivity"
       android:configChanges="keyboardHidden|orientation|screenSize"

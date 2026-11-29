@@ -97,14 +97,20 @@ public final class NativeSidebar extends LinearLayout {
          *               没有起点就只能是整窗淡入，看不出「这个按钮变成了那一页」
          */
         void onOpenSettings(@NonNull View anchor);
-        void onOpenAssistant();
-        void onOpenImageGen();
-        void onOpenFavorite();
-        void onOpenStats();
-        void onOpenHistory();
-        void onOpenMessageSearch();
-        void onOpenMediaCreation();
-        void onOpenTranslator();
+        /**
+         * 下面这七个都把触发的那一行交上去。
+         *
+         * <p>它们各自要开一个独立窗口，容器变换需要起点 —— 没有起点就只能是整窗淡入，
+         * 看不出「这一行长成了那一页」。
+         */
+        void onOpenAssistant(@NonNull View anchor);
+        void onOpenImageGen(@NonNull View anchor);
+        void onOpenFavorite(@NonNull View anchor);
+        void onOpenStats(@NonNull View anchor);
+        void onOpenHistory(@NonNull View anchor);
+        void onOpenMessageSearch(@NonNull View anchor);
+        void onOpenMediaCreation(@NonNull View anchor);
+        void onOpenTranslator(@NonNull View anchor);
         void onEditNickname();
         void onSelectFolder(@Nullable String folderId);
         void onCreateFolder();
@@ -1091,11 +1097,11 @@ public final class NativeSidebar extends LinearLayout {
                 getContext().getString(R.string.chat_page_history),
                 ICON_SEARCH,
                 getContext().getString(R.string.chat_page_search_chats),
-                () -> {
-                    if (listener != null) listener.onOpenHistory();
+                v -> {
+                    if (listener != null) listener.onOpenHistory(v);
                 },
-                () -> {
-                    if (listener != null) listener.onOpenMessageSearch();
+                v -> {
+                    if (listener != null) listener.onOpenMessageSearch(v);
                 }
         ), entryLp());
         header.addView(buildEntry(
@@ -1103,8 +1109,8 @@ public final class NativeSidebar extends LinearLayout {
                 getContext().getString(R.string.media_creation_title),
                 null,
                 null,
-                () -> {
-                    if (listener != null) listener.onOpenMediaCreation();
+                v -> {
+                    if (listener != null) listener.onOpenMediaCreation(v);
                 },
                 null
         ), entryLp());
@@ -1113,8 +1119,8 @@ public final class NativeSidebar extends LinearLayout {
                 getContext().getString(R.string.chat_page_menu_ai_translator),
                 null,
                 null,
-                () -> {
-                    if (listener != null) listener.onOpenTranslator();
+                v -> {
+                    if (listener != null) listener.onOpenTranslator(v);
                 },
                 null
         ), entryLp());
@@ -1181,8 +1187,8 @@ public final class NativeSidebar extends LinearLayout {
             @NonNull String text,
             @Nullable String trailingIconKey,
             @Nullable String trailingDescription,
-            @NonNull Runnable onClick,
-            @Nullable Runnable onTrailingClick
+            @NonNull Consumer<View> onClick,
+            @Nullable Consumer<View> onTrailingClick
     ) {
         View row = LayoutInflater.from(getContext())
                 .inflate(R.layout.l3_native_sidebar_entry, header, false);
@@ -1193,7 +1199,7 @@ public final class NativeSidebar extends LinearLayout {
         card.setStrokeWidth(0);
         card.setRippleColor(stateLayer(colorAttr(
                 com.google.android.material.R.attr.colorOnSurface)));
-        card.setOnClickListener(v -> onClick.run());
+        card.setOnClickListener(v -> onClick.accept(v));
 
         TextView label = row.findViewById(R.id.l3_native_entry_text);
         label.setText(text);
@@ -1215,7 +1221,7 @@ public final class NativeSidebar extends LinearLayout {
                     trailingIconKey,
                     colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
             if (onTrailingClick != null) {
-                trailing.setOnClickListener(v -> onTrailingClick.run());
+                trailing.setOnClickListener(v -> onTrailingClick.accept(v));
             }
             // 小按钮是叠在行上的，不再占布局宽度 —— 文字得自己让开，
             // 否则长标题会钻到按钮底下。40dp 热区 + 4dp 外边距，再留 4dp 呼吸。
@@ -1250,26 +1256,26 @@ public final class NativeSidebar extends LinearLayout {
         bindActionButton(actions.findViewById(R.id.l3_native_action_assistant),
                 R.string.assistant_page_title,
                 v -> {
-                    if (listener != null) listener.onOpenAssistant();
+                    if (listener != null) listener.onOpenAssistant(v);
                 });
 
         // 「菜单」那颗：点开是图生入口
         bindActionButton(actions.findViewById(R.id.l3_native_action_menu),
                 R.string.menu,
                 v -> {
-                    if (listener != null) listener.onOpenImageGen();
+                    if (listener != null) listener.onOpenImageGen(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_favorite),
                 R.string.favorite_page_title,
                 v -> {
-                    if (listener != null) listener.onOpenFavorite();
+                    if (listener != null) listener.onOpenFavorite(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_stats),
                 R.string.chat_page_stats,
                 v -> {
-                    if (listener != null) listener.onOpenStats();
+                    if (listener != null) listener.onOpenStats(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_settings),

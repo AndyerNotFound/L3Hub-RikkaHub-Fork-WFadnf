@@ -169,7 +169,7 @@ fun SidebarPage(fromChatId: Uuid?) {
             onNewChat = { navigateToChatPage(navController) },
             // 备份卡与助手选择器里的「设置」也走同一个窗口。
             // 它们没有可以当锚点的按钮，退化成普通的窗口进场
-            onOpenSettings = { appContext.startActivity(SettingsActivity.intent(appContext)) },
+            onOpenSettings = { SettingsActivity.launch(appContext) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),

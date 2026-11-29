@@ -45,6 +45,8 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.retainedComponent
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import me.rerere.rikkahub.data.datastore.AppLockStateStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.event.AppEvent
@@ -66,6 +68,7 @@ import me.rerere.rikkahub.ui.pages.setting.isSettingSectionPage
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
+import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
@@ -76,12 +79,35 @@ private const val TAG = "RouteActivity"
 private const val ACTION_TRANSLATE = "me.rerere.rikkahub.action.TRANSLATE"
 private const val ACTION_MEDIA_CREATION = "me.rerere.rikkahub.action.MEDIA_CREATION"
 private const val EXTRA_CONVERSATION_ID = "conversationId"
+private const val EXTRA_ROUTE_SCREEN = "routeScreen"
+private const val EXTRA_REPLACE_STACK = "replaceStack"
 
 /** 打开指定会话的聊天页 */
 fun conversationIntent(context: Context, conversationId: String): Intent =
     Intent(context, RouteActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         putExtra(EXTRA_CONVERSATION_ID, conversationId)
+    }
+
+/**
+ * 把一页交回主窗口打开。
+ *
+ * <p>给独立窗口用的：那些窗口里的会话页、侧边栏不该在自己那一层开 —— 会话页要读
+ * [RouteActivity] 上的键盘音量滚动注册表，语音浮窗也挂在主窗口；而且返回该退到「聊天」
+ * 而不是「历史」。所以交还回来，自己退出。
+ *
+ * <p>路由整条序列化过去，而不是逐个字段摆 extra：目的地一多，字段表就得跟着改两处，
+ * 迟早对不上。
+ */
+fun routeIntent(context: Context, screen: Screen, replaceStack: Boolean = false): Intent =
+    Intent(context, RouteActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        putExtra(EXTRA_ROUTE_SCREEN, JsonInstant.encodeToString<Screen>(screen))
+        // 「换掉整条栈」与「往上加一页」在主窗口里是两种不同的动作：
+        // 打开一个会话要把整条历史换掉，打开一个设置分区是往上加。跨窗口传过来时
+        // 这个区别不能丢，否则从历史页点会话会变成「聊天页压在历史上面」，
+        // 返回先回到历史，而不是直接回聊天
+        putExtra(EXTRA_REPLACE_STACK, replaceStack)
     }
 
 class RouteActivity : ComponentActivity() {
@@ -104,7 +130,13 @@ class RouteActivity : ComponentActivity() {
         }
     }
 
-    /** 唯一的导航器：Activity 级入口（通知、分享、快捷方式）与页面共用同一个 */
+    /**
+     * 唯一的导航器：Activity 级入口（通知、分享、快捷方式）与页面共用同一个。
+     *
+     * <p>主窗口不套 [WindowAwareNavigator]：它的路由语义就是「往这条栈里加一页」，
+     * 横屏的设置板要靠这一点把分区页放进中列。要去独立窗口的入口（侧边栏那几行、
+     * 快捷栏那几颗）是直接 startActivity 的，不经过这里。
+     */
     private val navigator: AppNavigator by lazy { AppNavigator(rootComponent) }
 
     /** 首屏由偏好同步决定；进程死亡后整条栈走 Decompose stateKeeper 恢复 */
@@ -331,12 +363,28 @@ class RouteActivity : ComponentActivity() {
             Intent.ACTION_PROCESS_TEXT -> Screen.ShareHandler(
                 text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty(),
             )
-            else -> mediaCreationDestination(intent)
+            else -> routeScreenExtra(intent)
+                ?: mediaCreationDestination(intent)
                 ?: intent.getStringExtra(EXTRA_CONVERSATION_ID)?.let { Screen.Chat(it) }
         }
         if (destination != null) {
-            navigator.navigate(destination) { launchSingleTop = true }
+            if (intent.getBooleanExtra(EXTRA_REPLACE_STACK, false)) {
+                navigator.clearAndNavigate(destination)
+            } else {
+                navigator.navigate(destination) { launchSingleTop = true }
+            }
         }
+    }
+
+    /**
+     * 独立窗口交还回来的那一页。
+     *
+     * <p>解不开就当没带：路由是我们自己序列化的，解不开说明是旧版本留下的 Intent，
+     * 那时候多带一个陌生 extra 也不该让应用开不了。
+     */
+    private fun routeScreenExtra(intent: Intent): Screen? {
+        val raw = intent.getStringExtra(EXTRA_ROUTE_SCREEN) ?: return null
+        return runCatching { JsonInstant.decodeFromString<Screen>(raw) }.getOrNull()
     }
 
     // 快捷方式没有指定会话，打开一个空会话
