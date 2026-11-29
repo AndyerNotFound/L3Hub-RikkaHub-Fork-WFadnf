@@ -3,9 +3,18 @@ package me.rerere.rikkahub.ui.pages.chat
 import android.graphics.Rect
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,12 +24,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +45,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.CheckmarkCircle02
+import me.rerere.hugeicons.stroke.Codesandbox
+import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Pin
 import me.rerere.hugeicons.stroke.Refresh01
@@ -40,11 +54,13 @@ import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.components.ai.AssistantPicker
 import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
 import me.rerere.rikkahub.ui.views.chat.NativeNicknameSheet
@@ -54,6 +70,8 @@ import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
+import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
 
@@ -129,6 +147,16 @@ internal fun NativeSidebarHost(
     DisposableEffect(themedContext) {
         onDispose { nicknameSheetHolder.sheet?.dismiss() }
     }
+
+    // 长按文件夹 Tab 打开的编辑菜单。target 是那个文件夹，anchor 是 Tab 的窗口矩形。
+    var folderMenuTarget by remember { mutableStateOf<Folder?>(null) }
+    var folderMenuAnchor by remember { mutableStateOf<Rect?>(null) }
+    // 改名 / 删除 / 绑工作区各自的对话框状态
+    var folderRenameTarget by remember { mutableStateOf<Folder?>(null) }
+    var folderDeleteTarget by remember { mutableStateOf<Folder?>(null) }
+    var folderBindTarget by remember { mutableStateOf<Folder?>(null) }
+    // 工作区列表只在要绑的时候才订阅
+    val workspaces by drawerVm.workspaces.collectAsStateWithLifecycle()
 
     val rowsByKey = remember(
         history.sections,
@@ -311,6 +339,13 @@ internal fun NativeSidebarHost(
                             requestedFolderId = folderId?.let { Uuid.parse(it) }
                         }
                         override fun onCreateFolder() = Unit
+                        override fun onFolderLongClick(folderId: String, anchor: View) {
+                            // 「聊天」那个 Tab 不带 folderId，不会走到这里
+                            folderMenuTarget = history.folders.firstOrNull {
+                                it.id.toString() == folderId
+                            }
+                            folderMenuAnchor = anchor.windowRect()
+                        }
                         override fun onRenameFolder(folderId: String) = Unit
                         override fun onDeleteFolder(folderId: String) = Unit
                         override fun onSortClick(anchorView: View) = Unit
@@ -432,7 +467,141 @@ internal fun NativeSidebarHost(
             },
         )
     }
+
+    // 长按文件夹 Tab 的编辑菜单：改名 / 绑工作区 / 删除
+    folderMenuTarget?.let { folder ->
+        val labels = FolderMenuLabels(
+            rename = appContext.getString(R.string.chat_page_rename),
+            bindWorkspace = appContext.getString(R.string.chat_page_folder_bind_workspace),
+            delete = appContext.getString(R.string.chat_page_delete),
+        )
+        rememberNativeSelectMenu(
+            expanded = true,
+            onDismiss = { folderMenuTarget = null },
+            anchorBounds = folderMenuAnchor,
+            icons = listOf(HugeIcons.PencilEdit01, HugeIcons.Codesandbox, HugeIcons.Delete01),
+        ) {
+            addItem(labels.rename, null, false) { folderRenameTarget = folder }
+            addItem(labels.bindWorkspace, null, false) { folderBindTarget = folder }
+            addDivider()
+            addItem(labels.delete, null, false, true, true) { folderDeleteTarget = folder }
+        }
+    }
+
+    // 文件夹改名：复用会话改名那套对话框，只换标题与占位文案
+    folderRenameTarget?.let { folder ->
+        RenameConversationDialog(
+            initialTitle = folder.name,
+            onDismissRequest = { folderRenameTarget = null },
+            onConfirm = { name ->
+                drawerVm.renameFolder(folder.id, name)
+                folderRenameTarget = null
+            },
+            heading = appContext.getString(R.string.chat_page_rename_folder),
+            placeholder = appContext.getString(R.string.chat_page_folder_name_hint),
+        )
+    }
+
+    // 删除文件夹：确认之后交给 VM。里面有正在生成的会话时 VM 会拒绝，这里给个提示
+    folderDeleteTarget?.let { folder ->
+        val toaster = LocalToaster.current
+        AnimatedAlertDialog(
+            onDismissRequest = { folderDeleteTarget = null },
+            title = { Text(stringResource(R.string.chat_page_delete_folder)) },
+            text = {
+                Text(
+                    stringResource(R.string.chat_page_delete_folder_confirm, folder.name)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!drawerVm.deleteFolder(folder.id)) {
+                        toaster.show(
+                            message = appContext.getString(
+                                R.string.chat_page_delete_folder_generating
+                            ),
+                            type = ToastType.Error,
+                        )
+                    }
+                    folderDeleteTarget = null
+                }) {
+                    Text(stringResource(R.string.chat_page_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderDeleteTarget = null }) {
+                    Text(stringResource(R.string.chat_page_cancel))
+                }
+            },
+        )
+    }
+
+    // 绑定工作区：多选，勾完一次性写回。走 VM 的串行化写，连点不会丢勾选。
+    folderBindTarget?.let { folder ->
+        val current = folder.allWorkspaceIds
+        val selected = remember(folder.id, current) { mutableStateOf(current) }
+        AnimatedAlertDialog(
+            onDismissRequest = { folderBindTarget = null },
+            title = { Text(stringResource(R.string.chat_page_folder_bind_workspace)) },
+            text = {
+                if (workspaces.isEmpty()) {
+                    Text(stringResource(R.string.chat_page_folder_bind_workspace_empty))
+                } else {
+                    Column {
+                        workspaces.forEach { workspace ->
+                            val checked = workspace.id in selected.value.map { it.toString() }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val id = workspace.id
+                                        selected.value = if (checked) {
+                                            selected.value.filterNot { it.toString() == id }.toSet()
+                                        } else {
+                                            selected.value + Uuid.parse(id)
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = workspace.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = workspaces.isNotEmpty(),
+                    onClick = {
+                        drawerVm.updateFolderWorkspaces(folder.id, selected.value)
+                        folderBindTarget = null
+                    },
+                ) {
+                    Text(stringResource(R.string.chat_page_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderBindTarget = null }) {
+                    Text(stringResource(R.string.chat_page_cancel))
+                }
+            },
+        )
+    }
 }
+
+/** 文件夹菜单的文案，一次读齐（content lambda 在 LaunchedEffect 里跑，没有 Composition）。 */
+private data class FolderMenuLabels(
+    val rename: String,
+    val bindWorkspace: String,
+    val delete: String,
+)
 
 /** 菜单文案一次读齐：content lambda 在 LaunchedEffect 里跑，那里没有 Composition。 */
 private data class SidebarMenuLabels(

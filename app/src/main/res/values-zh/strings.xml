@@ -178,7 +178,7 @@
   <string name="backup_page_delete_success">删除成功</string>
   <string name="backup_page_export_desc">导出APP数据为文件</string>
   <string name="backup_page_upstream_export">导出为原版 RikkaHub 兼容包</string>
-  <string name="backup_page_upstream_export_desc">生成原版 3.3.0 能恢复的 zip；OCR 模型、本地推理 provider 等原版读不懂的项会被去掉</string>
+  <string name="backup_page_upstream_export_desc">导出原版 RikkaHub 3.3.0 能恢复的 zip。导出会省略该版本无法读取的 OCR 模型等设置。</string>
   <string name="backup_page_kelivo_export">导出为 Kelivo 备份</string>
   <string name="backup_page_kelivo_export_desc">打包为 Kelivo 可直接恢复的备份文件；附件跟随备份内容勾选</string>
   <string name="backup_page_exporting">正在导出...</string>
@@ -1763,6 +1763,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_page_create_folder">新建文件夹</string>
   <string name="chat_page_folder_name">文件夹名称</string>
   <string name="chat_page_rename_folder">重命名文件夹</string>
+  <string name="chat_page_folder_name_hint">文件夹名称</string>
   <string name="chat_page_delete_folder">删除文件夹</string>
   <string name="chat_page_rename">重命名</string>
   <string name="chat_page_folder_default">聊天</string>
@@ -1771,6 +1772,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_page_folder_empty">暂无文件夹</string>
   <string name="chat_page_delete_folder_confirm">删除文件夹 "%1$s"？其中的对话不会被删除，只会从文件夹中移除。</string>
   <string name="chat_page_folder_bind_workspace">绑定工作区</string>
+  <string name="chat_page_folder_bind_workspace_empty">还没有工作区，先去工作区设置里建一个</string>
   <string name="chat_page_folder_workspace_hint">这个文件夹里的会话都用这组工作区；会话自己的绑定保持原样，移出文件夹就回到它。</string>
   <string name="chat_page_workspace_from_folder">由文件夹「%1$s」提供</string>
   <string name="chat_page_workspace_from_folder_unnamed">由所在文件夹提供</string>

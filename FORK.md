@@ -343,6 +343,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   叠在它之上（不在行的布局里占宽），两者各自有自己的涟漪与热区 —— 点搜索不会连带点亮整行
   - 小按钮里 18dp 的图标位，与其余各行的图标等大；图标不再直接填满 40dp 热区
   - 三行的横向外边距统一由 `entryLp()` 给（8dp），历史行不再比下面两行窄一圈
+- 文件夹 Tab 支持长按：菜单三项「重命名 / 绑定工作区 / 删除」，与全量视图里长按文件夹标题一致
+  - 长按挂在 `TabLayout.Tab#view` 上（TabLayout 只有点击语义，没有长按回调），
+    长按吃掉事件，松手不会再补一个点击把 Tab 切走
+  - 「聊天」那个 Tab 没有 folderId，不挂
+  - 改名复用 `RenameConversationDialog`（新加了 `heading` / `placeholder` 两个可选参数）
+  - 绑定工作区是多选对话框，写回走 `ChatDrawerVM.updateFolderWorkspaces`（串行化，连点不丢勾选）
+  - 删除有二次确认；文件夹里还有会话在生成时 VM 会拒绝，用 toast 说明
 
 ## 后台运行与视图增强（fork）
 

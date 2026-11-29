@@ -99,6 +99,8 @@ public final class NativeSidebar extends LinearLayout {
         void onCreateFolder();
         void onRenameFolder(@NonNull String folderId);
         void onDeleteFolder(@NonNull String folderId);
+        /** 长按文件夹 Tab：开编辑菜单。{@code anchor} 是那个 Tab 在窗口里的矩形。 */
+        void onFolderLongClick(@NonNull String folderId, @NonNull View anchor);
         void onSortClick(@NonNull View anchorView);
         void onAssistantPickerClick(@NonNull View anchorView);
         void onAssistantSettingClick();
@@ -678,8 +680,31 @@ public final class NativeSidebar extends LinearLayout {
         tabs.removeAllTabs();
         tabs.addTab(tabs.newTab().setText(R.string.chat_page_folder_default), false);
         for (int i = 0; i < ids.size(); i++) {
-            tabs.addTab(tabs.newTab().setTag(ids.get(i)).setText(names.get(i)), false);
+            TabLayout.Tab tab = tabs.newTab().setTag(ids.get(i)).setText(names.get(i));
+            tabs.addTab(tab, false);
+            bindFolderTabLongPress(tab, ids.get(i));
         }
+    }
+
+    /**
+     * 给一个文件夹 Tab 挂长按。
+     *
+     * <p>「聊天」那个 Tab 没有 folderId，不挂 —— 它不是真实文件夹，没有可编辑的东西。
+     *
+     * <p>为什么挂到 {@code tab.view} 上：TabLayout 只提供点击（选中）语义，
+     * 没有长按回调；{@code Tab.view} 是它内部那个 TabView，就是用户真正按住的那块。
+     * 挂在那里，长按的触摸范围与点击完全一致。
+     *
+     * <p>长按要 return true 吃掉事件，否则松手时还会补一个点击、把 Tab 切走。
+     */
+    private void bindFolderTabLongPress(@NonNull TabLayout.Tab tab, @NonNull String folderId) {
+        View tabView = tab.view;
+        tabView.setOnLongClickListener(v -> {
+            if (listener == null) return false;
+            // 菜单的容器变换要从这个 Tab 长出来，所以给的是它在窗口里的矩形
+            listener.onFolderLongClick(folderId, v);
+            return true;
+        });
     }
 
     /** 滚动到指定行。用于恢复上次的位置。 */

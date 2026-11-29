@@ -40,12 +40,16 @@ import me.rerere.ui.components.AnimatedBasicAlertDialog
  *
  * @param initialTitle 当前标题，进来就填好、光标在末尾，改一个字就能存
  * @param onConfirm 保存；传出去的是 trim 过的标题
+ * @param heading 对话框标题。默认是「编辑标题」；文件夹改名时传自己的文案
+ * @param placeholder 输入框为空时的提示。默认是会话标题那条
  */
 @Composable
 internal fun RenameConversationDialog(
     initialTitle: String,
     onDismissRequest: () -> Unit,
     onConfirm: (String) -> Unit,
+    heading: String = stringResource(R.string.chat_page_edit_title),
+    placeholder: String = stringResource(R.string.chat_page_edit_title_placeholder),
 ) {
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     val canSave = title.isNotBlank()
@@ -61,7 +65,7 @@ internal fun RenameConversationDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.chat_page_edit_title),
+                    text = heading,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -76,7 +80,7 @@ internal fun RenameConversationDialog(
                     maxLines = 6,
                     placeholder = {
                         Text(
-                            text = stringResource(R.string.chat_page_edit_title_placeholder),
+                            text = placeholder,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

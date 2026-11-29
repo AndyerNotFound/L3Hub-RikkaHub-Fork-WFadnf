@@ -178,7 +178,7 @@
   <string name="backup_page_delete_success">Delete successful</string>
   <string name="backup_page_export_desc">Export app data to a file</string>
   <string name="backup_page_upstream_export">Export for Original RikkaHub</string>
-  <string name="backup_page_upstream_export_desc">Plain zip the original RikkaHub 3.3.0 can restore; OCR models, local-inference providers and other values the original build cannot read are dropped</string>
+  <string name="backup_page_upstream_export_desc">Export a zip for RikkaHub 3.3.0. The export omits OCR models and other settings that version cannot read.</string>
   <string name="backup_page_kelivo_export">Export as Kelivo backup</string>
   <string name="backup_page_kelivo_export_desc">Package conversations into a backup file that Kelivo can restore directly; attachments follow the content selection</string>
   <string name="backup_page_exporting">Exporting...</string>
@@ -1793,6 +1793,7 @@
   <string name="chat_page_create_folder">New Folder</string>
   <string name="chat_page_folder_name">Folder name</string>
   <string name="chat_page_rename_folder">Rename Folder</string>
+  <string name="chat_page_folder_name_hint">Folder name</string>
   <string name="chat_page_delete_folder">Delete Folder</string>
   <string name="chat_page_rename">Rename</string>
   <string name="chat_page_folder_default">Chat</string>
@@ -1801,6 +1802,7 @@
   <string name="chat_page_folder_empty">No folders yet</string>
   <string name="chat_page_delete_folder_confirm">Delete folder "%1$s"? Conversations inside will not be deleted, only removed from the folder.</string>
   <string name="chat_page_folder_bind_workspace">Bind Workspace</string>
+  <string name="chat_page_folder_bind_workspace_empty">No workspaces yet. Create one in the workspace settings first.</string>
   <string name="chat_page_folder_workspace_hint">Conversations in this folder use these workspaces. Each conversation keeps its own binding, so it goes back to that after leaving the folder.</string>
   <string name="chat_page_workspace_from_folder">Provided by folder “%1$s”</string>
   <string name="chat_page_workspace_from_folder_unnamed">Provided by the folder</string>
