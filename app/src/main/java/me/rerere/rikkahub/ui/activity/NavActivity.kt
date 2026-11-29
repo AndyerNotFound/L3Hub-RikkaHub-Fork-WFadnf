@@ -79,7 +79,15 @@ abstract class NavActivity : ComponentActivity() {
      */
     protected open val isColumnHost: (Screen) -> Boolean = { false }
 
-    /** 要不要挂设置左栏。默认不挂 —— 这一整页就是一个分区，再挂一条等于把同一份选项摆两遍。 */
+    /**
+     * 要不要挂设置左栏。
+     *
+     * <p>默认不挂：这些窗口的一整页就是一个分区，再挂一条等于把同一份选项摆两遍。
+     * 设置窗口也一样 —— 它本身就是设置，左栏里列的仍是同一批分区。
+     *
+     * <p>代价是设置窗口横屏只有一列。横屏多栏这块整体待重做（要摘出去再以分支加回），
+     * 到时候这里跟着改一处就够。
+     */
     protected open val allowSettingRail: Boolean = false
 
     /**
