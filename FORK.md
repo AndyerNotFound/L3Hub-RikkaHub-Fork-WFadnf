@@ -350,6 +350,20 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 改名复用 `RenameConversationDialog`（新加了 `heading` / `placeholder` 两个可选参数）
   - 绑定工作区是多选对话框，写回走 `ChatDrawerVM.updateFolderWorkspaces`（串行化，连点不丢勾选）
   - 删除有二次确认；文件夹里还有会话在生成时 VM 会拒绝，用 toast 说明
+- 切 Tab 时会话列表走 fade through（`SidebarTabFadeThrough` + `NativeSidebar.switchTo`）：
+  旧的先退干净，再让新的进场，中间有一小段两层都不可见 —— 观感是「换了一层」，
+  不是 crossfade 那种两层半透明叠着、像同一层在换颜色
+  - 总进度按 0.3 切成两段（M3 的 90ms 退场 / 210ms 进场），曲线由调用方按动画档位传进来
+  - 退场只淡不缩，进场从 0.92 放大回原尺寸：数值对齐仓库里已在用的
+    `MaterialFadeThrough`（`DEFAULT_START_SCALE`），不是 Compose 那套 0.8 / 1.05 ——
+    那是给整屏目的地切换的，套在一整列会话上会从中间缩一圈、边缘空出一大块
+  - 用一条线性 `ValueAnimator` 驱动两个 View：曲线分段已经写好了形状，再叠缓动就是二次塑形
+  - 连点打断时退场从「当时」的 alpha 与缩放起步，不拉回 1 / 原尺寸再退，否则会先跳一下
+  - 层次用 `translationZ` 抬，不用 `bringToFront` —— 后者会改子 View 顺序、
+    触发一次容器重新布局，正好卡在动画起始那一帧上
+  - 目标 Tab 还没有行时不播过渡（淡进一个空列表只是白闪一下），
+    等数据落定走 `revealOnce`；它跟进场段取同一个时长，不另写一个数
+  - 关动效、侧栏被摘下、文件夹被删这三种情况都会把过渡收干净，不留半透明的列表
 - 长按会话/文件夹弹出的选择菜单不再闪一下（`NativeSelectMenu`）：
   根因是 `TransitionManager.beginDelayedTransition` 只同步捕获**起点**，终点捕获与
   `MaterialContainerTransform` 的 overlay 挂载都要等到下一帧的 pre-draw；而原来在调用它的同一帧里

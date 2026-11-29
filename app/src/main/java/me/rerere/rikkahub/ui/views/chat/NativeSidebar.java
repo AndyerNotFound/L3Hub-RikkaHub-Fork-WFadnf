@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.ui.views.chat;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -11,6 +14,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -147,6 +151,11 @@ public final class NativeSidebar extends LinearLayout {
     private final List<RecyclerView.OnScrollListener> scrollListeners = new ArrayList<>();
     /** 当前可见的那一份。还没推过数据时为 null。 */
     @Nullable private TabList visibleTab;
+    /** 正在跑的 fade through。切 Tab 时新的一条会顶掉旧的。 */
+    @Nullable private ValueAnimator tabFade;
+    /** 正在退场 / 进场的那两份。被打断时靠它俩把状态摆回去。 */
+    @Nullable private View fadingOut;
+    @Nullable private View fadingIn;
 
     /** 「聊天」全量视图的键。null 的文件夹 id 在桥接层就折成这个空串。 */
     public static final String ALL_CHATS_KEY = SidebarRowComposer.ALL_CHATS_KEY;
@@ -225,7 +234,6 @@ public final class NativeSidebar extends LinearLayout {
     /** 用户头像位，整块交给 Compose。 */
     @Nullable private FrameLayout avatarSlot;
 
-    private static final long FOLDER_FADE_IN_MS = 210L;
     private boolean animationsEnabled = true;
     private int transformDurationMillis = 300;
 
@@ -370,14 +378,17 @@ public final class NativeSidebar extends LinearLayout {
         return shape;
     }
 
-    /** 系统关掉动画时直接切换列表，也停止尚未播完的淡入。 */
+    /** 系统关掉动画时直接切换列表，也停止尚未播完的过渡。 */
     public void setAnimationsEnabled(boolean enabled) {
         if (animationsEnabled == enabled) return;
         animationsEnabled = enabled;
         if (!enabled) {
+            // 半途关掉动效：正在跑的那条 fade through 得立刻收干净，
+            // 否则它会停在半透明上，看起来像侧栏没加载完
+            cancelTabFade();
             for (TabList tab : tabLists.values()) {
                 tab.list.animate().cancel();
-                tab.list.setAlpha(1f);
+                settle(tab.list);
             }
         }
     }
@@ -402,45 +413,38 @@ public final class NativeSidebar extends LinearLayout {
      * <p>每个 Tab 有自己的 {@link RecyclerView} 与适配器，所以这里不是「换数据」而是
      * 「换可见的那一份」：指示条落在哪个 Tab，下面的列表就是那个 Tab 自己的 View。
      *
-     * <p>淡入只在这个 Tab 第一次露面时播一次。来回切已经有内容的 Tab 一律直接换 ——
-     * 连点的时候每次都淡一遍，看起来就是闪。
+     * <p>换的过程走 fade through：旧的先退干净（淡出 + 轻微放大），再让新的进场
+     * （淡入 + 从 0.8 放大回原尺寸）。不是 crossfade —— 那两层会同时半透明地叠着，
+     * 看起来像同一层在换颜色；fade through 中间有一小段两层都不可见，观感才是「换了一层」。
      */
     private void showTab(@NonNull String key, @Nullable List<SidebarRow> rows) {
         storeRows(key, rows);
         TabList target = obtainTab(key);
-        if (visibleTab != target) {
-            if (visibleTab != null) {
-                visibleTab.list.animate().cancel();
-                visibleTab.list.setAlpha(1f);
-                visibleTab.list.setVisibility(GONE);
-            }
-            visibleTab = target;
-            target.list.animate().cancel();
-            target.list.setVisibility(VISIBLE);
-        }
         target.submit();
+        switchTo(target);
         revealOnce(target);
     }
 
     /**
      * 这个 Tab 第一次带着内容露面时淡入一次。
      *
-     * <p>之后一律直接显示 —— 来回切已经有内容的 Tab 每次都淡一遍，看起来就是闪。
-     * 还没有内容时也先不淡：等数据落定再淡，否则淡进来的是空列表。
+     * <p>只覆盖一种情形：用户已经在看着这个 Tab 了（切过来时它还是空的），数据随后才落定。
+     * 切 Tab 本身的进出场由 {@link #switchTo} 的 fade through 负责，不经过这里 ——
+     * 两条路都动 alpha 会互相按掉。
      */
     private void revealOnce(@NonNull TabList tab) {
-        if (tab.shown) {
-            tab.list.setAlpha(1f);
-            return;
-        }
-        if (tab.rows().isEmpty()) return;
+        if (tab.shown || tab.rows().isEmpty()) return;
         tab.shown = true;
-        if (!animationsEnabled) {
-            tab.list.setAlpha(1f);
-            return;
-        }
+        if (!animationsEnabled) return;
+        // 正在为这个列表播 fade through 时别插手：进场那一段还没轮到它显形
+        if (fadingIn == tab.list) return;
+        tab.list.animate().cancel();
         tab.list.setAlpha(0f);
-        tab.list.animate().alpha(1f).setDuration(FOLDER_FADE_IN_MS).start();
+        // 时长取 fade through 进场那一段，跟切 Tab 的节奏是同一套，不另写一个数
+        tab.list.animate()
+                .alpha(1f)
+                .setDuration(SidebarTabFadeThrough.inDuration(transformDurationMillis))
+                .start();
     }
 
     /**
@@ -452,19 +456,160 @@ public final class NativeSidebar extends LinearLayout {
      */
     private void showTabImmediately(@NonNull String key) {
         TabList target = obtainTab(key);
-        if (visibleTab == target) return;
-        if (visibleTab != null) {
-            visibleTab.list.animate().cancel();
-            visibleTab.list.setAlpha(1f);
-            visibleTab.list.setVisibility(GONE);
-        }
-        visibleTab = target;
-        target.list.animate().cancel();
-        target.list.setAlpha(1f);
-        target.list.setVisibility(VISIBLE);
         target.submit();
+        switchTo(target);
         // 直接换过去就是「已经露过面」：之后的数据刷新不该再补一次淡入
         if (!target.rows().isEmpty()) target.shown = true;
+    }
+
+    /**
+     * 把可见列表换成 {@code target} 那一份。
+     *
+     * <p>三种情况直接换，不播过渡：
+     * <ul>
+     *   <li>还没有可见列表（第一次进侧栏）；</li>
+     *   <li>用户关了动效；</li>
+     *   <li>目标 Tab 还没有行 —— 淡进来一个空列表只是白闪一下，
+     *       等数据落定再走 {@link #revealOnce} 更干净。</li>
+     * </ul>
+     */
+    private void switchTo(@NonNull TabList target) {
+        if (visibleTab == target) return;
+        TabList outgoing = visibleTab;
+        // 退场从它「现在」的 alpha / 缩放起步：连点时上一轮可能正播到一半，
+        // 强行拉回 1 / 原尺寸会跳一下。这两个值要在 cancelTabFade 之前取 —— 它会把状态摆平。
+        float outStartAlpha = outgoing == null ? 1f : outgoing.list.getAlpha();
+        float outStartScale = outgoing == null ? 1f : outgoing.list.getScaleX();
+        visibleTab = target;
+        // 上一次没播完的先收干净：否则两个动画会同时改 alpha，落点谁都说不准
+        cancelTabFade();
+
+        target.list.animate().cancel();
+        if (outgoing != null) outgoing.list.animate().cancel();
+        target.list.setVisibility(VISIBLE);
+
+        if (outgoing == null || !animationsEnabled || target.rows().isEmpty()) {
+            if (outgoing != null) {
+                settle(outgoing.list);
+                outgoing.list.setVisibility(GONE);
+            }
+            settle(target.list);
+            return;
+        }
+        // cancelTabFade 会把「不是新可见列表」的那几份都藏起来，包括即将退场的这一份。
+        // 要退场就得先让它上屏，否则它是在 GONE 状态下淡出的 —— 画面上什么都没有。
+        outgoing.list.setVisibility(VISIBLE);
+        // 把刚才取到的起点写回去：cancelTabFade 已把它摆成 alpha 1 / 原尺寸，
+        // 不写回去的话第一帧会从「满」跳到「半」，看得出一次闪。
+        outgoing.list.setAlpha(outStartAlpha);
+        outgoing.list.setScaleX(outStartScale);
+        outgoing.list.setScaleY(outStartScale);
+        // 这一份已经由 fade through 负责显形了。不标上，之后每次数据刷新都会
+        // 再走一遍 revealOnce，从 0 淡一次 —— 看着就是侧栏隔一会儿闪一下。
+        target.shown = true;
+        playFadeThrough(outgoing.list, outStartAlpha, outStartScale, target.list);
+    }
+
+    /**
+     * 播一次 fade through。
+     *
+     * <p>用一条线性 {@link ValueAnimator} 驱动两个 View：曲线分段在
+     * {@link SidebarTabFadeThrough} 里给，这里再叠一次缓动就把两段的形状二次塑形了。
+     * 缩放走 {@code setScaleX/Y}，只影响绘制，不触发重新布局 —— 切 Tab 时列表不该量一遍。
+     *
+     * <p>退场只淡不缩：整列会话从中间缩一圈会空出边框，看着像列表变小了而不是换了一层。
+     *
+     * @param outStartAlpha 退场那一份的起始透明度。正常是 1；连点打断时为它当时的值
+     * @param outStartScale 退场那一份的起始缩放。同上
+     */
+    private void playFadeThrough(
+            @NonNull View outgoing,
+            float outStartAlpha,
+            float outStartScale,
+            @NonNull View incoming
+    ) {
+        fadingOut = outgoing;
+        fadingIn = incoming;
+
+        // 新的那份压在上面：fade through 是「新的盖着旧的浮出来」。
+        // 用 translationZ 而不是 bringToFront —— 后者会改子 View 顺序、触发一次
+        // 容器重新布局，正好卡在动画起始那一帧上。
+        outgoing.setTranslationZ(0f);
+        incoming.setTranslationZ(1f);
+        incoming.setAlpha(0f);
+        incoming.setScaleX(SidebarTabFadeThrough.IN_START_SCALE);
+        incoming.setScaleY(SidebarTabFadeThrough.IN_START_SCALE);
+
+        ValueAnimator fade = ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(transformDurationMillis);
+        fade.setInterpolator(new LinearInterpolator());
+        fade.addUpdateListener(animation -> {
+            if (tabFade != animation) return;
+            float progress = (float) animation.getAnimatedValue();
+            outgoing.setAlpha(SidebarTabFadeThrough.outAlphaFrom(outStartAlpha, progress));
+            float outScale = SidebarTabFadeThrough.outScaleToNatural(outStartScale, progress);
+            outgoing.setScaleX(outScale);
+            outgoing.setScaleY(outScale);
+            float inScale = SidebarTabFadeThrough.inScale(progress);
+            incoming.setAlpha(SidebarTabFadeThrough.inAlpha(progress));
+            incoming.setScaleX(inScale);
+            incoming.setScaleY(inScale);
+        });
+        fade.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(@NonNull Animator animation) {
+                // 被下一次切换顶掉了：新过渡已经接管这两个 View，别在这里改它们
+                if (tabFade != animation) return;
+                tabFade = null;
+                fadingOut = null;
+                fadingIn = null;
+                settle(outgoing);
+                outgoing.setVisibility(GONE);
+                settle(incoming);
+            }
+        });
+        tabFade = fade;
+        fade.start();
+    }
+
+    /**
+     * 停掉正在跑的 fade through，把两个 View 摆回稳态。
+     *
+     * <p>被打断时落点不能停在半透明：那一份要么是新的可见列表（该是 alpha 1、原尺寸），
+     * 要么已经切走（该收起来）。
+     */
+    private void cancelTabFade() {
+        ValueAnimator running = tabFade;
+        View out = fadingOut;
+        View in = fadingIn;
+        tabFade = null;
+        fadingOut = null;
+        fadingIn = null;
+        if (running != null) {
+            // 先清 tabFade 再 cancel：listener 里的 onAnimationEnd 会因此认成「已被顶掉」
+            running.cancel();
+        }
+        View visible = visibleTab == null ? null : visibleTab.list;
+        if (out != null && out != visible) {
+            settle(out);
+            out.setVisibility(GONE);
+        } else if (out != null) {
+            settle(out);
+        }
+        if (in != null && in != visible) {
+            settle(in);
+            in.setVisibility(GONE);
+        } else if (in != null) {
+            settle(in);
+        }
+    }
+
+    /** 把一份列表摆回稳态：不透明、原尺寸、不额外抬高。 */
+    private static void settle(@NonNull View list) {
+        list.setAlpha(1f);
+        list.setScaleX(1f);
+        list.setScaleY(1f);
+        list.setTranslationZ(0f);
     }
 
     /** 取某个 Tab 的列表，没有就现建一个。 */
@@ -491,6 +636,10 @@ public final class NativeSidebar extends LinearLayout {
             Map.Entry<String, TabList> entry = it.next();
             if (keep.contains(entry.getKey())) continue;
             TabList tab = entry.getValue();
+            // 正在淡进 / 淡出的那一份被删了：先把过渡收干净，否则动画还在改一个
+            // 已经离开容器的 View
+            if (tab.list == fadingOut || tab.list == fadingIn) cancelTabFade();
+            tab.list.animate().cancel();
             listContainer.removeView(tab.list);
             if (visibleTab == tab) visibleTab = null;
             it.remove();
@@ -1171,6 +1320,18 @@ public final class NativeSidebar extends LinearLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         rebuildIcons();
+    }
+
+    /**
+     * 侧栏被摘下时把正在跑的 fade through 收掉。
+     *
+     * <p>{@link ValueAnimator} 自己会跟着窗口走，但这里两个 View 的 alpha / scale
+     * 是靠它逐帧改的 —— 半路被摘掉的话它们会停在半透明上，下次挂回来看着像没加载完。
+     */
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelTabFade();
+        super.onDetachedFromWindow();
     }
 
     /**
