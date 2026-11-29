@@ -127,6 +127,23 @@ internal fun ChatMessageBubble(
             }
         }
     } else Modifier
+    if (isUser && !fullWidth) {
+        Box(modifier = modifier.then(userWidth)) {
+            NativeUserMessageBubble(
+                color = color,
+                joinedToPrevious = joinedToPrevious,
+                joinedToNext = joinedToNext,
+                interactive = interactive,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+                modifier = if (stretchHeight) Modifier.motionStretchHeight() else Modifier,
+                content = content,
+            )
+            popup?.invoke()
+        }
+        return
+    }
     Box(
         modifier = modifier
             // 全宽模式下贴到边，其余情况按内容收缩
