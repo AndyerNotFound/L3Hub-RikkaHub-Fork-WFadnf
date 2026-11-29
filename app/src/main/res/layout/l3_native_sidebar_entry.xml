@@ -1,40 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  快捷入口的一行：图标 + 文字，可选右侧一个附属按钮（历史记录那行的搜索入口）。
+  快捷入口的一行：图标 + 文字，可选一个浮在行尾之上的小按钮（历史记录那行的搜索）。
 
   形态是 M3 的 Standard —— 没有容器、没有描边，只剩状态层（涟漪）。
   底色写 transparent、描边 0dp 是硬要求：这里是静态的 Theme.L3Hub.NativeChat，
   写 ?attr/colorSurfaceContainerLow 会拿到 baseline 灰，跟运行期调色板对不上。
   颜色由 NativeSidebar#buildEntry 从 NativeChatTheme 里灌进来。
--->
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/l3_native_entry_card"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
-    android:clickable="true"
-    android:focusable="true"
-    app:cardBackgroundColor="@android:color/transparent"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="0dp"
-    app:rippleColor="?attr/colorOnSurface"
-    app:strokeWidth="0dp">
 
-  <LinearLayout
+  为什么根是 FrameLayout 而不是直接把 MaterialCardView 当根：
+  行尾那颗小按钮要和整行**分离** —— 它是叠在行尾之上的一块独立按钮，
+  不是被包在行里的子控件。这样它的热区、涟漪、圆角都是自己的，
+  点它不会连带点亮整行，点行尾空白也不会误触它。
+
+  外边距：卡片这里必须写 0dp。NativeSidebar#entryLp 每次都会新建 LayoutParams
+  覆盖掉 XML 的 margin，横向那 8dp 由它统一给（三行等距）；
+  卡片要是自己也留着 8dp，历史这一行就会比下面两行窄一圈 —— 那正是要修的对不齐。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/l3_native_entry_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_entry_card"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="horizontal"
-      android:gravity="center_vertical">
+      android:layout_marginHorizontal="0dp"
+      android:clickable="true"
+      android:focusable="true"
+      app:cardBackgroundColor="@android:color/transparent"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:rippleColor="?attr/colorOnSurface"
+      app:strokeWidth="0dp">
 
     <LinearLayout
         android:id="@+id/l3_native_entry_main"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:paddingVertical="10dp">
 
       <!-- 图标位：由 Kotlin 侧塞一个 ComposeView 进来 -->
@@ -53,16 +61,29 @@
           android:maxLines="1"
           android:ellipsize="end" />
     </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
 
-    <!-- 行尾附属按钮（搜索）。没有时 GONE，不占宽 -->
+  <!--
+    行尾那颗小按钮，叠在整行之上。没有时 GONE，不占位。
+
+    尺寸 40dp 是热区，里面的图标位是 18dp —— 与其余各行的图标等大。
+    图标要是直接填满 40dp，会比同屏别的图标大一圈，看着像换了一套图标。
+  -->
+  <FrameLayout
+      android:id="@+id/l3_native_entry_trailing"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:layout_gravity="end|center_vertical"
+      android:layout_marginEnd="4dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:clickable="true"
+      android:focusable="true"
+      android:visibility="gone">
+
     <FrameLayout
-        android:id="@+id/l3_native_entry_trailing"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_marginEnd="8dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone" />
-  </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+        android:id="@+id/l3_native_entry_trailing_icon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="center" />
+  </FrameLayout>
+</FrameLayout>

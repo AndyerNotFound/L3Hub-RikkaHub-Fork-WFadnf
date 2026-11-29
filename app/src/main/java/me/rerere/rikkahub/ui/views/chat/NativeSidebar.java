@@ -993,7 +993,7 @@ public final class NativeSidebar extends LinearLayout {
         rebuildSlots();
     }
 
-    /** 一条快捷入口。{@code trailingIcon} 为 null 时不显示行尾按钮。 */
+    /** 一条快捷入口。{@code trailingIcon} 为 null 时不显示行尾那颗独立小按钮。 */
     @NonNull
     private View buildEntry(
             @NonNull String iconKey,
@@ -1007,32 +1007,43 @@ public final class NativeSidebar extends LinearLayout {
                 .inflate(R.layout.l3_native_sidebar_entry, header, false);
         // Standard：不要容器、不要描边，只剩状态层。
         // 颜色从运行期调色板灌进来 —— 布局里那些 ?attr 走的是静态主题的 baseline 紫灰。
-        MaterialCardView card = (MaterialCardView) row;
+        MaterialCardView card = row.findViewById(R.id.l3_native_entry_card);
         card.setCardBackgroundColor(Color.TRANSPARENT);
         card.setStrokeWidth(0);
         card.setRippleColor(stateLayer(colorAttr(
                 com.google.android.material.R.attr.colorOnSurface)));
+        card.setOnClickListener(v -> onClick.run());
+
         TextView label = row.findViewById(R.id.l3_native_entry_text);
         label.setText(text);
         label.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
-        row.setOnClickListener(v -> onClick.run());
 
         bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey,
                 colorAttr(com.google.android.material.R.attr.colorOnSurface));
 
         FrameLayout trailing = row.findViewById(R.id.l3_native_entry_trailing);
+        LinearLayout main = row.findViewById(R.id.l3_native_entry_main);
         if (trailingIconKey != null) {
             trailing.setVisibility(VISIBLE);
             if (trailingDescription != null) {
                 trailing.setContentDescription(trailingDescription);
             }
-            bindIconNow(trailing, trailingIconKey, colorAttr(
-                    com.google.android.material.R.attr.colorOnSurfaceVariant));
+            // 图标挂在里面那个 18dp 的位里，不是挂在 40dp 的热区上 ——
+            // 后者会把图标撑到跟热区一样大，比其余各行的图标粗一圈。
+            bindIconNow(row.findViewById(R.id.l3_native_entry_trailing_icon),
+                    trailingIconKey,
+                    colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
             if (onTrailingClick != null) {
                 trailing.setOnClickListener(v -> onTrailingClick.run());
             }
+            // 小按钮是叠在行上的，不再占布局宽度 —— 文字得自己让开，
+            // 否则长标题会钻到按钮底下。40dp 热区 + 4dp 外边距，再留 4dp 呼吸。
+            // 起点写死 12dp 而不是读 getPaddingStart()：那个值受布局方向解析时机影响，
+            // 读回来再写回去容易在 RTL 下算成 0。
+            main.setPaddingRelative(dp(12), main.getPaddingTop(), dp(48), main.getPaddingBottom());
         } else {
             trailing.setVisibility(GONE);
+            main.setPaddingRelative(dp(12), main.getPaddingTop(), dp(12), main.getPaddingBottom());
         }
         return row;
     }
@@ -1265,11 +1276,16 @@ public final class NativeSidebar extends LinearLayout {
     /**
      * 快捷入口那一行的外边距。
      *
-     * <p>Standard 没有容器色，行与行之间只能靠外边距分开；左右那 8dp 由布局里的
-     * {@code layout_marginHorizontal} 负责，这里只管行距。
+     * <p>三行必须完全等距，否则「聊天历史」那行看着比下面两行缩进一点。
+     * 横向 8dp 在这里统一给 —— XML 里的 {@code layout_marginHorizontal} 会被这个
+     * LayoutParams 覆盖掉，写在那里是不生效的（entry 布局里的卡片因此写 0dp）。
+     * 纵向 4dp 是行距。
      */
     private LinearLayout.LayoutParams entryLp() {
         LinearLayout.LayoutParams lp = matchWrap();
+        int horizontal = dp(8);
+        lp.setMarginStart(horizontal);
+        lp.setMarginEnd(horizontal);
         lp.topMargin = dp(4);
         return lp;
     }
