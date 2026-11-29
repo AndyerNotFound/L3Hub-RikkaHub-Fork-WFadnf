@@ -10,6 +10,27 @@
 
 这一批采用 **Java/XML View + Kotlin 薄桥 + 既有 Compose 富内容**，不是重新用 Compose 仿写整个 Demo，也不是把 Kotlin 业务层一次性翻成 Java。
 
+## 输入卡的两套外观（参考 Operit）
+
+竖屏原生输入卡有两套布局，设置 → 偏好设置 → 显示 → **输入框样式** 里切换，取值存在
+`DisplaySetting.inputStyle`（`InputStyle.CLASSIC` / `InputStyle.AGENT`，默认 `AGENT`）：
+
+| 样式 | 布局 | 形态 |
+| --- | --- | --- |
+| `agent` | `l3_native_chat_composer.xml` | 两行卡片：第一行输入框（全屏入口浮在框内右侧），第二行左侧模型胶囊 + 右侧按钮组（插话 / 语音 / 快捷 / 附件 / 发送） |
+| `classic` | `l3_native_chat_composer_classic.xml` | 一行窄条：带 1dp 描边的输入框（框内是模型入口、文字、语音、全屏）+ 附件圆钮 + 发送圆钮，没有外层卡片 |
+
+两套的差别只落在外观与容器上，行为完全共用：
+
+- 文字与选区仍以 `ChatInputState.textContent` 为唯一真相，`bindText` 双向同步；
+- 发送 / 停止 / 长按不回答 / 插话 / ASR / 附件 / 全屏 / 快捷消息都调同一组 `Listener` 回调；
+- classic 一行放不下第四颗按钮，**快捷消息挂在附件圆钮的长按**上（短按仍是文件面板）；
+- classic 的输入框描边随「框里有没有字」在 `outline 72%` 与 `outline` 之间切换，
+  底色与描边由 `NativeChatComposer#applyClassicBox` 用 `GradientDrawable` 画（运行期调色板只有 Java 侧拿得到）；
+- 切换样式时宿主按 `key(themedContext, composerStyle)` 重建视图 —— 两套控件树不同，原地改可见性拼不出来。
+
+横屏三栏仍走 Compose 输入区，不读这一项。
+
 ## 已接入范围
 
 | 区域 | 实现 | 数据与操作来源 |

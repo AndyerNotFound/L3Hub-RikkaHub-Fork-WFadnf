@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「Classic」样式：一行窄条（参考 Operit 的 classic 输入栏）。
+
+  一行里只有三样东西：带 1dp 描边的输入框、附件圆钮、发送圆钮。
+  没有外层卡片、没有第二排 —— 输入框自己就是那个框，按钮直接落在页面底色上。
+
+  框内右侧排着模型入口、语音、全屏：它们都在框里，所以文字区宽度只被扣一次，
+  框外那两颗（附件、发送）才是这一行的节奏。Operit 原件框内只有全屏，
+  L3Hub 的模型 / 思考强度面板只挂在这颗胶囊上，砍掉它就没有入口了，所以留在框内最左。
+
+  描边与底色在 Java 里画（NativeChatComposer#applyClassicBox）：运行期调色板
+  只有 Java 侧拿得到，XML 里写死颜色会和用户选的 palette 分家。
+
+  根节点是 <merge>：宿主是 me.rerere.rikkahub.ui.views.chat.NativeChatComposer
+  （继承 LinearLayout，竖直方向），inflate 时直接挂到它自己身上。
+
+  EditText 故意不写在这里：输入框在 Java 里创建，才能覆写 onSelectionChanged
+  把选区同步回 Compose 的 TextFieldState。
+-->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <com.google.android.material.chip.Chip
+      android:id="@+id/l3_native_edit_chip"
+      style="@style/Widget.L3Hub.NativeChat.Chip.Input"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="6dp"
+      android:text="@string/l3_native_composer_edit_chip"
+      android:visibility="gone"
+      app:chipIcon="@drawable/l3_native_ic_edit_note"
+      app:closeIconVisible="true" />
+
+  <LinearLayout
+      android:id="@+id/l3_native_classic_row"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:baselineAligned="false"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="2dp"
+      android:paddingBottom="2dp">
+
+    <!--
+      输入框本体：1dp 描边 + 14dp 圆角 + 页面底色（Java 里画）。
+      框内从左到右是模型入口、文字、语音、全屏；文字长高时整块跟着长。
+    -->
+    <LinearLayout
+        android:id="@+id/l3_native_classic_box"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:minHeight="44dp"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp">
+
+      <!-- 模型 / 思考强度入口：框内最左，名字走 contentDescription（32dp 放不下文字） -->
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/l3_native_btn_model"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="32dp"
+          android:layout_height="32dp"
+          android:contentDescription="@string/l3_native_composer_model_default"
+          android:insetBottom="0dp"
+          android:insetLeft="0dp"
+          android:insetRight="0dp"
+          android:insetTop="0dp"
+          android:paddingLeft="8dp"
+          android:paddingTop="8dp"
+          android:paddingRight="8dp"
+          android:paddingBottom="8dp"
+          app:icon="@drawable/l3_native_ic_psychology"
+          app:iconSize="16dp" />
+
+      <com.google.android.material.textfield.TextInputLayout
+          android:id="@+id/l3_native_input_layout"
+          style="@style/Widget.Material3.TextInputLayout.FilledBox"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          app:boxBackgroundColor="@android:color/transparent"
+          app:boxStrokeWidth="0dp"
+          app:boxStrokeWidthFocused="0dp"
+          app:hintEnabled="false" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/l3_native_btn_asr"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="32dp"
+          android:layout_height="32dp"
+          android:contentDescription="@string/l3_native_composer_asr"
+          android:insetBottom="0dp"
+          android:insetLeft="0dp"
+          android:insetRight="0dp"
+          android:insetTop="0dp"
+          android:visibility="gone"
+          app:icon="@drawable/l3_native_ic_mic"
+          app:iconSize="18dp" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/l3_native_fullscreen"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="32dp"
+          android:layout_height="32dp"
+          android:contentDescription="@string/l3_native_composer_fullscreen"
+          android:insetBottom="0dp"
+          android:insetLeft="0dp"
+          android:insetRight="0dp"
+          android:insetTop="0dp"
+          android:visibility="gone"
+          app:icon="@drawable/l3_native_ic_open_in_full"
+          app:iconSize="18dp" />
+    </LinearLayout>
+
+    <!-- 附件圆钮：短按是文件面板，长按是快捷消息（一行里放不下第四颗按钮） -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_btn_attach"
+        style="?attr/materialIconButtonFilledTonalStyle"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/l3_native_composer_attach"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        app:icon="@drawable/l3_native_ic_attach_file"
+        app:iconSize="18dp" />
+
+    <!-- 快捷消息：默认 GONE，classic 里由附件长按代管，只在需要显式入口时露出来 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_btn_quick"
+        style="?attr/materialIconButtonStyle"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/l3_native_composer_quick_messages"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:visibility="gone"
+        app:icon="@drawable/l3_native_ic_bolt"
+        app:iconSize="18dp" />
+
+    <!-- 插话：只在生成中且框里有内容时出现 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_btn_interject"
+        style="?attr/materialIconButtonStyle"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/l3_native_composer_interject"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:visibility="gone"
+        app:icon="@drawable/l3_native_ic_add_comment"
+        app:iconSize="18dp" />
+
+    <!--
+      动作圆钮：生成中且框里没内容时是停止（errorContainer），其余是发送（primary）。
+      这一颗的坐标永远不动 —— 它是 classic 的整个交互重心。
+    -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_btn_send"
+        style="?attr/materialIconButtonFilledStyle"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/l3_native_composer_send"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        app:icon="@drawable/l3_native_ic_send" />
+  </LinearLayout>
+</merge>

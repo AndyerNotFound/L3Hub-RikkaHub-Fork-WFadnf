@@ -1893,6 +1893,10 @@
   <string name="setting_display_page_input_layout_desc">Single-line mode moves the model picker into the reasoning menu and puts input-related buttons on one row</string>
   <string name="setting_display_page_input_layout_single">Single line</string>
   <string name="setting_display_page_input_layout_double">Double line</string>
+  <string name="setting_display_page_input_style_title">Input bar style</string>
+  <string name="setting_display_page_input_style_desc">Applies to the portrait input card: Classic is a single narrow bar, Agent is a two-line card with the model pill on the left</string>
+  <string name="setting_display_page_input_style_classic">Classic</string>
+  <string name="setting_display_page_input_style_agent">Agent</string>
   <string name="skills_page_search_placeholder">Search skills</string>
   <string name="skills_page_search_no_result">No matching skills</string>
   <string name="assistant_page_local_tools_chart_display_title">Chart Display</string>

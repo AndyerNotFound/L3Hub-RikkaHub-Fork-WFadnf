@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -96,6 +97,18 @@ import me.rerere.rikkahub.R;
  * see docs/licenses/neko-chat-demo-MIT.txt.
  */
 public final class NativeChatComposer extends LinearLayout {
+
+    /**
+     * 「智能体」样式：两行卡片（输入框 + 模型胶囊 + 按钮组），见
+     * {@code l3_native_chat_composer.xml}。
+     */
+    public static final int STYLE_AGENT = 0;
+
+    /**
+     * 「经典」样式：一行窄条，输入框自带描边、按钮落在页面底色上，见
+     * {@code l3_native_chat_composer_classic.xml}。
+     */
+    public static final int STYLE_CLASSIC = 1;
 
     /** 用户操作与文字变化的出口，全部在主线程回调。 */
     public interface Listener {
@@ -198,24 +211,58 @@ public final class NativeChatComposer extends LinearLayout {
     private boolean pasteAsFile;
     private int pasteLongTextThreshold = 1000;
     private boolean showStop;
+    // 发送钮的「应该可用」状态：经典样式录音期间要临时置灰，恢复时按这个值还原
+    private boolean sendEnabled = true;
     private boolean editing;
     private boolean reasoningEditable;
     private boolean asrVisible;
     private boolean asrRecording;
     private boolean asrEnabled = true;
+    // 当前样式：只决定经典样式那条描边/底色要不要画
+    private int composerStyle = STYLE_AGENT;
+    // 经典样式的输入框外壳（描边 + 圆角 + 底色都画在它身上）
+    @Nullable
+    private View classicBox;
+    // 经典样式里框里有没有字：只影响描边的深浅
+    private boolean classicStrokeStrong;
 
     public NativeChatComposer(@NonNull Context context) {
         this(context, null);
     }
 
     public NativeChatComposer(@NonNull Context context, @Nullable AttributeSet attrs) {
+        this(context, attrs, STYLE_AGENT);
+    }
+
+    /**
+     * @param style {@link #STYLE_AGENT} 或 {@link #STYLE_CLASSIC}。两套布局的 id 一致，
+     *              缺项（经典样式没有独立的快捷消息按钮以外的差异）在 {@link #bindViews()}
+     *              里按可空处理。
+     */
+    public NativeChatComposer(
+            @NonNull Context context,
+            @Nullable AttributeSet attrs,
+            int style
+    ) {
         super(context, attrs);
+        this.composerStyle = style;
         setOrientation(VERTICAL);
-        LayoutInflater.from(context).inflate(R.layout.l3_native_chat_composer, this, true);
+        LayoutInflater.from(context).inflate(
+                style == STYLE_CLASSIC
+                        ? R.layout.l3_native_chat_composer_classic
+                        : R.layout.l3_native_chat_composer,
+                this,
+                true
+        );
         bindViews();
         createField(context);
         installReceiveContentListener();
         wireClicks();
+    }
+
+    /** 当前样式，供宿主判断是否要重挂视图。 */
+    public int getComposerStyle() {
+        return composerStyle;
     }
 
     // region 视图装配
@@ -230,6 +277,7 @@ public final class NativeChatComposer extends LinearLayout {
         interject = findViewById(R.id.l3_native_btn_interject);
         asr = findViewById(R.id.l3_native_btn_asr);
         send = findViewById(R.id.l3_native_btn_send);
+        classicBox = findViewById(R.id.l3_native_classic_box);
         // Chip 没有 closeIconContentDescription 这个 XML 属性，只有 setter
         editChip.setCloseIconContentDescription(
                 getContext().getString(R.string.l3_native_composer_edit_chip_close)
@@ -307,7 +355,11 @@ public final class NativeChatComposer extends LinearLayout {
             }
         };
         field.setBackground(null);
-        field.setGravity(Gravity.TOP | Gravity.START);
+        // 经典样式是一行窄条：文字在框里竖直居中；两行卡片要顶对齐，
+        // 多行时从第一行开始写，光标不会浮在中间
+        field.setGravity(composerStyle == STYLE_CLASSIC
+                ? Gravity.CENTER_VERTICAL | Gravity.START
+                : Gravity.TOP | Gravity.START);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SIZE_SP);
         field.setLineSpacing(dp(2f), 1f);
@@ -315,6 +367,10 @@ public final class NativeChatComposer extends LinearLayout {
         field.setMinLines(1);
         field.setHorizontallyScrolling(false);
         field.setVerticalScrollBarEnabled(true);
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式是一行窄条：文字区自己撑高会把整条撑开，最多四行就够
+            field.setMaxLines(4);
+        }
         field.setInputType(
                 InputType.TYPE_CLASS_TEXT
                         | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -332,12 +388,20 @@ public final class NativeChatComposer extends LinearLayout {
         // 24dp 就变成文字上方一块空白，字看着往下掉。取平均之后总高度不变，
         // 文字回到垂直居中。
         int padV = (field.getPaddingTop() + field.getPaddingBottom()) / 2;
-        field.setPadding(
-                field.getPaddingLeft(),
-                padV,
-                dp(46f),
-                padV
-        );
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式的模型 / 语音 / 全屏都是 EditText 的兄弟节点（同一个框里的独立按钮），
+            // 这里不必再为它们留位：左边 4dp 只用来和模型图标拉开一点，
+            // 上下取 8dp 而不是上面的平均值 —— 那一半（17dp）是给浮动 label 留的高度，
+            // 留着会把 44dp 的窄条撑到 54dp。
+            field.setPadding(dp(4f), dp(8f), dp(4f), dp(8f));
+        } else {
+            field.setPadding(
+                    field.getPaddingLeft(),
+                    padV,
+                    dp(46f),
+                    padV
+            );
+        }
         // 提示文字用 EditText 自己的 hint，不用 TextInputLayout 的 placeholder。
         //
         // MDC 的 placeholder 只在「label 已收起」时才显示（hintExpanded=false，
@@ -441,6 +505,14 @@ public final class NativeChatComposer extends LinearLayout {
             Listener target = listener;
             if (target != null) notifySimple(target, Callback.ATTACH);
         });
+        // 经典样式一行里放不下第四颗按钮：快捷消息挂到附件的长按上，
+        // 手势语义与原来那颗闪电按钮的「长按 = 把草稿当引导发出去」一致
+        attach.setOnLongClickListener(v -> {
+            Listener target = listener;
+            if (target == null || composerStyle != STYLE_CLASSIC) return false;
+            notifySimple(target, Callback.QUICK_LONG);
+            return true;
+        });
         quick.setOnClickListener(v -> {
             Listener target = listener;
             if (target != null) notifySimple(target, Callback.QUICK);
@@ -516,13 +588,28 @@ public final class NativeChatComposer extends LinearLayout {
         if (appliedTheme == theme) return;
         appliedTheme = theme;
         this.theme = theme;
-        theme.tintIconButton(attach);
-        theme.tintIconButton(quick);
-        theme.tintIconButton(fullscreen);
-        theme.tintIconButton(interject);
-        theme.tintIconButton(model);
-        theme.tintTonalButton(asr);
-        theme.tintFilledButton(send);
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式：附件是中性的浅底圆钮（Operit 的 + 就是 surfaceVariant 底），
+            // 发送是 primary 实心圆钮，其余都是无容器的图标钮
+            tintNeutralCircle(attach, theme);
+            theme.tintFilledButton(send);
+            theme.tintIconButton(quick);
+            theme.tintIconButton(fullscreen);
+            theme.tintIconButton(asr);
+            theme.tintIconButton(interject);
+        } else {
+            theme.tintIconButton(attach);
+            theme.tintIconButton(quick);
+            theme.tintIconButton(fullscreen);
+            theme.tintIconButton(interject);
+            theme.tintTonalButton(asr);
+            theme.tintFilledButton(send);
+        }
+        if (model != null) {
+            theme.tintIconButton(model);
+            // 模型胶囊的描边跟着调色板走；不设就是静态主题里那条 outline
+            model.setStrokeColor(ColorStateList.valueOf(withAlpha(theme.outline, 0.5f)));
+        }
         editChip.setChipBackgroundColor(ColorStateList.valueOf(theme.secondaryContainer));
         editChip.setTextColor(theme.onSecondaryContainer);
         editChip.setChipIconTint(ColorStateList.valueOf(theme.onSecondaryContainer));
@@ -535,6 +622,7 @@ public final class NativeChatComposer extends LinearLayout {
         // boxBackgroundColor / boxStrokeColor 接调色板 —— 没有东西可着色。
         // 文字色与 hint 色仍在 applyInputTextColors 里接。
         inputLayout.setBoxBackgroundColor(Color.TRANSPARENT);
+        applyClassicBox(theme);
         applyInputTextColors(theme);
         applySendColors();
         applyAsrColors();
@@ -553,6 +641,15 @@ public final class NativeChatComposer extends LinearLayout {
         if (field == null) return;
         Editable editable = field.getText();
         String current = editable == null ? "" : editable.toString();
+        // 经典样式的描边深浅跟着「框里有没有字」走（Operit 也是这样）：
+        // 空框用淡一点的描边，有字之后提亮，读起来是「这个框被用起来了」
+        if (composerStyle == STYLE_CLASSIC && theme != null) {
+            boolean hasText = !text.isEmpty();
+            if (hasText != classicStrokeStrong) {
+                classicStrokeStrong = hasText;
+                applyClassicBox(theme);
+            }
+        }
         if (!current.equals(text)) {
             suppress = true;
             try {
@@ -582,10 +679,13 @@ public final class NativeChatComposer extends LinearLayout {
     /** 发送中/空闲的图标与可用性，语义与 Compose 的 SendButton 一致。 */
     public void setSendState(boolean showStop, boolean enabled) {
         if (send == null) return;
+        boolean previous = this.sendEnabled;
+        this.sendEnabled = enabled;
         // 每次按键推一份快照，这里按结果去重：tint 会重新分配 ColorStateList，不必每帧来一遍
-        if (this.showStop == showStop && send.isEnabled() == enabled) return;
+        if (this.showStop == showStop && previous == enabled) return;
         this.showStop = showStop;
-        send.setEnabled(enabled);
+        // 经典样式录音期间被临时置灰（见 setAsrState），恢复时按 sendEnabled 还原
+        send.setEnabled(enabled && !(composerStyle == STYLE_CLASSIC && asrRecording));
         send.setIconResource(
                 showStop ? R.drawable.l3_native_ic_stop : R.drawable.l3_native_ic_send
         );
@@ -637,7 +737,15 @@ public final class NativeChatComposer extends LinearLayout {
         asr.setEnabled(enabled);
         asr.setAlpha(enabled ? 1f : 0.45f);
         // 语音输入期间藏发送键，和 Compose 分支一致：录音时按发送没有意义
-        send.setVisibility(recording ? GONE : VISIBLE);
+        // 经典样式例外：那一行只有这一颗动作钮，藏掉会留一个洞，
+        // 改成置灰（录音结束自己恢复），位置不动
+        if (composerStyle == STYLE_CLASSIC) {
+            send.setEnabled(!recording && sendEnabled);
+            // 容器色是单一色值（不看 state），置灰要自己重新上一次色
+            applySendColors();
+        } else {
+            send.setVisibility(recording ? GONE : VISIBLE);
+        }
         applyAsrColors();
     }
 
@@ -650,12 +758,26 @@ public final class NativeChatComposer extends LinearLayout {
     public void setModelLabel(@Nullable CharSequence label) {
         if (model == null) return;
         String text = label == null ? "" : label.toString();
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式里这颗是 32dp 的图标钮：名字放进 contentDescription，
+            // 写进 text 会把按钮撑开、把输入框挤窄
+            CharSequence current = model.getContentDescription();
+            if (current != null && text.contentEquals(current)) return;
+            model.setContentDescription(text);
+            return;
+        }
         if (model.getText() != null && text.contentEquals(model.getText())) return;
         model.setText(text);
     }
 
     public void setFullscreenVisible(boolean visible) {
         if (fullscreen == null) return;
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式的全屏钮排在输入框里面：跟着焦点显隐会把文字区宽度一起改掉，
+            // 键盘刚弹起的那一下文字就会重排。这里让它常驻，不参与显隐
+            if (fullscreen.getVisibility() != VISIBLE) fullscreen.setVisibility(VISIBLE);
+            return;
+        }
         if ((fullscreen.getVisibility() == VISIBLE) == visible) return;
         fullscreen.setVisibility(visible ? VISIBLE : GONE);
     }
@@ -732,6 +854,19 @@ public final class NativeChatComposer extends LinearLayout {
         if (showStop) {
             send.setBackgroundTintList(ColorStateList.valueOf(theme.errorContainer));
             send.setIconTint(ColorStateList.valueOf(theme.onErrorContainer));
+            return;
+        }
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式的动作钮常驻主色：空框时降到 35%，读起来是「还按不动」，
+            // 而不是 M3 filled 默认那种整颗变灰（那颗圆钮会掉出这一行的重心）
+            // 录音期间同样降下来（见 setAsrState：那时按钮是置灰而不是隐藏）
+            boolean ready = sendEnabled && !asrRecording;
+            send.setBackgroundTintList(ColorStateList.valueOf(
+                    ready ? theme.primary : withAlpha(theme.primary, 0.35f)
+            ));
+            send.setIconTint(ColorStateList.valueOf(
+                    ready ? theme.onPrimary : withAlpha(theme.onPrimary, 0.9f)
+            ));
         } else {
             theme.tintFilledButton(send);
         }
@@ -739,12 +874,72 @@ public final class NativeChatComposer extends LinearLayout {
 
     private void applyAsrColors() {
         if (asr == null || theme == null) return;
+        if (composerStyle == STYLE_CLASSIC) {
+            // 经典样式的麦克风是输入框里的一颗无容器图标钮：录音时只换图标色，
+            // 给它铺一块容器会在窄条里多出一个色块
+            if (asrRecording) {
+                asr.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+                asr.setIconTint(ColorStateList.valueOf(theme.primary));
+            } else {
+                theme.tintIconButton(asr);
+            }
+            return;
+        }
         if (asrRecording) {
             asr.setBackgroundTintList(ColorStateList.valueOf(theme.primaryContainer));
             asr.setIconTint(ColorStateList.valueOf(theme.onPrimaryContainer));
         } else {
             theme.tintTonalButton(asr);
         }
+    }
+
+    /**
+     * 经典样式的输入框外壳：1dp 描边 + 14dp 圆角 + 页面底色。
+     *
+     * <p>Operit 的 classic 是「页面挖了个洞又描了道边」：框里是 surface、框外也是页面底色，
+     * 靠一条 outline 把两者分开。这里照做 —— 底板那层卡片在经典样式下不铺底色，
+     * 所以这个圆角矩形就是唯一的容器。
+     *
+     * <p>只用 {@link GradientDrawable}：不引额外 drawable 资源，描边色随调色板每帧可换。
+     */
+    private void applyClassicBox(@NonNull NativeChatTheme theme) {
+        if (composerStyle != STYLE_CLASSIC || classicBox == null) return;
+        GradientDrawable box = new GradientDrawable();
+        box.setShape(GradientDrawable.RECTANGLE);
+        box.setCornerRadius(dp(14f));
+        box.setColor(theme.surface);
+        // 空框用 outline 的 72%，有字之后用全值：和 Operit classic 的
+        // `outline.copy(alpha = 0.72f) / outline` 是同一档
+        int stroke = classicStrokeStrong ? theme.outline : withAlpha(theme.outline, 0.72f);
+        box.setStroke(Math.max(1, dp(1f)), stroke);
+        classicBox.setBackground(box);
+    }
+
+    /**
+     * 中性圆钮：浅一档的容器底 + onSurfaceVariant 图标。
+     *
+     * <p>经典样式里附件按钮就落在页面底色上，用 primaryContainer 会抢走发送钮的主色；
+     * 这里取 surfaceContainerHighest，读起来是「一个可以按的圆」，但不强调。
+     */
+    private void tintNeutralCircle(@Nullable MaterialButton button, @NonNull NativeChatTheme theme) {
+        if (button == null) return;
+        button.setBackgroundTintList(new ColorStateList(
+                new int[][] {
+                        new int[] {-android.R.attr.state_enabled},
+                        new int[] {}
+                },
+                new int[] {withAlpha(theme.onSurface, 0.12f), theme.surfaceContainerHighest}
+        ));
+        ColorStateList foreground = new ColorStateList(
+                new int[][] {
+                        new int[] {-android.R.attr.state_enabled},
+                        new int[] {}
+                },
+                new int[] {withAlpha(theme.onSurface, 0.38f), theme.onSurfaceVariant}
+        );
+        button.setTextColor(foreground);
+        button.setIconTint(foreground);
+        button.setRippleColor(ColorStateList.valueOf(withAlpha(theme.onSurfaceVariant, 0.12f)));
     }
 
     /**
@@ -1200,6 +1395,11 @@ public final class NativeChatComposer extends LinearLayout {
 
     private static int clampTo(int value, int max) {
         return Math.max(0, Math.min(value, max));
+    }
+
+    /** 只改 alpha、保留 RGB：描边这类半透明色用它算，免得在调用点写位运算。 */
+    private static int withAlpha(int color, float alpha) {
+        return (color & 0x00ffffff) | (Math.round(Color.alpha(color) * alpha) << 24);
     }
 
     private int dp(float value) {

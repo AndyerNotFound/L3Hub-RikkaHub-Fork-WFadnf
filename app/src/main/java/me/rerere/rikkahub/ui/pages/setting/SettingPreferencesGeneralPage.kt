@@ -36,6 +36,7 @@ import me.rerere.rikkahub.data.datastore.CornerStyle
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.HapticsStrength
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
+import me.rerere.rikkahub.data.datastore.InputStyle
 import me.rerere.rikkahub.data.datastore.SliderType
 import me.rerere.rikkahub.data.datastore.SwitchType
 import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
@@ -258,6 +259,27 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                             text = when (layout) {
                                 InputLayoutStyle.SINGLE -> stringResource(R.string.setting_display_page_input_layout_single)
                                 InputLayoutStyle.DOUBLE -> stringResource(R.string.setting_display_page_input_layout_double)
+                            },
+                            selected = selected,
+                        )
+                    }
+                }
+                // 原生输入卡的两套外观（参考 Operit 的输入栏）：只影响竖屏的 Java/XML 卡片
+                formItem(
+                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_input_style_title)) },
+                    supportingContent = { Text(stringResource(R.string.setting_display_page_input_style_desc)) },
+                ) {
+                    ConnectedChoiceButtons(
+                        options = InputStyle.entries,
+                        selected = displaySetting.inputStyle,
+                        onSelect = { style ->
+                            updateDisplaySetting { copy(inputStyle = style) }
+                        },
+                    ) { style, selected ->
+                        ConnectedChoiceLabel(
+                            text = when (style) {
+                                InputStyle.CLASSIC -> stringResource(R.string.setting_display_page_input_style_classic)
+                                InputStyle.AGENT -> stringResource(R.string.setting_display_page_input_style_agent)
                             },
                             selected = selected,
                         )

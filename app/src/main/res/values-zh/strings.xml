@@ -1887,6 +1887,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_input_layout_desc">单行模式将模型选择并入思考强度菜单，输入相关按钮排列在同一行</string>
   <string name="setting_display_page_input_layout_single">单行</string>
   <string name="setting_display_page_input_layout_double">双行</string>
+  <string name="setting_display_page_input_style_title">输入框样式</string>
+  <string name="setting_display_page_input_style_desc">作用于竖屏输入卡：经典是一行窄条，智能体是模型胶囊在左的两行卡片</string>
+  <string name="setting_display_page_input_style_classic">经典</string>
+  <string name="setting_display_page_input_style_agent">智能体</string>
   <string name="safe_mode_enter_app">进入应用</string>
   <string name="theme_name_claude">Claude</string>
   <string name="workspace_terminal_tab">终端 %1$d</string>

@@ -63,6 +63,7 @@ import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
+import me.rerere.rikkahub.data.datastore.InputStyle
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
@@ -98,6 +99,7 @@ import me.rerere.rikkahub.ui.theme.rowEnter
 import me.rerere.rikkahub.ui.theme.rowExit
 import me.rerere.rikkahub.ui.theme.swapEnter
 import me.rerere.rikkahub.ui.theme.swapExit
+import me.rerere.rikkahub.ui.views.chat.NativeChatComposer as NativeChatComposerView
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
@@ -253,6 +255,10 @@ fun ChatInput(
     val density = LocalDensity.current
     val singleLine = !useNativeComposer &&
         settings.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
+    // 原生输入卡的两套外观。classic 是「输入框自己就是那个框」：外层卡片不铺底色、
+    // 不描边，否则会变成盒子套盒子（Operit 的 classic 也只有一条描边）
+    val classicComposer = useNativeComposer &&
+        settings.displaySetting.inputStyle == InputStyle.CLASSIC
     var fieldFocused by remember { mutableStateOf(false) }
     var oneLineHeightPx by remember { mutableIntStateOf(0) }
     val hasContent by remember(state) {
@@ -574,20 +580,35 @@ fun ChatInput(
                             tonalElevation = 0.dp,
                             // 2dp 渐变描边，照 Kai 的做法用 Surface 自己的 border 画
                             // （BorderStroke 支持 Brush，不必自己 drawBehind）
-                            border = containerBorder,
+                            //
+                            // classic 原生卡不套这层：它自己那颗输入框就是唯一的容器，
+                            // 外面再描一圈 2dp 渐变边会变成两个框（Operit 的 classic 只有一条 1dp）
+                            border = if (classicComposer) null else containerBorder,
                             // 底色用页面底色而不是 surfaceContainerLow：
                             // 这样它读起来是「页面被挖了一块」，而不是又叠了一张卡
-                            color = LocalUiSlots.current.pageBackground,
+                            //
+                            // classic 直接透明：输入框自己铺底色，外层再铺一层等于多一圈边
+                            color = if (classicComposer) {
+                                Color.Transparent
+                            } else {
+                                LocalUiSlots.current.pageBackground
+                            },
                         ) {
                             Column(
                                 modifier = Modifier
                                     // 卡片四周有 12dp 外缩，inset 都归外层，
                                     // 这里只留内容自己的内边距
                                     .padding(
-                                        horizontal = settings.displaySetting.inputPadding.dp,
+                                        // classic 的输入框自带 4dp 内缩 + 自己的描边，
+                                        // 外层再给 inputPadding 会把它挤窄，按钮也被推离边缘
+                                        horizontal = if (classicComposer) {
+                                            0.dp
+                                        } else {
+                                            settings.displaySetting.inputPadding.dp
+                                        },
                                         // 两行（文字 + 按钮）装在一个框里，上下各留 6dp，
                                         // 太贴边会让圆角和内容撞在一起
-                                        vertical = 6.dp,
+                                        vertical = if (classicComposer) 0.dp else 6.dp,
                                     ),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -820,6 +841,13 @@ fun ChatInput(
                                             state = state,
                                             chatModel = chatModel,
                                             loading = loading,
+                                            // 两套外观由设置里的「输入框样式」决定，
+                                            // 取值变了宿主会重建视图（控件树不同）
+                                            composerStyle = if (classicComposer) {
+                                                NativeChatComposerView.STYLE_CLASSIC
+                                            } else {
+                                                NativeChatComposerView.STYLE_AGENT
+                                            },
                                             // 内联 workspace 补全：和 TextInputRow 同一份 provider 列表、
                                             // 同一个弹窗与 applyCompletion，原生卡不自带第二套
                                             completionProviders = completionProviders,

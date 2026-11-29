@@ -173,6 +173,24 @@ enum class InputLayoutStyle {
     DOUBLE,
 }
 
+/**
+ * 输入栏外观，取 Operit 的两套样式（设置 → 主题 → 输入框样式）。
+ *
+ * - [CLASSIC]：一行窄条。只有带描边的输入框（全屏入口在框内右侧）和两颗圆形按钮（附件、发送），
+ *   没有外层卡片，按钮直接落在页面底色上；
+ * - [AGENT]：两行卡片。上面是输入框，下面是模型胶囊与按钮组。
+ *
+ * 只作用于竖屏的原生输入卡（Java/XML）；横屏三栏仍走 Compose 输入区。
+ */
+@Serializable
+enum class InputStyle {
+    @SerialName("classic")
+    CLASSIC,
+
+    @SerialName("agent")
+    AGENT,
+}
+
 @Serializable
 enum class ConversationSortOrder {
     @SerialName("update_time")
@@ -433,6 +451,9 @@ data class DisplaySetting(
     val enableQuoteHighlight: Boolean = false,
     val showTopBarBackground: Boolean = false,
     val inputLayoutStyle: InputLayoutStyle = InputLayoutStyle.DOUBLE,
+    // 竖屏原生输入卡的样式：classic（一行窄条）/ agent（两行卡片）。
+    // 只影响原生卡；横屏三栏的 Compose 输入区不读这一项。
+    val inputStyle: InputStyle = InputStyle.AGENT,
     val showToolCallOutput: Boolean = true,
     val uiCornerRadius: Int = 24,
     // 输入框卡片的内边距，和圆角一起决定内部元素是否和外框同心

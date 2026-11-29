@@ -2247,6 +2247,10 @@
   <string name="setting_display_page_glass_opacity_title">玻璃透明度</string>
   <string name="setting_display_page_input_layout_desc">單行模式將模型選擇收入思考強度選單，輸入相關按鈕排列在同一行</string>
   <string name="setting_display_page_input_layout_double">雙行</string>
+  <string name="setting_display_page_input_style_title">輸入框樣式</string>
+  <string name="setting_display_page_input_style_desc">作用於豎屏輸入卡：經典是一行窄條，智能體是模型膠囊在左的兩行卡片</string>
+  <string name="setting_display_page_input_style_classic">經典</string>
+  <string name="setting_display_page_input_style_agent">智能體</string>
   <string name="setting_display_page_input_layout_single">單行</string>
   <string name="setting_display_page_input_layout_title">輸入框佈局</string>
   <string name="setting_display_page_message_queue_desc">回覆過程中傳送的訊息將排隊等待；關閉後直接打斷當前回覆並立即傳送</string>

@@ -1,16 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  原生输入卡的卡片内容（Demo activity_main.xml 的 input_panel 内层）。
-  外层 Material 卡片、圆角、上下文进度条仍由 Compose 侧（ChatInput 的 Surface +
-  ContextMeterSwitcher）负责，这里只复刻卡片内部：编辑 chip、Filled 多行输入、
-  全屏入口、底部按钮行。
+  「Agent」样式：两行卡片（参考 Operit 的 agent 输入栏）。
 
-  底部按钮行按 M3 标准按钮组（standard button group）组织：
-  - 左侧组：附件(+) 与 快捷消息；
-  - 中间是模型胶囊，单独占满剩余宽度，不属于任何组；
-  - 右侧组：插话、语音、发送。
-  标准组不设 innerCornerSize，MaterialButtonGroup.updateChildShapes() 因此提前返回，
-  每个子按钮保留自己的圆形 —— 这不是 connected 组，按钮之间不会连成一体。
+  第一行是输入框（全屏入口浮在框内右侧）；第二行左边是模型胶囊，右边是输入相关按钮。
+  卡片本体（底色、圆角、描边）由 Compose 侧负责，这里只排内容：
+  输入框不再画自己的容器，容器就是卡片本身。
+
+  和旧版的差别：模型胶囊从「居中撑满」挪到左侧起始位并加了描边，
+  附件与快捷消息从左侧组挪到右侧组，右侧变成「插话 / 语音 / 快捷 / 附件 / 发送」，
+  与 Operit agent 那一排的读法一致（模型在左，动作用右手拇指够）。
 
   根节点是 <merge>：宿主是 me.rerere.rikkahub.ui.views.chat.NativeChatComposer
   （继承 LinearLayout，竖直方向），inflate 时直接挂到它自己身上。
@@ -25,7 +23,7 @@
 
   <com.google.android.material.chip.Chip
       android:id="@+id/l3_native_edit_chip"
-      style="@style/Widget.Material3.Chip.Input"
+      style="@style/Widget.L3Hub.NativeChat.Chip.Input"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_marginBottom="6dp"
@@ -37,26 +35,16 @@
   <FrameLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="4dp">
+      android:layout_marginTop="2dp">
 
     <!--
       输入框不画自己的容器。
 
-      底板（Compose 那层 Surface）是唯一的容器：它有圆角、有 1dp 描边、有底色。
-      输入框再画一遍容器，就成了「盒子套盒子」—— 这是之前看着丑的根因。
-      所以这里把 FilledBox 的两样可见特征都关掉：
+      底板（Compose 那层 Surface）是唯一的容器：它有圆角、有描边、有底色。
+      输入框再画一遍容器，就成了「盒子套盒子」。
         - boxBackgroundColor 透明：不铺 surfaceContainerHighest
         - boxStrokeWidth / Focused 归零：不画底部那条 active indicator
-
-      样式本身仍留着 Widget.Material3.TextInputLayout.FilledBox：它的 EditText
-      内边距、光标位置、文字排版都是按 Filled 调的，这些还要。
-
-      - hintEnabled=false 关掉浮动 label。M3 的 Filled 默认把 hint 做成一条
-        label，聚焦时升到框上方 —— 那是「有标题」的输入框。
-      - 提示文字不走 placeholderText：MDC 的 placeholder 只在 label 收起
-        （hintExpanded=false，也就是聚焦或已有文字时）才显示，静止的空态下
-        被 label 的展开状态压着，永远不出现。改用 EditText 自己的 hint
-        （在 Java 里 setHint），空态就在框内显示，一打字自动消失。
+        - hintEnabled=false 关掉浮动 label，提示文字走 EditText 自己的 hint
     -->
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/l3_native_input_layout"
@@ -90,6 +78,7 @@
   </FrameLayout>
 
   <LinearLayout
+      android:id="@+id/l3_native_action_row"
       android:layout_width="match_parent"
       android:layout_height="48dp"
       android:layout_marginTop="2dp"
@@ -98,76 +87,46 @@
       android:orientation="horizontal">
 
     <!--
-      左侧标准按钮组：附件(+) 与 快捷消息。spacing 用 4dp（官方 icon-only 组档位），而非 token 默认的 12dp，
-      好让这一对紧贴后面的模型胶囊。
-      buttonSizeChange 清成 @null：组默认的 15% 按压拉伸会在每次点击时挤压相邻按钮，
-      连带把加权撑满的模型胶囊挤窄一档（Demo 的 assistant_actions 同样清掉这一项）。
+      模型胶囊：贴左起始位，宽度按内容收缩（上限 200dp），超出省略。
+      1dp 描边 + 12dp 圆角；点开是思考强度 / 模型面板。
     -->
-    <com.google.android.material.button.MaterialButtonGroup
-        android:id="@+id/l3_native_leading_group"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="2dp"
-        android:gravity="center_vertical"
-        android:spacing="4dp"
-        app:buttonSizeChange="@null"
-        app:overflowMode="none">
-
-      <com.google.android.material.button.MaterialButton
-          android:id="@+id/l3_native_btn_attach"
-          style="?attr/materialIconButtonStyle"
-          android:layout_width="40dp"
-          android:layout_height="40dp"
-          android:contentDescription="@string/l3_native_composer_attach"
-          android:insetBottom="0dp"
-          android:insetLeft="0dp"
-          android:insetRight="0dp"
-          android:insetTop="0dp"
-          app:icon="@drawable/l3_native_ic_attach_file" />
-
-      <com.google.android.material.button.MaterialButton
-          android:id="@+id/l3_native_btn_quick"
-          style="?attr/materialIconButtonStyle"
-          android:layout_width="40dp"
-          android:layout_height="40dp"
-          android:contentDescription="@string/l3_native_composer_quick_messages"
-          android:insetBottom="0dp"
-          android:insetLeft="0dp"
-          android:insetRight="0dp"
-          android:insetTop="0dp"
-          app:icon="@drawable/l3_native_ic_bolt" />
-    </com.google.android.material.button.MaterialButtonGroup>
-
     <com.google.android.material.button.MaterialButton
         android:id="@+id/l3_native_btn_model"
         style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="0dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="2dp"
-        android:layout_weight="1"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
         android:ellipsize="end"
         android:gravity="center"
         android:insetBottom="0dp"
         android:insetTop="0dp"
         android:maxLines="1"
+        android:maxWidth="200dp"
         android:minWidth="0dp"
         android:paddingStart="10dp"
-        android:paddingEnd="12dp"
-        android:textSize="11sp"
+        android:paddingEnd="10dp"
+        android:textSize="12sp"
+        app:cornerRadius="12dp"
         app:icon="@drawable/l3_native_ic_psychology"
         app:iconGravity="textStart"
         app:iconPadding="6dp"
-        app:iconSize="16dp" />
+        app:iconSize="16dp"
+        app:strokeColor="?attr/colorOutline"
+        app:strokeWidth="1dp" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
 
     <!--
-      右侧标准按钮组：插话、语音、发送。插话与语音默认 GONE，MaterialButtonGroup 会跳过
-      GONE 的子项，所以平时这一组只剩发送一个。buttonSizeChange 同样清掉，理由见左侧组。
+      右侧按钮组：插话、语音、快捷消息、附件、发送。前三个默认 GONE，
+      MaterialButtonGroup 会跳过 GONE 的子项，所以平时这一组只剩附件与发送。
+      buttonSizeChange 清成 @null：组默认的 15% 按压拉伸会挤压相邻按钮。
     -->
     <com.google.android.material.button.MaterialButtonGroup
         android:id="@+id/l3_native_trailing_group"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="2dp"
         android:gravity="center_vertical"
         android:spacing="4dp"
         app:buttonSizeChange="@null"
@@ -198,6 +157,30 @@
           android:insetTop="0dp"
           android:visibility="gone"
           app:icon="@drawable/l3_native_ic_mic" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/l3_native_btn_quick"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="40dp"
+          android:layout_height="40dp"
+          android:contentDescription="@string/l3_native_composer_quick_messages"
+          android:insetBottom="0dp"
+          android:insetLeft="0dp"
+          android:insetRight="0dp"
+          android:insetTop="0dp"
+          app:icon="@drawable/l3_native_ic_bolt" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/l3_native_btn_attach"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="40dp"
+          android:layout_height="40dp"
+          android:contentDescription="@string/l3_native_composer_attach"
+          android:insetBottom="0dp"
+          android:insetLeft="0dp"
+          android:insetRight="0dp"
+          android:insetTop="0dp"
+          app:icon="@drawable/l3_native_ic_attach_file" />
 
       <com.google.android.material.button.MaterialButton
           android:id="@+id/l3_native_btn_send"

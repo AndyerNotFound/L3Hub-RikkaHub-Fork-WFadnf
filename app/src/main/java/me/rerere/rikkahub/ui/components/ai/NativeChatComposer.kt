@@ -71,6 +71,9 @@ internal fun NativeChatComposerHost(
     state: ChatInputState,
     chatModel: Model?,
     loading: Boolean,
+    // 两套外观（agent 两行卡片 / classic 一行窄条）。取值变了就换一份布局重建视图：
+    // 两套的控件树不同，原地改可见性拼不出来
+    composerStyle: Int,
     // 内联 workspace 补全：与 TextInputRow 共用同一份 provider 列表与弹窗实现
     completionProviders: List<ChatCompletionProvider>,
     asrState: ASRState,
@@ -297,12 +300,12 @@ internal fun NativeChatComposerHost(
             )
         }
 
-        // themed context 变了（配置/深色/density/fontScale）就重建视图；
+        // themed context 变了（配置/深色/density/fontScale）或换了外观就重建视图；
         // 没变时保留同一个实例，输入法 composing 与光标都不动
-        key(themedContext) {
+        key(themedContext, composerStyle) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth(),
-                factory = { NativeChatComposerView(themedContext) },
+                factory = { NativeChatComposerView(themedContext, null, composerStyle) },
                 onRelease = { released ->
                     released.release()
                     if (viewRef.view === released) {

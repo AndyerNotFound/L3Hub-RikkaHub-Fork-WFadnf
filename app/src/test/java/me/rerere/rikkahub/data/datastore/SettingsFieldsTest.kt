@@ -240,7 +240,12 @@ private val SAMPLE = Settings(
     developerMode = true,
     appLockEnabled = true,
     appLockTimeoutMinutes = 15,
-    displaySetting = DisplaySetting(userNickname = "me", displayMode = DisplayMode.LANDSCAPE),
+    displaySetting = DisplaySetting(
+        userNickname = "me",
+        displayMode = DisplayMode.LANDSCAPE,
+        // 输入框样式也走一遍读写：默认是 AGENT，样本取另一档才测得出
+        inputStyle = InputStyle.CLASSIC,
+    ),
     networkSetting = NetworkSetting(
         userAgent = "agent",
         retryMaxCount = 5,
