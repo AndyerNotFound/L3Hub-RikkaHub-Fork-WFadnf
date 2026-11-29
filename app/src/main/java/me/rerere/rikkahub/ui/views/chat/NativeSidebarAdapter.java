@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.views.chat;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -260,6 +262,8 @@ public final class NativeSidebarAdapter
             }
             if (title == null || conversationRoot == null) return;
             title.setText(row.title);
+            // 原版会话标题走默认 bodyLarge 的 onSurface；布局里的 ?attr 是静态主题，得覆盖
+            title.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
 
             applyIndent(conversationRoot, row.depth);
             bindCheck(row);
@@ -277,6 +281,10 @@ public final class NativeSidebarAdapter
             }
             if (loading != null) {
                 loading.setVisibility(row.loading ? View.VISIBLE : View.GONE);
+                if (row.loading) {
+                    // 原版取 extendColors.green6，不在 colorScheme 里，所以随 theme 一起带进来
+                    loading.setBackground(circleBackground(runningIndicatorColor()));
+                }
             }
 
             conversationRoot.setOnClickListener(v -> {
@@ -300,10 +308,11 @@ public final class NativeSidebarAdapter
             toggle.setText(row.title);
             toggle.setChecked(row.checked);
 
-            // 只换图标，底色与文字色交给样式自带的 checked 配色 ——
-            // 手工 setBackgroundTintList / setTextColor 会和
-            // Widget.Material3.Button.OutlinedButton.Icon 的 state list 打架，
-            // 结果是选中态在深色主题下对比度不够。
+            // 描边、文字、图标、底色全都要按运行期调色板重灌一遍 ——
+            // 布局里那些 @color/l3_native_toggle_* 与 ?attr 解析的是静态主题的 baseline 紫灰。
+            // 原版多选行是 M3 的 outlined toggle：选中 primary / onPrimary，未选中透明 + outline。
+            applyToggleColors();
+
             // 图标本身没有 checked 变体（checkedIcon 是 MaterialCardView 的属性），
             // 所以这一个还得按状态换。
             toggle.setIconResource(row.checked
@@ -323,6 +332,63 @@ public final class NativeSidebarAdapter
                 if (listener != null) listener.onConversationLongClick(v, row);
                 return true;
             });
+        }
+
+        /**
+         * 多选行那颗 Outline Toggle 的配色，按运行期调色板重灌。
+         *
+         * <p>对应原版的 M3 outlined toggle：选中时底色 primary、文字与图标 onPrimary；
+         * 未选中时底色透明、文字 onSurface、图标 onSurfaceVariant，描边 outline。
+         * 禁用态压 38%，与 M3 一致。
+         */
+        private void applyToggleColors() {
+            if (toggle == null) return;
+            int primary = colorAttr(androidx.appcompat.R.attr.colorPrimary);
+            int onPrimary = colorAttr(com.google.android.material.R.attr.colorOnPrimary);
+            int onSurface = colorAttr(com.google.android.material.R.attr.colorOnSurface);
+            int onSurfaceVariant = colorAttr(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant);
+            int outline = colorAttr(com.google.android.material.R.attr.colorOutline);
+
+            toggle.setBackgroundTintList(new ColorStateList(
+                    new int[][] {
+                            new int[] {-android.R.attr.state_enabled, android.R.attr.state_checked},
+                            new int[] {android.R.attr.state_checked},
+                            new int[] {-android.R.attr.state_enabled},
+                            new int[] {}
+                    },
+                    new int[] {
+                            dim(primary), primary, Color.TRANSPARENT, Color.TRANSPARENT
+                    }));
+
+            toggle.setTextColor(new ColorStateList(
+                    new int[][] {
+                            new int[] {-android.R.attr.state_enabled, android.R.attr.state_checked},
+                            new int[] {android.R.attr.state_checked},
+                            new int[] {-android.R.attr.state_enabled},
+                            new int[] {}
+                    },
+                    new int[] {dim(onPrimary), onPrimary, dim(onSurface), onSurface}));
+
+            toggle.setIconTint(new ColorStateList(
+                    new int[][] {
+                            new int[] {-android.R.attr.state_enabled, android.R.attr.state_checked},
+                            new int[] {android.R.attr.state_checked},
+                            new int[] {-android.R.attr.state_enabled},
+                            new int[] {}
+                    },
+                    new int[] {
+                            dim(onPrimary), onPrimary, dim(onSurfaceVariant), onSurfaceVariant
+                    }));
+
+            toggle.setStrokeColor(ColorStateList.valueOf(outline));
+            toggle.setRippleColor(ColorStateList.valueOf(
+                    (onPrimary & 0x00FFFFFF) | 0x1F000000));
+        }
+
+        /** M3 的禁用态：压到 38% 不透明度。 */
+        private int dim(int color) {
+            return (color & 0x00FFFFFF) | 0x61000000;
         }
 
         /**
@@ -373,9 +439,10 @@ public final class NativeSidebarAdapter
             if (conversationRoot == null) return;
             boolean current = row.conversationId.equals(currentConversationId);
             if (current) {
-                // 当前会话铺一层高亮底，对应 Compose 版的 surfaceColorAtElevation(8dp)
-                conversationRoot.setBackground(roundedBackground(colorAttr(
-                        com.google.android.material.R.attr.colorSurfaceContainerHigh)));
+                // 当前会话的高亮底 = 原版的 surfaceColorAtElevation(8.dp)：
+                // surfaceTint 按 8dp 算出的透明度压到 surface 上，不是写死的 surfaceContainerHigh。
+                // 原版还套了一层 glassColor，那一层在当前实现里是恒等函数，不必再乘一遍。
+                conversationRoot.setBackground(roundedBackground(surfaceAtElevation(8f)));
             } else {
                 // 其余行回到带涟漪的默认底
                 TypedValue out = new TypedValue();
@@ -392,14 +459,35 @@ public final class NativeSidebarAdapter
             if (sectionLabel == null || sectionRoot == null) return;
 
             sectionLabel.setText(row.label);
+            // 原版 FolderSectionHeader / DateHeaderItem 的标题与箭头都是 colorScheme.primary，
+            // 数量是 onSurfaceVariant。布局里的 ?attr 解析的是静态主题，得用运行期调色板覆盖
+            sectionLabel.setTextColor(colorAttr(androidx.appcompat.R.attr.colorPrimary));
             applyIndent(sectionRoot, row.depth);
 
             if (sectionCount != null) {
                 if (row.count > 0) {
                     sectionCount.setText(String.valueOf(row.count));
+                    sectionCount.setTextColor(colorAttr(
+                            com.google.android.material.R.attr.colorOnSurfaceVariant));
                     sectionCount.setVisibility(View.VISIBLE);
                 } else {
                     sectionCount.setVisibility(View.GONE);
+                }
+            }
+
+            // 置顶段是唯一铺底的标题：原版 PinnedHeader 用 surfaceContainerLow 铺满整行、
+            // 不带圆角（它也不是可点项）。日期标题与文件夹标题都不铺底，只留可点区域 ——
+            // 层级因此一眼分得出来。
+            if (row.kind == SidebarRow.Kind.PINNED_HEADER) {
+                sectionRoot.setBackgroundColor(colorAttr(
+                        com.google.android.material.R.attr.colorSurfaceContainerLow));
+            } else {
+                TypedValue out = new TypedValue();
+                if (sectionRoot.getContext().getTheme().resolveAttribute(
+                        android.R.attr.selectableItemBackground, out, true)) {
+                    sectionRoot.setBackgroundResource(out.resourceId);
+                } else {
+                    sectionRoot.setBackground(null);
                 }
             }
 
@@ -473,6 +561,8 @@ public final class NativeSidebarAdapter
         android.graphics.drawable.GradientDrawable shape =
                 new android.graphics.drawable.GradientDrawable();
         shape.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        // 原版条目是 clip(RoundedCornerShape(50f)) —— 50 是像素不是百分比，
+        // 换算成 dp 大约 16~17dp。这里跟行高对齐取 20dp，观感与圆角胶囊一致。
         shape.setCornerRadius(dp(20));
         shape.setColor(color);
         return shape;
@@ -501,6 +591,25 @@ public final class NativeSidebarAdapter
         // 优先取运行期调色板：静态主题那套是 baseline 紫灰，和界面其余部分对不上
         NativeChatTheme current = theme;
         return current != null ? current.colorFor(attr, fallback) : fallback;
+    }
+
+    /**
+     * 抬升后的表面色，对齐 Compose 的 {@code surfaceColorAtElevation}。
+     *
+     * <p>没有运行期调色板时退回静态主题的 surfaceContainerHigh —— 那是原来写死的近似值，
+     * 只在主题还没推下来的极短窗口里会用到。
+     */
+    private int surfaceAtElevation(float elevationDp) {
+        NativeChatTheme current = theme;
+        if (current != null) return current.surfaceAtElevation(elevationDp);
+        return colorAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh);
+    }
+
+    /** 「正在跑」那颗小圆点的颜色，原版取 extendColors.green6。 */
+    private int runningIndicatorColor() {
+        NativeChatTheme current = theme;
+        if (current != null) return current.runningIndicator;
+        return colorAttr(androidx.appcompat.R.attr.colorPrimary);
     }
 
     /** 由 {@link NativeSidebar} 在构造时注入，给 {@link #colorAttr} 解析主题用。 */

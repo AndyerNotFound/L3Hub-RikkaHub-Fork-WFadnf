@@ -322,6 +322,16 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 用户点过、桥接层还没推回来的那个 Tab 记在 `pendingTabKey`，晚到的旧推送不会把指示条拽回去
     （1 秒后自动放行，避免某一下没被接住时侧栏卡死）
   - 文件夹被删时它那份列表跟着摘掉；找不到对应段时给空列表，不回退成全部对话
+- 侧栏颜色按原版 RikkaHub 的色卡接回（全部走运行期调色板，不再读静态主题的 baseline 紫灰）：
+  - 底板 `surfaceContainerLow`（原版 `ModalDrawerSheet` 的 `drawerContainerColor`）
+  - 当前会话高亮 `surfaceColorAtElevation(8.dp)`：拿 `surfaceTint` 按 M3 公式
+    `alpha = (4.5·ln(elev+1)+2)/100` 叠到 `surface` 上（约 11.9%），不是写死的 `surfaceContainerHigh`
+  - 置顶段标题铺 `surfaceContainerLow`；日期标题与文件夹标题不铺底，只留可点区域
+  - 文件夹标题 / 日期标题 / 折叠箭头 / 置顶图钉走 `primary`，数量走 `onSurfaceVariant`
+  - 「正在跑」的小圆点走 `extendColors.green6`（不在 colorScheme 里，随 theme 单独带一份）
+  - 文件夹 Tab 的选中文字与指示线 `primary`、未选中 `onSurfaceVariant`
+    （对齐 `Widget.Material3.TabLayout` 的 `m3_tabs_text_color.xml`）
+  - 多选工具条铺 `surfaceContainerHigh` 圆角条，删除字 `error`
 
 ## 后台运行与视图增强（fork）
 

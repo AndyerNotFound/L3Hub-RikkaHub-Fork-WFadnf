@@ -214,6 +214,8 @@ public final class NativeSidebar extends LinearLayout {
 
     @Nullable private LinearLayout selectionBar;
     @Nullable private TextView selectionCount;
+    /** 多选工具条上的「删除」，配色要随调色板重灌。 */
+    @Nullable private TextView selectionDelete;
     /** 非多选态时顶栏里那几块，多选时整组隐藏。 */
     @Nullable private View normalHeaderGroup;
     /** 用户头像位，整块交给 Compose。 */
@@ -240,6 +242,8 @@ public final class NativeSidebar extends LinearLayout {
 
         buildHeader();
         buildBottom();
+        // 主题还没推下来的那一小段用静态主题兜底；setTheme 会立刻覆盖成运行期调色板
+        applySurfaceColor();
     }
 
     // region 对外 API
@@ -271,6 +275,79 @@ public final class NativeSidebar extends LinearLayout {
             tab.adapter.setTheme(theme);
             tab.adapter.notifyDataSetChanged();
         }
+        applyFolderTabColors();
+        applyHeaderTextColors();
+        applySurfaceColor();
+    }
+
+    /**
+     * 文件夹条的配色，按运行期调色板重灌。
+     *
+     * <p>TabLayout 的 {@code tabTextColor} / {@code tabIndicatorColor} 来自静态主题的
+     * {@code Widget.Material3.TabLayout}：选中 primary、未选中 onSurfaceVariant、指示线 primary
+     * （见 material-components-android 的 {@code tabs/res/color/m3_tabs_text_color.xml}
+     * 与 {@code tokens.xml}）。那套 attr 解析出来是 baseline 紫灰，所以这里整份覆盖。
+     */
+    private void applyFolderTabColors() {
+        TabLayout tabs = folderTabs;
+        if (tabs == null) return;
+        int primary = colorAttr(androidx.appcompat.R.attr.colorPrimary);
+        int onSurfaceVariant = colorAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        tabs.setTabTextColors(onSurfaceVariant, primary);
+        tabs.setSelectedTabIndicatorColor(primary);
+        tabs.setTabRippleColor(ColorStateList.valueOf(
+                (onSurfaceVariant & 0x00FFFFFF) | 0x1F000000));
+    }
+
+    /**
+     * 侧栏自己的底板色。
+     *
+     * <p>原版抽屉底板是 {@code surfaceContainerLow}（{@code ModalDrawerSheet} 的
+     * {@code drawerContainerColor}）。这里给它刷上同一份，否则竖屏整页形态会直接露出
+     * 聊天页的底色，侧栏和页面糊成一片。
+     */
+    private void applySurfaceColor() {
+        setBackgroundColor(colorAttr(
+                com.google.android.material.R.attr.colorSurfaceContainerLow));
+    }
+
+    /**
+     * 顶栏里那些纯文字控件的颜色。
+     *
+     * <p>布局里的 {@code ?attr/colorOnSurface} 走静态主题，跟运行期调色板对不上；
+     * 这里在每次推配色时补一遍。多选工具条的三颗字同理。
+     */
+    private void applyHeaderTextColors() {
+        if (userName != null) {
+            userName.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
+        }
+        if (greeting != null) {
+            greeting.setTextColor(colorAttr(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant));
+        }
+        if (selectionCount != null) {
+            selectionCount.setTextColor(colorAttr(
+                    com.google.android.material.R.attr.colorOnSurface));
+        }
+        if (selectionDelete != null) {
+            selectionDelete.setTextColor(colorAttr(androidx.appcompat.R.attr.colorError));
+        }
+        if (selectionBar != null) {
+            selectionBar.setBackground(roundedBarBackground(colorAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerHigh), 12));
+        }
+    }
+
+    /** 一块圆角纯色底。多选工具条与排序按钮共用。 */
+    @NonNull
+    private android.graphics.drawable.Drawable roundedBarBackground(int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable shape =
+                new android.graphics.drawable.GradientDrawable();
+        shape.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        shape.setCornerRadius(dp(radiusDp));
+        shape.setColor(color);
+        return shape;
     }
 
     /** 系统关掉动画时直接切换列表，也停止尚未播完的淡入。 */
@@ -719,12 +796,16 @@ public final class NativeSidebar extends LinearLayout {
     private void buildHeader() {
         header.removeAllViews();
 
-        // 多选工具条：进入多选后才出现，顶栏其余部分让位
+        // 多选工具条：进入多选后才出现，顶栏其余部分让位。
+        // 原版是一条 surfaceContainerHigh 的圆角条（SelectionBar，RoundedCornerShape(12.dp)），
+        // 这里同样铺底 —— 纯透明的工具条压在侧栏上分不出边界。
         selectionBar = new LinearLayout(getContext());
         selectionBar.setOrientation(HORIZONTAL);
         selectionBar.setGravity(Gravity.CENTER_VERTICAL);
         selectionBar.setVisibility(GONE);
-        selectionBar.setPadding(dp(8), dp(6), dp(8), dp(6));
+        selectionBar.setPadding(dp(12), dp(4), dp(12), dp(4));
+        selectionBar.setBackground(roundedBarBackground(colorAttr(
+                com.google.android.material.R.attr.colorSurfaceContainerHigh), 12));
 
         TextView count = new TextView(getContext());
         count.setTextAppearance(
@@ -740,6 +821,7 @@ public final class NativeSidebar extends LinearLayout {
                 com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
         delete.setTextColor(colorAttr(androidx.appcompat.R.attr.colorError));
         delete.setPadding(dp(12), dp(6), dp(12), dp(6));
+        selectionDelete = delete;
         delete.setOnClickListener(v -> {
             if (listener == null) return;
             // 多选态下文件夹条是藏起来的（见 setNormalHeaderVisible），切不了 Tab，
@@ -770,7 +852,10 @@ public final class NativeSidebar extends LinearLayout {
         });
         selectionBar.addView(cancel);
 
-        header.addView(selectionBar, matchWrap());
+        LinearLayout.LayoutParams barLp = matchWrap();
+        barLp.topMargin = dp(4);
+        barLp.bottomMargin = dp(4);
+        header.addView(selectionBar, barLp);
 
         // 更新提醒：整块交给 Compose，这里只留一个空壳
         updateCardSlot = new FrameLayout(getContext());
@@ -797,6 +882,7 @@ public final class NativeSidebar extends LinearLayout {
         FrameLayout nameEdit = user.findViewById(R.id.l3_native_user_name_edit);
         bindIconNow(nameEdit, ICON_PENCIL, colorAttr(
                 com.google.android.material.R.attr.colorOnSurfaceVariant));
+        applyHeaderTextColors();
 
         // 三条快捷入口
         header.addView(buildEntry(
@@ -875,6 +961,13 @@ public final class NativeSidebar extends LinearLayout {
         });
         bindIconNow(folderBar.findViewById(R.id.l3_native_sort_icon), ICON_SORT,
                 colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
+
+        // Tab 与排序按钮的配色来自静态主题，接上运行期调色板
+        applyFolderTabColors();
+        sortCard.setCardBackgroundColor(colorAttr(
+                com.google.android.material.R.attr.colorSurfaceContainerLow));
+        sortCard.setRippleColor(stateLayer(colorAttr(
+                com.google.android.material.R.attr.colorOnSurface)));
 
         // 顶栏里的两个 Compose 插槽
         rebuildSlots();

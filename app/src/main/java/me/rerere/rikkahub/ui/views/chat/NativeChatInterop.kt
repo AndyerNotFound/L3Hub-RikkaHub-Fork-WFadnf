@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.extendColors
 
 /** View inflation needs an AppCompat/Material theme; the Activity deliberately has neither. */
 @Composable
@@ -40,7 +41,8 @@ internal fun rememberNativeChatContext(): Context {
 @Composable
 internal fun nativeChatTheme(): NativeChatTheme {
     val scheme = MaterialTheme.colorScheme
-    return remember(scheme) {
+    val extend = MaterialTheme.extendColors
+    return remember(scheme, extend) {
         NativeChatTheme(
             scheme.primary.toArgb(), scheme.onPrimary.toArgb(),
             scheme.primaryContainer.toArgb(), scheme.onPrimaryContainer.toArgb(),
@@ -52,6 +54,10 @@ internal fun nativeChatTheme(): NativeChatTheme {
             scheme.surfaceContainerHighest.toArgb(), scheme.outline.toArgb(),
             scheme.outlineVariant.toArgb(), scheme.error.toArgb(),
             scheme.errorContainer.toArgb(), scheme.onErrorContainer.toArgb(),
+            // 抬升高亮与运行中小圆点都不在 colorScheme 的常规取用范围里：
+            // 前者要 surfaceTint 自己算（见 NativeChatTheme#surfaceAtElevation），
+            // 后者在原版取的是 extendColors.green6
+            scheme.surfaceTint.toArgb(), extend.green6.toArgb(),
         )
     }
 }
