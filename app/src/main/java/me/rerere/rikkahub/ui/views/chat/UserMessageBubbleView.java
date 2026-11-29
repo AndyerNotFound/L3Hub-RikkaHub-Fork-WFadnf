@@ -45,8 +45,6 @@ public final class UserMessageBubbleView extends FrameLayout {
     private final MaterialShapeDrawable bubbleDrawable = new MaterialShapeDrawable();
     private final MaterialShapeDrawable rippleMask = new MaterialShapeDrawable();
     private final int touchSlop;
-    private float downX;
-    private float downY;
 
     private RippleDrawable rippleForeground;
 
@@ -138,14 +136,14 @@ public final class UserMessageBubbleView extends FrameLayout {
         if (interactive && isEnabled()) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    downX = event.getX();
-                    downY = event.getY();
-                    drawableHotspotChanged(downX, downY);
+                    drawableHotspotChanged(event.getX(), event.getY());
                     setPressed(true);
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (Math.abs(event.getX() - downX) > touchSlop
-                            || Math.abs(event.getY() - downY) > touchSlop) {
+                    // 不因气泡内的轻微移位掐掉长按；列表滚动仍由 ACTION_CANCEL 取消。
+                    if (event.getX() < -touchSlop || event.getX() >= getWidth() + touchSlop
+                            || event.getY() < -touchSlop
+                            || event.getY() >= getHeight() + touchSlop) {
                         setPressed(false);
                     }
                     break;
@@ -159,6 +157,15 @@ public final class UserMessageBubbleView extends FrameLayout {
             setPressed(false);
         }
         return handled;
+    }
+
+    @Override
+    protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        if (rippleMask != null) {
+            // 显式同步，避免依赖平台是否将 foreground 的 pressed 态传给 mask。
+            rippleMask.setState(getDrawableState());
+        }
     }
 
     @Override

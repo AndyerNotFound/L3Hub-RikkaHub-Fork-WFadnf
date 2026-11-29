@@ -110,6 +110,7 @@ internal fun NativeUserMessageBubble(
                 cornerStyle == CornerStyle.CUT,
                 cornerScale,
             )
+            view.isClickable = interactive
             view.isLongClickable = interactive && onLongClick != null
             if (view.isLongClickable) {
                 ViewCompat.replaceAccessibilityAction(
