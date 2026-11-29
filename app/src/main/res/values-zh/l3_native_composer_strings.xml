@@ -13,4 +13,6 @@
   <string name="l3_native_composer_edit_chip_reasoning">正在编辑消息 · 可改思考</string>
   <string name="l3_native_composer_edit_chip_close">退出编辑</string>
   <string name="l3_native_composer_paste_failed">附件处理失败</string>
+  <string name="l3_native_nickname_sheet_avatar_hint">点头像可以换一张</string>
+  <string name="l3_native_nickname_sheet_too_long">昵称最多 %1$d 个字</string>
 </resources>

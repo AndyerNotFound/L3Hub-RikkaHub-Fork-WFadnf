@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  昵称编辑的底部弹层。
+
+  上行：居中的大头像，点一下换头像（UIAvatar 自己的选图 / 裁剪 / emoji / URL 那套流程）。
+  下行：Outline 多行输入框，改昵称。64 字上限，超了直接红字报错。
+
+  为什么多行：昵称允许长一点、也允许换行分段，单行输入框会把长名字挤成一条缝。
+  但保存时仍然 trim 并按 64 字校验 —— 见 NativeNicknameSheet#commit。
+
+  为什么故意不写 android:maxLength：那是硬截断，用户敲到第 65 个字就没反应了，
+  也看不到「为什么」。这里让它照打，靠 counterMaxLength 把计数器变红、
+  再加一行 error 说明，用户知道自己在哪、该删多少。
+
+  颜色全部由 Java 侧从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="24dp">
+
+  <!-- 拖拽提示条：M3 bottom sheet 的手势提示 -->
+  <View
+      android:layout_width="32dp"
+      android:layout_height="4dp"
+      android:layout_gravity="center_horizontal"
+      android:layout_marginBottom="16dp"
+      android:background="@drawable/l3_native_sheet_handle" />
+
+  <!-- 上行：居中头像，点击编辑 -->
+  <FrameLayout
+      android:id="@+id/l3_native_sheet_avatar"
+      android:layout_width="88dp"
+      android:layout_height="88dp"
+      android:layout_gravity="center_horizontal"
+      android:clickable="true"
+      android:focusable="true" />
+
+  <TextView
+      android:id="@+id/l3_native_sheet_avatar_hint"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_horizontal"
+      android:layout_marginTop="8dp"
+      android:layout_marginBottom="20dp"
+      android:textAppearance="?attr/textAppearanceLabelMedium"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      android:text="@string/l3_native_nickname_sheet_avatar_hint" />
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/l3_native_sheet_name_layout"
+      style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/chat_page_edit_nickname"
+      app:boxCornerRadiusBottomEnd="12dp"
+      app:boxCornerRadiusBottomStart="12dp"
+      app:boxCornerRadiusTopEnd="12dp"
+      app:boxCornerRadiusTopStart="12dp"
+      app:boxStrokeWidth="1dp"
+      app:boxStrokeWidthFocused="2dp"
+      app:counterEnabled="true"
+      app:counterMaxLength="64"
+      app:errorEnabled="true"
+      app:hintEnabled="true">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/l3_native_sheet_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top|start"
+        android:inputType="textMultiLine|textCapSentences"
+        android:minLines="3"
+        android:maxLines="6"
+        android:scrollbars="vertical" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <!-- 按钮：取消 / 保存 -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:gravity="end"
+      android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sheet_cancel"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/chat_page_cancel" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sheet_save"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="@string/chat_page_save" />
+  </LinearLayout>
+</LinearLayout>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,6 +47,7 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
+import me.rerere.rikkahub.ui.views.chat.NativeNicknameSheet
 import me.rerere.rikkahub.ui.views.chat.NativeSidebar
 import me.rerere.rikkahub.ui.views.chat.SidebarRow
 import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
@@ -119,6 +121,15 @@ internal fun NativeSidebarHost(
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var renameTarget by remember { mutableStateOf<Conversation?>(null) }
 
+    // 昵称/头像弹层。跟着 themedContext 重建（key(themedContext) 里重新 new），
+    // 所以这里只是一个「当前那一份」的持有者 —— 用普通对象而不是 MutableState：
+    // 它在 AndroidView 的 factory 里被赋值，而 factory 是在组合期间跑的，
+    // 往 snapshot state 里写会白白触发一轮重组。
+    val nicknameSheetHolder = remember(themedContext) { NativeNicknameSheetHolder() }
+    DisposableEffect(themedContext) {
+        onDispose { nicknameSheetHolder.sheet?.dismiss() }
+    }
+
     val rowsByKey = remember(
         history.sections,
         history.folders,
@@ -152,6 +163,52 @@ internal fun NativeSidebarHost(
         AndroidView(
             modifier = modifier,
             factory = {
+                // 昵称/头像弹层跟着侧栏走：同一份主题 Context，颜色才一致
+                val sheet = NativeNicknameSheet(themedContext).apply {
+                    setTheme(theme)
+                    setAvatarBinder { container ->
+                        container.addView(
+                            ComposeView(container.context).apply {
+                                hostView.findViewTreeLifecycleOwner()?.let(::setViewTreeLifecycleOwner)
+                                hostView.findViewTreeSavedStateRegistryOwner()
+                                    ?.let(::setViewTreeSavedStateRegistryOwner)
+                                hostView.findViewTreeViewModelStoreOwner()
+                                    ?.let(::setViewTreeViewModelStoreOwner)
+                                setContent {
+                                    UIAvatar(
+                                        name = settings.displaySetting.userNickname
+                                            .ifBlank { appContext.getString(R.string.user_default_name) },
+                                        value = settings.displaySetting.userAvatar,
+                                        avatarSize = 88.dp,
+                                        videoPlayback = true,
+                                        onUpdate = { avatar ->
+                                            scope.launch {
+                                                listVm.updateSettings {
+                                                    it.copy(
+                                                        displaySetting = it.displaySetting.copy(
+                                                            userAvatar = avatar
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    setListener(object : NativeNicknameSheet.Listener {
+                        override fun onSave(nickname: String) {
+                            scope.launch {
+                                listVm.updateSettings {
+                                    it.copy(displaySetting = it.displaySetting.copy(userNickname = nickname))
+                                }
+                            }
+                        }
+                    })
+                }
+                nicknameSheetHolder.sheet = sheet
+
                 NativeSidebar(themedContext).apply {
                     // 强调色跟界面其余部分走同一份运行期调色板
                     setTheme(theme)
@@ -243,7 +300,13 @@ internal fun NativeSidebarHost(
                             navController.navigate(Screen.MediaCreationSessions)
 
                         override fun onOpenTranslator() = navController.navigate(Screen.Translator)
-                        override fun onEditNickname() = Unit
+
+                        override fun onEditNickname() {
+                            nicknameSheetHolder.sheet?.show(
+                                settings.displaySetting.userNickname
+                                    .ifBlank { appContext.getString(R.string.user_default_name) }
+                            )
+                        }
                         override fun onSelectFolder(folderId: String?) {
                             requestedFolderId = folderId?.let { Uuid.parse(it) }
                         }
@@ -286,6 +349,8 @@ internal fun NativeSidebarHost(
             update = { sidebar ->
                 // 换配色时 factory 不会重跑，这里每次都推一遍
                 sidebar.setTheme(theme)
+                // 弹层只在打开时读配色，但主题变了它得跟上（比如用户切了调色板）
+                nicknameSheetHolder.sheet?.setTheme(theme)
                 sidebar.setAnimationsEnabled(animationsEnabled)
                 sidebar.setTransformDuration(duration)
                 sidebar.setSelectionMode(selectionMode)
@@ -377,6 +442,17 @@ private data class SidebarMenuLabels(
     val regenerate: String,
     val delete: String,
 )
+
+/**
+ * 持有当前这一份昵称弹层。
+ *
+ * <p>用普通对象而不是 {@code MutableState}：它在 {@code AndroidView} 的 factory 里被赋值，
+ * 而 factory 是在组合期间跑的 —— 往 snapshot state 里写会白触发一轮重组，
+ * 这里要的只是「从回调里拿到那一份」，不需要观察。
+ */
+private class NativeNicknameSheetHolder {
+    var sheet: NativeNicknameSheet? = null
+}
 
 /** 侧栏里那几块「整块交给 Compose」的组件。 */
 @Composable

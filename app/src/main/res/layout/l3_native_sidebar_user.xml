@@ -1,65 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  顶部用户区：左边头像，右边昵称（可点开改）+ 问候语。
+  顶部用户区：整块是一张 M3 Filled Card，左边头像、右边昵称。
+
+  为什么整张卡可点而不是只点昵称：这原来是「点头像改头像、点昵称改昵称」两处热区，
+  热区小、意图也不清楚。现在整卡一下 → 底部弹出一张 sheet，里面头像和昵称都能改。
+
+  底色写 ?attr 是兜底：这里是静态的 Theme.L3Hub.NativeChat，解析出来是 baseline 紫灰，
+  真正的颜色由 NativeSidebar#applyUserCardColors 从运行期调色板灌进来。
 
   头像本身是 Compose 的 UIAvatar（要读 koin 里的 FilesManager 与视频封面），
   所以这里只留一个容器，由 Kotlin 侧塞 ComposeView。
-  昵称与问候语是纯文字，Java 直接写。
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/l3_native_user_card"
+    style="@style/Widget.Material3.CardView.Filled"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingHorizontal="8dp"
-    android:paddingVertical="8dp">
-
-  <FrameLayout
-      android:id="@+id/l3_native_user_avatar"
-      android:layout_width="50dp"
-      android:layout_height="50dp"
-      android:layout_marginEnd="16dp" />
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="4dp"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:rippleColor="?attr/colorOnSurface">
 
   <LinearLayout
-      android:layout_width="0dp"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:orientation="vertical">
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingHorizontal="12dp"
+      android:paddingVertical="10dp">
+
+    <FrameLayout
+        android:id="@+id/l3_native_user_avatar"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="12dp" />
 
     <LinearLayout
-        android:id="@+id/l3_native_user_name_row"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical"
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/l3_native_user_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <!-- 行尾一支铅笔：整卡已经可点，这里只是「能改」的提示，不再单独挂点击 -->
+        <FrameLayout
+            android:id="@+id/l3_native_user_name_edit"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="6dp" />
+      </LinearLayout>
 
       <TextView
-          android:id="@+id/l3_native_user_name"
-          android:layout_width="wrap_content"
+          android:id="@+id/l3_native_user_greeting"
+          android:layout_width="match_parent"
           android:layout_height="wrap_content"
+          android:layout_marginTop="2dp"
           android:ellipsize="end"
           android:maxLines="1"
-          android:textAppearance="?attr/textAppearanceTitleMedium"
-          android:textColor="?attr/colorOnSurface" />
-
-      <FrameLayout
-          android:id="@+id/l3_native_user_name_edit"
-          android:layout_width="16dp"
-          android:layout_height="16dp"
-          android:layout_marginStart="4dp" />
+          android:textAppearance="?attr/textAppearanceLabelMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          android:visibility="gone" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/l3_native_user_greeting"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textAppearance="?attr/textAppearanceLabelMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
   </LinearLayout>
-</LinearLayout>
+</com.google.android.material.card.MaterialCardView>

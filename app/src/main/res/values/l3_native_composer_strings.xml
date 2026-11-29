@@ -13,4 +13,6 @@
   <string name="l3_native_composer_edit_chip_reasoning">Editing message · reasoning</string>
   <string name="l3_native_composer_edit_chip_close">Stop editing</string>
   <string name="l3_native_composer_paste_failed">Couldn\'t add that content</string>
+  <string name="l3_native_nickname_sheet_avatar_hint">Tap the avatar to change it</string>
+  <string name="l3_native_nickname_sheet_too_long">Nickname must be at most %1$d characters</string>
 </resources>

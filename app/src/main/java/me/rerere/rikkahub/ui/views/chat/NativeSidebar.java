@@ -216,6 +216,8 @@ public final class NativeSidebar extends LinearLayout {
     @Nullable private TextView selectionCount;
     /** 多选工具条上的「删除」，配色要随调色板重灌。 */
     @Nullable private TextView selectionDelete;
+    /** 顶部那张用户卡：整卡可点，开昵称/头像弹层。 */
+    @Nullable private MaterialCardView userCard;
     /** 非多选态时顶栏里那几块，多选时整组隐藏。 */
     @Nullable private View normalHeaderGroup;
     /** 用户头像位，整块交给 Compose。 */
@@ -337,6 +339,22 @@ public final class NativeSidebar extends LinearLayout {
             selectionBar.setBackground(roundedBarBackground(colorAttr(
                     com.google.android.material.R.attr.colorSurfaceContainerHigh), 12));
         }
+        applyUserCardColors();
+    }
+
+    /**
+     * 顶部用户卡的配色。
+     *
+     * <p>用 M3 的 Filled Card：底色 {@code surfaceContainerHighest}、无描边、无阴影。
+     * 布局里的 {@code ?attr} 走静态主题，所以这里按运行期调色板重灌一遍。
+     */
+    private void applyUserCardColors() {
+        if (userCard == null) return;
+        userCard.setCardBackgroundColor(colorAttr(
+                com.google.android.material.R.attr.colorSurfaceContainerHighest));
+        userCard.setStrokeWidth(0);
+        userCard.setRippleColor(stateLayer(colorAttr(
+                com.google.android.material.R.attr.colorOnSurface)));
     }
 
     /** 一块圆角纯色底。多选工具条与排序按钮共用。 */
@@ -868,20 +886,22 @@ public final class NativeSidebar extends LinearLayout {
         backupCardSlot.setId(R.id.l3_native_sidebar_backup_slot);
         header.addView(backupCardSlot, matchWrap());
 
-        // 用户区
+        // 用户区：整块是一张 Filled Card，点一下开昵称/头像的底部弹层
         View user = LayoutInflater.from(getContext())
                 .inflate(R.layout.l3_native_sidebar_user, header, false);
         header.addView(user, matchWrap());
+        userCard = (MaterialCardView) user;
         userName = user.findViewById(R.id.l3_native_user_name);
         greeting = user.findViewById(R.id.l3_native_user_greeting);
-        user.findViewById(R.id.l3_native_user_name_row).setOnClickListener(v -> {
-            if (listener != null) listener.onEditNickname();
-        });
         avatarSlot = user.findViewById(R.id.l3_native_user_avatar);
         avatarSlot.setTag(SLOT_USER_AVATAR);
         FrameLayout nameEdit = user.findViewById(R.id.l3_native_user_name_edit);
         bindIconNow(nameEdit, ICON_PENCIL, colorAttr(
                 com.google.android.material.R.attr.colorOnSurfaceVariant));
+        userCard.setOnClickListener(v -> {
+            if (listener != null) listener.onEditNickname();
+        });
+        applyUserCardColors();
         applyHeaderTextColors();
 
         // 三条快捷入口
@@ -1192,6 +1212,9 @@ public final class NativeSidebar extends LinearLayout {
         if (avatarSlot != null) {
             avatarSlot.removeAllViews();
             slotBinder.bindSlot(avatarSlot, SLOT_USER_AVATAR);
+            // 头像本体是 Compose 的 UIAvatar，它的 Surface 自带 onClick、会吃掉触摸 ——
+            // 不铺一层转发，点头像那一片就点不开卡片了（整卡可点的语义会在这里断掉）。
+            shieldAvatar();
         }
         if (updateCardSlot instanceof ViewGroup) {
             ((ViewGroup) updateCardSlot).removeAllViews();
@@ -1206,6 +1229,28 @@ public final class NativeSidebar extends LinearLayout {
             ((ViewGroup) picker).removeAllViews();
             slotBinder.bindSlot((ViewGroup) picker, SLOT_ASSISTANT_PICKER);
         }
+    }
+
+    /**
+     * 在头像上盖一层透明的点击转发。
+     *
+     * <p>{@code UIAvatar} 是 Compose 的 Surface + onClick，触摸会被它自己吃掉；
+     * 而侧栏这张卡是「整卡可点」—— 头像那一片要是漏了，用户点上去会以为卡坏了。
+     * 所以盖一层：透明、可点、把点击交给卡片本体。换头像在弹层里做，不在这里。
+     *
+     * <p>每次 {@link #rebuildSlots()} 之后都要补一次：它会清空容器，连带把这一层也清掉。
+     */
+    private void shieldAvatar() {
+        if (avatarSlot == null) return;
+        View shield = new View(getContext());
+        shield.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        shield.setClickable(true);
+        shield.setFocusable(false);
+        shield.setOnClickListener(v -> {
+            if (userCard != null) userCard.performClick();
+        });
+        avatarSlot.addView(shield);
     }
 
     // endregion

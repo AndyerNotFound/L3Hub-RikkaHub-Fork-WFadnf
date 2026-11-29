@@ -332,6 +332,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 文件夹 Tab 的选中文字与指示线 `primary`、未选中 `onSurfaceVariant`
     （对齐 `Widget.Material3.TabLayout` 的 `m3_tabs_text_color.xml`）
   - 多选工具条铺 `surfaceContainerHigh` 圆角条，删除字 `error`
+- 侧栏顶部的「头像 + 昵称」改成一张整体 Filled Card（`surfaceContainerHighest`，16dp 圆角）：
+  点整卡弹出底部 sheet —— 上行居中的 88dp 头像（点一下换头像，`UIAvatar` 的选图 / 裁剪 /
+  emoji / URL 那套流程），下行 Outline 多行输入框改昵称，64 字上限、超了当场红字报错
+  （不写 `android:maxLength`：硬截断会让用户不知道发生了什么）
+  - 头像本体是 Compose 的 `UIAvatar`，它的 Surface 会吃掉触摸，所以槽位上盖一层透明转发，
+    保证「整卡可点」在头像那一片也成立
+  - 弹层是 `BottomSheetDialog` + 运行期调色板（描边、hint、计数器、错误色、按钮）
 
 ## 后台运行与视图增强（fork）
 
