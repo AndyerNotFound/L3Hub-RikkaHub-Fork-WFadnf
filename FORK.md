@@ -350,6 +350,15 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 改名复用 `RenameConversationDialog`（新加了 `heading` / `placeholder` 两个可选参数）
   - 绑定工作区是多选对话框，写回走 `ChatDrawerVM.updateFolderWorkspaces`（串行化，连点不丢勾选）
   - 删除有二次确认；文件夹里还有会话在生成时 VM 会拒绝，用 toast 说明
+- 长按会话/文件夹弹出的选择菜单不再闪一下（`NativeSelectMenu`）：
+  根因是 `TransitionManager.beginDelayedTransition` 只同步捕获**起点**，终点捕获与
+  `MaterialContainerTransform` 的 overlay 挂载都要等到下一帧的 pre-draw；而原来在调用它的同一帧里
+  就把菜单卡设成可见，于是那一帧先整张实心画出来，下一帧再缩回锚点重新长一遍
+  - 展开：调用变换的那一帧把整组容器压成 `alpha = 0`，只在下一帧（变换已接管首卡、
+    `drawable` 挂在根的 overlay 上）才淡回来。首卡由变换直接画到 overlay，不吃父级 alpha，
+    所以压暗只挡住「真身」，动画本身照常
+  - 收起：`viewport` 改成等变换接管之后的那一帧再藏，中间不留一帧空白
+  - 两条路都有 `postDelayed` 兜底：变换万一没登记上，菜单也不会卡在透明
 
 ## 后台运行与视图增强（fork）
 

@@ -145,6 +145,15 @@ public final class NativeSelectMenu {
     private static final int MAX_WIDTH_DP = 320;
     /** 与屏幕边缘的最小距离。M3 的菜单也用 8dp 这个档。 */
     private static final int EDGE_MARGIN_DP = 8;
+    /**
+     * 展开时整组卡片从透明淡回来的时长。
+     *
+     * <p>展开那一帧整组被压成 0，挡住「变换还没接管」那一帧的实心闪现；
+     * 等变换接管后再淡回来。比容器变换短，收尾时不会拖在动画后面。
+     */
+    private static final int GROUPS_FADE_MS = 120;
+    /** 淡回来的兜底余量：变换没跑起来时也得有个尽头，不能让菜单一直透明着。 */
+    private static final int REVEAL_FALLBACK_MS = 64;
 
     private final Context context;
     private final List<Item> items = new ArrayList<>();
@@ -364,14 +373,34 @@ public final class NativeSelectMenu {
             Rect bounds = menuBounds(groups, safe, anchor, false, false);
             place(viewport, bounds.left, bounds.top, bounds.width(), bounds.height());
 
-            // LayoutParams 生效后才显示菜单，容器变换也用这一帧的布局捕获终点。
+            // LayoutParams 生效后才定位；容器变换的终点也要等这一帧的布局。
             OneShotPreDrawListener.add(root, () -> {
                 if (popup != shown || closing) return;
                 viewport.setVisibility(View.VISIBLE);
-                if (anchor != null && canTransform(viewport)) {
-                    beginTransform(root, placeholder, firstCard, true);
+                boolean animated = anchor != null
+                        && placeholder.getWidth() > 0 && placeholder.getHeight() > 0
+                        && canTransform(viewport);
+                if (!animated) {
+                    firstCard.setVisibility(View.VISIBLE);
+                    return;
                 }
+                // 这一帧先整组压成透明，别让菜单露出来。
+                // beginDelayedTransition 只在这一刻同步捕获了起点；终点捕获、overlay 挂载、
+                // 两端 alpha 归零都要等到下一帧的 pre-draw。这一帧若照常绘制，
+                // 会先整张实心闪一下，下一帧再缩回锚点重新长一遍 —— 那一下就是闪烁。
+                // 压暗的是整组容器而不是首卡：变换直接把首卡画到根的 overlay 上
+                // （endView.draw），不经过父级 alpha，所以压暗只挡住「真身」，动画照常。
+                groups.setAlpha(0f);
                 firstCard.setVisibility(View.VISIBLE);
+                beginTransform(root, placeholder, firstCard, true);
+                // 这个监听登记在变换之后，下一帧排在它后面跑：那时变换已经接管首卡
+                // （drawable 挂上 overlay、真身 alpha 归零），把整组放回来正好接上，
+                // 首卡由变换负责长大，不会重复画出两张。
+                OneShotPreDrawListener.add(root, () -> fadeGroupsIn(groups, shown));
+                // 兜底：万一变换没登记上、或者上面那个 pre-draw 因为别的原因错过了，
+                // 整组会一直透明着。到点无条件放回来一次。
+                root.postDelayed(() -> fadeGroupsIn(groups, shown),
+                        transformDurationMillis + REVEAL_FALLBACK_MS);
             });
         });
     }
@@ -481,6 +510,18 @@ public final class NativeSelectMenu {
         // 变换会把卡绘制到根的 overlay，长菜单不能借此绕过滚动区域的裁剪。
         return animationsEffective && viewport.isShown()
                 && viewport.getChildAt(0).getHeight() <= viewport.getHeight();
+    }
+
+    /**
+     * 把展开时压成透明的整组卡片淡回来。
+     *
+     * <p>只在展开那一刻用：那一帧整组被压成 0，挡住「变换还没接管」时菜单的实心闪现；
+     * 等变换接管后再淡回来。首张卡由变换绘制，不受这个 alpha 影响。
+     */
+    private void fadeGroupsIn(@NonNull View groups, @NonNull PopupWindow shown) {
+        if (popup != shown || groups.getAlpha() >= 1f) return;
+        groups.animate().cancel();
+        groups.animate().alpha(1f).setDuration(GROUPS_FADE_MS).start();
     }
 
     private void beginTransform(
@@ -732,7 +773,13 @@ public final class NativeSelectMenu {
         }
         View firstCard = root.findViewById(R.id.l3_native_select_card);
         beginTransform(root, firstCard, placeholder, false);
-        viewport.setVisibility(View.INVISIBLE);
+        // 收起时同理：变换要到下一帧才接管（把卡画到根的 overlay 上、真身 alpha 归零）。
+        // 这一帧就把滚动区域藏掉的话，中间会空出一帧，看起来像先闪没了再缩回去。
+        // 等变换接管之后再藏，衔接就没有缝。
+        OneShotPreDrawListener.add(root, () -> {
+            if (popup != shown) return;
+            viewport.setVisibility(View.INVISIBLE);
+        });
         root.postDelayed(shown::dismiss, transformDurationMillis);
     }
 
