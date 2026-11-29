@@ -12,6 +12,10 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import me.rerere.rikkahub.R;
 
 /**
@@ -26,8 +30,9 @@ import me.rerere.rikkahub.R;
  * 字号拉到 22sp 让它读起来是标题，语义上仍然是按钮。
  *
  * <p>字体跟着标题一起改：{@link #setFontFamily} 收的是 {@code ChatFontFamily} 的
- * 枚举名，Java 侧不 import 那个 Kotlin 枚举 —— 顶栏只需要知道「用哪一款字」，
- * 解析成 {@link Typeface} 由 {@link SidebarTitleFonts} 负责。
+ * 枚举名与自定义字体路径，Java 侧不 import 那个 Kotlin 枚举 —— 顶栏只需要知道
+ * 「用哪一款字」，解析成 {@link Typeface} 由 {@link SidebarTitleFonts} 负责。
+ * 路径由桥接层从设置里解析好再传：View 层不去读设置，也不碰 filesDir。
  */
 public final class NativeSidebarTitleBar extends LinearLayout {
 
@@ -42,6 +47,8 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     @Nullable private NativeChatTheme theme;
     /** 当前字体的枚举名。null 表示还没设过，走系统默认。 */
     @Nullable private String fontKey;
+    /** 自定义字体的绝对路径，按回退顺序。字体不是 CUSTOM 时用不上。 */
+    private final List<String> fontFiles = new ArrayList<>();
 
     public NativeSidebarTitleBar(@NonNull Context context) {
         this(context, null);
@@ -85,11 +92,15 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     /**
      * 标题字体。
      *
-     * @param key {@code ChatFontFamily} 的枚举名（DEFAULT / SERIF / MONOSPACE / CUSTOM）
+     * @param key    {@code ChatFontFamily} 的枚举名（DEFAULT / SERIF / MONOSPACE / CUSTOM）
+     * @param custom 自定义字体的绝对路径，按回退顺序。{@code key} 不是 CUSTOM 时忽略。
+     *               由桥接层从设置里解析好再传 —— View 层不去读设置，也不碰 filesDir
      */
-    public void setFontFamily(@Nullable String key) {
-        if (fontKey != null && fontKey.equals(key)) return;
+    public void setFontFamily(@Nullable String key, @NonNull List<String> custom) {
+        if (Objects.equals(fontKey, key) && fontFiles.equals(custom)) return;
         fontKey = key;
+        fontFiles.clear();
+        fontFiles.addAll(custom);
         applyFont();
     }
 
@@ -104,7 +115,7 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     }
 
     private void applyFont() {
-        Typeface typeface = SidebarTitleFonts.typefaceFor(fontKey);
+        Typeface typeface = SidebarTitleFonts.typefaceFor(fontKey, fontFiles);
         // 传 NORMAL 而不是 BOLD：这里只换字形，字重交给 textAppearance
         titleButton.setTypeface(typeface, Typeface.NORMAL);
     }

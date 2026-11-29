@@ -52,12 +52,7 @@ fun DisplaySetting.resolveChatFontFamily(context: Context): FontFamily = when (c
  * 组成字形回退链——缺失的字形自动顺延到下一款，实现中/英/俄等多脚本混用。
  */
 private fun DisplaySetting.loadCustomFontFamilyChain(context: Context): FontFamily? {
-    val paths = if (chatCustomFontPaths.isNotEmpty()) {
-        chatCustomFontPaths
-    } else {
-        listOf(chatCustomFontPath).filter { it.isNotBlank() }
-    }
-    val files = paths.mapNotNull { resolveFilesDirFile(context, it)?.takeIf(File::isFile) }
+    val files = resolveCustomFontFiles(context)
     if (files.isEmpty()) return null
     // 逐款校验可加载（createFromFile 对无效文件抛异常）：一款坏字体只丢弃自己，不拖垮整条链
     val fonts = files.mapNotNull { file ->
@@ -69,6 +64,25 @@ private fun DisplaySetting.loadCustomFontFamilyChain(context: Context): FontFami
     if (fonts.isEmpty()) return null
     // 用 vararg 构造（List<Font> 重载在不同 Compose 版本可用性不一，vararg 更稳）
     return FontFamily(*fonts.toTypedArray())
+}
+
+/**
+ * 自定义字体的绝对路径，按回退顺序。
+ *
+ * <p>抽出来给两处共用：Compose 侧要 [FontFamily]，View 侧（侧栏标题）要
+ * `android.graphics.Typeface` —— 两套字体模型没有公共父类型，但「哪些文件算有效」
+ * 必须只有一份判断，否则一处改了另一处不知道，界面上就会出现「正文换了字体、标题没换」。
+ *
+ * <p>路径来自设置里的相对路径，经 [resolveFilesDirFile] 落到 filesDir 之下
+ * （带越界与软链检查），并过滤掉已经不存在的文件。
+ */
+fun DisplaySetting.resolveCustomFontFiles(context: Context): List<File> {
+    val paths = if (chatCustomFontPaths.isNotEmpty()) {
+        chatCustomFontPaths
+    } else {
+        listOf(chatCustomFontPath).filter { it.isNotBlank() }
+    }
+    return paths.mapNotNull { resolveFilesDirFile(context, it)?.takeIf(File::isFile) }
 }
 
 private fun resolveFilesDirFile(context: Context, relativePath: String): File? {

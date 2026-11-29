@@ -19,4 +19,5 @@
   <string name="l3_native_sidebar_title_hint">Title</string>
   <string name="l3_native_sidebar_title_too_long">Title must be at most %1$d characters</string>
   <string name="l3_native_sidebar_title_font_label">Font</string>
+  <string name="l3_native_sidebar_title_font_custom_missing">No custom font imported yet — import one in Settings → Preferences → Chat font</string>
 </resources>

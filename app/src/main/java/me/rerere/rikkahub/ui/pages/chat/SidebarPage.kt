@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
@@ -19,12 +20,15 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.resolveCustomFontFiles
 import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleBar
 import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleSheet
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
+import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
 
@@ -50,9 +54,11 @@ fun SidebarPage(fromChatId: Uuid?) {
     val listVm: ConversationListVM = koinViewModel()
     val settings = LocalSettings.current
     val scope = rememberCoroutineScope()
+    val toaster = LocalToaster.current
 
     val themedContext = rememberNativeChatContext()
     val theme = nativeChatTheme()
+    val appContext = LocalContext.current
 
     // 标题文案：存进设置，空串表示没改过
     val savedTitle = settings.displaySetting.sidebarTitle
@@ -61,6 +67,17 @@ fun SidebarPage(fromChatId: Uuid?) {
     // 标题字体直接复用「聊天字体」那一档 —— 两边必须是同一个值，
     // 否则用户在设置里改了字体、标题却不跟着动，就成了两套设置
     val fontKey = settings.displaySetting.chatFontFamily.name
+    // 自定义字体的绝对路径（按回退顺序）。View 侧要 Typeface，得自己拿文件；
+    // 「哪些文件算有效」的判断与 Compose 侧共用同一个函数，别让两处判断分叉。
+    // 只认字体相关的三个字段：整份 displaySetting 里改别的东西（比如气泡透明度）
+    // 不该让这里重读一遍文件
+    val customFontFiles = remember(
+        settings.displaySetting.chatFontFamily,
+        settings.displaySetting.chatCustomFontPath,
+        settings.displaySetting.chatCustomFontPaths,
+    ) {
+        settings.displaySetting.resolveCustomFontFiles(appContext).map { it.absolutePath }
+    }
 
     val sheetHolder = remember(themedContext) { SidebarTitleSheetHolder() }
     DisposableEffect(themedContext) {
@@ -81,6 +98,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                         // 弹层跟着侧栏走：同一份主题 Context，颜色才一致
                         val sheet = NativeSidebarTitleSheet(themedContext).apply {
                             setTheme(theme)
+                            setCustomFontFiles(customFontFiles)
                             setListener(object : NativeSidebarTitleSheet.Listener {
                                 // 参数名避开外层的 title / fontKey：
                                 // 同名遮蔽能编过，但读的人得回头数一遍才敢确定指的是哪个
@@ -99,6 +117,17 @@ fun SidebarPage(fromChatId: Uuid?) {
                                         }
                                     }
                                 }
+
+                                override fun onCustomFontMissing() {
+                                    // 导入字体的通道在设置页（那边导完会顺手切到 CUSTOM），
+                                    // 这里只报一声并把人送过去
+                                    toaster.show(
+                                        appContext.getString(
+                                            R.string.l3_native_sidebar_title_font_custom_missing
+                                        ),
+                                        type = ToastType.Error,
+                                    )
+                                }
                             })
                         }
                         sheetHolder.sheet = sheet
@@ -106,13 +135,13 @@ fun SidebarPage(fromChatId: Uuid?) {
                         NativeSidebarTitleBar(themedContext).apply {
                             setTheme(theme)
                             setTitle(title)
-                            setFontFamily(fontKey)
+                            setFontFamily(fontKey, customFontFiles)
                         }
                     },
                     update = { bar ->
                         bar.setTheme(theme)
                         bar.setTitle(title)
-                        bar.setFontFamily(fontKey)
+                        bar.setFontFamily(fontKey, customFontFiles)
                         // 点标题时弹层要拿「当前」的标题与字体做初值。
                         // 这个 listener 每帧重设，所以它捕获的 title / fontKey
                         // 永远是最新的 —— 放在 factory 里就只在建视图那一刻捕获一次，
@@ -126,6 +155,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                             }
                         })
                         sheetHolder.sheet?.setTheme(theme)
+                        sheetHolder.sheet?.setCustomFontFiles(customFontFiles)
                     },
                 )
             }
