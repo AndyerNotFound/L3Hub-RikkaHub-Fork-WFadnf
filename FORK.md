@@ -395,6 +395,46 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     所以压暗只挡住「真身」，动画本身照常
   - 收起：`viewport` 改成等变换接管之后的那一帧再藏，中间不留一帧空白
   - 两条路都有 `postDelayed` 兜底：变换万一没登记上，菜单也不会卡在透明
+- 侧边栏里点「设置」改成真正的 Activity 跳转 + 容器变换（`ui/activity/SettingsActivity.kt`）：
+  - 为什么非拆不可：Compose 内部的转场跨不过 Activity 边界。要「这颗按钮长成整页」，
+    两端必须是两个真实窗口，系统才有东西可变换
+  - 起点是侧边栏那颗按钮（`NativeSidebar.Listener.onOpenSettings(anchor)` 把 View 交上来，
+    桥接层用 `ActivityOptionsCompat.makeSceneTransitionAnimation(host, anchor, SHARED_ELEMENT_NAME)`），
+    终点是设置窗口的 `android.R.id.content`。两边共用同一个共享元素名
+  - 目标取 `android.R.id.content` 而不是给 Compose 里的某个节点编 id：那个 id 在 View 树里
+    不存在，`addTarget` 会静默落空，动画直接退化成淡入
+  - 进出各一套（`sharedElementEnterTransition` / `sharedElementReturnTransition`），
+    两端都挂 `MaterialContainerTransformSharedElementCallback`；只挂一边的话，进去有动画、
+    回来就只剩硬跳。回调与共享元素名都在 `super.onCreate` **之前**设好 ——
+    恢复现场时系统照当时的回调重建转场对象，晚一步，进程被回收后重进就没动画了
+  - 不铺 scrim、不设容器色：终点是不透明的整页，遮不住缝隙；起点那颗按钮是文字按钮、
+    本来没底色，硬填一层色反而先冒出一块方块
+  - 窗口底色不手动改透明：回调里的 `transparentWindowBackgroundEnabled` 会在变换期间
+    清掉、结束再恢复；自己设成透明是永久生效的，转场之后还得靠页面自己盖住
+  - 内容进场用 `postponeEnterTransition()` + 首帧 pre-draw 放行：
+    提前放行会让变换拿到 0 尺寸的终点，观感变成「先淡进来，再从按钮长一次」
+- 设置页有自己的一整条 Decompose 栈（`RootComponent(initialScreen = Screen.Setting)`）：
+  设置里有 20 处下钻（主题、模型、提供商、备份……），没有栈的话点一下就把窗口关了。
+  外壳抽成 `ui/navigation/NavScaffold.kt`，两个 Activity 共用同一份 ——
+  横屏两列、返回归属、转场曲线各写一遍必然分叉
+  - `NavScaffold` 只收「页面怎么排」；应用锁、TTS/ASR 事件总线、图片加载器这些**进程级**
+    的东西留在 `RouteActivity` 的 `AppRoutes()` 里
+  - TTS/ASR 改成从外面传进来（`tts`/`asr` 参数，有默认值）：主界面那一份是事件总线
+    在喂的，`NavScaffold` 里再 new 一份的话，话进了 A、页面读的是 B，按播放没声音
+  - 设置窗口 `allowSettingRail = false`：这一整页就是设置，再挂一条左栏等于把同一份
+    选项摆两遍。代价是设置页横屏失去左栏（已知取舍）
+  - 设置页不写 stateKeeper：被系统回收后重进是回到设置首页，而不是死在前一个下钻页。
+    对「随时可以重新点开」的地方，这比维护第二份持久化栈更简单，也不会和主界面的栈打架
+- 应用锁要跟着窗口拆：「离开前台」的判据从 Activity 的 `ON_STOP` 换成
+  `ProcessLifecycleOwner` 的。设置页盖上来时 `RouteActivity` 也会 `onStop`，
+  按 Activity 算的话，进去看一眼设置再回来就被锁了 —— 而人根本没离开应用
+  - 设置页自己也在进程回前台时查一次 `AppLockStateStore.shouldLock()`：锁屏的主人是
+    `RouteActivity`，它此刻停在下面收不到 `onStart`。这一页有明文 API Key，不能成为绕锁的旁路
+  - 开了应用锁时设置窗口加 `FLAG_SECURE` 并关掉最近任务缩略图，开关两个方向都跟着走
+- 显示模式是全局偏好：设置窗口也跟着 `displayMode` 请求方向，否则点开设置突然变横的
+- 顶栏与快捷入口里的「设置」也全部改走同一个窗口：`ChatPage`、`SidebarPage` 的
+  备份卡与助手选择器都不再 `navController.navigate(Screen.Setting)`，
+  统一 `startActivity(SettingsActivity.intent(context))`
 
 ## 后台运行与视图增强（fork）
 

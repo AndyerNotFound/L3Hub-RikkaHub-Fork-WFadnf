@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import android.graphics.Rect
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,8 @@ import me.rerere.rikkahub.ui.views.chat.SidebarRow
 import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
+import me.rerere.rikkahub.ui.activity.SettingsActivity
+import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.toast.ToastType
@@ -315,7 +318,30 @@ internal fun NativeSidebarHost(
 
                     setListener(object : NativeSidebar.Listener {
                         override fun onNewChat() = onNewChat()
-                        override fun onOpenSettings() = onOpenSettings()
+                        override fun onOpenSettings(anchor: View) {
+                            // 走独立窗口：容器变换跨不过 Activity 边界，只有两个真实窗口
+                            // 才能让「这颗按钮长成设置页」成立。
+                            // 拿不到宿主 Activity 时退回普通启动 —— 少一段动画，
+                            // 总比为了动画把设置打不开好
+                            val host = appContext.getActivity()
+                            val intent = SettingsActivity.intent(appContext)
+                            if (host == null) {
+                                appContext.startActivity(intent)
+                            } else {
+                                // 名字先写在这颗按钮上：两个窗口里的 View 靠同一个
+                                // transitionName 配对，只靠 makeSceneTransitionAnimation
+                                // 的入参不保证对方窗口能认出来
+                                anchor.transitionName = SettingsActivity.SHARED_ELEMENT_NAME
+                                appContext.startActivity(
+                                    intent,
+                                    ActivityOptionsCompat.makeSceneTransitionAnimation(
+                                        host,
+                                        anchor,
+                                        SettingsActivity.SHARED_ELEMENT_NAME,
+                                    ).toBundle(),
+                                )
+                            }
+                        }
                         override fun onOpenAssistant() = navController.navigate(Screen.Assistant)
                         override fun onOpenImageGen() = navController.navigate(Screen.ImageGen)
                         override fun onOpenFavorite() = navController.navigate(Screen.Favorite)

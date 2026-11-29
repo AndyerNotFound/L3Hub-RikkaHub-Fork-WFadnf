@@ -91,6 +91,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.files.FilesManager
@@ -212,8 +213,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     var sidebarWidthDp by rememberSaveable { mutableStateOf(LANDSCAPE_SIDEBAR_WIDTH.value) }
     var chatWidthDp by rememberSaveable { mutableStateOf(0f) }
     var sidebarResizing by remember { mutableStateOf(false) }
+    // 设置走独立窗口：容器变换跨不过 Activity 边界，只有两个真实窗口
+    // 才能让「侧边栏那颗按钮长成整页设置」成立
+    val appContext = LocalContext.current
     val openSettingsFromDrawer: () -> Unit = {
-        navController.navigate(Screen.Setting)
+        appContext.startActivity(SettingsActivity.intent(appContext))
     }
     // 新会话直接换掉栈底那一页；侧边栏如果开着，它会跟着整条栈一起退场
     val startNewChat: () -> Unit = { vm.switchConversation(Uuid.random()) }
@@ -851,7 +855,7 @@ private fun ChatPageContent(
                 else -> showTerminalPicker = true
             }
             FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
-            FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
+            FloatingBarItem.SETTINGS -> context.startActivity(SettingsActivity.intent(context))
         }
     }
     // 输入框是否拿着焦点：快捷 FAB 键盘弹起时要收起来，状态由 ChatInput 上报
@@ -1097,7 +1101,9 @@ private fun ChatPageContent(
                                         selectionState.start(state.conversationState.value.messageNodes.map { it.id })
                                     },
                                     onDelete = { showDeleteConfirm = true },
-                                    onOpenSettings = { state.navController.navigate(Screen.Setting) },
+                                    onOpenSettings = {
+                                        context.startActivity(SettingsActivity.intent(context))
+                                    },
                                 )
                             }
                         }

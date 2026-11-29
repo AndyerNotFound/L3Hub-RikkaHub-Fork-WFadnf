@@ -16,8 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
+import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -167,7 +167,9 @@ fun SidebarPage(fromChatId: Uuid?) {
             currentConversationId = fromChatId,
             // 新会话：换掉栈底那一页，侧边栏跟着退场
             onNewChat = { navigateToChatPage(navController) },
-            onOpenSettings = { navController.navigate(Screen.Setting) },
+            // 备份卡与助手选择器里的「设置」也走同一个窗口。
+            // 它们没有可以当锚点的按钮，退化成普通的窗口进场
+            onOpenSettings = { appContext.startActivity(SettingsActivity.intent(appContext)) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),

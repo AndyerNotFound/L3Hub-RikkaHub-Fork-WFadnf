@@ -77,6 +77,18 @@
       android:exported="false"
       android:launchMode="singleTop"
       android:theme="@style/Theme.Rikkahub" />
+    <!--
+      设置页的独立窗口。从侧边栏点「设置」时启动，为的是让容器变换跨窗口可播：
+      共享元素进场/返回需要两个真实窗口。configChanges 与 RouteActivity 一致：
+      转屏不重建，横屏两列靠测量结果切换。
+    -->
+    <activity
+      android:name=".ui.activity.SettingsActivity"
+      android:configChanges="keyboardHidden|orientation|screenSize"
+      android:exported="false"
+      android:launchMode="singleTop"
+      android:theme="@style/Theme.Rikkahub"
+      android:windowSoftInputMode="adjustResize" />
     <activity
       android:name=".RouteActivity"
       android:configChanges="keyboardHidden|orientation|screenSize"

@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import me.rerere.rikkahub.R;
 
@@ -89,7 +90,13 @@ public final class NativeSidebar extends LinearLayout {
     /** 侧栏上的交互，全部转给桥接层。 */
     public interface Listener {
         void onNewChat();
-        void onOpenSettings();
+        /**
+         * 打开设置。
+         *
+         * @param anchor 触发的那颗按钮。容器变换要用它的窗口矩形当起点 ——
+         *               没有起点就只能是整窗淡入，看不出「这个按钮变成了那一页」
+         */
+        void onOpenSettings(@NonNull View anchor);
         void onOpenAssistant();
         void onOpenImageGen();
         void onOpenFavorite();
@@ -1242,33 +1249,33 @@ public final class NativeSidebar extends LinearLayout {
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_assistant),
                 R.string.assistant_page_title,
-                () -> {
+                v -> {
                     if (listener != null) listener.onOpenAssistant();
                 });
 
         // 「菜单」那颗：点开是图生入口
         bindActionButton(actions.findViewById(R.id.l3_native_action_menu),
                 R.string.menu,
-                () -> {
+                v -> {
                     if (listener != null) listener.onOpenImageGen();
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_favorite),
                 R.string.favorite_page_title,
-                () -> {
+                v -> {
                     if (listener != null) listener.onOpenFavorite();
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_stats),
                 R.string.chat_page_stats,
-                () -> {
+                v -> {
                     if (listener != null) listener.onOpenStats();
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_settings),
                 R.string.settings,
-                () -> {
-                    if (listener != null) listener.onOpenSettings();
+                v -> {
+                    if (listener != null) listener.onOpenSettings(v);
                 });
 
         rebuildSlots();
@@ -1291,7 +1298,7 @@ public final class NativeSidebar extends LinearLayout {
     private void bindActionButton(
             @Nullable MaterialButton button,
             int descriptionRes,
-            @NonNull Runnable onClick
+            @NonNull Consumer<View> onClick
     ) {
         if (button == null) return;
         button.setContentDescription(getContext().getString(descriptionRes));
@@ -1302,7 +1309,7 @@ public final class NativeSidebar extends LinearLayout {
         button.setStrokeWidth(0);
         button.setRippleColor(stateLayer(colorAttr(
                 com.google.android.material.R.attr.colorOnPrimary)));
-        button.setOnClickListener(v -> onClick.run());
+        button.setOnClickListener(v -> onClick.accept(v));
     }
 
     // endregion
