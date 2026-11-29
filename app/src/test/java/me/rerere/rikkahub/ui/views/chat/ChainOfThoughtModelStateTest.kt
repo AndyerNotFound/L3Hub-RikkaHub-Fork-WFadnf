@@ -84,7 +84,7 @@ class ChainOfThoughtModelStateTest {
 
     @Test
     fun `removed steps drop their records`() {
-        val state = stateOf(listOf("a", "b", "c"))
+        val state = stateOf(listOf("a", "b", "c"), initial = mapOf("c" to true))
         state.setExpanded("a", true)
 
         state.submit(listOf("c"), 2, emptyMap())
