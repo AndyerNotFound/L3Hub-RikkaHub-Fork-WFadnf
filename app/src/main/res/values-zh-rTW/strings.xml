@@ -1152,6 +1152,10 @@
   <string name="setting_theme_page_delete_theme_title">刪除主題</string>
   <string name="setting_theme_page_delete_theme_message">確定要刪除此主題嗎？</string>
   <string name="setting_display_page_chat_font_family_custom">自訂</string>
+  <string name="l3_native_sidebar_title_sheet_heading">側欄標題</string>
+  <string name="l3_native_sidebar_title_hint">標題</string>
+  <string name="l3_native_sidebar_title_too_long">標題最多 %1$d 個字</string>
+  <string name="l3_native_sidebar_title_font_label">字型</string>
   <string name="setting_display_page_custom_font_import">匯入自訂字型</string>
   <string name="setting_display_page_custom_font_import_failed">匯入字型失敗：%1$s</string>
   <string name="setting_display_page_custom_font_import_success">自訂字型已匯入</string>

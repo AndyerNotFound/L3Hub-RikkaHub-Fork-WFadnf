@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  侧边栏标题的底部弹层：改标题 + 选字体。
+
+  上行是 Outline 单行输入框，12 字上限。和昵称那个弹层一样，故意不写 android:maxLength：
+  硬截断会让用户敲到第 13 个字就没反应，也不知道为什么。这里让它照打，
+  靠 counterMaxLength 把计数器变红、再加一行 error 说明。
+
+  中间那排字体是 MaterialButtonToggleGroup（连接式单选）：四个按钮拼成一条，
+  选中的那个自己撑开。每颗按钮的文字用对应字体渲染 —— 选之前就看得见效果，
+  不用先切过去再看。
+
+  颜色全部由 NativeSidebarTitleSheet 从运行期调色板灌进来。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="24dp">
+
+  <!-- 拖拽提示条：M3 bottom sheet 的手势提示 -->
+  <View
+      android:layout_width="32dp"
+      android:layout_height="4dp"
+      android:layout_gravity="center_horizontal"
+      android:layout_marginBottom="16dp"
+      android:background="@drawable/l3_native_sheet_handle" />
+
+  <TextView
+      android:id="@+id/l3_native_sidebar_title_sheet_heading"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="16dp"
+      android:text="@string/l3_native_sidebar_title_sheet_heading"
+      android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/l3_native_sidebar_title_layout"
+      style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/l3_native_sidebar_title_hint"
+      app:boxCornerRadiusBottomEnd="12dp"
+      app:boxCornerRadiusBottomStart="12dp"
+      app:boxCornerRadiusTopEnd="12dp"
+      app:boxCornerRadiusTopStart="12dp"
+      app:boxStrokeWidth="1dp"
+      app:boxStrokeWidthFocused="2dp"
+      app:counterEnabled="true"
+      app:counterMaxLength="12"
+      app:errorEnabled="true"
+      app:hintEnabled="true">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/l3_native_sidebar_title_field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:inputType="textCapSentences"
+        android:maxLines="1" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <TextView
+      android:id="@+id/l3_native_sidebar_title_font_label"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="20dp"
+      android:layout_marginBottom="8dp"
+      android:text="@string/l3_native_sidebar_title_font_label"
+      android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+  <!--
+    连接式单选：singleSelection 保证同时只有一个选中，selectionRequired 保证点不空。
+    四颗按钮顺序与 NativeSidebarTitleSheet#FONT_OPTIONS 一一对应。
+  -->
+  <com.google.android.material.button.MaterialButtonToggleGroup
+      android:id="@+id/l3_native_sidebar_title_font_group"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      app:selectionRequired="true"
+      app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_font_default"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:maxLines="1"
+        android:minWidth="0dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="@string/setting_display_page_chat_font_family_default"
+        android:textSize="12sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_font_serif"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:maxLines="1"
+        android:minWidth="0dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="@string/setting_display_page_chat_font_family_serif"
+        android:textSize="12sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_font_monospace"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:maxLines="1"
+        android:minWidth="0dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="@string/setting_display_page_chat_font_family_monospace"
+        android:textSize="12sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_font_custom"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:maxLines="1"
+        android:minWidth="0dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="@string/setting_display_page_chat_font_family_custom"
+        android:textSize="12sp" />
+  </com.google.android.material.button.MaterialButtonToggleGroup>
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="20dp"
+      android:gravity="end"
+      android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_cancel"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/chat_page_cancel" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sidebar_title_save"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="@string/chat_page_save" />
+  </LinearLayout>
+</LinearLayout>

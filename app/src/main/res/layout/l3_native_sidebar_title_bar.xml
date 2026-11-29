@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  侧边栏整页的顶栏。
+
+  这里没有返回按钮：整页侧边栏靠系统返回手势与返回键退出（SidebarPage 里的 BackHandler）。
+  顶栏只剩一颗 Label button —— 标题本身就是入口，点它开底部弹层改标题与字体。
+
+  为什么是「Label button」而不是 TextView：它得可点、得有涟漪、得能被读屏念成按钮。
+  TextButton 那个 style 就是「只有文字、没有容器底色」的按钮，正是 label 的形态；
+  字号拉大到 22sp 让它读起来是标题，但语义上仍然是按钮。
+
+  左边距 4dp（根）+ 12dp（按钮内 padding）= 16dp，与下面快捷入口那几行的文字左缘对齐
+  （侧栏本体 8dp padding + entryLp 的 8dp margin）。
+
+  颜色由 NativeSidebarTitleBar 从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
+-->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <com.google.android.material.button.MaterialButton
+      android:id="@+id/l3_native_sidebar_title"
+      style="@style/Widget.Material3Expressive.Button.TextButton"
+      android:layout_width="wrap_content"
+      android:layout_height="48dp"
+      android:ellipsize="end"
+      android:gravity="start|center_vertical"
+      android:insetBottom="0dp"
+      android:insetLeft="0dp"
+      android:insetRight="0dp"
+      android:insetTop="0dp"
+      android:maxLines="1"
+      android:minWidth="0dp"
+      android:paddingStart="12dp"
+      android:paddingEnd="16dp"
+      android:textAppearance="?attr/textAppearanceTitleLarge"
+      android:textSize="22sp"
+      app:iconGravity="textStart" />
+</merge>

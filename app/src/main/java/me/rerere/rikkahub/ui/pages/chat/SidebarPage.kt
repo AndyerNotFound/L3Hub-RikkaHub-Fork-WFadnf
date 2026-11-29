@@ -2,18 +2,28 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleBar
+import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleSheet
+import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
+import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
@@ -28,12 +38,34 @@ import kotlin.uuid.Uuid
  * 内容由 [NativeSidebarHost] 提供：布局本体是 Java View（外壳、快捷入口、文件夹条、
  * 底部按钮、会话列表），图标与几块需要 koin 的组件用 ComposeView 嵌进去。
  *
+ * 顶栏没有返回按钮：返回靠系统手势与返回键（下面的 [BackHandler]）。
+ * 那个位置留给标题 —— 它是一颗左对齐的 Label button，点开底部弹层改两件事：
+ * 标题文案（12 字上限）与它的字体（复用「聊天字体」那四档）。
+ *
  * @param fromChatId 从哪个会话打开来的，只用于高亮。没有会话在下面时为 null。
  */
 @Composable
 fun SidebarPage(fromChatId: Uuid?) {
     val navController = LocalNavController.current
     val listVm: ConversationListVM = koinViewModel()
+    val settings = LocalSettings.current
+    val scope = rememberCoroutineScope()
+
+    val themedContext = rememberNativeChatContext()
+    val theme = nativeChatTheme()
+
+    // 标题文案：存进设置，空串表示没改过
+    val savedTitle = settings.displaySetting.sidebarTitle
+    val defaultTitle = stringResource(R.string.chat_page_conversation_history)
+    val title = savedTitle.ifBlank { defaultTitle }
+    // 标题字体直接复用「聊天字体」那一档 —— 两边必须是同一个值，
+    // 否则用户在设置里改了字体、标题却不跟着动，就成了两套设置
+    val fontKey = settings.displaySetting.chatFontFamily.name
+
+    val sheetHolder = remember(themedContext) { SidebarTitleSheetHolder() }
+    DisposableEffect(themedContext) {
+        onDispose { sheetHolder.sheet?.dismiss() }
+    }
 
     // 返回键：整页侧边栏自己吃掉，弹回聊天页
     BackHandler(enabled = true) {
@@ -42,11 +74,61 @@ fun SidebarPage(fromChatId: Uuid?) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton() },
-                title = { Text(stringResource(R.string.chat_page_conversation_history)) },
-                colors = CustomColors.topBarColors,
-            )
+            key(themedContext) {
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth(),
+                    factory = {
+                        // 弹层跟着侧栏走：同一份主题 Context，颜色才一致
+                        val sheet = NativeSidebarTitleSheet(themedContext).apply {
+                            setTheme(theme)
+                            setListener(object : NativeSidebarTitleSheet.Listener {
+                                // 参数名避开外层的 title / fontKey：
+                                // 同名遮蔽能编过，但读的人得回头数一遍才敢确定指的是哪个
+                                override fun onSave(newTitle: String, newFontKey: String) {
+                                    val family = ChatFontFamily.entries
+                                        .firstOrNull { it.name == newFontKey }
+                                        ?: ChatFontFamily.DEFAULT
+                                    scope.launch {
+                                        listVm.updateSettings {
+                                            it.copy(
+                                                displaySetting = it.displaySetting.copy(
+                                                    sidebarTitle = newTitle,
+                                                    chatFontFamily = family,
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            })
+                        }
+                        sheetHolder.sheet = sheet
+
+                        NativeSidebarTitleBar(themedContext).apply {
+                            setTheme(theme)
+                            setTitle(title)
+                            setFontFamily(fontKey)
+                        }
+                    },
+                    update = { bar ->
+                        bar.setTheme(theme)
+                        bar.setTitle(title)
+                        bar.setFontFamily(fontKey)
+                        // 点标题时弹层要拿「当前」的标题与字体做初值。
+                        // 这个 listener 每帧重设，所以它捕获的 title / fontKey
+                        // 永远是最新的 —— 放在 factory 里就只在建视图那一刻捕获一次，
+                        // 用户改完标题再点开，输入框里还是旧的。
+                        bar.setListener(object : NativeSidebarTitleBar.Listener {
+                            override fun onTitleClick() {
+                                sheetHolder.sheet?.show(
+                                    currentTitle = title,
+                                    currentFontKey = fontKey,
+                                )
+                            }
+                        })
+                        sheetHolder.sheet?.setTheme(theme)
+                    },
+                )
+            }
         },
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
@@ -61,4 +143,14 @@ fun SidebarPage(fromChatId: Uuid?) {
                 .padding(innerPadding),
         )
     }
+}
+
+/**
+ * 顶栏弹层的持有者。
+ *
+ * 用普通对象而不是 MutableState：它在 AndroidView 的 factory 里被赋值，
+ * 而 factory 是在组合期间跑的，往 snapshot state 里写会白白触发一轮重组。
+ */
+private class SidebarTitleSheetHolder {
+    var sheet: NativeSidebarTitleSheet? = null
 }

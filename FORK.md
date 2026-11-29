@@ -364,6 +364,28 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 目标 Tab 还没有行时不播过渡（淡进一个空列表只是白闪一下），
     等数据落定走 `revealOnce`；它跟进场段取同一个时长，不另写一个数
   - 关动效、侧栏被摘下、文件夹被删这三种情况都会把过渡收干净，不留半透明的列表
+- 侧栏整页的顶栏去掉返回按钮，标题左移并改成 Label button（`NativeSidebarTitleBar`）：
+  - 返回只剩系统手势与返回键（`SidebarPage` 里的 `BackHandler`）；原来那个
+    `BackButton()` 和标题挤在一行，标题被压在中间读不出层级
+  - 标题是一颗 `Widget.Material3Expressive.Button.TextButton`，22sp、左对齐：
+    TextButton 就是「只有文字、没有容器底色」的 label 形态，但语义上仍是按钮
+    （可点、有涟漪、读屏念「按钮」），比 TextView 更贴它现在的作用
+  - 左缘对齐：顶栏 4dp padding + 按钮 12dp 内距 = 16dp，与下面快捷入口那几行一致
+    （侧栏本体 8dp + `entryLp()` 的 8dp）
+  - 点标题开底部弹层（`NativeSidebarTitleSheet`）：上行 Outline 单行输入框改标题，
+    12 字上限；中间一排 `MaterialButtonToggleGroup` 选字体，四颗按钮各用自己那款字
+    写自己，选之前就看得见效果
+  - 12 字上限同样不写 `android:maxLength`：硬截断会让用户敲到第 13 个字就没反应，
+    也看不到原因。照打，靠 `counterMaxLength` 变红 + error 文案 + 保存按钮置灰
+  - 字体四档直接复用界面偏好设置里的「聊天字体」（`ChatFontFamily`）：
+    默认 / 衬线体 / 等宽 / 自定义。文案也借那边的，不另写一份 ——
+    两边说的必须是同一件事，文案分叉了就成了两套设置
+  - 选中的字体写回 `displaySetting.chatFontFamily`，标题写进新字段
+    `displaySetting.sidebarTitle`（空串表示没改过，界面回退到默认的「会话历史」）
+  - View 侧要 `Typeface`，Compose 侧的 `resolveChatFontFamily` 返回 `FontFamily`，
+    两套模型没有公共父类型，所以 `SidebarTitleFonts` 另写一份对应关系；
+    自定义字体在 View 侧拿不到那条字形回退链，标题这一个字串用不上多语言回退，
+    退回系统默认比为了标题重读一遍字体文件更稳
 - 长按会话/文件夹弹出的选择菜单不再闪一下（`NativeSelectMenu`）：
   根因是 `TransitionManager.beginDelayedTransition` 只同步捕获**起点**，终点捕获与
   `MaterialContainerTransform` 的 overlay 挂载都要等到下一帧的 pre-draw；而原来在调用它的同一帧里
