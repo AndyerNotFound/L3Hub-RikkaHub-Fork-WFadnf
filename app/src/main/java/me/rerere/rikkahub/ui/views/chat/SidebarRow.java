@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -153,6 +154,38 @@ public final class SidebarRow {
     @NonNull
     public UUID requireConversationId() {
         return UUID.fromString(conversationId);
+    }
+
+    /**
+     * 值相等。
+     *
+     * <p>侧栏每次推快照都会把每个 Tab 的行都推一遍，靠这个判断「这一份其实没变」，
+     * 免得没变的 Tab 也走一次 DiffUtil。字段全是原始类型与不可变字符串，
+     * 逐字段比就是完整的比较。
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof SidebarRow)) return false;
+        SidebarRow that = (SidebarRow) other;
+        return count == that.count
+                && collapsed == that.collapsed
+                && pinned == that.pinned
+                && loading == that.loading
+                && checked == that.checked
+                && depth == that.depth
+                && kind == that.kind
+                && key.equals(that.key)
+                && label.equals(that.label)
+                && Objects.equals(folderId, that.folderId)
+                && conversationId.equals(that.conversationId)
+                && title.equals(that.title);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(kind, key, label, count, collapsed, folderId,
+                conversationId, title, pinned, loading, checked, depth);
     }
 
     /**

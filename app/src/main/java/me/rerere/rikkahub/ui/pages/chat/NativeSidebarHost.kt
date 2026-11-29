@@ -48,6 +48,7 @@ import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
 import me.rerere.rikkahub.ui.views.chat.NativeSidebar
 import me.rerere.rikkahub.ui.views.chat.SidebarRow
+import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
@@ -118,22 +119,32 @@ internal fun NativeSidebarHost(
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var renameTarget by remember { mutableStateOf<Conversation?>(null) }
 
-    val rows = remember(
+    val rowsByKey = remember(
         history.sections,
-        selectedFolderId,
+        history.folders,
         collapsedSections,
         conversationJobs,
         selectedIds,
     ) {
-        buildSidebarRows(
+        // 每一份都算出来一起推。切 Tab 于是变成纯本地动作：指示条与内容在同一个帧里换，
+        // 不必等 Compose 绕一圈回来 —— 手快连点也不会再串到别的 Tab。
+        val sections = buildSidebarSections(
             sections = history.sections,
-            folderId = selectedFolderId,
             collapsedSections = collapsedSections,
             runningIds = conversationJobs.keys.map { it.toString() }.toSet(),
             checkedIds = selectedIds,
             defaultLabel = appContext.getString(R.string.chat_page_folder_default),
             pinnedLabel = appContext.getString(R.string.pinned_chats),
         )
+        buildMap<String, List<SidebarRow>> {
+            put(SidebarRowComposer.ALL_CHATS_KEY, SidebarRowComposer.allChats(sections))
+            for (folder in history.folders) {
+                put(
+                    folder.id.toString(),
+                    SidebarRowComposer.folderTab(sections, folder.id.toString()),
+                )
+            }
+        }
     }
 
     // XML 依赖 Material/AppCompat 主题；深色模式或缩放变化时同步重建 View。
@@ -289,7 +300,7 @@ internal fun NativeSidebarHost(
                     history.folders.map { it.id.toString() },
                     history.folders.map { it.name },
                     selectedFolderId?.toString(),
-                    rows,
+                    rowsByKey,
                 )
             },
         )

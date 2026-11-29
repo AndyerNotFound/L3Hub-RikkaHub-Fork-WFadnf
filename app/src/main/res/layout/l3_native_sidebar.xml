@@ -5,7 +5,8 @@
   竖着三段：
   - header：更新提醒、备份提醒、用户信息、快捷入口、文件夹条。固定在顶部不跟着滚。
     矮屏（< 640dp）时把快捷入口折起来，否则会话列表会被挤没。
-  - list：会话列表。RecyclerView，分区标题与会话行都是它的一项。
+  - list_container：会话列表的落点。里面是每个文件夹 Tab 一份 RecyclerView，
+    由 NativeSidebar 在运行期挂进去 —— 切 Tab 换的是可见的那一个，不是换数据。
   - bottom：助手选择器 + 一行圆形按钮（助手/菜单/收藏/统计/设置）。
 
   布局对齐原版 RikkaHub 的 ChatDrawer：会话历史以外的部分保持原版形态。
@@ -25,14 +26,15 @@
       android:layout_height="wrap_content"
       android:orientation="vertical" />
 
-  <!-- 会话列表 -->
-  <androidx.recyclerview.widget.RecyclerView
-      android:id="@+id/l3_native_sidebar_list"
+  <!--
+    会话列表的容器。里面不是一个 RecyclerView，而是每个文件夹 Tab 一份 ——
+    切 Tab 换的是可见的那一个，不是换数据。由 NativeSidebar 在运行期挂进去。
+  -->
+  <FrameLayout
+      android:id="@+id/l3_native_sidebar_list_container"
       android:layout_width="match_parent"
       android:layout_height="0dp"
-      android:layout_weight="1"
-      android:clipToPadding="false"
-      android:scrollbars="none" />
+      android:layout_weight="1" />
 
   <!-- 底部固定区 -->
   <LinearLayout

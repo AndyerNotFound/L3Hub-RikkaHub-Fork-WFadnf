@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.views.chat;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -25,8 +26,13 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import me.rerere.rikkahub.R;
@@ -49,6 +55,11 @@ import me.rerere.rikkahub.R;
  * </ul>
  *
  * <p>数据全部由桥接层推进来，这个类不持有任何业务状态，也不自己改数据。
+ *
+ * <p>会话列表是<b>每个文件夹 Tab 一份</b>：各自的 {@link RecyclerView}、各自的适配器、
+ * 各自的滚动位置。早先所有 Tab 共用同一个列表，切 Tab 只是整批换行 —— 于是两个 Tab
+ * 其实是同一个 View，手快连点时数据还没落定、指示条已经走了，再点一下就被带去了别的
+ * Tab；而「聊天」那一份又正好是共用的那块，所以它总像在显示所有对话。
  */
 public final class NativeSidebar extends LinearLayout {
 
@@ -112,10 +123,36 @@ public final class NativeSidebar extends LinearLayout {
     private static final String ICON_FOLDER = "folder";
 
     private final LinearLayout header;
-    private final RecyclerView list;
+    /** 会话列表的容器：每个 Tab 一个 {@link RecyclerView}，切 Tab 只换可见的那一个。 */
+    private final FrameLayout listContainer;
     private final LinearLayout bottom;
 
-    private final NativeSidebarAdapter adapter = new NativeSidebarAdapter();
+    /**
+     * 每个 Tab 一份列表（View）。键是文件夹 id，空串 {@link #ALL_CHATS_KEY} 表示「聊天」全量视图。
+     *
+     * <p>为什么不是一份列表换数据：早先所有 Tab 共用同一个 {@link RecyclerView} 与适配器，
+     * 切 Tab 只是整批换行。那样两个 Tab 其实是同一个 View —— 快速连点时数据还没落定，
+     * 指示条已经走了、内容还是上一份，再点一下就被带去别的 Tab；而「聊天」那一份
+     * 又恰好是共用的那块，所以它总像在显示所有对话。分开之后每个 Tab 有自己的行、
+     * 自己的滚动位置，切过去就是它自己。
+     *
+     * <p>View 是懒建的：没露过面的 Tab 只留数据（{@link #tabRows}），不占一个 RecyclerView。
+     */
+    private final Map<String, TabList> tabLists = new LinkedHashMap<>();
+    /** 每个 Tab 该显示的行。与 {@link #tabLists} 分开存，这样没建 View 的 Tab 也有数据。 */
+    private final Map<String, List<SidebarRow>> tabRows = new LinkedHashMap<>();
+    /** 外部挂上来的滚动监听。新列表建出来时要补挂，否则切 Tab 后监听就断了。 */
+    private final List<RecyclerView.OnScrollListener> scrollListeners = new ArrayList<>();
+    /** 当前可见的那一份。还没推过数据时为 null。 */
+    @Nullable private TabList visibleTab;
+
+    /** 「聊天」全量视图的键。null 的文件夹 id 在桥接层就折成这个空串。 */
+    public static final String ALL_CHATS_KEY = SidebarRowComposer.ALL_CHATS_KEY;
+
+    /** 多选态。新列表建出来时要按这个值初始化。 */
+    private boolean selectionMode;
+    /** 当前打开的会话。新列表建出来时要按这个值初始化。 */
+    @Nullable private String currentConversationId;
 
     @Nullable private IconBinder iconBinder;
     @Nullable private SlotBinder slotBinder;
@@ -132,6 +169,24 @@ public final class NativeSidebar extends LinearLayout {
     private List<String> folderNamesSnapshot = new ArrayList<>();
     /** 程序化选中 Tab 时用来抑制回调，避免和桥接层各推一次。 */
     private boolean suppressTabCallback;
+    /**
+     * 用户刚点过、但桥接层还没推回来的那个 Tab 的键。
+     *
+     * <p>点 Tab 到数据落定之间隔着一次 Compose 重组。手快的时候，上一轮的推送会在
+     * 这中间到达，内容还是旧 Tab 的 —— 照单全收就会把指示条拽回去。这里记下用户
+     * 点的那一个，在它被承认之前，别的推送先搁着。
+     */
+    @Nullable private String pendingTabKey;
+    /** {@link #pendingTabKey} 记下来的时刻。超过 {@link #PENDING_TAB_TIMEOUT_MS} 就不再拦。 */
+    private long pendingTabAt;
+    /**
+     * 等待桥接层承认的上限。
+     *
+     * <p>为什么要有这个：万一某次 {@code onSelectFolder} 没被接住（比如文件夹刚被删），
+     * pending 会一直挂着，之后所有推送都被当成过期而丢掉 —— 那就成了「点了没反应」。
+     * 一秒足够走完一次重组，超时之后照旧认新推送。
+     */
+    private static final long PENDING_TAB_TIMEOUT_MS = 1000L;
     @Nullable private View updateCardSlot;
     @Nullable private View backupCardSlot;
     /**
@@ -164,9 +219,6 @@ public final class NativeSidebar extends LinearLayout {
     /** 用户头像位，整块交给 Compose。 */
     @Nullable private FrameLayout avatarSlot;
 
-    /** 当前已提交到列表的文件夹 ID，null 表示「聊天」全量视图。 */
-    @Nullable private String displayedFolderId;
-
     private static final long FOLDER_FADE_IN_MS = 210L;
     private boolean animationsEnabled = true;
     private int transformDurationMillis = 300;
@@ -183,13 +235,8 @@ public final class NativeSidebar extends LinearLayout {
 
         LayoutInflater.from(context).inflate(R.layout.l3_native_sidebar, this, true);
         header = findViewById(R.id.l3_native_sidebar_header);
-        list = findViewById(R.id.l3_native_sidebar_list);
+        listContainer = findViewById(R.id.l3_native_sidebar_list_container);
         bottom = findViewById(R.id.l3_native_sidebar_bottom);
-
-        list.setLayoutManager(new LinearLayoutManager(context));
-        adapter.attachContext(context);
-        adapter.setListener(new AdapterBridge());
-        list.setAdapter(adapter);
 
         buildHeader();
         buildBottom();
@@ -217,8 +264,13 @@ public final class NativeSidebar extends LinearLayout {
      * 那套是 Material3 baseline 紫灰；不接这一份，侧边栏的强调色就跟界面其余部分对不上。
      */
     public void setTheme(@Nullable NativeChatTheme theme) {
+        // 桥接层每帧都会推一次配色；实例没换就别让每个 Tab 重绑一遍
+        if (this.theme == theme) return;
         this.theme = theme;
-        adapter.setTheme(theme);
+        for (TabList tab : tabLists.values()) {
+            tab.adapter.setTheme(theme);
+            tab.adapter.notifyDataSetChanged();
+        }
     }
 
     /** 系统关掉动画时直接切换列表，也停止尚未播完的淡入。 */
@@ -226,8 +278,10 @@ public final class NativeSidebar extends LinearLayout {
         if (animationsEnabled == enabled) return;
         animationsEnabled = enabled;
         if (!enabled) {
-            list.animate().cancel();
-            list.setAlpha(1f);
+            for (TabList tab : tabLists.values()) {
+                tab.list.animate().cancel();
+                tab.list.setAlpha(1f);
+            }
         }
     }
 
@@ -245,17 +299,127 @@ public final class NativeSidebar extends LinearLayout {
         return transformDurationMillis;
     }
 
-    private void showFolderRows(@NonNull List<SidebarRow> rows) {
-        // 同步换数据，淡入只负责绘制。连续点击时取消旧动画即可。
-        list.stopScroll();
-        list.animate().cancel();
-        RecyclerView.ItemAnimator itemAnimator = list.getItemAnimator();
-        if (itemAnimator != null) itemAnimator.endAnimations();
-        adapter.replaceList(rows);
-        scrollToPosition(0, 0);
-        boolean fadeIn = animationsEnabled && list.isLaidOut() && !rows.isEmpty();
-        list.setAlpha(fadeIn ? 0f : 1f);
-        if (fadeIn) list.animate().alpha(1f).setDuration(FOLDER_FADE_IN_MS).start();
+    /**
+     * 切到某个 Tab 的那一份。
+     *
+     * <p>每个 Tab 有自己的 {@link RecyclerView} 与适配器，所以这里不是「换数据」而是
+     * 「换可见的那一份」：指示条落在哪个 Tab，下面的列表就是那个 Tab 自己的 View。
+     *
+     * <p>淡入只在这个 Tab 第一次露面时播一次。来回切已经有内容的 Tab 一律直接换 ——
+     * 连点的时候每次都淡一遍，看起来就是闪。
+     */
+    private void showTab(@NonNull String key, @Nullable List<SidebarRow> rows) {
+        storeRows(key, rows);
+        TabList target = obtainTab(key);
+        if (visibleTab != target) {
+            if (visibleTab != null) {
+                visibleTab.list.animate().cancel();
+                visibleTab.list.setAlpha(1f);
+                visibleTab.list.setVisibility(GONE);
+            }
+            visibleTab = target;
+            target.list.animate().cancel();
+            target.list.setVisibility(VISIBLE);
+        }
+        target.submit();
+        revealOnce(target);
+    }
+
+    /**
+     * 这个 Tab 第一次带着内容露面时淡入一次。
+     *
+     * <p>之后一律直接显示 —— 来回切已经有内容的 Tab 每次都淡一遍，看起来就是闪。
+     * 还没有内容时也先不淡：等数据落定再淡，否则淡进来的是空列表。
+     */
+    private void revealOnce(@NonNull TabList tab) {
+        if (tab.shown) {
+            tab.list.setAlpha(1f);
+            return;
+        }
+        if (tab.rows().isEmpty()) return;
+        tab.shown = true;
+        if (!animationsEnabled) {
+            tab.list.setAlpha(1f);
+            return;
+        }
+        tab.list.setAlpha(0f);
+        tab.list.animate().alpha(1f).setDuration(FOLDER_FADE_IN_MS).start();
+    }
+
+    /**
+     * 立刻把可见列表换成某个 Tab 的那一份，不等桥接层推数据。
+     *
+     * <p>点 Tab 的那一刻，TabLayout 的指示条是同步画过去的；列表要是等 Compose 那一圈
+     * 重组回来才换，中间就有几帧「指示条在新 Tab、内容还是旧 Tab」。这一份列表只要
+     * 以前建过就还留着自己的行，切过去直接是对的；第一次进才是空的，随后填上。
+     */
+    private void showTabImmediately(@NonNull String key) {
+        TabList target = obtainTab(key);
+        if (visibleTab == target) return;
+        if (visibleTab != null) {
+            visibleTab.list.animate().cancel();
+            visibleTab.list.setAlpha(1f);
+            visibleTab.list.setVisibility(GONE);
+        }
+        visibleTab = target;
+        target.list.animate().cancel();
+        target.list.setAlpha(1f);
+        target.list.setVisibility(VISIBLE);
+        target.submit();
+        // 直接换过去就是「已经露过面」：之后的数据刷新不该再补一次淡入
+        if (!target.rows().isEmpty()) target.shown = true;
+    }
+
+    /** 取某个 Tab 的列表，没有就现建一个。 */
+    @NonNull
+    private TabList obtainTab(@NonNull String key) {
+        TabList existing = tabLists.get(key);
+        if (existing != null) return existing;
+        TabList created = new TabList(key);
+        tabLists.put(key, created);
+        listContainer.addView(created.list, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return created;
+    }
+
+    /** 文件夹删掉之后，它那份列表也要摘掉，否则一直挂在容器里占着内存。 */
+    private void pruneTabs(@NonNull List<String> ids) {
+        if (tabLists.isEmpty() && tabRows.isEmpty()) return;
+        Set<String> keep = new HashSet<>();
+        keep.add(ALL_CHATS_KEY);
+        keep.addAll(ids);
+
+        Iterator<Map.Entry<String, TabList>> it = tabLists.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, TabList> entry = it.next();
+            if (keep.contains(entry.getKey())) continue;
+            TabList tab = entry.getValue();
+            listContainer.removeView(tab.list);
+            if (visibleTab == tab) visibleTab = null;
+            it.remove();
+        }
+        tabRows.keySet().retainAll(keep);
+    }
+
+    /** 某个 Tab 该显示的行。没推过时是空列表。 */
+    @NonNull
+    private List<SidebarRow> rowsOf(@NonNull String key) {
+        List<SidebarRow> rows = tabRows.get(key);
+        // 共用同一个空列表实例：{@link TabList#submit} 靠引用比认「没变」，
+        // 每次 new 一个空表会让这一比永远不成立
+        return rows != null ? rows : Collections.<SidebarRow>emptyList();
+    }
+
+    /**
+     * 记下某个 Tab 该显示的行。
+     *
+     * <p>直接存引用，不复制：桥接层的 {@code rowsByKey} 是 {@code remember} 出来的，
+     * 数据没变时推下来的是同一批实例 —— 存引用才能靠 {@code ==} 认出「没变」，
+     * 省掉每个 Tab 的 DiffUtil。这些列表在本类里只读，不会被就地改动。
+     */
+    private void storeRows(@NonNull String key, @Nullable List<SidebarRow> rows) {
+        if (rows == null || tabRows.get(key) == rows) return;
+        tabRows.put(key, rows);
     }
 
     /**
@@ -265,7 +429,8 @@ public final class NativeSidebar extends LinearLayout {
      * 正常那几块整组让位 —— 否则侧栏上半截全是入口，选中的行被挤到看不见。
      */
     public void setSelectionMode(boolean enabled) {
-        adapter.setSelectionMode(enabled);
+        this.selectionMode = enabled;
+        for (TabList tab : tabLists.values()) tab.adapter.setSelectionMode(enabled);
         if (selectionBar != null) {
             selectionBar.setVisibility(enabled ? VISIBLE : GONE);
         }
@@ -291,7 +456,8 @@ public final class NativeSidebar extends LinearLayout {
     }
 
     public void setCurrentConversationId(@Nullable String id) {
-        adapter.setCurrentConversationId(id);
+        currentConversationId = id;
+        for (TabList tab : tabLists.values()) tab.adapter.setCurrentConversationId(id);
     }
 
     /** 顶部用户名与问候语。 */
@@ -310,26 +476,77 @@ public final class NativeSidebar extends LinearLayout {
         updateCardSlot.setVisibility(visible ? VISIBLE : GONE);
     }
 
-    /** 同步渲染一份快照中的文件夹 Tab、高亮与会话列表。 */
+    /**
+     * 同步渲染一份快照：文件夹 Tab、选中态、以及每个 Tab 各自的会话列表。
+     *
+     * <p>{@code rowsByKey} 是「Tab 键 → 这一份的行」。键为 {@link #ALL_CHATS_KEY} 的是
+     * 「聊天」全量视图，其余是文件夹 id。一次把每一份都推下来，切 Tab 就完全是本地动作 ——
+     * 指示条和内容在同一个帧里换，不用等 Compose 绕一圈回来。
+     *
+     * <p>手快连点时，Compose 那边可能还在推上一轮的状态（用户已经点走了）。
+     * 那种推送要是照单全收，指示条会被拽回旧 Tab、列表也跟着跳一下 —— 看着就像
+     * 「点了别的 Tab 却跑到第一个 Tab 去了」。所以先认一下是不是过期的：
+     * 用户点过但还没被承认的那一份 {@link #pendingTabKey} 还活着，就说明手上这份是旧的。
+     */
     public void setHistory(
             @NonNull List<String> ids,
             @NonNull List<String> names,
             @Nullable String selectedId,
-            @NonNull List<SidebarRow> rows
+            @NonNull Map<String, List<SidebarRow>> rowsByKey
     ) {
-        updateFolderTabs(ids, names, selectedId);
-        if (Objects.equals(displayedFolderId, selectedId)) {
-            adapter.submitList(rows);
-        } else {
-            displayedFolderId = selectedId;
-            showFolderRows(rows);
+        String key = selectedId == null ? ALL_CHATS_KEY : selectedId;
+        boolean stale = isStalePush(ids, key);
+        // 过期的那一份不抢选中态：指示条留在用户刚点的那个 Tab 上
+        String selectKey = stale ? pendingTabKey : key;
+        updateFolderTabs(ids, names, selectKey);
+
+        // 每一份都记下来。即便这一份是过期的也不影响：填的是各 Tab 自己的内容，
+        // 不碰「哪一份可见」，用户眼前那一帧不会因此换掉
+        for (Map.Entry<String, List<SidebarRow>> entry : rowsByKey.entrySet()) {
+            storeRows(entry.getKey(), entry.getValue());
         }
+        pruneTabs(ids);
+
+        // 已经建过 View 的 Tab 就地刷新，包括看不见的那几个 ——
+        // 切回去时它们要已经是新的，不然会先看到上一轮的内容再跳一下
+        for (TabList tab : tabLists.values()) tab.submit();
+
+        if (stale) {
+            // 这一份是过期的：可见列表留在用户点的那个 Tab 上。
+            // 唯一要兜的是它刚好被 pruneTabs 摘掉（文件夹已删）—— 那时退回全量视图
+            if (visibleTab == null) showTabImmediately(selectKey != null ? selectKey : key);
+            return;
+        }
+        pendingTabKey = null;
+        showTab(key, rowsByKey.get(key));
     }
 
+    /**
+     * 这份推送是不是已经被用户的下一次点击超车了。
+     *
+     * <p>用户点过 {@code pendingTabKey}，而这一份还是别的 Tab —— 那就是旧的。
+     * 两种例外都算正常：pending 的那个文件夹已经没了（被删掉，回退是对的），
+     * 或者这一份已经等太久（多半是那一下没被接住，再拦就成了「点了没反应」）。
+     */
+    private boolean isStalePush(@NonNull List<String> ids, @NonNull String incomingKey) {
+        String pending = pendingTabKey;
+        if (pending == null || pending.equals(incomingKey)) return false;
+        if (SystemClock.uptimeMillis() - pendingTabAt > PENDING_TAB_TIMEOUT_MS) {
+            pendingTabKey = null;
+            return false;
+        }
+        return ALL_CHATS_KEY.equals(pending) || ids.contains(pending);
+    }
+
+    /**
+     * 同步文件夹 Tab 条。
+     *
+     * @param selectKey 要选中的 Tab 键，null 或找不到时退回第一个
+     */
     private void updateFolderTabs(
             @NonNull List<String> ids,
             @NonNull List<String> names,
-            @Nullable String selectedId
+            @Nullable String selectKey
     ) {
         TabLayout tabs = folderTabs;
         if (tabs == null) return;
@@ -343,10 +560,10 @@ public final class NativeSidebar extends LinearLayout {
             }
 
             TabLayout.Tab target = tabs.getTabAt(0);
-            if (selectedId != null) {
+            if (selectKey != null) {
                 for (int i = 1; i < tabs.getTabCount(); i++) {
                     TabLayout.Tab tab = tabs.getTabAt(i);
-                    if (tab != null && selectedId.equals(tab.getTag())) {
+                    if (tab != null && selectKey.equals(tab.getTag())) {
                         target = tab;
                         break;
                     }
@@ -372,6 +589,8 @@ public final class NativeSidebar extends LinearLayout {
 
     /** 滚动到指定行。用于恢复上次的位置。 */
     public void scrollToPosition(int index, int offset) {
+        RecyclerView list = currentList();
+        if (list == null) return;
         if (list.getLayoutManager() instanceof LinearLayoutManager) {
             ((LinearLayoutManager) list.getLayoutManager())
                     .scrollToPositionWithOffset(index, offset);
@@ -380,6 +599,8 @@ public final class NativeSidebar extends LinearLayout {
 
     /** 当前滚到第几行、偏移多少。 */
     public int firstVisibleIndex() {
+        RecyclerView list = currentList();
+        if (list == null) return 0;
         if (list.getLayoutManager() instanceof LinearLayoutManager) {
             return ((LinearLayoutManager) list.getLayoutManager())
                     .findFirstVisibleItemPosition();
@@ -388,6 +609,8 @@ public final class NativeSidebar extends LinearLayout {
     }
 
     public int firstVisibleOffset() {
+        RecyclerView list = currentList();
+        if (list == null) return 0;
         View first = list.getChildAt(0);
         if (first == null) return 0;
         if (list.getLayoutManager() instanceof LinearLayoutManager) {
@@ -399,12 +622,94 @@ public final class NativeSidebar extends LinearLayout {
         return 0;
     }
 
+    /**
+     * 挂一个滚动监听。
+     *
+     * <p>会记下来并在每个新建的列表上补挂 —— 每个 Tab 一个列表，
+     * 只挂当前那个的话，切过去的新 Tab 就不报了。
+     */
     public void addOnScrollListener(@NonNull RecyclerView.OnScrollListener l) {
-        list.addOnScrollListener(l);
+        scrollListeners.add(l);
+        for (TabList tab : tabLists.values()) tab.list.addOnScrollListener(l);
     }
 
+    /** 当前可见的列表。还没推过数据时为 null。 */
+    @Nullable
     public RecyclerView recyclerView() {
-        return list;
+        return currentList();
+    }
+
+    @Nullable
+    private RecyclerView currentList() {
+        return visibleTab != null ? visibleTab.list : null;
+    }
+
+    /**
+     * 一个 Tab 自己的列表：RecyclerView + 适配器 + 滚动位置。
+     *
+     * <p>三样都归它自己，切走再切回来还是原来的滚动位置 —— 早先共用一份列表时，
+     * 换 Tab 会顺手 {@code scrollToPosition(0, 0)}，于是来回切一次位置就没了。
+     */
+    private final class TabList {
+
+        @NonNull final String key;
+        @NonNull final RecyclerView list;
+        @NonNull final NativeSidebarAdapter adapter = new NativeSidebarAdapter();
+        /** 已经提交给适配器的行。用来判断「其实没变」。 */
+        @NonNull private List<SidebarRow> rows = new ArrayList<>();
+        /** 上一次取自 {@link #tabRows} 的那个实例。按引用比就能跳过没变的刷新。 */
+        @Nullable private List<SidebarRow> source;
+        /** 这个 Tab 露过面没有。淡入只在第一次播。 */
+        boolean shown;
+
+        TabList(@NonNull String key) {
+            this.key = key;
+            this.list = new RecyclerView(getContext());
+            list.setId(View.generateViewId());
+            list.setLayoutManager(new LinearLayoutManager(getContext()));
+            list.setClipToPadding(false);
+            list.setVerticalScrollBarEnabled(false);
+            list.setVisibility(GONE);
+            adapter.attachContext(getContext());
+            adapter.setTheme(theme);
+            adapter.setSelectionMode(selectionMode);
+            adapter.setCurrentConversationId(currentConversationId);
+            adapter.setListener(new AdapterBridge());
+            list.setAdapter(adapter);
+            for (RecyclerView.OnScrollListener l : scrollListeners) list.addOnScrollListener(l);
+        }
+
+        /**
+         * 把 {@link #tabRows} 里属于这个 Tab 的那一份推给适配器。
+         *
+         * <p>切 Tab 与刷数据都走这里：View 只认自己那一份，数据在别处存着 ——
+         * 于是「没露过面的 Tab 不用建 View」和「切过去立刻有内容」可以同时成立。
+         *
+         * <p>内容一模一样就直接跳过：每次推快照都会把所有 Tab 走一遍，
+         * 没变的那些再算一次 DiffUtil 只是白费。
+         *
+         * <p>首次填充走 {@code replaceList}：那时还没有任何 ViewHolder，
+         * DiffUtil 算出的增删只会让新列表白播一遍插入动画。
+         */
+        void submit() {
+            List<SidebarRow> next = rowsOf(key);
+            // 桥接层 remember 出来的那份没变时是同一个实例，按引用比最省
+            if (source == next) return;
+            source = next;
+            if (rows.equals(next)) return;
+            boolean firstFill = rows.isEmpty();
+            rows = new ArrayList<>(next);
+            if (firstFill) {
+                adapter.replaceList(next);
+            } else {
+                adapter.submitList(next);
+            }
+        }
+
+        @NonNull
+        List<SidebarRow> rows() {
+            return rows;
+        }
     }
 
     // endregion
@@ -437,8 +742,14 @@ public final class NativeSidebar extends LinearLayout {
         delete.setPadding(dp(12), dp(6), dp(12), dp(6));
         delete.setOnClickListener(v -> {
             if (listener == null) return;
+            // 多选态下文件夹条是藏起来的（见 setNormalHeaderVisible），切不了 Tab，
+            // 所以勾选只可能在当前可见那一份里 —— 读它最准。
             List<String> ids = new ArrayList<>();
-            for (SidebarRow row : adapter.snapshot()) {
+            if (visibleTab == null) {
+                listener.onDeleteSelected(ids);
+                return;
+            }
+            for (SidebarRow row : visibleTab.rows()) {
                 if (row.kind == SidebarRow.Kind.CONVERSATION && row.checked) {
                     ids.add(row.conversationId);
                 }
@@ -533,7 +844,16 @@ public final class NativeSidebar extends LinearLayout {
             public void onTabSelected(TabLayout.Tab tab) {
                 // 程序化选中时不上报：那是桥接层同步下来的结果，再报回去会绕一圈
                 if (suppressTabCallback || listener == null) return;
-                listener.onSelectFolder((String) tab.getTag());
+                String key = (String) tab.getTag();
+                String normalized = key == null ? ALL_CHATS_KEY : key;
+                // 先把可见列表换成这一份，再上报。指示条是 TabLayout 自己立刻画的，
+                // 列表要是等 Compose 重组完才换，中间那几帧就是「指示条在 B、内容还是 A」——
+                // 手快连点时那几帧正好落在两次点击之间，看起来就像点了个假的 Tab。
+                showTabImmediately(normalized);
+                // 记下用户要的是哪个 Tab：在桥接层推回来之前，晚到的旧推送一律不认
+                pendingTabKey = normalized;
+                pendingTabAt = SystemClock.uptimeMillis();
+                listener.onSelectFolder(key);
             }
 
             @Override
@@ -541,9 +861,11 @@ public final class NativeSidebar extends LinearLayout {
 
             @Override
             public void onTabReselected(TabLayout.Tab tab) {
-                if (suppressTabCallback || listener == null || tab.getTag() == null) return;
-                // 等当前 Tab 的列表提交后才处理再次点击，避免两次点击在同一帧内抵消。
-                if (tab.getTag().equals(displayedFolderId)) listener.onSelectFolder(null);
+                // 再次点同一个 Tab 不做任何事。
+                //
+                // 早先这里是「跳回聊天全量视图」，于是连点两下就会莫名其妙跑到全部对话去，
+                // 看着就像「点文件夹却显示了所有会话」。M3 的 Tab 语义里 reselect 只是
+                // 一次无副作用的重复确认，不切内容 —— 想回全量视图点第一个 Tab 就是了。
             }
         });
 
@@ -684,10 +1006,6 @@ public final class NativeSidebar extends LinearLayout {
                 com.google.android.material.R.attr.colorOnPrimary)));
         button.setOnClickListener(v -> onClick.run());
     }
-
-    // endregion
-
-    // region 文件夹胶囊
 
     // endregion
 
