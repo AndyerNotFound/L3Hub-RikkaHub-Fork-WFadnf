@@ -58,7 +58,7 @@ internal fun buildSidebarSections(
         section.label.ifBlank { defaultLabel },
         section.items.count { it is ConversationListItem.Item },
         collapsed,
-        buildSectionRows(section, collapsedSections, runningIds, checkedIds, pinnedLabel),
+        buildSectionRows(section, collapsedSections, runningIds, checkedIds, defaultLabel, pinnedLabel),
     )
 }
 
@@ -68,6 +68,7 @@ private fun buildSectionRows(
     collapsedSections: Set<String>,
     runningIds: Set<String>,
     checkedIds: Set<String>,
+    defaultLabel: String,
     pinnedLabel: String,
 ): List<SidebarRow> {
     val rows = ArrayList<SidebarRow>()

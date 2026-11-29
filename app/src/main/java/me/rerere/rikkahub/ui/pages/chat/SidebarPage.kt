@@ -148,10 +148,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                         // 用户改完标题再点开，输入框里还是旧的。
                         bar.setListener(object : NativeSidebarTitleBar.Listener {
                             override fun onTitleClick() {
-                                sheetHolder.sheet?.show(
-                                    currentTitle = title,
-                                    currentFontKey = fontKey,
-                                )
+                                sheetHolder.sheet?.show(title, fontKey)
                             }
                         })
                         sheetHolder.sheet?.setTheme(theme)
