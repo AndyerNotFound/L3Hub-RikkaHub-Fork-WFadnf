@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -40,6 +41,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.distinctUntilChanged
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.guidanceText
 import me.rerere.rikkahub.data.ai.todoReminderText
@@ -98,7 +100,7 @@ internal fun NativeChainOfThought(
     val colorScheme = MaterialTheme.colorScheme
     val fullWidth = LocalFullWidthComponents.current
     val cornerStyle = LocalCornerStyle.current
-    val cornerScale = LocalCornerScale.current
+    val radius = adaptiveCornerRadius(visual.radius) * LocalCornerScale.current
     val animationsEnabled = LocalAnimationsEnabled.current
     val durations = rememberMotionDurationTable()
     val blurSetting = LocalMotionBlur.current
@@ -303,7 +305,6 @@ internal fun NativeChainOfThought(
                 } else {
                     visual.cardContainerColor
                 }
-                val radius = adaptiveCornerRadius(visual.radius) * cornerScale
                 // Java 方法不接受命名参数（见 bd855bc57），这里全部按位次传
                 card.setAppearance(
                     container.toArgb(),
