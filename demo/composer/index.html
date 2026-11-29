@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0C0D0A">
+<title>L3Hub · M3 Web 输入框样板</title>
+<meta name="description" content="参考 GLM 5.3 Flash 输入卡演示，用 Material 3 Web（@material/web）重做的「只有输入框」样板页。">
+<!--
+  参考来源：/storage/emulated/0/Download/GLM 5.3 Flash.html（「从一行，到两行」输入卡展开演示）。
+  本页只保留它的输入框部分：聚焦时单行变双行、底边固定向上生长、左右按钮锚定不动、
+  模型胶囊与右侧工具自两侧滑入。其余（页眉、HUD、锚定标线、逐字文案动画、重播）都去掉。
+  组件全部由 @material/web 2.5.0 实现，颜色由 material-color-utilities 用 GLM 的柠檬绿
+  种子色（#C8F551）按 Tonal Spot 生成，明暗跟随系统。依赖 vendor 复用 demo/m3/vendor。
+-->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{color-scheme:dark;background:#0C0D0A}
+  @media (prefers-color-scheme: light){html{color-scheme:light;background:#F6F7EC}}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--md-sys-color-background,#0C0D0A);
+    color:var(--md-sys-color-on-background,#E2E3D8);
+    font-family:"Noto Sans SC","PingFang SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  :root{
+    --ease-spatial:cubic-bezier(.3,.75,.2,1);   /* GLM 原值，近 M3 emphasized */
+    --ease-standard:cubic-bezier(.2,0,0,1);     /* M3 standard */
+    --dur-spatial:.52s;
+    --dur-fade:.3s;
+    --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  }
+  .stage{min-height:100svh;display:flex;justify-content:center;align-items:flex-end}
+
+  /* ── 输入框：68 → 122，底边固定、向上生长 ── */
+  .composer-wrap{width:min(640px,100%);padding:0 16px calc(24px + env(safe-area-inset-bottom));position:relative}
+  .composer{
+    position:relative;height:68px;
+    background:var(--md-sys-color-surface-container,#202018);
+    border:1px solid var(--md-sys-color-outline-variant,#44473B);
+    border-radius:var(--md-sys-shape-corner-extra-large,28px);
+    box-shadow:0 12px 40px -22px rgba(0,0,0,.6);
+    transition:height var(--dur-spatial) var(--ease-spatial),border-color var(--dur-fade),box-shadow .4s;
+  }
+  .composer.open{
+    height:122px;
+    border-color:color-mix(in srgb,var(--md-sys-color-primary,#C8F551) 32%,transparent);
+    box-shadow:0 28px 70px -26px rgba(0,0,0,.75);
+  }
+
+  /* 文本带：收起时与按钮同行；展开后升到上行、放宽 */
+  .textband{
+    position:absolute;left:64px;right:64px;bottom:12px;height:44px;
+    transition:left var(--dur-spatial) var(--ease-spatial),right var(--dur-spatial) var(--ease-spatial),bottom var(--dur-spatial) var(--ease-spatial);
+  }
+  .composer.open .textband{left:22px;right:22px;bottom:66px}
+
+  /* md-filled-text-field 重定 token：融进容器，不占容器自己的圆角与指示线 */
+  md-filled-text-field{
+    width:100%;height:44px;
+    --md-filled-text-field-container-color:transparent;
+    --md-filled-text-field-container-shape:0px;
+    --md-filled-text-field-active-indicator-height:0px;
+    --md-filled-text-field-hover-active-indicator-height:0px;
+    --md-filled-text-field-focus-active-indicator-height:0px;
+    --md-filled-text-field-top-space:10px;
+    --md-filled-text-field-bottom-space:10px;
+    --md-filled-text-field-input-text-color:var(--md-sys-color-on-surface,#E2E3D8);
+    --md-filled-text-field-input-text-placeholder-color:var(--md-sys-color-on-surface-variant,#C4C6B3);
+    --md-filled-text-field-input-text-size:15.5px;
+    --md-filled-text-field-caret-color:var(--md-sys-color-primary,#C8F551);
+    --md-filled-text-field-focus-caret-color:var(--md-sys-color-primary,#C8F551);
+  }
+
+  /* 按钮行：绝对定位钉死坐标，展开前后页面位置完全一致 */
+  .dock{position:absolute;left:12px;right:12px;bottom:12px;height:44px}
+  .ibtn{position:absolute;top:0;width:44px;height:44px}
+  .sbtn{width:32px;height:32px}
+  .ibtn svg{width:19px;height:19px;display:block}
+  .sbtn svg{width:15px;height:15px;display:block}
+  .mic{left:0}
+  .send{right:0}
+
+  /* 模型胶囊：自左侧滑入，落在左按钮右侧的预留位 */
+  .pill{
+    position:absolute;left:52px;top:6px;height:32px;
+    opacity:0;transform:translateX(-18px);pointer-events:none;
+    transition:opacity .35s var(--ease-spatial),transform .35s var(--ease-spatial);
+  }
+  .composer.open .pill{opacity:1;transform:none;pointer-events:auto;transition-delay:.16s,.16s}
+  .pill .pdot{width:7px;height:7px;border-radius:50%;background:#C8F551;transition:background .3s;flex:none}
+  .pill .plabel{
+    font-family:var(--font-mono);font-size:11.5px;letter-spacing:.04em;
+    display:block;height:16px;line-height:16px;overflow:hidden;
+  }
+  .pill .chev{width:12px;height:12px;display:block;color:var(--md-sys-color-on-surface-variant,#C4C6B3)}
+  .pill:hover{border-color:var(--md-sys-color-outline,#8E9180)}
+
+  /* 右侧工具组：+ 与菜单，自右侧滑入 */
+  .rightside{
+    position:absolute;right:52px;top:6px;height:32px;
+    display:flex;gap:6px;align-items:center;
+    opacity:0;transform:translateX(18px);pointer-events:none;
+    transition:opacity .35s var(--ease-spatial),transform .35s var(--ease-spatial);
+  }
+  .composer.open .rightside{opacity:1;transform:none;pointer-events:auto;transition-delay:.22s,.22s}
+
+  /* + 附加菜单的条目图标 */
+  md-menu-item .menu-icon{width:18px;height:18px;display:block;color:var(--md-sys-color-on-surface-variant,#C4C6B3)}
+  md-menu-item .menu-hint{font-family:var(--font-mono);font-size:10px;color:var(--md-sys-color-outline,#8E9180)}
+
+  /* Snackbar：M3 反色底 */
+  .toast{
+    position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));
+    transform:translate(-50%,12px);
+    display:flex;align-items:center;gap:9px;
+    background:var(--md-sys-color-inverse-surface,#E2E3D8);
+    color:var(--md-sys-color-inverse-on-surface,#2A2B22);
+    border-radius:var(--md-sys-shape-corner-extra-small,4px);
+    padding:12px 16px;font-size:14px;z-index:99;
+    opacity:0;pointer-events:none;
+    transition:opacity .28s var(--ease-standard),transform .28s var(--ease-spatial);
+    box-shadow:0 3px 8px rgba(0,0,0,.35);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast .tdot{width:6px;height:6px;border-radius:50%;background:var(--md-sys-color-inverse-primary,#A7D134);flex:none}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "@material/web/": "./vendor/@material/web/",
+    "@material/material-color-utilities/": "./vendor/@material/material-color-utilities/",
+    "lit": "./vendor/lit/index.js",
+    "lit/": "./vendor/lit/",
+    "lit-html": "./vendor/lit-html/lit-html.js",
+    "lit-html/": "./vendor/lit-html/",
+    "lit-element/": "./vendor/lit-element/",
+    "@lit/reactive-element": "./vendor/@lit/reactive-element/reactive-element.js",
+    "@lit/reactive-element/": "./vendor/@lit/reactive-element/",
+    "tslib": "./vendor/tslib/tslib.es6.mjs"
+  }
+}
+</script>
+</head>
+<body>
+<div class="stage">
+  <div class="composer-wrap" id="cwrap">
+    <div class="composer" id="composer">
+      <!-- 上行：M3 文本框（透明容器），收起时与按钮同行 -->
+      <div class="textband">
+        <md-filled-text-field id="field" placeholder="有什么能帮你？" aria-label="消息输入框"
+          autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></md-filled-text-field>
+      </div>
+
+      <!-- 下行按钮坞：全部绝对定位，坐标永不变化 -->
+      <div class="dock">
+        <md-filled-tonal-icon-button class="ibtn mic" id="micBtn" aria-label="语音输入">
+          <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M395-435q-35-35-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35q-50 0-85-35Zm85-205Zm-40 520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80Zm68.5-371.5Q520-503 520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480q17 0 28.5-11.5Z"/></svg>
+        </md-filled-tonal-icon-button>
+
+        <md-assist-chip class="pill" id="pill" elevated aria-label="切换模型">
+          <span class="pdot" id="pdot"></span>
+          <span class="plabel" id="plabel">GLM-4.6</span>
+          <svg class="chev" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z"/></svg>
+        </md-assist-chip>
+
+        <div class="rightside">
+          <md-filled-tonal-icon-button class="sbtn" id="plusBtn" aria-label="附加内容">
+            <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+          </md-filled-tonal-icon-button>
+          <md-filled-tonal-icon-button class="sbtn" id="menuBtn" aria-label="更多选项">
+            <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z"/></svg>
+          </md-filled-tonal-icon-button>
+          <md-menu id="panel" anchor="plusBtn" positioning="fixed" anchor-corner="top-end" menu-corner="bottom-end" quick>
+            <md-menu-item data-name="照片">
+              <svg class="menu-icon" slot="start" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm40-80h480L570-480 450-320l-90-120-120 160Zm-40 80v-560 560Z"/></svg>
+              <div slot="headline">照片</div>
+              <span class="menu-hint" slot="end">IMG</span>
+            </md-menu-item>
+            <md-menu-item data-name="文件">
+              <svg class="menu-icon" slot="start" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></svg>
+              <div slot="headline">文件</div>
+              <span class="menu-hint" slot="end">DOC</span>
+            </md-menu-item>
+            <md-menu-item data-name="附件">
+              <svg class="menu-icon" slot="start" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z"/></svg>
+              <div slot="headline">附件</div>
+              <span class="menu-hint" slot="end">ATTACH</span>
+            </md-menu-item>
+          </md-menu>
+        </div>
+
+        <md-filled-tonal-icon-button class="ibtn send" id="sendBtn" aria-label="发送">
+          <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></svg>
+        </md-filled-tonal-icon-button>
+        <md-filled-icon-button class="ibtn send" id="sendBtnReady" aria-label="发送" hidden>
+          <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></svg>
+        </md-filled-icon-button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="tdot"></span><span class="tmsg"></span></div>
+
+<script type="module">
+import '@material/web/textfield/filled-text-field.js';
+import '@material/web/iconbutton/filled-tonal-icon-button.js';
+import '@material/web/iconbutton/filled-icon-button.js';
+import '@material/web/chips/assist-chip.js';
+import '@material/web/menu/menu.js';
+import '@material/web/menu/menu-item.js';
+
+import { Hct } from '@material/material-color-utilities/hct/hct.js';
+import { argbFromHex, hexFromArgb } from '@material/material-color-utilities/utils/string_utils.js';
+import { MaterialDynamicColors } from '@material/material-color-utilities/dynamiccolor/material_dynamic_colors.js';
+import { SchemeTonalSpot } from '@material/material-color-utilities/scheme/scheme_tonal_spot.js';
+
+/* ── M3 主题：GLM 柠檬绿种子色，Tonal Spot，明暗随系统 ── */
+const SEED = '#C8F551';
+const colors = new MaterialDynamicColors();
+const ROLES = [
+  ['primary', 'primary'], ['onPrimary', 'on-primary'],
+  ['primaryContainer', 'primary-container'], ['onPrimaryContainer', 'on-primary-container'],
+  ['secondary', 'secondary'], ['onSecondary', 'on-secondary'],
+  ['secondaryContainer', 'secondary-container'], ['onSecondaryContainer', 'on-secondary-container'],
+  ['tertiary', 'tertiary'], ['onTertiary', 'on-tertiary'],
+  ['tertiaryContainer', 'tertiary-container'], ['onTertiaryContainer', 'on-tertiary-container'],
+  ['error', 'error'], ['onError', 'on-error'],
+  ['errorContainer', 'error-container'], ['onErrorContainer', 'on-error-container'],
+  ['background', 'background'], ['onBackground', 'on-background'],
+  ['surface', 'surface'], ['onSurface', 'on-surface'],
+  ['surfaceVariant', 'surface-variant'], ['onSurfaceVariant', 'on-surface-variant'],
+  ['outline', 'outline'], ['outlineVariant', 'outline-variant'],
+  ['shadow', 'shadow'], ['scrim', 'scrim'],
+  ['inverseSurface', 'inverse-surface'], ['inverseOnSurface', 'inverse-on-surface'],
+  ['inversePrimary', 'inverse-primary'],
+  ['surfaceDim', 'surface-dim'], ['surfaceBright', 'surface-bright'],
+  ['surfaceContainerLowest', 'surface-container-lowest'],
+  ['surfaceContainerLow', 'surface-container-low'],
+  ['surfaceContainer', 'surface-container'],
+  ['surfaceContainerHigh', 'surface-container-high'],
+  ['surfaceContainerHighest', 'surface-container-highest'],
+  ['primaryFixed', 'primary-fixed'], ['primaryFixedDim', 'primary-fixed-dim'],
+  ['onPrimaryFixed', 'on-primary-fixed'], ['onPrimaryFixedVariant', 'on-primary-fixed-variant'],
+  ['secondaryFixed', 'secondary-fixed'], ['secondaryFixedDim', 'secondary-fixed-dim'],
+  ['onSecondaryFixed', 'on-secondary-fixed'], ['onSecondaryFixedVariant', 'on-secondary-fixed-variant'],
+  ['tertiaryFixed', 'tertiary-fixed'], ['tertiaryFixedDim', 'tertiary-fixed-dim'],
+  ['onTertiaryFixed', 'on-tertiary-fixed'], ['onTertiaryFixedVariant', 'on-tertiary-fixed-variant'],
+];
+
+function buildRoles(dark) {
+  const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), dark, 0);
+  const out = {};
+  for (const [fn, css] of ROLES) out[css] = hexFromArgb(colors[fn]().getArgb(scheme));
+  out['surface-tint'] = out.primary;
+  out['on-surface-tint'] = out['on-primary'];
+  return out;
+}
+
+function applyTheme(dark) {
+  const roles = buildRoles(dark);
+  const el = document.documentElement;
+  for (const [k, v] of Object.entries(roles)) el.style.setProperty('--md-sys-color-' + k, v);
+  el.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', roles.surface);
+}
+const media = matchMedia('(prefers-color-scheme: dark)');
+applyTheme(media.matches);
+media.addEventListener('change', (e) => applyTheme(e.matches));
+
+/* ── GLM 语义：单行 ↔ 双行，按钮锚定不动 ── */
+const $ = (s) => document.querySelector(s);
+const composer = $('#composer'), cwrap = $('#cwrap'), field = $('#field');
+const sendBtn = $('#sendBtn'), sendBtnReady = $('#sendBtnReady'), micBtn = $('#micBtn');
+const pill = $('#pill'), pdot = $('#pdot'), plabel = $('#plabel');
+const plusBtn = $('#plusBtn'), menuBtn = $('#menuBtn'), panel = $('#panel'), toastEl = $('#toast');
+
+const PH_A = '有什么能帮你？';                    // 未聚焦：单行占位
+const models = [
+  { name: 'GLM-4.6', c: '#C8F551' },
+  { name: 'GLM-4.5', c: '#EDEDE3' },
+  { name: 'GLM-4.5-Air', c: '#FFB454' },
+];
+let mi = 0;
+const phB = () => `向 ${models[mi].name} 描述你的想法…`; // 聚焦展开后的新占位
+
+const state = { open: false, hasText: false };
+
+function syncSend() {
+  sendBtn.hidden = state.hasText;
+  sendBtnReady.hidden = !state.hasText;
+}
+
+function expand() {
+  if (state.open) return;
+  state.open = true;
+  composer.classList.add('open');
+  closePanel();
+  if (!state.hasText) field.placeholder = phB();
+}
+function collapse(force) {
+  if (!state.open) return;
+  if (state.hasText && !force) return;           // 已有内容则保持展开
+  state.open = false;
+  composer.classList.remove('open');
+  closePanel();
+  if (!state.hasText) field.placeholder = PH_A;
+}
+
+/* ── Toast ── */
+let toastT;
+function toast(msg) {
+  toastEl.querySelector('.tmsg').textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+/* ── 事件绑定 ── */
+field.addEventListener('focusin', expand);
+field.addEventListener('focusout', () => setTimeout(() => { if (!state.hasText) collapse(); }, 80));
+
+field.addEventListener('input', () => {
+  const v = field.value;
+  state.hasText = !!v;
+  syncSend();
+  if (!v) field.placeholder = state.open ? phB() : PH_A;
+});
+
+field.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); }
+});
+
+// 点击容器空白处也能聚焦唤起键盘
+composer.addEventListener('click', (e) => {
+  if (e.target.closest('md-assist-chip, md-filled-icon-button, md-filled-tonal-icon-button, md-menu')) return;
+  field.focus();
+});
+
+// 点击外部：收起（有内容时保持展开）
+document.addEventListener('pointerdown', (e) => { if (!cwrap.contains(e.target)) collapse(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closePanel(); if (state.open) { field.blur(); collapse(); } }
+});
+
+// 发送
+function shake(btn) {
+  btn.animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' },
+     { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }],
+    { duration: 260 }
+  );
+}
+function doSend() {
+  const v = (field.value || '').trim();
+  const btn = state.hasText ? sendBtnReady : sendBtn;
+  if (!state.hasText || !v) { shake(btn); toast('先写点什么吧'); return; }
+  toast('已发送 · ' + v.slice(0, 20));
+  window.AndroidComposer?.send?.(v);             // Java WebView 桥（浏览器里为空，自动跳过）
+  field.value = '';
+  state.hasText = false;
+  syncSend();
+  field.placeholder = PH_A;
+  collapse(true);
+}
+sendBtn.addEventListener('click', doSend);
+sendBtnReady.addEventListener('click', doSend);
+
+// 语音（演示脉冲）
+micBtn.addEventListener('click', () => {
+  micBtn.animate(
+    [{ boxShadow: '0 0 0 0 rgba(200,245,81,.35)' },
+     { boxShadow: '0 0 0 14px rgba(200,245,81,0)' }],
+    { duration: 600, easing: 'ease-out' }
+  );
+  toast('语音输入 · 仅演示');
+});
+
+// 模型胶囊：循环切换，名称上下滑动换字
+pill.addEventListener('click', () => {
+  mi = (mi + 1) % models.length;
+  const m = models[mi];
+  pdot.style.background = m.c;
+  plabel.animate(
+    [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }],
+    { duration: 150, easing: 'ease-in' }
+  ).onfinish = () => {
+    plabel.textContent = m.name;
+    plabel.animate(
+      [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 200, easing: 'ease-out' }
+    );
+  };
+  if (state.open && !state.hasText) field.placeholder = phB();
+  toast('模型 · ' + m.name);
+});
+
+// + 菜单
+function closePanel() { if (panel.open) panel.close(); }
+plusBtn.addEventListener('click', () => { if (panel.open) panel.close(); else panel.show(); });
+panel.addEventListener('click', (e) => {
+  const item = e.target.closest?.('md-menu-item');
+  if (!item) return;
+  toast('已附加：' + item.dataset.name + '（演示）');
+  closePanel();
+});
+
+// 菜单按钮
+menuBtn.addEventListener('click', () => {
+  menuBtn.animate(
+    [{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)' }],
+    { duration: 300, easing: 'ease-out' }
+  );
+  toast('更多选项 · 仅演示');
+});
+
+// 初始渲染
+syncSend();
+pdot.style.background = models[0].c;
+</script>
+
+<noscript><div style="padding:32px;line-height:1.7">这个样板需要启用 JavaScript 与 ES Module。</div></noscript>
+</body>
+</html>
