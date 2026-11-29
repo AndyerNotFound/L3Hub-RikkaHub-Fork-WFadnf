@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.activity
 
 import android.content.Context
-import android.content.Intent
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.pages.setting.isSettingSectionPage
 
@@ -41,16 +40,6 @@ class SettingsActivity : NavActivity() {
     override val allowSettingRail: Boolean = false
 
     companion object {
-        /**
-         * 打开设置。
-         *
-         * <p>只带「打开哪一页」这一个信息，不带起点矩形：起点由系统在
-         * {@code makeSceneTransitionAnimation(view, name)} 那一刻自己量，
-         * 手动再塞一份反而可能和真实布局错开。
-         */
-        fun intent(context: Context): Intent =
-            Intent(context, SettingsActivity::class.java)
-
         /**
          * 从别处打开设置，能拿到起点就带容器变换。
          *

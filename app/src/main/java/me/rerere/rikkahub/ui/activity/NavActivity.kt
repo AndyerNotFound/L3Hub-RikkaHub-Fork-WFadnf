@@ -263,8 +263,6 @@ abstract class NavActivity : ComponentActivity() {
         /** M3 容器变换的标准时长 */
         private const val CONTAINER_TRANSFORM_MS = 300L
 
-        private const val EXTRA_ROUTE_SCREEN = "routeScreen"
-
         /** 一个窗口的启动 Intent，带上它该从哪一页开始。 */
         internal fun intent(context: Context, owner: WindowOwner, screen: Screen): Intent {
             val cls = when (owner) {

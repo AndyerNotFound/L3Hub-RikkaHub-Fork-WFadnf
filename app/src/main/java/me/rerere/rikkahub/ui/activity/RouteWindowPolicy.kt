@@ -58,3 +58,14 @@ fun windowOwnerOf(screen: Screen): WindowOwner = when {
         WindowOwner.HOST
     else -> WindowOwner.STAY
 }
+
+/**
+ * 跨窗口传路由用的 extra 键。
+ *
+ * <p>主窗口与独立窗口共用这一个：两处各写一份字符串常量，改了一边忘了另一边，
+ * 症状是「点进去是空白页」而不是编译错误 —— 这种错最难查。
+ */
+internal const val EXTRA_ROUTE_SCREEN = "routeScreen"
+
+/** 跨窗口要求「换掉整条栈」而不是「往上加一页」。 */
+internal const val EXTRA_REPLACE_STACK = "replaceStack"

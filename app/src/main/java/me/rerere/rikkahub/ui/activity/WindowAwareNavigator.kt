@@ -50,11 +50,6 @@ internal class WindowAwareNavigator(
             !crossWindow -> delegate.navigate(screen, builder)
             owner == WindowOwner.STAY || owner == self -> delegate.navigate(screen, builder)
 
-            // 主窗口碰到 HOST 页就是原地入栈：它自己就是 HOST，
-            // 再 startActivity 一次等于把自己又开一层
-            owner == WindowOwner.HOST && self == WindowOwner.HOST ->
-                delegate.navigate(screen, builder)
-
             // 独立窗口碰到 HOST 页：把路由交还主窗口，自己收掉 ——
             // 会话页要读主窗口上的键盘音量滚动注册表，语音浮窗也挂在那里
             owner == WindowOwner.HOST -> {

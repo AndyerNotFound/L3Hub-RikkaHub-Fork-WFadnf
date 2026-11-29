@@ -55,6 +55,8 @@ import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.service.MediaCreationForegroundService
 import me.rerere.rikkahub.ui.activity.AppLockActivity
 import me.rerere.rikkahub.ui.activity.AppLockScreen
+import me.rerere.rikkahub.ui.activity.EXTRA_REPLACE_STACK
+import me.rerere.rikkahub.ui.activity.EXTRA_ROUTE_SCREEN
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.context.AppNavigator
@@ -79,8 +81,6 @@ private const val TAG = "RouteActivity"
 private const val ACTION_TRANSLATE = "me.rerere.rikkahub.action.TRANSLATE"
 private const val ACTION_MEDIA_CREATION = "me.rerere.rikkahub.action.MEDIA_CREATION"
 private const val EXTRA_CONVERSATION_ID = "conversationId"
-private const val EXTRA_ROUTE_SCREEN = "routeScreen"
-private const val EXTRA_REPLACE_STACK = "replaceStack"
 
 /** 打开指定会话的聊天页 */
 fun conversationIntent(context: Context, conversationId: String): Intent =
