@@ -68,6 +68,10 @@ public final class SidebarRowComposer {
      * <p>注意这里不看 {@link SidebarSectionRows#collapsed}：折叠状态属于全量视图，
      * 单独打开一个文件夹时没有标题可以收，会话照常显示。
      *
+     * <p>缩进整体往前挪一格（{@link #FOLDER_TAB_INDENT}）：这个视图里没有文件夹标题，
+     * 日期标题就是最高级，再留一层空缩进会看着像「被谁包着却看不见那个谁」。
+     * 会话跟着一起挪，与日期标题的相对层级不变。
+     *
      * <p>段找不到时给空列表。不要退回全量视图 —— 那正是要修的毛病：
      * 点了文件夹却看见所有对话。文件夹被删掉这种情况由桥接层的
      * {@code resolveFolderId} 先折成 null，走不到这里。
@@ -78,10 +82,22 @@ public final class SidebarRowComposer {
             @NonNull String folderId
     ) {
         for (SidebarSectionRows section : sections) {
-            if (folderId.equals(section.folderId)) return new ArrayList<>(section.rows);
+            if (folderId.equals(section.folderId)) {
+                List<SidebarRow> rows = new ArrayList<>(section.rows.size());
+                for (SidebarRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
+                return rows;
+            }
         }
         return new ArrayList<>();
     }
+
+    /**
+     * 文件夹 Tab 相对全量视图的缩进位移。
+     *
+     * <p>全量视图里文件夹标题占第 0 层，日期标题 1、会话 2；文件夹 Tab 里少了那个标题，
+     * 日期标题顶到第 0 层，于是整段往前挪一格。
+     */
+    private static final int FOLDER_TAB_INDENT = -1;
 
     /** 文件夹标题行的键。段键加上前缀，避免与日期键、置顶键撞。 */
     @NonNull

@@ -61,9 +61,15 @@ public final class SidebarRow {
     /**
      * 缩进层级。
      *
-     * <p>文件夹标题是 0；它下面的日期标题是 1，日期下面的会话是 2；
-     * 没有日期分组时（置顶段）会话是 1。层级靠缩进表达，
-     * 不是只靠折叠箭头 —— 收起时那一层仍然在，看缩进就知道归属。
+     * <p>层级是相对「当前视图最外层」算的，同一个日期标题在两种视图里不是同一层：
+     * <ul>
+     *   <li>「聊天」全量视图：文件夹标题 0 → 日期标题 1 → 会话 2</li>
+     *   <li>文件夹 Tab：没有文件夹标题，日期标题就是最高级 0 → 会话 1</li>
+     * </ul>
+     * 这个换算由 {@link SidebarRowComposer#folderTab} 用 {@link #rebased(int)} 完成，
+     * 桥接层摊平的时候只按全量视图那套算。
+     *
+     * <p>层级靠缩进表达，不是只靠折叠箭头 —— 收起时那一层仍然在，看缩进就知道归属。
      */
     public final int depth;
 
@@ -139,6 +145,24 @@ public final class SidebarRow {
     /** 折叠后不画这一行（连同它下面的会话一起由桥接层过滤掉）。 */
     public boolean isHeader() {
         return kind != Kind.CONVERSATION;
+    }
+
+    /**
+     * 把这一行的缩进整体挪几格。
+     *
+     * <p>只换 {@link #depth}，别的字段（尤其 {@link #key}）原样带着 —— 换视图不该让
+     * DiffUtil 认成另一行。挪到负数时压回 0：文件夹 Tab 里日期标题就是最高级，
+     * 置顶段那条通栏本来也不缩进，再往前挪没有意义。
+     *
+     * @param delta 负数往前（减少缩进），正数往后
+     */
+    @NonNull
+    public SidebarRow rebased(int delta) {
+        int next = Math.max(0, depth + delta);
+        if (next == depth) return this;
+        return new SidebarRow(
+                kind, key, label, count, collapsed, folderId,
+                conversationId, title, pinned, loading, checked, next);
     }
 
     /** 这个标题能不能折叠。置顶段不行。 */

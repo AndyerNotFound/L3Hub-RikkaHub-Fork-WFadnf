@@ -126,6 +126,49 @@ class SidebarTabIsolationTest {
         assertEquals(first, second)
     }
 
+    @Test
+    fun `folder tab pulls its rows one level forward because the tab is the top level`() {
+        val conversation = chat(work.id, "周报")
+        val sections = sections(history(listOf(work), listOf(conversation)))
+
+        // 全量视图：文件夹标题 0 → 日期标题 1 → 会话 2
+        val all = SidebarRowComposer.allChats(sections)
+        assertEquals(0, all.first { it.kind == SidebarRow.Kind.FOLDER_HEADER }.depth)
+        assertEquals(1, all.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
+        assertEquals(2, all.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+
+        // 文件夹 Tab：没有文件夹标题，日期标题就是最高级 0 → 会话 1
+        val tab = SidebarRowComposer.folderTab(sections, work.id.toString())
+        assertEquals(0, tab.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
+        assertEquals(1, tab.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+    }
+
+    @Test
+    fun `pinned header stays flush in a folder tab even though it cannot move further`() {
+        val sections = sections(
+            history(listOf(work), listOf(chat(work.id, "周报", pinned = true)))
+        )
+        val tab = SidebarRowComposer.folderTab(sections, work.id.toString())
+
+        // 置顶标题在全量视图里就是 0，往前挪一格会变负数 —— 压回 0
+        assertEquals(0, tab.first { it.kind == SidebarRow.Kind.PINNED_HEADER }.depth)
+        assertEquals(1, tab.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+    }
+
+    @Test
+    fun `rebasing keeps the row key so DiffUtil still recognises the same row`() {
+        val row = SidebarRow.conversation("abc", "周报", false, false, false, 2)
+
+        val moved = row.rebased(-1)
+        assertEquals(row.key, moved.key)
+        assertEquals(1, moved.depth)
+        // 挪得动就换一个新实例，字段除 depth 外原样带着
+        assertTrue(moved.rebased(1) !== moved)
+        assertEquals(2, moved.rebased(1).depth)
+        // 挪到负数压回 0，不会出现负缩进
+        assertEquals(0, row.rebased(-9).depth)
+    }
+
     private fun sections(
         history: SidebarHistory,
         collapsed: Set<String> = emptySet(),
@@ -141,11 +184,12 @@ class SidebarTabIsolationTest {
     private fun titles(rows: List<SidebarRow>): List<String> =
         rows.filter { it.kind == SidebarRow.Kind.CONVERSATION }.map { it.title }
 
-    private fun chat(folderId: Uuid?, title: String) = Conversation(
+    private fun chat(folderId: Uuid?, title: String, pinned: Boolean = false) = Conversation(
         assistantId = assistantId,
         folderId = folderId,
         title = title,
         messageNodes = emptyList(),
+        isPinned = pinned,
         createAt = timestamp,
         updateAt = timestamp,
     )
