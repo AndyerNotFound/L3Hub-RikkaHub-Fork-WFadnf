@@ -60,6 +60,7 @@ public final class ChainOfThoughtMotion {
     private final View target;
     private Params params;
     private ValueAnimator animator;
+    private boolean blurApplied;
 
     /** 逻辑上的可见态：动画目标，不等价于当前 View.VISIBLE。 */
     private boolean visible;
@@ -221,13 +222,14 @@ public final class ChainOfThoughtMotion {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return;
         }
-        if (!params.blurEnabled || params.blurMaxPx <= 0f || amount <= 0f) {
-            if (target.getRenderEffect() != null) {
-                target.setRenderEffect(null);
-            }
-            return;
+        RenderEffect effect = null;
+        if (params.blurEnabled && params.blurMaxPx > 0f && amount > 0f) {
+            effect = blurAt(amount, params.blurMaxPx);
         }
-        target.setRenderEffect(blurAt(amount, params.blurMaxPx));
+        if (effect != null || blurApplied) {
+            target.setRenderEffect(effect);
+        }
+        blurApplied = effect != null;
     }
 
     /** 量一次自然高度（放开高度限制）。 */
