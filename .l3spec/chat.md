@@ -83,8 +83,16 @@
 ### 2.2 气泡几何
 `ChatMessageBubble`（`ui/components/message/ChatMessageBubble.kt`）。几何从该文件读，`ChatMessage.kt` 负责内容与调用。
 
-- 形状（**只有用户气泡画形状**）：`styledShape(style = LocalCornerStyle.current, scale = LocalCornerScale.current)`，逐角 `topStart = 22dp`、`topEnd = 7dp`、`bottomEnd = if (joinedToNext) 7dp else 22dp`、`bottomStart = 22dp`。全宽组件模式（`LocalFullWidthComponents`）换 `SquareShapes.small`（四角 **0dp 直角**）。
-- `joinedToPrevious` 已不参与形状（参数位保留）；只有 `joinedToNext` 把右下角收到 `7dp`。
+- 形状（**只有用户气泡画形状**）：四角由 `UserBubbleShape` 解算——圆角 `22dp`、尖角 `7dp`，按「单条 / 多条·首 / 中 / 尾」四种拼接态分配：
+
+  | 形态 | 左上 | 右上 | 右下 | 左下 |
+  | --- | --- | --- | --- | --- |
+  | 单条 | 尖 | 圆 | 尖 | 圆 |
+  | 多条·首（joinedToNext） | 圆 | 尖 | 尖 | 尖 |
+  | 多条·中 | 尖 | 尖 | 尖 | 尖 |
+  | 多条·尾（joinedToPrevious） | 尖 | 尖 | 尖 | 圆 |
+
+  `joinedToPrevious` 与 `joinedToNext` 都参与。按下时圆角收向 M3 small 档 `8dp`、尖角原地不动，进度由 `animatePressProgress` 驱动，`UserBubbleShape.lerpDp` 插值。半径再乘 `LocalCornerScale`。全宽组件模式（`LocalFullWidthComponents`）换 `SquareShapes.small`（四角 **0dp 直角**），此时不挂按压形变。
 - 宽度：
   - 用户气泡挂 `Modifier.layout`：宽度有界时把子项 `maxWidth` 压到 `constraints.maxWidth × 0.84`，无界时沿用原约束；正常宽松约束下按内容收缩。父容器强制最小宽度时报告尺寸遵守它，并将气泡放在末端。
   - 助手气泡不加宽度修饰，按内容收缩、最多占满父宽。
