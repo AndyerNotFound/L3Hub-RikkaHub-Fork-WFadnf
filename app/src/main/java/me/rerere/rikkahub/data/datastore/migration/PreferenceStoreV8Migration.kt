@@ -34,6 +34,11 @@ class PreferenceStoreV8Migration : DataMigration<Preferences> {
 
             val migrated = original.toMutableMap()
             RetiredLocalProviderCleanup.pruneSettings(migrated, DEFAULT_AUTO_MODEL_ID.toString())
+            // providers 是这次清理的主目标，不在下面的字段表里，单独写回。
+            val prunedProviders = migrated["providers"]
+            if (prunedProviders != null && prunedProviders != original["providers"]) {
+                prefs[SettingsStore.PROVIDERS] = JsonInstant.encodeToString(prunedProviders)
+            }
             for ((key, field) in JSON_FIELDS) {
                 val updated = migrated[field] ?: continue
                 if (updated != original[field]) prefs[key] = JsonInstant.encodeToString(updated)
