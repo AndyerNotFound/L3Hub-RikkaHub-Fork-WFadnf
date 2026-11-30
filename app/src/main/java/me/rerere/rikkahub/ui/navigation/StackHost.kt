@@ -49,8 +49,8 @@ import kotlin.math.roundToInt
  * 这里没有任何逐页簿记和全局前进/返回分类：转场打断、快速连续切换全部由
  * decompose 内置实现处理，行为与 ImageToolbox 完全一致。
  *
- * 唯一的例外是侧边栏：[Screen.Sidebar] 相关的页面之间走 [sharedAxisX]，
- * 方向按 [SharedAxisMode] 分两种，理由见那个枚举。
+ * 唯一的例外是侧边栏：回到它那一页时只做透明度（[SharedAxisMode.FADE]），不做位移 ——
+ * 它是下层的舞台，位置没变过，位移该由离开的那一页演。理由见那个枚举。
  */
 @OptIn(ExperimentalDecomposeApi::class, FaultyDecomposeApi::class)
 fun <C : Any, T : Any> l3HubStackAnimation(
@@ -74,6 +74,8 @@ fun <C : Any, T : Any> l3HubStackAnimation(
         disableInputDuringAnimation = true,
         selector = { child, otherChild, direction ->
             when (sharedAxisMode(child.configuration, otherChild.configuration, direction)) {
+                SharedAxisMode.FADE -> fade(tween(durationMillis, easing = AlphaEasing))
+
                 SharedAxisMode.INVERTED -> sharedAxisXAnimator(
                     durationMillis = durationMillis,
                     invert = true,
@@ -105,6 +107,14 @@ fun <C : Any, T : Any> l3HubStackAnimation(
  * 是上下层级关系，方向与普通前进一致。用一个 Boolean 表达不了这两种。
  */
 enum class SharedAxisMode {
+    /**
+     * 只有透明度，没有位移。
+     *
+     * 用在「这一页本来就待在那儿」的场合：返回侧边栏时，侧栏是下层的舞台，
+     * 该由离开的那一页演退场，它自己不该再从边上滑进来一次。
+     */
+    FADE,
+
     /** 不走 Shared Axis，交给默认的 fade + slide + scale。 */
     NONE,
 
@@ -177,16 +187,23 @@ private fun Modifier.sharedAxisOffset(factor: Float): Modifier =
 /**
  * 这一对页面该走哪种横向转场。
  *
- * <p>侧边栏已经不在栈里了（它和会话各有自己的窗口，见
- * `ui/activity/SidebarActivity` 与 `ChatActivity`），所以这条判断现在恒返回
- * [SharedAxisMode.NONE] —— 保留它是因为 [l3HubStackAnimation] 的
- * {@code sharedAxisMode} 参数还挂在签名上，删掉要连带改调用方。
+ * <p>跨窗口那部分不归这里管：竖屏时侧边栏与会话各有自己的窗口，
+ * 「会话 → 侧栏」的返回走 `SidebarActivity.reenterTransition`，
+ * 「侧栏 → 会话」的进入走 `ChatActivity` 的同轴 X。这里只管同一个窗口里的栈。
  *
- * <p>真正跑「同轴 X」的地方已经移到那两个 Activity 的 window transition 上：
- * 那边才是跨窗口的，而这里只能管同一个窗口里的栈。
+ * <p>所以只剩一条判断：回到 [Screen.Sidebar] 时只淡入、不做位移。它一直待在
+ * 这一层的最底下，位置没变过 —— 让它跟着滑进来，观感就成了「侧栏自己被搬了一下」。
+ * 侧栏窗口自己栈里的下钻页返回时也走这条（窗口的 {@code reenterTransition}
+ * 管不到栈内）。
  */
 internal fun sidebarAxisMode(newScreen: Screen, oldScreen: Screen): SharedAxisMode =
-    SharedAxisMode.NONE
+    when {
+        // 回到侧边栏：它是这一层的舞台，位置没变过。让它跟着滑进来，观感就成了
+        // 「侧栏自己被搬了一下」，而实际发生的是「上面那一页退走了」。
+        // 所以这一页只淡入，位移留给离开的那一页
+        newScreen is Screen.Sidebar -> SharedAxisMode.FADE
+        else -> SharedAxisMode.NONE
+    }
 
 /**
  * Fade through：旧内容先淡出，新内容再淡入，两段不重叠。

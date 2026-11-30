@@ -556,7 +556,9 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 - 侧边栏与会话各自拆成独立窗口（`ui/activity/SidebarActivity` / `ChatActivity`），
   两个方向用两套动效：
   - **会话 → 侧边栏**（返回）：同轴 X（`MaterialSharedAxis(X, forward=false)`）。
-    侧栏从左边滑回来、会话往右退走，两页沿同一条水平轴移动 —— 表达「层级没变，只是换了一页」
+    会话往右退走。侧栏**不动**：它一直待在下面，位置没变过，`reenterTransition = null`
+    —— 让它在返回时再滑一次，观感就成了「侧栏自己被搬了一下」，而真正发生的是
+    「上面那一页退走了」
   - **侧边栏 → 会话**（点某一行）：容器变换。起点是那一行的矩形、终点是会话页 ——
     观感是「这一行长成了这一页」
   - 为什么这样分：用户点了一行，注意力就在那一行上，容器变换把因果关系画清楚；
@@ -572,8 +574,9 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - `SidebarPage` 去掉了 `BackHandler`：它自己 `popBackStack()` 会在栈底 `finish()`，
     但那是 Compose 直接触发的，绕过了 Activity 的返回转场 —— 退回去那一下没有同轴 X。
     不拦的话系统返回走 Activity 默认路径（finish + returnTransition），动画才有地方播
-  - `sidebarAxisMode` 现在恒返回 `NONE`：侧栏已经不在栈里，那段判断永远不会命中。
-    真正跑同轴 X 的地方移到了两个 Activity 的 window transition 上
+  - `sidebarAxisMode` 只剩一条判断：回到 `Screen.Sidebar` 时给 `SharedAxisMode.FADE`
+    （只有透明度，不做位移）。跨窗口那部分不归它管 —— 那是两个 Activity 的
+    window transition；这里管的是同一个窗口里的栈，侧栏窗口自己下钻再返回时走这条
 - 音量键滚动提到进程级（`ui/activity/VolumeKeyDispatch`）：
   `ChatList` 原来 `LocalContext.current as? RouteActivity` 拿注册表，
   会话页搬进独立窗口之后那个强转拿到 null —— 功能会静默失效，不报错、最难查的那种。

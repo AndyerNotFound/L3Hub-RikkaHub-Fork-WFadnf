@@ -17,8 +17,9 @@ import me.rerere.rikkahub.utils.JsonInstant
  * <p>两个方向用两套动效，别混：
  *
  * <ul>
- *   <li><b>会话 → 侧边栏</b>（返回）：同轴 X，forward=false。侧栏从左边滑回来、
- *       会话往右退走，两页沿同一条水平轴移动 —— 表达「层级没变，只是换了一页」。
+ *   <li><b>会话 → 侧边栏</b>（返回）：侧栏不动。它一直待在下面，位置没变过；
+ *       位移由会话那一页承担（同轴 X 往右退），观感是「上面那一页退走了，
+ *       侧栏露出来」。这条窗口链上就没有「侧栏滑入」这个动作。
  *   <li><b>侧边栏 → 会话</b>（点某一行）：容器变换。起点是那一行的矩形、终点是会话页 ——
  *       观感是「这一行长成了这一页」。
  * </ul>
@@ -52,10 +53,15 @@ class SidebarActivity : NavActivity() {
         window.sharedElementEnterTransition = null
         window.sharedElementReturnTransition = null
 
-        // 进场（被打开 / 从会话退回来）：侧栏从左边滑回来。
-        // reenter 是「从会话按返回」那一下走的 —— 用户要的就是这一条
+        // 被打开：侧栏从左边滑进来（它是从聊天页左边推出来的那一层）
         window.enterTransition = sharedAxis(forward = false, duration = duration)
-        window.reenterTransition = sharedAxis(forward = false, duration = duration)
+        // 从上层页面退回来：侧栏**不动**。
+        //
+        // 它一直待在下面，位置从没变过 —— 让它在返回时再滑一次，观感就成了
+        // 「侧栏自己被搬了一下」，而真正发生的是「上面那一页退走了」。
+        // 位移交给上面那一页（会话往右退 / 设置的容器变换逆放），
+        // 侧栏只负责在原地露出来。
+        window.reenterTransition = null
         // 退场（点某一行进会话）：这一页的可见内容由会话那边的容器变换负责画，
         // 自己只要淡出，别再滑一次 —— 否则会看到「侧栏往左滑 + 那一行同时在长大」
         window.exitTransition = fadeOut(duration)

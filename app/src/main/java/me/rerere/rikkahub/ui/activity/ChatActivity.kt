@@ -40,7 +40,8 @@ class ChatActivity : NavActivity() {
      *
      * <p><b>退场</b>：这里是关键的一处取舍。
      * {@code sharedElementReturnTransition} 显式设成 null —— 返回时**不**把这一页
-     * 缩回那一行，而是走同轴 X 往右退、侧栏从左边回来。
+     * 缩回那一行，而是走同轴 X 往右退，侧栏在下面原地露出来（它的
+     * {@code reenterTransition} 是 null）。
      * 用户要的就是这个：点进去是「那一行长成了这一页」，退回来是「往后退了一层」，
      * 两个方向本来就该是两套动效。
      *
