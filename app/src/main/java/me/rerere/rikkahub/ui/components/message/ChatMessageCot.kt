@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.guidanceText
+import me.rerere.rikkahub.data.ai.todoReminderText
+import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.utils.JsonInstant
 
 internal const val CHART_DISPLAY_TOOL_NAME = "chart_display"
@@ -28,6 +31,31 @@ sealed interface ThinkingStep {
     data class NoticeStep(
         val notice: UIMessagePart.Notice,
     ) : ThinkingStep
+}
+
+/**
+ * 步骤的稳定标识，用来记展开态与思考段状态。
+ *
+ * 不能用元素本身：流式输出时 `groupMessageParts` 每帧重建 `ThinkingStep`，
+ * 引用一变，按引用记的状态就跟着丢 —— 那正是「早前步骤展不开」的另一半原因。
+ * 这里取的字段与当初 Java 版 `buildStepMeta` 造 id 的规则一致。
+ */
+internal fun ThinkingStep.stableKey(): String = when (this) {
+    is ThinkingStep.ReasoningStep -> "reasoning:${reasoning.createdAt}"
+    is ThinkingStep.ToolStep -> {
+        val id = tool.toolCallId.ifBlank { tool.toolName }
+        when {
+            // 引导与任务清单是应用注入的合成调用，画成提示卡
+            tool.guidanceText() != null -> "guidance:$id"
+            tool.todoReminderText() != null -> "todo:$id"
+            tool.toolName == ASK_USER_TOOL_NAME -> "ask:$id"
+            else -> "tool:$id"
+        }
+    }
+
+    is ThinkingStep.ServerToolStep -> "stool:${tool.toolCallId.ifBlank { tool.toolName }}"
+    // Notice 只有 title / text，没有 id：用内容当键，同一条通知重复出现时还是同一行
+    is ThinkingStep.NoticeStep -> "notice:${notice.title}\u0000${notice.text}"
 }
 
 /**

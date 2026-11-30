@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -112,6 +113,7 @@ import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.MarkdownRenderMode
 import me.rerere.rikkahub.ui.components.richtext.RichChartCard
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
+import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -709,27 +711,62 @@ private fun MessagePartsBlock(
                     val chainVisual = resolveThinkingBubbleVisual(
                         display = settings.displaySetting,
                     )
-                    // 思维链卡换成原生 Java View：行按步骤 id 复用，折叠区展开后
-                    // 早前步骤的点击与展开态不再随组合生灭（修「展不开较早的卡片」）
-                    NativeChainOfThought(
+                    val chainShape = adaptiveShape(chainVisual.radius)
+                    val chainModifier = if (chainVisual.customized) {
+                        Modifier.background(chainVisual.baseColor, chainShape)
+                    } else {
+                        Modifier
+                    }
+                    ChainOfThought(
+                        modifier = chainModifier,
+                        shape = chainShape,
                         steps = block.steps,
                         collapsedVisibleCount = collapsedVisibleCount,
-                        modifier = if (chainVisual.customized) {
-                            Modifier.background(
-                                chainVisual.baseColor,
-                                adaptiveShape(chainVisual.radius),
-                            )
-                        } else {
-                            Modifier
-                        },
-                        visual = chainVisual,
-                        loading = loading,
-                        // 思考后面已经接上正文或工具，就说明这段思考写完了
-                        lastPart = parts.lastOrNull(),
-                        assistant = assistant,
-                        onToolApproval = onToolApproval,
-                        onOpenAskUserSheet = onOpenAskUserSheet,
-                    )
+                        border = chainVisual.border,
+                        // 展开态按步骤 id 记在卡片层：流式时 steps 每帧重建，
+                        // 用元素本身当 key 会让展开态每帧丢一次
+                        stepKey = { step -> step.stableKey() },
+                        cardColors = CardDefaults.cardColors(
+                            contentColor = chainVisual.contentColor,
+                            containerColor = chainVisual.cardContainerColor,
+                        ),
+                    ) { step ->
+                        when (step) {
+                            is ThinkingStep.ReasoningStep -> {
+                                key(step.reasoning.createdAt) {
+                                    ChatMessageReasoningStep(
+                                        reasoning = step.reasoning,
+                                        model = model,
+                                        assistant = assistant,
+                                        generating = loading,
+                                        // 思考后面已经接上正文或工具，就说明这段思考写完了
+                                        streaming = loading && step.reasoning === parts.lastOrNull(),
+                                    )
+                                }
+                            }
+
+                            is ThinkingStep.ToolStep -> {
+                                key(step.tool.toolCallId.ifBlank { step.hashCode().toString() }) {
+                                    ChatMessageToolStep(
+                                        tool = step.tool,
+                                        loading = loading && !step.tool.isExecuted,
+                                        assistant = assistant,
+                                        onToolApproval = onToolApproval,
+                                        onToolAnswer = onToolAnswer,
+                                        onOpenAskUserSheet = onOpenAskUserSheet,
+                                    )
+                                }
+                            }
+
+                            is ThinkingStep.ServerToolStep -> {
+                                key(step.tool.toolCallId.ifBlank { step.hashCode().toString() }) {
+                                    ChatMessageServerToolStep(tool = step.tool)
+                                }
+                            }
+
+                            is ThinkingStep.NoticeStep -> ChatMessageNoticeStep(notice = step.notice)
+                        }
+                    }
                 }
             }
 

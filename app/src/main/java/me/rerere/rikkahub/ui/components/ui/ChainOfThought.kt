@@ -25,9 +25,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +66,64 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 val LocalChainOfThoughtCollapsed = compositionLocalOf { false }
 
 /**
+ * 步骤展开态的宿主：由 [ChainOfThought] 在卡片层提供，步骤按 key 读写。
+ *
+ * 为什么要有这一层：早先每个步骤的展开态是 `remember { mutableStateOf(false) }`，
+ * 而折叠掉的「较早步骤」放在 `MotionExpandCollapse`（`AnimatedVisibility`）里 ——
+ * 展开一次就是一批全新组合，那些步骤的展开态跟着组合生灭，线上表现为
+ * 「点开『再显示 N 步』之后，先前藏起来的步骤展不开」。
+ *
+ * 状态提升到卡片层之后，`AnimatedVisibility` 开合多少次都不影响它：
+ * 步骤离开组合时只是不再读，回来还是原来那个值。这也正是当初换 Java View
+ * 想解决的问题 —— 问题在状态放在哪，不在用不用 Compose。
+ */
+@Stable
+internal class ChainOfThoughtStepStates {
+    private val expanded = mutableStateMapOf<String, Boolean>()
+
+    /** 取某个步骤的展开态；没登记过就是 false。 */
+    fun isExpanded(key: Any): Boolean = expanded[key.toString()] == true
+
+    fun setExpanded(key: Any, value: Boolean) {
+        expanded[key.toString()] = value
+    }
+}
+
+/**
+ * 供步骤读写的展开态宿主。没有外层 [ChainOfThought] 时（比如单测或预览里单独用
+ * 一个步骤）退回一份本地的，行为与提升之前一致。
+ */
+val LocalChainOfThoughtStepStates = compositionLocalOf<ChainOfThoughtStepStates?> { null }
+
+/**
+ * 思考段的状态宿主：按思考段的稳定 id 持有 `ReasoningState`。
+ *
+ * 为什么要有它：`ReasoningState` 里既有展开态又有滚动位置，原本 remember 在步骤
+ * 自己的组合里。折叠区把「较早步骤」整段收进 `AnimatedVisibility`，那些步骤离开组合，
+ * remember 就跟着没了 —— 展开态和滚动位置一起丢，用户看到的是
+ * 「点开再显示 N 步之后，先前藏起来的步骤展不开」。
+ *
+ * 放到卡片层之后，步骤进出组合只是不再读，状态本身一直在。
+ * 与 [ChainOfThoughtStepStates] 同一套思路，只是这里装的是重一点的对象。
+ */
+@Stable
+class ReasoningStateRegistry {
+    private val states = mutableMapOf<String, Any>()
+
+    /**
+     * 取某个思考段的状态；没有就按 [create] 建一份。
+     *
+     * 用 `Any` 装是因为真正的 `ReasoningState` 在 message 包里，而那个包依赖
+     * 本文件（`ChainOfThoughtHeaderUnit` 等）—— 反过来 import 会成环。
+     * 调用方按自己的类型取，类型安全在调用点保证。
+     */
+    fun getOrCreate(key: String, create: () -> Any): Any = states.getOrPut(key, create)
+}
+
+/** 卡片层的思考段状态宿主；没有外层时（单测 / 预览）为 null，调用方退回本地 remember。 */
+val LocalReasoningStateRegistry = compositionLocalOf<ReasoningStateRegistry?> { null }
+
+/**
  * 以时间线/步骤卡片的形式展示一组思考过程。
  *
  * 适用于承载推理步骤、工具调用步骤，或两者混合的链式内容。组件支持：
@@ -77,6 +136,10 @@ val LocalChainOfThoughtCollapsed = compositionLocalOf { false }
  * @param steps 需要渲染的步骤数据列表
  * @param collapsedVisibleCount 折叠时保留可见的尾部步骤数
  * @param collapsedAdaptiveWidth 是否在折叠态下使用内容自适应宽度
+ * @param stepKey 步骤的稳定标识，用来记展开态。默认取元素本身 ——
+ *                调用方给的 `steps` 元素是 data class / 带稳定 id 的对象时够用；
+ *                元素会随流式更新换新实例时（例如每帧重建的投影对象）必须显式传 id，
+ *                否则展开态会被当成「另一个步骤」
  * @param content 每个步骤的具体 UI，由 [ChainOfThoughtScope] 提供步骤构建能力
  */
 @Composable
@@ -90,11 +153,25 @@ fun <T> ChainOfThought(
     collapsedVisibleCount: Int = 2,
     collapsedAdaptiveWidth: Boolean = false,
     shape: Shape = adaptiveShape(20.dp),
+    /**
+     * 步骤的稳定标识，用来记展开态。
+     *
+     * 默认取元素本身：元素是不可变的 data class、流式更新时整条重新构造的话，
+     * 引用会每帧变一次，展开态就会跟着丢 —— 那正是「早前步骤展不开」的另一半原因。
+     * 所以流式内容必须显式传一个真正稳定的 id（如 `reasoning.createdAt`、
+     * `tool.toolCallId`），与当初 Java 版 `buildStepMeta` 造 id 的规则一致。
+     */
+    stepKey: (T) -> Any = { it as Any },
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val canCollapse = steps.size > collapsedVisibleCount
     val shouldFillCollapseControlWidth = expanded || !collapsedAdaptiveWidth
+    // 步骤展开态归卡片层所有：折叠区开合会让步骤离开组合，状态留在外面才不会丢
+    val stepStates = remember { ChainOfThoughtStepStates() }
+    // 思考段的状态（展开态 + 滚动位置）同样归卡片层：它们原本 remember 在步骤组合里，
+    // 折叠区一开合就跟着丢
+    val reasoningStates = remember { ReasoningStateRegistry() }
 
     Card(
         // 全宽组件模式下整张卡片撑满父宽，和气泡、其它卡片对齐
@@ -164,20 +241,27 @@ fun <T> ChainOfThought(
             // 每个步骤只绘制自己的连线分段并在节点处留空，
             // 避免使用离屏合成 + BlendMode.Clear（离屏层过大时部分设备会退化，节点区域被清成黑块）。
             CompositionLocalProvider(
-                LocalChainOfThoughtCollapsed provides (canCollapse && !expanded)
+                LocalChainOfThoughtCollapsed provides (canCollapse && !expanded),
+                LocalChainOfThoughtStepStates provides stepStates,
+                LocalReasoningStateRegistry provides reasoningStates,
             ) {
             Column {
                 // 折叠掉的步骤整段收放，点「展开/收起」时高度、透明度与模糊一起过渡，
                 // 不会像直接换列表那样一瞬间跳变。
+                //
+                // 展开态不在这里：它在 stepStates 里按 stepKey 记着，这一层怎么开合都不动它。
                 if (hiddenSteps.isNotEmpty()) {
                     MotionExpandCollapse(visible = allVisible) {
                         Column {
                             hiddenSteps.fastForEachIndexed { index, step ->
-                                val scope = remember(index, lineColor) {
+                                val key = stepKey(step)
+                                val scope = remember(index, lineColor, stepStates) {
                                     ChainOfThoughtScopeImpl(
                                         isFirst = index == 0,
                                         isLast = false,
                                         lineColor = lineColor,
+                                        stepStates = stepStates,
+                                        stepKey = key,
                                     )
                                 }
                                 scope.content(step)
@@ -188,11 +272,14 @@ fun <T> ChainOfThought(
                 visibleSteps.fastForEachIndexed { index, step ->
                     val isFirst = index == 0 && !allVisible
                     val isLast = index == visibleSteps.lastIndex
-                    val scope = remember(isFirst, isLast, lineColor) {
+                    val key = stepKey(step)
+                    val scope = remember(isFirst, isLast, lineColor, stepStates) {
                         ChainOfThoughtScopeImpl(
                             isFirst = isFirst,
                             isLast = isLast,
                             lineColor = lineColor,
+                            stepStates = stepStates,
+                            stepKey = key,
                         )
                     }
                     scope.content(step)
@@ -227,7 +314,7 @@ class ChainOfThoughtProgress(
  * 没有进度的归零，两者都不再滚动。
  */
 @Composable
-internal fun ChainOfThoughtProgressBar(
+private fun ChainOfThoughtProgressBar(
     running: Boolean,
     fraction: Float?,
     modifier: Modifier = Modifier,
@@ -262,7 +349,6 @@ internal fun ChainOfThoughtProgressBar(
  * 并复用统一的时间线布局与交互行为。
  */
 interface ChainOfThoughtScope {
-
     /**
      * 声明一个非受控步骤，由组件内部管理展开/折叠状态。
      *
@@ -320,6 +406,10 @@ private class ChainOfThoughtScopeImpl(
     private val isFirst: Boolean,
     private val isLast: Boolean,
     private val lineColor: Color,
+    /** 卡片层的展开态宿主；步骤离开组合再回来，状态还在。 */
+    private val stepStates: ChainOfThoughtStepStates,
+    /** 本步骤的稳定 key（卡片层按它记展开态）。 */
+    private val stepKey: Any,
 ) : ChainOfThoughtScope {
     @Composable
     override fun ChainOfThoughtStep(
@@ -331,7 +421,6 @@ private class ChainOfThoughtScopeImpl(
         collapsedAdaptiveWidth: Boolean,
         content: @Composable (() -> Unit)?
     ) {
-        var expanded by remember { mutableStateOf(false) }
         ChainOfThoughtStepContent(
             icon = icon,
             label = label,
@@ -339,9 +428,9 @@ private class ChainOfThoughtScopeImpl(
             progress = progress,
             onClick = onClick,
             collapsedAdaptiveWidth = collapsedAdaptiveWidth,
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            contentVisible = expanded,
+            expanded = stepStates.isExpanded(stepKey),
+            onExpandedChange = { stepStates.setExpanded(stepKey, it) },
+            contentVisible = stepStates.isExpanded(stepKey),
             content = content,
         )
     }
@@ -591,107 +680,6 @@ private class ChainOfThoughtScopeImpl(
                         expandableContent()
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * 步骤头部单元（供原生思维链卡的头部槽用）。
- *
- * 与 [ChainOfThoughtStepContent] 的头两行同构：图标列、标题、附加信息、
- * 指示器，加可选的进度行。差异只有两条——不画时间线连线、不带点击，
- * 因为这两件事归 Java 卡：连线画在行 View 背后，点击路由在步骤行上。
- * 竖向 8dp 的内边距同样由槽位负责，这里只管内容本身。
- *
- * @param icon 节点图标；null 画默认圆点
- * @param label 标题区域
- * @param extra 标题右侧的附加信息（如待审批按钮）
- * @param expanded 展开态；非 null 且 [onIcon] 为 false 时画上/下箭头指示器
- * @param onIcon 指示器换成「打开详情」的右箭头（工具卡点击进详情，不是收放）
- * @param progress 第二行状态行；null 只显示标题行
- */
-@Composable
-internal fun ChainOfThoughtHeaderUnit(
-    icon: (@Composable () -> Unit)?,
-    label: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    extra: (@Composable () -> Unit)? = null,
-    expanded: State<Boolean>? = null,
-    onIcon: Boolean = false,
-    progress: ChainOfThoughtProgress? = null,
-) {
-    Column(modifier = modifier) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier.width(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier.size(20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (icon != null) {
-                        Box(
-                            modifier = Modifier.size(14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            icon()
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant)
-                        )
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                label()
-            }
-
-            if (extra != null) {
-                extra()
-            }
-
-            when {
-                onIcon -> Icon(
-                    imageVector = HugeIcons.ArrowRight01,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                expanded != null -> Icon(
-                    imageVector = if (expanded.value) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (progress != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 32.dp, end = 2.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChainOfThoughtProgressBar(
-                    running = progress.running,
-                    fraction = progress.fraction,
-                    failed = progress.failed,
-                    modifier = Modifier.weight(1f),
-                )
-                progress.label?.invoke()
             }
         }
     }

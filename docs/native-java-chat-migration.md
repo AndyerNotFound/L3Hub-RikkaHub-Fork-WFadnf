@@ -117,6 +117,52 @@ Java 化当初的收益在「XML 布局 + 运行期调色板」上，而纯数�
   直接出现在外层方法体里，低版本解析外层类时会 `NoClassDefFoundError` ——
   androidx 的 `TypefaceCompatApi29Impl` 也是这么隔的。
 
+## 回迁 Kotlin：第三批（用户气泡与思维链卡）
+
+前两批是纯逻辑，这一批把两块真正的 View 实现搬回 Compose。
+
+### 用户气泡
+
+| 原 Java | 现 | 说明 |
+| --- | --- | --- |
+| `UserMessageBubbleView.java` | 删除 | 形状 / 按压弹簧 / 水波纹都回到 `ChatMessageBubble` |
+| `NativeUserMessageBubble.kt` | 删除 | 那颗 `ComposeView` 槽位不再需要 |
+
+顺带发现一处功能退化：`UserMessageBubbleView#rebuild` 只认
+
+```java
+int family = cut ? CornerFamily.CUT : CornerFamily.ROUNDED;
+```
+
+`CornerStyle` 七个值里只有 `CUT` / `ROUNDED` 生效。不过七种圆角本身是已被放弃的改动
+（`f755cb5ba` 从 ImageToolbox 搬来），所以这一批不恢复它们，气泡形状直接写死
+`RoundedCornerShape`；七种圆角的清理单独一批做。
+
+几何沿用 `UserBubbleShape` 的四种拼接态（单条 / 多条·首 / 中 / 尾），
+`UserBubbleShape.lerpDp` 做静止↔按下两态插值，`UserBubbleShapeTest` 不动。
+
+### 思维链卡
+
+| 原 | 现 | 说明 |
+| --- | --- | --- |
+| `ChainOfThoughtCard.java` | 删除 | 卡片外壳回到 `ChainOfThought` |
+| `ChainOfThoughtStepRow.java` | 删除 | 连线回到 `drawBehind` |
+| `ChainOfThoughtMotion.java` | 删除 | 收放回到 `MotionExpandCollapse` |
+| `ChainOfThoughtModelState.kt` | 删除 | 换成 `ChainOfThoughtStepStates` + `ReasoningStateRegistry` |
+| `NativeChainOfThought.kt` | 删除 | 681 行桥接不再需要 |
+
+**那个 bug 是怎么修的**：`0388b35c3` 把它归因为「Compose 的折叠步骤在 `AnimatedVisibility`
+里，展开即全新组合，状态跟着组合生灭」，诊断是对的，但结论跳了一步 —— 真正的病根是
+**状态被放在了会离开组合的子树里**，与用不用 Compose 无关。所以这一批的做法是状态提升：
+
+- `ChainOfThoughtStepStates`：按步骤 id 记展开态，由 `ChainOfThought` 在卡片层持有，
+  经 `CompositionLocal` 下发；步骤离开组合只是不再读，值一直在。
+- `ReasoningStateRegistry`：思考段的 `ReasoningState`（展开态 + 滚动位置）同样按 id 存在卡片层。
+- `ChainOfThought` 新增 `stepKey` 参数：流式输出时 `steps` 每帧重建，元素引用不稳定，
+  必须显式传 id。`ThinkingStep.stableKey()` 按当初 Java 版 `buildStepMeta` 的规则造 id。
+
+`ChainOfThoughtStepStatesTest` 钉住这条语义（写入后重新取必须还在）。
+
 ## 验证与待验收
 
 手机 Termux **不执行 Gradle/javac/原生编译**。本地只做文本级检查（XML/TOML 解析、资源引用和重复键、diff whitespace、源码审阅）；它们不能代表 Android 资源链接或编译通过。
