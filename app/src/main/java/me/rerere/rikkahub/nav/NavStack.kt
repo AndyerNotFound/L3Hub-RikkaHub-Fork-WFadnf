@@ -5,7 +5,7 @@ import me.rerere.rikkahub.Screen
 /**
  * 栈操作的 Kotlin 门面。
  *
- * 规则本体在 [NavStackPolicy]（Java）：那里不依赖 Decompose / Compose / Android API，
+ * 规则本体在 [NavStackPolicy]：那里不依赖 Decompose / Compose / Android API，
  * 每条「点一下该落到哪一层」都能在 JVM 上直接断言。这里只把默认参数补上，
  * 让调用点保持 Kotlin 的写法。
  *
@@ -30,7 +30,7 @@ object NavStack {
         target: Screen,
         inclusive: Boolean,
         screen: Screen,
-        singleTop: Boolean,
+        singleTop: Boolean = false,
     ): List<Screen> = NavStackPolicy.popUpTo(stack, target, inclusive, screen, singleTop)
 
     /**
