@@ -71,6 +71,27 @@
 - 新导航栈、额外 Activity、权限扩张、安装、覆盖安装或发布。
 - 版本号变更：本批保持 `399 / L.3.3.1.4`，没有生成或部署 APK。
 
+## 回迁 Kotlin：第一批（纯逻辑层）
+
+Java 化当初的收益在「XML 布局 + 运行期调色板」上，而纯数据与纯函数那一层留在 Java
+只增加转换成本：Kotlin 侧要穿 Java 的静态工厂，Java 侧又要被 `kotlin.uuid.Uuid` 挡一道。
+所以先迁这一层 —— 零 View 依赖，有现成单测兜底。
+
+| 原 Java | 现 Kotlin | 说明 |
+| --- | --- | --- |
+| `HomeRow.java` | `HomeRow.kt` | 不可变行模型；`Kind` / `Status` 两个枚举跟着走 |
+| `HomeSectionRows.java` | `HomeSectionRows.kt` | 段模型，构造时仍拷一份行列表 |
+| `HomeRowComposer.java` | `HomeRowComposer.kt` | `object` + `@JvmStatic`，`ALL_CHATS_KEY` 改成 `const val` |
+| `HomeListWindow.java` | `HomeListWindow.kt` | 纯裁剪函数，行为逐行照搬 |
+| `HomeListWindowTest.java` | `HomeListWindowTest.kt` | 断言一条没减，改成 Kotlin 命名 |
+
+边界处理：`NativeHome` 与 `NativeHomeAdapter` 仍是 Java，所以 `HomeRow` 的字段保留
+`@JvmField`、伴生对象的方法保留 `@JvmStatic`，Java 侧调用点一个字都不用改。
+等那批 View 也迁回 Kotlin，`@JvmField` 就可以摘掉、改成普通 `val`。
+
+`HomeRowComposer.folderTab` 返回 `emptyList()` 而不是 Java 的 `new ArrayList<>()`：
+调用方从不往里写，`ArrayList` 那一层没有意义。
+
 ## 验证与待验收
 
 手机 Termux **不执行 Gradle/javac/原生编译**。本地只做文本级检查（XML/TOML 解析、资源引用和重复键、diff whitespace、源码审阅）；它们不能代表 Android 资源链接或编译通过。
