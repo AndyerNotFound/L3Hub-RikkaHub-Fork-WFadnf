@@ -23,6 +23,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.transition.Transition;
 import androidx.transition.TransitionManager;
 
 import com.google.android.material.card.MaterialCardView;
@@ -154,6 +155,13 @@ public final class NativeSelectMenu {
     private static final int GROUPS_FADE_MS = 120;
     /** 淡回来的兜底余量：变换没跑起来时也得有个尽头，不能让菜单一直透明着。 */
     private static final int REVEAL_FALLBACK_MS = 64;
+    /**
+     * 收起时若容器变换接不上（没有起点矩形、动效关掉、或变换没生成），退化成整组淡出的时长。
+     *
+     * <p>没有这一步就只能硬切 —— 菜单在下一帧直接不见，观感是「啪」一下。
+     * 淡出至少把「这一张卡正在退场」讲完。
+     */
+    private static final int CLOSE_FADE_MS = 120;
 
     private final Context context;
     private final List<Item> items = new ArrayList<>();
@@ -566,13 +574,34 @@ public final class NativeSelectMenu {
      * 等变换接管后再淡回来。首张卡由变换绘制，不受这个 alpha 影响。
      */
     private void fadeGroupsIn(@NonNull View groups, @NonNull PopupWindow shown) {
-        if (popup != shown || groups.getAlpha() >= 1f) return;
+        // 已经在收起了就别再往回淡：那条兜底 postDelayed 会排在收起之后，
+        // 不挡的话第二组起的卡片会在收起动画中途重新冒出来
+        if (popup != shown || closing || groups.getAlpha() >= 1f) return;
         groups.animate().cancel();
         groups.animate().alpha(1f).setDuration(GROUPS_FADE_MS).start();
     }
 
     private void beginTransform(
             @NonNull FrameLayout root, @NonNull View start, @NonNull View end, boolean opening
+    ) {
+        beginTransform(root, start, end, opening, null);
+    }
+
+    /**
+     * 起一个容器变换。
+     *
+     * @param listener 需要在变换起跑那一刻做事的调用方带进来（收起时要把整组真身藏掉）。
+     *                 M3 的 {@code MaterialContainerTransform} 自己会在 {@code createAnimator}
+     *                 里挂一个 listener 去 {@code setAlpha(0)} 两侧视图；那个 listener 比这里的
+     *                 晚注册，所以本方法带进来的 listener 先跑 —— 不能在它里面读
+     *                 {@code startView.getAlpha()}，那一帧还没被归零
+     */
+    private void beginTransform(
+            @NonNull FrameLayout root,
+            @NonNull View start,
+            @NonNull View end,
+            boolean opening,
+            @Nullable Transition.TransitionListener listener
     ) {
         MaterialContainerTransform transform = new MaterialContainerTransform(context, opening);
         transform.setStartView(start);
@@ -581,7 +610,14 @@ public final class NativeSelectMenu {
         transform.setScrimColor(Color.TRANSPARENT);
         transform.setDrawingViewId(root.getId());
         transform.setDuration(transformDurationMillis);
+        if (listener != null) transform.addListener(listener);
         TransitionManager.beginDelayedTransition(root, transform);
+        // beginDelayedTransition 只往 ViewTreeObserver 挂了个 pre-draw 监听，
+        // 它自己不会申请下一帧：这一帧没有别的绘制请求时，pre-draw 就不来，
+        // 变换永远不启动，等 postDelayed 到点直接 dismiss —— 看起来就是硬切。
+        // 展开那边碰巧有 place() / setVisibility() 的布局请求兜着，收起这边没有。
+        // 显式踢一帧，两边的起点才是同一个
+        root.invalidate();
     }
 
     /** The chat FAB has one scrollable card; reuse the selection menu's row renderer. */
@@ -833,23 +869,72 @@ public final class NativeSelectMenu {
         if (popup != shown || closing) return;
         closing = true;
         pendingAction = action;
+
         FrameLayout root = (FrameLayout) shown.getContentView();
         ScrollView viewport = root.findViewById(R.id.l3_native_select_viewport);
         View placeholder = root.findViewById(R.id.l3_native_select_anchor);
-        if (placeholder.getWidth() == 0 || placeholder.getHeight() == 0 || !canTransform(viewport)) {
-            shown.dismiss();
+        View firstCard = root.findViewById(R.id.l3_native_select_card);
+        View groups = root.findViewById(R.id.l3_native_select_groups);
+        // 收起期间不再接手势：真身已经藏掉，剩下的是根的 overlay 在画
+        viewport.setClickable(false);
+        View backdrop = root.findViewById(R.id.l3_native_select_backdrop);
+        if (backdrop != null) backdrop.setClickable(false);
+
+        if (placeholder.getWidth() == 0 || placeholder.getHeight() == 0
+                || !canTransform(viewport)) {
+            // 没有可用的起点（调用方没带 anchorBounds），或者动效被关掉：
+            // 容器变换无从谈起。但也不能硬切 —— 整组淡出，把退场讲完
+            fadeOutAndDismiss(shown, groups);
             return;
         }
-        View firstCard = root.findViewById(R.id.l3_native_select_card);
+
+        // 同一个根上如果还有上一段过渡没结束（比如刚展开到一半就点了外面），
+        // beginDelayedTransition 会静默跳过 —— 那样收起就完全没有动画。
+        // 先把它收尾（M3 的 onTransitionEnd 会把两侧 alpha 恢复、drawable 摘掉），
+        // 再起自己这一段
+        TransitionManager.endTransitions(root);
         beginTransform(root, firstCard, placeholder, false);
-        // 收起时同理：变换要到下一帧才接管（把卡画到根的 overlay 上、真身 alpha 归零）。
-        // 这一帧就把滚动区域藏掉的话，中间会空出一帧，看起来像先闪没了再缩回去。
-        // 等变换接管之后再藏，衔接就没有缝。
+        // 变换要到下一帧的 pre-draw 才真正接管：drawable 挂到根的 overlay，
+        // M3 自己把 firstCard 的 alpha 归零。
+        //
+        // 原来这里是把 viewport 整个设成 INVISIBLE。那有两个毛病：
+        // 一是它触发一次重新布局；二是只要变换没生成（beginDelayedTransition 被同根上
+        // 还没清掉的待办挡掉、或者 createAnimator 返回 null），菜单就在这一帧直接不见 ——
+        // 展开是有的，收起就成「啪」一下。
+        //
+        // 现在改成读 firstCard 的 alpha 判断变换有没有接管：下一帧它已经是 0，
+        // 说明 drawable 开始画了，这时才把整组压暗（第二组起的卡片不在变换里，得一起藏）；
+        // 还是 1，说明变换没跑起来，就退化成淡出 —— 至少不是硬切
         OneShotPreDrawListener.add(root, () -> {
             if (popup != shown) return;
-            viewport.setVisibility(View.INVISIBLE);
+            if (firstCard.getAlpha() > 0f) {
+                fadeOutAndDismiss(shown, groups);
+                return;
+            }
+            groups.setAlpha(0f);
         });
-        root.postDelayed(shown::dismiss, transformDurationMillis);
+        root.postDelayed(() -> {
+            if (popup == shown) shown.dismiss();
+        }, transformDurationMillis);
+    }
+
+    /**
+     * 收起时走不了容器变换的退路：整组淡出，再关掉弹层。
+     *
+     * <p>不是「硬切」—— 硬切是 {@link #dismiss()}，连一帧过渡都没有。这里把
+     * 「这张卡正在退场」讲完再拆窗口；关掉动效时退化成 1ms，等于直接关。
+     */
+    private void fadeOutAndDismiss(@NonNull PopupWindow shown, @Nullable View groups) {
+        if (popup != shown) return;
+        View target = groups != null ? groups : shown.getContentView();
+        target.animate().cancel();
+        target.animate()
+                .alpha(0f)
+                .setDuration(animationsEffective ? CLOSE_FADE_MS : 1)
+                .withEndAction(() -> {
+                    if (popup == shown) shown.dismiss();
+                })
+                .start();
     }
 
     private void onDismissed(@NonNull PopupWindow shown) {

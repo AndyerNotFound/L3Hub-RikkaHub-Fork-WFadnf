@@ -427,6 +427,26 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     所以压暗只挡住「真身」，动画本身照常
   - 收起：`viewport` 改成等变换接管之后的那一帧再藏，中间不留一帧空白
   - 两条路都有 `postDelayed` 兜底：变换万一没登记上，菜单也不会卡在透明
+- 选择菜单的收起和展开同一套（`NativeSelectMenu#dismissWithAnimation`）：
+  侧边栏三处（排序、长按会话、长按文件夹）点外面或点某项关掉时是「啪」一下没的，
+  展开那边却有容器变换。根因有两个，叠在一起就看不出收起了：
+  - `TransitionManager.beginDelayedTransition` 只往 `ViewTreeObserver` 挂一个 pre-draw
+    监听，**它自己不申请下一帧**。展开那边紧接着有 `place()` / `setVisibility()` 的
+    布局请求兜着，pre-draw 一定来；收起这边没有任何绘制请求，pre-draw 就不来，
+    变换永远不启动，等 `postDelayed` 到点直接 dismiss —— 观感就是硬切。
+    现在 `beginTransform` 末尾显式 `root.invalidate()`，两边从同一个起点开始
+  - 收起原来把 `viewport` 整个设成 `INVISIBLE` 来「藏真身」。可见性一变就会重新布局，
+    而且只要变换没在那一帧接管（`beginDelayedTransition` 被同一个根上还没清掉的待办
+    挡掉、或 `createAnimator` 返回 null），菜单就直接不见，那一刻没有任何别的画面接上
+  - 起收起变换前先 `endTransitions(root)`：同根上还有没结束的过渡时，
+    `beginDelayedTransition` 会静默跳过
+  - 「藏真身」改成压 `groups` 的 `alpha`：不触发重新布局，第二组起的卡也跟着一起藏
+    （它们不在变换里，只藏首卡会留下一排静止的卡）
+  - 压 alpha 之前先看 `firstCard.getAlpha()`：变换接管时 M3 自己会把两侧 alpha 归零，
+    这时才压；还是 1 说明变换根本没生成，退化成整组淡出（`CLOSE_FADE_MS`）——
+    至少不是硬切
+  - `fadeGroupsIn` 加 `closing` 判断：展开那条 `postDelayed` 兜底会排在收起之后，
+    不挡的话第二组卡片会在收起动画中途重新冒出来
 - 侧边栏里点「设置」改成真正的 Activity 跳转 + 容器变换（`ui/activity/SettingsActivity.kt`）：
   - 为什么非拆不可：Compose 内部的转场跨不过 Activity 边界。要「这颗按钮长成整页」，
     两端必须是两个真实窗口，系统才有东西可变换
