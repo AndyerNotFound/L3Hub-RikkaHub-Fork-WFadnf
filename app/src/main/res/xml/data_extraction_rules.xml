@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="rikkahub.app_lock.xml" />
+        <exclude domain="file" path="litert-models/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="rikkahub.app_lock.xml" />
+        <exclude domain="file" path="litert-models/" />
     </device-transfer>
 </data-extraction-rules>

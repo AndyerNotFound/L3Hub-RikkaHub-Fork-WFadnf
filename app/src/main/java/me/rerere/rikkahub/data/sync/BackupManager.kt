@@ -626,9 +626,11 @@ class BackupManager(
         /** Must finish before Koin, Room, SettingsStore or any background consumers are initialized. */
         suspend fun applyPendingRestore(context: Context, json: Json): Boolean = withContext(Dispatchers.IO) {
             pendingRestore(context).apply { settingsJson, mode ->
+                // 待安装目录可能是由更新前的版本写入的。
+                val migrated = SettingsJsonMigrator.migrate(settingsJson)
                 SettingsStore.restoreBeforeInitialization(
                     context = context,
-                    settings = json.decodeFromString<Settings>(settingsJson),
+                    settings = json.decodeFromString<Settings>(migrated),
                     launchCount = json.launchCountOf(settingsJson),
                     merge = mode == RestoreMode.MERGE,
                 )

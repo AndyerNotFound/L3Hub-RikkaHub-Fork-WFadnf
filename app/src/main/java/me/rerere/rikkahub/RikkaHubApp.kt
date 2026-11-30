@@ -32,6 +32,7 @@ import me.rerere.rikkahub.data.datastore.LogPreferences
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.files.RetiredLocalModelFiles
 import me.rerere.rikkahub.data.remote.ModelsDevUpdater
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.skills.SkillManager
@@ -115,6 +116,8 @@ class RikkaHubApp : Application() {
 
         // cleanup stale tool output files
         cleanupToolOutputs()
+
+        removeRetiredLocalModelFiles()
 
         // cleanup workspace temp dirs (proot + rootfs /tmp)
         cleanupWorkspaceTempDirs()
@@ -229,6 +232,14 @@ class RikkaHubApp : Application() {
                 if (dir.exists()) {
                     dir.deleteRecursively()
                 }
+            }
+        }
+    }
+
+    private fun removeRetiredLocalModelFiles() {
+        get<AppScope>().launch(Dispatchers.IO) {
+            RetiredLocalModelFiles.cleanup(this@RikkaHubApp).forEach { failure ->
+                Log.e(TAG, "removeRetiredLocalModelFiles failed: ${failure.directory}", failure.error)
             }
         }
     }

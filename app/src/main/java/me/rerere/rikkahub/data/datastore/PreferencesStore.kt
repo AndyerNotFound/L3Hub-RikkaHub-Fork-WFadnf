@@ -41,6 +41,7 @@ import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV4Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV5Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV6Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV7Migration
+import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV8Migration
 import me.rerere.rikkahub.data.model.Assistant
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
@@ -84,6 +85,7 @@ private fun createSettingsDataStore(context: Context): DataStore<Preferences> {
             PreferenceStoreV6Migration(),
             // V7：高级外观整份下线，顺手删掉 V6 刚写下去的那份 JSON
             PreferenceStoreV7Migration(),
+            PreferenceStoreV8Migration(),
         ),
         produceFile = { file },
     )

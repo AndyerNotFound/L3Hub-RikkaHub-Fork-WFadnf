@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import me.rerere.rikkahub.data.datastore.DEFAULT_AUTO_MODEL_ID
 import me.rerere.rikkahub.utils.JsonInstant
 
 private const val TAG = "SettingsJsonMigrator"
@@ -80,6 +81,9 @@ object SettingsJsonMigrator {
             // 旧备份里的 advancedAppearanceSetting 整个摘掉，displaySetting 里只摘退役键；
             // 其余字段（providers / assistants / 主题 / 普通消息样式 / showTopBarBackground 等）一个字不动。
             pruneRetiredAppearance(root)
+
+            // V8: 移除退役的本地推理提供商及其引用
+            RetiredLocalProviderCleanup.pruneSettings(root, DEFAULT_AUTO_MODEL_ID.toString())
 
             JsonInstant.encodeToString(JsonObject(root))
         }.onFailure {
