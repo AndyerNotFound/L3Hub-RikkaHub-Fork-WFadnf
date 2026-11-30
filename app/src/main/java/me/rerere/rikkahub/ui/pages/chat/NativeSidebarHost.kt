@@ -616,12 +616,12 @@ internal fun NativeSidebarHost(
                 currentSort == ConversationSortOrder.TITLE,
             ) { applySort(ConversationSortOrder.TITLE) }
             addDivider()
-            // 方向单独一项：文案写的是「点下去会变成什么」，不是当前状态 ——
-            // 三档规则都可能翻方向，摆成一行比每档各带两个箭头清楚
+            // 方向单独一项：文案就是当前方向，勾着表示正在生效 ——
+            // 与上面三档同一套读法，一眼扫下来勾在哪就是哪种排序
             addItem(
-                if (descending) sortLabels.ascending else sortLabels.descending,
+                if (descending) sortLabels.descending else sortLabels.ascending,
                 null,
-                false,
+                true,
             ) { applyDescending(!descending) }
         }
     }
@@ -746,9 +746,9 @@ private data class SortMenuLabels(
     val updateTime: String,
     val createTime: String,
     val title: String,
-    /** 「切到倒序」那一项。文案永远写「点下去会变成什么」。 */
+    /** 倒序。菜单里按当前方向二选一显示。 */
     val descending: String,
-    /** 「切到正序」那一项。 */
+    /** 正序。 */
     val ascending: String,
 )
 
