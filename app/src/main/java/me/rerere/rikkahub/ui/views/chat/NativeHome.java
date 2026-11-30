@@ -93,10 +93,10 @@ public final class NativeHome extends LinearLayout {
         /**
          * 开一个新会话。
          *
-         * @param anchor 触发的那一行。容器变换要用它的窗口矩形当起点 ——
-         *               没有起点就只能是整窗淡入，看不出「这一行变成了会话页」
+         * <p>与会话行同一个导航模型：首页之上再压一页会话，返回落回首页。
+         * 不因为它「是新建的」就走另一条路 —— 那样同一个会话页会有两种返回语义。
          */
-        void onNewChat(@NonNull View anchor);
+        void onNewChat();
         /**
          * 打开设置。
          *
@@ -1350,16 +1350,16 @@ public final class NativeHome extends LinearLayout {
         // 新会话：紧接在「AI 翻译」下方，用 Tonal 形态 —— 它是这几行里唯一「开新东西」
         // 的动作，其余都是去某个已有页面，底色该和它们区分开。
         //
-        // 点击把这一行本身交上去：会话页从这个矩形长出来，返回时再收回这一行。
-        // 与下面八行同一个机制（独立窗口 + 容器变换）—— 变换跨不过 Activity 边界，
-        // 两端必须是两个真实窗口。
+        // 导航与会话行完全一致：压一页会话到首页之上，返回落回首页。
+        // 不交 anchor：容器变换要跨 Activity，而这里和会话行走的是同一条栈 ——
+        // 为了动画把同一个页面拆成两种返回语义，不值得。
         header.addView(buildEntry(
                 ICON_NEW_CHAT,
                 getContext().getString(R.string.chat_page_new_chat),
                 null,
                 null,
                 v -> {
-                    if (listener != null) listener.onNewChat(v);
+                    if (listener != null) listener.onNewChat();
                 },
                 null,
                 true

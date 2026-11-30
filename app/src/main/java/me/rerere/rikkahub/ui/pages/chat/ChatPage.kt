@@ -355,6 +355,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                                 listVm = listVm,
                                 currentConversationId = conversationId,
                                 onOpenSettings = openSettingsFromHome,
+                                // 横屏左栏常驻，会话在右列。这里点新会话是「换掉右列那一条」，
+                                // 不是再压一层：原地切会话，顶栏、输入框、悬浮栏都是同一个实例，
+                                // 只有消息区跟着换。往栈里入栈的话，右列会叠出一层会话，
+                                // 而横屏根本没有「返回上一页会话」这个动作
+                                onNewChat = startNewChat,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
