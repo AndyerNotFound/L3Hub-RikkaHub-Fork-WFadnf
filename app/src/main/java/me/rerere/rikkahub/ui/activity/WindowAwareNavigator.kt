@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.activity
 
 import android.content.Context
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.routeIntent
 import me.rerere.rikkahub.ui.context.NavigateOptionsBuilder
 import me.rerere.rikkahub.ui.context.Navigator
 
@@ -50,11 +49,14 @@ internal class WindowAwareNavigator(
             !crossWindow -> delegate.navigate(screen, builder)
             owner == WindowOwner.STAY || owner == self -> delegate.navigate(screen, builder)
 
-            // 独立窗口碰到 HOST 页：把路由交还主窗口，自己收掉 ——
-            // 会话页要读主窗口上的键盘音量滚动注册表，语音浮窗也挂在那里
+            // 独立窗口碰到 HOST 页（会话 / 侧栏 / 分享）：开它自己的窗口。
+            // 不再往 RouteActivity 里塞 —— 那些页现在各有各的窗口，
+            // 塞回主窗口的话容器变换与同轴 X 都没有第二个真实窗口可用
             owner == WindowOwner.HOST -> {
-                context.startActivity(routeIntent(context, screen))
-                closeSelf()
+                context.startActivity(NavActivity.intent(context, owner, screen))
+                // 侧栏窗口点会话：侧栏留着，会话盖上来（返回回侧栏）。
+                // 其余情况（比如从历史页点会话）本窗口该收掉
+                if (self != WindowOwner.HOST) closeSelf()
             }
 
             // 另一个独立窗口接这一页，本窗口留在它下面：
@@ -69,11 +71,6 @@ internal class WindowAwareNavigator(
         val owner = windowOwnerOf(screen)
         if (!crossWindow || owner == WindowOwner.STAY || owner == self) {
             delegate.clearAndNavigate(screen)
-        } else if (owner == WindowOwner.HOST) {
-            // 交还主窗口，并且明确要求「换掉整条栈」：从历史页点一个会话，
-            // 主窗口该整条换成那个会话，而不是把会话压在历史上面
-            context.startActivity(routeIntent(context, screen, replaceStack = true))
-            closeSelf()
         } else {
             navigate(screen) {}
         }

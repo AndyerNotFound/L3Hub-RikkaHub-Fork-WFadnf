@@ -1643,11 +1643,11 @@ public final class NativeSidebar extends LinearLayout {
     private final class AdapterBridge implements NativeSidebarAdapter.Listener {
 
         @Override
-        public void onConversationClick(@NonNull String conversationId) {
+        public void onConversationClick(@NonNull String conversationId, @NonNull View rowView) {
             // 会话点击由桥接层导航，这里没有对应项 —— 交给 listener 的 onOpenHistory 不对，
             // 所以走单独一条路径：桥接层把「进会话」接在 adapter 之外
             if (conversationClickListener != null) {
-                conversationClickListener.onConversationClick(conversationId);
+                conversationClickListener.onConversationClick(conversationId, rowView);
             }
         }
 
@@ -1702,7 +1702,12 @@ public final class NativeSidebar extends LinearLayout {
      * 与顶栏底栏那些「开某个页面」的导航事件不是一类。
      */
     public interface ConversationListListener {
-        void onConversationClick(@NonNull String conversationId);
+        /**
+         * 点了一条会话。
+         *
+         * @param rowView 那一行本身，容器变换拿它当起点
+         */
+        void onConversationClick(@NonNull String conversationId, @NonNull View rowView);
         void onConversationLongClick(@NonNull View rowView, @NonNull SidebarRow row);
         /** 多选态下点一条会话 —— 切换勾选，不导航。 */
         void onConversationToggle(@NonNull String conversationId, boolean checked);

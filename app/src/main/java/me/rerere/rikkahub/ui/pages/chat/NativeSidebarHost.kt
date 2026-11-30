@@ -66,9 +66,9 @@ import me.rerere.rikkahub.ui.views.chat.SidebarRow
 import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
+import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.DestinationActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
-import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -277,9 +277,14 @@ internal fun NativeSidebarHost(
                     }
 
                     setConversationListListener(object : NativeSidebar.ConversationListListener {
-                        override fun onConversationClick(conversationId: String) {
+                        override fun onConversationClick(conversationId: String, rowView: View) {
                             val id = NativeSidebar.toUuid(conversationId) ?: return
-                            navigateToChatPage(navController, Uuid.parse(id.toString()))
+                            // 开独立窗口，起点是这一行 —— 容器变换要两个真实窗口
+                            ChatActivity.launch(
+                                appContext,
+                                Screen.Chat(id = id.toString()),
+                                rowView,
+                            )
                         }
 
                         override fun onConversationLongClick(rowView: View, row: SidebarRow) {
@@ -375,7 +380,13 @@ internal fun NativeSidebarHost(
                                 selectionMode = false
                                 selectedIds = emptySet()
                                 if (conversationIds.any { it == currentConversationId?.toString() }) {
-                                    navigateToChatPage(navController)
+                                    // 删掉的正是当前这条：开一个新会话窗口。
+                                    // 往本窗口的栈里塞会话页不行 —— 这里是侧栏窗口，
+                                    // 会话该在它自己的窗口里
+                                    ChatActivity.launch(
+                                        appContext,
+                                        Screen.Chat(id = Uuid.random().toString()),
+                                    )
                                 }
                             }
                         }
@@ -455,7 +466,10 @@ internal fun NativeSidebarHost(
                     scope.launch {
                         listVm.deleteConversation(conversation).join()
                         if (conversation.id == currentConversationId) {
-                            navigateToChatPage(navController)
+                            ChatActivity.launch(
+                                appContext,
+                                Screen.Chat(id = Uuid.random().toString()),
+                            )
                         }
                     }
                 }

@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,9 +17,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
+import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -29,7 +29,6 @@ import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleBar
 import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleSheet
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
-import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
@@ -52,7 +51,6 @@ import kotlin.uuid.Uuid
  */
 @Composable
 fun SidebarPage(fromChatId: Uuid?) {
-    val navController = LocalNavController.current
     val listVm: ConversationListVM = koinViewModel()
     val settings = LocalSettings.current
     val scope = rememberCoroutineScope()
@@ -86,10 +84,15 @@ fun SidebarPage(fromChatId: Uuid?) {
         onDispose { sheetHolder.sheet?.dismiss() }
     }
 
-    // 返回键：整页侧边栏自己吃掉，弹回聊天页
-    BackHandler(enabled = true) {
-        navController.popBackStack()
-    }
+    // 返回键交给窗口默认行为，不自己吃掉。
+    //
+    // 原来这里是 BackHandler { popBackStack() }：它在窗口栈底时会 finish()，
+    // 结果是「关掉侧栏窗口」，但由 Compose 直接触发，绕过了 Activity 的
+    // 返回转场 —— 退回去那一下没有同轴 X，只有一帧硬切。
+    //
+    // 不拦的话，系统返回会走 Activity 默认路径（finish + returnTransition），
+    // 同轴 X 才有地方播。栈里还有下钻页时也不需要这里管：
+    // 那个由 RootComponent 的 BackHandler 接（NavScaffold 里统一注册）。
 
     Scaffold(
         topBar = {
@@ -180,7 +183,12 @@ fun SidebarPage(fromChatId: Uuid?) {
             listVm = listVm,
             currentConversationId = fromChatId,
             // 新会话：换掉栈底那一页，侧边栏跟着退场
-            onNewChat = { navigateToChatPage(navController) },
+            // 新会话开新窗口：这一页是侧栏窗口，会话该在它自己那一层
+            onNewChat = {
+                appContext.startActivity(
+                    ChatActivity.intent(appContext, Screen.Chat(id = Uuid.random().toString()))
+                )
+            },
             // 备份卡与助手选择器里的「设置」也走同一个窗口。
             // 它们没有可以当锚点的按钮，退化成普通的窗口进场
             onOpenSettings = { SettingsActivity.launch(appContext) },

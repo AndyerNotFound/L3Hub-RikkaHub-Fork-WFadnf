@@ -128,27 +128,15 @@ abstract class NavActivity : ComponentActivity() {
     }
 
     final override fun onCreate(savedInstanceState: Bundle?) {
-        // 共享元素转场是窗口级的特性开关：主题里没写 windowActivityTransitions 时它是关的，
-        // 关着的话下面那两套 transform 一个都不会跑，只剩一次硬跳。显式要一次，重复请求无害。
+        // 窗口级转场是特性开关：主题里没写 windowActivityTransitions 时它是关的，
+        // 关着的话下面那些 transition 一个都不会跑，只剩一次硬跳。显式要一次，重复请求无害。
         // 必须在任何 setContentView / decorView 取用之前
         window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
         enableEdgeToEdge()
 
         // 下面这一整段必须在 super.onCreate 之前：恢复现场时系统会照着当时的回调与
         // 共享元素名把转场对象建出来，晚一步挂上去，进程被回收后重进就只剩硬跳
-        val content = findViewById<View>(android.R.id.content)
-        // 共享元素的名字与调用方传过来的一致：系统靠它把两个窗口里的 View 对上。
-        // 名字挂在 content 这一层 —— Compose 的内容全挂在它下面，
-        // 给 Compose 里的某个节点编 id 没用，那个 id 在 View 树里不存在
-        content.transitionName = SHARED_ELEMENT_NAME
-        // 进场/返回各一套：只设一个的话，进去有动画、回来没有
-        window.sharedElementEnterTransition = buildContainerTransform(true)
-        window.sharedElementReturnTransition = buildContainerTransform(false)
-        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-        setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-        // 窗口底色不手动改透明：回调里的 transparentWindowBackgroundEnabled 会在变换期间
-        // 清掉底色、变换结束再恢复。自己设成透明是永久生效的，转场之后还得靠页面自己盖住
-
+        configureTransitions()
         super.onCreate(savedInstanceState)
 
         // 与主界面同一条规矩：同一页可以重复入栈（原地重进等）。
@@ -224,6 +212,31 @@ abstract class NavActivity : ComponentActivity() {
     }
 
     /**
+     * 这个窗口的进出场。
+     *
+     * <p>默认是容器变换：起点是调用方那颗按钮 / 那一行，终点是这里的
+     * {@code android.R.id.content} —— 观感是「这个 View 长成了这一页」。
+     *
+     * <p>要在子类里换掉的话整段覆写（别只改一半）：共享元素名、两侧回调、
+     * 进场与返回两个方向是一套的，漏一个就会出现「进去有动画、回来没有」。
+     *
+     * <p>必须在 {@code super.onCreate} 之前调用 —— 恢复现场时系统照当时的状态重建转场对象。
+     */
+    protected open fun configureTransitions() {
+        // 共享元素的名字与调用方传过来的一致：系统靠它把两个窗口里的 View 对上。
+        // 名字挂在 content 这一层 —— Compose 的内容全挂在它下面，
+        // 给 Compose 里的某个节点编 id 没用，那个 id 在 View 树里不存在
+        findViewById<View>(android.R.id.content).transitionName = SHARED_ELEMENT_NAME
+        // 进场/返回各一套：只设一个的话，进去有动画、回来没有
+        window.sharedElementEnterTransition = buildContainerTransform(true)
+        window.sharedElementReturnTransition = buildContainerTransform(false)
+        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        // 窗口底色不手动改透明：回调里的 transparentWindowBackgroundEnabled 会在变换期间
+        // 清掉底色、变换结束再恢复。自己设成透明是永久生效的，转场之后还得靠页面自己盖住
+    }
+
+    /**
      * 容器变换。
      *
      * <p>用 {@code MaterialContainerTransform} 而不是系统默认的 fade：起点是点的那一行，
@@ -235,7 +248,7 @@ abstract class NavActivity : ComponentActivity() {
      * <p>容器色也不单独设：终点内容是不透明的整页，遮不住任何缝隙，
      * 而起点多半是文字行、本来就没有底色，硬填一层色反而会先冒出一块方块。
      */
-    private fun buildContainerTransform(entering: Boolean) =
+    protected fun buildContainerTransform(entering: Boolean) =
         MaterialContainerTransform(this, entering).apply {
             addTarget(android.R.id.content)
             duration = CONTAINER_TRANSFORM_MS
@@ -269,13 +282,20 @@ abstract class NavActivity : ComponentActivity() {
         const val SHARED_ELEMENT_NAME = "l3hub:content"
 
         /** M3 容器变换的标准时长 */
-        private const val CONTAINER_TRANSFORM_MS = 300L
+        protected const val CONTAINER_TRANSFORM_MS = 300L
 
         /** 一个窗口的启动 Intent，带上它该从哪一页开始。 */
         internal fun intent(context: Context, owner: WindowOwner, screen: Screen): Intent {
             val cls = when (owner) {
                 WindowOwner.SETTINGS -> SettingsActivity::class.java
-                WindowOwner.HOST -> RouteActivity::class.java
+                // HOST 这一类里有三种页，各有各的窗口：侧栏、会话、分享。
+                // 不能一律给 ChatActivity —— 侧栏塞进会话窗口的话，
+                // 「会话 → 侧栏」就变成同一窗口里的栈，同轴 X 退化成 fade
+                WindowOwner.HOST -> when (screen) {
+                    is Screen.Sidebar -> SidebarActivity::class.java
+                    // 分享页的落地页是会话页，跟着会话窗口走
+                    else -> ChatActivity::class.java
+                }
                 // STAY 不该走到这里：留在当前窗口的页不会开新窗口
                 WindowOwner.DESTINATION, WindowOwner.STAY -> DestinationActivity::class.java
             }

@@ -123,6 +123,7 @@ import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.modifier.scrollMotionBlur
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
+import me.rerere.rikkahub.ui.activity.VolumeKeyDispatch
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
@@ -361,7 +362,6 @@ private fun ChatListNormal(
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
-    val activity = LocalContext.current as? me.rerere.rikkahub.RouteActivity
 
     DisposableEffect(Unit) {
         val listener: (Boolean) -> Boolean = { isVolumeUp ->
@@ -377,10 +377,10 @@ private fun ChatListNormal(
                 true
             } else false
         }
-        activity?.volumeKeyListeners?.add(listener)
-        onDispose {
-            activity?.volumeKeyListeners?.remove(listener)
-        }
+        // 走进程级的派发点，不强转 RouteActivity：会话页现在也会跑在独立窗口里，
+        // 那种强转拿到 null 之后功能会静默失效，不报错、最难查
+        VolumeKeyDispatch.add(listener)
+        onDispose { VolumeKeyDispatch.remove(listener) }
     }
 
     fun List<LazyListItemInfo>.isAtBottom(): Boolean {

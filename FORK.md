@@ -484,6 +484,35 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 判据补了单测 `RouteOwnerTest`：顶层入口不能落到 STAY、会话页必须是 HOST、
     下钻页必须留在当前窗口。这三条错任何一条，症状都只在特定路径上出现
 
+- 侧边栏与会话各自拆成独立窗口（`ui/activity/SidebarActivity` / `ChatActivity`），
+  两个方向用两套动效：
+  - **会话 → 侧边栏**（返回）：同轴 X（`MaterialSharedAxis(X, forward=false)`）。
+    侧栏从左边滑回来、会话往右退走，两页沿同一条水平轴移动 —— 表达「层级没变，只是换了一页」
+  - **侧边栏 → 会话**（点某一行）：容器变换。起点是那一行的矩形、终点是会话页 ——
+    观感是「这一行长成了这一页」
+  - 为什么这样分：用户点了一行，注意力就在那一行上，容器变换把因果关系画清楚；
+    用户按返回，注意力在「退回去」这件事上，同轴 X 表达的是层级关系。
+    M3 对这两种场景本来就是两套动效，混用会让「点」和「退」看起来一样
+  - 会话窗口把 `sharedElementReturnTransition` 显式设成 null：不设的话系统会拿进场时
+    登记的共享元素名去反向匹配，返回就变成容器变换的逆放 —— 与「同轴 X 返回」正好相反
+  - 侧栏窗口的退场只淡出（`MaterialFade`，`scaleOnDisappear=false`）：
+    那一行的长大由会话窗口的容器变换负责画，侧栏再滑一次会看到两个动作同时发生
+  - `NavActivity` 的 `onCreate` 不再是死的一整段：抽出 `configureTransitions()`
+    给子类覆写（默认容器变换）。必须整段覆写 —— 共享元素名、两侧回调、进出两个方向是一套，
+    漏一个就会出现「进去有动画、回来没有」
+  - `SidebarPage` 去掉了 `BackHandler`：它自己 `popBackStack()` 会在栈底 `finish()`，
+    但那是 Compose 直接触发的，绕过了 Activity 的返回转场 —— 退回去那一下没有同轴 X。
+    不拦的话系统返回走 Activity 默认路径（finish + returnTransition），动画才有地方播
+  - `sidebarAxisMode` 现在恒返回 `NONE`：侧栏已经不在栈里，那段判断永远不会命中。
+    真正跑同轴 X 的地方移到了两个 Activity 的 window transition 上
+- 音量键滚动提到进程级（`ui/activity/VolumeKeyDispatch`）：
+  `ChatList` 原来 `LocalContext.current as? RouteActivity` 拿注册表，
+  会话页搬进独立窗口之后那个强转拿到 null —— 功能会静默失效，不报错、最难查的那种。
+  改成进程级注册，谁在窗口里按下音量键就转给最后一个登记的处理者
+  （同屏可能有两个聊天列表，最近获得焦点的那一个才该响应）
+- `NativeSidebar` 的会话点击回调改成带 `View rowView`：容器变换要拿那一行的矩形当起点，
+  只传 id 拿不到
+
 ## 后台运行与视图增强（fork）
 
 - 通知设置新增「请求电池优化白名单」：已加入白名单时显示状态，未加入时点击拉起系统授权（没有弹窗的系统退回电池优化列表页）；对应 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限

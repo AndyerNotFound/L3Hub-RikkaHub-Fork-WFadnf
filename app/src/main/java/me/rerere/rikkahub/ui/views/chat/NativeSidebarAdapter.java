@@ -36,8 +36,13 @@ public final class NativeSidebarAdapter
 
     /** 行上的交互回调。全部转给桥接层，Java 不自己动数据。 */
     public interface Listener {
-        /** 点了一条会话。 */
-        void onConversationClick(@NonNull String conversationId);
+        /**
+         * 点了一条会话。
+         *
+         * @param rowView 那一行本身。容器变换要拿它的窗口矩形当起点 ——
+         *                没有起点就只能是整窗淡入，看不出「这一行长成了会话页」
+         */
+        void onConversationClick(@NonNull String conversationId, @NonNull View rowView);
         /** 长按了一条会话 —— 开操作菜单。参数是行本身，菜单要拿它的矩形当起点。 */
         void onConversationLongClick(@NonNull View rowView, @NonNull SidebarRow row);
         /**
@@ -288,7 +293,7 @@ public final class NativeSidebarAdapter
             }
 
             conversationRoot.setOnClickListener(v -> {
-                if (listener != null) listener.onConversationClick(row.conversationId);
+                if (listener != null) listener.onConversationClick(row.conversationId, v);
             });
             conversationRoot.setOnLongClickListener(v -> {
                 if (listener != null) listener.onConversationLongClick(v, row);

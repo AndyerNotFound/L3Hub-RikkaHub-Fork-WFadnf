@@ -177,25 +177,16 @@ private fun Modifier.sharedAxisOffset(factor: Float): Modifier =
 /**
  * 这一对页面该走哪种横向转场。
  *
- * 三种情况分开判，因为方向不同：
+ * <p>侧边栏已经不在栈里了（它和会话各有自己的窗口，见
+ * `ui/activity/SidebarActivity` 与 `ChatActivity`），所以这条判断现在恒返回
+ * [SharedAxisMode.NONE] —— 保留它是因为 [l3HubStackAnimation] 的
+ * {@code sharedAxisMode} 参数还挂在签名上，删掉要连带改调用方。
  *
- * - **聊天页 ↔ 侧边栏**：两者左右相邻，侧边栏在左。打开侧边栏是从左边推入，
- *   所以方向要反（[SharedAxisMode.INVERTED]）。
- * - **侧边栏 ↔ 其他页**（设置、助手、历史…）：这些是从侧边栏往里走的下一层，
- *   方向与普通前进一致 —— 新页从右进、侧边栏往左退（[SharedAxisMode.FORWARD]）。
- *   早先这里和上面那种混在一起，结果从侧边栏进设置时设置从左边进来，看起来像后退。
- * - **其余页面之间**：不干预，交给默认的 fade + slide + scale。
+ * <p>真正跑「同轴 X」的地方已经移到那两个 Activity 的 window transition 上：
+ * 那边才是跨窗口的，而这里只能管同一个窗口里的栈。
  */
-internal fun sidebarAxisMode(newScreen: Screen, oldScreen: Screen): SharedAxisMode {
-    val newIsSidebar = newScreen is Screen.Sidebar
-    val oldIsSidebar = oldScreen is Screen.Sidebar
-    if (!newIsSidebar && !oldIsSidebar) return SharedAxisMode.NONE
-
-    // 一边是侧边栏，另一边是不是聊天页
-    val otherIsChat = if (newIsSidebar) oldScreen is Screen.Chat else newScreen is Screen.Chat
-
-    return if (otherIsChat) SharedAxisMode.INVERTED else SharedAxisMode.FORWARD
-}
+internal fun sidebarAxisMode(newScreen: Screen, oldScreen: Screen): SharedAxisMode =
+    SharedAxisMode.NONE
 
 /**
  * Fade through：旧内容先淡出，新内容再淡入，两段不重叠。

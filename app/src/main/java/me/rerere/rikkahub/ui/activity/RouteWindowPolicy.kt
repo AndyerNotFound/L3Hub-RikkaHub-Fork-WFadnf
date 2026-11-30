@@ -52,8 +52,9 @@ private val TOP_LEVEL_ROUTES: Set<Screen> = setOf(
 fun windowOwnerOf(screen: Screen): WindowOwner = when {
     screen == Screen.Setting -> WindowOwner.SETTINGS
     screen in TOP_LEVEL_ROUTES -> WindowOwner.DESTINATION
-    // 会话页要读主窗口上的键盘音量滚动注册表，语音浮窗也挂在主窗口；
-    // 侧边栏本身是主窗口的一层；分享页的落地页是会话页
+    // 会话、侧边栏、分享都是「主层级」：各自有自己的窗口，但归同一类。
+    // 具体开哪个 Activity 由 NavActivity.intent 按页分（侧栏 → SidebarActivity，
+    // 会话与分享 → ChatActivity）—— 这一条只回答「是不是这一层的东西」
     screen is Screen.Chat || screen is Screen.Sidebar || screen is Screen.ShareHandler ->
         WindowOwner.HOST
     else -> WindowOwner.STAY

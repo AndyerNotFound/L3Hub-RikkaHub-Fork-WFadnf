@@ -60,6 +60,7 @@ import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.EXTRA_REPLACE_STACK
 import me.rerere.rikkahub.ui.activity.EXTRA_ROUTE_SCREEN
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
+import me.rerere.rikkahub.ui.activity.VolumeKeyDispatch
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.context.AppNavigator
 import me.rerere.rikkahub.nav.RootComponent
@@ -92,23 +93,20 @@ fun conversationIntent(context: Context, conversationId: String): Intent =
     }
 
 /**
- * 把一页交回主窗口打开。
+ * 带着一条路由打开主窗口。
  *
- * <p>给独立窗口用的：那些窗口里的会话页、侧边栏不该在自己那一层开 —— 会话页要读
- * [RouteActivity] 上的键盘音量滚动注册表，语音浮窗也挂在主窗口；而且返回该退到「聊天」
- * 而不是「历史」。所以交还回来，自己退出。
+ * <p>给进程外的入口用：通知、分享、快捷方式。这些 Intent 进来时主窗口可能还没起来，
+ * 也可能已经在后台 —— 路由整条序列化过去，[handleIntent] 那边解出来再入栈。
  *
- * <p>路由整条序列化过去，而不是逐个字段摆 extra：目的地一多，字段表就得跟着改两处，
- * 迟早对不上。
+ * <p>不拆成「type + 若干字段」：目的地一多，字段表就要跟着改两处，迟早对不上。
+ *
+ * @param replaceStack 要不要把整条历史换掉。打开一个会话要换（从历史点进来的会话
+ *                     不该把历史留在下面），打开一个设置分区是往上加
  */
 fun routeIntent(context: Context, screen: Screen, replaceStack: Boolean = false): Intent =
     Intent(context, RouteActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         putExtra(EXTRA_ROUTE_SCREEN, JsonInstant.encodeToString<Screen>(screen))
-        // 「换掉整条栈」与「往上加一页」在主窗口里是两种不同的动作：
-        // 打开一个会话要把整条历史换掉，打开一个设置分区是往上加。跨窗口传过来时
-        // 这个区别不能丢，否则从历史页点会话会变成「聊天页压在历史上面」，
-        // 返回先回到历史，而不是直接回聊天
         putExtra(EXTRA_REPLACE_STACK, replaceStack)
     }
 
@@ -151,8 +149,6 @@ class RouteActivity : ComponentActivity() {
             }
         )
 
-    // Volume key listener registry — last registered handler wins
-    internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
 
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -162,7 +158,9 @@ class RouteActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_VOLUME_DOWN -> false
                 else -> return super.dispatchKeyEvent(event)
             }
-            if (volumeKeyListeners.lastOrNull()?.invoke(isVolumeUp) == true) return true
+            // 注册表在进程级（VolumeKeyDispatch）：会话页会跑在独立窗口里，
+            // 那种窗口也得能接管音量键，挂在某一个 Activity 上就漏了
+            if (VolumeKeyDispatch.dispatch(isVolumeUp)) return true
         }
         return super.dispatchKeyEvent(event)
     }

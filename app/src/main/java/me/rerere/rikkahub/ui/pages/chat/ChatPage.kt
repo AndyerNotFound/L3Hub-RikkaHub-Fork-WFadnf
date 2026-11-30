@@ -92,6 +92,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.activity.DestinationActivity
+import me.rerere.rikkahub.ui.activity.SidebarActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -387,15 +388,17 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                 }
             }
         } else {
-            // 竖屏侧边栏不再是浮在聊天页上的抽屉：它是历史里的一页，从左侧推开。
-            // 这样返回、转场、生命周期都回到导航栈这一层，不用再单独维护抽屉的
-            // 边缘手势与返回键优先级（那套逻辑原来在 ChatPage 顶部）。
+            // 竖屏侧边栏是独立窗口：从会话点开它 = 开那个窗口，
+            // 从侧栏按返回 = 关掉会话窗口退回侧栏（同轴 X）。
+            // 两者都要两个真实窗口才做得出转场，所以不再是同一窗口里的栈。
             ChatPageContent(
                 state = pageState.copy(sidebarOpen = false),
                 actions = pageActions.copy(
                     onOpenSidebar = {
-                        navController.navigate(
-                            Screen.Sidebar(fromChatId = conversationId.toString())
+                        // 这里在 ChatPageContent 里，拿不到 ChatPage 那个 appContext；
+                        // 本作用域有 context（LocalContext.current）
+                        context.startActivity(
+                            SidebarActivity.intent(context, conversationId.toString())
                         )
                     },
                 ),
