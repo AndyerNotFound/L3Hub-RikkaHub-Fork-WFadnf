@@ -10,4 +10,26 @@
     <item name="android:textSize">13sp</item>
     <item name="android:textAllCaps">false</item>
   </style>
+
+  <!--
+    侧栏里那颗「只有图标、没有容器」的排序按钮（M3 的 Standard icon button）。
+
+    为什么不直接引用 `Widget.Material3Expressive.Button.IconButton.Standard`：
+    它没有列进 `public.xml`（公开的只有它的 ThemeOverlay），按名字引用会在资源合并时踩空。
+    所以父样式取公开的 `Widget.Material3Expressive.Button.IconButton`，只把主题叠加换成
+    公开的 Standard 叠加。
+
+    父样式给的是：48dp 触控区（`android:insetLeft/Right` 4dp → 40dp 可见容器）、
+    `shapeAppearance=@xml/m3expressive_button_shape_state_list`（按下时圆角从 Full
+    收到 CornerSmall，M3 Expressive 的那一下形状变形）、以及 `materialSizeOverlay`
+    里那一整套 `containerShape*`。Standard 叠加把 `colorContainer` 全部设成透明，
+    图标色落到 `colorOnSurfaceVariant` —— 于是「没有容器、只剩状态层」。
+
+    颜色不能靠这份静态主题：XML 里的 ?attr 解析的是 Theme.L3Hub.NativeChat（Neko 青绿），
+    跟运行期调色板对不上。涟漪由 NativeSidebar 从 NativeChatTheme 灌进来，
+    图标本身是 Compose 画的（见布局里的注释），不走 iconTint。
+  -->
+  <style name="Widget.L3Hub.SidebarIconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton">
+    <item name="materialThemeOverlay">@style/ThemeOverlay.Material3Expressive.Button.IconButton.Standard</item>
+  </style>
 </resources>

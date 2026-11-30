@@ -48,23 +48,39 @@
       app:tabPaddingStart="12dp"
       app:tabTextAppearance="@style/TextAppearance.L3Hub.SidebarTab" />
 
-  <!-- 排序按钮：圆形，图标由 ComposeView 填 -->
-  <com.google.android.material.card.MaterialCardView
-      android:id="@+id/l3_native_sort_card"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_marginStart="8dp"
-      android:clickable="true"
-      android:focusable="true"
-      app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-      app:cardCornerRadius="100dp"
-      app:cardElevation="0dp"
-      app:rippleColor="?attr/colorOnSurface">
+  <!--
+    排序按钮：M3 的 Standard icon button —— 没有容器、没有描边，只剩状态层（涟漪）。
+
+    为什么不用 MaterialCardView 涂透明底冒充：那就只剩一圈 ripple，没有 M3 Expressive
+    按下时那一下圆角收缩（`@xml/m3expressive_button_shape_state_list`，Full → CornerSmall）。
+    那种形变是 MaterialButton 按 stateListShapeAppearance 自己做的，CardView 没有。
+    所以这里是真的 MaterialButton，只是把容器清成透明（Standard 形态）。
+
+    图标不能走 `app:icon`：那是 Drawable 槽位，而侧栏用的是 HugeIcons ——
+    pathData 是编译后的 `ImageVector.Builder` 字节码，Java 侧取不到。
+    所以图标另铺一层 FrameLayout 交给 Compose，它不可点、不吃触摸，
+    事件会落到下面那颗按钮上。
+
+    40dp 的容器 / 48dp 的触控区来自样式里的 inset；里面 18dp 的图标位与其余各行等大。
+  -->
+  <FrameLayout
+      android:layout_width="48dp"
+      android:layout_height="48dp">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_sort_button"
+        style="@style/Widget.L3Hub.SidebarIconButton.Standard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/chat_page_sort_conversations" />
 
     <FrameLayout
         android:id="@+id/l3_native_sort_icon"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:layout_margin="8dp" />
-  </com.google.android.material.card.MaterialCardView>
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="center"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
+  </FrameLayout>
 </LinearLayout>

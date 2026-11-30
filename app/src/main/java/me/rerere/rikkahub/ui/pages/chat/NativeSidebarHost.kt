@@ -49,6 +49,7 @@ import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.components.ai.AssistantPicker
@@ -162,10 +163,17 @@ internal fun NativeSidebarHost(
     DisposableEffect(themedContext) {
         onDispose { nicknameSheetHolder.sheet?.dismiss() }
     }
+    // 当前那一份侧栏本体。排序菜单换完之后要让它滚回顶部 ——
+    // 旧下标在新排序下指向别的会话，停在原处看着像是列表跳了。
+    // 用普通对象而不是 MutableState：只在回调里读，不需要观察。
+    val sidebarHolder = remember(themedContext) { NativeSidebarHolder() }
 
     // 长按文件夹 Tab 打开的编辑菜单。target 是那个文件夹，anchor 是 Tab 的窗口矩形。
     var folderMenuTarget by remember { mutableStateOf<Folder?>(null) }
     var folderMenuAnchor by remember { mutableStateOf<Rect?>(null) }
+    // 排序方式菜单。anchor 是排序那颗按钮的窗口矩形，菜单从它长出来。
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuAnchor by remember { mutableStateOf<Rect?>(null) }
     // 改名 / 删除 / 绑工作区各自的对话框状态
     var folderRenameTarget by remember { mutableStateOf<Folder?>(null) }
     var folderDeleteTarget by remember { mutableStateOf<Folder?>(null) }
@@ -248,6 +256,8 @@ internal fun NativeSidebarHost(
                 NativeSidebar(themedContext).apply {
                     // 强调色跟界面其余部分走同一份运行期调色板
                     setTheme(theme)
+                    // 排序菜单换完之后要滚回顶部
+                    sidebarHolder.sidebar = this
 
                     setIconBinder { container, iconKey, tint ->
                         NativeComposeHost.mount(container, composeEnv) { view ->
@@ -360,7 +370,11 @@ internal fun NativeSidebarHost(
                         }
                         override fun onRenameFolder(folderId: String) = Unit
                         override fun onDeleteFolder(folderId: String) = Unit
-                        override fun onSortClick(anchorView: View) = Unit
+                        override fun onSortClick(anchorView: View) {
+                            // 菜单从这颗按钮长出来，起点就是它的窗口矩形
+                            sortMenuAnchor = anchorView.windowRect()
+                            sortMenuExpanded = true
+                        }
                         override fun onAssistantPickerClick(anchorView: View) = Unit
 
                         override fun onExitSelection() {
@@ -509,6 +523,52 @@ internal fun NativeSidebarHost(
         }
     }
 
+    // 排序方式菜单：从「排序」那颗 Standard 按钮长出来
+    if (sortMenuExpanded) {
+        val currentSort = settings.displaySetting.conversationSortOrder
+        val sortLabels = SortMenuLabels(
+            updateTime = appContext.getString(R.string.chat_page_sort_by_update_time),
+            createTime = appContext.getString(R.string.chat_page_sort_by_create_time),
+        )
+        // 换完排序要滚回顶部：旧下标在新顺序下指向的是另一条会话，
+        // 停在原处看着像是列表自己跳了一下。不能当场滚 —— 换排序是
+        // 「写设置 → 仓库重查 → 新行推回来」三段异步，当场滚完之后
+        // submitList 又会按 item id 把位置迁回去。requestScrollToTop()
+        // 记一个待办，等新行填进适配器之后再兑现
+        val applySort: (ConversationSortOrder) -> Unit = { order ->
+            if (order != currentSort) {
+                scope.launch {
+                    listVm.updateSettings {
+                        it.copy(
+                            displaySetting = it.displaySetting.copy(
+                                conversationSortOrder = order
+                            )
+                        )
+                    }.join()
+                    sidebarHolder.sidebar?.requestScrollToTop()
+                }
+            }
+        }
+        rememberNativeSelectMenu(
+            expanded = true,
+            onDismiss = { sortMenuExpanded = false },
+            anchorBounds = sortMenuAnchor,
+        ) {
+            // 只有两项，不加分组标题：那颗按钮的 contentDescription 已经说明它是排序。
+            // 打勾走 addItem 的 selected，与原版 DropdownMenuItem 的 trailingIcon 一致
+            addItem(
+                sortLabels.updateTime,
+                null,
+                currentSort == ConversationSortOrder.UPDATE_TIME,
+            ) { applySort(ConversationSortOrder.UPDATE_TIME) }
+            addItem(
+                sortLabels.createTime,
+                null,
+                currentSort == ConversationSortOrder.CREATE_TIME,
+            ) { applySort(ConversationSortOrder.CREATE_TIME) }
+        }
+    }
+
     // 文件夹改名：复用会话改名那套对话框，只换标题与占位文案
     folderRenameTarget?.let { folder ->
         RenameConversationDialog(
@@ -624,6 +684,12 @@ private data class FolderMenuLabels(
     val delete: String,
 )
 
+/** 排序菜单的文案，一次读齐（content lambda 在 LaunchedEffect 里跑，没有 Composition）。 */
+private data class SortMenuLabels(
+    val updateTime: String,
+    val createTime: String,
+)
+
 /** 菜单文案一次读齐：content lambda 在 LaunchedEffect 里跑，那里没有 Composition。 */
 private data class SidebarMenuLabels(
     val selectMultiple: String,
@@ -642,6 +708,16 @@ private data class SidebarMenuLabels(
  */
 private class NativeNicknameSheetHolder {
     var sheet: NativeNicknameSheet? = null
+}
+
+/**
+ * 持有当前这一份侧栏本体。
+ *
+ * 与上面那个同理：只在回调里读它（排序菜单选完之后要滚回顶部），不需要观察。
+ * `AndroidView` 的 factory 换一份新的时会覆盖掉旧引用。
+ */
+private class NativeSidebarHolder {
+    var sidebar: NativeSidebar? = null
 }
 
 /** 侧栏里那几块「整块交给 Compose」的组件。 */

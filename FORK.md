@@ -542,6 +542,31 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     `layoutParams.width`，40dp 的纯图标按钮上没有可供形变的余量，挤出来是残影
   - 四个旧 drawable（`l3_native_ic_menu` / `_favorite` / `_bar_chart` / `_settings`）随之失去引用；
     `l3_native_ic_psychology` 仍被两个 composer 布局引用，保留
+- 文件夹条末尾那颗排序按钮改成 M3 的 Standard icon button，并接上「点开选排序方式」
+  （`l3_native_sidebar_folder_bar.xml` + `NativeSidebar#buildHeader` +
+  `NativeSidebarHost` 的排序菜单）：
+  - 之前是 `?attr/colorSurfaceContainerLow` 的实心圆，而那正好是侧栏自己的底板色
+    （`applySurfaceColor()` 铺的也是它）—— 按钮压在同一片颜色上，等于没有容器。
+    改成 Standard 形态：透明容器、无描边、只剩状态层，与下面「快捷入口」那几行同一套观感
+  - 容器必须是 `MaterialButton` 而不是 `MaterialCardView` 涂透明底：M3 Expressive 按下时
+    那一下圆角收缩（`@xml/m3expressive_button_shape_state_list`，Full → CornerSmall）
+    是 `MaterialButton` 按 `stateListShapeAppearance` 自己做的，CardView 没有
+  - `Widget.Material3Expressive.Button.IconButton.Standard` 没进 `public.xml`
+    （公开的只有它的 ThemeOverlay），所以另写一份 `Widget.L3Hub.SidebarIconButton.Standard`：
+    父样式取公开的 `IconButton`，只把 `materialThemeOverlay` 换成公开的 Standard 叠加。
+    48dp 触控区 / 40dp 容器 / 形状变形都从父样式与它的 `materialSizeOverlay` 来
+  - 图标仍不能走 `app:icon`（Drawable 槽位塞不进 HugeIcons），所以按钮上另铺一层 18dp 的
+    `FrameLayout` 交给 Compose；那层不可点、`importantForAccessibility="no"`，触摸落到按钮上
+  - 颜色只剩涟漪要灌（图标是 Compose 画的，底色描边由样式定死），同样登记在
+    `tint(...)` 里，随运行期调色板重跑
+  - 点击开 `NativeSelectMenu`（与长按会话、长按文件夹是同一个组件，走同一套容器变换）：
+    两项「按更新时间 / 按创建时间」，当前那项右侧打勾。起点是这颗按钮的窗口矩形
+  - 换完排序要滚回顶部：旧下标在新顺序下指向的是另一条会话，停在原处像是列表自己跳了一下。
+    但不能当场滚 —— 换排序是「写设置 → 仓库重查 → 新行推回来」三段异步，当场滚完之后
+    `submitList` 又会按 item id 把滚动位置迁回去。所以 `NativeSidebar#requestScrollToTop()`
+    给每个 Tab 记一个待办（带时刻），由那个 Tab 的适配器数据变化 observer 兑现；
+    待办一秒过期 —— 新顺序恰好跟旧的一样时适配器不报变化，挂着会被下一次无关刷新兑现，
+    用户就会看到列表莫名回到顶部
 
 ## 后台运行与视图增强（fork）
 

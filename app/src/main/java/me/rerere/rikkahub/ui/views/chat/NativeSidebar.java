@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.tabs.TabLayout;
 
@@ -224,6 +225,14 @@ public final class NativeSidebar extends LinearLayout {
      * 一秒足够走完一次重组，超时之后照旧认新推送。
      */
     private static final long PENDING_TAB_TIMEOUT_MS = 1000L;
+    /**
+     * 换排序之后那次「滚回顶部」的有效期。
+     *
+     * <p>待办由适配器的数据变化兑现（见 {@link #requestScrollToTop()}）。新顺序恰好
+     * 跟旧的一样时适配器不会报变化，待办就一直挂着 —— 下一次无关的刷新会把它兑现，
+     * 用户会看到列表莫名回到顶部。一秒够走完一次重查与重排。
+     */
+    private static final long PENDING_SCROLL_TIMEOUT_MS = 1000L;
     @Nullable private View updateCardSlot;
     @Nullable private View backupCardSlot;
     /**
@@ -1008,6 +1017,25 @@ public final class NativeSidebar extends LinearLayout {
         }
     }
 
+    /**
+     * 换排序之后把列表滚回顶部，而且要等新行真的到齐之后再滚。
+     *
+     * <p>换排序是「写设置 → 仓库重查 → 新行推回来」三段异步。当场滚是没用的：
+     * 那一刻列表里还是旧顺序的那批行，等新行到齐时 {@code submitList} 会把滚动位置
+     * 按 item id 迁到新位置上去 —— 于是又停在半路上。所以每个 Tab 记一个待办，
+     * 由它自己的适配器数据变化（{@link TabList#settlePendingScroll()}）兑现。
+     *
+     * <p>待办带时限（{@link #PENDING_SCROLL_TIMEOUT_MS}）：排序结果跟原来完全一样时
+     * 适配器不会报变化，待办就一直挂着，下一次无关的刷新会把列表莫名拉回顶部。
+     */
+    public void requestScrollToTop() {
+        long now = SystemClock.uptimeMillis();
+        for (TabList tab : tabLists.values()) {
+            tab.pendingScrollAt = now;
+            tab.scrollToTop();
+        }
+    }
+
     /** 当前滚到第几行、偏移多少。 */
     public int firstVisibleIndex() {
         RecyclerView list = currentList();
@@ -1072,6 +1100,11 @@ public final class NativeSidebar extends LinearLayout {
         @Nullable private List<SidebarRow> source;
         /** 这个 Tab 露过面没有。淡入只在第一次播。 */
         boolean shown;
+        /**
+         * 欠着的那次「滚回顶部」，记的是请求时刻（{@link SystemClock#uptimeMillis}）。
+         * 0 表示没有待办。见 {@link #requestScrollToTop()}。
+         */
+        long pendingScrollAt;
 
         TabList(@NonNull String key) {
             this.key = key;
@@ -1088,6 +1121,62 @@ public final class NativeSidebar extends LinearLayout {
             adapter.setListener(new AdapterBridge());
             list.setAdapter(adapter);
             for (RecyclerView.OnScrollListener l : scrollListeners) list.addOnScrollListener(l);
+            // 换排序的待办要等新行真的填进来才兑现：submitList 的 DiffUtil 是异步的，
+            // 提交那一刻列表里还是旧顺序的那批行，滚下去也没用。
+            // 只覆盖两参的 onItemRangeChanged：三参版在基类里就是转发给它，
+            // 两个都覆盖会重复触发一次
+            adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+                @Override
+                public void onChanged() {
+                    settlePendingScroll();
+                }
+
+                @Override
+                public void onItemRangeChanged(int positionStart, int itemCount) {
+                    settlePendingScroll();
+                }
+
+                @Override
+                public void onItemRangeInserted(int positionStart, int itemCount) {
+                    settlePendingScroll();
+                }
+
+                @Override
+                public void onItemRangeRemoved(int positionStart, int itemCount) {
+                    settlePendingScroll();
+                }
+
+                @Override
+                public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
+                    settlePendingScroll();
+                }
+            });
+        }
+
+        /** 滚到第一条。{@code scrollToPositionWithOffset} 让第一行贴着列表顶，不留半行。 */
+        void scrollToTop() {
+            RecyclerView.LayoutManager manager = list.getLayoutManager();
+            if (manager instanceof LinearLayoutManager) {
+                ((LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
+            }
+        }
+
+        /**
+         * 兑现换排序欠下的那次滚动。
+         *
+         * <p>带时限：新顺序恰好跟旧的一样时适配器不会报变化，待办就一直挂着 ——
+         * 下一次无关的刷新会把它兑现，用户会看到列表莫名回到顶部。
+         *
+         * <p>走 {@code post} 而不是当场滚：这个回调是在 {@code dispatchUpdatesTo}
+         * 里发的，那时 RecyclerView 正处在自己的一次更新中，立刻改滚动位置
+         * 会跟它排下来的布局打架。挪到下一帧，布局已经按新顺序排好，滚得准。
+         */
+        private void settlePendingScroll() {
+            if (pendingScrollAt == 0) return;
+            boolean fresh = SystemClock.uptimeMillis() - pendingScrollAt
+                    <= PENDING_SCROLL_TIMEOUT_MS;
+            pendingScrollAt = 0;
+            if (fresh) list.post(this::scrollToTop);
         }
 
         /**
@@ -1292,19 +1381,21 @@ public final class NativeSidebar extends LinearLayout {
             }
         });
 
-        MaterialCardView sortCard = folderBar.findViewById(R.id.l3_native_sort_card);
-        sortCard.setOnClickListener(v -> {
+        MaterialButton sortButton = folderBar.findViewById(R.id.l3_native_sort_button);
+        sortButton.setOnClickListener(v -> {
+            // 起点交上去：菜单的容器变换要从这颗按钮长出来，没有矩形就只能整窗淡入
             if (listener != null) listener.onSortClick(v);
         });
         // Tab 的配色有自己的 applyFolderTabColors()，setTheme 里已经直调，这里不重复登记。
-        // 排序按钮没有，建好就再没碰过颜色 —— 登记进来
+        // 排序按钮是 M3 的 Standard 形态（透明容器、无描边、只剩状态层），
+        // 只剩涟漪与图标两处颜色要灌 —— 布局里写 ?attr 只会拿到静态主题的 baseline 色。
+        // 底色与描边由样式写死成透明 / 0dp，图标不是 Drawable（Compose 画），
+        // 所以 setBackgroundTintList / setIconTint 在这里都是多余的
         tint(folderBar, () -> {
             bindIconNow(folderBar.findViewById(R.id.l3_native_sort_icon), ICON_SORT,
                     colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
-            sortCard.setCardBackgroundColor(colorAttr(
-                    com.google.android.material.R.attr.colorSurfaceContainerLow));
-            sortCard.setRippleColor(stateLayer(colorAttr(
-                    com.google.android.material.R.attr.colorOnSurface)));
+            sortButton.setRippleColor(stateLayer(colorAttr(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant)));
         });
 
         // 顶栏里的两个 Compose 插槽
