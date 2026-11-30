@@ -392,6 +392,11 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     让的份额取 `TopAppBarDefaults.windowInsets`（正是原 `TopAppBar` 自己会让的那一份：
     systemBars 的顶边 + 左右），不用 `safeDrawing`：后者把输入法也算进来，
     这一页没有输入框，多算的那一截只是把标题往上顶
+  - 底部弹层的底板圆角之前是 0：`applyColors` 里用 `setBackgroundColor` 把
+    `design_bottom_sheet` 的主题背景整个换掉了，而那份背景正是带形状的
+    `MaterialShapeDrawable` —— 底色是换上了，圆角跟着一起没。现在两者都走
+    `NativeSheetBackground.apply`：按同一份形状重造背景（顶部两角 24dp、下沿平贴），
+    只换填充色。侧栏里的昵称/头像弹层同一个毛病，一起改了
   - 点标题开底部弹层（`NativeSidebarTitleSheet`）：上行 Outline 单行输入框改标题，
     12 字上限；中间一排 `MaterialButtonToggleGroup` 选字体，四颗按钮各用自己那款字
     写自己，选之前就看得见效果

@@ -230,10 +230,13 @@ public final class NativeNicknameSheet {
                 (onPrimary & 0x00FFFFFF) | 0x1F000000));
         cancelButton.setTextColor(primary);
 
-        View content = dialog.findViewById(
+        // 底板：底色要跟运行期调色板走，但 setBackgroundColor 会把主题那份带形状的
+        // 背景整个换掉 —— 圆角跟着一起没，顶部成了直角。按同一份形状重造一个
+        View sheet = dialog.findViewById(
                 com.google.android.material.R.id.design_bottom_sheet);
-        if (content != null) {
-            content.setBackgroundColor(current.surfaceContainerLow);
+        if (sheet != null) {
+            NativeSheetBackground.apply(sheet, current.surfaceContainerLow,
+                    dialog.getContext().getResources().getDisplayMetrics().density);
         }
     }
 }
