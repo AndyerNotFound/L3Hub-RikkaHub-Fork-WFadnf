@@ -14,6 +14,8 @@
   与下面快捷入口那几行的文字左缘对齐（侧栏本体 8dp padding + entryLp 的 8dp margin）。
   按钮拉满整行而不是 wrap_content：右边缘那 4dp 才有东西可量，点击区域也顺手变大。
 
+  按钮 56dp + 上下各 4dp = 64dp，与其它页面的 TopAppBar 同高（设置页那份 expandedHeight）。
+
   颜色由 NativeSidebarTitleBar 从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
 -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
@@ -23,7 +25,7 @@
       android:id="@+id/l3_native_sidebar_title"
       style="@style/Widget.Material3Expressive.Button.TextButton"
       android:layout_width="match_parent"
-      android:layout_height="48dp"
+      android:layout_height="56dp"
       android:ellipsize="end"
       android:gravity="start|center_vertical"
       android:insetBottom="0dp"

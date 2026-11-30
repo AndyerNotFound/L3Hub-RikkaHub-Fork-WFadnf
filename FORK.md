@@ -394,6 +394,11 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     让的份额取 `TopAppBarDefaults.windowInsets`（正是原 `TopAppBar` 自己会让的那一份：
     systemBars 的顶边 + 左右），不用 `safeDrawing`：后者把输入法也算进来，
     这一页没有输入框，多算的那一截只是把标题往上顶
+  - **顶栏高度统一到 64dp**（`ui/style/StyledComponents.kt` 里 `TopAppBar` 的
+    `expandedHeight`，设置页用的就是它）：聊天页 `l3_native_chat_header.xml`
+    的 toolbar 行原来是 demo 的 56dp，侧栏标题按钮 48dp + 上下各 4dp 也是 56dp，
+    两处都比设置页矮一截。现在前者 64dp，后者按钮 56dp + 上下各 4dp = 64dp ——
+    切页时顶栏那一行不跳
   - 底部弹层的底板圆角之前是 0：`applyColors` 里用 `setBackgroundColor` 把
     `design_bottom_sheet` 的主题背景整个换掉了，而那份背景正是带形状的
     `MaterialShapeDrawable` —— 底色是换上了，圆角跟着一起没。现在两者都走

@@ -31,7 +31,8 @@ import java.util.List;
 import me.rerere.rikkahub.R;
 
 /**
- * The native chat header: a 56dp Material 3 Expressive toolbar row plus a 48dp fixed tab strip.
+ * The native chat header: a 64dp Material 3 Expressive toolbar row plus a 48dp fixed tab strip.
+ * The row is 64dp — the height every Compose TopAppBar in the app uses — not the demo's 56dp.
  *
  * <p>This is a plain {@link View}, not an Activity and not a Fragment host. It owns no page
  * content, no pager and no text field:

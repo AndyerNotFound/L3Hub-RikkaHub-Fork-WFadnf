@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Native Material 3 Expressive chat header: a 56dp toolbar row plus a 48dp fixed tab strip.
+  Native Material 3 Expressive chat header: a 64dp toolbar row plus a 48dp fixed tab strip.
   Ported from the demo sample's activity_main.xml (MIT, see the license appendix).
+  The toolbar row is 64dp to match the Compose TopAppBar every other page uses (the demo's 56dp).
 
   Deliberate differences from the demo markup:
   * No ViewPager2 / FragmentStateAdapter here. Page content stays in Compose on the main
@@ -22,7 +23,7 @@
   <LinearLayout
       android:id="@+id/l3_native_toolbar_row"
       android:layout_width="match_parent"
-      android:layout_height="56dp"
+      android:layout_height="64dp"
       android:baselineAligned="false"
       android:gravity="center_vertical"
       android:orientation="horizontal"
