@@ -1427,19 +1427,28 @@ public final class NativeSidebar extends LinearLayout {
         button.setOnClickListener(v -> onClick.accept(v));
 
         FrameLayout trailing = row.findViewById(R.id.l3_native_entry_trailing);
+        MaterialButton trailingButton = row.findViewById(R.id.l3_native_entry_trailing_button);
         if (trailingIconKey != null) {
             trailing.setVisibility(VISIBLE);
             if (trailingDescription != null) {
-                trailing.setContentDescription(trailingDescription);
+                trailingButton.setContentDescription(trailingDescription);
             }
-            // 图标挂在里面那个 18dp 的位里，不是挂在 40dp 的热区上 ——
-            // 后者会把图标撑到跟热区一样大，比其余各行的图标粗一圈。
-            tint(trailing, () -> bindIconNow(
-                    row.findViewById(R.id.l3_native_entry_trailing_icon),
-                    trailingIconKey,
-                    colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)));
+            // 与主行同一套配色：同一层容器色、同一层状态层。两颗按钮并排时
+            // 一边有底色一边没有，看起来就像少画了半截
+            tint(trailing, () -> {
+                trailingButton.setBackgroundTintList(ColorStateList.valueOf(
+                        colorAttr(com.google.android.material.R.attr.colorSurfaceContainer)));
+                trailingButton.setRippleColor(stateLayer(colorAttr(
+                        com.google.android.material.R.attr.colorOnSurface)));
+                // 图标挂在里面那个 18dp 的位里，不是挂在 40dp 的热区上 ——
+                // 后者会把图标撑到跟热区一样大，比其余各行的图标粗一圈
+                bindIconNow(
+                        row.findViewById(R.id.l3_native_entry_trailing_icon),
+                        trailingIconKey,
+                        colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
+            });
             if (onTrailingClick != null) {
-                trailing.setOnClickListener(v -> onTrailingClick.accept(v));
+                trailingButton.setOnClickListener(v -> onTrailingClick.accept(v));
             }
         } else {
             trailing.setVisibility(GONE);
