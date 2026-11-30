@@ -450,9 +450,14 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     读不出来的那一款只丢自己，不拖垮整条链
 - 选择菜单的调色板之前只接了一半：`colorAttr()` 是现读的，但布局里写 `?attr` 的那几处
   走静态 `Theme.L3Hub.NativeChat`（Neko 的青绿色卡），从没被覆盖。漏的六处：
-  - 首卡底色 / 描边（`?attr/colorSurfaceContainer`、`colorOutlineVariant`）——
+  - 首卡底色（`?attr/colorSurfaceContainer`）——
     第二组起是 `createGroupContainer` 现建的、已走 `colorAttr`，
     于是多组菜单会出现「首卡绿、其余组正常」。抽 `applyCardColors` 给两边共用
+  - 卡片不描边：`MaterialContainerTransform` 画出来的形状只有填充色，
+    描边是卡片沿着轮廓内侧自己描的一圈 —— 展开的最后几帧、收起的头几帧，
+    那圈线会浮在变换的形状外面，看起来像「形状贴不上」。
+    层次交给 `cardElevation` 的阴影。首卡与 `createGroupContainer` 现建的组卡
+    都走 `applyCardColors`，两边都清掉
   - 菜单项主标题（`?attr/colorOnSurface`）、副标题（`colorOnSurfaceVariant`）、
     对勾（`colorPrimary`）—— 在 `addItemView` 里按运行期调色板逐个重灌
   - `setTheme` 之前只存字段，菜单**开着**时切调色板不会重刷：已渲染的 View 不会自己

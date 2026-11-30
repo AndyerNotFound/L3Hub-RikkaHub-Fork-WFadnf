@@ -700,19 +700,22 @@ public final class NativeSelectMenu {
      * </ul>
      */
     /**
-     * 一张分组卡的底色与描边。
+     * 一张分组卡的底色、高度与描边。
      *
-     * <p>首卡是从 XML inflate 的，那两处写的是 {@code ?attr}，解析出来是静态主题的
+     * <p>首卡是从 XML inflate 的，那几处写的是 {@code ?attr}，解析出来是静态主题的
      * 青绿色卡；第二组起是 {@link #createGroupContainer} 现建的。两边都走这一个方法，
      * 才不会出现「首卡绿、其余组正常」。
+     *
+     * <p>不描边：{@link MaterialContainerTransform} 画出来的形状只有填充色，
+     * 而描边是卡片自己沿着轮廓内侧描的一圈。两边一叠，展开的最后几帧和收起的
+     * 头几帧就能看到那圈线浮在变换的形状外面 —— 看起来像「形状贴不上」。
+     * 层次靠 elevation 的阴影表达就够了。
      */
     private void applyCardColors(@NonNull MaterialCardView card) {
         card.setCardBackgroundColor(colorAttr(
                 com.google.android.material.R.attr.colorSurfaceContainer));
         card.setCardElevation(dp(3));
-        card.setStrokeColor(colorAttr(
-                com.google.android.material.R.attr.colorOutlineVariant));
-        card.setStrokeWidth(dp(1));
+        card.setStrokeWidth(0);
     }
 
     private void applyGroupCorners(
