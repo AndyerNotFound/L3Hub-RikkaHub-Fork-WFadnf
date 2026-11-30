@@ -93,10 +93,13 @@ public final class NativeHome extends LinearLayout {
         /**
          * 开一个新会话。
          *
-         * <p>与会话行同一个导航模型：首页之上再压一页会话，返回落回首页。
-         * 不因为它「是新建的」就走另一条路 —— 那样同一个会话页会有两种返回语义。
+         * <p>与会话行走同一条路：开独立窗口 + 容器变换，会话页从这一行长出来，
+         * 返回时收回这一行。不因为它「是新建的」就走另一条路 ——
+         * 那样同一个会话页会有两种返回语义。
+         *
+         * @param anchor 触发的那一行。容器变换要拿它的窗口矩形当起点
          */
-        void onNewChat();
+        void onNewChat(@NonNull View anchor);
         /**
          * 打开设置。
          *
@@ -163,6 +166,15 @@ public final class NativeHome extends LinearLayout {
     private static final String ICON_ACTION_SETTINGS = "settings";
 
     private final LinearLayout header;
+    /**
+     * 包住 header 的裁剪窗口。收起时改的是这一层的高度，不是 header 自己的。
+     *
+     * <p>改 header 自己的高度会让子视图被 layout 到溢出位置：MaterialCard /
+     * MaterialButton 的涟漪画在自己的 canvas 上，溢出的部分直接画到下面的列表上，
+     * 触摸也会漏下去 —— 表现就是「按列表，涟漪从整个滚动区扩散出来」。
+     * 容器裁剪同时管绘制和命中，两个毛病一起没有。
+     */
+    private final FrameLayout headerClip;
     /** Tab 条那一层：夹在可收起区与列表之间，不参与收起。 */
     private final FrameLayout tabBar;
     /** 会话列表的容器：每个 Tab 一个 {@link RecyclerView}，切 Tab 只换可见的那一个。 */
@@ -406,6 +418,7 @@ public final class NativeHome extends LinearLayout {
 
         LayoutInflater.from(context).inflate(R.layout.l3_native_home, this, true);
         header = findViewById(R.id.l3_native_home_header);
+        headerClip = findViewById(R.id.l3_native_home_header_clip);
         tabBar = findViewById(R.id.l3_native_home_tab_bar);
         listContainer = findViewById(R.id.l3_native_home_list_container);
         bottom = findViewById(R.id.l3_native_home_bottom);
@@ -1157,10 +1170,10 @@ public final class NativeHome extends LinearLayout {
             headerAnimator.cancel();
             headerAnimator = null;
         }
-        if (headerNaturalHeight <= 0) headerNaturalHeight = header.getHeight();
+        if (headerNaturalHeight <= 0) headerNaturalHeight = headerClip.getHeight();
         if (headerNaturalHeight <= 0) {
             // 还没量过：直接按可见性切，别去插值一个未知高度
-            header.setVisibility(collapsed ? GONE : VISIBLE);
+            headerClip.setVisibility(collapsed ? GONE : VISIBLE);
             headerCollapse = target;
             return;
         }
@@ -1176,17 +1189,17 @@ public final class NativeHome extends LinearLayout {
         animator.start();
     }
 
-    /** 把收起比例落到 View 上：高度插值 + 透明度跟着走。 */
+    /** 把收起比例落到裁剪窗口上：高度插值 + 透明度跟着走。 */
     private void applyHeaderCollapse(float fraction) {
         headerCollapse = fraction;
-        ViewGroup.LayoutParams lp = header.getLayoutParams();
+        ViewGroup.LayoutParams lp = headerClip.getLayoutParams();
         if (lp != null) {
             if (fraction <= 0f) {
                 // 展开到底：还原成自适应高度。留着插值算出来的固定值，
                 // 之后更新卡 / 备份卡出现时就会被那个旧高度裁掉。
                 //
                 // 这里**不清** headerNaturalHeight：清掉之后下一次收起会去读
-                // header.getHeight()，而此刻它刚被设成 wrap_content、还没重新布局，
+                // headerClip.getHeight()，而此刻它刚被设成 wrap_content、还没重新布局，
                 // 读回来是 0 —— 于是「收起」直接跳成 GONE，动画没了。
                 // 缓存失效只发生在 buildHeader 重建子视图时。
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -1194,11 +1207,11 @@ public final class NativeHome extends LinearLayout {
                 int height = Math.round(headerNaturalHeight * (1f - fraction));
                 lp.height = Math.max(0, height);
             }
-            header.setLayoutParams(lp);
+            headerClip.setLayoutParams(lp);
         }
-        header.setAlpha(1f - fraction);
+        headerClip.setAlpha(1f - fraction);
         // 收到 0 时彻底不占位，也不参与命中测试
-        header.setVisibility(fraction >= 1f ? GONE : VISIBLE);
+        headerClip.setVisibility(fraction >= 1f ? GONE : VISIBLE);
     }
 
     /** 多选态结束时把顶部恢复成展开：那时工具条已经换回来了。 */
@@ -1211,13 +1224,13 @@ public final class NativeHome extends LinearLayout {
         // 不在这里清 headerNaturalHeight：同 applyHeaderCollapse 的理由 ——
         // 复位之后 View 还没重新布局，下一次收起读 getHeight() 会读到 0
         headerCollapse = 0f;
-        ViewGroup.LayoutParams lp = header.getLayoutParams();
+        ViewGroup.LayoutParams lp = headerClip.getLayoutParams();
         if (lp != null) {
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            header.setLayoutParams(lp);
+            headerClip.setLayoutParams(lp);
         }
-        header.setAlpha(1f);
-        header.setVisibility(VISIBLE);
+        headerClip.setAlpha(1f);
+        headerClip.setVisibility(VISIBLE);
     }
 
     // endregion
@@ -1521,7 +1534,7 @@ public final class NativeHome extends LinearLayout {
                 null,
                 null,
                 v -> {
-                    if (listener != null) listener.onNewChat();
+                    if (listener != null) listener.onNewChat(v);
                 },
                 null,
                 true

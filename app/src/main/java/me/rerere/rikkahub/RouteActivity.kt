@@ -5,9 +5,11 @@ package me.rerere.rikkahub
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -45,6 +47,7 @@ import coil3.svg.SvgDecoder
 import com.arkivanov.decompose.DecomposeSettings
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.retainedComponent
+import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
@@ -82,6 +85,9 @@ import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
 
 private const val TAG = "RouteActivity"
+
+/** M3 容器变换的标准时长。与 NavActivity 里那个常量同一个值 —— 两边必须一致。 */
+private const val CONTAINER_TRANSFORM_MS = 300L
 private const val ACTION_TRANSLATE = "me.rerere.rikkahub.action.TRANSLATE"
 private const val ACTION_MEDIA_CREATION = "me.rerere.rikkahub.action.MEDIA_CREATION"
 private const val EXTRA_CONVERSATION_ID = "conversationId"
@@ -184,13 +190,22 @@ class RouteActivity : ComponentActivity() {
         window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
         enableEdgeToEdge()
         disableNavigationBarContrast()
-        // 设置页是独立窗口，从侧边栏那颗按钮做容器变换过去。这边是「起点」那一侧：
-        // 退场回调负责在变换期间把共享元素的快照对上，返回时也靠它把按钮恢复出来。
-        // 不设这个回调，进去还有动画，回来就只剩一片生硬的跳回。
+        // 这一侧是「起点」：首页里点一行会话 / 一颗设置按钮，容器变换从这里长出去。
+        // 两个回调都要挂：
+        //  - exit：进去时把共享元素的快照对上；
+        //  - enter：返回时**这边是接收方**，系统要在这一侧找到那一行，
+        //    映射不到动画就退化成硬切。
+        //
+        // 还要自己设 sharedElementReturnTransition：系统把「把共享元素送回调用方」
+        // 这件事交给调用方播，读的是**调用方**窗口上的这一条。留空的话，
+        // 进去有容器变换、回来只剩一帧生硬跳回 —— 也就是「返回效果没了」。
         //
         // 必须在 super.onCreate 之前挂上：恢复现场时系统照当时的回调重建转场对象，
         // 晚一步，进程被回收后重进就只剩硬跳
+        setEnterSharedElementCallback(ReturnReceiverCallback())
         setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        window.sharedElementEnterTransition = buildContainerTransform(true)
+        window.sharedElementReturnTransition = buildContainerTransform(false)
         super.onCreate(savedInstanceState)
         if (CrashHandler.hasCrashed(this)) {
             startActivity(Intent(this, SafeModeActivity::class.java))
@@ -350,6 +365,48 @@ class RouteActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * 容器变换：起点是点的那一行 / 那颗按钮，终点是本窗口的 content。
+     *
+     * <p>与 [me.rerere.rikkahub.ui.activity.NavActivity] 里那份逐字一致 ——
+     * 两个窗口要播的是同一条变换，任何一边的参数不同，进出两个方向就对不上。
+     *
+     * <p>不铺 scrim：窗口里没有露出下面那一层的时刻（Compose 自己铺满底色），
+     * 默认那层 32% 黑只会把整屏压暗一下。
+     *
+     * <p>容器色也不单独设：终点内容是不透明的整页，遮不住任何缝隙，
+     * 而起点多半是文字行、本来就没有底色，硬填一层色反而会先冒出一块方块。
+     */
+    /**
+     * 接收方回调：返回动画收尾时，把那一行借出去的 transitionName 还回来。
+     *
+     * <p>名字是 {@code NavActivity.launch} 里 {@code makeSceneTransitionAnimation}
+     * 顺手写在被点的那一行上的，用完之后一直留着。留着的话，下一次点另一行时，
+     * 首页里就有两个 View 同名 —— 系统靠名字配对，挑到旧的那个就会收错行。
+     *
+     * <p>只在**接收方**这一侧清。退出方（点某一行进会话）不能清：
+     * 清掉之后返回时系统在首页里就找不到那一行了，容器变换直接退化成硬切。
+     */
+    private class ReturnReceiverCallback : MaterialContainerTransformSharedElementCallback() {
+        override fun onSharedElementEnd(
+            sharedElementNames: MutableList<String>,
+            sharedElements: MutableList<View>,
+            sharedElementSnapshots: MutableList<View>,
+        ) {
+            // super 先跑：它要把这一行的 bounds 记进 returnEndBounds，供反向使用
+            super.onSharedElementEnd(sharedElementNames, sharedElements, sharedElementSnapshots)
+            // 返回已经落地，名字用完了 —— 留给下一次点击重新挂
+            sharedElements.firstOrNull()?.transitionName = null
+        }
+    }
+
+    private fun buildContainerTransform(entering: Boolean) =
+        MaterialContainerTransform(this, entering).apply {
+            addTarget(android.R.id.content)
+            duration = CONTAINER_TRANSFORM_MS
+            scrimColor = Color.TRANSPARENT
+        }
 
     private fun disableNavigationBarContrast() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

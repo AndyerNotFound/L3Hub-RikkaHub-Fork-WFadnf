@@ -23,13 +23,29 @@
     android:orientation="vertical"
     android:padding="8dp">
 
-  <!-- 可收起区：滚动时高度收到 0 -->
-  <LinearLayout
-      android:id="@+id/l3_native_home_header"
+  <!--
+    可收起区的外层裁剪窗口：滚动时只改这一层的高度。
+
+    为什么不让 header 自己改高度：LinearLayout 被压到 0 高时，子视图仍会被
+    layout 到溢出位置，而子视图（MaterialCard / MaterialButton）的涟漪是画在
+    自己 canvas 上的 —— 溢出的那部分会画到下面的列表上，触摸也会漏下去，
+    于是「按一下列表，涟漪从整个滚动区里扩散出来」。
+
+    改外层容器就没有这个问题：clipChildren 裁绘制，容器高度 0 时
+    dispatchTouchEvent 也命中不到里面的子视图。
+  -->
+  <FrameLayout
+      android:id="@+id/l3_native_home_header_clip"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:clipChildren="true"
-      android:orientation="vertical" />
+      android:clipChildren="true">
+
+    <LinearLayout
+        android:id="@+id/l3_native_home_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+  </FrameLayout>
 
   <!-- Tab 条：不参与收起，滚到哪都停在列表正上方 -->
   <FrameLayout

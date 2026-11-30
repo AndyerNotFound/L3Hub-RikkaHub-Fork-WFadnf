@@ -24,8 +24,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
+import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -67,9 +67,6 @@ fun HomePage(fromChatId: Uuid?) {
     val themedContext = rememberNativeChatContext()
     val theme = nativeChatTheme()
     val appContext = LocalContext.current
-    // 首页里所有「打开会话」的入口都落在这条逻辑栈上：点一行、点新会话，
-    // 都是往上压一页，返回落回首页。同一页只有一种返回语义。
-    val navController = LocalNavController.current
 
     // 标题文案：存进设置，空串表示没改过
     val savedTitle = settings.displaySetting.homeTitle
@@ -217,10 +214,15 @@ fun HomePage(fromChatId: Uuid?) {
         NativeHomeHost(
             listVm = listVm,
             currentConversationId = fromChatId,
-            // 新会话：首页是逻辑栈的根，往上压一页会话，返回落回首页。
-            // 与点一行会话同一条路 —— 同一页不该有两种返回语义
-            onNewChat = {
-                navController.navigate(Screen.Chat(id = Uuid.random().toString()))
+            // 新会话：与点一行会话同一条路 —— 开独立窗口 + 容器变换，
+            // 会话页从这一行长出来，返回收回这一行。
+            // 同一页只有一种返回语义，不因为它是「新建的」就换一条路
+            onNewChat = { anchor ->
+                ChatActivity.launch(
+                    appContext,
+                    Screen.Chat(id = Uuid.random().toString()),
+                    anchor,
+                )
             },
             // 备份卡与助手选择器里的「设置」也走同一个窗口。
             // 它们没有可以当锚点的按钮，退化成普通的窗口进场

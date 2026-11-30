@@ -68,6 +68,7 @@ import me.rerere.rikkahub.ui.views.chat.HomeRow
 import me.rerere.rikkahub.ui.views.chat.HomeRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
+import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.DestinationActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -96,12 +97,15 @@ internal fun NativeHomeHost(
      * 开新会话。
      *
      * <p>两个宿主给的实现不一样，因为「新会话」在两种形态里的落点本来就不同：
-     * 竖屏首页是逻辑栈的根，新会话是往上压一页（返回落回首页）；
-     * 横屏左栏常驻、会话在右列，新会话是原地换掉右列那一条（没有「返回上一页会话」这回事）。
+     * 竖屏首页是独立窗口 + 容器变换（会话从那一行长出来，返回收回那一行）；
+     * 横屏左栏常驻、会话在右列，新会话是原地换掉右列那一条
+     * （没有「返回上一页会话」这回事，也就不需要窗口）。
      *
-     * <p>但同一个宿主里，它与「点一行会话」必须是同一条路 —— 同一页只有一种返回语义。
+     * <p>但同一个宿主里，它与「点一行会话」必须走同一条路 —— 同一页只有一种返回语义。
+     *
+     * @param anchor 触发的那一行。竖屏拿它当容器变换的起点；横屏不用。
      */
-    onNewChat: () -> Unit,
+    onNewChat: (View) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = LocalNavController.current
@@ -317,9 +321,14 @@ internal fun NativeHomeHost(
                     setConversationListListener(object : NativeHome.ConversationListListener {
                         override fun onConversationClick(conversationId: String, rowView: View) {
                             val id = NativeHome.toUuid(conversationId) ?: return
-                            // 点一行 = 换到那一页会话，首页留在栈底。
-                            // 叠层由 AppNavigator 统一处理（Screen.Chat 走 openConversation）
-                            navController.navigate(Screen.Chat(id = id.toString()))
+                            // 开独立窗口，起点是这一行 —— 容器变换跨不过 Activity 边界，
+                            // 只有两个真实窗口才能让「这一行长成会话页、返回时收回这一行」成立。
+                            // 代价：返回是关窗口而不是弹栈，首页与聊天页不在同一条栈上
+                            ChatActivity.launch(
+                                appContext,
+                                Screen.Chat(id = id.toString()),
+                                rowView,
+                            )
                         }
 
                         override fun onConversationLongClick(rowView: View, row: HomeRow) {
@@ -348,7 +357,7 @@ internal fun NativeHomeHost(
                     setListener(object : NativeHome.Listener {
                         // 新会话与点一行会话走同一条栈：首页之上压一页，返回落回首页。
                         // 同一页只有一种返回语义 —— 不因为它是「新建的」就另开窗口
-                        override fun onNewChat() = onNewChat()
+                        override fun onNewChat(anchor: View) = onNewChat(anchor)
 
                         override fun onOpenSettings(anchor: View) =
                             SettingsActivity.launch(appContext, anchor)
@@ -428,9 +437,13 @@ internal fun NativeHomeHost(
                                 selectionMode = false
                                 selectedIds = emptySet()
                                 if (conversationIds.any { it == currentConversationId?.toString() }) {
-                                    // 删掉的正是当前这条：在同一个窗口里换成一个新会话。
-                                    // 首页是逻辑栈的根，入栈之后返回仍然落在首页
-                                    navController.navigate(Screen.Chat(id = Uuid.random().toString()))
+                                    // 删掉的正是当前这条：开一个新会话窗口。
+                                    // 往本窗口栈里塞会话页不行 —— 这里是首页，
+                                    // 会话该在它自己那一层（容器变换要两个真实窗口）
+                                    ChatActivity.launch(
+                                        appContext,
+                                        Screen.Chat(id = Uuid.random().toString()),
+                                    )
                                 }
                             }
                         }
@@ -516,7 +529,10 @@ internal fun NativeHomeHost(
                     scope.launch {
                         listVm.deleteConversation(conversation).join()
                         if (conversation.id == currentConversationId) {
-                            navController.navigate(Screen.Chat(id = Uuid.random().toString()))
+                            ChatActivity.launch(
+                                appContext,
+                                Screen.Chat(id = Uuid.random().toString()),
+                            )
                         }
                     }
                 }
