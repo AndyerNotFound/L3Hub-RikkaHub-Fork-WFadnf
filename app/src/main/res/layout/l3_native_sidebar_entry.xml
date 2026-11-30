@@ -1,45 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  快捷入口的一行：图标 + 文字，可选一个浮在行尾之上的小按钮（历史记录那行的搜索）。
+  快捷入口的一行：图标 + 文字，行尾可选一颗独立的小按钮（历史记录那行的搜索）。
 
-  形态是 M3 的 Standard —— 没有容器、没有描边，只剩状态层（涟漪）。
-  底色写 transparent、描边 0dp 是硬要求：这里是静态的 Theme.L3Hub.NativeChat，
-  写 ?attr/colorSurfaceContainerLow 会拿到 baseline 灰，跟运行期调色板对不上。
-  颜色由 NativeSidebar#buildEntry 从 NativeChatTheme 里灌进来。
+  为什么容器是 MaterialButton 而不是 MaterialCardView：要按下时那一下形状变形。
+  M3 Expressive 的按钮按 `stateListShapeAppearance`（@xml/m3expressive_button_shape_state_list）
+  自己把圆角从 Full 收到 CornerSmall，CardView 没有这条。行高 40dp，Full 就是 20dp
+  圆角 —— 与原来的 cardCornerRadius 一模一样，按下才收窄。
 
-  为什么根是 FrameLayout 而不是直接把 MaterialCardView 当根：
-  行尾那颗小按钮要和整行**分离** —— 它是叠在行尾之上的一块独立按钮，
-  不是被包在行里的子控件。这样它的热区、涟漪、圆角都是自己的，
-  点它不会连带点亮整行，点行尾空白也不会误触它。
+  为什么按钮上还要叠一层内容：HugeIcons 的 pathData 在 Java 侧拿不到，图标只能由
+  Compose 画。按钮自己是 TextView，塞不进第二个 View，所以内容（图标 + 文字）单独一层
+  盖在上面 —— 那层不可点、`importantForAccessibility="no"`，触摸落到下面的按钮上。
+  与文件夹条末尾那颗排序按钮同一套做法。
 
-  外边距：卡片这里必须写 0dp。NativeSidebar#entryLp 每次都会新建 LayoutParams
-  覆盖掉 XML 的 margin，横向那 8dp 由它统一给（三行等距）；
-  卡片要是自己也留着 8dp，历史这一行就会比下面两行窄一圈 —— 那正是要修的对不齐。
+  行尾那颗搜索按钮不再叠在行上，而是与主按钮**并排**：两个热区各自独立，点搜索不会
+  连带点亮整行。它跟主按钮之间留 4dp —— 正好等于 `entryLp()` 的 topMargin，
+  也就是「消息历史」与下面「媒体创作」那行之间的垂直间距，横竖对得上。
+
+  外边距：根这里必须写 0dp。NativeSidebar#entryLp 每次都会新建 LayoutParams
+  覆盖掉 XML 的 margin，横向那 8dp 由它统一给（三行等距）。
+
+  颜色由 NativeSidebar#buildEntry 从 NativeChatTheme 里灌进来：XML 里的 ?attr
+  解析的是静态的 Theme.L3Hub.NativeChat，跟运行期调色板对不上。
 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/l3_native_entry_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
-  <com.google.android.material.card.MaterialCardView
-      android:id="@+id/l3_native_entry_card"
-      android:layout_width="match_parent"
+  <!-- 主行。没有行尾按钮时 weight 把它撑满整行；有的话它自动让出 40dp + 4dp -->
+  <FrameLayout
+      android:id="@+id/l3_native_entry_button_wrap"
+      android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_marginHorizontal="0dp"
-      android:clickable="true"
-      android:focusable="true"
-      app:cardBackgroundColor="@android:color/transparent"
-      app:cardCornerRadius="20dp"
-      app:cardElevation="0dp"
-      app:rippleColor="?attr/colorOnSurface"
-      app:strokeWidth="0dp">
+      android:layout_weight="1">
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/l3_native_entry_button"
+        style="@style/Widget.L3Hub.SidebarEntryButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        android:minHeight="40dp"
+        android:minWidth="0dp"
+        android:padding="0dp" />
+
+    <!--
+      内容层：图标 + 文字。整层不可点、不进无障碍树 —— 它只是画在按钮上的字，
+      点击与语义都由下面那颗按钮负责。
+    -->
     <LinearLayout
         android:id="@+id/l3_native_entry_main"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:gravity="center_vertical"
+        android:importantForAccessibility="no"
         android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
@@ -56,15 +77,15 @@
           android:id="@+id/l3_native_entry_text"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:textAppearance="?attr/textAppearanceBodyMedium"
-          android:textColor="?attr/colorOnSurface"
+          android:ellipsize="end"
           android:maxLines="1"
-          android:ellipsize="end" />
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurface" />
     </LinearLayout>
-  </com.google.android.material.card.MaterialCardView>
+  </FrameLayout>
 
   <!--
-    行尾那颗小按钮，叠在整行之上。没有时 GONE，不占位。
+    行尾那颗独立按钮。没有时 GONE，不占位。
 
     尺寸 40dp 是热区，里面的图标位是 18dp —— 与其余各行的图标等大。
     图标要是直接填满 40dp，会比同屏别的图标大一圈，看着像换了一套图标。
@@ -73,8 +94,7 @@
       android:id="@+id/l3_native_entry_trailing"
       android:layout_width="40dp"
       android:layout_height="40dp"
-      android:layout_gravity="end|center_vertical"
-      android:layout_marginEnd="4dp"
+      android:layout_marginStart="4dp"
       android:background="?attr/selectableItemBackgroundBorderless"
       android:clickable="true"
       android:focusable="true"
@@ -86,4 +106,4 @@
         android:layout_height="18dp"
         android:layout_gravity="center" />
   </FrameLayout>
-</FrameLayout>
+</LinearLayout>

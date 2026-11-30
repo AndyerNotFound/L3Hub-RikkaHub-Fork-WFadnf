@@ -352,8 +352,20 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 头像本体是 Compose 的 `UIAvatar`，它的 Surface 会吃掉触摸，所以槽位上盖一层透明转发，
     保证「整卡可点」在头像那一片也成立
   - 弹层是 `BottomSheetDialog` + 运行期调色板（描边、hint、计数器、错误色、按钮）
-- 快捷入口的「聊天历史」行拆成两块：整行是「聊天历史」大按钮，行尾一颗独立的 40dp 搜索小按钮
-  叠在它之上（不在行的布局里占宽），两者各自有自己的涟漪与热区 —— 点搜索不会连带点亮整行
+- 快捷入口那三行改成 M3 的 Text button 形态（`Widget.L3Hub.SidebarEntryButton`）：
+  容器从 `MaterialCardView` 换成 `MaterialButton`，为的是按下时那一下形状变形 ——
+  M3 Expressive 按 `stateListShapeAppearance`（`@xml/m3expressive_button_shape_state_list`）
+  把圆角从 Full 收到 CornerSmall，CardView 没有这条。行高 40dp，Full 就是 20dp，
+  与原来那张卡片的圆角一模一样，按下才收窄
+  - 图标仍由 Compose 画（HugeIcons 的 pathData 在 Java 侧拿不到），所以按钮上叠一层
+    不可点的内容层；那层不进无障碍树，触摸落到按钮上 —— 与排序按钮同一套做法
+  - 底色走 `colorSurfaceContainer`（比侧栏底板 `SurfaceContainerLow` 高一档），
+    由 `buildEntry` 每次 setTheme 重灌；样式里写 `?attr` 会拿到静态主题的青绿
+  - 「聊天历史」行拆成两块：整行是「聊天历史」大按钮（weight 1），行尾一颗独立的
+    40dp 搜索小按钮**并排**（原来叠在行上、不占宽）。两者各自有涟漪与热区 ——
+    点搜索不会连带点亮整行
+  - 两个按钮之间留 4dp，正好等于 `entryLp()` 的 topMargin，也就是「聊天历史」与
+    下面「媒体创作」那行之间的垂直间距，横竖对得上
   - 小按钮里 18dp 的图标位，与其余各行的图标等大；图标不再直接填满 40dp 热区
   - 三行的横向外边距统一由 `entryLp()` 给（8dp），历史行不再比下面两行窄一圈
 - 文件夹 Tab 支持长按：菜单三项「重命名 / 绑定工作区 / 删除」，与全量视图里长按文件夹标题一致

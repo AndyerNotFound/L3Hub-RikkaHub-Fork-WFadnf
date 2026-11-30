@@ -1410,24 +1410,23 @@ public final class NativeSidebar extends LinearLayout {
     ) {
         View row = LayoutInflater.from(getContext())
                 .inflate(R.layout.l3_native_sidebar_entry, header, false);
-        // Standard：不要容器、不要描边，只剩状态层。
+        // Text button 形态：有一层薄容器，按下时形状从 Full 收到 CornerSmall。
         // 颜色从运行期调色板灌进来 —— 布局里那些 ?attr 走的是静态主题的 baseline 紫灰。
-        MaterialCardView card = row.findViewById(R.id.l3_native_entry_card);
+        MaterialButton button = row.findViewById(R.id.l3_native_entry_button);
         TextView label = row.findViewById(R.id.l3_native_entry_text);
         label.setText(text);
         tint(row, () -> {
-            card.setCardBackgroundColor(Color.TRANSPARENT);
-            card.setStrokeWidth(0);
-            card.setRippleColor(stateLayer(colorAttr(
+            button.setBackgroundTintList(ColorStateList.valueOf(
+                    colorAttr(com.google.android.material.R.attr.colorSurfaceContainer)));
+            button.setRippleColor(stateLayer(colorAttr(
                     com.google.android.material.R.attr.colorOnSurface)));
             label.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
             bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey,
                     colorAttr(com.google.android.material.R.attr.colorOnSurface));
         });
-        card.setOnClickListener(v -> onClick.accept(v));
+        button.setOnClickListener(v -> onClick.accept(v));
 
         FrameLayout trailing = row.findViewById(R.id.l3_native_entry_trailing);
-        LinearLayout main = row.findViewById(R.id.l3_native_entry_main);
         if (trailingIconKey != null) {
             trailing.setVisibility(VISIBLE);
             if (trailingDescription != null) {
@@ -1442,14 +1441,8 @@ public final class NativeSidebar extends LinearLayout {
             if (onTrailingClick != null) {
                 trailing.setOnClickListener(v -> onTrailingClick.accept(v));
             }
-            // 小按钮是叠在行上的，不再占布局宽度 —— 文字得自己让开，
-            // 否则长标题会钻到按钮底下。40dp 热区 + 4dp 外边距，再留 4dp 呼吸。
-            // 起点写死 12dp 而不是读 getPaddingStart()：那个值受布局方向解析时机影响，
-            // 读回来再写回去容易在 RTL 下算成 0。
-            main.setPaddingRelative(dp(12), main.getPaddingTop(), dp(48), main.getPaddingBottom());
         } else {
             trailing.setVisibility(GONE);
-            main.setPaddingRelative(dp(12), main.getPaddingTop(), dp(12), main.getPaddingBottom());
         }
         return row;
     }
