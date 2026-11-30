@@ -65,6 +65,8 @@ import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.context.AppNavigator
 import me.rerere.rikkahub.nav.NavStack
 import me.rerere.rikkahub.nav.RootComponent
+import me.rerere.rikkahub.ui.hooks.readBooleanPreference
+import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.NavScaffold
@@ -139,17 +141,27 @@ class RouteActivity : ComponentActivity() {
     private val navigator: AppNavigator by lazy { AppNavigator(rootComponent) }
 
     /**
-     * 初始栈：只有首页。
+     * 初始栈：首页在栈底，聊天页压在它上面。
      *
-     * 打开 APP 看到的就是首页概览，不是「首页被一个空会话盖住」。原来这里塞两层
-     * （侧栏 + 聊天页），于是冷启动第一眼永远是一个空会话，首页只能靠返回才看得见。
+     * 打开 APP 第一眼是聊天界面（栈顶），从会话返回落回首页 —— 首页仍是逻辑根，
+     * 首页再返回才退出。两层是「首页是根」这条不变式的自然结果，不是特例：
+     * 栈根永远在 index 0，栈顶才是用户看到的那一页。
      *
-     * 「启动时新建会话」那条偏好不再决定首屏：一进来就占用一个空会话没意义。
-     * 新建会话仍然从首页点「新对话」开一个窗口。
+     * 「启动时新建会话」那条偏好管聊天页这一层：开着就开一个新会话，
+     * 关掉就回到上次那个会话。
      *
      * 进程死亡后整条栈走 Decompose stateKeeper 恢复，这里的返回值只在冷启动用一次。
      */
-    private fun startScreens(): List<Screen> = listOf(NavStack.home())
+    private fun startScreens(): List<Screen> = listOf(
+        NavStack.home(),
+        Screen.Chat(
+            id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
+                Uuid.random().toString()
+            } else {
+                readStringPreference("lastConversationId") ?: Uuid.random().toString()
+            }
+        ),
+    )
 
 
     @SuppressLint("RestrictedApi")

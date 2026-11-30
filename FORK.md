@@ -306,6 +306,7 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 > **现状（本轮之后）**：这一页已经改名 `Home`（首页概览），并且是主窗口逻辑栈的**根**。
 > 它不再是抽屉、也不再是「入口不是一层」的浮层 —— 从它点进会话是真正的入栈，
 > 返回落回首页；首页之上的内容由 `NavStackPolicy`（Java）统一收放。
+> 冷启动时栈是「首页 + 聊天页」两层：第一眼仍是聊天界面，返回落回首页。
 > 下面这些历史条目记录的是抽屉时期的外观与行为，仍有效；凡提到
 > `Screen.Sidebar` / `SidebarRowComposer` / `ChatDrawerVM` 的类名，对应现名是
 > `Screen.Home` / `HomeRowComposer` / `HomeVM`。
