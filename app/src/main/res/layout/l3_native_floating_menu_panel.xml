@@ -14,7 +14,7 @@
       android:visibility="invisible"
       app:cardBackgroundColor="?attr/colorSurfaceContainer"
       app:cardCornerRadius="16dp"
-      app:cardElevation="3dp">
+      app:cardElevation="0dp">
 
     <ScrollView
         android:id="@+id/l3_native_floating_menu_scroll"

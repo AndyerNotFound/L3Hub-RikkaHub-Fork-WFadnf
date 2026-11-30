@@ -711,15 +711,18 @@ public final class NativeSelectMenu {
      * 青绿色卡；第二组起是 {@link #createGroupContainer} 现建的。两边都走这一个方法，
      * 才不会出现「首卡绿、其余组正常」。
      *
-     * <p>不描边：{@link MaterialContainerTransform} 画出来的形状只有填充色，
-     * 而描边是卡片自己沿着轮廓内侧描的一圈。两边一叠，展开的最后几帧和收起的
-     * 头几帧就能看到那圈线浮在变换的形状外面 —— 看起来像「形状贴不上」。
-     * 层次靠 elevation 的阴影表达就够了。
+     * <p>不描边也不抬 elevation：{@link MaterialContainerTransform} 画出来的形状只有
+     * 填充色，描边是卡片自己沿着轮廓内侧描的一圈 —— 两边一叠，展开的最后几帧和收起的
+     * 头几帧就能看到那圈线浮在变换的形状外面。阴影同理：它为 0 时卡片矩形与变换的
+     * 矩形才逐像素对齐，不会在边缘露出一圈深色。
+     *
+     * <p>层次靠容器色差（{@code colorSurfaceContainer} 对侧栏的
+     * {@code surfaceContainerLow}）表达，不靠投影。
      */
     private void applyCardColors(@NonNull MaterialCardView card) {
         card.setCardBackgroundColor(colorAttr(
                 com.google.android.material.R.attr.colorSurfaceContainer));
-        card.setCardElevation(dp(3));
+        card.setCardElevation(0);
         card.setStrokeWidth(0);
     }
 
