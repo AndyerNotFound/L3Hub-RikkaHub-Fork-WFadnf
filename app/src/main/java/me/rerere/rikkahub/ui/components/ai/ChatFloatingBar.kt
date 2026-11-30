@@ -79,5 +79,5 @@ internal fun FloatingBarItem.label(): String = stringResource(
     }
 )
 
-// 悬浮菜单的容器与动画由 Java NativeFloatingMenu 管理；这里保留「槽位 → 图标 / 文案」
+// 悬浮菜单的容器与动画由原生 NativeFloatingMenu 管理；这里保留「槽位 → 图标 / 文案」
 // 和 40dp / 24dp 基准下的尺寸换算，供设置页与原生桥接层共用。

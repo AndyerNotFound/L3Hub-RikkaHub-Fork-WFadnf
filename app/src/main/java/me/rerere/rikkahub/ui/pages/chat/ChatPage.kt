@@ -1127,7 +1127,7 @@ private fun ChatPageContent(
                 // 底栏上方、右下角，不计入内容高度——不再从输入栏 Column 里占走
                 // 一行，聊天列表的视口拿回这 64dp。
                 //
-                // 菜单本体是 Java（NativeFloatingMenu），容器变换用
+                // 菜单本体是原生 View（NativeFloatingMenu），容器变换用
                 // MaterialContainerTransform；图标仍由 Compose 渲染。
                 // 显隐两条：输入框拿着焦点（键盘弹起）时淡出；底栏随 Tab 淡出时一起淡出。
                 if (state.setting.displaySetting.enableFloatingBar &&

@@ -91,7 +91,7 @@ internal fun NativeFloatingMenuHost(
                 menu.setItems(
                     labels,
                     items,
-                    items.map { item -> Runnable { latestOnItemClick.value(item) } },
+                    items.map { item -> { latestOnItemClick.value(item) } },
                     iconBinder,
                 )
             },

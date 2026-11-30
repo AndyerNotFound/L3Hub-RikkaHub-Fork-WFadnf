@@ -69,7 +69,7 @@ internal fun rememberSelectMenuAnchor(): SelectMenuAnchor {
 /**
  * 公用选择菜单的 Compose 入口。
  *
- * 菜单本体是 Java（[NativeSelectMenu]），展开 / 收起走 `MaterialContainerTransform`：
+ * 菜单本体是纯 View（[NativeSelectMenu]），展开 / 收起走 `MaterialContainerTransform`：
  * 从触发按钮那一小块原地长成整张卡，不是淡入淡出，也不是缩放。
  *
  * ## 为什么不用 M3 的 DropdownMenu
@@ -107,7 +107,7 @@ internal fun rememberSelectMenuAnchor(): SelectMenuAnchor {
  * @param onDismiss 菜单自己关掉时回调（点外面、按返回键、点中某项之后）
  * @param anchorBounds 容器变换的起点矩形（窗口坐标）。为 null 时在安全区域左上显示
  * @param icons 每项的图标，按 [NativeSelectMenu.addItem] 的调用顺序。null 表示该项没有图标。
- *   图标必须是 Compose 的 [ImageVector] —— HugeIcons 的 pathData 在 Java 侧取不到
+ *   图标必须是 Compose 的 [ImageVector] —— HugeIcons 的 pathData 在 View 侧取不到
  * @param content 往菜单里加项
  */
 @Composable
@@ -142,7 +142,7 @@ internal fun rememberNativeSelectMenu(
     val chatTheme = nativeChatTheme()
     SideEffect { menu.setTheme(chatTheme) }
 
-    // 图标走 ComposeView 嵌进 Java 的菜单行：HugeIcons 的 pathData 在 Java 侧取不到
+    // 图标走 ComposeView 嵌进原生菜单行：HugeIcons 的 pathData 在 View 侧取不到
     //
     // Popup 有独立的 Window，图标必须显式继承页面的组合环境及 ViewTree 所有者。
     // 只在图标上设置 owner 仍会触发 windowRecomposer：它从 PopupDecorView 查找
@@ -164,7 +164,7 @@ internal fun rememberNativeSelectMenu(
                             Icon(
                                 imageVector = imageVector,
                                 contentDescription = null,
-                                // 危险项是 error 色，其余是次要色 —— 由 Java 侧算好传进来
+                                // 危险项是 error 色，其余是次要色 —— 由菜单侧算好传进来
                                 tint = Color(tint),
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -198,7 +198,7 @@ internal fun rememberNativeSelectMenu(
             menu.show(anchorBounds, hostView)
         } else {
             // 走收起动画，不用 dismiss()：那是硬关，观感是「啪」一下没了。
-            // 只有点遮罩 / 点菜单项 / 系统返回这三条 Java 内部路径原本才带动画，
+            // 只有点遮罩 / 点菜单项 / 系统返回这三条内部路径原本才带动画，
             // 从 Compose 侧把开关拨回 false 一直是被漏掉的那一条
             menu.dismissAnimated()
         }

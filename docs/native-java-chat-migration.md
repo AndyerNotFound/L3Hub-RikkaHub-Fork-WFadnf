@@ -163,6 +163,28 @@ int family = cut ? CornerFamily.CUT : CornerFamily.ROUNDED;
 
 `ChainOfThoughtStepStatesTest` 钉住这条语义（写入后重新取必须还在）。
 
+## 回迁 Kotlin：第四批（选择菜单与悬浮菜单）
+
+| 原 Java | 现 | 说明 |
+| --- | --- | --- |
+| `NativeSelectMenu.java` | `NativeSelectMenu.kt` | 类名、构造签名、`IconBinder` / `Item` 结构不变，仍被 XML 与 Compose 按全限定名引用 |
+| `NativeFloatingMenu.java` | `NativeFloatingMenu.kt` | 同上；`OpenMenu` 改为 `private inner class` |
+
+两处签名变化，都是 Kotlin 的隐式能力在 Java 里不成立带来的：
+
+1. `menuBounds` 新增 `density: Float`。原 Java 版在类里有一个私有 `dp()` 读
+   `context.resources.displayMetrics`，`NativeFloatingMenu` 是同一个包里的另一个类，
+   直接调那个私有 `menuBounds` 时**顺手借了 NativeSelectMenu 的 `dp()`**。
+   Kotlin 的 `internal` 成员方法不跨实例借上下文，所以密度必须显式传。
+2. `Runnable` 全部换成 `() -> Unit`。Kotlin 里 `Runnable` 是 SAM 接口，`addItem("x", null, false) { }`
+   这类尾随 lambda 在 Kotlin 侧要写成 `Runnable { }` 才转得过去，而调用点有二十多处。
+   换成函数类型之后，调用点原样不动；`NativeFloatingMenuHost` 的
+   `items.map { Runnable { ... } }` 也跟着去掉那层包装。
+
+渲染逻辑一字未改：分组卡片圆角仍按 M3 `MenuDefaults.groupShape` 的
+「首组上大下小 / 中间四角小 / 末组上小下大」，收起仍走
+`MaterialContainerTransform` → `fadeOutAndDismiss` 两级退路，`isShowing` 仍是只读属性。
+
 ## 验证与待验收
 
 手机 Termux **不执行 Gradle/javac/原生编译**。本地只做文本级检查（XML/TOML 解析、资源引用和重复键、diff whitespace、源码审阅）；它们不能代表 Android 资源链接或编译通过。
