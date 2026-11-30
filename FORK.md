@@ -524,6 +524,24 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   （同屏可能有两个聊天列表，最近获得焦点的那一个才该响应）
 - `NativeSidebar` 的会话点击回调改成带 `View rowView`：容器变换要拿那一行的矩形当起点，
   只传 id 拿不到
+- 底栏那五颗圆按钮改用原版的 HugeIcons（`l3_native_sidebar_bottom_actions.xml` +
+  `NativeSidebar#bindActionButton`）：
+  - 之前是 `MaterialButton` + `app:icon` 塞 Material Symbols 的 `l3_native_ic_*` drawable，
+    形状跟原版 `ChatDrawer` 的 `DrawerAction` 对不上。原版五颗是
+    `LookTop` / `Sparkles` / `InLove` / `ChartColumn` / `Settings03`
+  - 换不过去的原因是槽位类型不匹配：HugeIcons 的 pathData 是编译后的
+    `ImageVector.Builder` 字节码调用序列，Java 侧取不到；而 `MaterialButton` 的
+    `app:icon` 是 Drawable 槽位，塞不进子 View。所以按钮改成
+    `MaterialCardView`（40dp、圆角 20dp、无描边无阴影）+ 一个 20dp 的 `FrameLayout` 图标位，
+    走侧栏里已经在用的 `bindIconNow` 交给 Compose 画
+  - 配色沿用改造前那排 Filled 按钮（`colorPrimary` 底 + `colorOnPrimary` 图标）：这次只换
+    「画什么图标」，不动「画成什么样」。底色 / 描边 / 涟漪 / 图标色全部在 `tint(card, ...)`
+    里登记，随运行期调色板重跑 —— 这颗按钮是构造函数里建的，那时 `theme` 还是 null，
+    当场解析只会拿到静态主题的青绿
+  - 按下反馈只剩 ripple：`MaterialButtonGroup` 那套 M3 Expressive 的 15% 挤压是直接改子按钮的
+    `layoutParams.width`，40dp 的纯图标按钮上没有可供形变的余量，挤出来是残影
+  - 四个旧 drawable（`l3_native_ic_menu` / `_favorite` / `_bar_chart` / `_settings`）随之失去引用；
+    `l3_native_ic_psychology` 仍被两个 composer 布局引用，保留
 
 ## 后台运行与视图增强（fork）
 

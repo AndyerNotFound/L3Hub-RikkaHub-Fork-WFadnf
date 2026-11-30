@@ -8,12 +8,12 @@ import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.CheckmarkCircle02
-import me.rerere.hugeicons.stroke.Favourite
+import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
-import me.rerere.hugeicons.stroke.Menu03
+import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Pin
 import me.rerere.hugeicons.stroke.Search01
@@ -44,10 +44,12 @@ internal fun sidebarIcon(key: String): ImageVector = when (key) {
     // 用户区
     "pencil" -> HugeIcons.PencilEdit01
 
-    // 底部那排圆按钮
+    // 底部那排圆按钮 —— 与原版 ChatDrawer 底栏一一对应，别拿形状相近的顶替
     "assistant" -> HugeIcons.LookTop
-    "menu" -> HugeIcons.Menu03
-    "favorite" -> HugeIcons.Favourite
+    // 原版是 Sparkles（点开是图生入口），不是汉堡菜单
+    "menu" -> HugeIcons.Sparkles
+    // 原版是 InLove，不是 Material 那款实心心形
+    "favorite" -> HugeIcons.InLove
     "stats" -> HugeIcons.ChartColumn
     "settings" -> HugeIcons.Settings03
 

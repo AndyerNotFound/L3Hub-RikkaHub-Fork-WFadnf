@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  底部那排按钮：助手 / 菜单 / 收藏 / 统计 靠左，设置被 spacer 推到最右。
+  底部那排圆按钮：助手 / 菜单 / 收藏 / 统计 靠左，设置被 spacer 推到最右。
 
-  两个 MaterialButtonGroup 而不是一个：组会把子项的宽度互相挤压，中间那个
-  weight=1 的 spacer 不是 MaterialButton，塞进组里会在
-  getChildButton() 的硬 cast 上炸掉，所以按 spacer 切成左右两组。
+  为什么不用 MaterialButton：这五颗的图标是 HugeIcons（原版 ChatDrawer 用的那一套），
+  而 HugeIcons 的 pathData 是编译后的 ImageVector.Builder 字节码，Java 侧取不到 ——
+  只能像侧栏里其他行一样，留一个 FrameLayout 图标位交给 Compose 画。
+  MaterialButton 的 icon 是 Drawable 槽位，塞不进子 View。
 
-  buttonSizeChange 清成 @null：这里不要 M3 Expressive 的 15% 按压挤压。
+  形状与配色沿用改造前那排 Filled 按钮（`colorPrimary` 底 + `colorOnPrimary` 图标，
+  圆角 20dp 在 40dp 的方块上就是圆形）。底色与图标色由 NativeSidebar#bindActionButton
+  从运行期调色板灌进去，布局里不写死颜色。
 
-  组默认带 @xml/m3_button_group_child_size_change（按下 15%、其余 0%），而这份形变
-  是直接改子按钮的 layoutParams.width 做出来的
-  （MaterialButton#updatePaddingsAndSizeForWidthAnimation），基准 originalWidth 在
-  MaterialButton#onLayout 里按 getMeasuredWidth() 记一次；可组自己的
-  onLayout(changed) 又会 recoverAllChildrenLayoutParams() 把原 params 换回去、把
-  originalWidth 清成 UNSET。两边来回拉扯，形变途中的宽度就被当成新基准 ——
-  每点一次，按钮永久宽一点或窄一点，旁边的再跟着缩一点，也就是「点按后宽度持续变化」。
-  顺带形变每帧 setLayoutParams 都会 requestLayout，空转的 measure/layout 循环停不下来。
-
-  底栏这几颗是固定 40dp 的纯图标按钮，本来也没有可供挤压的余量，清掉最干净。
-  按下的反馈仍由 ripple（NativeSidebar#bindActionButton 里的 setRippleColor）给。
-
-  子按钮用 ?attr/materialIconButtonFilledStyle：primary 容器、onPrimary 内容、
-  没有描边。容器色和图标色由 NativeSidebar#bindActionButton 从运行期调色板覆写，
-  XML 里拿到的只是静态主题的 baseline 紫。
+  按下反馈只有 ripple：这颗是固定 40dp 的纯图标按钮，没有可供 M3 Expressive
+  挤压的余量（15% 形变是直接改 layoutParams.width，在这个尺寸上会挤出残影）。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -34,63 +24,80 @@
     android:paddingHorizontal="8dp"
     android:paddingVertical="6dp">
 
-  <com.google.android.material.button.MaterialButtonGroup
-      android:id="@+id/l3_native_action_group"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:gravity="center_vertical"
-      android:spacing="4dp"
-      app:buttonSizeChange="@null"
-      app:overflowMode="none">
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_action_assistant"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:layout_marginEnd="4dp"
+      android:clickable="true"
+      android:contentDescription="@string/assistant_page_title"
+      android:focusable="true"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:strokeWidth="0dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_action_assistant"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/assistant_page_title"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        app:icon="@drawable/l3_native_ic_psychology" />
+    <FrameLayout
+        android:id="@+id/l3_native_action_assistant_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+  </com.google.android.material.card.MaterialCardView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_action_menu"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/menu"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        app:icon="@drawable/l3_native_ic_menu" />
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_action_menu"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:layout_marginEnd="4dp"
+      android:clickable="true"
+      android:contentDescription="@string/menu"
+      android:focusable="true"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:strokeWidth="0dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_action_favorite"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/favorite_page_title"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        app:icon="@drawable/l3_native_ic_favorite" />
+    <FrameLayout
+        android:id="@+id/l3_native_action_menu_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+  </com.google.android.material.card.MaterialCardView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_action_stats"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/chat_page_stats"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        app:icon="@drawable/l3_native_ic_bar_chart" />
-  </com.google.android.material.button.MaterialButtonGroup>
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_action_favorite"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:layout_marginEnd="4dp"
+      android:clickable="true"
+      android:contentDescription="@string/favorite_page_title"
+      android:focusable="true"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:strokeWidth="0dp">
+
+    <FrameLayout
+        android:id="@+id/l3_native_action_favorite_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+  </com.google.android.material.card.MaterialCardView>
+
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_action_stats"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:clickable="true"
+      android:contentDescription="@string/chat_page_stats"
+      android:focusable="true"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:strokeWidth="0dp">
+
+    <FrameLayout
+        android:id="@+id/l3_native_action_stats_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+  </com.google.android.material.card.MaterialCardView>
 
   <!-- 撑开，把设置推到最右 —— 与原版的 Spacer(weight(1f)) 一致 -->
   <View
@@ -98,25 +105,21 @@
       android:layout_height="1dp"
       android:layout_weight="1" />
 
-  <com.google.android.material.button.MaterialButtonGroup
-      android:id="@+id/l3_native_settings_group"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:gravity="center_vertical"
-      android:spacing="4dp"
-      app:buttonSizeChange="@null"
-      app:overflowMode="none">
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/l3_native_action_settings"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:clickable="true"
+      android:contentDescription="@string/settings"
+      android:focusable="true"
+      app:cardCornerRadius="20dp"
+      app:cardElevation="0dp"
+      app:strokeWidth="0dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_action_settings"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/settings"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        app:icon="@drawable/l3_native_ic_settings" />
-  </com.google.android.material.button.MaterialButtonGroup>
+    <FrameLayout
+        android:id="@+id/l3_native_action_settings_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center" />
+  </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

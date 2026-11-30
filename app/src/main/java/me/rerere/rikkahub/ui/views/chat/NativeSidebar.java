@@ -19,13 +19,13 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.tabs.TabLayout;
 
@@ -140,6 +140,19 @@ public final class NativeSidebar extends LinearLayout {
     private static final String ICON_SORT = "sort";
     private static final String ICON_PENCIL = "pencil";
     private static final String ICON_FOLDER = "folder";
+
+    /**
+     * 底栏五颗圆按钮的图标 key。
+     *
+     * <p>与原版 {@code ChatDrawer} 底栏一一对应：LookTop / Sparkles / InLove /
+     * ChartColumn / Settings03。别拿形状相近的顶替 —— 「菜单」那颗在原版是星芒
+     * （点开是图生入口），不是汉堡菜单；「收藏」是 InLove，不是 Material 那款实心心形。
+     */
+    private static final String ICON_ACTION_ASSISTANT = "assistant";
+    private static final String ICON_ACTION_MENU = "menu";
+    private static final String ICON_ACTION_FAVORITE = "favorite";
+    private static final String ICON_ACTION_STATS = "stats";
+    private static final String ICON_ACTION_SETTINGS = "settings";
 
     private final LinearLayout header;
     /** 会话列表的容器：每个 Tab 一个 {@link RecyclerView}，切 Tab 只换可见的那一个。 */
@@ -1368,37 +1381,47 @@ public final class NativeSidebar extends LinearLayout {
         pickerSlot.setTag(SLOT_ASSISTANT_PICKER);
         bottom.addView(pickerSlot, matchWrap());
 
-        // 一排按钮：两个 MaterialButtonGroup 夹一个 spacer，中间隔着设置那颗
+        // 一排圆按钮：四颗靠左，spacer 撑开，设置那颗在最右
         View actions = LayoutInflater.from(getContext())
                 .inflate(R.layout.l3_native_sidebar_bottom_actions, bottom, false);
         bottom.addView(actions, matchWrap());
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_assistant),
+                R.id.l3_native_action_assistant_icon,
+                ICON_ACTION_ASSISTANT,
                 R.string.assistant_page_title,
                 v -> {
                     if (listener != null) listener.onOpenAssistant(v);
                 });
 
-        // 「菜单」那颗：点开是图生入口
+        // 「菜单」那颗：点开是图生入口（原版是 Sparkles 星芒，不是汉堡菜单）
         bindActionButton(actions.findViewById(R.id.l3_native_action_menu),
+                R.id.l3_native_action_menu_icon,
+                ICON_ACTION_MENU,
                 R.string.menu,
                 v -> {
                     if (listener != null) listener.onOpenImageGen(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_favorite),
+                R.id.l3_native_action_favorite_icon,
+                ICON_ACTION_FAVORITE,
                 R.string.favorite_page_title,
                 v -> {
                     if (listener != null) listener.onOpenFavorite(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_stats),
+                R.id.l3_native_action_stats_icon,
+                ICON_ACTION_STATS,
                 R.string.chat_page_stats,
                 v -> {
                     if (listener != null) listener.onOpenStats(v);
                 });
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_settings),
+                R.id.l3_native_action_settings_icon,
+                ICON_ACTION_SETTINGS,
                 R.string.settings,
                 v -> {
                     if (listener != null) listener.onOpenSettings(v);
@@ -1408,38 +1431,45 @@ public final class NativeSidebar extends LinearLayout {
     }
 
     /**
-     * 底栏的一颗 Filled 图标按钮。
+     * 底栏的一颗圆图标按钮。
      *
-     * <p>形状、尺寸、状态层都由 {@code ?attr/materialIconButtonFilledStyle} 给，
-     * 这里只把颜色从运行期调色板灌进去 —— 布局里的 {@code ?attr} 解析的是静态的
-     * {@code Theme.L3Hub.NativeChat}，那是 baseline 紫，跟界面对不上。
+     * <p>用 {@link MaterialCardView} 而不是 {@code MaterialButton}：这五颗的图标是
+     * HugeIcons（原版 {@code ChatDrawer} 的 {@code DrawerAction} 用的那一套），
+     * 而 HugeIcons 的 pathData 是编译后的 {@code ImageVector.Builder} 字节码调用序列，
+     * Java 侧取不到；{@code MaterialButton} 的 {@code app:icon} 是 Drawable 槽位，
+     * 塞不进子 View。所以留一个 {@link FrameLayout} 图标位，走
+     * {@link #bindIconNow} 交给 Compose 画。
      *
-     * <p>按下时的「挤压」不在这里做，而且刻意关掉了：布局里两组都写了
-     * {@code app:buttonSizeChange="@null"}。组默认的 15% 形变是改子按钮的
-     * {@code layoutParams.width}，而组的 {@code onLayout(changed)} 又会把原 params
-     * 换回去、把基准宽度清成 UNSET —— 两边打架的结果是每按一次按钮就永久变宽或变窄
-     * 一点，连带动画帧不停 {@code requestLayout}（详见布局文件里的注释）。
-     * 按下反馈只剩 ripple。
+     * <p>配色沿用这一排原来的 Filled 配色（`primary` 底 + `onPrimary` 图标），只换图标来源：
+     * 形状、尺寸、状态层都跟改造前一致，这次动的是「画什么」，不是「画成什么样」。
+     * 底色、描边、涟漪、图标色全部从运行期调色板灌进来 —— 布局里的 {@code ?attr}
+     * 解析的是静态 {@code Theme.L3Hub.NativeChat}，那是 Neko 青绿，跟界面对不上。
+     *
+     * <p>这些动作都登记在 {@link #tint} 上：构造这颗按钮时运行期调色板还没推下来，
+     * 当场解析拿到的是静态主题的颜色，之后 {@code setTheme} 也不会再碰它。
      */
     private void bindActionButton(
-            @Nullable MaterialButton button,
+            @Nullable MaterialCardView card,
+            @IdRes int iconViewId,
+            @NonNull String iconKey,
             int descriptionRes,
             @NonNull Consumer<View> onClick
     ) {
-        if (button == null) return;
-        button.setContentDescription(getContext().getString(descriptionRes));
-        // 颜色要能随调色板重跑：构造这颗按钮时运行期调色板还没推下来，
+        if (card == null) return;
+        card.setContentDescription(getContext().getString(descriptionRes));
+        ViewGroup iconSlot = card.findViewById(iconViewId);
+        // 颜色与图标都要能随调色板重跑：构造这颗按钮时运行期调色板还没推下来，
         // 当场解析会拿到静态主题的青绿（Neko 色卡），之后 setTheme 也不会再碰它
-        tint(button, () -> {
-            button.setBackgroundTintList(ColorStateList.valueOf(colorAttr(
-                    androidx.appcompat.R.attr.colorPrimary)));
-            button.setIconTint(ColorStateList.valueOf(colorAttr(
+        tint(card, () -> {
+            card.setCardBackgroundColor(colorAttr(
+                    androidx.appcompat.R.attr.colorPrimary));
+            card.setStrokeWidth(0);
+            card.setRippleColor(stateLayer(colorAttr(
                     com.google.android.material.R.attr.colorOnPrimary)));
-            button.setStrokeWidth(0);
-            button.setRippleColor(stateLayer(colorAttr(
-                    com.google.android.material.R.attr.colorOnPrimary)));
+            bindIconNow(iconSlot, iconKey, colorAttr(
+                    com.google.android.material.R.attr.colorOnPrimary));
         });
-        button.setOnClickListener(v -> onClick.accept(v));
+        card.setOnClickListener(v -> onClick.accept(v));
     }
 
     // endregion
