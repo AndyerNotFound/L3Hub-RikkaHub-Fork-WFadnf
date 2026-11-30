@@ -121,8 +121,7 @@ sealed class ProviderSetting {
     /**
      * 请求频率、时间段限额、定时锁定、余额刷新和请求覆写。
      *
-     * 具体的设置类型都把它作为构造参数，`copy()` 时不会丢；本地模型没有覆写请求的入口，
-     * 但同样可以设置频率限制和锁定。
+     * 具体的设置类型都把它作为构造参数，`copy()` 会保留它。
      */
     open val guard: ProviderGuard get() = ProviderGuard()
 

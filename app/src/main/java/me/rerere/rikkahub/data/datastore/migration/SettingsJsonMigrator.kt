@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import me.rerere.rikkahub.data.datastore.DEFAULT_AUTO_MODEL_ID
 import me.rerere.rikkahub.utils.JsonInstant
 
 private const val TAG = "SettingsJsonMigrator"
@@ -75,6 +76,9 @@ object SettingsJsonMigrator {
             (root["providers"] as? JsonArray)?.let { providers ->
                 root["providers"] = JsonArray(providers.map(::migrateProviderQuotaQuery))
             }
+
+            // V8: 移除退役的本地推理提供商及其引用
+            RetiredLocalProviderCleanup.pruneSettings(root, DEFAULT_AUTO_MODEL_ID.toString())
 
             JsonInstant.encodeToString(JsonObject(root))
         }.onFailure {
