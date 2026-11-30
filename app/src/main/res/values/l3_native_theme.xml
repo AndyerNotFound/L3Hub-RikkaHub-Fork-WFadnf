@@ -38,7 +38,14 @@
         <item name="colorSurfaceContainerHigh">@color/l3_native_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/l3_native_surface_container_highest</item>
 
-        <item name="android:windowBackground">?attr/colorSurface</item>
+        <!--
+          窗口底透明，不铺静态色。
+
+          这一套 View 的颜色全部由 NativeChatTheme 在运行期灌入，主题里那些
+          l3_native_* 只是接住 inflate 那一刻的 ?attr。铺在窗口上的话，
+          Compose 首帧之前、BottomSheet 圆角外的那几帧就会露出静态的青绿。
+        -->
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowActionModeOverlay">true</item>
