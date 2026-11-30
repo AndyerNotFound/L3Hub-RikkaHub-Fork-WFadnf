@@ -572,8 +572,10 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     会看到「一边往右滑、一边往回缩」两个动作同时跑
   - 容器变换挂不上时（从通知 / 快捷方式进来，没有共享元素）退回同轴 X 兜底，
     那条挂在 `enterTransition` / `reenterTransition` 上
-  - 侧栏窗口的退场只淡出（`MaterialFade`，`scaleOnDisappear=false`）：
-    那一行的长大由会话窗口的容器变换负责画，侧栏再滑一次会看到两个动作同时发生
+  - 侧栏窗口三个方向都只淡（系统的 `android.transition.Fade`，纯 alpha）：
+    那一行的长大由会话窗口的容器变换负责画，侧栏再滑一次会看到两个动作同时发生。
+    不用 `MaterialFade`：它进场自带 0.8 → 1 的缩放，铺在整屏大小的侧栏上一样是「被移动」。
+    `enterTransition` 原来那条同轴 X 也换掉了 —— 侧栏是最底图层，哪个方向都不该有位移
   - `NavActivity` 的 `onCreate` 不再是死的一整段：抽出 `configureTransitions()`
     给子类覆写（默认容器变换）。必须整段覆写 —— 共享元素名、两侧回调、进出两个方向是一套，
     漏一个就会出现「进去有动画、回来没有」

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
-import com.google.android.material.transition.platform.MaterialSharedAxis
 import kotlinx.serialization.encodeToString
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.utils.JsonInstant
@@ -61,8 +60,12 @@ class SidebarActivity : NavActivity() {
         setEnterSharedElementCallback(ReturnReceiverCallback())
         setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
 
-        // 被打开：侧栏从左边滑进来（它是从聊天页左边推出来的那一层）
-        window.enterTransition = sharedAxis(forward = false, duration = duration)
+        // 被打开 / 被重新显示：只淡，不位移。
+        //
+        // 这里原来是同轴 X —— 「从聊天页左边推出来一层」的感觉。但侧栏现在是
+        // 最底图层：它只要一有位移，观感就成了「侧栏自己被搬了一下」，
+        // 而真正在动的是上面那一页。所以两个方向都收成纯 alpha。
+        window.enterTransition = fade(duration)
         // 从上层页面退回来：侧栏**不动**。
         //
         // 它一直待在下面，位置从没变过 —— 让它在返回时再滑一次，观感就成了
@@ -71,28 +74,22 @@ class SidebarActivity : NavActivity() {
         // 侧栏只负责在原地露出来 —— 它就是那个最底图层。
         window.reenterTransition = null
         // 退场（点某一行进会话）：这一页的可见内容由会话那边的容器变换负责画，
-        // 自己只要淡出，别再滑一次 —— 否则会看到「侧栏往左滑 + 那一行同时在长大」
-        window.exitTransition = fadeOut(duration)
-        window.returnTransition = fadeOut(duration)
+        // 自己只要淡出，别再动一次 —— 否则会看到「侧栏在动 + 那一行同时在长大」
+        window.exitTransition = fade(duration)
+        window.returnTransition = fade(duration)
     }
 
-    /** 退场只淡出：容器变换已经把那一行画到会话窗口的 overlay 上了。 */
-    private fun fadeOut(duration: Long) =
-        com.google.android.material.transition.platform.MaterialFade().apply {
-            this.duration = duration
-        }
-
     /**
-     * 同轴 X。
+     * 纯 alpha，不带缩放也不带位移。
      *
-     * <p>[MaterialSharedAxis] 的 forward 说的是「往序列的前方走」：
-     * forward=true 时目标往左滑出、下一个从右侧进；forward=false 反过来。
-     * 侧栏在会话左边，所以进侧栏用 false、出侧栏用 true。
+     * <p>用系统的 [android.transition.Fade] 而不是 [com.google.android.material.transition.platform.MaterialFade]：
+     * 后者进场自带 0.8 → 1 的缩放，铺在整屏大小的侧栏上，一样是「被移动」。
      *
-     * <p>距离与曲线由 material 按主题自己取（30dp / motionEasingEmphasized）。
+     * <p>退场用同一个也没问题：容器变换已经把那一行画到会话窗口的 overlay 上了，
+     * 这边剩下的内容本来该淡走。
      */
-    private fun sharedAxis(forward: Boolean, duration: Long) =
-        MaterialSharedAxis(MaterialSharedAxis.X, forward).apply {
+    private fun fade(duration: Long) =
+        android.transition.Fade().apply {
             this.duration = duration
             // 两个窗口之间不铺遮罩：它们是同一层里的相邻两页
             excludeTarget(android.R.id.background, true)
