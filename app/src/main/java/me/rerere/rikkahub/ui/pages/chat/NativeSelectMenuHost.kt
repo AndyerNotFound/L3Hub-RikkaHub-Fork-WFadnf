@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,8 +134,13 @@ internal fun rememberNativeSelectMenu(
         hostLifecycleOwner, hostSavedStateOwner, hostViewModelStoreOwner,
     ) { NativeSelectMenu(context) }
 
-    // 菜单的强调色跟界面其余部分走同一份运行期调色板
-    menu.setTheme(nativeChatTheme())
+    // 菜单的强调色跟界面其余部分走同一份运行期调色板。
+    //
+    // 放在 SideEffect 里而不是直接调用：setTheme 现在会在菜单开着时重建内容
+    // （切调色板要重刷颜色），那属于副作用，不该在组合期执行。
+    // 每帧都会跑一次，但 setTheme 里先比实例、没换就直接返回。
+    val chatTheme = nativeChatTheme()
+    SideEffect { menu.setTheme(chatTheme) }
 
     // 图标走 ComposeView 嵌进 Java 的菜单行：HugeIcons 的 pathData 在 Java 侧取不到
     //

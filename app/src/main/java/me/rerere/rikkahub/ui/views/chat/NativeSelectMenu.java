@@ -182,10 +182,31 @@ public final class NativeSelectMenu {
 
     /**
      * 运行期调色板。菜单是用静态的 {@code Theme.L3Hub.NativeChat} inflate 的，
-     * 那套是 Material3 baseline 紫灰；不接这一份，菜单配色就跟界面其余部分对不上。
+     * 那套是 Neko 的青绿色卡；不接这一份，菜单配色就跟界面其余部分对不上。
+     *
+     * <p>菜单**开着**的时候换调色板（用户在设置里切主题、系统进夜间模式）要重刷一遍：
+     * {@link #colorAttr} 是现读的，但已经渲染出来的 View 不会自己回去重读。
+     * 重刷的做法是把内容整块重建一次 —— 逐项改颜色要覆盖卡片、分隔线、标题、
+     * 主标题、副标题、图标、对勾七处，漏一处就是一块不对的颜色。
      */
     public void setTheme(@Nullable NativeChatTheme theme) {
+        boolean changed = this.theme != theme;
         this.theme = theme;
+        if (!changed || !isShowing()) return;
+        PopupWindow shown = popup;
+        if (shown == null) return;
+        // 重建内容：与 show() 里那一段同一条路径（先清空、再按 items 重铺）。
+        // 不动位置与可见性 —— 用户正看着这张菜单，不该跳一下
+        FrameLayout root = (FrameLayout) shown.getContentView();
+        LinearLayout groups = root.findViewById(R.id.l3_native_select_groups);
+        MaterialCardView firstCard = root.findViewById(R.id.l3_native_select_card);
+        // 先把第二组起的那几张卡摘掉（首卡留在 XML 里的位置上）
+        for (int i = groups.getChildCount() - 1; i >= 1; i--) {
+            groups.removeViewAt(i);
+        }
+        LinearLayout itemContainer = firstCard.findViewById(R.id.l3_native_select_items);
+        itemContainer.removeAllViews();
+        bindItems(groups, firstCard, action -> dismissWithAnimation(shown, action));
     }
 
     /** 菜单自行关闭（点选、点外部或系统返回）时通知宿主。 */
@@ -586,6 +607,11 @@ public final class NativeSelectMenu {
         // 第一张卡的圆角也要按组数算：只有一组时四角 16dp，
         // 多组时它是首组（上 16、下 8）。XML 里写死的 16dp 只适用于单组
         applyGroupCorners(firstCard, 0, groups.size());
+        // 首卡是从 XML inflate 的，底色与描边在那边写的是 ?attr ——
+        // 那走静态的 Theme.L3Hub.NativeChat（Neko 的青绿色卡）。
+        // 第二组起是 createGroupContainer 现建的、已走 colorAttr，
+        // 只有首卡漏了，会变成「首卡绿、其余组正常」
+        applyCardColors(firstCard);
 
         for (int g = 0; g < groups.size(); g++) {
             LinearLayout container = g == 0 ? itemContainer
@@ -611,12 +637,7 @@ public final class NativeSelectMenu {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(2);
         groupCard.setLayoutParams(cardLp);
-        groupCard.setCardBackgroundColor(colorAttr(
-                com.google.android.material.R.attr.colorSurfaceContainer));
-        groupCard.setCardElevation(dp(3));
-        groupCard.setStrokeColor(colorAttr(
-                com.google.android.material.R.attr.colorOutlineVariant));
-        groupCard.setStrokeWidth(dp(1));
+        applyCardColors(groupCard);
         applyGroupCorners(groupCard, groupIndex, groupCount);
 
         LinearLayout inner = new LinearLayout(context);
@@ -642,6 +663,22 @@ public final class NativeSelectMenu {
      *   <li>末组：上 8、下 16</li>
      * </ul>
      */
+    /**
+     * 一张分组卡的底色与描边。
+     *
+     * <p>首卡是从 XML inflate 的，那两处写的是 {@code ?attr}，解析出来是静态主题的
+     * 青绿色卡；第二组起是 {@link #createGroupContainer} 现建的。两边都走这一个方法，
+     * 才不会出现「首卡绿、其余组正常」。
+     */
+    private void applyCardColors(@NonNull MaterialCardView card) {
+        card.setCardBackgroundColor(colorAttr(
+                com.google.android.material.R.attr.colorSurfaceContainer));
+        card.setCardElevation(dp(3));
+        card.setStrokeColor(colorAttr(
+                com.google.android.material.R.attr.colorOutlineVariant));
+        card.setStrokeWidth(dp(1));
+    }
+
     private void applyGroupCorners(
             @NonNull MaterialCardView target,
             int index,
@@ -730,11 +767,17 @@ public final class NativeSelectMenu {
                         ? androidx.appcompat.R.attr.colorError
                         : com.google.android.material.R.attr.colorOnSurfaceVariant);
 
-                if (item.destructive) {
-                    // 危险色：文字与图标走 error，删除这类不可逆操作用
-                    text.setTextColor(colorAttr(
-                            androidx.appcompat.R.attr.colorError));
-                }
+                // 下面这几处的颜色在 XML 里都是 ?attr，解析出来是静态主题的 baseline 紫灰，
+                // 跟界面其余部分对不上 —— 逐个按运行期调色板重灌。
+                // 危险项的文字走 error（删除这类不可逆操作），普通项走 onSurface
+                text.setTextColor(colorAttr(item.destructive
+                        ? androidx.appcompat.R.attr.colorError
+                        : com.google.android.material.R.attr.colorOnSurface));
+                subtitle.setTextColor(colorAttr(
+                        com.google.android.material.R.attr.colorOnSurfaceVariant));
+                // 对勾是「选中」的标记，与选中态的文字同色系，走 primary
+                check.setImageTintList(android.content.res.ColorStateList.valueOf(colorAttr(
+                        androidx.appcompat.R.attr.colorPrimary)));
 
                 if (iconBinder != null && iconBinder.hasIcon(item.entryIndex)) {
                     // 图标交给 Compose 画：HugeIcons 的 pathData 是编译后的

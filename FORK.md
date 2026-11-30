@@ -406,6 +406,18 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     两套模型没有公共父类型，所以 `SidebarTitleFonts` 另写一份对应关系；
     自定义字体在 View 侧拿不到那条字形回退链，标题这一个字串用不上多语言回退，
     退回系统默认比为了标题重读一遍字体文件更稳
+- 选择菜单的调色板之前只接了一半：`colorAttr()` 是现读的，但布局里写 `?attr` 的那几处
+  走静态 `Theme.L3Hub.NativeChat`（Neko 的青绿色卡），从没被覆盖。漏的六处：
+  - 首卡底色 / 描边（`?attr/colorSurfaceContainer`、`colorOutlineVariant`）——
+    第二组起是 `createGroupContainer` 现建的、已走 `colorAttr`，
+    于是多组菜单会出现「首卡绿、其余组正常」。抽 `applyCardColors` 给两边共用
+  - 菜单项主标题（`?attr/colorOnSurface`）、副标题（`colorOnSurfaceVariant`）、
+    对勾（`colorPrimary`）—— 在 `addItemView` 里按运行期调色板逐个重灌
+  - `setTheme` 之前只存字段，菜单**开着**时切调色板不会重刷：已渲染的 View 不会自己
+    回去重读。现在菜单开着且配色换了就重建一次内容（首卡留在 XML 位置，第二组起摘掉重铺）——
+    逐项改颜色要覆盖卡片、分隔线、标题、主标题、副标题、图标、对勾七处，漏一处就是一块不对的颜色
+  - `NativeSelectMenuHost` 里的 `menu.setTheme(...)` 挪进 `SideEffect`：
+    `setTheme` 现在会在菜单开着时重建内容，那是副作用，不该在组合期执行
 - 长按会话/文件夹弹出的选择菜单不再闪一下（`NativeSelectMenu`）：
   根因是 `TransitionManager.beginDelayedTransition` 只同步捕获**起点**，终点捕获与
   `MaterialContainerTransform` 的 overlay 挂载都要等到下一帧的 pre-draw；而原来在调用它的同一帧里
