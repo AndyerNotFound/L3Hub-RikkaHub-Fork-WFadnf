@@ -61,9 +61,9 @@ class ChatActivity : NavActivity() {
         window.returnTransition = sharedAxis(forward = true, duration = duration)
     }
 
-    private fun sharedAxis(forward: Boolean, duration: Int) =
+    private fun sharedAxis(forward: Boolean, duration: Long) =
         MaterialSharedAxis(MaterialSharedAxis.X, forward).apply {
-            this.duration = duration.toLong()
+            this.duration = duration
             excludeTarget(android.R.id.background, true)
             excludeTarget(android.R.id.statusBarBackground, true)
             excludeTarget(android.R.id.navigationBarBackground, true)
