@@ -218,7 +218,6 @@ public final class NativeHome extends LinearLayout {
 
     // 顶栏里那些需要在数据变化时改文字 / 重挂图标的 View
     @Nullable private TextView userName;
-    @Nullable private TextView greeting;
     @Nullable private TabLayout folderTabs;
     /** 上一轮推下来的文件夹 id / 名称，用来判断要不要重建 Tab。 */
     private List<String> folderIdsSnapshot = new ArrayList<>();
@@ -503,10 +502,6 @@ public final class NativeHome extends LinearLayout {
     private void applyHeaderTextColors() {
         if (userName != null) {
             userName.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
-        }
-        if (greeting != null) {
-            greeting.setTextColor(colorAttr(
-                    com.google.android.material.R.attr.colorOnSurfaceVariant));
         }
         if (selectionCount != null) {
             selectionCount.setTextColor(colorAttr(
@@ -889,10 +884,9 @@ public final class NativeHome extends LinearLayout {
         for (TabList tab : tabLists.values()) tab.adapter.setCurrentConversationId(id);
     }
 
-    /** 顶部用户名与问候语。 */
-    public void setUser(@NonNull String name, @NonNull String greetingText) {
+    /** 顶部用户名。问候语那一行已随布局一并移除。 */
+    public void setUser(@NonNull String name) {
         if (userName != null) userName.setText(name);
-        if (greeting != null) greeting.setText(greetingText);
     }
 
     /**
@@ -1474,7 +1468,6 @@ public final class NativeHome extends LinearLayout {
         header.addView(user, matchWrap());
         userCard = (MaterialCardView) user;
         userName = user.findViewById(R.id.l3_native_user_name);
-        greeting = user.findViewById(R.id.l3_native_user_greeting);
         avatarSlot = user.findViewById(R.id.l3_native_user_avatar);
         avatarSlot.setTag(SLOT_USER_AVATAR);
         userCard.setOnClickListener(v -> {

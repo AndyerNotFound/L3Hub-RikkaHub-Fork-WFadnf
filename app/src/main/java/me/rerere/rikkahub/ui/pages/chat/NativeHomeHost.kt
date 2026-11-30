@@ -456,7 +456,6 @@ internal fun NativeHomeHost(
                 home.setUser(
                     settings.displaySetting.userNickname
                         .ifBlank { appContext.getString(R.string.user_default_name) },
-                    "",
                 )
                 home.setHistory(
                     history.folders.map { it.id.toString() },
