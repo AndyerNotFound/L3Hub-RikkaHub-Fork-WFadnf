@@ -609,6 +609,11 @@ public final class NativeSelectMenu {
         transform.addTarget(end);
         transform.setScrimColor(Color.TRANSPARENT);
         transform.setDrawingViewId(root.getId());
+        // 变换自己会照着 endView 的 elevation 给这块 drawable 画一层阴影
+        // （Android 9+ 默认开）。卡片那边 cardElevation 是 3dp，于是形状边缘就多了
+        // 一圈深色 —— 看起来像描边，收起时也一并被带出来。
+        // 阴影由卡片本体在变换结束后自己画，这里只画填充
+        transform.setElevationShadowEnabled(false);
         transform.setDuration(transformDurationMillis);
         if (listener != null) transform.addListener(listener);
         TransitionManager.beginDelayedTransition(root, transform);

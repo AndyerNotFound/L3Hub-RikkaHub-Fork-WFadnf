@@ -297,6 +297,9 @@ public final class NativeFloatingMenu extends FrameLayout {
         // Explicit targeting avoids capturing every view under the Activity content root.
         transition.addTarget(end);
         transition.setScrimColor(Color.TRANSPARENT);
+        // 同 NativeSelectMenu：这块 drawable 默认会照 end 的 elevation 画阴影
+        // （面板 cardElevation 3dp），边缘多出一圈深色，看起来像描边
+        transition.setElevationShadowEnabled(false);
         transition.setDuration(durationMillis);
         transition.addListener(new TransitionListenerAdapter() {
             @Override
