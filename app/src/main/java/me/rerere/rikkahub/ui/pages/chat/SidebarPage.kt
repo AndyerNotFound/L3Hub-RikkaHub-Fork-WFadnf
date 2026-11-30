@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
@@ -93,7 +95,22 @@ fun SidebarPage(fromChatId: Uuid?) {
         topBar = {
             key(themedContext) {
                 AndroidView(
-                    modifier = Modifier.fillMaxWidth(),
+                    // 顶栏槽里的 insets 得自己让。
+                    //
+                    // Scaffold 只在「没有 topBar」时才把顶部 inset 交给 content；
+                    // 有 topBar 时它认定 topBar 自己会让（见 Scaffold.kt：
+                    // top = if (topBarPlaceables.isEmpty()) insets.calculateTopPadding()
+                    //       else topBarHeight）。M3 的 TopAppBar 确实会让 ——
+                    // 而这颗是 Java View，它只会按自己那 48dp 的高度画，
+                    // 所以标题正好压在状态栏底下。
+                    //
+                    // 让多少：直接用 TopAppBarDefaults.windowInsets。
+                    // 那正是原来那颗 TopAppBar 自己会让的一份（systemBars 的顶边 + 左右），
+                    // 换掉控件但不能换掉这笔账 —— 用 safeDrawing 会把输入法也算进来，
+                    // 而这一页没有输入框，多算的那一截只是把标题往上顶。
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(TopAppBarDefaults.windowInsets),
                     factory = {
                         // 弹层跟着侧栏走：同一份主题 Context，颜色才一致
                         val sheet = NativeSidebarTitleSheet(themedContext).apply {

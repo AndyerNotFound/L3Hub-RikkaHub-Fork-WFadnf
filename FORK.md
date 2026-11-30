@@ -372,6 +372,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     （可点、有涟漪、读屏念「按钮」），比 TextView 更贴它现在的作用
   - 左缘对齐：顶栏 4dp padding + 按钮 12dp 内距 = 16dp，与下面快捷入口那几行一致
     （侧栏本体 8dp + `entryLp()` 的 8dp）
+  - **顶栏要自己让状态栏**：`Scaffold` 只在「没有 topBar」时把顶部 inset 交给 content，
+    有 topBar 时它认定 topBar 自己会让（`top = if (topBarPlaceables.isEmpty())
+    insets.calculateTopPadding() else topBarHeight`）。M3 的 `TopAppBar` 确实会让，
+    而换上去的是颗 Java View，它只按自己那 48dp 的高度画 —— 标题就压在状态栏底下了。
+    让的份额取 `TopAppBarDefaults.windowInsets`（正是原 `TopAppBar` 自己会让的那一份：
+    systemBars 的顶边 + 左右），不用 `safeDrawing`：后者把输入法也算进来，
+    这一页没有输入框，多算的那一截只是把标题往上顶
   - 点标题开底部弹层（`NativeSidebarTitleSheet`）：上行 Outline 单行输入框改标题，
     12 字上限；中间一排 `MaterialButtonToggleGroup` 选字体，四颗按钮各用自己那款字
     写自己，选之前就看得见效果
