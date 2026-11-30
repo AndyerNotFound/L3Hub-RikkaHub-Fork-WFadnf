@@ -473,7 +473,7 @@ data class DisplaySetting(
     val customizeThinkingToolCards: Boolean = false,
     // 新对话界面中央的自定义标语
     val emptyChatSlogan: String = "",
-    // 侧边栏整页的标题。空串表示没改过，界面回退到默认的「会话历史」。
+    // 侧边栏整页的标题。空串表示没改过，界面回退到默认的「首页概览」。
     // 与 userNickname 分开：那个是「我是谁」，这个是「这一页叫什么」。
     val sidebarTitle: String = "",
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,

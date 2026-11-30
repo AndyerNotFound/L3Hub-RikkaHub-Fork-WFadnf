@@ -64,6 +64,8 @@ import me.rerere.rikkahub.ui.activity.VolumeKeyDispatch
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.context.AppNavigator
 import me.rerere.rikkahub.nav.RootComponent
+import me.rerere.rikkahub.ui.hooks.readBooleanPreference
+import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.NavScaffold
@@ -121,7 +123,7 @@ class RouteActivity : ComponentActivity() {
         retainedComponent { context ->
             RootComponent(
                 componentContext = context,
-                initialScreen = startScreen(),
+                initialScreens = startScreens(),
                 // 能当中列分区首屏的页：设置首页与各分区首屏（判据在 SettingRail.kt）
                 isColumnHost = { it.isSettingSectionPage() },
             )
@@ -138,20 +140,25 @@ class RouteActivity : ComponentActivity() {
     private val navigator: AppNavigator by lazy { AppNavigator(rootComponent) }
 
     /**
-     * 首屏：侧栏。
+     * 初始栈：下面侧栏、上面聊天页。
      *
-     * <p>侧栏是应用的最底层 —— 打开 APP 看到的是会话列表，点一行进会话窗口，
-     * 从会话返回回到这里，侧栏再返回才退出。
+     * <p>打开 APP 看到的是会话（栈顶），但从会话返回落回侧栏 —— 侧栏是根，
+     * 侧栏再返回才退出。原来只有一层 {@code Screen.Chat}，所以从会话返回直接退出。
      *
-     * <p>原来这里是 {@code Screen.Chat}：聊天页当根，于是从会话返回直接退出，
-     * 侧栏永远只是浮在聊天页上的一层。
-     *
-     * <p>「启动时新建会话」那条偏好不再决定首屏 —— 一进来就占用一个空会话没有意义。
-     * 新建会话仍然可以从侧栏点「新对话」开一个窗口。
+     * <p>「启动时新建会话」那条偏好仍然管聊天页那一层：关掉就回到上次那个会话。
      *
      * <p>进程死亡后整条栈走 Decompose stateKeeper 恢复，这里的返回值只在冷启动用一次。
      */
-    private fun startScreen(): Screen = Screen.Sidebar()
+    private fun startScreens(): List<Screen> = listOf(
+        Screen.Sidebar(),
+        Screen.Chat(
+            id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
+                Uuid.random().toString()
+            } else {
+                readStringPreference("lastConversationId") ?: Uuid.random().toString()
+            }
+        ),
+    )
 
 
     @SuppressLint("RestrictedApi")

@@ -117,7 +117,7 @@ abstract class NavActivity : ComponentActivity() {
         retainedComponent { context ->
             RootComponent(
                 componentContext = context,
-                initialScreen = initialScreen,
+                initialScreens = listOf(initialScreen),
                 isColumnHost = isColumnHost,
             )
         }

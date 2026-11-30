@@ -74,8 +74,13 @@ sealed interface DetailDestination {
 @OptIn(ExperimentalDecomposeApi::class)
 class RootComponent(
     componentContext: ComponentContext,
-    /** 首屏：onCreate 里同步读偏好决定，进程死亡后由 stateKeeper 恢复整条栈 */
-    initialScreen: Screen,
+    /**
+     * 初始栈，栈底在前。
+     *
+     * <p>主窗口要两层：下面侧栏、上面聊天页 —— 打开 APP 看到的是会话，
+     * 但从会话返回落回侧栏，不是直接退出。进程死亡后整条栈由 stateKeeper 恢复。
+     */
+    initialScreens: List<Screen>,
     /** 能不能当中列的分区首屏；判据由界面层给（哪一页属于哪个分区是页面自己的事） */
     private val isColumnHost: (Screen) -> Boolean = { false },
 ) : ComponentContext by componentContext {
@@ -92,7 +97,7 @@ class RootComponent(
     val childStack: Value<ChildStack<Screen, NavChild>> by lazy {
         childStack(
             source = mainNavigation,
-            initialStack = { listOf(initialScreen) },
+            initialStack = { initialScreens },
             serializer = Screen.serializer(),
             handleBackButton = false,
             childFactory = { config, context -> NavChild(context, config) },
