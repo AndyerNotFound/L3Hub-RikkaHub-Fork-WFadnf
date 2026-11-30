@@ -68,6 +68,7 @@ import me.rerere.rikkahub.ui.views.chat.HomeRow
 import me.rerere.rikkahub.ui.views.chat.HomeRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
+import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.DestinationActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -91,7 +92,6 @@ import kotlin.uuid.Uuid
 internal fun NativeHomeHost(
     listVm: ConversationListVM,
     currentConversationId: Uuid?,
-    onNewChat: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -337,7 +337,16 @@ internal fun NativeHomeHost(
                     })
 
                     setListener(object : NativeHome.Listener {
-                        override fun onNewChat() = onNewChat()
+                        // 新会话开新窗口，起点是那一行 —— 容器变换跨不过 Activity 边界，
+                        // 只有两个真实窗口才能让「这一行长成了会话页」成立
+                        override fun onNewChat(anchor: View) {
+                            ChatActivity.launch(
+                                appContext,
+                                Screen.Chat(id = Uuid.random().toString()),
+                                anchor,
+                            )
+                        }
+
                         override fun onOpenSettings(anchor: View) =
                             SettingsActivity.launch(appContext, anchor)
                         // 下面这八个都开独立窗口：容器变换跨不过 Activity 边界，

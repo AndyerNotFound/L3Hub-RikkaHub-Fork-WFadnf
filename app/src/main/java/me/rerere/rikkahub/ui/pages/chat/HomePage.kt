@@ -21,11 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
 import me.rerere.rikkahub.ui.activity.SettingsActivity
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -67,9 +65,6 @@ fun HomePage(fromChatId: Uuid?) {
     val themedContext = rememberNativeChatContext()
     val theme = nativeChatTheme()
     val appContext = LocalContext.current
-    // 首页的入口全部落在这条逻辑栈上：点一行 = 入栈一页会话，返回回到首页。
-    // 不再各自 startActivity —— 那样首页进不了历史，返回直接退出应用。
-    val navController = LocalNavController.current
 
     // 标题文案：存进设置，空串表示没改过
     val savedTitle = settings.displaySetting.homeTitle
@@ -217,13 +212,6 @@ fun HomePage(fromChatId: Uuid?) {
         NativeHomeHost(
             listVm = listVm,
             currentConversationId = fromChatId,
-            // 新会话：换掉栈底那一页，侧边栏跟着退场
-            // 新会话：首页是逻辑栈的根，这里是一次真正的入栈 ——
-            // 从会话返回落在首页，而不是退出应用。连续点「新对话」不会叠空会话，
-            // 那是 AppNavigator 里 Screen.Chat 那条规则管的事
-            onNewChat = {
-                navController.navigate(Screen.Chat(id = Uuid.random().toString()))
-            },
             // 备份卡与助手选择器里的「设置」也走同一个窗口。
             // 它们没有可以当锚点的按钮，退化成普通的窗口进场
             onOpenSettings = { SettingsActivity.launch(appContext) },

@@ -90,7 +90,13 @@ public final class NativeHome extends LinearLayout {
 
     /** 侧栏上的交互，全部转给桥接层。 */
     public interface Listener {
-        void onNewChat();
+        /**
+         * 开一个新会话。
+         *
+         * @param anchor 触发的那一行。容器变换要用它的窗口矩形当起点 ——
+         *               没有起点就只能是整窗淡入，看不出「这一行变成了会话页」
+         */
+        void onNewChat(@NonNull View anchor);
         /**
          * 打开设置。
          *
@@ -133,11 +139,13 @@ public final class NativeHome extends LinearLayout {
     public static final String SLOT_USER_AVATAR = "user_avatar";
     public static final String SLOT_ASSISTANT_PICKER = "assistant_picker";
 
-    /** 三条快捷入口的图标 key。 */
+    /** 快捷入口的图标 key。 */
     private static final String ICON_HISTORY = "history";
     private static final String ICON_SEARCH = "search";
     private static final String ICON_MEDIA = "media";
     private static final String ICON_TRANSLATE = "translate";
+    /** 新会话那一行：原版抽屉底栏那颗「新聊天」也是 PencilEdit01，别换成加号。 */
+    private static final String ICON_NEW_CHAT = "new_chat";
     private static final String ICON_SORT = "sort";
     private static final String ICON_FOLDER = "folder";
 
@@ -1339,6 +1347,23 @@ public final class NativeHome extends LinearLayout {
                 },
                 null
         ), entryLp());
+        // 新会话：紧接在「AI 翻译」下方，用 Tonal 形态 —— 它是这几行里唯一「开新东西」
+        // 的动作，其余都是去某个已有页面，底色该和它们区分开。
+        //
+        // 点击把这一行本身交上去：会话页从这个矩形长出来，返回时再收回这一行。
+        // 与下面八行同一个机制（独立窗口 + 容器变换）—— 变换跨不过 Activity 边界，
+        // 两端必须是两个真实窗口。
+        header.addView(buildEntry(
+                ICON_NEW_CHAT,
+                getContext().getString(R.string.chat_page_new_chat),
+                null,
+                null,
+                v -> {
+                    if (listener != null) listener.onNewChat(v);
+                },
+                null,
+                true
+        ), entryLp());
 
         // 文件夹条 + 排序
         View folderBar = LayoutInflater.from(getContext())
@@ -1408,21 +1433,51 @@ public final class NativeHome extends LinearLayout {
             @NonNull Consumer<View> onClick,
             @Nullable Consumer<View> onTrailingClick
     ) {
+        return buildEntry(iconKey, text, trailingIconKey, trailingDescription, onClick,
+                onTrailingClick, false);
+    }
+
+    /**
+     * 一条快捷入口，{@code tonal} 决定它是 Tonal 还是 Text 形态。
+     *
+     * <p>两种形态在 M3 Expressive 里几何完全同源：都继承
+     * {@code Widget.Material3.Button} + Expressive 基类，行高、圆角状态列表、按压形变
+     * 一模一样。{@code Widget.Material3Expressive.Button.TonalButton} 相对 TextButton
+     * 只多一条 {@code materialThemeOverlay}，而那一条换的正是
+     * {@code colorContainer} / {@code colorOnContainer} 这组颜色。
+     *
+     * <p>所以这里不复制布局、也不换 {@code style}：颜色本来就必须由运行期调色板显式灌入
+     * （XML 里的 {@code ?attr} 解析的是静态主题的 Neko 青绿，跟当前配色对不上），
+     * 按 Tonal 的色规范灌一遍，效果与套用 Tonal 样式逐像素一致。
+     * Tonal 用 {@code secondaryContainer} / {@code onSecondaryContainer}，
+     * Text 用 {@code surfaceContainer} / {@code onSurface}。
+     */
+    @NonNull
+    private View buildEntry(
+            @NonNull String iconKey,
+            @NonNull String text,
+            @Nullable String trailingIconKey,
+            @Nullable String trailingDescription,
+            @NonNull Consumer<View> onClick,
+            @Nullable Consumer<View> onTrailingClick,
+            boolean tonal
+    ) {
         View row = LayoutInflater.from(getContext())
                 .inflate(R.layout.l3_native_home_entry, header, false);
-        // Text button 形态：有一层薄容器，按下时形状从 Full 收到 CornerSmall。
-        // 颜色从运行期调色板灌进来 —— 布局里那些 ?attr 走的是静态主题的 baseline 紫灰。
         MaterialButton button = row.findViewById(R.id.l3_native_entry_button);
         TextView label = row.findViewById(R.id.l3_native_entry_text);
         label.setText(text);
         tint(row, () -> {
-            button.setBackgroundTintList(ColorStateList.valueOf(
-                    colorAttr(com.google.android.material.R.attr.colorSurfaceContainer)));
-            button.setRippleColor(stateLayer(colorAttr(
-                    com.google.android.material.R.attr.colorOnSurface)));
-            label.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
-            bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey,
-                    colorAttr(com.google.android.material.R.attr.colorOnSurface));
+            int container = colorAttr(tonal
+                    ? com.google.android.material.R.attr.colorSecondaryContainer
+                    : com.google.android.material.R.attr.colorSurfaceContainer);
+            int content = colorAttr(tonal
+                    ? com.google.android.material.R.attr.colorOnSecondaryContainer
+                    : com.google.android.material.R.attr.colorOnSurface);
+            button.setBackgroundTintList(ColorStateList.valueOf(container));
+            button.setRippleColor(stateLayer(content));
+            label.setTextColor(content);
+            bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey, content);
         });
         button.setOnClickListener(v -> onClick.accept(v));
 

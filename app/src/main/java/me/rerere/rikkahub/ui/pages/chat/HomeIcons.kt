@@ -17,6 +17,7 @@ import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.Menu03
+import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.Pin
 import me.rerere.hugeicons.stroke.Search01
@@ -39,6 +40,8 @@ internal fun homeIcon(key: String): ImageVector = when (key) {
     "search" -> HugeIcons.Search01
     "media" -> HugeIcons.ImageToVideo
     "translate" -> HugeIcons.LanguageCircle
+    // 新会话：与抽屉底栏那颗「新聊天」同一枚笔尖，别换成加号
+    "new_chat" -> HugeIcons.PencilEdit01
 
     // 文件夹条与排序
     "sort" -> HugeIcons.Sorting01

@@ -354,7 +354,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                             NativeHomeHost(
                                 listVm = listVm,
                                 currentConversationId = conversationId,
-                                onNewChat = startNewChat,
                                 onOpenSettings = openSettingsFromHome,
                                 modifier = Modifier.fillMaxSize(),
                             )
