@@ -38,28 +38,28 @@ class ChatActivity : NavActivity() {
      * 从通知 / 快捷方式进来没有起点，那时系统找不到共享元素，会退到
      * {@code enterTransition} —— 补一套同轴 X 兜底，不设就是硬切。
      *
-     * <p><b>退场</b>：这里是关键的一处取舍。
-     * {@code sharedElementReturnTransition} 显式设成 null —— 返回时**不**把这一页
-     * 缩回那一行，而是走同轴 X 往右退，侧栏在下面原地露出来（它的
-     * {@code reenterTransition} 是 null）。
-     * 用户要的就是这个：点进去是「那一行长成了这一页」，退回来是「往后退了一层」，
-     * 两个方向本来就该是两套动效。
+     * <p><b>退场</b>：和进场对称，也走容器变换 —— 这一页收回到它长出来的那一行。
+     * 侧栏窗口一动不动地待在下面，收起途中露出来的就是它，也就是那个「最底图层」。
+     * 所以返回这一下不需要再叠一条整体位移：{@code returnTransition} 设成 null，
+     * 否则会看到「一边往右滑、一边往回缩」两个动作同时跑。
      *
-     * <p>不设 null 的话，系统会拿进场时登记的那个共享元素名去反向匹配，
-     * 于是返回变成容器变换的逆放 —— 与「同轴 X 返回」正好相反。
+     * <p>容器变换这条 {@code sharedElementReturnTransition} 属于本窗口（退出方）：
+     * 返回时由系统在会话这一页上播，起点是 content、终点是侧栏里那一行。
      */
     override fun configureTransitions() {
         super.configureTransitions()
 
         val duration = CONTAINER_TRANSFORM_MS
-        // 返回不缩回那一行，交给同轴 X
-        window.sharedElementReturnTransition = null
+        // 返回：收回到长出来的那一行（父类设的就是这个，这里写明白）
+        window.sharedElementReturnTransition = buildContainerTransform(false)
 
+        // 没有共享元素时（从通知 / 快捷方式进来）退回同轴 X
         window.enterTransition = sharedAxis(forward = true, duration = duration)
         window.reenterTransition = sharedAxis(forward = true, duration = duration)
-        // 退场（返回侧栏 / 被关掉）：这一页往右退
+        // 打开别的页（会话 → 设置）时这一页往右退
         window.exitTransition = sharedAxis(forward = true, duration = duration)
-        window.returnTransition = sharedAxis(forward = true, duration = duration)
+        // 返回交给共享元素的容器变换，别再滑一次
+        window.returnTransition = null
     }
 
     private fun sharedAxis(forward: Boolean, duration: Long) =

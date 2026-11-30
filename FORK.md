@@ -554,25 +554,27 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     下钻页必须留在当前窗口。这三条错任何一条，症状都只在特定路径上出现
 
 - 侧边栏与会话各自拆成独立窗口（`ui/activity/SidebarActivity` / `ChatActivity`），
-  两个方向用两套动效：
-  - **会话 → 侧边栏**（返回）：同轴 X（`MaterialSharedAxis(X, forward=false)`）。
-    会话往右退走。侧栏**不动**：它一直待在下面，位置没变过，`reenterTransition = null`
-    —— 让它在返回时再滑一次，观感就成了「侧栏自己被搬了一下」，而真正发生的是
-    「上面那一页退走了」
-  - **侧边栏 → 会话**（点某一行）：容器变换。起点是那一行的矩形、终点是会话页 ——
+  两个方向都是容器变换，侧栏是最底图层：
+  - **侧边栏 → 会话**（点某一行）：起点是那一行的矩形、终点是会话页 ——
     观感是「这一行长成了这一页」
-  - 为什么这样分：用户点了一行，注意力就在那一行上，容器变换把因果关系画清楚；
-    用户按返回，注意力在「退回去」这件事上，同轴 X 表达的是层级关系。
-    M3 对这两种场景本来就是两套动效，混用会让「点」和「退」看起来一样
-  - 会话窗口把 `sharedElementReturnTransition` 显式设成 null：不设的话系统会拿进场时
-    登记的共享元素名去反向匹配，返回就变成容器变换的逆放 —— 与「同轴 X 返回」正好相反
+  - **会话 → 侧边栏**（返回）：同一条容器变换的逆放 —— 会话收回到它长出来的那一行，
+    收起途中露出来的就是侧栏。侧栏窗口全程不动（`reenterTransition = null`），
+    位移全在上层那一页身上，这就是那个「最底图层」
+  - 返回那条挂的是**会话窗口**的 `sharedElementReturnTransition`（退出方播自己的收缩）。
+    侧栏这边只挂两个 `MaterialContainerTransformSharedElementCallback` 当共享元素的
+    接收方 —— 不挂的话映射不到那一行，动画直接退化
+  - 会话窗口的 `returnTransition` 设 null：返回只有容器变换。再叠一条整体位移，
+    会看到「一边往右滑、一边往回缩」两个动作同时跑
+  - 容器变换挂不上时（从通知 / 快捷方式进来，没有共享元素）退回同轴 X 兜底，
+    那条挂在 `enterTransition` / `reenterTransition` 上
   - 侧栏窗口的退场只淡出（`MaterialFade`，`scaleOnDisappear=false`）：
     那一行的长大由会话窗口的容器变换负责画，侧栏再滑一次会看到两个动作同时发生
   - `NavActivity` 的 `onCreate` 不再是死的一整段：抽出 `configureTransitions()`
     给子类覆写（默认容器变换）。必须整段覆写 —— 共享元素名、两侧回调、进出两个方向是一套，
     漏一个就会出现「进去有动画、回来没有」
   - `SidebarPage` 去掉了 `BackHandler`：它自己 `popBackStack()` 会在栈底 `finish()`，
-    但那是 Compose 直接触发的，绕过了 Activity 的返回转场 —— 退回去那一下没有同轴 X。
+    但那是 Compose 直接触发的，绕过了 Activity 的返回转场 —— 退回去那一下
+    没有容器变换可播。
     不拦的话系统返回走 Activity 默认路径（finish + returnTransition），动画才有地方播
   - `sidebarAxisMode` 只剩一条判断：回到 `Screen.Sidebar` 时给 `SharedAxisMode.FADE`
     （只有透明度，不做位移）。跨窗口那部分不归它管 —— 那是两个 Activity 的

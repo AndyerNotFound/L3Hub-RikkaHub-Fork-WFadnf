@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.activity
 
 import android.content.Context
 import android.content.Intent
+import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.google.android.material.transition.platform.MaterialSharedAxis
 import kotlinx.serialization.encodeToString
 import me.rerere.rikkahub.Screen
@@ -11,22 +12,23 @@ import me.rerere.rikkahub.utils.JsonInstant
  * 侧边栏的独立窗口。
  *
  * <p>为什么拆：侧边栏与会话是「同一层里相邻的两页」—— 侧栏在左、会话在右。
- * 打开会话是往右走一层，返回侧栏是往左退回来。这正是 M3 同轴 X（Shared Axis X）的语义，
- * 而它跨不过 Activity 边界，所以侧栏也得有自己的窗口。
+ * 打开会话是往右走一层，返回侧栏是退回来。这一整套移动跨不过 Activity 边界，
+ * 所以侧栏也得有自己的窗口。
  *
- * <p>两个方向用两套动效，别混：
+ * <p>两个方向都是容器变换，一个是正放、一个是逆放：
  *
  * <ul>
- *   <li><b>会话 → 侧边栏</b>（返回）：侧栏不动。它一直待在下面，位置没变过；
- *       位移由会话那一页承担（同轴 X 往右退），观感是「上面那一页退走了，
- *       侧栏露出来」。这条窗口链上就没有「侧栏滑入」这个动作。
+ *   <li><b>会话 → 侧边栏</b>（返回）：容器变换的逆放。会话那一页收回到它长出来的
+ *       那一行，收起途中露出来的就是侧栏 —— 它作为最底图层一动不动。
+ *       这一条由会话窗口的 {@code sharedElementReturnTransition} 播，
+ *       侧栏只提供那一行（共享元素的接收方）。
  *   <li><b>侧边栏 → 会话</b>（点某一行）：容器变换。起点是那一行的矩形、终点是会话页 ——
  *       观感是「这一行长成了这一页」。
  * </ul>
  *
- * <p>为什么这样分：用户点了一行，注意力在那一行上，容器变换把因果关系画清楚；
- * 用户按返回，注意力在「退回去」这件事上，同轴 X 表达的是层级关系。
- * M3 对这两种场景本来就是两套动效，混用会让「点」和「退」看起来一样。
+ * <p>两个方向都做容器变换：用户点了一行，注意力就在那一行上 —— 进去是
+ * 「这一行长成这一页」，回来是「这一页收回那一行」。侧栏作为最底图层全程不动，
+ * 收起途中露出来的就是它，因果与位置都对得上。
  *
  * <p>横屏三栏不经过这里：那个形态下侧栏是聊天页里的一列，不是独立窗口。
  */
@@ -38,20 +40,25 @@ class SidebarActivity : NavActivity() {
         get() = NavActivity.routeFrom(intent, Screen.Sidebar())
 
     /**
-     * 换掉父类的容器变换，改成同轴 X。
+     * 侧栏自己不缩放：它是这一层的最底图，位置与大小从头到尾不变。
      *
-     * <p>侧栏与会话之间没有「同一个 View 长成另一个」的关系，只有层级移动，
-     * 所以这里不挂共享元素 —— 名字与两侧回调都不设，全部交给 [MaterialSharedAxis]。
+     * <p>容器变换由会话窗口那一侧播：进入时长成会话页，返回时收回到那一行。
+     * 这里只挂共享元素的接收方回调 —— 返回时系统得在这边找到那一行，
+     * 映射不到动画就退化。
      *
-     * <p>四个方向都要设：只设 enter / exit 的话，返回侧栏时系统会去找
+     * <p>四个方向仍然都要设：只设 enter / exit 的话，返回侧栏时系统会去找
      * return / reenter，那两个为 null 就是硬切。
      */
     override fun configureTransitions() {
         val duration = CONTAINER_TRANSFORM_MS
-        // 不挂共享元素：这一页与会话之间没有「同一个 View 长成另一个」的关系，
-        // 只有层级移动。挂上反而会让返回去走容器变换的逆放
+        // 侧栏自己不缩放：它是这一层的最底图，位置与大小从头到尾不变。
+        // 真正做容器变换的是会话窗口 —— 它收回到长出来的那一行，露出来的就是这里
         window.sharedElementEnterTransition = null
         window.sharedElementReturnTransition = null
+        // 两个 callback 仍要挂：返回时侧栏是共享元素的「接收方」，
+        // 由它把那一行与上层的 content 对上；不挂的话共享元素映射不到，动画退化成硬切
+        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
 
         // 被打开：侧栏从左边滑进来（它是从聊天页左边推出来的那一层）
         window.enterTransition = sharedAxis(forward = false, duration = duration)
@@ -59,8 +66,8 @@ class SidebarActivity : NavActivity() {
         //
         // 它一直待在下面，位置从没变过 —— 让它在返回时再滑一次，观感就成了
         // 「侧栏自己被搬了一下」，而真正发生的是「上面那一页退走了」。
-        // 位移交给上面那一页（会话往右退 / 设置的容器变换逆放），
-        // 侧栏只负责在原地露出来。
+        // 位移交给上面那一页（会话收回到那一行 / 设置的容器变换逆放），
+        // 侧栏只负责在原地露出来 —— 它就是那个最底图层。
         window.reenterTransition = null
         // 退场（点某一行进会话）：这一页的可见内容由会话那边的容器变换负责画，
         // 自己只要淡出，别再滑一次 —— 否则会看到「侧栏往左滑 + 那一行同时在长大」
