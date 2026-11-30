@@ -79,7 +79,7 @@ import kotlin.uuid.Uuid
 /**
  * 侧边栏的 Compose 入口。
  *
- * 布局本体是 Java（[NativeHome]）：外壳、快捷入口、文件夹条、底部按钮、会话列表
+ * 布局本体是纯 View（[NativeHome]）：外壳、快捷入口、文件夹条、底部按钮、会话列表
  * 全在 View 体系里。这个文件只做三件事：
  *
  * 1. **数据摊平** —— 把 VM 的 [HomeHistory] 变成 Tab 和 [HomeRow] 推给 Java；

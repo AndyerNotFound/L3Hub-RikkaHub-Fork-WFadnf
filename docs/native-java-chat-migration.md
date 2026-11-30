@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | 竖屏 56dp 顶栏、48dp 固定四标签 | `NativeChatHeader.kt`、`NativeChatTabs.kt`、XML | 会话标题、运行态、真实文件夹 ID；侧栏、新建、模型、详情、预览、导出、删除、设置继续调用原导航/VM |
 | 竖屏多行输入卡 | `NativeChatComposer.kt`、XML | 同一份 `ChatInputState.textContent`；发送、停止、长按不回答、插话、ASR、附件仍走原处理链 |
-| 分支地图 | `NativeConversationMap.java` + Kotlin 投影/宿主 | `Conversation.messageNodes` 与每个节点的候选消息；点选回原 VM 切分支并定位聊天 |
+| 分支地图 | `NativeConversationMap.kt` + Kotlin 投影/宿主 | `Conversation.messageNodes` 与每个节点的候选消息；点选回原 VM 切分支并定位聊天 |
 | 任务标签 | `ChatPortraitTabs.kt`（Compose） | 真实 todo、引导、待答 ask_user、绑定工作区、子代理树和后台任务入口 |
 | 用量标签 | `ChatPortraitTabs.kt`（Compose） | 复用 `ConversationUsageDetails` 的真实用量及全局统计入口 |
 

@@ -35,8 +35,8 @@ import kotlin.math.roundToInt
  * 字节码调用序列，View 侧取不到。图标位留一个 [FrameLayout]，
  * 由 [Listener.bindIcon] 交给 Compose 渲染。
  *
- * 方法名一律保留 `setXxx` 形态而不是 Kotlin 属性：[NativeHome] 还是 Java，
- * 一次语言迁移不该顺手改它的调用点。
+ * 方法名一律保留 `setXxx` 形态而不是 Kotlin 属性：[NativeHome] 的调用点写的是
+ * `adapter.setTheme(theme)` 这一类，一次语言迁移不该顺手改调用点。
  */
 class NativeHomeAdapter : RecyclerView.Adapter<NativeHomeAdapter.RowHolder>() {
 

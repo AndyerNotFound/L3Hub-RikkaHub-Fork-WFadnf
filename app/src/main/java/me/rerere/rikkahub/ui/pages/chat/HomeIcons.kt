@@ -28,7 +28,7 @@ import me.rerere.hugeicons.stroke.TransactionHistory
 /**
  * 侧栏图标 key 到 HugeIcons 的映射。
  *
- * key 由 Java 侧的 `NativeHome` / `NativeHomeAdapter` 决定 —— 那边只传字符串，
+ * key 由 View 侧的 `NativeHome` / `NativeHomeAdapter` 决定 —— 那边只传字符串，
  * 因为 HugeIcons 的 pathData 是编译后的 `ImageVector.Builder` 字节码调用序列，
  * Java 侧取不到，只能把画图标这件事交回 Compose。
  *
