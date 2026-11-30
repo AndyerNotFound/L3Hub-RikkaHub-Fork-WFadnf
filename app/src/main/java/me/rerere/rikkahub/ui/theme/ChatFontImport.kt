@@ -14,7 +14,7 @@ import java.util.UUID
  * 让用户挑自定义字体文件时用的 MIME 白名单。
  *
  * 交给 `ActivityResultContracts.OpenDocument()`，所以列得宽一点：有些文件管理器
- * 给 ttf / otf 报的是 `application/octet-stream` 甚至 `*/*`。真正的校验在
+ * 给 ttf / otf 报的是 `application/octet-stream` 甚至通配的任意类型。真正的校验在
  * [importCustomChatFont] 里 —— `Typeface.createFromFile` 读不出来的直接拒。
  */
 internal val CustomFontMimeTypes = arrayOf(
