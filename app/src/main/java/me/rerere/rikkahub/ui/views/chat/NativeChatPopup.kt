@@ -22,17 +22,16 @@ internal object NativeChatPopup {
     /**
      * 一行菜单项。
      *
-     * 字段用 `@JvmField`，因为 Java 侧（[NativeChatHeader]）直接读 `.label`、`new Entry(...)`。
+     * 同一包的 [NativeChatHeader] 直接构造它并读 `.label`。
      */
     class Entry(
-        @JvmField val label: CharSequence,
-        @JvmField val enabled: Boolean,
-        @JvmField val checked: Boolean,
-        @JvmField val destructive: Boolean,
-        @JvmField val action: Runnable,
+        val label: CharSequence,
+        val enabled: Boolean,
+        val checked: Boolean,
+        val destructive: Boolean,
+        val action: () -> Unit,
     )
 
-    @JvmStatic
     fun show(
         anchor: View,
         theme: NativeChatTheme,
@@ -102,7 +101,7 @@ internal object NativeChatPopup {
             row.rippleColor = ColorStateList.valueOf((theme.primary and 0x00ffffff) or 0x1f000000)
             row.setOnClickListener {
                 popup.dismiss()
-                if (entry.enabled) entry.action.run()
+                if (entry.enabled) entry.action()
             }
             rows.addView(
                 row,
