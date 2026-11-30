@@ -191,7 +191,10 @@ internal fun rememberNativeSelectMenu(
             latestContent.value.invoke(menu)
             menu.show(anchorBounds, hostView)
         } else {
-            menu.dismiss()
+            // 走收起动画，不用 dismiss()：那是硬关，观感是「啪」一下没了。
+            // 只有点遮罩 / 点菜单项 / 系统返回这三条 Java 内部路径原本才带动画，
+            // 从 Compose 侧把开关拨回 false 一直是被漏掉的那一条
+            menu.dismissAnimated()
         }
     }
 

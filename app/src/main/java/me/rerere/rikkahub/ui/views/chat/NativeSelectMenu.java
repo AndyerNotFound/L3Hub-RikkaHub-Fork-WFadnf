@@ -163,6 +163,8 @@ public final class NativeSelectMenu {
     @Nullable
     private PopupWindow popup;
     private boolean closing;
+    /** 关闭时要不要回调 {@code onDismiss}。宿主主动关时为 false。 */
+    private boolean notifyOnDismiss = true;
     @Nullable
     private Runnable pendingAction;
     @Nullable
@@ -417,13 +419,37 @@ public final class NativeSelectMenu {
         ), anchor);
     }
 
-    /** 宿主主动关闭时不回调，也不执行尚在等待关闭的动作。 */
+    /**
+     * 立刻关掉，不播收起动画、不回调。
+     *
+     * <p>用在「宿主离开组合」这类场合：那一帧视图都要拆了，动画没有意义。
+     * 想按用户的动作收起（点外面、选了某项、宿主把显隐开关拨回 false），
+     * 用 {@link #dismissAnimated()}。
+     */
     public void dismiss() {
         PopupWindow shown = popup;
         if (shown == null) return;
         shown.setOnDismissListener(null);
         shown.dismiss();
         resetPopup();
+    }
+
+    /**
+     * 播收起动画再关。
+     *
+     * <p>给宿主用：{@code expanded} 从 true 拨回 false 时，观感应当是
+     * 「这张卡缩回它长出来的那一行」，与展开对称。原来的 {@link #dismiss()} 是硬关 ——
+     * 只有点遮罩、点菜单项、系统返回这三条内部路径才走动画，
+     * 所以从 Compose 侧拨开关关掉时永远是「啪」一下没了。
+     *
+     * <p>不回调 {@code onDismiss}：是宿主让它关的，宿主自己已经知道，
+     * 再回调一次只会让状态来回绕。
+     */
+    public void dismissAnimated() {
+        PopupWindow shown = popup;
+        if (shown == null) return;
+        notifyOnDismiss = false;
+        dismissWithAnimation(shown, null);
     }
 
     // region 内部
@@ -786,8 +812,9 @@ public final class NativeSelectMenu {
     private void onDismissed(@NonNull PopupWindow shown) {
         if (popup != shown) return;
         Runnable action = pendingAction;
+        boolean notify = notifyOnDismiss;
         resetPopup();
-        if (dismissListener != null) dismissListener.onDismiss();
+        if (notify && dismissListener != null) dismissListener.onDismiss();
         if (action != null) action.run();
     }
 
@@ -795,6 +822,7 @@ public final class NativeSelectMenu {
         popup = null;
         closing = false;
         pendingAction = null;
+        notifyOnDismiss = true;
     }
 
     private int dp(int value) {
