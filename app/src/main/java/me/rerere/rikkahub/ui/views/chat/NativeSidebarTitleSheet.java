@@ -285,6 +285,11 @@ public final class NativeSidebarTitleSheet {
         checkFont(currentFontKey == null ? FONT_KEYS[0] : currentFontKey);
         applyColors();
         dialog.show();
+        // show() 会给 design_bottom_sheet 重铺一次背景（BottomSheetBehavior 自己的
+        // MaterialShapeDrawable），把构造期上好的底板色盖回静态主题那一份 ——
+        // 于是第一次打开是青绿、第二次才对。所以这一遍要排在 show() 之后，
+        // 再等一帧让布局落定
+        dialog.getWindow().getDecorView().post(this::applyColors);
     }
 
     public void dismiss() {
