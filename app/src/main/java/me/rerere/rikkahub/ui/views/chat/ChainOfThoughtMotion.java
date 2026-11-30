@@ -8,9 +8,11 @@ import android.graphics.Shader;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.HashMap;
@@ -115,7 +117,7 @@ public final class ChainOfThoughtMotion {
             return;
         }
 
-        final ViewGroup.LayoutParams lp = target.getLayoutParams();
+        final ViewGroup.LayoutParams lp = layoutParamsOf(target);
         int current = lp.height;
         // 当前高度可能是 WRAP_CONTENT / MATCH_PARENT（还没被动画过）或上一次动画的残留值
         int startHeight = value
@@ -183,7 +185,7 @@ public final class ChainOfThoughtMotion {
     void snapTo(boolean value) {
         cancel();
         visible = value;
-        ViewGroup.LayoutParams lp = target.getLayoutParams();
+        ViewGroup.LayoutParams lp = layoutParamsOf(target);
         if (value) {
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             target.setAlpha(1f);
@@ -208,7 +210,7 @@ public final class ChainOfThoughtMotion {
 
     /** 按当前高度与透明度落帧；模糊量取透明度的补，两侧方向自动对齐。 */
     private void applyVisual(int height, float alpha) {
-        ViewGroup.LayoutParams lp = target.getLayoutParams();
+        ViewGroup.LayoutParams lp = layoutParamsOf(target);
         if (lp.height != height) {
             lp.height = height;
             target.requestLayout();
@@ -236,7 +238,9 @@ public final class ChainOfThoughtMotion {
     private int measureNaturalHeight() {
         int width = target.getWidth();
         if (width <= 0) {
-            ViewGroup parent = (ViewGroup) target.getParent();
+            // 父容器可能还没挂上，也可能不是 ViewGroup（理论上不会，但强转崩过就别赌）
+            ViewParent rawParent = target.getParent();
+            ViewGroup parent = rawParent instanceof ViewGroup ? (ViewGroup) rawParent : null;
             if (parent != null && parent.getWidth() > 0) {
                 width = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
             } else {
@@ -250,6 +254,31 @@ public final class ChainOfThoughtMotion {
         return target.getMeasuredHeight();
     }
 
+    /**
+     * 取这个 View 的 LayoutParams；没有就造一份挂上去。
+     *
+     * <p>为什么可能没有：这些内容视图是运行时 new 出来再 addView 的，
+     * 而 AndroidViewHolder 在 {@code onAttachedToWindow} 里就会跑一次更新 ——
+     * 那一刻 View 可能还没被父容器接管，{@code getLayoutParams()} 返回 null。
+     * 直接读 {@code lp.height} 就是线上那颗
+     * {@code NullPointerException: Attempt to read from field 'int ViewGroup$LayoutParams.height' on a null object reference}。
+     *
+     * <p>造出来的是 {@code WRAP_CONTENT}：还没被动画碰过的视图本来就该是自适应高度，
+     * 挂上去之后父容器的下一次布局会正常接管它。
+     */
+    @NonNull
+    private static ViewGroup.LayoutParams layoutParamsOf(@NonNull View target) {
+        ViewGroup.LayoutParams lp = target.getLayoutParams();
+        if (lp != null) {
+            return lp;
+        }
+        lp = new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        target.setLayoutParams(lp);
+        return lp;
+    }
+
     private static boolean isReportedHeight(int height) {
         return height >= 0; // WRAP_CONTENT(-2) / MATCH_PARENT(-1) 不算已报告的数值高度
     }
@@ -257,6 +286,11 @@ public final class ChainOfThoughtMotion {
     /** 是否已经稳稳落在目标端点（没有动画值残留）。 */
     private boolean isAtRest(boolean value) {
         ViewGroup.LayoutParams lp = target.getLayoutParams();
+        // 还没挂进父容器时没有 LayoutParams —— 那就是「不在静止态」，
+        // 让调用方照常走一次 setVisible，别在这里判成已就位
+        if (lp == null) {
+            return false;
+        }
         if (value) {
             return target.getVisibility() == View.VISIBLE && !isReportedHeight(lp.height);
         }

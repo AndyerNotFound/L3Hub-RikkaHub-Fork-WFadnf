@@ -263,18 +263,31 @@ final class ChainOfThoughtStepRow extends FrameLayout {
                 return; // 工厂没给出内容（不该发生），不摆空壳
             }
             if (contentWrap.getVisibility() != View.VISIBLE
-                    || !isReportedHeight(contentWrap.getLayoutParams().height)
-                    || contentWrap.getLayoutParams().height == 0) {
+                    || !isReportedHeight(reportedHeight(contentWrap))
+                    || reportedHeight(contentWrap) == 0) {
                 contentMotion.setVisible(true, animate);
             }
         } else if (contentWrap.getVisibility() == View.VISIBLE
-                || isReportedHeight(contentWrap.getLayoutParams().height)) {
+                || isReportedHeight(reportedHeight(contentWrap))) {
             // 先播收起，动画结束再摘视图：收起途中内容还得在屏上
             pendingContentRemoval = true;
             contentMotion.setVisible(false, animate, this::removeContentViewIfHidden);
         } else {
             removeContentViewIfHidden();
         }
+    }
+
+    /**
+     * 这个 View 当前报告的高度；没有 LayoutParams 时按 {@code WRAP_CONTENT} 算。
+     *
+     * <p>为什么可能没有：内容视图是运行时 addView 进来的，而 AndroidViewHolder 在
+     * {@code onAttachedToWindow} 里就会跑一次更新 —— 那一刻 View 可能还没被父容器接管，
+     * {@code getLayoutParams()} 返回 null，直接读 {@code .height} 就是线上那颗空指针。
+     * 当成 WRAP_CONTENT 正好符合「还没被动画钉住」这个事实。
+     */
+    private static int reportedHeight(@NonNull View view) {
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        return lp != null ? lp.height : ViewGroup.LayoutParams.WRAP_CONTENT;
     }
 
     private void removeContentViewIfHidden() {
