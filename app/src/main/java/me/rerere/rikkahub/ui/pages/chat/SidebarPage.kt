@@ -122,10 +122,11 @@ fun SidebarPage(fromChatId: Uuid?) {
     //
     // 原来这里是 BackHandler { popBackStack() }：它在窗口栈底时会 finish()，
     // 结果是「关掉侧栏窗口」，但由 Compose 直接触发，绕过了 Activity 的
-    // 返回转场 —— 退回去那一下没有同轴 X，只有一帧硬切。
+    // 返回转场 —— 退回去那一下没有任何动画，只有一帧硬切。
     //
-    // 不拦的话，系统返回会走 Activity 默认路径（finish + returnTransition），
-    // 同轴 X 才有地方播。栈里还有下钻页时也不需要这里管：
+    // 不拦的话，系统返回会走 Activity 默认路径
+    // （onBackPressed → finishAfterTransition + returnTransition），
+    // 转场才有地方播。栈里还有下钻页时也不需要这里管：
     // 那个由 RootComponent 的 BackHandler 接（NavScaffold 里统一注册）。
 
     Scaffold(

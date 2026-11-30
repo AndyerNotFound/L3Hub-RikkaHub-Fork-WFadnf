@@ -267,7 +267,13 @@ abstract class NavActivity : ComponentActivity() {
             context = this,
             crossWindow = crossWindow,
             depth = { rootComponent.depth },
-            closeSelf = { finish() },
+            // 必须走 finishAfterTransition，不能是 finish：
+            // 页面顶栏那颗返回箭头最终读的就是这里，而 finish() 不播返回转场
+            // （sharedElementReturnTransition / returnTransition 一个都不会跑），
+            // 观感就是「点按钮硬切、按系统返回有容器变换」。
+            // 系统返回走 Activity.onBackPressed() → finishAfterTransition()，
+            // 两条路要落在同一个方法上才对得上
+            closeSelf = { finishAfterTransition() },
         )
     }
 
