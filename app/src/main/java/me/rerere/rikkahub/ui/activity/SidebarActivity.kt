@@ -54,7 +54,14 @@ class SidebarActivity : NavActivity() {
         // 侧栏自己不缩放：它是这一层的最底图，位置与大小从头到尾不变。
         // 真正做容器变换的是会话窗口 —— 它收回到长出来的那一行，露出来的就是这里
         window.sharedElementEnterTransition = null
-        window.sharedElementReturnTransition = null
+        // 返回这条挂在**本窗口**上，不是会话窗口。
+        //
+        // 系统把「共享元素送回调用方」这件事交给调用方自己播：返回时
+        // MaterialContainerTransformSharedElementCallback#onMapSharedElements 里
+        // 拿到的 sharedElement 是这一侧的 rowView，于是 setUpReturnTransform 读的是
+        // **侧栏**的 sharedElementReturnTransition。会话窗口那份没人读。
+        // 这里要是 null，返回就退化成普通窗口动画 —— 也就是「没有容器变换」。
+        window.sharedElementReturnTransition = buildContainerTransform(false)
         // 两个 callback 仍要挂：返回时侧栏是共享元素的「接收方」，
         // 由它把那一行与上层的 content 对上；不挂的话共享元素映射不到，动画退化成硬切
         setEnterSharedElementCallback(ReturnReceiverCallback())
