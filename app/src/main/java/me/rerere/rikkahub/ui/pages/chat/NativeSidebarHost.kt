@@ -362,8 +362,14 @@ internal fun NativeSidebarHost(
                         }
                         override fun onCreateFolder() = Unit
                         override fun onFolderLongClick(folderId: String, anchor: View) {
-                            // 「聊天」那个 Tab 不带 folderId，不会走到这里
-                            folderMenuTarget = history.folders.firstOrNull {
+                            // 「聊天」那个 Tab 不带 folderId，不会走到这里。
+                            //
+                            // 从 historyState 现取，不能用 factory 里捕获的 history：
+                            // 这个 listener 是在 AndroidView.factory 里建的，只跑过一次，
+                            // 捕获的是那一刻的快照 —— 首次组合时 history 还是空的，
+                            // 于是每次长按都在空列表里找不到 folder，menuTarget 一直是 null，
+                            // 菜单就永远不弹出。
+                            folderMenuTarget = historyState.value.folders.firstOrNull {
                                 it.id.toString() == folderId
                             }
                             folderMenuAnchor = anchor.windowRect()
