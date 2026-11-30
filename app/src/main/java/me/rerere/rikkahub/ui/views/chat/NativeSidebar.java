@@ -1438,7 +1438,7 @@ public final class NativeSidebar extends LinearLayout {
             // 和「点这里去搜索」
             tint(trailing, () -> {
                 trailingButton.setBackgroundTintList(ColorStateList.valueOf(
-                        colorAttr(com.google.android.material.R.attr.colorPrimary)));
+                        colorAttr(androidx.appcompat.R.attr.colorPrimary)));
                 trailingButton.setRippleColor(stateLayer(colorAttr(
                         com.google.android.material.R.attr.colorOnPrimary)));
                 // 图标挂在里面那个 18dp 的位里，不是铺满按钮 ——
