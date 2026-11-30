@@ -491,15 +491,23 @@ public final class NativeSidebarAdapter
                 // 原版还套了一层 glassColor，那一层在当前实现里是恒等函数，不必再乘一遍。
                 conversationRoot.setBackground(roundedBackground(surfaceAtElevation(8f)));
             } else {
-                // 其余行回到带涟漪的默认底
-                TypedValue out = new TypedValue();
-                if (conversationRoot.getContext().getTheme().resolveAttribute(
-                        android.R.attr.selectableItemBackground, out, true)) {
-                    conversationRoot.setBackgroundResource(out.resourceId);
-                } else {
-                    conversationRoot.setBackground(null);
-                }
+                // 其余行回到带涟漪的默认底。
+                //
+                // 不能再用 ?attr/selectableItemBackground：它解析的是静态主题的
+                // colorControlHighlight（Neko 青绿），而这一整行的文字、图标、
+                // 高亮底都走运行期调色板 —— 点一下整行亮一层绿，和整体对不上。
+                // 按运行期 onSurface 的 12% 自己造一片涟漪
+                conversationRoot.setBackground(rippleBackground(
+                        colorAttr(com.google.android.material.R.attr.colorOnSurface)));
             }
+        }
+
+        /** 运行期色的一片涟漪。没有 mask：整行铺满，与原来的默认底同形。 */
+        @NonNull
+        private android.graphics.drawable.Drawable rippleBackground(int color) {
+            int layer = androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0x1F);
+            return new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(layer), null, null);
         }
 
         private void bindSection(@NonNull SidebarRow row) {
@@ -529,13 +537,9 @@ public final class NativeSidebarAdapter
                 sectionRoot.setBackgroundColor(colorAttr(
                         com.google.android.material.R.attr.colorSurfaceContainerLow));
             } else {
-                TypedValue out = new TypedValue();
-                if (sectionRoot.getContext().getTheme().resolveAttribute(
-                        android.R.attr.selectableItemBackground, out, true)) {
-                    sectionRoot.setBackgroundResource(out.resourceId);
-                } else {
-                    sectionRoot.setBackground(null);
-                }
+                // 与会话行同一个理由：?attr 那条走静态主题的青绿
+                sectionRoot.setBackground(rippleBackground(
+                        colorAttr(com.google.android.material.R.attr.colorOnSurface)));
             }
 
             if (sectionIcon != null) {

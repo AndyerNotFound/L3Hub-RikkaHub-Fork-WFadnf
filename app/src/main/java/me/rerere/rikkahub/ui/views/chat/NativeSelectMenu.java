@@ -802,6 +802,15 @@ public final class NativeSelectMenu {
 
                 text.setText(item.label);
 
+                // 按压高亮不能用 XML 里那个 ?attr/selectableItemBackground：
+                // 它解析的是静态主题的 colorControlHighlight（Neko 青绿），
+                // 而这一层其余颜色都走运行期调色板 —— 按一下就会闪一圈绿。
+                // 按 onSurface 的 12% 自己造一片涟漪，与别处同源
+                int rippleColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                        colorAttr(com.google.android.material.R.attr.colorOnSurface), 0x1F);
+                row.setBackground(new android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(rippleColor), null, null));
+
                 // 双行项：第二行小字
                 if (item.subtitle != null) {
                     subtitle.setText(item.subtitle);
