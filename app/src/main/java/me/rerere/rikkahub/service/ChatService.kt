@@ -1572,6 +1572,20 @@ class ChatService(
         )
     }
 
+    /**
+     * 归档 / 解除归档。
+     *
+     * <p>归档不是删除也不是隐藏：数据全留着，侧栏里照样列出来，只是行首那颗图标
+     * 换成黄盒。想再放开就在长按菜单里点一次「解除归档」。
+     */
+    suspend fun toggleConversationArchived(conversationId: Uuid) {
+        updateConversationMetadata(
+            conversationId = conversationId,
+            transform = { it.copy(isArchived = !it.isArchived) },
+            persist = { conversationRepo.updateArchivedStatus(conversationId, it.isArchived) },
+        )
+    }
+
     suspend fun moveConversationToAssistant(conversationId: Uuid, assistantId: Uuid) {
         updateConversationMetadata(
             conversationId = conversationId,

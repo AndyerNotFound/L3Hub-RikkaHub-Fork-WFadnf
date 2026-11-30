@@ -22,6 +22,8 @@ data class ConversationEntity(
     val chatSuggestions: String,
     @ColumnInfo("is_pinned", defaultValue = "0")
     val isPinned: Boolean,
+    @ColumnInfo("is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
     @ColumnInfo("custom_system_prompt", defaultValue = "")
     val customSystemPrompt: String = "",
     @ColumnInfo("mode_injection_ids", defaultValue = "[]")

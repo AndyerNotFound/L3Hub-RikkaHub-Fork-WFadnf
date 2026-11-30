@@ -93,14 +93,13 @@ private fun buildSectionRows(
                 if (collapsedWeek) continue
                 val conversation = item.conversation
                 val id = conversation.id.toString()
-                // 目前只有「在跑」与「没在跑」两态可判：会话模型上还没有
-                // 「上一次运行失败」与「已归档」这两个字段。后两态的形状与配色
-                // 已经在 SidebarRow.Status 里备好，那边一带上字段，这里换成
-                // if / else if 就行
-                val status = if (id in runningIds) {
-                    SidebarRow.Status.RUNNING
-                } else {
-                    SidebarRow.Status.DONE
+                // 归档优先于运行态：一条会话被收起来了，还在不在跑都不该盖住那个黄盒
+                // 「运行失败」暂时没有数据源（会话模型上没有「上次失败」这个字段），
+                // 形状与配色已经在 SidebarRow.Status 里备好，接上时加一个分支就行
+                val status = when {
+                    conversation.isArchived -> SidebarRow.Status.ARCHIVED
+                    id in runningIds -> SidebarRow.Status.RUNNING
+                    else -> SidebarRow.Status.DONE
                 }
                 rows += SidebarRow.conversation(
                     id,

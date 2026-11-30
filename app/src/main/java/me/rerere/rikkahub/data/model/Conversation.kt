@@ -23,6 +23,8 @@ data class Conversation(
     val messageNodes: List<MessageNode>,
     val chatSuggestions: List<String> = emptyList(),
     val isPinned: Boolean = false,
+    // 已归档：数据留着，侧栏里用黄盒图标标出来，长按可以解除
+    val isArchived: Boolean = false,
     @Serializable(with = InstantSerializer::class)
     val createAt: Instant = Instant.now(),
     @Serializable(with = InstantSerializer::class)

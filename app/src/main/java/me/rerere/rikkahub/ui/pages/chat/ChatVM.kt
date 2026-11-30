@@ -484,6 +484,10 @@ class ChatVM(
         listActions.updatePinnedStatus(conversation)
     }
 
+    fun updateArchivedStatus(conversation: Conversation) {
+        listActions.updateArchivedStatus(conversation)
+    }
+
     fun moveConversationToAssistant(conversation: Conversation, targetAssistantId: Uuid) {
         listActions.moveConversationToAssistant(
             conversation = conversation,

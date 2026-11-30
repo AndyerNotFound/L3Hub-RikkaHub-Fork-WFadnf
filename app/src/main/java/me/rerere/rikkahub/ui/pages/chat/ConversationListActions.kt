@@ -60,6 +60,12 @@ class ConversationListActions(
         }
     }
 
+    fun updateArchivedStatus(conversation: Conversation) {
+        scope.launch {
+            chatService.toggleConversationArchived(conversation.id)
+        }
+    }
+
     /**
      * 把会话挪到别的助手。
      *
@@ -119,6 +125,9 @@ class ConversationListVM(
 
     fun updatePinnedStatus(conversation: Conversation) =
         actions.updatePinnedStatus(conversation)
+
+    fun updateArchivedStatus(conversation: Conversation) =
+        actions.updateArchivedStatus(conversation)
 
     fun moveConversationToAssistant(
         conversation: Conversation,

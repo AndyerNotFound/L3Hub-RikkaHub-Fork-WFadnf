@@ -586,6 +586,8 @@
   <string name="permission_required">必需</string>
   <string name="photo">照片</string>
   <string name="pin_chat">置顶聊天</string>
+  <string name="archive_chat">归档聊天</string>
+  <string name="unarchive_chat">解除归档</string>
   <string name="pinned_chats">置顶聊天</string>
   <string name="placeholder_battery_level">电池电量</string>
   <string name="placeholder_char">助手名称</string>

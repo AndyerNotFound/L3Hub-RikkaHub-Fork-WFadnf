@@ -440,6 +440,7 @@ class ConversationRepository(
             assistantId = conversation.assistantId.toString(),
             chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions),
             isPinned = conversation.isPinned,
+            isArchived = conversation.isArchived,
             customSystemPrompt = conversation.customSystemPrompt ?: "",
             modeInjectionIds = JsonInstant.encodeToString(conversation.modeInjectionIds),
             lorebookIds = JsonInstant.encodeToString(conversation.lorebookIds),
@@ -468,6 +469,7 @@ class ConversationRepository(
             assistantId = Uuid.parse(conversationEntity.assistantId),
             chatSuggestions = JsonInstant.decodeFromString(conversationEntity.chatSuggestions),
             isPinned = conversationEntity.isPinned,
+            isArchived = conversationEntity.isArchived,
             customSystemPrompt = conversationEntity.customSystemPrompt.ifEmpty { null },
             modeInjectionIds = JsonInstant.decodeFromString(conversationEntity.modeInjectionIds),
             lorebookIds = JsonInstant.decodeFromString(conversationEntity.lorebookIds),
@@ -522,6 +524,13 @@ class ConversationRepository(
         conversationDAO.updatePinStatus(
             id = conversationId.toString(),
             isPinned = isPinned,
+        )
+    }
+
+    suspend fun updateArchivedStatus(conversationId: Uuid, isArchived: Boolean) {
+        conversationDAO.updateArchivedStatus(
+            id = conversationId.toString(),
+            isArchived = isArchived,
         )
     }
 

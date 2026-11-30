@@ -591,6 +591,8 @@
   <string name="permission_required">Required</string>
   <string name="photo">Photo</string>
   <string name="pin_chat">Pin the Chat</string>
+  <string name="archive_chat">Archive the Chat</string>
+  <string name="unarchive_chat">Unarchive the Chat</string>
   <string name="pinned_chats">Pinned Chats</string>
   <string name="placeholder_battery_level">Battery Level</string>
   <string name="placeholder_char">Assistant Name</string>

@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Archive02
 import me.rerere.hugeicons.stroke.CheckmarkCircle02
 import me.rerere.hugeicons.stroke.Codesandbox
 import me.rerere.hugeicons.stroke.Delete01
@@ -476,6 +477,9 @@ internal fun NativeSidebarHost(
                 pin = appContext.getString(
                     if (conversation.isPinned) R.string.unpin_chat else R.string.pin_chat
                 ),
+                archive = appContext.getString(
+                    if (conversation.isArchived) R.string.unarchive_chat else R.string.archive_chat
+                ),
                 rename = appContext.getString(R.string.chat_page_rename),
                 regenerate = appContext.getString(R.string.chat_page_regenerate_title),
                 delete = appContext.getString(R.string.chat_page_delete),
@@ -487,6 +491,7 @@ internal fun NativeSidebarHost(
                 icons = listOf(
                     HugeIcons.CheckmarkCircle02,
                     HugeIcons.Pin,
+                    HugeIcons.Archive02,
                     HugeIcons.PencilEdit01,
                     HugeIcons.Refresh01,
                     HugeIcons.TransactionHistory,
@@ -498,6 +503,9 @@ internal fun NativeSidebarHost(
                     selectedIds = setOf(target.conversationId)
                 }
                 addItem(labels.pin, null, false) { listVm.updatePinnedStatus(conversation) }
+                addItem(labels.archive, null, false) {
+                    listVm.updateArchivedStatus(conversation)
+                }
                 addItem(labels.rename, null, false) { renameTarget = conversation }
                 addItem(labels.regenerate, null, false) { listVm.generateTitle(conversation, true) }
                 addDivider()
@@ -756,6 +764,7 @@ private data class SortMenuLabels(
 private data class SidebarMenuLabels(
     val selectMultiple: String,
     val pin: String,
+    val archive: String,
     val rename: String,
     val regenerate: String,
     val delete: String,

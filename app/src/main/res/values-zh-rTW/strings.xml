@@ -502,6 +502,8 @@
   <string name="permission_required">必要</string>
   <string name="photo">照片</string>
   <string name="pin_chat">置頂聊天</string>
+  <string name="archive_chat">封存聊天</string>
+  <string name="unarchive_chat">解除封存</string>
   <string name="pinned_chats">置頂對話</string>
   <string name="placeholder_battery_level">電池電量</string>
   <string name="placeholder_char">助手名稱</string>
