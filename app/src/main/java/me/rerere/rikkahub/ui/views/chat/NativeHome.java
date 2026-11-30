@@ -181,6 +181,15 @@ public final class NativeHome extends LinearLayout {
     private final Map<String, TabList> tabLists = new LinkedHashMap<>();
     /** 每个 Tab 该显示的行。与 {@link #tabLists} 分开存，这样没建 View 的 Tab 也有数据。 */
     private final Map<String, List<HomeRow>> tabRows = new LinkedHashMap<>();
+
+    /**
+     * 已经点过「查看更多」的 Tab。
+     *
+     * <p>按 Tab 分开记：展开一个文件夹不该把「聊天」全量视图也一起铺开。
+     * 用普通集合而不是 Saveable：这是一次浏览里的临时状态，重进首页回到「先看最近几条」
+     * 才是它想省的东西。
+     */
+    private final java.util.Set<String> expandedTabs = new java.util.HashSet<>();
     /** 外部挂上来的滚动监听。新列表建出来时要补挂，否则切 Tab 后监听就断了。 */
     private final List<RecyclerView.OnScrollListener> scrollListeners = new ArrayList<>();
     /** 当前可见的那一份。还没推过数据时为 null。 */
@@ -1119,7 +1128,10 @@ public final class NativeHome extends LinearLayout {
             list.setId(View.generateViewId());
             list.setLayoutManager(new LinearLayoutManager(getContext()));
             list.setClipToPadding(false);
-            list.setVerticalScrollBarEnabled(false);
+            // 会话历史区显示滚动条：列表可能很长，得让人知道自己在哪一段。
+            // 只要纵向那一条，横向没有滚动内容；滚动条画在 padding 内侧，不压文字
+            list.setVerticalScrollBarEnabled(true);
+            list.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
             list.setVisibility(GONE);
             adapter.attachContext(getContext());
             adapter.setTheme(theme);
@@ -1200,9 +1212,11 @@ public final class NativeHome extends LinearLayout {
          */
         void submit() {
             List<HomeRow> next = rowsOf(key);
-            // 桥接层 remember 出来的那份没变时是同一个实例，按引用比最省
+            // 裁剪：默认只给最近几条会话 + 最近几个段，点「查看更多」才铺全量。
+            // 按引用比放在裁剪之前：桥接层没变时这里连裁剪都不用算
             if (source == next) return;
             source = next;
+            next = HomeListWindow.apply(next, expandedTabs.contains(key));
             if (rows.equals(next)) return;
             boolean firstFill = rows.isEmpty();
             rows = new ArrayList<>(next);
@@ -1211,6 +1225,17 @@ public final class NativeHome extends LinearLayout {
             } else {
                 adapter.submitList(next);
             }
+        }
+
+        /**
+         * 不管缓存，按当前展开状态重推一次。
+         *
+         * <p>点「查看更多」时用：{@link #source} 那一份数据没变，直接 {@link #submit()}
+         * 会被引用比挡回去，可显示的内容其实该变了。
+         */
+        void forceSubmit() {
+            source = null;
+            submit();
         }
 
         @NonNull
@@ -1848,6 +1873,21 @@ public final class NativeHome extends LinearLayout {
             if (conversationClickListener != null) {
                 conversationClickListener.onHeaderClick(row);
             }
+        }
+
+        /**
+         * 「查看更多」：就地展开当前 Tab，不绕到桥接层。
+         *
+         * <p>完整行一直在 {@link #tabRows} 里，展开只是把裁剪关掉重推一次 ——
+         * 不需要向 Kotlin 再要一遍数据，也不会因此触发一次仓库查询。
+         */
+        @Override
+        public void onExpandAll() {
+            TabList tab = visibleTab;
+            if (tab == null) return;
+            if (!expandedTabs.add(tab.key)) return;
+            // 展开后要整段重推：source 那一份没变，直接 submit 会被引用比挡回去
+            tab.forceSubmit();
         }
 
         @Override

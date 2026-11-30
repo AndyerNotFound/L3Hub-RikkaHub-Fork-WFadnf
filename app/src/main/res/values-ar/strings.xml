@@ -333,6 +333,7 @@
   <string name="chat_page_folder_name">اسم المجلد</string>
   <string name="chat_page_history">سجل المحادثات</string>
   <string name="home_page_overview_title">نظرة عامة على الرئيسية</string>
+  <string name="home_page_show_more">عرض المزيد</string>
   <string name="chat_page_menu_ai_translator">مترجم الذكاء الاصطناعي</string>
   <string name="chat_page_menu_image_generation">توليد الصور</string>
   <string name="chat_page_message_count">%d رسالة</string>

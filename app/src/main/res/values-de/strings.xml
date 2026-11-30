@@ -271,6 +271,7 @@
   <string name="chat_page_export_success">Exportiert nach %1$s</string>
   <string name="chat_page_history">Chat-Verlauf</string>
   <string name="home_page_overview_title">Startübersicht</string>
+  <string name="home_page_show_more">Mehr anzeigen</string>
   <string name="chat_page_menu_ai_translator">KI-Übersetzer</string>
   <string name="chat_page_menu_image_generation">Bildgenerierung</string>
   <string name="chat_page_message_count">%d Nachrichten</string>

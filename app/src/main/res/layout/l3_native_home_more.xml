@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「查看更多」那一行：会话列表被裁掉之后，末尾折出来的入口。
+
+  高度 = 上方会话行的 32%（40dp × 0.32 ≈ 13dp）。这是一条次要动作，
+  比会话行矮一大截才不抢视线；但它低于 Android 的 48dp 最小触摸目标，
+  所以 NativeHome 给它挂了一个 TouchDelegate，把可点区域扩到 48dp ——
+  看得见的是 13dp，点得到的仍是 48dp。
+
+  文字用 10sp 并关掉字体额外行距：13dp 装得下 12sp 以外的字号就会撑破行高。
+  颜色由 NativeHomeAdapter 从运行期调色板灌入（XML 的 ?attr 是静态主题的 baseline 色）。
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/l3_native_more_root"
+    android:layout_width="match_parent"
+    android:layout_height="13dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textAppearance="?attr/textAppearanceLabelMedium"
+    android:textColor="?attr/colorPrimary"
+    android:textSize="10sp" />

@@ -2,8 +2,10 @@ package me.rerere.rikkahub.ui.views.chat;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -53,6 +55,13 @@ public final class NativeHomeAdapter
         void onConversationToggle(@NonNull String conversationId, boolean checked);
         /** 点了分区标题（折叠 / 展开）。 */
         void onHeaderClick(@NonNull HomeRow row);
+        /**
+         * 点了「查看更多」—— 把整张列表换成完整版。
+         *
+         * <p>只换当前这一个 Tab：别的 Tab 各有自己的窗口，用户没在看的那些
+         * 不必跟着展开。
+         */
+        void onExpandAll();
         /** 长按了文件夹标题 —— 开编辑菜单。 */
         void onFolderHeaderLongClick(@NonNull View rowView, @NonNull HomeRow row);
         /**
@@ -67,6 +76,13 @@ public final class NativeHomeAdapter
 
     private final List<HomeRow> rows = new ArrayList<>();
 
+    /** 「查看更多」那一行的文案。由宿主灌进来，不在这里读资源。 */
+    @NonNull
+    private String moreLabel = "";
+
+    /** Android 的最小触摸目标。可见高度低于它时用 TouchDelegate 补上。 */
+    private static final float MIN_TOUCH_TARGET_DP = 48f;
+
     @Nullable
     private Listener listener;
     /** 多选模式：会话行左侧出现勾选圈。 */
@@ -77,6 +93,19 @@ public final class NativeHomeAdapter
 
     public void setListener(@Nullable Listener listener) {
         this.listener = listener;
+    }
+
+    /** 「查看更多」那一行的文案。 */
+    public void setMoreLabel(@NonNull String label) {
+        if (moreLabel.equals(label)) return;
+        moreLabel = label;
+        // 只刷这一行：整表重绘会把滚动位置与展开态一起抖一下
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).kind == HomeRow.Kind.MORE) {
+                notifyItemChanged(i);
+                break;
+            }
+        }
     }
 
     public void setSelectionMode(boolean enabled) {
@@ -154,9 +183,14 @@ public final class NativeHomeAdapter
             return new RowHolder(view, HomeRow.Kind.CONVERSATION);
         }
         HomeRow.Kind kind = HomeRow.Kind.values()[viewType];
-        View view = kind == HomeRow.Kind.CONVERSATION
-                ? inflater.inflate(R.layout.l3_native_home_conversation, parent, false)
-                : inflater.inflate(R.layout.l3_native_home_section_header, parent, false);
+        View view;
+        if (kind == HomeRow.Kind.CONVERSATION) {
+            view = inflater.inflate(R.layout.l3_native_home_conversation, parent, false);
+        } else if (kind == HomeRow.Kind.MORE) {
+            view = inflater.inflate(R.layout.l3_native_home_more, parent, false);
+        } else {
+            view = inflater.inflate(R.layout.l3_native_home_section_header, parent, false);
+        }
         return new RowHolder(view, kind);
     }
 
@@ -234,6 +268,9 @@ public final class NativeHomeAdapter
         @Nullable private final FrameLayout sectionChevron;
         @Nullable private final LinearLayout sectionRoot;
 
+        // 「查看更多」
+        @Nullable private final TextView moreRoot;
+
         RowHolder(@NonNull View itemView, @NonNull HomeRow.Kind kind) {
             super(itemView);
             this.kind = kind;
@@ -251,6 +288,21 @@ public final class NativeHomeAdapter
                 sectionCount = null;
                 sectionChevron = null;
                 sectionRoot = null;
+                moreRoot = null;
+            } else if (kind == HomeRow.Kind.MORE) {
+                moreRoot = itemView.findViewById(R.id.l3_native_more_root);
+                sectionRoot = null;
+                sectionIcon = null;
+                sectionLabel = null;
+                sectionCount = null;
+                sectionChevron = null;
+                conversationRoot = null;
+                check = null;
+                title = null;
+                pin = null;
+                status = null;
+                toggle = null;
+                toggleRoot = null;
             } else {
                 sectionRoot = itemView.findViewById(R.id.l3_native_section_root);
                 sectionIcon = itemView.findViewById(R.id.l3_native_section_icon);
@@ -264,15 +316,60 @@ public final class NativeHomeAdapter
                 status = null;
                 toggle = null;
                 toggleRoot = null;
+                moreRoot = null;
             }
         }
 
         void bind(@NonNull HomeRow row) {
             if (row.kind == HomeRow.Kind.CONVERSATION) {
                 bindConversation(row);
+            } else if (row.kind == HomeRow.Kind.MORE) {
+                bindMore(row);
             } else {
                 bindSection(row);
             }
+        }
+
+        /**
+         * 「查看更多」那一行。
+         *
+         * <p>高度只有会话行的 32%（13dp），低于 48dp 的最小触摸目标，
+         * 所以在这里把可点区域往上补到 48dp —— 看得见的仍是那条细行，
+         * 点起来不用瞄。上下各补多少按实际可补空间算，不会盖到隔壁行。
+         *
+         * <p>缩进用 margin 而不是 padding：这一行的字是居中的，
+         * {@link #applyIndent} 会把左右 padding 改成缩进量，居中就被推歪了。
+         */
+        private void bindMore(@NonNull HomeRow row) {
+            TextView view = moreRoot;
+            if (view == null) return;
+            view.setText(moreLabel);
+            view.setTextColor(colorAttr(androidx.appcompat.R.attr.colorPrimary));
+            ViewGroup.LayoutParams raw = view.getLayoutParams();
+            if (raw instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) raw;
+                int margin = dp(12) + Math.max(0, row.depth) * dp(16);
+                lp.setMarginStart(margin);
+                lp.setMarginEnd(margin);
+                view.setLayoutParams(lp);
+            }
+            view.setOnClickListener(v -> {
+                if (listener != null) listener.onExpandAll();
+            });
+            // 触摸热区：View 必须已经量过一次才有自己的高度。用 post 等布局完成，
+            // 每次绑定都重挂一次，尺寸变了也跟着走
+            view.post(() -> expandTouchTarget(view));
+        }
+
+        /** 把 13dp 那一行的可点范围纵向扩到 48dp（受父容器剩余空间限制）。 */
+        private void expandTouchTarget(@NonNull View view) {
+            int height = view.getHeight();
+            if (height <= 0) return;
+            int expand = (int) ((MIN_TOUCH_TARGET_DP * view.getResources().getDisplayMetrics().density
+                    - height) / 2f);
+            if (expand <= 0) return;
+            Rect rect = new Rect(0, -expand, view.getWidth(), height + expand);
+            view.setTouchDelegate(new TouchDelegate(rect, view));
         }
 
         private void bindConversation(@NonNull HomeRow row) {
@@ -670,6 +767,8 @@ public final class NativeHomeAdapter
 
     void attachContext(@NonNull android.content.Context context) {
         this.appContext = context;
+        // 「查看更多」的文案在这里取：适配器不持有 Activity，也不该自己去读资源表
+        setMoreLabel(context.getString(R.string.home_page_show_more));
     }
 
     /** 两个列表的差异比对。 */

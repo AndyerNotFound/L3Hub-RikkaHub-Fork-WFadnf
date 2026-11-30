@@ -28,7 +28,14 @@ public final class HomeRow {
         /** 「已置顶」段标题。不可折叠。 */
         PINNED_HEADER,
         /** 一条会话。 */
-        CONVERSATION
+        CONVERSATION,
+        /**
+         * 被裁掉的那部分折成的一行。
+         *
+         * <p>点它把整张列表换成完整版。它出现在被裁段的末尾，
+         * 缩进跟着那一层走 —— 一眼看得出「这几条下面还有」。
+         */
+        MORE
     }
 
     /**
@@ -162,9 +169,32 @@ public final class HomeRow {
                 conversationId, title, pinned, status, checked, depth);
     }
 
-    /** 折叠后不画这一行（连同它下面的会话一起由桥接层过滤掉）。 */
+    /**
+     * 「查看更多」那一行。
+     *
+     * <p>{@code key} 由 {@code slot} 区分，{@code depth} 跟着所在段走：它替代的是
+     * 被裁掉的那几条会话，缩进要与它们一致，否则看着像段外的一条。
+     *
+     * <p>为什么要 {@code slot}：DiffUtil 按 {@code key} 认行，同一张列表里
+     * 可能同时有好几段被裁（每段末尾一个「查看更多」）。key 全一样的话，
+     * 它们会被认成同一行来回搬，动画与复用都会错位。
+     */
+    public static HomeRow more(int slot, int depth) {
+        return new HomeRow(
+                Kind.MORE, "more:" + slot, "", 0, false, null,
+                "", "", false, Status.DONE, false, depth);
+    }
+
+    /**
+     * 折叠后不画这一行（连同它下面的会话一起由桥接层过滤掉）。
+     *
+     * <p>「查看更多」不算标题：它是一条动作行，跟着会话层走，
+     * 折叠判定只认文件夹 / 日期 / 置顶那三种。
+     */
     public boolean isHeader() {
-        return kind != Kind.CONVERSATION;
+        return kind == Kind.FOLDER_HEADER
+                || kind == Kind.DATE_HEADER
+                || kind == Kind.PINNED_HEADER;
     }
 
     /**
