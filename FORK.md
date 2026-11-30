@@ -383,8 +383,10 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 标题是一颗 `Widget.Material3Expressive.Button.TextButton`，22sp、左对齐：
     TextButton 就是「只有文字、没有容器底色」的 label 形态，但语义上仍是按钮
     （可点、有涟漪、读屏念「按钮」），比 TextView 更贴它现在的作用
-  - 左缘对齐：顶栏 4dp padding + 按钮 12dp 内距 = 16dp，与下面快捷入口那几行一致
-    （侧栏本体 8dp + `entryLp()` 的 8dp）
+  - 顶栏四边各留 4dp，按钮拉满整行：按钮左边到屏幕边缘就是这 4dp，上、右、下取同值，
+    标题块才不是「贴着状态栏、又顶着下面列表」的样子。文字自己的左缘 = 4dp +
+    按钮内距 12dp = 16dp，与下面快捷入口那几行一致（侧栏本体 8dp + `entryLp()` 的 8dp）。
+    拉满整行之后右边那 4dp 才真的量得到，点击区域也大了一圈
   - **顶栏要自己让状态栏**：`Scaffold` 只在「没有 topBar」时把顶部 inset 交给 content，
     有 topBar 时它认定 topBar 自己会让（`top = if (topBarPlaceables.isEmpty())
     insets.calculateTopPadding() else topBarHeight`）。M3 的 `TopAppBar` 确实会让，
@@ -398,9 +400,9 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     `NativeSheetBackground.apply`：按同一份形状重造背景（顶部两角 24dp、下沿平贴），
     只换填充色。侧栏里的昵称/头像弹层同一个毛病，一起改了
   - 点标题开底部弹层（`NativeSidebarTitleSheet`）：上行 Outline 单行输入框改标题，
-    12 字上限；中间一排 `MaterialButtonToggleGroup` 选字体，四颗按钮各用自己那款字
+    24 字上限；中间一排 `MaterialButtonToggleGroup` 选字体，四颗按钮各用自己那款字
     写自己，选之前就看得见效果
-  - 12 字上限同样不写 `android:maxLength`：硬截断会让用户敲到第 13 个字就没反应，
+  - 24 字上限同样不写 `android:maxLength`：硬截断会让用户敲到第 25 个字就没反应，
     也看不到原因。照打，靠 `counterMaxLength` 变红 + error 文案 + 保存按钮置灰
   - 字体四档直接复用界面偏好设置里的「聊天字体」（`ChatFontFamily`）：
     默认 / 衬线体 / 等宽 / 自定义。文案也借那边的，不另写一份 ——

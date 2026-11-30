@@ -9,8 +9,10 @@
   TextButton 那个 style 就是「只有文字、没有容器底色」的按钮，正是 label 的形态；
   字号拉大到 22sp 让它读起来是标题，但语义上仍然是按钮。
 
-  左边距 4dp（根）+ 12dp（按钮内 padding）= 16dp，与下面快捷入口那几行的文字左缘对齐
-  （侧栏本体 8dp padding + entryLp 的 8dp margin）。
+  根布局四边各留 4dp：按钮的左边到屏幕边缘就是这 4dp，上、右、下取同一个值。
+  文字自己的左缘 = 4dp + 12dp（按钮内 padding）= 16dp，
+  与下面快捷入口那几行的文字左缘对齐（侧栏本体 8dp padding + entryLp 的 8dp margin）。
+  按钮拉满整行而不是 wrap_content：右边缘那 4dp 才有东西可量，点击区域也顺手变大。
 
   颜色由 NativeSidebarTitleBar 从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
 -->
@@ -20,7 +22,7 @@
   <com.google.android.material.button.MaterialButton
       android:id="@+id/l3_native_sidebar_title"
       style="@style/Widget.Material3Expressive.Button.TextButton"
-      android:layout_width="wrap_content"
+      android:layout_width="match_parent"
       android:layout_height="48dp"
       android:ellipsize="end"
       android:gravity="start|center_vertical"

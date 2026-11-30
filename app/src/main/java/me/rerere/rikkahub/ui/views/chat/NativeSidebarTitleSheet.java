@@ -30,10 +30,10 @@ import me.rerere.rikkahub.R;
 /**
  * 侧边栏标题的底部弹层：改标题 + 选字体。
  *
- * <p>版式：上行 Outline 单行输入框（12 字上限），中间一排连接式单选按钮选字体，
+ * <p>版式：上行 Outline 单行输入框（24 字上限），中间一排连接式单选按钮选字体，
  * 最后是取消 / 保存。
  *
- * <p>为什么故意不写 {@code android:maxLength}：那是硬截断，用户敲到第 13 个字就没反应了，
+ * <p>为什么故意不写 {@code android:maxLength}：那是硬截断，用户敲到第 25 个字就没反应了，
  * 也看不到「为什么」。这里让它照打，靠 {@code counterMaxLength} 把计数器变红、
  * 再加一行 error 说明 —— 与昵称那个弹层同一套做法。
  *
@@ -47,8 +47,13 @@ import me.rerere.rikkahub.R;
  */
 public final class NativeSidebarTitleSheet {
 
-    /** 标题长度上限。与布局里的 {@code counterMaxLength} 保持一致。 */
-    public static final int MAX_TITLE_LENGTH = 12;
+    /**
+     * 标题长度上限。与布局里的 {@code counterMaxLength} 保持一致。
+     *
+     * <p>24 个字：侧栏标题是单行、超出会省略，但改的时候要能写下一个完整的中文句子。
+     * 12 那个档位连「与某某的对话记录」都放不下。
+     */
+    public static final int MAX_TITLE_LENGTH = 24;
 
     /**
      * 字体四档，顺序与布局里的四颗按钮一一对应。

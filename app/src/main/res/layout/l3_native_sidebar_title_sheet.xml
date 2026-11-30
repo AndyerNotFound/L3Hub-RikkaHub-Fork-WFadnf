@@ -2,8 +2,8 @@
 <!--
   侧边栏标题的底部弹层：改标题 + 选字体。
 
-  上行是 Outline 单行输入框，12 字上限。和昵称那个弹层一样，故意不写 android:maxLength：
-  硬截断会让用户敲到第 13 个字就没反应，也不知道为什么。这里让它照打，
+  上行是 Outline 单行输入框，24 字上限。和昵称那个弹层一样，故意不写 android:maxLength：
+  硬截断会让用户敲到第 25 个字就没反应，也不知道为什么。这里让它照打，
   靠 counterMaxLength 把计数器变红、再加一行 error 说明。
 
   中间那排字体是 MaterialButtonToggleGroup（连接式单选）：四个按钮拼成一条，
@@ -50,7 +50,7 @@
       app:boxStrokeWidth="1dp"
       app:boxStrokeWidthFocused="2dp"
       app:counterEnabled="true"
-      app:counterMaxLength="12"
+      app:counterMaxLength="24"
       app:errorEnabled="true"
       app:hintEnabled="true">
 

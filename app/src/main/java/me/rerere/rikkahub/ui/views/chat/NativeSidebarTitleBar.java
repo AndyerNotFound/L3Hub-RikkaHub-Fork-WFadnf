@@ -57,9 +57,12 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     public NativeSidebarTitleBar(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setOrientation(VERTICAL);
-        // 左边距 4dp + 按钮自己 12dp padding = 16dp，
-        // 与下面快捷入口那几行的文字左缘对齐（侧栏本体 8dp + entryLp 的 8dp）
-        setPadding(dp(4), 0, dp(4), 0);
+        // 四边各留 4dp：按钮左边到屏幕边缘就是这 4dp，上、右、下取同一个值，
+        // 标题块才不是「贴着状态栏、又顶着下面列表」的样子。
+        // 文字自己的左缘仍是 4dp + 按钮内距 12dp = 16dp，与下面快捷入口那几行对齐
+        // （侧栏本体 8dp + entryLp 的 8dp）。按钮在布局里拉满整行，
+        // 右边那 4dp 才是真的边距，点击区域也顺手大了一圈
+        setPadding(dp(4), dp(4), dp(4), dp(4));
         LayoutInflater.from(context)
                 .inflate(R.layout.l3_native_sidebar_title_bar, this, true);
         titleButton = findViewById(R.id.l3_native_sidebar_title);
