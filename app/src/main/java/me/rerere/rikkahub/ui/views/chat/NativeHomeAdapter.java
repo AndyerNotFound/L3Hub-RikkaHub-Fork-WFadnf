@@ -2,10 +2,8 @@ package me.rerere.rikkahub.ui.views.chat;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
-import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -79,9 +77,6 @@ public final class NativeHomeAdapter
     /** 「查看更多」那一行的文案。由宿主灌进来，不在这里读资源。 */
     @NonNull
     private String moreLabel = "";
-
-    /** Android 的最小触摸目标。可见高度低于它时用 TouchDelegate 补上。 */
-    private static final float MIN_TOUCH_TARGET_DP = 48f;
 
     @Nullable
     private Listener listener;
@@ -268,8 +263,9 @@ public final class NativeHomeAdapter
         @Nullable private final FrameLayout sectionChevron;
         @Nullable private final LinearLayout sectionRoot;
 
-        // 「查看更多」
-        @Nullable private final TextView moreRoot;
+        // 「查看更多」：整行是热区（48dp），字在里面对齐居中
+        @Nullable private final View moreRoot;
+        @Nullable private final TextView moreText;
 
         RowHolder(@NonNull View itemView, @NonNull HomeRow.Kind kind) {
             super(itemView);
@@ -289,8 +285,10 @@ public final class NativeHomeAdapter
                 sectionChevron = null;
                 sectionRoot = null;
                 moreRoot = null;
+                moreText = null;
             } else if (kind == HomeRow.Kind.MORE) {
                 moreRoot = itemView.findViewById(R.id.l3_native_more_root);
+                moreText = itemView.findViewById(R.id.l3_native_more_label);
                 sectionRoot = null;
                 sectionIcon = null;
                 sectionLabel = null;
@@ -317,6 +315,7 @@ public final class NativeHomeAdapter
                 toggle = null;
                 toggleRoot = null;
                 moreRoot = null;
+                moreText = null;
             }
         }
 
@@ -333,43 +332,42 @@ public final class NativeHomeAdapter
         /**
          * 「查看更多」那一行。
          *
-         * <p>高度只有会话行的 32%（13dp），低于 48dp 的最小触摸目标，
-         * 所以在这里把可点区域往上补到 48dp —— 看得见的仍是那条细行，
-         * 点起来不用瞄。上下各补多少按实际可补空间算，不会盖到隔壁行。
+         * <p>整行就是 48dp 的可点区域（M3 列表项高度、Android 最小触摸目标），
+         * 字在中间居中、字号小一号 —— 视觉上仍是一条轻行，但不用瞄着点。
+         *
+         * <p>这里<b>不挂 TouchDelegate</b>。早先那一版把行高压到 13dp、再用
+         * {@code setTouchDelegate(new TouchDelegate(rect, view))} 把热区补回 48dp，
+         * 结果是必崩：委托的目标就是 View 自己，{@code View.onTouchEvent} 一开头
+         * 查 mTouchDelegate，委托把事件平移进本 View 的边界后 dispatch 回来，
+         * 又命中同一条委托 —— {@code View.dispatchTouchEvent → TouchDelegate.onTouchEvent
+         * → View.onTouchEvent → performOnTouchCallback → dispatchTouchEvent} 无限递归，
+         * 直到 StackOverflowError。触摸区只能靠布局本身给够，不能自指委托。
          *
          * <p>缩进用 margin 而不是 padding：这一行的字是居中的，
          * {@link #applyIndent} 会把左右 padding 改成缩进量，居中就被推歪了。
          */
         private void bindMore(@NonNull HomeRow row) {
-            TextView view = moreRoot;
-            if (view == null) return;
-            view.setText(moreLabel);
-            view.setTextColor(colorAttr(androidx.appcompat.R.attr.colorPrimary));
-            ViewGroup.LayoutParams raw = view.getLayoutParams();
+            View root = moreRoot;
+            if (root == null) return;
+            if (moreText != null) {
+                moreText.setText(moreLabel);
+                moreText.setTextColor(colorAttr(androidx.appcompat.R.attr.colorPrimary));
+            }
+            ViewGroup.LayoutParams raw = root.getLayoutParams();
             if (raw instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) raw;
                 int margin = dp(12) + Math.max(0, row.depth) * dp(16);
                 lp.setMarginStart(margin);
                 lp.setMarginEnd(margin);
-                view.setLayoutParams(lp);
+                root.setLayoutParams(lp);
             }
-            view.setOnClickListener(v -> {
+            // 按下反馈跟会话行 / 段标题同一套：运行期 onSurface 的 12% 涟漪。
+            // 不用 ?attr/selectableItemBackground —— 那是静态主题的青绿
+            root.setBackground(rippleBackground(
+                    colorAttr(com.google.android.material.R.attr.colorOnSurface)));
+            root.setOnClickListener(v -> {
                 if (listener != null) listener.onExpandAll();
             });
-            // 触摸热区：View 必须已经量过一次才有自己的高度。用 post 等布局完成，
-            // 每次绑定都重挂一次，尺寸变了也跟着走
-            view.post(() -> expandTouchTarget(view));
-        }
-
-        /** 把 13dp 那一行的可点范围纵向扩到 48dp（受父容器剩余空间限制）。 */
-        private void expandTouchTarget(@NonNull View view) {
-            int height = view.getHeight();
-            if (height <= 0) return;
-            int expand = (int) ((MIN_TOUCH_TARGET_DP * view.getResources().getDisplayMetrics().density
-                    - height) / 2f);
-            if (expand <= 0) return;
-            Rect rect = new Rect(0, -expand, view.getWidth(), height + expand);
-            view.setTouchDelegate(new TouchDelegate(rect, view));
         }
 
         private void bindConversation(@NonNull HomeRow row) {

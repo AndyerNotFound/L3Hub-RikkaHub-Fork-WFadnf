@@ -2,24 +2,35 @@
 <!--
   「查看更多」那一行：会话列表被裁掉之后，末尾折出来的入口。
 
-  高度 = 上方会话行的 32%（40dp × 0.32 ≈ 13dp）。这是一条次要动作，
-  比会话行矮一大截才不抢视线；但它低于 Android 的 48dp 最小触摸目标，
-  所以 NativeHome 给它挂了一个 TouchDelegate，把可点区域扩到 48dp ——
-  看得见的是 13dp，点得到的仍是 48dp。
+  行高就是 48dp —— Android 的最小触摸目标。早先这里是 13dp（会话行的 32%），
+  再用 TouchDelegate 把可点区域补到 48dp；那个做法会崩：委托的目标是 View 自己，
+  View.onTouchEvent 一开头就查 mTouchDelegate，委托把事件平移进本 View 的边界再
+  dispatch 回来，又命中同一条委托 —— 一路递归到 StackOverflowError
+  （View.onTouchEvent → TouchDelegate.onTouchEvent → dispatchTouchEvent → 再来一遍）。
+  触摸区不能靠自指委托补，只能让它本来就是 48dp。
 
-  文字用 10sp 并关掉字体额外行距：13dp 装得下 12sp 以外的字号就会撑破行高。
-  颜色由 NativeHomeAdapter 从运行期调色板灌入（XML 的 ?attr 是静态主题的 baseline 色）。
+  字仍然小一号（10sp）并关掉字体额外行距：这是一条次要动作，靠字号和居中
+  收住视觉重量，而不是靠把行压扁。文字由 NativeHomeAdapter 从运行期调色板灌色。
 -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/l3_native_more_root"
     android:layout_width="match_parent"
-    android:layout_height="13dp"
-    android:background="?attr/selectableItemBackground"
+    android:layout_height="48dp"
     android:clickable="true"
-    android:focusable="true"
-    android:gravity="center"
-    android:includeFontPadding="false"
-    android:maxLines="1"
-    android:textAppearance="?attr/textAppearanceLabelMedium"
-    android:textColor="?attr/colorPrimary"
-    android:textSize="10sp" />
+    android:focusable="true">
+
+  <!-- 只负责画字，不吃触摸：整块 48dp 都是它的热区 -->
+  <TextView
+      android:id="@+id/l3_native_more_label"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center"
+      android:clickable="false"
+      android:focusable="false"
+      android:gravity="center"
+      android:includeFontPadding="false"
+      android:maxLines="1"
+      android:textAppearance="?attr/textAppearanceLabelMedium"
+      android:textColor="?attr/colorPrimary"
+      android:textSize="10sp" />
+</FrameLayout>
