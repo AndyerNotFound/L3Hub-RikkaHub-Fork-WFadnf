@@ -199,6 +199,18 @@ public final class NativeSidebarAdapter
     private static final String ICON_STATUS_FAILED = "status_failed";
     private static final String ICON_STATUS_ARCHIVED = "status_archived";
 
+    /**
+     * 会话行状态图标的四个固定色。
+     *
+     * <p>不从调色板取：这是语义色，像红绿灯 —— 换一套品牌配色不该让「失败」变成
+     * 另一个红，也不该让「归档」跟「在跑」撞色。取值对齐 {@code extendColors}
+     * 的浅色那一套，深色主题下也够亮。
+     */
+    private static final int STATUS_COLOR_RUNNING = 0xFF00B42A;
+    private static final int STATUS_COLOR_DONE = 0xFF9E9E9E;
+    private static final int STATUS_COLOR_FAILED = 0xFFF53F3F;
+    private static final int STATUS_COLOR_ARCHIVED = 0xFFE0A030;
+
     final class RowHolder extends RecyclerView.ViewHolder {
 
         @NonNull
@@ -312,20 +324,20 @@ public final class NativeSidebarAdapter
             switch (row.status) {
                 case RUNNING:
                     key = ICON_STATUS_RUNNING;
-                    color = runningIndicatorColor();
+                    color = STATUS_COLOR_RUNNING;
                     break;
                 case FAILED:
                     key = ICON_STATUS_FAILED;
-                    color = failedColor();
+                    color = STATUS_COLOR_FAILED;
                     break;
                 case ARCHIVED:
                     key = ICON_STATUS_ARCHIVED;
-                    color = archivedColor();
+                    color = STATUS_COLOR_ARCHIVED;
                     break;
                 case DONE:
                 default:
                     key = ICON_STATUS_DONE;
-                    color = colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+                    color = STATUS_COLOR_DONE;
                     break;
             }
             bindIconInto(status, key, color);
@@ -638,30 +650,6 @@ public final class NativeSidebarAdapter
         NativeChatTheme current = theme;
         if (current != null) return current.surfaceAtElevation(elevationDp);
         return colorAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh);
-    }
-
-    /** 「正在跑」那颗小圆点的颜色，原版取 extendColors.green6。 */
-    private int runningIndicatorColor() {
-        NativeChatTheme current = theme;
-        if (current != null) return current.runningIndicator;
-        return colorAttr(androidx.appcompat.R.attr.colorPrimary);
-    }
-
-    /** 运行失败：红。 */
-    private int failedColor() {
-        NativeChatTheme current = theme;
-        if (current != null) return current.error;
-        return colorAttr(androidx.appcompat.R.attr.colorError);
-    }
-
-    /**
-     * 已归档：琥珀。
-     *
-     * <p>调色板里没有「警告 / 归档」这一档，而归档不是错误、用红不对。
-     * 先取一个在明暗两套主题下都看得清的琥珀；等主题里真有一档黄再换过来。
-     */
-    private int archivedColor() {
-        return 0xFFE0A030;
     }
 
     /** 由 {@link NativeSidebar} 在构造时注入，给 {@link #colorAttr} 解析主题用。 */
