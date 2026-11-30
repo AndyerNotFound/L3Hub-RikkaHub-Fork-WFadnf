@@ -45,7 +45,7 @@ import me.rerere.rikkahub.R;
  * <p>为什么这块是 Java 而不是 Compose：侧栏本体已经是 View 体系，弹层跟着走同一套，
  * 颜色从 {@link NativeChatTheme} 灌进来才和侧栏一致。
  */
-public final class NativeSidebarTitleSheet {
+public final class NativeHomeTitleSheet {
 
     /**
      * 标题长度上限。与布局里的 {@code counterMaxLength} 保持一致。
@@ -124,26 +124,26 @@ public final class NativeSidebarTitleSheet {
     @Nullable private Listener listener;
     @Nullable private NativeChatTheme theme;
 
-    public NativeSidebarTitleSheet(@NonNull Context context) {
+    public NativeHomeTitleSheet(@NonNull Context context) {
         // BottomSheetDialog 自己会套一层 ThemeOverlay.Material3.BottomSheetDialog，
         // 所以这里传进来的必须是 Material 主题的 Context（rememberNativeChatContext 那份）。
         dialog = new BottomSheetDialog(context);
         View content = LayoutInflater.from(context)
-                .inflate(R.layout.l3_native_sidebar_title_sheet, null, false);
+                .inflate(R.layout.l3_native_home_title_sheet, null, false);
         dialog.setContentView(content);
 
-        heading = content.findViewById(R.id.l3_native_sidebar_title_sheet_heading);
-        titleLayout = content.findViewById(R.id.l3_native_sidebar_title_layout);
-        titleField = content.findViewById(R.id.l3_native_sidebar_title_field);
-        fontLabel = content.findViewById(R.id.l3_native_sidebar_title_font_label);
-        fontGroup = content.findViewById(R.id.l3_native_sidebar_title_font_group);
-        saveButton = content.findViewById(R.id.l3_native_sidebar_title_save);
-        cancelButton = content.findViewById(R.id.l3_native_sidebar_title_cancel);
+        heading = content.findViewById(R.id.l3_native_home_title_sheet_heading);
+        titleLayout = content.findViewById(R.id.l3_native_home_title_layout);
+        titleField = content.findViewById(R.id.l3_native_home_title_field);
+        fontLabel = content.findViewById(R.id.l3_native_home_title_font_label);
+        fontGroup = content.findViewById(R.id.l3_native_home_title_font_group);
+        saveButton = content.findViewById(R.id.l3_native_home_title_save);
+        cancelButton = content.findViewById(R.id.l3_native_home_title_cancel);
 
-        fontButtons.add(content.findViewById(R.id.l3_native_sidebar_title_font_default));
-        fontButtons.add(content.findViewById(R.id.l3_native_sidebar_title_font_serif));
-        fontButtons.add(content.findViewById(R.id.l3_native_sidebar_title_font_monospace));
-        fontButtons.add(content.findViewById(R.id.l3_native_sidebar_title_font_custom));
+        fontButtons.add(content.findViewById(R.id.l3_native_home_title_font_default));
+        fontButtons.add(content.findViewById(R.id.l3_native_home_title_font_serif));
+        fontButtons.add(content.findViewById(R.id.l3_native_home_title_font_monospace));
+        fontButtons.add(content.findViewById(R.id.l3_native_home_title_font_custom));
         applyFontSamples();
 
         // 输入时实时校验：超长当场变红，不用等按保存
@@ -169,7 +169,7 @@ public final class NativeSidebarTitleSheet {
         // 打开弹层时不该因为当前就是 CUSTOM 就先弹一次选择器。
         fontGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked || programmaticCheck || listener == null) return;
-            boolean custom = checkedId == R.id.l3_native_sidebar_title_font_custom;
+            boolean custom = checkedId == R.id.l3_native_home_title_font_custom;
             if (!custom) {
                 awaitingCustomFont = false;
                 return;
@@ -229,7 +229,7 @@ public final class NativeSidebarTitleSheet {
             MaterialButton button = fontButtons.get(index);
             button.setText(fontSample(button.getContext(), index));
             button.setTypeface(
-                    SidebarTitleFonts.typefaceFor(FONT_KEYS[index], customFontFiles),
+                    HomeTitleFonts.typefaceFor(FONT_KEYS[index], customFontFiles),
                     Typeface.NORMAL);
             // 布局里写的是单行（还没填内容时最省高度），这里按实际的两行改回来
             button.setSingleLine(false);
@@ -375,7 +375,7 @@ public final class NativeSidebarTitleSheet {
     private boolean validate(int length) {
         if (length > MAX_TITLE_LENGTH) {
             titleLayout.setError(dialog.getContext().getString(
-                    R.string.l3_native_sidebar_title_too_long, MAX_TITLE_LENGTH));
+                    R.string.l3_native_home_title_too_long, MAX_TITLE_LENGTH));
             saveButton.setEnabled(false);
             return false;
         }

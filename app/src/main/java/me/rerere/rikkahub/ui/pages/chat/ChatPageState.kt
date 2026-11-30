@@ -45,7 +45,7 @@ internal data class ChatPageUiState(
 
     // 布局：两个布局分支的差异只落在这三个字段上
     val threePane: Boolean = false,
-    val sidebarOpen: Boolean = false,
+    val homePaneOpen: Boolean = false,
     val chatWidth: Dp? = null,
 )
 
@@ -55,6 +55,6 @@ internal data class ChatPageActions(
     val onCreateNewChat: () -> Unit,
     val onDismissError: (Uuid) -> Unit,
     val onClearAllErrors: () -> Unit,
-    val onOpenSidebar: () -> Unit = {},
+    val onOpenHome: () -> Unit = {},
     val onChatResize: (Dp) -> Unit = {},
 )

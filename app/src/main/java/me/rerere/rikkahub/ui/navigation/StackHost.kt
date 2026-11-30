@@ -187,21 +187,18 @@ private fun Modifier.sharedAxisOffset(factor: Float): Modifier =
 /**
  * 这一对页面该走哪种横向转场。
  *
- * <p>跨窗口那部分不归这里管：竖屏时侧边栏与会话各有自己的窗口，
- * 「会话 → 侧栏」的返回走 `SidebarActivity.reenterTransition`，
- * 「侧栏 → 会话」的进入走 `ChatActivity` 的同轴 X。这里只管同一个窗口里的栈。
+ * <p>跨窗口那部分不归这里管：首页与其它页在同一个窗口里走同一条栈，
+ * 这里只管同一个窗口里的栈内转场。
  *
- * <p>所以只剩一条判断：回到 [Screen.Sidebar] 时只淡入、不做位移。它一直待在
- * 这一层的最底下，位置没变过 —— 让它跟着滑进来，观感就成了「侧栏自己被搬了一下」。
- * 侧栏窗口自己栈里的下钻页返回时也走这条（窗口的 {@code reenterTransition}
- * 管不到栈内）。
+ * <p>所以只剩一条判断：回到 [Screen.Home] 时只淡入、不做位移。它是这一层的舞台，
+ * 位置没变过 —— 让它跟着滑进来，观感就成了「首页自己被搬了一下」。
  */
-internal fun sidebarAxisMode(newScreen: Screen, oldScreen: Screen): SharedAxisMode =
+internal fun homeAxisMode(newScreen: Screen, oldScreen: Screen): SharedAxisMode =
     when {
         // 回到侧边栏：它是这一层的舞台，位置没变过。让它跟着滑进来，观感就成了
         // 「侧栏自己被搬了一下」，而实际发生的是「上面那一页退走了」。
         // 所以这一页只淡入，位移留给离开的那一页
-        newScreen is Screen.Sidebar -> SharedAxisMode.FADE
+        newScreen is Screen.Home -> SharedAxisMode.FADE
         else -> SharedAxisMode.NONE
     }
 

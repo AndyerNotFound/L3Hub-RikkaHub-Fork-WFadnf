@@ -46,7 +46,7 @@
       app:tabMode="scrollable"
       app:tabPaddingEnd="12dp"
       app:tabPaddingStart="12dp"
-      app:tabTextAppearance="@style/TextAppearance.L3Hub.SidebarTab" />
+      app:tabTextAppearance="@style/TextAppearance.L3Hub.HomeTab" />
 
   <!--
     排序按钮：M3 的 Standard icon button —— 没有容器、没有描边，只剩状态层（涟漪）。
@@ -69,7 +69,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/l3_native_sort_button"
-        style="@style/Widget.L3Hub.SidebarIconButton.Standard"
+        style="@style/Widget.L3Hub.HomeIconButton.Standard"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@string/chat_page_sort_conversations" />

@@ -22,10 +22,11 @@ interface Navigator {
 /**
  * 唯一的导航器。所有栈操作都落在同一条历史上：
  *
- * - 普通前进：尾部加一页（[NavStack.push]，[NavigateOptionsBuilder.launchSingleTop] 时压掉重复）
- * - 从侧边栏前进：先把侧边栏弹掉再入栈（[NavStack.pushFromSidebar]）—— 侧边栏是入口不是一层
+ * - 普通前进：尾部加一页（[NavStack.push]，[NavigateOptionsBuilder.launchSingleTop] 时压掉重复）。
+ *   首页是栈根，从它往里走不会把它弹掉
  * - 换分区 / 原地重进：先退到目标再入栈（[NavStack.popUpTo]）
- * - 清空重建：整条历史换成一页
+ * - 回首页：把首页之上那一段收掉（[NavStack.toHome]）
+ * - 清空重建：整条历史换成「首页 + 一页」（[NavStack.replaceAll]）
  */
 class AppNavigator(private val component: RootComponent) : Navigator {
 
@@ -42,9 +43,13 @@ class AppNavigator(private val component: RootComponent) : Navigator {
                     singleTop = options.launchSingleTop,
                 )
 
-                // 从侧边栏往它里面点开一页：侧边栏是入口不是一层，要从历史里退出。
-                // 否则「聊天→侧边栏→设置」返回要按两次，而「聊天→设置」只要按一次
-                else -> NavStack.pushFromSidebar(
+                // 打开会话：栈顶已经是会话就换掉它，不叠层。
+                // 首页是栈根，这一条不会碰到它
+                screen is Screen.Chat -> NavStack.openConversation(current, screen)
+
+                // 其余页正常前进。首页是栈根，从它往里走不会把它弹掉 ——
+                // 弹掉的话「首页 → 历史」返回就直接退出应用了
+                else -> NavStack.push(
                     stack = current,
                     screen = screen,
                     singleTop = options.launchSingleTop,

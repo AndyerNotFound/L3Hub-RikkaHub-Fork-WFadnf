@@ -35,7 +35,7 @@ import me.rerere.rikkahub.utils.toLocalString
 import java.time.LocalDate
 import kotlin.uuid.Uuid
 
-class ChatDrawerVM(
+class HomeVM(
     private val context: Application,
     private val settingsStore: SettingsStore,
     private val conversationRepo: ConversationRepository,
@@ -66,7 +66,7 @@ class ChatDrawerVM(
             KEY_COLLAPSED_SECTIONS,
             context.readStringSetPreference(KEY_LEGACY_COLLAPSED_FOLDERS)
                 .filter { it != "unfiled" }
-                .mapTo(mutableSetOf(), ::sidebarFolderHeaderKey),
+                .mapTo(mutableSetOf(), ::homeFolderHeaderKey),
         )
     )
     val collapsedSections: StateFlow<Set<String>> = _collapsedSections.asStateFlow()
@@ -90,7 +90,7 @@ class ChatDrawerVM(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Tab 和会话分组共享一份状态。切换助手时一起切换数据源。
-    internal val sidebarHistory: StateFlow<SidebarHistory> = assistantIdFlow
+    internal val homeHistory: StateFlow<HomeHistory> = assistantIdFlow
         .flatMapLatest { assistantId ->
             combine(
                 folderRepo.getFoldersOfAssistant(assistantId),
@@ -100,7 +100,7 @@ class ChatDrawerVM(
                         .map { conversations -> Triple(sortOrder, descending, conversations) }
                 },
             ) { folders, (sortOrder, descending, conversations) ->
-                buildSidebarHistory(
+                buildHomeHistory(
                     assistantId = assistantId,
                     folders = folders,
                     conversations = conversations,
@@ -111,7 +111,7 @@ class ChatDrawerVM(
                 )
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SidebarHistory())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeHistory())
 
     val verticalScrollIndex: Int get() = savedStateHandle[KEY_VERTICAL_SCROLL_INDEX] ?: 0
     val verticalScrollOffset: Int get() = savedStateHandle[KEY_VERTICAL_SCROLL_OFFSET] ?: 0
@@ -142,7 +142,7 @@ class ChatDrawerVM(
         viewModelScope.launch {
             // 连点几下会起好几个协程，整组覆盖的 UPDATE 之间没有顺序保证，串起来才不会丢一次勾选
             folderWriteMutex.withLock {
-                val current = sidebarHistory.value.folders.firstOrNull { it.id == folderId }
+                val current = homeHistory.value.folders.firstOrNull { it.id == folderId }
                 folderRepo.updateFolderWorkspaces(
                     id = folderId,
                     primary = current?.primaryWorkspaceId ?: workspaceIds.firstOrNull(),

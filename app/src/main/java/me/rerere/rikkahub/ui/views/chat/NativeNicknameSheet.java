@@ -138,7 +138,7 @@ public final class NativeNicknameSheet {
         applyColors();
         bindAvatar();
         dialog.show();
-        // 同 NativeSidebarTitleSheet：show() 会把底板背景重铺一次，上色要排在它之后
+        // 同 NativeHomeTitleSheet：show() 会把底板背景重铺一次，上色要排在它之后
         dialog.getWindow().getDecorView().post(this::applyColors);
     }
 

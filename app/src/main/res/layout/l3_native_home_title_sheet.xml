@@ -10,7 +10,7 @@
   选中的那个自己撑开。每颗按钮的文字用对应字体渲染 —— 选之前就看得见效果，
   不用先切过去再看。
 
-  颜色全部由 NativeSidebarTitleSheet 从运行期调色板灌进来。
+  颜色全部由 NativeHomeTitleSheet 从运行期调色板灌进来。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -30,19 +30,19 @@
       android:background="@drawable/l3_native_sheet_handle" />
 
   <TextView
-      android:id="@+id/l3_native_sidebar_title_sheet_heading"
+      android:id="@+id/l3_native_home_title_sheet_heading"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginBottom="16dp"
-      android:text="@string/l3_native_sidebar_title_sheet_heading"
+      android:text="@string/l3_native_home_title_sheet_heading"
       android:textAppearance="?attr/textAppearanceTitleMedium" />
 
   <com.google.android.material.textfield.TextInputLayout
-      android:id="@+id/l3_native_sidebar_title_layout"
+      android:id="@+id/l3_native_home_title_layout"
       style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:hint="@string/l3_native_sidebar_title_hint"
+      android:hint="@string/l3_native_home_title_hint"
       app:boxCornerRadiusBottomEnd="12dp"
       app:boxCornerRadiusBottomStart="12dp"
       app:boxCornerRadiusTopEnd="12dp"
@@ -55,7 +55,7 @@
       app:hintEnabled="true">
 
     <com.google.android.material.textfield.TextInputEditText
-        android:id="@+id/l3_native_sidebar_title_field"
+        android:id="@+id/l3_native_home_title_field"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:inputType="textCapSentences"
@@ -63,27 +63,27 @@
   </com.google.android.material.textfield.TextInputLayout>
 
   <TextView
-      android:id="@+id/l3_native_sidebar_title_font_label"
+      android:id="@+id/l3_native_home_title_font_label"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="20dp"
       android:layout_marginBottom="8dp"
-      android:text="@string/l3_native_sidebar_title_font_label"
+      android:text="@string/l3_native_home_title_font_label"
       android:textAppearance="?attr/textAppearanceLabelLarge" />
 
   <!--
     连接式单选：singleSelection 保证同时只有一个选中，selectionRequired 保证点不空。
-    四颗按钮顺序与 NativeSidebarTitleSheet#FONT_OPTIONS 一一对应。
+    四颗按钮顺序与 NativeHomeTitleSheet#FONT_OPTIONS 一一对应。
   -->
   <com.google.android.material.button.MaterialButtonToggleGroup
-      android:id="@+id/l3_native_sidebar_title_font_group"
+      android:id="@+id/l3_native_home_title_font_group"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       app:selectionRequired="true"
       app:singleSelection="true">
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_font_default"
+        android:id="@+id/l3_native_home_title_font_default"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -102,7 +102,7 @@
         android:textSize="12sp" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_font_serif"
+        android:id="@+id/l3_native_home_title_font_serif"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -121,7 +121,7 @@
         android:textSize="12sp" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_font_monospace"
+        android:id="@+id/l3_native_home_title_font_monospace"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -140,7 +140,7 @@
         android:textSize="12sp" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_font_custom"
+        android:id="@+id/l3_native_home_title_font_custom"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -167,14 +167,14 @@
       android:orientation="horizontal">
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_cancel"
+        android:id="@+id/l3_native_home_title_cancel"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/chat_page_cancel" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_sidebar_title_save"
+        android:id="@+id/l3_native_home_title_save"
         style="@style/Widget.Material3.Button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

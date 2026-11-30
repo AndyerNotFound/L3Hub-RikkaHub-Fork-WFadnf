@@ -3,9 +3,9 @@ package me.rerere.rikkahub.ui.pages.chat
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Folder
-import me.rerere.rikkahub.ui.views.chat.SidebarRow
-import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
-import me.rerere.rikkahub.ui.views.chat.SidebarSectionRows
+import me.rerere.rikkahub.ui.views.chat.HomeRow
+import me.rerere.rikkahub.ui.views.chat.HomeRowComposer
+import me.rerere.rikkahub.ui.views.chat.HomeSectionRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,7 +13,7 @@ import org.junit.Test
 import java.time.Instant
 import kotlin.uuid.Uuid
 
-class SidebarHistoryTest {
+class HomeHistoryTest {
     private val assistantId = Uuid.random()
     private val otherAssistantId = Uuid.random()
     private val first = Folder(assistantId = assistantId, name = "Work")
@@ -97,16 +97,16 @@ class SidebarHistoryTest {
         // 文件夹那一层已经不在「聊天」Tab 里了：日期标题是最高级，会话跟在它下面。
         assertEquals(
             listOf(
-                SidebarRow.Kind.DATE_HEADER,
-                SidebarRow.Kind.CONVERSATION,
-                SidebarRow.Kind.CONVERSATION,
+                HomeRow.Kind.DATE_HEADER,
+                HomeRow.Kind.CONVERSATION,
+                HomeRow.Kind.CONVERSATION,
             ),
             all.map { it.kind },
         )
-        assertEquals(listOf(allChatsWeekKey), all.filter { it.kind == SidebarRow.Kind.DATE_HEADER }.map { it.key })
-        assertEquals(0, all.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
-        assertEquals(1, all.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
-        assertTrue(all.none { it.kind == SidebarRow.Kind.FOLDER_HEADER })
+        assertEquals(listOf(allChatsWeekKey), all.filter { it.kind == HomeRow.Kind.DATE_HEADER }.map { it.key })
+        assertEquals(0, all.first { it.kind == HomeRow.Kind.DATE_HEADER }.depth)
+        assertEquals(1, all.first { it.kind == HomeRow.Kind.CONVERSATION }.depth)
+        assertTrue(all.none { it.kind == HomeRow.Kind.FOLDER_HEADER })
     }
 
     @Test
@@ -116,7 +116,7 @@ class SidebarHistoryTest {
         val snapshot = history(listOf(first, second), listOf(firstChat, secondChat))
 
         val collapsedFirst = rows(snapshot, null, setOf(firstWeekKey))
-        val firstHeaders = collapsedFirst.filter { it.kind == SidebarRow.Kind.DATE_HEADER }
+        val firstHeaders = collapsedFirst.filter { it.kind == HomeRow.Kind.DATE_HEADER }
         assertEquals(listOf(firstWeekKey, secondWeekKey), firstHeaders.map { it.key })
         assertEquals(listOf(true, false), firstHeaders.map { it.collapsed })
         assertEquals(listOf(secondChat.id.toString()), collapsedFirst.conversationIds())
@@ -125,7 +125,7 @@ class SidebarHistoryTest {
         assertEquals(listOf(firstChat.id.toString()), collapsedSecond.conversationIds())
         assertEquals(
             listOf(false, true),
-            collapsedSecond.filter { it.kind == SidebarRow.Kind.DATE_HEADER }.map { it.collapsed },
+            collapsedSecond.filter { it.kind == HomeRow.Kind.DATE_HEADER }.map { it.collapsed },
         )
 
         // 文件夹 Tab 命中的是同一个周键：折叠只影响它自己那一段。
@@ -146,13 +146,13 @@ class SidebarHistoryTest {
             val allView = rows(snapshot, null, setOf(key))
             assertEquals(
                 listOf(key),
-                allView.filter { it.kind == SidebarRow.Kind.DATE_HEADER && it.collapsed }.map { row -> row.key },
+                allView.filter { it.kind == HomeRow.Kind.DATE_HEADER && it.collapsed }.map { row -> row.key },
             )
 
             // 同一个段键在两边给出同一行：同样的 key、同样的折叠状态。
             val tabHeaders = rows(snapshot, first.id, setOf(key))
-                .filter { it.kind == SidebarRow.Kind.DATE_HEADER }
-            val allHeaders = allView.filter { it.kind == SidebarRow.Kind.DATE_HEADER && it.key == firstWeekKey }
+                .filter { it.kind == HomeRow.Kind.DATE_HEADER }
+            val allHeaders = allView.filter { it.kind == HomeRow.Kind.DATE_HEADER && it.key == firstWeekKey }
             assertEquals(
                 allHeaders.map { it.key to it.collapsed },
                 tabHeaders.map { it.key to it.collapsed },
@@ -180,7 +180,7 @@ class SidebarHistoryTest {
         val theirsChat = chat(null, assistantId = otherAssistantId)
         val mine = history(emptyList(), listOf(mineChat))
         val theirs = history(emptyList(), listOf(theirsChat), assistantId = otherAssistantId)
-        val combined = SidebarHistory(folders = mine.folders, sections = mine.sections + theirs.sections)
+        val combined = HomeHistory(folders = mine.folders, sections = mine.sections + theirs.sections)
 
         // 未归类段的键带助手 id，两个助手各占一段，不会并成一段。
         assertEquals(
@@ -233,7 +233,7 @@ class SidebarHistoryTest {
         assistantId: Uuid = this.assistantId,
         sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
         descending: Boolean = true,
-    ) = buildSidebarHistory(
+    ) = buildHomeHistory(
         assistantId = assistantId,
         folders = folders,
         conversations = chats,
@@ -244,8 +244,8 @@ class SidebarHistoryTest {
     )
 
     /** 某个 Tab 的行；[requestedId] 为 null 时是全量视图（各段依次摊平）。 */
-    private fun rows(history: SidebarHistory, requestedId: Uuid?, collapsed: Set<String> = emptySet()) =
-        buildSidebarRows(
+    private fun rows(history: HomeHistory, requestedId: Uuid?, collapsed: Set<String> = emptySet()) =
+        buildHomeRows(
             sections = history.sections,
             folderId = history.resolveFolderId(requestedId),
             collapsedSections = collapsed,
@@ -255,13 +255,13 @@ class SidebarHistoryTest {
             pinnedLabel = "Pinned",
         )
 
-    /** 「聊天」Tab 的行：走 [SidebarHistory.allChats] 那一份，与生产代码同一条路径。 */
-    private fun allChatsRows(history: SidebarHistory): List<SidebarRow> {
+    /** 「聊天」Tab 的行：走 [HomeHistory.allChats] 那一份，与生产代码同一条路径。 */
+    private fun allChatsRows(history: HomeHistory): List<HomeRow> {
         val section = history.allChats ?: return emptyList()
-        return SidebarRowComposer.allChats(sections(listOf(section)))
+        return HomeRowComposer.allChats(sections(listOf(section)))
     }
 
-    private fun sections(sections: List<SidebarSection>): List<SidebarSectionRows> = buildSidebarSections(
+    private fun sections(sections: List<HomeSection>): List<HomeSectionRows> = buildHomeSections(
         sections = sections,
         collapsedSections = emptySet(),
         runningIds = emptySet(),
@@ -270,13 +270,13 @@ class SidebarHistoryTest {
         pinnedLabel = "Pinned",
     )
 
-    private fun List<SidebarRow>.conversationIds() =
-        filter { it.kind == SidebarRow.Kind.CONVERSATION }.map { it.conversationId }
+    private fun List<HomeRow>.conversationIds() =
+        filter { it.kind == HomeRow.Kind.CONVERSATION }.map { it.conversationId }
 
-    private fun List<SidebarRow>.folderHeaderKeys() =
-        filter { it.kind == SidebarRow.Kind.FOLDER_HEADER }.map { it.key }
+    private fun List<HomeRow>.folderHeaderKeys() =
+        filter { it.kind == HomeRow.Kind.FOLDER_HEADER }.map { it.key }
 
-    private fun List<SidebarRow>.groupHeaderKeys() =
-        filter { it.kind == SidebarRow.Kind.DATE_HEADER || it.kind == SidebarRow.Kind.PINNED_HEADER }
+    private fun List<HomeRow>.groupHeaderKeys() =
+        filter { it.kind == HomeRow.Kind.DATE_HEADER || it.kind == HomeRow.Kind.PINNED_HEADER }
             .map { it.key }
 }

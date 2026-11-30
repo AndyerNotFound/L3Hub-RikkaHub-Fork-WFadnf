@@ -21,7 +21,7 @@ import me.rerere.rikkahub.R;
 /**
  * 侧边栏整页的顶栏：一颗左对齐的 Label button，标题自己就是入口。
  *
- * <p>这里没有返回按钮。整页侧边栏靠系统返回手势与返回键退出（{@code SidebarPage}
+ * <p>这里没有返回按钮。整页侧边栏靠系统返回手势与返回键退出（{@code HomePage}
  * 里的 {@code BackHandler}），顶栏不必再摆一颗 —— 那个位置留给标题，左对齐之后
  * 和下面快捷入口那几行的文字左缘对齐，读起来是一整列。
  *
@@ -31,10 +31,10 @@ import me.rerere.rikkahub.R;
  *
  * <p>字体跟着标题一起改：{@link #setFontFamily} 收的是 {@code ChatFontFamily} 的
  * 枚举名与自定义字体路径，Java 侧不 import 那个 Kotlin 枚举 —— 顶栏只需要知道
- * 「用哪一款字」，解析成 {@link Typeface} 由 {@link SidebarTitleFonts} 负责。
+ * 「用哪一款字」，解析成 {@link Typeface} 由 {@link HomeTitleFonts} 负责。
  * 路径由桥接层从设置里解析好再传：View 层不去读设置，也不碰 filesDir。
  */
-public final class NativeSidebarTitleBar extends LinearLayout {
+public final class NativeHomeTitleBar extends LinearLayout {
 
     /** 点标题时回调。 */
     public interface Listener {
@@ -50,11 +50,11 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     /** 自定义字体的绝对路径，按回退顺序。字体不是 CUSTOM 时用不上。 */
     private final List<String> fontFiles = new ArrayList<>();
 
-    public NativeSidebarTitleBar(@NonNull Context context) {
+    public NativeHomeTitleBar(@NonNull Context context) {
         this(context, null);
     }
 
-    public NativeSidebarTitleBar(@NonNull Context context, @Nullable AttributeSet attrs) {
+    public NativeHomeTitleBar(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setOrientation(VERTICAL);
         // 四边各留 4dp：按钮左边到屏幕边缘就是这 4dp，上、右、下取同一个值，
@@ -64,8 +64,8 @@ public final class NativeSidebarTitleBar extends LinearLayout {
         // 右边那 4dp 才是真的边距，点击区域也顺手大了一圈
         setPadding(dp(4), dp(4), dp(4), dp(4));
         LayoutInflater.from(context)
-                .inflate(R.layout.l3_native_sidebar_title_bar, this, true);
-        titleButton = findViewById(R.id.l3_native_sidebar_title);
+                .inflate(R.layout.l3_native_home_title_bar, this, true);
+        titleButton = findViewById(R.id.l3_native_home_title);
         titleButton.setOnClickListener(v -> {
             if (listener != null) listener.onTitleClick();
         });
@@ -118,7 +118,7 @@ public final class NativeSidebarTitleBar extends LinearLayout {
     }
 
     private void applyFont() {
-        Typeface typeface = SidebarTitleFonts.typefaceFor(fontKey, fontFiles);
+        Typeface typeface = HomeTitleFonts.typefaceFor(fontKey, fontFiles);
         // 传 NORMAL 而不是 BOLD：这里只换字形，字重交给 textAppearance
         titleButton.setTypeface(typeface, Typeface.NORMAL);
     }

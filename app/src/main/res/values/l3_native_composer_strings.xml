@@ -15,8 +15,8 @@
   <string name="l3_native_composer_paste_failed">Couldn\'t add that content</string>
   <string name="l3_native_nickname_sheet_avatar_hint">Tap the avatar to change it</string>
   <string name="l3_native_nickname_sheet_too_long">Nickname must be at most %1$d characters</string>
-  <string name="l3_native_sidebar_title_sheet_heading">Sidebar title</string>
-  <string name="l3_native_sidebar_title_hint">Title</string>
-  <string name="l3_native_sidebar_title_too_long">Title must be at most %1$d characters</string>
-  <string name="l3_native_sidebar_title_font_label">Font</string>
+  <string name="l3_native_home_title_sheet_heading">Home title</string>
+  <string name="l3_native_home_title_hint">Title</string>
+  <string name="l3_native_home_title_too_long">Title must be at most %1$d characters</string>
+  <string name="l3_native_home_title_font_label">Font</string>
 </resources>

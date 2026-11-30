@@ -11,9 +11,9 @@ import java.time.temporal.TemporalAdjusters
 import kotlin.uuid.Uuid
 
 /** 文件夹用于 Tab，分组用于渲染会话。两者按文件夹 ID 对应。 */
-internal data class SidebarHistory(
+internal data class HomeHistory(
     val folders: List<Folder> = emptyList(),
-    val sections: List<SidebarSection> = emptyList(),
+    val sections: List<HomeSection> = emptyList(),
     /**
      * 「聊天」Tab 的那一份：所有会话摊平后按同一套规则排好、按日期分段。
      *
@@ -21,7 +21,7 @@ internal data class SidebarHistory(
      * 是同一套层级、同一套折叠键，所以这里直接用 [ConversationListItem] 那一套模型，
      * 桥接层摊平时的规则完全一样。
      */
-    val allChats: SidebarSection? = null,
+    val allChats: HomeSection? = null,
 ) {
     fun resolveFolderId(id: Uuid?): Uuid? = id?.takeIf { folders.any { folder -> folder.id == id } }
 
@@ -33,7 +33,7 @@ internal data class SidebarHistory(
 }
 
 /** folderId 为 null 时表示未归类段。 */
-internal data class SidebarSection(
+internal data class HomeSection(
     val key: String,
     val folderId: Uuid?,
     val label: String,
@@ -46,7 +46,7 @@ internal sealed class ConversationListItem {
     data class Item(val conversation: Conversation) : ConversationListItem()
 }
 
-internal fun buildSidebarHistory(
+internal fun buildHomeHistory(
     assistantId: Uuid,
     folders: List<Folder>,
     conversations: List<Conversation>,
@@ -54,13 +54,13 @@ internal fun buildSidebarHistory(
     descending: Boolean,
     defaultLabel: String,
     weekLabel: (LocalDate) -> String,
-): SidebarHistory {
+): HomeHistory {
     val byFolder = conversations.groupBy { it.folderId }
     val zoneId = ZoneId.systemDefault()
 
-    fun section(folder: Folder?): SidebarSection {
+    fun section(folder: Folder?): HomeSection {
         val chats = byFolder[folder?.id].orEmpty()
-        return SidebarSection(
+        return HomeSection(
             key = folder?.id?.toString() ?: "unfiled:$assistantId",
             folderId = folder?.id,
             label = folder?.name ?: defaultLabel,
@@ -88,17 +88,17 @@ internal fun buildSidebarHistory(
 
     // 「聊天」Tab 与文件夹 Tab 同构：会话直接摆在日期标题下面，没有文件夹那一层。
     // 用的是同一份已排序的会话清单（SQL 里 pinned 在前、其余按当前规则排）。
-    val allChats = SidebarSection(
-        key = SIDEBAR_ALL_CHATS_SECTION_KEY,
+    val allChats = HomeSection(
+        key = HOME_ALL_CHATS_SECTION_KEY,
         folderId = null,
         label = "",
         items = buildSectionItems(conversations, sortOrder, zoneId, weekLabel),
     )
-    return SidebarHistory(sortedFolders, sections, allChats)
+    return HomeHistory(sortedFolders, sections, allChats)
 }
 
 /** 「聊天」Tab 的段键。与文件夹 id、`unfiled:<assistantId>` 都不会撞。 */
-internal const val SIDEBAR_ALL_CHATS_SECTION_KEY = ""
+internal const val HOME_ALL_CHATS_SECTION_KEY = ""
 
 private fun buildSectionItems(
     conversations: List<Conversation>,

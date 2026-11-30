@@ -32,11 +32,11 @@ import java.util.Locale;
  * <p>枚举名用字符串传：这个类是纯 View 层的工具，不该 import Kotlin 枚举。
  * 传进来的名字不认识时一律退回默认字，不抛异常。
  */
-public final class SidebarTitleFonts {
+public final class HomeTitleFonts {
 
-    private static final String TAG = "SidebarTitleFonts";
+    private static final String TAG = "HomeTitleFonts";
 
-    private SidebarTitleFonts() {
+    private HomeTitleFonts() {
     }
 
     /**

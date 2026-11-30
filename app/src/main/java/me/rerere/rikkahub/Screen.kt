@@ -1,5 +1,6 @@
 package me.rerere.rikkahub
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,17 +26,22 @@ sealed interface Screen {
     data class ShareHandler(val text: String, val streamUri: String? = null) : Screen
 
     /**
-     * 侧边栏整页。
+     * 首页概览，整条历史的栈根。
      *
-     * 竖屏原来是 `ModalNavigationDrawer`，现在改成历史里的一页：从聊天页向左推开，
-     * 返回键/侧滑回到聊天页。这样它和其余页面共用同一条栈、同一套转场，
-     * 也不必再为一个覆盖层维护自己的返回键优先级。
+     * 它先是 `ModalNavigationDrawer` 里的抽屉，后来变成历史里的一页，但一直带着
+     * 「入口不是一层」的旧身份 —— 从它往里走会把它弹掉，返回也就回不到它。
+     * 现在是真正的目的地：index 0 是它，且只有它（见 `NavStackPolicy`）。
      *
-     * [fromChatId] 记录是从哪个会话打开来的，用于高亮和「删掉的是不是当前这条」的判断；
-     * 从别处（如新会话页）打开时为 null。
+     * [fromChatId] 记录从哪个会话回到首页，只用于会话行高亮；冷启动或新会话页
+     * 进来时为 null。
+     *
+     * 序列化名固定成全限定旧名：多态判别值默认就是这个全限定名，
+     * 改名之前写进 stateKeeper 的历史里存的正是它。只写短名 "Sidebar" 会把
+     * 判别值一起改掉，等于把旧历史全部作废。
      */
     @Serializable
-    data class Sidebar(val fromChatId: String? = null) : Screen
+    @SerialName("me.rerere.rikkahub.Screen.Sidebar")
+    data class Home(val fromChatId: String? = null) : Screen
 
     @Serializable
     data object History : Screen

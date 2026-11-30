@@ -473,9 +473,14 @@ data class DisplaySetting(
     val customizeThinkingToolCards: Boolean = false,
     // 新对话界面中央的自定义标语
     val emptyChatSlogan: String = "",
-    // 侧边栏整页的标题。空串表示没改过，界面回退到默认的「首页概览」。
+    // 首页整页的标题。空串表示没改过，界面回退到默认的「首页概览」。
     // 与 userNickname 分开：那个是「我是谁」，这个是「这一页叫什么」。
-    val sidebarTitle: String = "",
+    //
+    // 序列化名锁成 sidebarTitle：这个字段跟着 display_setting 一起落盘，
+    // 而 JsonInstant 忽略不认识的键 —— 改名不挂 SerialName 的话，
+    // 老用户改过的标题会被当成未知键丢掉，下次保存再写回默认值。
+    @SerialName("sidebarTitle")
+    val homeTitle: String = "",
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
     val chatCustomFontPath: String = "",
     val chatCustomFontName: String = "",

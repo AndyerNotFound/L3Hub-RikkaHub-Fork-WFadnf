@@ -6,7 +6,7 @@
   热区小、意图也不清楚。现在整卡一下 → 底部弹出一张 sheet，里面头像和昵称都能改。
 
   底色写 ?attr 是兜底：这里是静态的 Theme.L3Hub.NativeChat，解析出来是 baseline 紫灰，
-  真正的颜色由 NativeSidebar#applyUserCardColors 从运行期调色板灌进来。
+  真正的颜色由 NativeHome#applyUserCardColors 从运行期调色板灌进来。
 
   头像本身是 Compose 的 UIAvatar（要读 koin 里的 FilesManager 与视频封面），
   所以这里只留一个容器，由 Kotlin 侧塞 ComposeView。

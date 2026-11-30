@@ -34,7 +34,7 @@ import androidx.savedstate.ViewTreeSavedStateRegistryOwner;
  * （{@code doesn't propagate ViewTreeLifecycleOwner}）。弹层窗口和临时 new 出来的视图
  * 都可能还不知道自己的 owner，这里一并钉上。
  *
- * <p>为什么这段在 Java：宿主侧（{@link NativeSidebar}、{@link NativeNicknameSheet}）
+ * <p>为什么这段在 Java：宿主侧（{@link NativeHome}、{@link NativeNicknameSheet}）
  * 已经在 Java 了，谁清空容器、谁就要负责把里面的组合一起销毁 —— 只 {@code removeAllViews}
  * 会把 composition 留在原处，直到下次 GC 才收，顺手还会漏掉 {@code DisposableEffect} 的清理。
  *

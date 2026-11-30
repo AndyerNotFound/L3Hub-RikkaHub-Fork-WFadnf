@@ -14,9 +14,9 @@ import java.util.List;
  * 存成段之后，两种视图各自只是「要不要在前面插一个标题」，不必各算一遍。
  *
  * <p>{@link #rows} 里已经是最终的行（日期标题 / 置顶标题 / 会话），不含文件夹标题 ——
- * 那个由 {@link SidebarRowComposer} 按视图决定插不插。
+ * 那个由 {@link HomeRowComposer} 按视图决定插不插。
  */
-public final class SidebarSectionRows {
+public final class HomeSectionRows {
 
     /** 段键。文件夹段就是文件夹 id，「未归类」段是 {@code unfiled:<assistantId>}。 */
     @NonNull public final String key;
@@ -29,15 +29,15 @@ public final class SidebarSectionRows {
     /** 这个段在全量视图里是否被用户折叠了。文件夹 Tab 不受它影响。 */
     public final boolean collapsed;
     /** 段内的行，不含文件夹标题。 */
-    @NonNull public final List<SidebarRow> rows;
+    @NonNull public final List<HomeRow> rows;
 
-    public SidebarSectionRows(
+    public HomeSectionRows(
             @NonNull String key,
             @Nullable String folderId,
             @NonNull String label,
             int count,
             boolean collapsed,
-            @NonNull List<SidebarRow> rows
+            @NonNull List<HomeRow> rows
     ) {
         this.key = key;
         this.folderId = folderId;

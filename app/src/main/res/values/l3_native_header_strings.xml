@@ -7,7 +7,7 @@
 <resources>
 
   <!-- Toolbar content descriptions -->
-  <string name="l3_native_cd_sidebar">Open sidebar</string>
+  <string name="l3_native_cd_home">Open home</string>
   <string name="l3_native_cd_folder">Conversation folder</string>
   <string name="l3_native_cd_session">Rename conversation</string>
   <string name="l3_native_cd_session_running">Rename conversation, generating a reply</string>

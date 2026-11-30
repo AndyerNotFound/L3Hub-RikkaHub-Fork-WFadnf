@@ -6,7 +6,7 @@
   在 Java 里 new 出来再 setId —— 放进 values 是为了 id 唯一且不与别处撞。
 -->
 <resources>
-  <item name="l3_native_sidebar_update_slot" type="id" />
-  <item name="l3_native_sidebar_backup_slot" type="id" />
-  <item name="l3_native_sidebar_assistant_slot" type="id" />
+  <item name="l3_native_home_update_slot" type="id" />
+  <item name="l3_native_home_backup_slot" type="id" />
+  <item name="l3_native_home_assistant_slot" type="id" />
 </resources>

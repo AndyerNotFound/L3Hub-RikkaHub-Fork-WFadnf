@@ -1,5 +1,13 @@
 # 会话列表与侧边抽屉规格（Android Compose → HTML 原型）
 
+> **现状变更（本轮）**：这一页已经改名 `Home`，并且是主窗口逻辑栈的**根**，
+> 不再是 `ModalNavigationDrawer` 的抽屉内容，也不再是「从它进去就先把它弹掉」的入口层。
+> 从首页点一条会话是一次真正的入栈，返回落回首页；规则集中在
+> `nav/NavStackPolicy.java`。本文以下描述的是抽屉时期的外观与布局，尺寸与文案仍然有效，
+> 但「抽屉」「入口不是一层」这类导航语义已作废 —— 凡见到
+> `Screen.Sidebar` / `ChatDrawerVM` / `SidebarRowComposer`，对应现名是
+> `Screen.Home` / `HomeVM` / `HomeRowComposer`。
+
 只读代码整理，未做任何修改。基准路径 `app/src/main/java/me/rerere/rikkahub/`。
 
 ## 0. 读码范围与两处与工单不符的实情

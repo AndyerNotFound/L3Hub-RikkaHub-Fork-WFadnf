@@ -5,7 +5,7 @@ import me.rerere.rikkahub.ui.pages.assistant.AssistantVM
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailVM
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.ui.pages.backup.VersionSyncVM
-import me.rerere.rikkahub.ui.pages.chat.ChatDrawerVM
+import me.rerere.rikkahub.ui.pages.chat.HomeVM
 import me.rerere.rikkahub.ui.pages.chat.ChatVM
 import me.rerere.rikkahub.ui.pages.chat.ConversationListVM
 import me.rerere.rikkahub.ui.pages.debug.DebugVM
@@ -47,7 +47,7 @@ val viewModelModule = module {
             backgroundShellManager = get(),
         )
     }
-    viewModelOf(::ChatDrawerVM)
+    viewModelOf(::HomeVM)
     // 侧边栏整页自己拿一份：它不挂在任何会话上，所以不能借 ChatVM
     viewModelOf(::ConversationListVM)
     viewModelOf(::SettingVM)

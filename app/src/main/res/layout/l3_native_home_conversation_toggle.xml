@@ -7,7 +7,7 @@
 
   注意：不用 `checkedIcon` —— 那是 MaterialCardView 的属性，MaterialButton 没有。
   选中/未选中只靠代码换 `setIconResource`，底色由 `checked` 状态走样式里的
-  checkedBackgroundTint（见 NativeSidebarAdapter）。
+  checkedBackgroundTint（见 NativeHomeAdapter）。
 
   尺寸与普通会话行对齐（同高、同左右缩进），切换多选时列表不会跳。
 -->

@@ -63,12 +63,11 @@ import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
 import me.rerere.rikkahub.ui.views.chat.NativeComposeHost
 import me.rerere.rikkahub.ui.views.chat.NativeNicknameSheet
-import me.rerere.rikkahub.ui.views.chat.NativeSidebar
-import me.rerere.rikkahub.ui.views.chat.SidebarRow
-import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
+import me.rerere.rikkahub.ui.views.chat.NativeHome
+import me.rerere.rikkahub.ui.views.chat.HomeRow
+import me.rerere.rikkahub.ui.views.chat.HomeRowComposer
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
-import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.DestinationActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -79,17 +78,17 @@ import kotlin.uuid.Uuid
 /**
  * 侧边栏的 Compose 入口。
  *
- * 布局本体是 Java（[NativeSidebar]）：外壳、快捷入口、文件夹条、底部按钮、会话列表
+ * 布局本体是 Java（[NativeHome]）：外壳、快捷入口、文件夹条、底部按钮、会话列表
  * 全在 View 体系里。这个文件只做三件事：
  *
- * 1. **数据摊平** —— 把 VM 的 [SidebarHistory] 变成 Tab 和 [SidebarRow] 推给 Java；
+ * 1. **数据摊平** —— 把 VM 的 [HomeHistory] 变成 Tab 和 [HomeRow] 推给 Java；
  * 2. **图标** —— HugeIcons 的 pathData 是编译后的 `ImageVector.Builder` 字节码，
  *    Java 侧取不到，所以图标一律用 `ComposeView` 渲染；
  * 3. **整块 Compose 组件** —— 备份卡、头像、问候语、助手选择器要读 koin 与
  *    CompositionLocal，整块嵌进去比在 Java 里重建依赖链省事。
  */
 @Composable
-internal fun NativeSidebarHost(
+internal fun NativeHomeHost(
     listVm: ConversationListVM,
     currentConversationId: Uuid?,
     onNewChat: () -> Unit,
@@ -102,12 +101,12 @@ internal fun NativeSidebarHost(
     val themedContext = rememberNativeChatContext()
     // 运行期调色板：侧边栏是 Java View，颜色不走 Compose，得显式喂进去
     val theme = nativeChatTheme()
-    // ChatDrawerVM 要 SavedStateHandle（记滚动位置），
+    // HomeVM 要 SavedStateHandle（记滚动位置），
     // 而 SavedStateHandle 只有能提供 SavedStateRegistry 的 owner 才给得出来。
-    // 用默认 owner 会抛 InstanceCreationException: Could not create instance for ChatDrawerVM。
+    // 用默认 owner 会抛 InstanceCreationException: Could not create instance for HomeVM。
     // 这里钉到 Activity：它一定是 ComponentActivity，注册表齐全。
     val activity = appContext as ComponentActivity
-    val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
+    val homeVm: HomeVM = koinViewModel(viewModelStoreOwner = activity)
     val scope = rememberCoroutineScope()
     // 侧栏里那几段 Compose 挂在 Java 造的视图里，不在 AndroidView 的组合树下。
     // 不把宿主这一段组合交出去，它们会各自起一段孤立组合 —— 应用下发的 provider 一个都不继承，
@@ -127,9 +126,9 @@ internal fun NativeSidebarHost(
         )
     }
 
-    val historyState = drawerVm.sidebarHistory.collectAsStateWithLifecycle()
+    val historyState = homeVm.homeHistory.collectAsStateWithLifecycle()
     val history = historyState.value
-    val collapsedSections by drawerVm.collapsedSections.collectAsStateWithLifecycle()
+    val collapsedSections by homeVm.collapsedSections.collectAsStateWithLifecycle()
     val conversationJobs by listVm.conversationJobs.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
@@ -152,7 +151,7 @@ internal fun NativeSidebarHost(
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // 操作菜单的状态独立于 RecyclerView 行的回收。
-    var menuRow by remember { mutableStateOf<SidebarRow?>(null) }
+    var menuRow by remember { mutableStateOf<HomeRow?>(null) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var renameTarget by remember { mutableStateOf<Conversation?>(null) }
 
@@ -167,7 +166,7 @@ internal fun NativeSidebarHost(
     // 当前那一份侧栏本体。排序菜单换完之后要让它滚回顶部 ——
     // 旧下标在新排序下指向别的会话，停在原处看着像是列表跳了。
     // 用普通对象而不是 MutableState：只在回调里读，不需要观察。
-    val sidebarHolder = remember(themedContext) { NativeSidebarHolder() }
+    val homeHolder = remember(themedContext) { NativeHomeHolder() }
 
     // 长按文件夹 Tab 打开的编辑菜单。target 是那个文件夹，anchor 是 Tab 的窗口矩形。
     var folderMenuTarget by remember { mutableStateOf<Folder?>(null) }
@@ -180,7 +179,7 @@ internal fun NativeSidebarHost(
     var folderDeleteTarget by remember { mutableStateOf<Folder?>(null) }
     var folderBindTarget by remember { mutableStateOf<Folder?>(null) }
     // 工作区列表只在要绑的时候才订阅
-    val workspaces by drawerVm.workspaces.collectAsStateWithLifecycle()
+    val workspaces by homeVm.workspaces.collectAsStateWithLifecycle()
 
     val rowsByKey = remember(
         history.allChats,
@@ -195,7 +194,7 @@ internal fun NativeSidebarHost(
         val runningIds = conversationJobs.keys.map { it.toString() }.toSet()
         val defaultLabel = appContext.getString(R.string.chat_page_folder_default)
         val pinnedLabel = appContext.getString(R.string.pinned_chats)
-        val folderSections = buildSidebarSections(
+        val folderSections = buildHomeSections(
             sections = history.sections,
             collapsedSections = collapsedSections,
             runningIds = runningIds,
@@ -207,8 +206,8 @@ internal fun NativeSidebarHost(
         // 区别只剩「没有文件夹那一层」。这一份在 Kotlin 侧已经按当前排序摊好，
         // 这里只是把它变成行并按文件夹 Tab 的层级 rebase
         val allChatsRows = history.allChats?.let { section ->
-            SidebarRowComposer.allChats(
-                buildSidebarSections(
+            HomeRowComposer.allChats(
+                buildHomeSections(
                     sections = listOf(section),
                     collapsedSections = collapsedSections,
                     runningIds = runningIds,
@@ -218,12 +217,12 @@ internal fun NativeSidebarHost(
                 )
             )
         }.orEmpty()
-        buildMap<String, List<SidebarRow>> {
-            put(SidebarRowComposer.ALL_CHATS_KEY, allChatsRows)
+        buildMap<String, List<HomeRow>> {
+            put(HomeRowComposer.ALL_CHATS_KEY, allChatsRows)
             for (folder in history.folders) {
                 put(
                     folder.id.toString(),
-                    SidebarRowComposer.folderTab(folderSections, folder.id.toString()),
+                    HomeRowComposer.folderTab(folderSections, folder.id.toString()),
                 )
             }
         }
@@ -273,17 +272,17 @@ internal fun NativeSidebarHost(
                 }
                 nicknameSheetHolder.sheet = sheet
 
-                NativeSidebar(themedContext).apply {
+                NativeHome(themedContext).apply {
                     // 强调色跟界面其余部分走同一份运行期调色板
                     setTheme(theme)
                     // 排序菜单换完之后要滚回顶部
-                    sidebarHolder.sidebar = this
+                    homeHolder.view = this
 
                     setIconBinder { container, iconKey, tint ->
                         NativeComposeHost.mount(container, composeEnv) { view ->
                             view.setContent {
                                 Icon(
-                                    imageVector = sidebarIcon(iconKey),
+                                    imageVector = homeIcon(iconKey),
                                     contentDescription = null,
                                     tint = Color(tint),
                                     modifier = Modifier
@@ -297,7 +296,7 @@ internal fun NativeSidebarHost(
                     setSlotBinder { container, slot ->
                         NativeComposeHost.mount(container, composeEnv) { view ->
                             view.setContent {
-                                SidebarSlot(
+                                HomeSlot(
                                     slot = slot,
                                     listVm = listVm,
                                     onNavigateSettings = onOpenSettings,
@@ -306,18 +305,15 @@ internal fun NativeSidebarHost(
                         }
                     }
 
-                    setConversationListListener(object : NativeSidebar.ConversationListListener {
+                    setConversationListListener(object : NativeHome.ConversationListListener {
                         override fun onConversationClick(conversationId: String, rowView: View) {
-                            val id = NativeSidebar.toUuid(conversationId) ?: return
-                            // 开独立窗口，起点是这一行 —— 容器变换要两个真实窗口
-                            ChatActivity.launch(
-                                appContext,
-                                Screen.Chat(id = id.toString()),
-                                rowView,
-                            )
+                            val id = NativeHome.toUuid(conversationId) ?: return
+                            // 点一行 = 换到那一页会话，首页留在栈底。
+                            // 叠层由 AppNavigator 统一处理（Screen.Chat 走 openConversation）
+                            navController.navigate(Screen.Chat(id = id.toString()))
                         }
 
-                        override fun onConversationLongClick(rowView: View, row: SidebarRow) {
+                        override fun onConversationLongClick(rowView: View, row: HomeRow) {
                             menuRow = row
                             menuAnchor = rowView.windowRect()
                         }
@@ -330,17 +326,17 @@ internal fun NativeSidebarHost(
                             else selectedIds - conversationId
                         }
 
-                        override fun onHeaderClick(row: SidebarRow) {
-                            if (row.isCollapsible) drawerVm.toggleSectionCollapsed(row.key)
+                        override fun onHeaderClick(row: HomeRow) {
+                            if (row.isCollapsible) homeVm.toggleSectionCollapsed(row.key)
                         }
 
-                        override fun onFolderHeaderLongClick(rowView: View, row: SidebarRow) {
+                        override fun onFolderHeaderLongClick(rowView: View, row: HomeRow) {
                             // 文件夹的编辑菜单暂时不开：它要改名 / 删除 / 绑工作区三件事，
                             // 与已完成的 NativeSelectMenu 结构一致，但回调还没接过来
                         }
                     })
 
-                    setListener(object : NativeSidebar.Listener {
+                    setListener(object : NativeHome.Listener {
                         override fun onNewChat() = onNewChat()
                         override fun onOpenSettings(anchor: View) =
                             SettingsActivity.launch(appContext, anchor)
@@ -420,13 +416,9 @@ internal fun NativeSidebarHost(
                                 selectionMode = false
                                 selectedIds = emptySet()
                                 if (conversationIds.any { it == currentConversationId?.toString() }) {
-                                    // 删掉的正是当前这条：开一个新会话窗口。
-                                    // 往本窗口的栈里塞会话页不行 —— 这里是侧栏窗口，
-                                    // 会话该在它自己的窗口里
-                                    ChatActivity.launch(
-                                        appContext,
-                                        Screen.Chat(id = Uuid.random().toString()),
-                                    )
+                                    // 删掉的正是当前这条：在同一个窗口里换成一个新会话。
+                                    // 首页是逻辑栈的根，入栈之后返回仍然落在首页
+                                    navController.navigate(Screen.Chat(id = Uuid.random().toString()))
                                 }
                             }
                         }
@@ -439,22 +431,22 @@ internal fun NativeSidebarHost(
                     })
                 }
             },
-            update = { sidebar ->
+            update = { home ->
                 // 换配色时 factory 不会重跑，这里每次都推一遍
-                sidebar.setTheme(theme)
+                home.setTheme(theme)
                 // 弹层只在打开时读配色，但主题变了它得跟上（比如用户切了调色板）
                 nicknameSheetHolder.sheet?.setTheme(theme)
-                sidebar.setAnimationsEnabled(animationsEnabled)
-                sidebar.setTransformDuration(duration)
-                sidebar.setSelectionMode(selectionMode)
-                sidebar.updateSelectionCount(selectedIds.size)
-                sidebar.setCurrentConversationId(currentConversationId?.toString())
-                sidebar.setUser(
+                home.setAnimationsEnabled(animationsEnabled)
+                home.setTransformDuration(duration)
+                home.setSelectionMode(selectionMode)
+                home.updateSelectionCount(selectedIds.size)
+                home.setCurrentConversationId(currentConversationId?.toString())
+                home.setUser(
                     settings.displaySetting.userNickname
                         .ifBlank { appContext.getString(R.string.user_default_name) },
                     "",
                 )
-                sidebar.setHistory(
+                home.setHistory(
                     history.folders.map { it.id.toString() },
                     history.folders.map { it.name },
                     selectedFolderId?.toString(),
@@ -472,7 +464,7 @@ internal fun NativeSidebarHost(
         if (conversation == null) {
             menuRow = null
         } else {
-            val labels = SidebarMenuLabels(
+            val labels = HomeMenuLabels(
                 selectMultiple = appContext.getString(R.string.chat_page_select_multiple),
                 pin = appContext.getString(
                     if (conversation.isPinned) R.string.unpin_chat else R.string.pin_chat
@@ -513,10 +505,7 @@ internal fun NativeSidebarHost(
                     scope.launch {
                         listVm.deleteConversation(conversation).join()
                         if (conversation.id == currentConversationId) {
-                            ChatActivity.launch(
-                                appContext,
-                                Screen.Chat(id = Uuid.random().toString()),
-                            )
+                            navController.navigate(Screen.Chat(id = Uuid.random().toString()))
                         }
                     }
                 }
@@ -582,7 +571,7 @@ internal fun NativeSidebarHost(
                             )
                         )
                     }.join()
-                    sidebarHolder.sidebar?.requestScrollToTop()
+                    homeHolder.view?.requestScrollToTop()
                 }
             }
         }
@@ -597,7 +586,7 @@ internal fun NativeSidebarHost(
                             )
                         )
                     }.join()
-                    sidebarHolder.sidebar?.requestScrollToTop()
+                    homeHolder.view?.requestScrollToTop()
                 }
             }
         }
@@ -640,7 +629,7 @@ internal fun NativeSidebarHost(
             initialTitle = folder.name,
             onDismissRequest = { folderRenameTarget = null },
             onConfirm = { name ->
-                drawerVm.renameFolder(folder.id, name)
+                homeVm.renameFolder(folder.id, name)
                 folderRenameTarget = null
             },
             heading = appContext.getString(R.string.chat_page_rename_folder),
@@ -661,7 +650,7 @@ internal fun NativeSidebarHost(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (!drawerVm.deleteFolder(folder.id)) {
+                    if (!homeVm.deleteFolder(folder.id)) {
                         toaster.show(
                             message = appContext.getString(
                                 R.string.chat_page_delete_folder_generating
@@ -726,7 +715,7 @@ internal fun NativeSidebarHost(
                 TextButton(
                     enabled = workspaces.isNotEmpty(),
                     onClick = {
-                        drawerVm.updateFolderWorkspaces(folder.id, selected.value)
+                        homeVm.updateFolderWorkspaces(folder.id, selected.value)
                         folderBindTarget = null
                     },
                 ) {
@@ -761,7 +750,7 @@ private data class SortMenuLabels(
 )
 
 /** 菜单文案一次读齐：content lambda 在 LaunchedEffect 里跑，那里没有 Composition。 */
-private data class SidebarMenuLabels(
+private data class HomeMenuLabels(
     val selectMultiple: String,
     val pin: String,
     val archive: String,
@@ -782,18 +771,18 @@ private class NativeNicknameSheetHolder {
 }
 
 /**
- * 持有当前这一份侧栏本体。
+ * 持有当前这一份首页本体。
  *
  * 与上面那个同理：只在回调里读它（排序菜单选完之后要滚回顶部），不需要观察。
  * `AndroidView` 的 factory 换一份新的时会覆盖掉旧引用。
  */
-private class NativeSidebarHolder {
-    var sidebar: NativeSidebar? = null
+private class NativeHomeHolder {
+    var view: NativeHome? = null
 }
 
-/** 侧栏里那几块「整块交给 Compose」的组件。 */
+/** 首页里那几块「整块交给 Compose」的组件。 */
 @Composable
-private fun SidebarSlot(
+private fun HomeSlot(
     slot: String,
     listVm: ConversationListVM,
     onNavigateSettings: () -> Unit,
@@ -803,12 +792,12 @@ private fun SidebarSlot(
     val appContext = LocalContext.current
 
     when (slot) {
-        NativeSidebar.SLOT_BACKUP_CARD -> BackupReminderCard(
+        NativeHome.SLOT_BACKUP_CARD -> BackupReminderCard(
             settings = settings,
             onClick = onNavigateSettings,
         )
 
-        NativeSidebar.SLOT_USER_AVATAR -> UIAvatar(
+        NativeHome.SLOT_USER_AVATAR -> UIAvatar(
             name = settings.displaySetting.userNickname
                 .ifBlank { appContext.getString(R.string.user_default_name) },
             value = settings.displaySetting.userAvatar,
@@ -825,7 +814,7 @@ private fun SidebarSlot(
             },
         )
 
-        NativeSidebar.SLOT_ASSISTANT_PICKER -> AssistantPicker(
+        NativeHome.SLOT_ASSISTANT_PICKER -> AssistantPicker(
             settings = settings,
             onSelectAssistant = { assistant ->
                 scope.launch {

@@ -16,10 +16,10 @@
   连带点亮整行。它跟主按钮之间留 4dp —— 正好等于 `entryLp()` 的 topMargin，
   也就是「消息历史」与下面「媒体创作」那行之间的垂直间距，横竖对得上。
 
-  外边距：根这里必须写 0dp。NativeSidebar#entryLp 每次都会新建 LayoutParams
+  外边距：根这里必须写 0dp。NativeHome#entryLp 每次都会新建 LayoutParams
   覆盖掉 XML 的 margin，横向那 8dp 由它统一给（三行等距）。
 
-  颜色由 NativeSidebar#buildEntry 从 NativeChatTheme 里灌进来：XML 里的 ?attr
+  颜色由 NativeHome#buildEntry 从 NativeChatTheme 里灌进来：XML 里的 ?attr
   解析的是静态的 Theme.L3Hub.NativeChat，跟运行期调色板对不上。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -39,7 +39,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/l3_native_entry_button"
-        style="@style/Widget.L3Hub.SidebarEntryButton"
+        style="@style/Widget.L3Hub.HomeEntryButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:insetBottom="0dp"
@@ -105,7 +105,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/l3_native_entry_trailing_button"
-        style="@style/Widget.L3Hub.SidebarEntryTrailingButton"
+        style="@style/Widget.L3Hub.HomeEntryTrailingButton"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 

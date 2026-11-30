@@ -295,14 +295,9 @@ abstract class NavActivity : ComponentActivity() {
         internal fun intent(context: Context, owner: WindowOwner, screen: Screen): Intent {
             val cls = when (owner) {
                 WindowOwner.SETTINGS -> SettingsActivity::class.java
-                // HOST 这一类里有三种页，各有各的窗口：侧栏、会话、分享。
-                // 不能一律给 ChatActivity —— 侧栏塞进会话窗口的话，
-                // 「会话 → 侧栏」就变成同一窗口里的栈，同轴 X 退化成 fade
-                WindowOwner.HOST -> when (screen) {
-                    is Screen.Sidebar -> SidebarActivity::class.java
-                    // 分享页的落地页是会话页，跟着会话窗口走
-                    else -> ChatActivity::class.java
-                }
+                // HOST 这一类（首页、会话、分享）都落在主窗口里：首页是逻辑栈的根，
+                // 它不能再有第二个窗口 —— 两份首页各有自己的列表状态，选中的会话会分叉
+                WindowOwner.HOST -> ChatActivity::class.java
                 // STAY 不该走到这里：留在当前窗口的页不会开新窗口
                 WindowOwner.DESTINATION, WindowOwner.STAY -> DestinationActivity::class.java
             }

@@ -15,8 +15,8 @@
   <string name="l3_native_composer_paste_failed">附件处理失败</string>
   <string name="l3_native_nickname_sheet_avatar_hint">点头像可以换一张</string>
   <string name="l3_native_nickname_sheet_too_long">昵称最多 %1$d 个字</string>
-  <string name="l3_native_sidebar_title_sheet_heading">侧栏标题</string>
-  <string name="l3_native_sidebar_title_hint">标题</string>
-  <string name="l3_native_sidebar_title_too_long">标题最多 %1$d 个字</string>
-  <string name="l3_native_sidebar_title_font_label">字体</string>
+  <string name="l3_native_home_title_sheet_heading">首页标题</string>
+  <string name="l3_native_home_title_hint">标题</string>
+  <string name="l3_native_home_title_too_long">标题最多 %1$d 个字</string>
+  <string name="l3_native_home_title_font_label">字体</string>
 </resources>

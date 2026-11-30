@@ -5,7 +5,7 @@
   四块：多选勾选圈（选中模式下才显示）、运行状态图标、标题、行尾置顶图钉。
   点击进会话，长按开操作菜单 —— 菜单是 NativeSelectMenu，从整行矩形长出来。
 
-  状态图标常显：一颗 16dp 的 HugeIcons，形状与颜色由 SidebarRow.Status 决定 ——
+  状态图标常显：一颗 16dp 的 HugeIcons，形状与颜色由 HomeRow.Status 决定 ——
   运行中绿圈、跑完灰勾、失败红叹号、归档黄盒。图标由 Compose 画（HugeIcons 的
   pathData 在 Java 侧取不到），所以这里只留一个空位。
 -->
@@ -29,7 +29,7 @@
       android:layout_marginEnd="6dp"
       android:visibility="gone" />
 
-  <!-- 运行状态图标：16dp，常显。形状与颜色由 SidebarRow.Status 决定 -->
+  <!-- 运行状态图标：16dp，常显。形状与颜色由 HomeRow.Status 决定 -->
   <FrameLayout
       android:id="@+id/l3_native_conv_status"
       android:layout_width="16dp"

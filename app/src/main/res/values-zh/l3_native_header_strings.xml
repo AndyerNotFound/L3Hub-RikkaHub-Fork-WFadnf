@@ -3,7 +3,7 @@
 <resources>
 
   <!-- 工具栏无障碍描述 -->
-  <string name="l3_native_cd_sidebar">展开侧边栏</string>
+  <string name="l3_native_cd_home">打开首页</string>
   <string name="l3_native_cd_folder">会话文件夹</string>
   <string name="l3_native_cd_session">重命名会话</string>
   <string name="l3_native_cd_session_running">重命名会话，正在生成</string>

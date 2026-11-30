@@ -11,17 +11,17 @@ import java.util.List;
  *
  * <p>两个视图的差别只有一处：全量视图在每个段前面插一个文件夹标题（并且可以折叠），
  * 文件夹 Tab 直接就是这个段的行。所以这里不做筛选之外的任何加工 ——
- * 同一批 {@link SidebarSectionRows} 能被任意多个 Tab 反复拼，各拼各的，互不影响。
+ * 同一批 {@link HomeSectionRows} 能被任意多个 Tab 反复拼，各拼各的，互不影响。
  *
  * <p>放在 Java 而不是 Kotlin：这一步是纯视图层的组装，跟 Tab、列表、可见性是一件事。
- * Kotlin 那边只负责把业务模型（会话、文件夹、折叠状态）摊成 {@link SidebarSectionRows}。
+ * Kotlin 那边只负责把业务模型（会话、文件夹、折叠状态）摊成 {@link HomeSectionRows}。
  */
-public final class SidebarRowComposer {
+public final class HomeRowComposer {
 
     /** 「聊天」全量视图的 Tab 键。文件夹 id 不会是这个值。 */
     public static final String ALL_CHATS_KEY = "";
 
-    private SidebarRowComposer() { }
+    private HomeRowComposer() { }
 
     /**
      * 拼出某个 Tab 的行。
@@ -30,8 +30,8 @@ public final class SidebarRowComposer {
      * @param tabKey   {@link #ALL_CHATS_KEY} 或文件夹 id
      */
     @NonNull
-    public static List<SidebarRow> compose(
-            @NonNull List<SidebarSectionRows> sections,
+    public static List<HomeRow> compose(
+            @NonNull List<HomeSectionRows> sections,
             @Nullable String tabKey
     ) {
         if (tabKey == null || ALL_CHATS_KEY.equals(tabKey)) return allChats(sections);
@@ -50,10 +50,10 @@ public final class SidebarRowComposer {
      * 这个视图里没有文件夹标题，日期标题就是最高级。
      */
     @NonNull
-    public static List<SidebarRow> allChats(@NonNull List<SidebarSectionRows> sections) {
-        List<SidebarRow> rows = new ArrayList<>();
-        for (SidebarSectionRows section : sections) {
-            for (SidebarRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
+    public static List<HomeRow> allChats(@NonNull List<HomeSectionRows> sections) {
+        List<HomeRow> rows = new ArrayList<>();
+        for (HomeSectionRows section : sections) {
+            for (HomeRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
         }
         return rows;
     }
@@ -61,7 +61,7 @@ public final class SidebarRowComposer {
     /**
      * 文件夹 Tab：只有这个段自己的行，没有文件夹标题 —— 标题已经写在 Tab 上了。
      *
-     * <p>注意这里不看 {@link SidebarSectionRows#collapsed}：折叠状态属于全量视图，
+     * <p>注意这里不看 {@link HomeSectionRows#collapsed}：折叠状态属于全量视图，
      * 单独打开一个文件夹时没有标题可以收，会话照常显示。
      *
      * <p>缩进整体往前挪一格（{@link #FOLDER_TAB_INDENT}）：这个视图里没有文件夹标题，
@@ -73,14 +73,14 @@ public final class SidebarRowComposer {
      * {@code resolveFolderId} 先折成 null，走不到这里。
      */
     @NonNull
-    public static List<SidebarRow> folderTab(
-            @NonNull List<SidebarSectionRows> sections,
+    public static List<HomeRow> folderTab(
+            @NonNull List<HomeSectionRows> sections,
             @NonNull String folderId
     ) {
-        for (SidebarSectionRows section : sections) {
+        for (HomeSectionRows section : sections) {
             if (folderId.equals(section.folderId)) {
-                List<SidebarRow> rows = new ArrayList<>(section.rows.size());
-                for (SidebarRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
+                List<HomeRow> rows = new ArrayList<>(section.rows.size());
+                for (HomeRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
                 return rows;
             }
         }

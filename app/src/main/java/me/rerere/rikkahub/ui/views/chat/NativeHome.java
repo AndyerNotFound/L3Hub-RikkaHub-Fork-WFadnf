@@ -67,7 +67,7 @@ import me.rerere.rikkahub.R;
  * 其实是同一个 View，手快连点时数据还没落定、指示条已经走了，再点一下就被带去了别的
  * Tab；而「聊天」那一份又正好是共用的那块，所以它总像在显示所有对话。
  */
-public final class NativeSidebar extends LinearLayout {
+public final class NativeHome extends LinearLayout {
 
     /** 图标交给 Compose 画。 */
     public interface IconBinder {
@@ -172,7 +172,7 @@ public final class NativeSidebar extends LinearLayout {
      */
     private final Map<String, TabList> tabLists = new LinkedHashMap<>();
     /** 每个 Tab 该显示的行。与 {@link #tabLists} 分开存，这样没建 View 的 Tab 也有数据。 */
-    private final Map<String, List<SidebarRow>> tabRows = new LinkedHashMap<>();
+    private final Map<String, List<HomeRow>> tabRows = new LinkedHashMap<>();
     /** 外部挂上来的滚动监听。新列表建出来时要补挂，否则切 Tab 后监听就断了。 */
     private final List<RecyclerView.OnScrollListener> scrollListeners = new ArrayList<>();
     /** 当前可见的那一份。还没推过数据时为 null。 */
@@ -184,7 +184,7 @@ public final class NativeSidebar extends LinearLayout {
     @Nullable private View fadingIn;
 
     /** 「聊天」全量视图的键。null 的文件夹 id 在桥接层就折成这个空串。 */
-    public static final String ALL_CHATS_KEY = SidebarRowComposer.ALL_CHATS_KEY;
+    public static final String ALL_CHATS_KEY = HomeRowComposer.ALL_CHATS_KEY;
 
     /** 多选态。新列表建出来时要按这个值初始化。 */
     private boolean selectionMode;
@@ -248,7 +248,7 @@ public final class NativeSidebar extends LinearLayout {
      * 「换配色时要重跑一遍」的上色动作。
      *
      * <p>为什么要有这一层：{@code colorAttr()} 是把 attr 当场解析成 int 的，
-     * 建视图那一刻解析出来的是什么就永远是什么。而构造 {@code NativeSidebar} 时
+     * 建视图那一刻解析出来的是什么就永远是什么。而构造 {@code NativeHome} 时
      * 运行期调色板还没推下来（{@code theme == null}），于是所有颜色都落到静态的
      * {@code Theme.L3Hub.NativeChat} —— 那是 Neko 的青绿色卡，底栏五颗按钮全绿。
      *
@@ -376,20 +376,20 @@ public final class NativeSidebar extends LinearLayout {
     private boolean animationsEnabled = true;
     private int transformDurationMillis = 300;
 
-    public NativeSidebar(@NonNull Context context) {
+    public NativeHome(@NonNull Context context) {
         this(context, null);
     }
 
-    public NativeSidebar(@NonNull Context context, @Nullable AttributeSet attrs) {
+    public NativeHome(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setOrientation(VERTICAL);
         int pad = dp(8);
         setPadding(pad, pad, pad, pad);
 
-        LayoutInflater.from(context).inflate(R.layout.l3_native_sidebar, this, true);
-        header = findViewById(R.id.l3_native_sidebar_header);
-        listContainer = findViewById(R.id.l3_native_sidebar_list_container);
-        bottom = findViewById(R.id.l3_native_sidebar_bottom);
+        LayoutInflater.from(context).inflate(R.layout.l3_native_home, this, true);
+        header = findViewById(R.id.l3_native_home_header);
+        listContainer = findViewById(R.id.l3_native_home_list_container);
+        bottom = findViewById(R.id.l3_native_home_bottom);
 
         buildHeader();
         buildBottom();
@@ -567,7 +567,7 @@ public final class NativeSidebar extends LinearLayout {
      * （淡入 + 从 0.8 放大回原尺寸）。不是 crossfade —— 那两层会同时半透明地叠着，
      * 看起来像同一层在换颜色；fade through 中间有一小段两层都不可见，观感才是「换了一层」。
      */
-    private void showTab(@NonNull String key, @Nullable List<SidebarRow> rows) {
+    private void showTab(@NonNull String key, @Nullable List<HomeRow> rows) {
         storeRows(key, rows);
         TabList target = obtainTab(key);
         target.submit();
@@ -593,7 +593,7 @@ public final class NativeSidebar extends LinearLayout {
         // 时长取 fade through 进场那一段，跟切 Tab 的节奏是同一套，不另写一个数
         tab.list.animate()
                 .alpha(1f)
-                .setDuration(SidebarTabFadeThrough.inDuration(transformDurationMillis))
+                .setDuration(HomeTabFadeThrough.inDuration(transformDurationMillis))
                 .start();
     }
 
@@ -664,7 +664,7 @@ public final class NativeSidebar extends LinearLayout {
      * 播一次 fade through。
      *
      * <p>用一条线性 {@link ValueAnimator} 驱动两个 View：曲线分段在
-     * {@link SidebarTabFadeThrough} 里给，这里再叠一次缓动就把两段的形状二次塑形了。
+     * {@link HomeTabFadeThrough} 里给，这里再叠一次缓动就把两段的形状二次塑形了。
      * 缩放走 {@code setScaleX/Y}，只影响绘制，不触发重新布局 —— 切 Tab 时列表不该量一遍。
      *
      * <p>退场只淡不缩：整列会话从中间缩一圈会空出边框，看着像列表变小了而不是换了一层。
@@ -687,8 +687,8 @@ public final class NativeSidebar extends LinearLayout {
         outgoing.setTranslationZ(0f);
         incoming.setTranslationZ(1f);
         incoming.setAlpha(0f);
-        incoming.setScaleX(SidebarTabFadeThrough.IN_START_SCALE);
-        incoming.setScaleY(SidebarTabFadeThrough.IN_START_SCALE);
+        incoming.setScaleX(HomeTabFadeThrough.IN_START_SCALE);
+        incoming.setScaleY(HomeTabFadeThrough.IN_START_SCALE);
 
         ValueAnimator fade = ValueAnimator.ofFloat(0f, 1f);
         fade.setDuration(transformDurationMillis);
@@ -696,12 +696,12 @@ public final class NativeSidebar extends LinearLayout {
         fade.addUpdateListener(animation -> {
             if (tabFade != animation) return;
             float progress = (float) animation.getAnimatedValue();
-            outgoing.setAlpha(SidebarTabFadeThrough.outAlphaFrom(outStartAlpha, progress));
-            float outScale = SidebarTabFadeThrough.outScaleToNatural(outStartScale, progress);
+            outgoing.setAlpha(HomeTabFadeThrough.outAlphaFrom(outStartAlpha, progress));
+            float outScale = HomeTabFadeThrough.outScaleToNatural(outStartScale, progress);
             outgoing.setScaleX(outScale);
             outgoing.setScaleY(outScale);
-            float inScale = SidebarTabFadeThrough.inScale(progress);
-            incoming.setAlpha(SidebarTabFadeThrough.inAlpha(progress));
+            float inScale = HomeTabFadeThrough.inScale(progress);
+            incoming.setAlpha(HomeTabFadeThrough.inAlpha(progress));
             incoming.setScaleX(inScale);
             incoming.setScaleY(inScale);
         });
@@ -799,11 +799,11 @@ public final class NativeSidebar extends LinearLayout {
 
     /** 某个 Tab 该显示的行。没推过时是空列表。 */
     @NonNull
-    private List<SidebarRow> rowsOf(@NonNull String key) {
-        List<SidebarRow> rows = tabRows.get(key);
+    private List<HomeRow> rowsOf(@NonNull String key) {
+        List<HomeRow> rows = tabRows.get(key);
         // 共用同一个空列表实例：{@link TabList#submit} 靠引用比认「没变」，
         // 每次 new 一个空表会让这一比永远不成立
-        return rows != null ? rows : Collections.<SidebarRow>emptyList();
+        return rows != null ? rows : Collections.<HomeRow>emptyList();
     }
 
     /**
@@ -813,7 +813,7 @@ public final class NativeSidebar extends LinearLayout {
      * 数据没变时推下来的是同一批实例 —— 存引用才能靠 {@code ==} 认出「没变」，
      * 省掉每个 Tab 的 DiffUtil。这些列表在本类里只读，不会被就地改动。
      */
-    private void storeRows(@NonNull String key, @Nullable List<SidebarRow> rows) {
+    private void storeRows(@NonNull String key, @Nullable List<HomeRow> rows) {
         if (rows == null || tabRows.get(key) == rows) return;
         tabRows.put(key, rows);
     }
@@ -888,7 +888,7 @@ public final class NativeSidebar extends LinearLayout {
             @NonNull List<String> ids,
             @NonNull List<String> names,
             @Nullable String selectedId,
-            @NonNull Map<String, List<SidebarRow>> rowsByKey
+            @NonNull Map<String, List<HomeRow>> rowsByKey
     ) {
         String key = selectedId == null ? ALL_CHATS_KEY : selectedId;
         boolean stale = isStalePush(ids, key);
@@ -898,7 +898,7 @@ public final class NativeSidebar extends LinearLayout {
 
         // 每一份都记下来。即便这一份是过期的也不影响：填的是各 Tab 自己的内容，
         // 不碰「哪一份可见」，用户眼前那一帧不会因此换掉
-        for (Map.Entry<String, List<SidebarRow>> entry : rowsByKey.entrySet()) {
+        for (Map.Entry<String, List<HomeRow>> entry : rowsByKey.entrySet()) {
             storeRows(entry.getKey(), entry.getValue());
         }
         pruneTabs(ids);
@@ -1092,11 +1092,11 @@ public final class NativeSidebar extends LinearLayout {
 
         @NonNull final String key;
         @NonNull final RecyclerView list;
-        @NonNull final NativeSidebarAdapter adapter = new NativeSidebarAdapter();
+        @NonNull final NativeHomeAdapter adapter = new NativeHomeAdapter();
         /** 已经提交给适配器的行。用来判断「其实没变」。 */
-        @NonNull private List<SidebarRow> rows = new ArrayList<>();
+        @NonNull private List<HomeRow> rows = new ArrayList<>();
         /** 上一次取自 {@link #tabRows} 的那个实例。按引用比就能跳过没变的刷新。 */
-        @Nullable private List<SidebarRow> source;
+        @Nullable private List<HomeRow> source;
         /** 这个 Tab 露过面没有。淡入只在第一次播。 */
         boolean shown;
         /**
@@ -1191,7 +1191,7 @@ public final class NativeSidebar extends LinearLayout {
          * DiffUtil 算出的增删只会让新列表白播一遍插入动画。
          */
         void submit() {
-            List<SidebarRow> next = rowsOf(key);
+            List<HomeRow> next = rowsOf(key);
             // 桥接层 remember 出来的那份没变时是同一个实例，按引用比最省
             if (source == next) return;
             source = next;
@@ -1206,7 +1206,7 @@ public final class NativeSidebar extends LinearLayout {
         }
 
         @NonNull
-        List<SidebarRow> rows() {
+        List<HomeRow> rows() {
             return rows;
         }
     }
@@ -1253,8 +1253,8 @@ public final class NativeSidebar extends LinearLayout {
                 listener.onDeleteSelected(ids);
                 return;
             }
-            for (SidebarRow row : visibleTab.rows()) {
-                if (row.kind == SidebarRow.Kind.CONVERSATION && row.checked) {
+            for (HomeRow row : visibleTab.rows()) {
+                if (row.kind == HomeRow.Kind.CONVERSATION && row.checked) {
                     ids.add(row.conversationId);
                 }
             }
@@ -1282,18 +1282,18 @@ public final class NativeSidebar extends LinearLayout {
 
         // 更新提醒：整块交给 Compose，这里只留一个空壳
         updateCardSlot = new FrameLayout(getContext());
-        updateCardSlot.setId(R.id.l3_native_sidebar_update_slot);
+        updateCardSlot.setId(R.id.l3_native_home_update_slot);
         updateCardSlot.setVisibility(GONE);
         header.addView(updateCardSlot, matchWrap());
 
         // 备份提醒：同上
         backupCardSlot = new FrameLayout(getContext());
-        backupCardSlot.setId(R.id.l3_native_sidebar_backup_slot);
+        backupCardSlot.setId(R.id.l3_native_home_backup_slot);
         header.addView(backupCardSlot, matchWrap());
 
         // 用户区：整块是一张 Filled Card，点一下开昵称/头像的底部弹层
         View user = LayoutInflater.from(getContext())
-                .inflate(R.layout.l3_native_sidebar_user, header, false);
+                .inflate(R.layout.l3_native_home_user, header, false);
         header.addView(user, matchWrap());
         userCard = (MaterialCardView) user;
         userName = user.findViewById(R.id.l3_native_user_name);
@@ -1342,7 +1342,7 @@ public final class NativeSidebar extends LinearLayout {
 
         // 文件夹条 + 排序
         View folderBar = LayoutInflater.from(getContext())
-                .inflate(R.layout.l3_native_sidebar_folder_bar, header, false);
+                .inflate(R.layout.l3_native_home_folder_bar, header, false);
         LinearLayout.LayoutParams folderLp = matchWrap();
         folderLp.topMargin = dp(4);
         header.addView(folderBar, folderLp);
@@ -1409,7 +1409,7 @@ public final class NativeSidebar extends LinearLayout {
             @Nullable Consumer<View> onTrailingClick
     ) {
         View row = LayoutInflater.from(getContext())
-                .inflate(R.layout.l3_native_sidebar_entry, header, false);
+                .inflate(R.layout.l3_native_home_entry, header, false);
         // Text button 形态：有一层薄容器，按下时形状从 Full 收到 CornerSmall。
         // 颜色从运行期调色板灌进来 —— 布局里那些 ?attr 走的是静态主题的 baseline 紫灰。
         MaterialButton button = row.findViewById(R.id.l3_native_entry_button);
@@ -1467,13 +1467,13 @@ public final class NativeSidebar extends LinearLayout {
 
         // 助手选择器：整块交给 Compose
         FrameLayout pickerSlot = new FrameLayout(getContext());
-        pickerSlot.setId(R.id.l3_native_sidebar_assistant_slot);
+        pickerSlot.setId(R.id.l3_native_home_assistant_slot);
         pickerSlot.setTag(SLOT_ASSISTANT_PICKER);
         bottom.addView(pickerSlot, matchWrap());
 
         // 一排圆按钮：四颗靠左，spacer 撑开，设置那颗在最右
         View actions = LayoutInflater.from(getContext())
-                .inflate(R.layout.l3_native_sidebar_bottom_actions, bottom, false);
+                .inflate(R.layout.l3_native_home_bottom_actions, bottom, false);
         bottom.addView(actions, matchWrap());
 
         bindActionButton(actions.findViewById(R.id.l3_native_action_assistant),
@@ -1678,7 +1678,7 @@ public final class NativeSidebar extends LinearLayout {
             NativeComposeHost.disposeChildren((ViewGroup) backupCardSlot);
             slotBinder.bindSlot((ViewGroup) backupCardSlot, SLOT_BACKUP_CARD);
         }
-        View picker = bottom.findViewById(R.id.l3_native_sidebar_assistant_slot);
+        View picker = bottom.findViewById(R.id.l3_native_home_assistant_slot);
         if (picker instanceof ViewGroup) {
             NativeComposeHost.disposeChildren((ViewGroup) picker);
             slotBinder.bindSlot((ViewGroup) picker, SLOT_ASSISTANT_PICKER);
@@ -1760,7 +1760,7 @@ public final class NativeSidebar extends LinearLayout {
     // endregion
 
     /** 适配器上的交互转给 {@link Listener}。 */
-    private final class AdapterBridge implements NativeSidebarAdapter.Listener {
+    private final class AdapterBridge implements NativeHomeAdapter.Listener {
 
         @Override
         public void onConversationClick(@NonNull String conversationId, @NonNull View rowView) {
@@ -1774,7 +1774,7 @@ public final class NativeSidebar extends LinearLayout {
         @Override
         public void onConversationLongClick(
                 @NonNull View rowView,
-                @NonNull SidebarRow row
+                @NonNull HomeRow row
         ) {
             if (conversationClickListener != null) {
                 conversationClickListener.onConversationLongClick(rowView, row);
@@ -1789,7 +1789,7 @@ public final class NativeSidebar extends LinearLayout {
         }
 
         @Override
-        public void onHeaderClick(@NonNull SidebarRow row) {
+        public void onHeaderClick(@NonNull HomeRow row) {
             if (conversationClickListener != null) {
                 conversationClickListener.onHeaderClick(row);
             }
@@ -1798,7 +1798,7 @@ public final class NativeSidebar extends LinearLayout {
         @Override
         public void onFolderHeaderLongClick(
                 @NonNull View rowView,
-                @NonNull SidebarRow row
+                @NonNull HomeRow row
         ) {
             if (conversationClickListener != null) {
                 conversationClickListener.onFolderHeaderLongClick(rowView, row);
@@ -1828,11 +1828,11 @@ public final class NativeSidebar extends LinearLayout {
          * @param rowView 那一行本身，容器变换拿它当起点
          */
         void onConversationClick(@NonNull String conversationId, @NonNull View rowView);
-        void onConversationLongClick(@NonNull View rowView, @NonNull SidebarRow row);
+        void onConversationLongClick(@NonNull View rowView, @NonNull HomeRow row);
         /** 多选态下点一条会话 —— 切换勾选，不导航。 */
         void onConversationToggle(@NonNull String conversationId, boolean checked);
-        void onHeaderClick(@NonNull SidebarRow row);
-        void onFolderHeaderLongClick(@NonNull View rowView, @NonNull SidebarRow row);
+        void onHeaderClick(@NonNull HomeRow row);
+        void onFolderHeaderLongClick(@NonNull View rowView, @NonNull HomeRow row);
     }
 
     @Nullable private ConversationListListener conversationClickListener;

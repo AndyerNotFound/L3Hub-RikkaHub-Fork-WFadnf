@@ -8,7 +8,7 @@
   MaterialButton 的 icon 是 Drawable 槽位，塞不进子 View。
 
   形状与配色沿用改造前那排 Filled 按钮（`colorPrimary` 底 + `colorOnPrimary` 图标，
-  圆角 20dp 在 40dp 的方块上就是圆形）。底色与图标色由 NativeSidebar#bindActionButton
+  圆角 20dp 在 40dp 的方块上就是圆形）。底色与图标色由 NativeHome#bindActionButton
   从运行期调色板灌进去，布局里不写死颜色。
 
   按下反馈只有 ripple：这颗是固定 40dp 的纯图标按钮，没有可供 M3 Expressive
@@ -16,7 +16,7 @@
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/l3_native_sidebar_actions"
+    android:id="@+id/l3_native_home_actions"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"

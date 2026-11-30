@@ -22,7 +22,7 @@ package me.rerere.rikkahub.ui.views.chat;
  * <p>抽成不碰 View 的纯计算类是为了能单独测：曲线对不对，看「中间有没有那一小段空」就够了，
  * 不用起一个真的 {@code RecyclerView}。
  */
-public final class SidebarTabFadeThrough {
+public final class HomeTabFadeThrough {
 
     /**
      * 退场占的比例。
@@ -35,7 +35,7 @@ public final class SidebarTabFadeThrough {
     /** 进场起始缩放。与 {@code MaterialFadeThrough.DEFAULT_START_SCALE} 一致。 */
     public static final float IN_START_SCALE = 0.92f;
 
-    private SidebarTabFadeThrough() {
+    private HomeTabFadeThrough() {
     }
 
     /** 退场那一段走到哪了：总进度前 {@link #OUT_FRACTION} 段从 0 到 1，之后一直是 1。 */

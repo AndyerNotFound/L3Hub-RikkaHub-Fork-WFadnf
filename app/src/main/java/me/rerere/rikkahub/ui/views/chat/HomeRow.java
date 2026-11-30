@@ -18,7 +18,7 @@ import java.util.UUID;
  * （{@code Conversation}、{@code LocalDate}、{@code Uuid} 都在 Kotlin 侧）。
  * 桥接层把要显示的东西摊平成这里的原始字段，Java 侧只负责画。
  */
-public final class SidebarRow {
+public final class HomeRow {
 
     public enum Kind {
         /** 文件夹段标题。可折叠，长按开编辑菜单（改名 / 删 / 绑工作区）。 */
@@ -86,14 +86,14 @@ public final class SidebarRow {
      *   <li>「聊天」全量视图：文件夹标题 0 → 日期标题 1 → 会话 2</li>
      *   <li>文件夹 Tab：没有文件夹标题，日期标题就是最高级 0 → 会话 1</li>
      * </ul>
-     * 这个换算由 {@link SidebarRowComposer#folderTab} 用 {@link #rebased(int)} 完成，
+     * 这个换算由 {@link HomeRowComposer#folderTab} 用 {@link #rebased(int)} 完成，
      * 桥接层摊平的时候只按全量视图那套算。
      *
      * <p>层级靠缩进表达，不是只靠折叠箭头 —— 收起时那一层仍然在，看缩进就知道归属。
      */
     public final int depth;
 
-    private SidebarRow(
+    private HomeRow(
             @NonNull Kind kind,
             @NonNull String key,
             @NonNull String label,
@@ -121,35 +121,35 @@ public final class SidebarRow {
         this.depth = depth;
     }
 
-    public static SidebarRow folderHeader(
+    public static HomeRow folderHeader(
             @NonNull String key,
             @NonNull String label,
             int count,
             boolean collapsed,
             @Nullable String folderId
     ) {
-        return new SidebarRow(
+        return new HomeRow(
                 Kind.FOLDER_HEADER, key, label, count, collapsed, folderId,
                 "", "", false, Status.DONE, false, 0);
     }
 
-    public static SidebarRow dateHeader(
+    public static HomeRow dateHeader(
             @NonNull String key,
             @NonNull String label,
             boolean collapsed
     ) {
-        return new SidebarRow(
+        return new HomeRow(
                 Kind.DATE_HEADER, key, label, 0, collapsed, null,
                 "", "", false, Status.DONE, false, 1);
     }
 
-    public static SidebarRow pinnedHeader(@NonNull String key, @NonNull String label) {
-        return new SidebarRow(
+    public static HomeRow pinnedHeader(@NonNull String key, @NonNull String label) {
+        return new HomeRow(
                 Kind.PINNED_HEADER, key, label, 0, false, null,
                 "", "", false, Status.DONE, false, 0);
     }
 
-    public static SidebarRow conversation(
+    public static HomeRow conversation(
             @NonNull String conversationId,
             @NonNull String title,
             boolean pinned,
@@ -157,7 +157,7 @@ public final class SidebarRow {
             boolean checked,
             int depth
     ) {
-        return new SidebarRow(
+        return new HomeRow(
                 Kind.CONVERSATION, "c:" + conversationId, title, 0, false, null,
                 conversationId, title, pinned, status, checked, depth);
     }
@@ -177,10 +177,10 @@ public final class SidebarRow {
      * @param delta 负数往前（减少缩进），正数往后
      */
     @NonNull
-    public SidebarRow rebased(int delta) {
+    public HomeRow rebased(int delta) {
         int next = Math.max(0, depth + delta);
         if (next == depth) return this;
-        return new SidebarRow(
+        return new HomeRow(
                 kind, key, label, count, collapsed, folderId,
                 conversationId, title, pinned, status, checked, next);
     }
@@ -210,8 +210,8 @@ public final class SidebarRow {
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof SidebarRow)) return false;
-        SidebarRow that = (SidebarRow) other;
+        if (!(other instanceof HomeRow)) return false;
+        HomeRow that = (HomeRow) other;
         return count == that.count
                 && collapsed == that.collapsed
                 && pinned == that.pinned

@@ -76,7 +76,7 @@ public final class NativeChatHeader extends LinearLayout {
         /** @param tab one of {@link #TAB_CHAT}, {@link #TAB_MAP}, {@link #TAB_MISSION}, {@link #TAB_USAGE}. */
         void onSelectTab(int tab);
 
-        void onOpenSidebar();
+        void onOpenHome();
 
         void onNewChat();
 
@@ -161,7 +161,7 @@ public final class NativeChatHeader extends LinearLayout {
         }
     }
 
-    private final MaterialButton sidebarButton;
+    private final MaterialButton homeButton;
     private final MaterialButton folderButton;
     private final MaterialButton sessionButton;
     private final MaterialButton configButton;
@@ -206,7 +206,7 @@ public final class NativeChatHeader extends LinearLayout {
         LayoutInflater.from(context).inflate(R.layout.l3_native_chat_header, this, true);
 
         toolbarRow = findViewById(R.id.l3_native_toolbar_row);
-        sidebarButton = findViewById(R.id.l3_native_btn_sidebar);
+        homeButton = findViewById(R.id.l3_native_btn_home);
         folderButton = findViewById(R.id.l3_native_btn_folder);
         sessionButton = findViewById(R.id.l3_native_btn_session);
         configButton = findViewById(R.id.l3_native_btn_config);
@@ -215,7 +215,7 @@ public final class NativeChatHeader extends LinearLayout {
         tabs = findViewById(R.id.l3_native_tabs);
 
         toolbarButtons = new MaterialButton[] {
-                sidebarButton, folderButton, sessionButton, configButton, newChatButton, overflowButton};
+                homeButton, folderButton, sessionButton, configButton, newChatButton, overflowButton};
         buttonAnimators = new StateListAnimator[toolbarButtons.length];
         for (int index = 0; index < toolbarButtons.length; index++) {
             buttonAnimators[index] = toolbarButtons[index].getStateListAnimator();
@@ -251,7 +251,7 @@ public final class NativeChatHeader extends LinearLayout {
         tabs.setTabTextColors(value.onSurfaceVariant, value.primary);
         tabs.setTabRippleColor(ColorStateList.valueOf(withAlpha(value.primary, .12f)));
 
-        value.tintIconButton(sidebarButton);
+        value.tintIconButton(homeButton);
         value.tintIconButton(configButton);
         value.tintIconButton(newChatButton);
         value.tintIconButton(overflowButton);
@@ -322,10 +322,10 @@ public final class NativeChatHeader extends LinearLayout {
         if (clickListenersWired) {
             return;
         }
-        sidebarButton.setOnClickListener(v -> {
+        homeButton.setOnClickListener(v -> {
             Callbacks current = callbacks;
             if (current != null) {
-                current.onOpenSidebar();
+                current.onOpenHome();
             }
         });
         folderButton.setOnClickListener(this::showFolderMenu);
@@ -353,7 +353,7 @@ public final class NativeChatHeader extends LinearLayout {
     }
 
     private void clearClickListeners() {
-        sidebarButton.setOnClickListener(null);
+        homeButton.setOnClickListener(null);
         folderButton.setOnClickListener(null);
         sessionButton.setOnClickListener(null);
         configButton.setOnClickListener(null);

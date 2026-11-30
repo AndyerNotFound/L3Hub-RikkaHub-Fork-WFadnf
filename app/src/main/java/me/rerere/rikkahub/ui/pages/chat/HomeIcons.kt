@@ -27,13 +27,13 @@ import me.rerere.hugeicons.stroke.TransactionHistory
 /**
  * 侧栏图标 key 到 HugeIcons 的映射。
  *
- * key 由 Java 侧的 `NativeSidebar` / `NativeSidebarAdapter` 决定 —— 那边只传字符串，
+ * key 由 Java 侧的 `NativeHome` / `NativeHomeAdapter` 决定 —— 那边只传字符串，
  * 因为 HugeIcons 的 pathData 是编译后的 `ImageVector.Builder` 字节码调用序列，
  * Java 侧取不到，只能把画图标这件事交回 Compose。
  *
  * 单独一个文件是因为这份表会随侧栏入口增减而变，与数据摊平、插槽装配不是一类事。
  */
-internal fun sidebarIcon(key: String): ImageVector = when (key) {
+internal fun homeIcon(key: String): ImageVector = when (key) {
     // 顶栏三条快捷入口
     "history" -> HugeIcons.TransactionHistory
     "search" -> HugeIcons.Search01
@@ -59,7 +59,7 @@ internal fun sidebarIcon(key: String): ImageVector = when (key) {
     "chevron_up" -> HugeIcons.ArrowUp01
     "check" -> HugeIcons.CheckmarkCircle02
 
-    // 会话行的运行状态。形状与颜色的对应见 SidebarRow.Status：
+    // 会话行的运行状态。形状与颜色的对应见 HomeRow.Status：
     // 运行中绿圈、跑完灰勾、失败红叹号、归档黄盒
     "status_running" -> HugeIcons.Circle
     "status_done" -> HugeIcons.CheckmarkCircle02

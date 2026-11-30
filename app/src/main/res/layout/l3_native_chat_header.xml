@@ -31,11 +31,11 @@
       android:paddingEnd="4dp">
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/l3_native_btn_sidebar"
+        android:id="@+id/l3_native_btn_home"
         style="?attr/materialIconButtonStyle"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:contentDescription="@string/l3_native_cd_sidebar"
+        android:contentDescription="@string/l3_native_cd_home"
         android:insetBottom="4dp"
         android:insetLeft="4dp"
         android:insetRight="4dp"

@@ -102,18 +102,7 @@
       android:theme="@style/Theme.Rikkahub"
       android:windowSoftInputMode="adjustResize" />
     <!--
-      侧边栏的独立窗口。它与会话窗口之间走同轴 X（返回）与容器变换（点某一行），
-      两种动效都要求两个真实窗口。configChanges 与主界面一致：转屏不重建。
-    -->
-    <activity
-      android:name=".ui.activity.SidebarActivity"
-      android:configChanges="keyboardHidden|orientation|screenSize"
-      android:exported="false"
-      android:launchMode="singleTop"
-      android:theme="@style/Theme.Rikkahub"
-      android:windowSoftInputMode="adjustResize" />
-    <!--
-      会话的独立窗口。从侧边栏点一条会话时启动，起点是那一行 —— 容器变换需要两个真实窗口。
+      会话的独立窗口。从首页点一条会话时启动，起点是那一行 —— 容器变换需要两个真实窗口。
       launchMode 用 standard：不同会话该是两个窗口叠着，各自有自己的一条栈。
     -->
     <activity

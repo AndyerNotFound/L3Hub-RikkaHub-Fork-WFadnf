@@ -6,7 +6,7 @@
   titleSmall（14sp）在四个汉字时会把 Tab 撑得很宽，一屏只放得下两个。
 -->
 <resources>
-  <style name="TextAppearance.L3Hub.SidebarTab" parent="TextAppearance.Material3.LabelLarge">
+  <style name="TextAppearance.L3Hub.HomeTab" parent="TextAppearance.Material3.LabelLarge">
     <item name="android:textSize">13sp</item>
     <item name="android:textAllCaps">false</item>
   </style>
@@ -26,10 +26,10 @@
     图标色落到 `colorOnSurfaceVariant` —— 于是「没有容器、只剩状态层」。
 
     颜色不能靠这份静态主题：XML 里的 ?attr 解析的是 Theme.L3Hub.NativeChat（Neko 青绿），
-    跟运行期调色板对不上。涟漪由 NativeSidebar 从 NativeChatTheme 灌进来，
+    跟运行期调色板对不上。涟漪由 NativeHome 从 NativeChatTheme 灌进来，
     图标本身是 Compose 画的（见布局里的注释），不走 iconTint。
   -->
-  <style name="Widget.L3Hub.SidebarIconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton">
+  <style name="Widget.L3Hub.HomeIconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton">
     <item name="materialThemeOverlay">@style/ThemeOverlay.Material3Expressive.Button.IconButton.Standard</item>
   </style>
 
@@ -41,9 +41,9 @@
     圆角 20dp 的卡片一模一样，按下才收窄，这就是那一口「按压形变」。
 
     底色不写在样式里：`?attr/colorSurfaceContainer` 解析的是静态主题（Neko 青绿），
-    跟运行期调色板对不上。由 NativeSidebar#buildEntry 每次 setTheme 重灌。
+    跟运行期调色板对不上。由 NativeHome#buildEntry 每次 setTheme 重灌。
   -->
-  <style name="Widget.L3Hub.SidebarEntryButton" parent="Widget.Material3Expressive.Button.TextButton">
+  <style name="Widget.L3Hub.HomeEntryButton" parent="Widget.Material3Expressive.Button.TextButton">
     <item name="android:textAllCaps">false</item>
   </style>
 
@@ -56,9 +56,9 @@
     圆角走 `m3expressive_button_shape_state_list`，按下同样从 Full 收到 CornerSmall。
 
     颜色不写在样式里：`colorContainer` 取的是静态主题的 colorPrimary（Neko 青绿），
-    跟运行期调色板对不上。底色 / 状态层 / 图标色由 NativeSidebar#buildEntry 重灌。
+    跟运行期调色板对不上。底色 / 状态层 / 图标色由 NativeHome#buildEntry 重灌。
   -->
-  <style name="Widget.L3Hub.SidebarEntryTrailingButton"
+  <style name="Widget.L3Hub.HomeEntryTrailingButton"
       parent="Widget.Material3Expressive.Button.IconButton.Filled">
     <item name="android:padding">0dp</item>
   </style>

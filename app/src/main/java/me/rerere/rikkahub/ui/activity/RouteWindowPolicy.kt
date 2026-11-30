@@ -10,13 +10,13 @@ import me.rerere.rikkahub.Screen
  * 而那时候用户已经点开了两层，很难回头定位。
  */
 enum class WindowOwner {
-    /** 主窗口 [me.rerere.rikkahub.RouteActivity]：会话页、侧边栏、分享页只在那里成立 */
+    /** 主窗口 [me.rerere.rikkahub.RouteActivity]：首页、会话页、分享页只在那里成立 */
     HOST,
 
     /** 设置窗口 */
     SETTINGS,
 
-    /** 侧边栏那八个入口共用的窗口 */
+    /** 首页那八个入口共用的窗口 */
     DESTINATION,
 
     /** 留在当前窗口：下钻页跟着调用它的那一页走 */
@@ -52,10 +52,10 @@ private val TOP_LEVEL_ROUTES: Set<Screen> = setOf(
 fun windowOwnerOf(screen: Screen): WindowOwner = when {
     screen == Screen.Setting -> WindowOwner.SETTINGS
     screen in TOP_LEVEL_ROUTES -> WindowOwner.DESTINATION
-    // 会话、侧边栏、分享都是「主层级」：各自有自己的窗口，但归同一类。
-    // 具体开哪个 Activity 由 NavActivity.intent 按页分（侧栏 → SidebarActivity，
-    // 会话与分享 → ChatActivity）—— 这一条只回答「是不是这一层的东西」
-    screen is Screen.Chat || screen is Screen.Sidebar || screen is Screen.ShareHandler ->
+    // 首页、会话、分享都留在主窗口的那一条逻辑栈上。
+    // 首页是栈根：它不能有自己的窗口，否则会同时存在两份首页，
+    // 而且「首页 → 会话」变成跨窗口，返回也就回不到首页那条历史。
+    screen is Screen.Chat || screen is Screen.Home || screen is Screen.ShareHandler ->
         WindowOwner.HOST
     else -> WindowOwner.STAY
 }

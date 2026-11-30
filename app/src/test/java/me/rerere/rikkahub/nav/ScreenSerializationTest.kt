@@ -95,6 +95,18 @@ class ScreenSerializationTest {
             Screen.SettingPreferencesTheme.typeName(),
         )
         assertEquals("me.rerere.rikkahub.Screen.Setting", Screen.Setting.typeName())
+        // 首页从 Sidebar 改名过来：盘上仍是 Sidebar，跟着类名走会认不出这一页
+        assertEquals("me.rerere.rikkahub.Screen.Sidebar", Screen.Home().typeName())
+    }
+
+    // 改名之前写下的历史里是 Screen.Sidebar；读回来必须是首页，而不是整条栈作废
+    @Test
+    fun `legacy sidebar record reads as home`() {
+        val legacy = """{"type":"me.rerere.rikkahub.Screen.Sidebar","fromChatId":"chat-9"}"""
+
+        val screen = JsonInstant.decodeFromString<Screen>(legacy)
+
+        assertEquals(Screen.Home(fromChatId = "chat-9"), screen)
     }
 
     @Test

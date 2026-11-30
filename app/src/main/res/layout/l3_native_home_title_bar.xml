@@ -2,7 +2,7 @@
 <!--
   侧边栏整页的顶栏。
 
-  这里没有返回按钮：整页侧边栏靠系统返回手势与返回键退出（SidebarPage 里的 BackHandler）。
+  这里没有返回按钮：整页侧边栏靠系统返回手势与返回键退出（HomePage 里的 BackHandler）。
   顶栏只剩一颗 Label button —— 标题本身就是入口，点它开底部弹层改标题与字体。
 
   为什么是「Label button」而不是 TextView：它得可点、得有涟漪、得能被读屏念成按钮。
@@ -16,13 +16,13 @@
 
   按钮 56dp + 上下各 4dp = 64dp，与其它页面的 TopAppBar 同高（设置页那份 expandedHeight）。
 
-  颜色由 NativeSidebarTitleBar 从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
+  颜色由 NativeHomeTitleBar 从运行期调色板灌进来：这里的 ?attr 解析的是静态主题。
 -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
   <com.google.android.material.button.MaterialButton
-      android:id="@+id/l3_native_sidebar_title"
+      android:id="@+id/l3_native_home_title"
       style="@style/Widget.Material3Expressive.Button.TextButton"
       android:layout_width="match_parent"
       android:layout_height="56dp"

@@ -17,7 +17,7 @@ import org.junit.Test
 class RouteOwnerTest {
 
     @Test
-    fun `sidebar top level entries open their own window`() {
+    fun `home top level entries open their own window`() {
         val entries = listOf(
             Screen.History,
             Screen.Favorite,
@@ -49,7 +49,8 @@ class RouteOwnerTest {
             WindowOwner.HOST,
             windowOwnerOf(Screen.Chat(id = "conversation-id")),
         )
-        assertEquals(WindowOwner.HOST, windowOwnerOf(Screen.Sidebar()))
+        // 首页是主窗口逻辑栈的根，不是独立窗口：它一有自己的窗口就会有两份列表状态
+        assertEquals(WindowOwner.HOST, windowOwnerOf(Screen.Home()))
         assertEquals(WindowOwner.HOST, windowOwnerOf(Screen.ShareHandler(text = "hi")))
     }
 

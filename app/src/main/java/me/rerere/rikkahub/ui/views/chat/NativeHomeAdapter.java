@@ -24,15 +24,15 @@ import me.rerere.rikkahub.R;
 /**
  * 侧栏会话列表的适配器。
  *
- * <p>行只有四种（见 {@link SidebarRow.Kind}），全部由 {@link SidebarRow} 一个类描述，
+ * <p>行只有四种（见 {@link HomeRow.Kind}），全部由 {@link HomeRow} 一个类描述，
  * 所以这里只有一个 ViewHolder 类型 + 一个 {@code switch}，不按类型拆多个 holder。
  *
  * <p>图标不在这里画：HugeIcons 的 pathData 是编译后的 {@code ImageVector.Builder}
  * 字节码调用序列，Java 侧取不到。图标位留一个 {@code FrameLayout}，
  * 由 {@link Listener#bindIcon} 交给 Compose 渲染。
  */
-public final class NativeSidebarAdapter
-        extends RecyclerView.Adapter<NativeSidebarAdapter.RowHolder> {
+public final class NativeHomeAdapter
+        extends RecyclerView.Adapter<NativeHomeAdapter.RowHolder> {
 
     /** 行上的交互回调。全部转给桥接层，Java 不自己动数据。 */
     public interface Listener {
@@ -44,7 +44,7 @@ public final class NativeSidebarAdapter
          */
         void onConversationClick(@NonNull String conversationId, @NonNull View rowView);
         /** 长按了一条会话 —— 开操作菜单。参数是行本身，菜单要拿它的矩形当起点。 */
-        void onConversationLongClick(@NonNull View rowView, @NonNull SidebarRow row);
+        void onConversationLongClick(@NonNull View rowView, @NonNull HomeRow row);
         /**
          * 多选态下点了一条会话 —— 切换勾选，不导航。
          *
@@ -52,9 +52,9 @@ public final class NativeSidebarAdapter
          */
         void onConversationToggle(@NonNull String conversationId, boolean checked);
         /** 点了分区标题（折叠 / 展开）。 */
-        void onHeaderClick(@NonNull SidebarRow row);
+        void onHeaderClick(@NonNull HomeRow row);
         /** 长按了文件夹标题 —— 开编辑菜单。 */
-        void onFolderHeaderLongClick(@NonNull View rowView, @NonNull SidebarRow row);
+        void onFolderHeaderLongClick(@NonNull View rowView, @NonNull HomeRow row);
         /**
          * 往图标位里填图标。
          *
@@ -65,7 +65,7 @@ public final class NativeSidebarAdapter
         void bindIcon(@NonNull ViewGroup container, @NonNull String iconKey, int tint);
     }
 
-    private final List<SidebarRow> rows = new ArrayList<>();
+    private final List<HomeRow> rows = new ArrayList<>();
 
     @Nullable
     private Listener listener;
@@ -99,7 +99,7 @@ public final class NativeSidebarAdapter
      * <p>用 {@code DiffUtil} 而不是 {@code notifyDataSetChanged}：会话列表会随流式输出
      * 频繁刷新标题与「运行中」状态，整表重绘会让滚动位置和展开动画都跳。
      */
-    public void submitList(@NonNull List<SidebarRow> next) {
+    public void submitList(@NonNull List<HomeRow> next) {
         DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new RowDiff(rows, next), true);
         rows.clear();
         rows.addAll(next);
@@ -107,19 +107,19 @@ public final class NativeSidebarAdapter
     }
 
     /** Tab 切换时整批替换，由列表容器负责淡入。 */
-    void replaceList(@NonNull List<SidebarRow> next) {
+    void replaceList(@NonNull List<HomeRow> next) {
         rows.clear();
         rows.addAll(next);
         notifyDataSetChanged();
     }
 
     @NonNull
-    public List<SidebarRow> snapshot() {
+    public List<HomeRow> snapshot() {
         return new ArrayList<>(rows);
     }
 
     @Nullable
-    public SidebarRow rowAt(int position) {
+    public HomeRow rowAt(int position) {
         if (position < 0 || position >= rows.size()) return null;
         return rows.get(position);
     }
@@ -131,17 +131,17 @@ public final class NativeSidebarAdapter
 
     @Override
     public int getItemViewType(int position) {
-        SidebarRow row = rows.get(position);
+        HomeRow row = rows.get(position);
         // 多选态下会话行换成 Outline Toggle 按钮，是另一种布局，
         // 所以 viewType 要分开 —— 否则 RecyclerView 会复用旧的 ViewHolder，
         // 布局对不上
-        if (row.kind == SidebarRow.Kind.CONVERSATION && selectionMode) {
+        if (row.kind == HomeRow.Kind.CONVERSATION && selectionMode) {
             return VIEW_TYPE_CONVERSATION_TOGGLE;
         }
         return row.kind.ordinal();
     }
 
-    /** 多选态的会话行。取一个不和 {@link SidebarRow.Kind#ordinal()} 撞的值。 */
+    /** 多选态的会话行。取一个不和 {@link HomeRow.Kind#ordinal()} 撞的值。 */
     private static final int VIEW_TYPE_CONVERSATION_TOGGLE = 100;
 
     @NonNull
@@ -150,13 +150,13 @@ public final class NativeSidebarAdapter
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (viewType == VIEW_TYPE_CONVERSATION_TOGGLE) {
             View view = inflater.inflate(
-                    R.layout.l3_native_sidebar_conversation_toggle, parent, false);
-            return new RowHolder(view, SidebarRow.Kind.CONVERSATION);
+                    R.layout.l3_native_home_conversation_toggle, parent, false);
+            return new RowHolder(view, HomeRow.Kind.CONVERSATION);
         }
-        SidebarRow.Kind kind = SidebarRow.Kind.values()[viewType];
-        View view = kind == SidebarRow.Kind.CONVERSATION
-                ? inflater.inflate(R.layout.l3_native_sidebar_conversation, parent, false)
-                : inflater.inflate(R.layout.l3_native_sidebar_section_header, parent, false);
+        HomeRow.Kind kind = HomeRow.Kind.values()[viewType];
+        View view = kind == HomeRow.Kind.CONVERSATION
+                ? inflater.inflate(R.layout.l3_native_home_conversation, parent, false)
+                : inflater.inflate(R.layout.l3_native_home_section_header, parent, false);
         return new RowHolder(view, kind);
     }
 
@@ -176,11 +176,11 @@ public final class NativeSidebarAdapter
             return;
         }
         // 只换了选中态或当前高亮，不必整行重建 —— 重建会把行内 ComposeView 也拆了重挂
-        SidebarRow row = rows.get(position);
-        if (payloads.contains(PAYLOAD_SELECTION) && row.kind == SidebarRow.Kind.CONVERSATION) {
+        HomeRow row = rows.get(position);
+        if (payloads.contains(PAYLOAD_SELECTION) && row.kind == HomeRow.Kind.CONVERSATION) {
             holder.bindCheck(row);
         }
-        if (payloads.contains(PAYLOAD_CURRENT) && row.kind == SidebarRow.Kind.CONVERSATION) {
+        if (payloads.contains(PAYLOAD_CURRENT) && row.kind == HomeRow.Kind.CONVERSATION) {
             holder.bindCurrent(row);
         }
     }
@@ -214,7 +214,7 @@ public final class NativeSidebarAdapter
     final class RowHolder extends RecyclerView.ViewHolder {
 
         @NonNull
-        private final SidebarRow.Kind kind;
+        private final HomeRow.Kind kind;
 
         // 会话行
         @Nullable private final FrameLayout check;
@@ -234,10 +234,10 @@ public final class NativeSidebarAdapter
         @Nullable private final FrameLayout sectionChevron;
         @Nullable private final LinearLayout sectionRoot;
 
-        RowHolder(@NonNull View itemView, @NonNull SidebarRow.Kind kind) {
+        RowHolder(@NonNull View itemView, @NonNull HomeRow.Kind kind) {
             super(itemView);
             this.kind = kind;
-            if (kind == SidebarRow.Kind.CONVERSATION) {
+            if (kind == HomeRow.Kind.CONVERSATION) {
                 // 两种布局：普通行与多选态的 toggle 行。按 id 探测实际是哪一种
                 toggle = itemView.findViewById(R.id.l3_native_toggle_button);
                 toggleRoot = itemView.findViewById(R.id.l3_native_toggle_root);
@@ -267,15 +267,15 @@ public final class NativeSidebarAdapter
             }
         }
 
-        void bind(@NonNull SidebarRow row) {
-            if (row.kind == SidebarRow.Kind.CONVERSATION) {
+        void bind(@NonNull HomeRow row) {
+            if (row.kind == HomeRow.Kind.CONVERSATION) {
                 bindConversation(row);
             } else {
                 bindSection(row);
             }
         }
 
-        private void bindConversation(@NonNull SidebarRow row) {
+        private void bindConversation(@NonNull HomeRow row) {
             // 多选态：整行是一颗 Outline Toggle 按钮
             if (toggle != null) {
                 bindConversationToggle(row);
@@ -317,7 +317,7 @@ public final class NativeSidebarAdapter
          * <p>四种状态各一套形状与颜色：运行中绿圈、跑完灰勾、失败红叹号、归档黄盒。
          * 后两种桥接层目前不会产出（会话模型上还没那两个字段），画法与配色先备在这儿。
          */
-        private void bindStatus(@NonNull SidebarRow row) {
+        private void bindStatus(@NonNull HomeRow row) {
             if (status == null) return;
             String key;
             int color;
@@ -349,7 +349,7 @@ public final class NativeSidebarAdapter
          * <p>勾选状态由 MaterialButton 自己的 checked 管，图标与底色跟着
          * `checkedIcon` / `checkedIconTint` 切换，这里只负责把状态写进去。
          */
-        private void bindConversationToggle(@NonNull SidebarRow row) {
+        private void bindConversationToggle(@NonNull HomeRow row) {
             if (toggle == null || toggleRoot == null) return;
 
             toggle.setText(row.title);
@@ -456,7 +456,7 @@ public final class NativeSidebarAdapter
             );
         }
 
-        void bindCheck(@NonNull SidebarRow row) {
+        void bindCheck(@NonNull HomeRow row) {
             if (check == null) return;
             if (!selectionMode) {
                 check.setVisibility(View.GONE);
@@ -482,7 +482,7 @@ public final class NativeSidebarAdapter
             check.addView(circle);
         }
 
-        void bindCurrent(@NonNull SidebarRow row) {
+        void bindCurrent(@NonNull HomeRow row) {
             if (conversationRoot == null) return;
             boolean current = row.conversationId.equals(currentConversationId);
             if (current) {
@@ -510,7 +510,7 @@ public final class NativeSidebarAdapter
                     android.content.res.ColorStateList.valueOf(layer), null, null);
         }
 
-        private void bindSection(@NonNull SidebarRow row) {
+        private void bindSection(@NonNull HomeRow row) {
             if (sectionLabel == null || sectionRoot == null) return;
 
             sectionLabel.setText(row.label);
@@ -533,7 +533,7 @@ public final class NativeSidebarAdapter
             // 置顶段是唯一铺底的标题：原版 PinnedHeader 用 surfaceContainerLow 铺满整行、
             // 不带圆角（它也不是可点项）。日期标题与文件夹标题都不铺底，只留可点区域 ——
             // 层级因此一眼分得出来。
-            if (row.kind == SidebarRow.Kind.PINNED_HEADER) {
+            if (row.kind == HomeRow.Kind.PINNED_HEADER) {
                 sectionRoot.setBackgroundColor(colorAttr(
                         com.google.android.material.R.attr.colorSurfaceContainerLow));
             } else {
@@ -543,8 +543,8 @@ public final class NativeSidebarAdapter
             }
 
             if (sectionIcon != null) {
-                if (row.kind == SidebarRow.Kind.FOLDER_HEADER
-                        || row.kind == SidebarRow.Kind.PINNED_HEADER) {
+                if (row.kind == HomeRow.Kind.FOLDER_HEADER
+                        || row.kind == HomeRow.Kind.PINNED_HEADER) {
                     sectionIcon.setVisibility(View.VISIBLE);
                     bindIconInto(sectionIcon, ICON_FOLDER, colorAttr(
                             androidx.appcompat.R.attr.colorPrimary));
@@ -630,7 +630,7 @@ public final class NativeSidebarAdapter
     private int colorAttr(int attr) {
         // 这里没有 Context，走 Resources 的默认主题拿不到 attr；
         // 用系统当前主题的解析结果（与 NativeSelectMenu 同一套做法，但在 adapter 里
-        // 只能依赖 Application context 的主题，见 NativeSidebar 注入的 theme 主题）
+        // 只能依赖 Application context 的主题，见 NativeHome 注入的 theme 主题）
         android.util.TypedValue value = new android.util.TypedValue();
         android.content.Context ctx = appContext;
         int fallback = android.graphics.Color.GRAY;
@@ -656,7 +656,7 @@ public final class NativeSidebarAdapter
         return colorAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh);
     }
 
-    /** 由 {@link NativeSidebar} 在构造时注入，给 {@link #colorAttr} 解析主题用。 */
+    /** 由 {@link NativeHome} 在构造时注入，给 {@link #colorAttr} 解析主题用。 */
     @Nullable
     private android.content.Context appContext;
 
@@ -675,10 +675,10 @@ public final class NativeSidebarAdapter
     /** 两个列表的差异比对。 */
     private static final class RowDiff extends DiffUtil.Callback {
 
-        @NonNull private final List<SidebarRow> oldRows;
-        @NonNull private final List<SidebarRow> newRows;
+        @NonNull private final List<HomeRow> oldRows;
+        @NonNull private final List<HomeRow> newRows;
 
-        RowDiff(@NonNull List<SidebarRow> oldRows, @NonNull List<SidebarRow> newRows) {
+        RowDiff(@NonNull List<HomeRow> oldRows, @NonNull List<HomeRow> newRows) {
             this.oldRows = new ArrayList<>(oldRows);
             this.newRows = newRows;
         }
@@ -700,8 +700,8 @@ public final class NativeSidebarAdapter
 
         @Override
         public boolean areContentsTheSame(int oldPos, int newPos) {
-            SidebarRow a = oldRows.get(oldPos);
-            SidebarRow b = newRows.get(newPos);
+            HomeRow a = oldRows.get(oldPos);
+            HomeRow b = newRows.get(newPos);
             return a.kind == b.kind
                     && a.label.equals(b.label)
                     && a.count == b.count

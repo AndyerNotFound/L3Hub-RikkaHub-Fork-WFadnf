@@ -78,8 +78,8 @@ internal fun TopBar(
     folders: List<Folder>,
     hasMessages: Boolean,
     threePane: Boolean,
-    sidebarOpen: Boolean,
-    onOpenSidebar: () -> Unit,
+    homePaneOpen: Boolean,
+    onOpenHome: () -> Unit,
     onNewChat: () -> Unit,
     onShowTaskTree: () -> Unit,
     onShowModelPicker: () -> Unit,
@@ -137,9 +137,9 @@ internal fun TopBar(
                         else -> CircleShape
                     }
                     val navColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    // 横屏三栏里这是左栏的开合，竖屏还是把抽屉拉出来
+                    // 横屏三栏里这是左栏的开合，竖屏是回到首页（首页是逻辑栈的根）
                     Surface(
-                        onClick = onOpenSidebar,
+                        onClick = onOpenHome,
                         modifier = Modifier
                             .size(TopBarButtonSize)
                             .appButtonShadow(navShape, 2.dp)
@@ -155,10 +155,10 @@ internal fun TopBar(
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 HugeIcons.Menu03,
-                                "Messages",
+                                stringResource(R.string.l3_native_cd_home),
                                 modifier = Modifier.size(TopBarButtonIconSize),
                                 // 左栏展开时按钮提亮，和详情按钮同一套反馈
-                                tint = if (threePane && sidebarOpen) {
+                                tint = if (threePane && homePaneOpen) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     LocalContentColor.current

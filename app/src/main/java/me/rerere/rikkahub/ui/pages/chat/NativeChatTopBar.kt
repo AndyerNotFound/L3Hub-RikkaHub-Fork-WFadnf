@@ -51,7 +51,7 @@ internal fun NativeChatTopBar(
     hasMessages: Boolean,
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
-    onOpenSidebar: () -> Unit,
+    onOpenHome: () -> Unit,
     onNewChat: () -> Unit,
     onShowModelPicker: () -> Unit,
     onSelectFolder: (Uuid?) -> Unit,
@@ -83,7 +83,7 @@ internal fun NativeChatTopBar(
         NativeChatTopBarHandler(
             folders = folders,
             onSelectTab = onSelectTab,
-            onOpenSidebar = onOpenSidebar,
+            onOpenHome = onOpenHome,
             onNewChat = onNewChat,
             onShowModelPicker = onShowModelPicker,
             onSelectFolder = onSelectFolder,
@@ -103,8 +103,8 @@ internal fun NativeChatTopBar(
                 latestHandler.value.onSelectTab(tab)
             }
 
-            override fun onOpenSidebar() {
-                latestHandler.value.onOpenSidebar()
+            override fun onOpenHome() {
+                latestHandler.value.onOpenHome()
             }
 
             override fun onNewChat() {
@@ -184,7 +184,7 @@ internal fun NativeChatTopBar(
 private class NativeChatTopBarHandler(
     private val folders: List<Folder>,
     val onSelectTab: (Int) -> Unit,
-    val onOpenSidebar: () -> Unit,
+    val onOpenHome: () -> Unit,
     val onNewChat: () -> Unit,
     val onShowModelPicker: () -> Unit,
     val onSelectFolder: (Uuid?) -> Unit,

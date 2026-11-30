@@ -24,8 +24,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
-import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -33,8 +33,8 @@ import me.rerere.rikkahub.ui.theme.CustomFontMimeTypes
 import me.rerere.rikkahub.ui.theme.importCustomChatFont
 import me.rerere.rikkahub.ui.theme.resolveCustomFontFiles
 import me.rerere.rikkahub.ui.theme.withImportedChatFont
-import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleBar
-import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleSheet
+import me.rerere.rikkahub.ui.views.chat.NativeHomeTitleBar
+import me.rerere.rikkahub.ui.views.chat.NativeHomeTitleSheet
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
 import me.rerere.rikkahub.ui.views.chat.nativeChatTheme
 import me.rerere.ui.toast.ToastType
@@ -42,23 +42,23 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
 
 /**
- * 侧边栏整页。
+ * 首页概览整页，整条历史的栈根。
  *
- * 竖屏原来是 ModalNavigationDrawer：一个压在聊天页上的浮层，要自己处理边缘手势、
- * 返回键优先级和「动画途中再点一次」的收敛。改成历史里的一页之后，这些全部回到导航栈
- * 这一层 —— 它和别的页面一样有返回、有转场、有生命周期。
+ * 它先是 ModalNavigationDrawer 里的抽屉，后来变成历史里的一页，但一直带着
+ * 「入口不是一层」的旧身份 —— 从它往里走会把它弹掉，返回也回不到它。
+ * 现在是真正的目的地：它是栈根，从它点开的会话是往上一页，返回落回这里。
  *
- * 内容由 [NativeSidebarHost] 提供：布局本体是 Java View（外壳、快捷入口、文件夹条、
+ * 内容由 [NativeHomeHost] 提供：布局本体是 Java View（外壳、快捷入口、文件夹条、
  * 底部按钮、会话列表），图标与几块需要 koin 的组件用 ComposeView 嵌进去。
  *
- * 顶栏没有返回按钮：返回靠系统手势与返回键（下面的 [BackHandler]）。
+ * 顶栏没有返回按钮：返回靠系统手势与返回键，由 NavScaffold 统一注册的那一个处理。
  * 那个位置留给标题 —— 它是一颗左对齐的 Label button，点开底部弹层改两件事：
  * 标题文案（24 字上限）与它的字体（复用「聊天字体」那四档）。
  *
- * @param fromChatId 从哪个会话打开来的，只用于高亮。没有会话在下面时为 null。
+ * @param fromChatId 从哪个会话回到首页的，只用于会话行高亮；冷启动时为 null。
  */
 @Composable
-fun SidebarPage(fromChatId: Uuid?) {
+fun HomePage(fromChatId: Uuid?) {
     val listVm: ConversationListVM = koinViewModel()
     val settings = LocalSettings.current
     val scope = rememberCoroutineScope()
@@ -67,10 +67,13 @@ fun SidebarPage(fromChatId: Uuid?) {
     val themedContext = rememberNativeChatContext()
     val theme = nativeChatTheme()
     val appContext = LocalContext.current
+    // 首页的入口全部落在这条逻辑栈上：点一行 = 入栈一页会话，返回回到首页。
+    // 不再各自 startActivity —— 那样首页进不了历史，返回直接退出应用。
+    val navController = LocalNavController.current
 
     // 标题文案：存进设置，空串表示没改过
-    val savedTitle = settings.displaySetting.sidebarTitle
-    val defaultTitle = stringResource(R.string.chat_page_conversation_history)
+    val savedTitle = settings.displaySetting.homeTitle
+    val defaultTitle = stringResource(R.string.home_page_overview_title)
     val title = savedTitle.ifBlank { defaultTitle }
     // 标题字体直接复用「聊天字体」那一档 —— 两边必须是同一个值，
     // 否则用户在设置里改了字体、标题却不跟着动，就成了两套设置
@@ -113,7 +116,7 @@ fun SidebarPage(fromChatId: Uuid?) {
         }
     }
 
-    val sheetHolder = remember(themedContext) { SidebarTitleSheetHolder() }
+    val sheetHolder = remember(themedContext) { HomeTitleSheetHolder() }
     DisposableEffect(themedContext) {
         onDispose { sheetHolder.sheet?.dismiss() }
     }
@@ -151,10 +154,10 @@ fun SidebarPage(fromChatId: Uuid?) {
                         .windowInsetsPadding(TopAppBarDefaults.windowInsets),
                     factory = {
                         // 弹层跟着侧栏走：同一份主题 Context，颜色才一致
-                        val sheet = NativeSidebarTitleSheet(themedContext).apply {
+                        val sheet = NativeHomeTitleSheet(themedContext).apply {
                             setTheme(theme)
                             setCustomFontFiles(customFontFiles)
-                            setListener(object : NativeSidebarTitleSheet.Listener {
+                            setListener(object : NativeHomeTitleSheet.Listener {
                                 // 参数名避开外层的 title / fontKey：
                                 // 同名遮蔽能编过，但读的人得回头数一遍才敢确定指的是哪个
                                 override fun onSave(newTitle: String, newFontKey: String) {
@@ -165,7 +168,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                                         listVm.updateSettings {
                                             it.copy(
                                                 displaySetting = it.displaySetting.copy(
-                                                    sidebarTitle = newTitle,
+                                                    homeTitle = newTitle,
                                                     chatFontFamily = family,
                                                 )
                                             )
@@ -184,7 +187,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                         }
                         sheetHolder.sheet = sheet
 
-                        NativeSidebarTitleBar(themedContext).apply {
+                        NativeHomeTitleBar(themedContext).apply {
                             setTheme(theme)
                             setTitle(title)
                             setFontFamily(fontKey, customFontFiles)
@@ -198,7 +201,7 @@ fun SidebarPage(fromChatId: Uuid?) {
                         // 这个 listener 每帧重设，所以它捕获的 title / fontKey
                         // 永远是最新的 —— 放在 factory 里就只在建视图那一刻捕获一次，
                         // 用户改完标题再点开，输入框里还是旧的。
-                        bar.setListener(object : NativeSidebarTitleBar.Listener {
+                        bar.setListener(object : NativeHomeTitleBar.Listener {
                             override fun onTitleClick() {
                                 sheetHolder.sheet?.show(title, fontKey)
                             }
@@ -211,15 +214,15 @@ fun SidebarPage(fromChatId: Uuid?) {
         },
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
-        NativeSidebarHost(
+        NativeHomeHost(
             listVm = listVm,
             currentConversationId = fromChatId,
             // 新会话：换掉栈底那一页，侧边栏跟着退场
-            // 新会话开新窗口：这一页是侧栏窗口，会话该在它自己那一层
+            // 新会话：首页是逻辑栈的根，这里是一次真正的入栈 ——
+            // 从会话返回落在首页，而不是退出应用。连续点「新对话」不会叠空会话，
+            // 那是 AppNavigator 里 Screen.Chat 那条规则管的事
             onNewChat = {
-                appContext.startActivity(
-                    ChatActivity.intent(appContext, Screen.Chat(id = Uuid.random().toString()))
-                )
+                navController.navigate(Screen.Chat(id = Uuid.random().toString()))
             },
             // 备份卡与助手选择器里的「设置」也走同一个窗口。
             // 它们没有可以当锚点的按钮，退化成普通的窗口进场
@@ -237,6 +240,6 @@ fun SidebarPage(fromChatId: Uuid?) {
  * 用普通对象而不是 MutableState：它在 AndroidView 的 factory 里被赋值，
  * 而 factory 是在组合期间跑的，往 snapshot state 里写会白白触发一轮重组。
  */
-private class SidebarTitleSheetHolder {
-    var sheet: NativeSidebarTitleSheet? = null
+private class HomeTitleSheetHolder {
+    var sheet: NativeHomeTitleSheet? = null
 }

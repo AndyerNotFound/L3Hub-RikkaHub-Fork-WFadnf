@@ -92,7 +92,6 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.activity.DestinationActivity
-import me.rerere.rikkahub.ui.activity.SidebarActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -210,15 +209,15 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     // 横屏三栏：宽度够同时放下聊天区和左右两列才启用（见 ChatSidePanel.kt）
     val threePaneLayout = windowDpSize.width > windowDpSize.height && windowDpSize.width >= 600.dp
     // 左栏在横屏里是一列，不是抽屉：默认展开，顶栏的菜单按钮负责收合
-    var sidebarOpen by rememberSaveable { mutableStateOf(true) }
+    var homePaneOpen by rememberSaveable { mutableStateOf(true) }
     // 横屏三栏的列宽：拖分隔条改，关掉页面重进还在
-    var sidebarWidthDp by rememberSaveable { mutableStateOf(LANDSCAPE_SIDEBAR_WIDTH.value) }
+    var homePaneWidthDp by rememberSaveable { mutableStateOf(LANDSCAPE_HOME_WIDTH.value) }
     var chatWidthDp by rememberSaveable { mutableStateOf(0f) }
-    var sidebarResizing by remember { mutableStateOf(false) }
+    var homePaneResizing by remember { mutableStateOf(false) }
     // 设置走独立窗口：容器变换跨不过 Activity 边界，只有两个真实窗口
     // 才能让「侧边栏那颗按钮长成整页设置」成立
     val appContext = LocalContext.current
-    val openSettingsFromDrawer: () -> Unit = {
+    val openSettingsFromHome: () -> Unit = {
         SettingsActivity.launch(appContext)
     }
     // 新会话直接换掉栈底那一页；侧边栏如果开着，它会跟着整条栈一起退场
@@ -324,25 +323,25 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
             ) {
                 // 三列在缩放后的坐标系里量：整块窗口先除回 0.75
                 val totalWidth = windowDpSize.width / LANDSCAPE_UI_SCALE
-                val maxChatWidth = (totalWidth - (if (sidebarOpen) sidebarWidthDp else 0f).dp - 260.dp)
+                val maxChatWidth = (totalWidth - (if (homePaneOpen) homePaneWidthDp else 0f).dp - 260.dp)
                     .coerceAtLeast(320.dp)
                 // 中列默认按窗口比例，拖过以后按拖出来的宽度
                 val chatWidth = (if (chatWidthDp > 0f) chatWidthDp.dp else (totalWidth * 0.4f))
                     .coerceIn(320.dp, maxChatWidth)
                 Row(modifier = Modifier.fillMaxSize()) {
                     // 左栏：原来的抽屉内容，横屏里并排放，宽度动画负责开合
-                    val sidebarSlideSpec = rememberSlideSpec<Dp>(
+                    val homePaneSlideSpec = rememberSlideSpec<Dp>(
                         animated = !setting.displaySetting.disableAnimations,
                     )
                     val sidebarWidth by animateDpAsState(
-                        targetValue = if (sidebarOpen) sidebarWidthDp.dp else 0.dp,
+                        targetValue = if (homePaneOpen) homePaneWidthDp.dp else 0.dp,
                         // 拖动时不要弹簧，手柄和边缘之间不能有一帧的滞后
-                        animationSpec = if (sidebarResizing) {
+                        animationSpec = if (homePaneResizing) {
                             snap()
                         } else {
-                            sidebarSlideSpec
+                            homePaneSlideSpec
                         },
-                        label = "chatSidebarWidth",
+                        label = "chatHomePaneWidth",
                     )
                     if (sidebarWidth > 0.dp) {
                         Box(
@@ -352,32 +351,32 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                                 .clipToBounds(),
                         ) {
                             // 横屏三栏的左栏：与整页侧边栏同一份内容
-                            NativeSidebarHost(
+                            NativeHomeHost(
                                 listVm = listVm,
                                 currentConversationId = conversationId,
                                 onNewChat = startNewChat,
-                                onOpenSettings = openSettingsFromDrawer,
+                                onOpenSettings = openSettingsFromHome,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
                         ColumnResizeHandle(
                             onDrag = { delta ->
-                                sidebarWidthDp = (sidebarWidthDp + delta.value).coerceIn(200f, 440f)
+                                homePaneWidthDp = (homePaneWidthDp + delta.value).coerceIn(200f, 440f)
                             },
-                            onDragStart = { sidebarResizing = true },
-                            onDragEnd = { sidebarResizing = false },
+                            onDragStart = { homePaneResizing = true },
+                            onDragEnd = { homePaneResizing = false },
                         )
                     }
                     ChatPageContent(
                         state = pageState.copy(
                             threePane = true,
-                            sidebarOpen = sidebarOpen,
+                            homePaneOpen = homePaneOpen,
                             chatWidth = chatWidth,
                         ),
                         actions = pageActions.copy(
-                            onOpenSidebar = { sidebarOpen = !sidebarOpen },
+                            onOpenHome = { homePaneOpen = !homePaneOpen },
                             onChatResize = { delta ->
-                                val maxChat = (totalWidth - (if (sidebarOpen) sidebarWidthDp else 0f).dp - 260.dp)
+                                val maxChat = (totalWidth - (if (homePaneOpen) homePaneWidthDp else 0f).dp - 260.dp)
                                     .coerceAtLeast(320.dp)
                                 // 读状态本身，不读这一帧的 chatWidth：一次手势里可能连来好几个事件
                                 val current = if (chatWidthDp > 0f) chatWidthDp.dp else (totalWidth * 0.4f)
@@ -388,17 +387,13 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                 }
             }
         } else {
-            // 竖屏侧边栏是独立窗口：从会话点开它 = 开那个窗口，
-            // 从侧栏按返回 = 关掉会话窗口退回侧栏（同轴 X）。
-            // 两者都要两个真实窗口才做得出转场，所以不再是同一窗口里的栈。
+            // 竖屏点菜单回首页：首页是逻辑栈的根，这里只是退回去，不开新窗口。
+            // 开窗口的话会同时存在两份首页（各自一份列表状态与选中行），
+            // 而且从首页再点进来又能开第三份。
             ChatPageContent(
-                state = pageState.copy(sidebarOpen = false),
+                state = pageState.copy(homePaneOpen = false),
                 actions = pageActions.copy(
-                    onOpenSidebar = {
-                        appContext.startActivity(
-                            SidebarActivity.intent(appContext, conversationId.toString())
-                        )
-                    },
+                    onOpenHome = { navController.popBackStack() },
                 ),
             )
         }
@@ -816,16 +811,16 @@ private fun ChatPageContent(
     TTSAutoPlay(vm = state.vm, setting = state.setting)
 
     // 概览页按返回键先回聊天页，不再直接退出会话
-    BackHandler(previewMode && !state.sidebarOpen) {
+    BackHandler(previewMode && !state.homePaneOpen) {
         previewMode = false
     }
     BackHandler(
-        !state.threePane && portraitTab != 0 && !state.sidebarOpen &&
+        !state.threePane && portraitTab != 0 && !state.homePaneOpen &&
             !showDetails && !quotaExpanded,
     ) {
         selectPortraitTab(0)
     }
-    BackHandler(!state.threePane && !state.sidebarOpen && (showDetails || quotaExpanded)) {
+    BackHandler(!state.threePane && !state.homePaneOpen && (showDetails || quotaExpanded)) {
         if (quotaExpanded) quotaExpanded = false else showDetails = false
     }
 
@@ -834,7 +829,7 @@ private fun ChatPageContent(
     val onFloatingBarItemClick: (FloatingBarItem) -> Unit = { item ->
         when (item) {
             // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
-            FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
+            FloatingBarItem.CHAT -> if (!state.homePaneOpen) actions.onOpenHome()
             // 这七个和侧边栏那几行是同一批入口，落到同一个地方去：各开一个独立窗口，
             // 这样「从侧边栏点历史」和「从快捷栏点历史」看到的是同一段动画、同一条栈。
             // 起点传 null：这颗是悬浮条上的图标，位置随滚动变，拿它当锚点反而会飘
@@ -1048,8 +1043,8 @@ private fun ChatPageContent(
                             folders = conversationFolders,
                             hasMessages = hasMessages,
                             threePane = state.threePane,
-                            sidebarOpen = state.sidebarOpen,
-                            onOpenSidebar = actions.onOpenSidebar,
+                            homePaneOpen = state.homePaneOpen,
+                            onOpenHome = actions.onOpenHome,
                             onNewChat = {
                                 state.vm.switchConversation(Uuid.random())
                             },
@@ -1089,7 +1084,7 @@ private fun ChatPageContent(
                                     hasMessages = hasMessages,
                                     selectedTab = portraitTab,
                                     onSelectTab = { selectPortraitTab(it) },
-                                    onOpenSidebar = actions.onOpenSidebar,
+                                    onOpenHome = actions.onOpenHome,
                                     onNewChat = actions.onCreateNewChat,
                                     onShowModelPicker = { openPane(ChatSidePane.ModelPicker) },
                                     onSelectFolder = state.vm::updateFolder,
@@ -1654,4 +1649,4 @@ private fun ChatPageContent(
 private const val LANDSCAPE_UI_SCALE = 0.75f
 
 // 横屏三栏左栏的宽度（缩放后的 dp）
-private val LANDSCAPE_SIDEBAR_WIDTH = 300.dp
+private val LANDSCAPE_HOME_WIDTH = 300.dp

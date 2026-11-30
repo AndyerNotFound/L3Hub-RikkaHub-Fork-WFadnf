@@ -303,6 +303,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 
 ## 侧边栏改版（fork）
 
+> **现状（本轮之后）**：这一页已经改名 `Home`（首页概览），并且是主窗口逻辑栈的**根**。
+> 它不再是抽屉、也不再是「入口不是一层」的浮层 —— 从它点进会话是真正的入栈，
+> 返回落回首页；首页之上的内容由 `NavStackPolicy`（Java）统一收放。
+> 下面这些历史条目记录的是抽屉时期的外观与行为，仍有效；凡提到
+> `Screen.Sidebar` / `SidebarRowComposer` / `ChatDrawerVM` 的类名，对应现名是
+> `Screen.Home` / `HomeRowComposer` / `HomeVM`。
+
 - 抽屉开关走 Material 的 `ModalNavigationDrawer` 与 `DrawerState`：边缘手势、拖拽仲裁、遮罩与收放曲线
   全部由 MD3 和当前 `motionScheme` 决定，点击外侧与返回键收起
 - 抽屉内容不再订阅流式会话，只拿当前会话 id，生成中不会跟着每个 token 重组

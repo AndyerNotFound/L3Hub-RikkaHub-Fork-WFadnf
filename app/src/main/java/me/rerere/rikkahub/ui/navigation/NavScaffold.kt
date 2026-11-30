@@ -143,7 +143,7 @@ fun NavScaffold(
                         // 聊天↔侧边栏 反向（侧边栏在左，从左边推入），
                         // 侧边栏↔其他页 正向（往里走一层）。
                         sharedAxisMode = { newScreen, oldScreen, _ ->
-                            sidebarAxisMode(newScreen, oldScreen)
+                            homeAxisMode(newScreen, oldScreen)
                         },
                     )
                 }
