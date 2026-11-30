@@ -194,6 +194,10 @@ public final class NativeSidebarAdapter
     private static final String ICON_CHEVRON_DOWN = "chevron_down";
     private static final String ICON_CHEVRON_UP = "chevron_up";
     private static final String ICON_CHECK = "check";
+    private static final String ICON_STATUS_RUNNING = "status_running";
+    private static final String ICON_STATUS_DONE = "status_done";
+    private static final String ICON_STATUS_FAILED = "status_failed";
+    private static final String ICON_STATUS_ARCHIVED = "status_archived";
 
     final class RowHolder extends RecyclerView.ViewHolder {
 
@@ -204,7 +208,7 @@ public final class NativeSidebarAdapter
         @Nullable private final FrameLayout check;
         @Nullable private final TextView title;
         @Nullable private final FrameLayout pin;
-        @Nullable private final View loading;
+        @Nullable private final FrameLayout status;
         @Nullable private final LinearLayout conversationRoot;
 
         // 多选态的会话行
@@ -229,7 +233,7 @@ public final class NativeSidebarAdapter
                 check = itemView.findViewById(R.id.l3_native_conv_check);
                 title = itemView.findViewById(R.id.l3_native_conv_title);
                 pin = itemView.findViewById(R.id.l3_native_conv_pin);
-                loading = itemView.findViewById(R.id.l3_native_conv_loading);
+                status = itemView.findViewById(R.id.l3_native_conv_status);
                 sectionIcon = null;
                 sectionLabel = null;
                 sectionCount = null;
@@ -245,7 +249,7 @@ public final class NativeSidebarAdapter
                 check = null;
                 title = null;
                 pin = null;
-                loading = null;
+                status = null;
                 toggle = null;
                 toggleRoot = null;
             }
@@ -284,13 +288,7 @@ public final class NativeSidebarAdapter
                     pin.removeAllViews();
                 }
             }
-            if (loading != null) {
-                loading.setVisibility(row.loading ? View.VISIBLE : View.GONE);
-                if (row.loading) {
-                    // 原版取 extendColors.green6，不在 colorScheme 里，所以随 theme 一起带进来
-                    loading.setBackground(circleBackground(runningIndicatorColor()));
-                }
-            }
+            bindStatus(row);
 
             conversationRoot.setOnClickListener(v -> {
                 if (listener != null) listener.onConversationClick(row.conversationId, v);
@@ -299,6 +297,38 @@ public final class NativeSidebarAdapter
                 if (listener != null) listener.onConversationLongClick(v, row);
                 return true;
             });
+        }
+
+        /**
+         * 行首那颗状态图标。
+         *
+         * <p>四种状态各一套形状与颜色：运行中绿圈、跑完灰勾、失败红叹号、归档黄盒。
+         * 后两种桥接层目前不会产出（会话模型上还没那两个字段），画法与配色先备在这儿。
+         */
+        private void bindStatus(@NonNull SidebarRow row) {
+            if (status == null) return;
+            String key;
+            int color;
+            switch (row.status) {
+                case RUNNING:
+                    key = ICON_STATUS_RUNNING;
+                    color = runningIndicatorColor();
+                    break;
+                case FAILED:
+                    key = ICON_STATUS_FAILED;
+                    color = failedColor();
+                    break;
+                case ARCHIVED:
+                    key = ICON_STATUS_ARCHIVED;
+                    color = archivedColor();
+                    break;
+                case DONE:
+                default:
+                    key = ICON_STATUS_DONE;
+                    color = colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+                    break;
+            }
+            bindIconInto(status, key, color);
         }
 
         /**
@@ -617,6 +647,23 @@ public final class NativeSidebarAdapter
         return colorAttr(androidx.appcompat.R.attr.colorPrimary);
     }
 
+    /** 运行失败：红。 */
+    private int failedColor() {
+        NativeChatTheme current = theme;
+        if (current != null) return current.error;
+        return colorAttr(androidx.appcompat.R.attr.colorError);
+    }
+
+    /**
+     * 已归档：琥珀。
+     *
+     * <p>调色板里没有「警告 / 归档」这一档，而归档不是错误、用红不对。
+     * 先取一个在明暗两套主题下都看得清的琥珀；等主题里真有一档黄再换过来。
+     */
+    private int archivedColor() {
+        return 0xFFE0A030;
+    }
+
     /** 由 {@link NativeSidebar} 在构造时注入，给 {@link #colorAttr} 解析主题用。 */
     @Nullable
     private android.content.Context appContext;
@@ -669,7 +716,7 @@ public final class NativeSidebarAdapter
                     && a.collapsed == b.collapsed
                     && a.title.equals(b.title)
                     && a.pinned == b.pinned
-                    && a.loading == b.loading
+                    && a.status == b.status
                     && a.checked == b.checked;
         }
     }

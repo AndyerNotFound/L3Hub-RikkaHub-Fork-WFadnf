@@ -341,7 +341,11 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     `alpha = (4.5·ln(elev+1)+2)/100` 叠到 `surface` 上（约 11.9%），不是写死的 `surfaceContainerHigh`
   - 置顶段标题铺 `surfaceContainerLow`；日期标题与文件夹标题不铺底，只留可点区域
   - 文件夹标题 / 日期标题 / 折叠箭头 / 置顶图钉走 `primary`，数量走 `onSurfaceVariant`
-  - 「正在跑」的小圆点走 `extendColors.green6`（不在 colorScheme 里，随 theme 单独带一份）
+  - 会话行首那颗状态图标（`SidebarRow.Status`）：
+    运行中绿圈（`runningIndicator`，即 `extendColors.green6`，不在 colorScheme 里、
+    随 theme 单独带一份）、跑完灰勾（`onSurfaceVariant`）、失败红叹号（`error`）、
+    归档黄盒（主题里没有这一档黄，先写死琥珀 `0xFFE0A030`）。
+    形状与配色四套齐了，但「失败」「归档」的数据源还没接 —— 会话模型上暂时没那两个字段
   - 文件夹 Tab 的选中文字与指示线 `primary`、未选中 `onSurfaceVariant`
     （对齐 `Widget.Material3.TabLayout` 的 `m3_tabs_text_color.xml`）
   - 多选工具条铺 `surfaceContainerHigh` 圆角条，删除字 `error`

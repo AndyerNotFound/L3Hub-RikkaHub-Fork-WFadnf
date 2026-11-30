@@ -4,10 +4,13 @@ import android.graphics.Rect
 import android.view.View
 import androidx.compose.ui.graphics.vector.ImageVector
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.AlertCircle
+import me.rerere.hugeicons.stroke.Archive02
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.CheckmarkCircle02
+import me.rerere.hugeicons.stroke.Circle
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.ImageToVideo
@@ -55,6 +58,13 @@ internal fun sidebarIcon(key: String): ImageVector = when (key) {
     "chevron_down" -> HugeIcons.ArrowDown01
     "chevron_up" -> HugeIcons.ArrowUp01
     "check" -> HugeIcons.CheckmarkCircle02
+
+    // 会话行的运行状态。形状与颜色的对应见 SidebarRow.Status：
+    // 运行中绿圈、跑完灰勾、失败红叹号、归档黄盒
+    "status_running" -> HugeIcons.Circle
+    "status_done" -> HugeIcons.CheckmarkCircle02
+    "status_failed" -> HugeIcons.AlertCircle
+    "status_archived" -> HugeIcons.Archive02
 
     // 认不出来的 key 给一个中性图标，不画空白
     else -> HugeIcons.Menu03

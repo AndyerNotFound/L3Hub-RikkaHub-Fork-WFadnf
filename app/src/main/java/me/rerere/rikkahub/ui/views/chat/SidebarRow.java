@@ -31,6 +31,26 @@ public final class SidebarRow {
         CONVERSATION
     }
 
+    /**
+     * 会话行的运行状态。行首那颗图标的形状与颜色都由它决定。
+     *
+     * <ul>
+     *   <li>{@link #RUNNING}：绿圈 —— 后台任务正在跑</li>
+     *   <li>{@link #DONE}：灰勾 —— 跑完了，或者从没跑过</li>
+     *   <li>{@link #FAILED}：红叹号 —— 上一次运行失败了</li>
+     *   <li>{@link #ARCHIVED}：黄归档盒 —— 这条会话已经归档</li>
+     * </ul>
+     *
+     * <p>后两种的数据源还没接：会话模型上暂时没有「上次失败」与「已归档」这两个字段。
+     * 枚举值、图标与配色先在这儿留着，桥接层哪天拿到字段，换个判断就行。
+     */
+    public enum Status {
+        RUNNING,
+        DONE,
+        FAILED,
+        ARCHIVED
+    }
+
     @NonNull public final Kind kind;
     /** DiffUtil 的比对键。同类行之间必须唯一且稳定。 */
     @NonNull public final String key;
@@ -52,8 +72,8 @@ public final class SidebarRow {
     @NonNull public final String conversationId;
     @NonNull public final String title;
     public final boolean pinned;
-    /** 这条会话有后台任务在跑，行尾点一颗小圆点。 */
-    public final boolean loading;
+    /** 会话行的运行状态：行首那颗图标的形状与颜色。非会话行填 {@link Status#DONE}，不画。 */
+    @NonNull public final Status status;
     /** 多选模式下是否勾上。 */
     public final boolean checked;
     // endregion
@@ -83,7 +103,7 @@ public final class SidebarRow {
             @NonNull String conversationId,
             @NonNull String title,
             boolean pinned,
-            boolean loading,
+            @NonNull Status status,
             boolean checked,
             int depth
     ) {
@@ -96,7 +116,7 @@ public final class SidebarRow {
         this.conversationId = conversationId;
         this.title = title;
         this.pinned = pinned;
-        this.loading = loading;
+        this.status = status;
         this.checked = checked;
         this.depth = depth;
     }
@@ -110,7 +130,7 @@ public final class SidebarRow {
     ) {
         return new SidebarRow(
                 Kind.FOLDER_HEADER, key, label, count, collapsed, folderId,
-                "", "", false, false, false, 0);
+                "", "", false, Status.DONE, false, 0);
     }
 
     public static SidebarRow dateHeader(
@@ -120,26 +140,26 @@ public final class SidebarRow {
     ) {
         return new SidebarRow(
                 Kind.DATE_HEADER, key, label, 0, collapsed, null,
-                "", "", false, false, false, 1);
+                "", "", false, Status.DONE, false, 1);
     }
 
     public static SidebarRow pinnedHeader(@NonNull String key, @NonNull String label) {
         return new SidebarRow(
                 Kind.PINNED_HEADER, key, label, 0, false, null,
-                "", "", false, false, false, 0);
+                "", "", false, Status.DONE, false, 0);
     }
 
     public static SidebarRow conversation(
             @NonNull String conversationId,
             @NonNull String title,
             boolean pinned,
-            boolean loading,
+            @NonNull Status status,
             boolean checked,
             int depth
     ) {
         return new SidebarRow(
                 Kind.CONVERSATION, "c:" + conversationId, title, 0, false, null,
-                conversationId, title, pinned, loading, checked, depth);
+                conversationId, title, pinned, status, checked, depth);
     }
 
     /** 折叠后不画这一行（连同它下面的会话一起由桥接层过滤掉）。 */
@@ -162,7 +182,7 @@ public final class SidebarRow {
         if (next == depth) return this;
         return new SidebarRow(
                 kind, key, label, count, collapsed, folderId,
-                conversationId, title, pinned, loading, checked, next);
+                conversationId, title, pinned, status, checked, next);
     }
 
     /** 这个标题能不能折叠。置顶段不行。 */
@@ -195,7 +215,7 @@ public final class SidebarRow {
         return count == that.count
                 && collapsed == that.collapsed
                 && pinned == that.pinned
-                && loading == that.loading
+                && status == that.status
                 && checked == that.checked
                 && depth == that.depth
                 && kind == that.kind
@@ -209,7 +229,7 @@ public final class SidebarRow {
     @Override
     public int hashCode() {
         return Objects.hash(kind, key, label, count, collapsed, folderId,
-                conversationId, title, pinned, loading, checked, depth);
+                conversationId, title, pinned, status, checked, depth);
     }
 
     /**
