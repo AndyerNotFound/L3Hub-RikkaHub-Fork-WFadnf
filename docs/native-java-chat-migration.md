@@ -185,6 +185,32 @@ int family = cut ? CornerFamily.CUT : CornerFamily.ROUNDED;
 「首组上大下小 / 中间四角小 / 末组上小下大」，收起仍走
 `MaterialContainerTransform` → `fadeOutAndDismiss` 两级退路，`isShowing` 仍是只读属性。
 
+## 回迁 Kotlin：第五批（顶栏 / 适配器 / 输入卡 / 地图 / 侧栏）
+
+| 原 Java | 现 | 说明 |
+| --- | --- | --- |
+| `NativeHomeTitleSheet.java` | `NativeHomeTitleSheet.kt` | 类名、`Listener`、`setTheme` / `setCustomFontFiles` / `setListener` / `show` / `dismiss` / `isShowing` 照旧 |
+| `NativeChatHeader.java` | `NativeChatHeader.kt` | `Callbacks`、`State` 的链式 setter、`TAB_*` / `FOLDER_UNCATEGORIZED` 照旧 |
+| `NativeHomeAdapter.java` | `NativeHomeAdapter.kt` | `Listener` 与 `setXxx` 照旧；`RowHolder` 是 `inner class` |
+| `NativeChatComposer.java` | `NativeChatComposer.kt` | `STYLE_AGENT` / `STYLE_CLASSIC`、`Listener` 十七个回调照旧 |
+| `NativeConversationMap.java` | `NativeConversationMap.kt` | `KIND_*`、`OnNodeClickListener`、`NodeSpec` / `NodeGroup` 照旧 |
+| `NativeHome.java` | `NativeHome.kt` | `SLOT_*` / `ALL_CHATS_KEY`、两个 Listener 照旧 |
+
+四处签名变化，都是「Kotlin 没有 Java 的隐式能力」带来的：
+
+1. `NativeSelectMenu.menuBounds` 收 `density: Float`。原 Java 版 `NativeFloatingMenu`
+   借了同包 `NativeSelectMenu` 的私有 `dp()`，Kotlin 里 `internal` 成员方法不跨实例借上下文。
+2. `Runnable` 全部换成 `() -> Unit`。`addItem("x", null, false) { }` 这类尾随 lambda
+   在 Kotlin 侧要写成 `Runnable { }` 才转得过去，而调用点有二十多处。
+3. `PopupWindow` 背景只能走 `setBackgroundDrawable`。Kotlin 把 `getBackground()`
+   合成成只读属性，而 `PopupWindow` 没有 `setBackground`。
+4. `TextView.setSingleLine` / `setIncludeFontPadding` / `setAllCaps` 没有对应 getter，
+   合成不出属性，只能显式调方法。
+
+已无 Java 调用方的 `@JvmField` / `@JvmStatic` 一并摘掉。`HomeRow` 与 `NativeChatTheme`
+上那两批暂时保留 —— 它们的字段是跨类直接读的，摘掉要连带改一批调用点的写法，
+不属于本轮范围。
+
 ## 验证与待验收
 
 手机 Termux **不执行 Gradle/javac/原生编译**。本地只做文本级检查（XML/TOML 解析、资源引用和重复键、diff whitespace、源码审阅）；它们不能代表 Android 资源链接或编译通过。
