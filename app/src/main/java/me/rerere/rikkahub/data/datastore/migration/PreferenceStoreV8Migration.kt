@@ -9,7 +9,11 @@ import me.rerere.rikkahub.data.datastore.DEFAULT_AUTO_MODEL_ID
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.utils.JsonInstant
 
-/** 在多态设置解码前应用与备份、增量同步相同的退役提供商清理规则。 */
+/**
+ * 在多态设置解码前应用与备份、增量同步相同的退役提供商清理规则。
+ *
+ * 清理本身在 [RetiredLocalProviderCleanup]（Java），这里只负责读盘、按 key 写回。
+ */
 class PreferenceStoreV8Migration : DataMigration<Preferences> {
     override suspend fun shouldMigrate(currentData: Preferences): Boolean =
         (currentData[SettingsStore.VERSION] ?: 0) < VERSION || containsRetiredProvider(currentData)
@@ -17,10 +21,9 @@ class PreferenceStoreV8Migration : DataMigration<Preferences> {
     override suspend fun migrate(currentData: Preferences): Preferences {
         val prefs = currentData.toMutablePreferences()
         if (containsRetiredProvider(currentData)) {
-            val providers = currentData.legacyProviders() ?: JsonArray(emptyList())
-            val original = mutableMapOf<String, JsonElement>("providers" to providers)
+            val original = mutableMapOf<String, JsonElement>()
+            original["providers"] = currentData.providerArray() ?: JsonArray(emptyList())
             for ((key, field) in JSON_FIELDS) {
-                if (key == SettingsStore.PROVIDERS) continue
                 val raw = currentData[key] ?: continue
                 // 读不出来的字段原样留在盘上，不因为别处要迁移就把它丢掉。
                 original[field] = parseStoredJson(raw) ?: continue
@@ -32,10 +35,8 @@ class PreferenceStoreV8Migration : DataMigration<Preferences> {
             val migrated = original.toMutableMap()
             RetiredLocalProviderCleanup.pruneSettings(migrated, DEFAULT_AUTO_MODEL_ID.toString())
             for ((key, field) in JSON_FIELDS) {
-                val updated = migrated[field]
-                if (updated != null && updated != original[field]) {
-                    prefs[key] = JsonInstant.encodeToString(updated)
-                }
+                val updated = migrated[field] ?: continue
+                if (updated != original[field]) prefs[key] = JsonInstant.encodeToString(updated)
             }
             for ((key, field) in MODEL_SELECTIONS) {
                 if (migrated[field] == original[field]) continue
@@ -54,11 +55,11 @@ class PreferenceStoreV8Migration : DataMigration<Preferences> {
         val raw = preferences[SettingsStore.PROVIDERS] ?: return false
         // 每次启动都会问一遍：先按关键字跳过解析，别为了没过期的版本把整份提供商 JSON 读一次。
         if (!RetiredLocalProviderCleanup.mightContainRetiredType(raw)) return false
-        return (parseStoredJson(raw) as? JsonArray)
-            ?.let(RetiredLocalProviderCleanup::containsRetiredProvider) == true
+        val providers = parseStoredJson(raw) as? JsonArray ?: return false
+        return RetiredLocalProviderCleanup.containsRetiredProvider(providers)
     }
 
-    private fun Preferences.legacyProviders(): JsonArray? =
+    private fun Preferences.providerArray(): JsonArray? =
         parseStoredJson(this[SettingsStore.PROVIDERS]) as? JsonArray
 
     private companion object {
@@ -66,22 +67,22 @@ class PreferenceStoreV8Migration : DataMigration<Preferences> {
     }
 }
 
-private val JSON_FIELDS = mapOf(
-    SettingsStore.PROVIDERS to "providers",
-    SettingsStore.PROVIDER_GROUP_ASSIGNMENTS to "providerGroupAssignments",
-    SettingsStore.FAVORITE_MODELS to "favoriteModels",
-    SettingsStore.ASSISTANTS to "assistants",
-)
+// Preferences.Key to String 会解析成 Preferences.Pair，这里显式 put，别用 mapOf(Key to ...)。
+private val JSON_FIELDS = linkedMapOf<Preferences.Key<String>, String>().apply {
+    put(SettingsStore.PROVIDER_GROUP_ASSIGNMENTS, "providerGroupAssignments")
+    put(SettingsStore.FAVORITE_MODELS, "favoriteModels")
+    put(SettingsStore.ASSISTANTS, "assistants")
+}
 
-private val MODEL_SELECTIONS = mapOf(
-    SettingsStore.SELECT_MODEL to "chatModelId",
-    SettingsStore.FAST_MODEL to "fastModelId",
-    SettingsStore.TRANSLATE_MODEL to "translateModeId",
-    SettingsStore.MEMORY_MODEL to "memoryModelId",
-    SettingsStore.MODEL_FINGERPRINT_MODEL to "modelFingerprintModelId",
-    SettingsStore.IMAGE_GENERATION_MODEL to "imageGenerationModelId",
-    SettingsStore.OCR_MODEL to "ocrModelId",
-)
+private val MODEL_SELECTIONS = linkedMapOf<Preferences.Key<String>, String>().apply {
+    put(SettingsStore.SELECT_MODEL, "chatModelId")
+    put(SettingsStore.FAST_MODEL, "fastModelId")
+    put(SettingsStore.TRANSLATE_MODEL, "translateModeId")
+    put(SettingsStore.MEMORY_MODEL, "memoryModelId")
+    put(SettingsStore.MODEL_FINGERPRINT_MODEL, "modelFingerprintModelId")
+    put(SettingsStore.IMAGE_GENERATION_MODEL, "imageGenerationModelId")
+    put(SettingsStore.OCR_MODEL, "ocrModelId")
+}
 
 private fun parseStoredJson(raw: String?): JsonElement? {
     return raw?.let { runCatching { JsonInstant.parseToJsonElement(it) }.getOrNull() }
