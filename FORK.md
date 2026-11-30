@@ -563,6 +563,11 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 返回那条挂的是**会话窗口**的 `sharedElementReturnTransition`（退出方播自己的收缩）。
     侧栏这边只挂两个 `MaterialContainerTransformSharedElementCallback` 当共享元素的
     接收方 —— 不挂的话映射不到那一行，动画直接退化
+  - 那一行的 `transitionName` 是 `makeSceneTransitionAnimation` 顺手写上的，用完要还：
+    `SidebarActivity` 的接收方回调在 `onSharedElementEnd` 里清掉它。不清的话，
+    点过 A 再点 B，侧栏里就有两个同名 View —— 系统靠名字配对，挑到旧的那个就会
+    把会话收回错的行。只在接收方清；退出方清掉的话，返回时系统在侧栏里就找不到
+    那一行，容器变换直接退化成硬切
   - 会话窗口的 `returnTransition` 设 null：返回只有容器变换。再叠一条整体位移，
     会看到「一边往右滑、一边往回缩」两个动作同时跑
   - 容器变换挂不上时（从通知 / 快捷方式进来，没有共享元素）退回同轴 X 兜底，

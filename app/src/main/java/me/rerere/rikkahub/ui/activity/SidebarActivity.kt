@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.activity
 
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.google.android.material.transition.platform.MaterialSharedAxis
 import kotlinx.serialization.encodeToString
@@ -57,7 +58,7 @@ class SidebarActivity : NavActivity() {
         window.sharedElementReturnTransition = null
         // 两个 callback 仍要挂：返回时侧栏是共享元素的「接收方」，
         // 由它把那一行与上层的 content 对上；不挂的话共享元素映射不到，动画退化成硬切
-        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+        setEnterSharedElementCallback(ReturnReceiverCallback())
         setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
 
         // 被打开：侧栏从左边滑进来（它是从聊天页左边推出来的那一层）
@@ -98,6 +99,29 @@ class SidebarActivity : NavActivity() {
             excludeTarget(android.R.id.statusBarBackground, true)
             excludeTarget(android.R.id.navigationBarBackground, true)
         }
+
+    /**
+     * 接收方的回调：返回动画收尾时，把那一行借出去的 transitionName 还回来。
+     *
+     * <p>名字是 {@code NavActivity.launch} 里 {@code makeSceneTransitionAnimation}
+     * 顺手写在被点的那一行上的，用完之后一直留着。留着的话，下一次点另一行时，
+     * 侧栏里就有两个 View 同名 —— 系统靠名字配对，挑到旧的那个就会收错行。
+     *
+     * <p>只在**接收方**这一侧清。退出方（侧栏点某一行进会话）不能清：
+     * 清掉之后返回时系统在侧栏里就找不到那一行了，容器变换直接退化成硬切。
+     */
+    private class ReturnReceiverCallback : MaterialContainerTransformSharedElementCallback() {
+        override fun onSharedElementEnd(
+            sharedElementNames: MutableList<String>,
+            sharedElements: MutableList<View>,
+            sharedElementSnapshots: MutableList<View>,
+        ) {
+            // super 先跑：它要把这一行的 bounds 记进 returnEndBounds，供反向使用
+            super.onSharedElementEnd(sharedElementNames, sharedElements, sharedElementSnapshots)
+            // 返回已经落地，名字用完了 —— 留给下一次点击重新挂
+            sharedElements.firstOrNull()?.transitionName = null
+        }
+    }
 
     companion object {
         /**
