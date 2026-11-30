@@ -28,7 +28,6 @@ internal object NativeSheetBackground {
      * @param color   填充色，走运行期调色板
      * @param density 屏幕密度，用来把 dp 折成 px
      */
-    @JvmStatic
     fun apply(sheet: View, @ColorInt color: Int, density: Float) {
         val radius = CORNER_DP * density
         val shape = ShapeAppearanceModel.Builder()

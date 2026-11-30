@@ -35,7 +35,6 @@ object HomeTitleFonts {
      * @param key         `ChatFontFamily` 的枚举名，大小写不敏感；null 或未知都退回默认
      * @param customPaths 自定义字体的绝对路径，按回退顺序。`key` 不是 CUSTOM 时忽略
      */
-    @JvmStatic
     fun typefaceFor(key: String?, customPaths: List<String>): Typeface {
         if (key == null) return Typeface.DEFAULT
         return when (key.uppercase(Locale.ROOT)) {

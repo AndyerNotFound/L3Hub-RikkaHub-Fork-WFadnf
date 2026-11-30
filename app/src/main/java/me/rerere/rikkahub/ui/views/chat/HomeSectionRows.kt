@@ -12,15 +12,15 @@ package me.rerere.rikkahub.ui.views.chat
  */
 class HomeSectionRows(
     /** 段键。文件夹段就是文件夹 id，「未归类」段是 `unfiled:<assistantId>`。 */
-    @JvmField val key: String,
+    val key: String,
     /** 文件夹 id。null 表示「未归类」段 —— 它不是真实文件夹，没有自己的 Tab。 */
-    @JvmField val folderId: String?,
+    val folderId: String?,
     /** 段标题。空名已回退成「聊天」。 */
-    @JvmField val label: String,
+    val label: String,
     /** 段内会话数。0 表示不显示计数。 */
-    @JvmField val count: Int,
+    val count: Int,
     /** 这个段在全量视图里是否被用户折叠了。文件夹 Tab 不受它影响。 */
-    @JvmField val collapsed: Boolean,
+    val collapsed: Boolean,
     sourceRows: List<HomeRow>,
 ) {
 
@@ -29,6 +29,5 @@ class HomeSectionRows(
      *
      * 构造时拷一份：调用方之后改自己的列表，不该漏进已经摊好的段里。
      */
-    @JvmField
     val rows: List<HomeRow> = ArrayList(sourceRows)
 }

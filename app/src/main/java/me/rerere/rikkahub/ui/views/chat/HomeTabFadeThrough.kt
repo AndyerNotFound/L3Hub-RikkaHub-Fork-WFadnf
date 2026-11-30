@@ -37,15 +37,12 @@ object HomeTabFadeThrough {
     const val IN_START_SCALE: Float = 0.92f
 
     /** 退场那一段走到哪了：总进度前 [OUT_FRACTION] 段从 0 到 1，之后一直是 1。 */
-    @JvmStatic
     fun outProgress(progress: Float): Float = clamp(progress / OUT_FRACTION)
 
     /** 进场那一段走到哪了：[OUT_FRACTION] 之前一直是 0，之后从 0 到 1。 */
-    @JvmStatic
     fun inProgress(progress: Float): Float = clamp((progress - OUT_FRACTION) / (1f - OUT_FRACTION))
 
     /** 旧内容在总进度 [progress] 处的 alpha。 */
-    @JvmStatic
     fun outAlpha(progress: Float): Float = 1f - outProgress(progress)
 
     /**
@@ -54,15 +51,12 @@ object HomeTabFadeThrough {
      * 连点打断时用得上：上一轮可能正淡到一半，新的一轮要是从 1 重新退，
      * 画面上会先跳亮一下。
      */
-    @JvmStatic
     fun outAlphaFrom(startAlpha: Float, progress: Float): Float = clamp(startAlpha) * outAlpha(progress)
 
     /** 新内容在总进度 [progress] 处的 alpha。 */
-    @JvmStatic
     fun inAlpha(progress: Float): Float = inProgress(progress)
 
     /** 新内容的缩放：[IN_START_SCALE] → 原尺寸。退场不缩放，所以只有这一个方向。 */
-    @JvmStatic
     fun inScale(progress: Float): Float = IN_START_SCALE + (1f - IN_START_SCALE) * inProgress(progress)
 
     /**
@@ -72,12 +66,10 @@ object HomeTabFadeThrough {
      * 上一轮进场的半途（比如 0.95）。这时不能一把拉回 1 —— 那一下看得出跳变。
      * 让它跟着淡出慢慢回到原尺寸，两条线一起收。
      */
-    @JvmStatic
     fun outScaleToNatural(startScale: Float, progress: Float): Float =
         startScale + (1f - startScale) * outProgress(progress)
 
     /** 退场那一段的时长。 */
-    @JvmStatic
     fun outDuration(totalMillis: Int): Int {
         // 1ms 这种退化值拆不出两段：整段给退场，进场 0
         if (totalMillis <= 1) return totalMillis
@@ -85,7 +77,6 @@ object HomeTabFadeThrough {
     }
 
     /** 进场那一段的时长。与 [outDuration] 加起来正好是总时长。 */
-    @JvmStatic
     fun inDuration(totalMillis: Int): Int {
         if (totalMillis <= 1) return 0
         return max(1, totalMillis - outDuration(totalMillis))

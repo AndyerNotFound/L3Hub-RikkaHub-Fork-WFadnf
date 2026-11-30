@@ -31,7 +31,6 @@ object HomeListWindow {
      * @param rows   完整行列表，顺序即显示顺序
      * @param expand 是否已经点过「查看更多」
      */
-    @JvmStatic
     fun apply(rows: List<HomeRow>, expand: Boolean): List<HomeRow> {
         if (expand) return ArrayList(rows)
 
@@ -101,6 +100,5 @@ object HomeListWindow {
     }
 
     /** 完整列表里到底有没有被裁掉的东西。决定「查看更多」要不要出现。 */
-    @JvmStatic
     fun hasMore(rows: List<HomeRow>): Boolean = apply(rows, false).size < rows.size
 }

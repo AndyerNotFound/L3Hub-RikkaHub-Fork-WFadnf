@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.views.chat
 
 import java.util.Objects
-import java.util.UUID
 
 /**
  * 侧栏会话列表的一行。
@@ -13,36 +12,34 @@ import java.util.UUID
  * （`Conversation`、`LocalDate`、`Uuid` 都在业务层）。桥接层把要显示的东西
  * 摊平成这里的原始字段，视图层只负责画。
  *
- * 字段用 `@JvmField` 而不是普通属性，是因为读它的还有一批 Java View
- * （[NativeHome]、[NativeHomeAdapter]）。等那批也迁回 Kotlin，这几个
- * `@JvmField` 就可以摘掉、改成普通 `val`，调用点跟着去掉括号。
+ * 字段是普通 `val`：Java View 已经全部迁回 Kotlin，不再需要 `@JvmField`。
  */
 class HomeRow private constructor(
-    @JvmField val kind: Kind,
+    val kind: Kind,
     /** DiffUtil 的比对键。同类行之间必须唯一且稳定。 */
-    @JvmField val key: String,
+    val key: String,
 
     // region 标题行用
-    @JvmField val label: String,
+    val label: String,
     /** 文件夹段的会话数；0 表示不显示计数。 */
-    @JvmField val count: Int,
+    val count: Int,
     /** 是否已折叠。 */
-    @JvmField val collapsed: Boolean,
+    val collapsed: Boolean,
     /**
      * 文件夹 id。null 表示「未归类」那一段 —— 它不是真实文件夹，
      * 长按不该弹编辑菜单。
      */
-    @JvmField val folderId: String?,
+    val folderId: String?,
     // endregion
 
     // region 会话行用
-    @JvmField val conversationId: String,
-    @JvmField val title: String,
-    @JvmField val pinned: Boolean,
+    val conversationId: String,
+    val title: String,
+    val pinned: Boolean,
     /** 会话行的运行状态：行首那颗图标的形状与颜色。非会话行填 [Status.DONE]，不画。 */
-    @JvmField val status: Status,
+    val status: Status,
     /** 多选模式下是否勾上。 */
-    @JvmField val checked: Boolean,
+    val checked: Boolean,
     // endregion
 
     /**
@@ -57,7 +54,7 @@ class HomeRow private constructor(
      *
      * 层级靠缩进表达，不是只靠折叠箭头 —— 收起时那一层仍然在，看缩进就知道归属。
      */
-    @JvmField val depth: Int,
+    val depth: Int,
 ) {
 
     enum class Kind {
@@ -136,8 +133,6 @@ class HomeRow private constructor(
         )
     }
 
-    fun requireConversationId(): UUID = UUID.fromString(conversationId)
-
     /**
      * 值相等。
      *
@@ -171,7 +166,6 @@ class HomeRow private constructor(
 
     companion object {
 
-        @JvmStatic
         fun folderHeader(
             key: String,
             label: String,
@@ -184,21 +178,18 @@ class HomeRow private constructor(
                 "", "", false, Status.DONE, false, 0,
             )
 
-        @JvmStatic
         fun dateHeader(key: String, label: String, collapsed: Boolean): HomeRow =
             HomeRow(
                 Kind.DATE_HEADER, key, label, 0, collapsed, null,
                 "", "", false, Status.DONE, false, 1,
             )
 
-        @JvmStatic
         fun pinnedHeader(key: String, label: String): HomeRow =
             HomeRow(
                 Kind.PINNED_HEADER, key, label, 0, false, null,
                 "", "", false, Status.DONE, false, 0,
             )
 
-        @JvmStatic
         fun conversation(
             conversationId: String,
             title: String,
@@ -222,27 +213,9 @@ class HomeRow private constructor(
          * 可能同时有好几段被裁（每段末尾一个「查看更多」）。key 全一样的话，
          * 它们会被认成同一行来回搬，动画与复用都会错位。
          */
-        @JvmStatic
         fun more(slot: Int, depth: Int): HomeRow = HomeRow(
             Kind.MORE, "more:$slot", "", 0, false, null,
             "", "", false, Status.DONE, false, depth,
         )
-
-        /**
-         * 把字符串列表转成 UUID。
-         *
-         * 放这里而不是桥接层：Java 侧的 `UUID` 是 `java.util.UUID`，
-         * 业务层是 `kotlin.uuid.Uuid`，两边类型不同，转换点集中在边界上。
-         */
-        @JvmStatic
-        fun parseIds(ids: List<String>?): List<UUID> {
-            if (ids == null) return emptyList()
-            val result = ArrayList<UUID>(ids.size)
-            for (id in ids) {
-                // 脏数据跳过，不让一条坏记录把整个列表带崩
-                runCatching { UUID.fromString(id) }.getOrNull()?.let(result::add)
-            }
-            return result
-        }
     }
 }

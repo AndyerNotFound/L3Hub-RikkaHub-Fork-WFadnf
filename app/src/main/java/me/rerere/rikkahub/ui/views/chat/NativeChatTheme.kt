@@ -10,30 +10,29 @@ import kotlin.math.roundToInt
  * Immutable colours supplied by the existing Kotlin theme, not a second preference store.
  * Material Views and the remaining Compose content must render the same active palette.
  *
- * 字段一律 `@JvmField`：读它的还有一批 Java View（[NativeChatComposer]、
- * [NativeHomeAdapter] 等）。那批迁回 Kotlin 之后可以改成普通 `val`。
+ * 字段是普通 `val`：读它的那批 View 已经全部迁回 Kotlin，不再需要 `@JvmField`。
  */
 class NativeChatTheme(
-    @JvmField val primary: Int,
-    @JvmField val onPrimary: Int,
-    @JvmField val primaryContainer: Int,
-    @JvmField val onPrimaryContainer: Int,
-    @JvmField val secondaryContainer: Int,
-    @JvmField val onSecondaryContainer: Int,
-    @JvmField val tertiaryContainer: Int,
-    @JvmField val onTertiaryContainer: Int,
-    @JvmField val surface: Int,
-    @JvmField val onSurface: Int,
-    @JvmField val onSurfaceVariant: Int,
-    @JvmField val surfaceContainer: Int,
-    @JvmField val surfaceContainerLow: Int,
-    @JvmField val surfaceContainerHigh: Int,
-    @JvmField val surfaceContainerHighest: Int,
-    @JvmField val outline: Int,
-    @JvmField val outlineVariant: Int,
-    @JvmField val error: Int,
-    @JvmField val errorContainer: Int,
-    @JvmField val onErrorContainer: Int,
+    val primary: Int,
+    val onPrimary: Int,
+    val primaryContainer: Int,
+    val onPrimaryContainer: Int,
+    val secondaryContainer: Int,
+    val onSecondaryContainer: Int,
+    val tertiaryContainer: Int,
+    val onTertiaryContainer: Int,
+    val surface: Int,
+    val onSurface: Int,
+    val onSurfaceVariant: Int,
+    val surfaceContainer: Int,
+    val surfaceContainerLow: Int,
+    val surfaceContainerHigh: Int,
+    val surfaceContainerHighest: Int,
+    val outline: Int,
+    val outlineVariant: Int,
+    val error: Int,
+    val errorContainer: Int,
+    val onErrorContainer: Int,
     /**
      * 抬升色的基色。[surfaceAtElevation] 就是拿它按透明度压到 surface 上。
      *
@@ -41,14 +40,14 @@ class NativeChatTheme(
      * `surfaceColorAtElevation(8.dp)` —— 两者在自定义调色板下差别明显，
      * 所以这里要把 tint 一起带过来自己算。
      */
-    @JvmField val surfaceTint: Int,
+    val surfaceTint: Int,
     /**
      * 「这条会话正在跑」的小圆点。
      *
      * 原版取 `MaterialTheme.extendColors.green6`，不在 colorScheme 里，
      * 所以单独带一份进来。
      */
-    @JvmField val runningIndicator: Int,
+    val runningIndicator: Int,
 ) {
 
     /**

@@ -46,7 +46,6 @@ object UserBubbleShape {
      * @param joinedToPrevious 与上一条同角色消息相邻（这条不是组首）
      * @param joinedToNext     与下一条同角色消息相邻（这条不是组尾）
      */
-    @JvmStatic
     fun sharpCorners(joinedToPrevious: Boolean, joinedToNext: Boolean): BooleanArray {
         val sharp = BooleanArray(4)
         when {
@@ -82,12 +81,10 @@ object UserBubbleShape {
     }
 
     /** 静止形态的四角半径（dp）。 */
-    @JvmStatic
     fun restingRadiusDp(sharp: BooleanArray, roundDp: Float, sharpDp: Float): FloatArray =
         FloatArray(4) { if (sharp[it]) sharpDp else roundDp }
 
     /** 按下形态的四角半径（dp）：圆角收向 small 档，尖角原地不动。 */
-    @JvmStatic
     fun pressedRadiusDp(sharp: BooleanArray, roundDp: Float, sharpDp: Float): FloatArray {
         val pressedRound = min(roundDp, PRESSED_ROUND_RADIUS_DP)
         return FloatArray(4) { if (sharp[it]) sharpDp else pressedRound }
@@ -99,14 +96,12 @@ object UserBubbleShape {
      * [t] 夹在 0..1：松开时的回弹曲线会过冲，过冲后的负半径会让
      * 形状画出反向圆角，宁可把回弹的尾巴截掉。
      */
-    @JvmStatic
     fun lerpDp(from: FloatArray, to: FloatArray, t: Float): FloatArray {
         val clamped = t.coerceIn(0f, 1f)
         return FloatArray(4) { from[it] + (to[it] - from[it]) * clamped }
     }
 
     /** dp → px。 */
-    @JvmStatic
     fun toPx(radiusDp: FloatArray, density: Float): FloatArray =
         FloatArray(4) { (radiusDp[it].coerceAtLeast(0f)) * density }
 }

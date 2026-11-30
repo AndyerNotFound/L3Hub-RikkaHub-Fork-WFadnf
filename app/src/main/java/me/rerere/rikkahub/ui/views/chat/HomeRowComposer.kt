@@ -29,7 +29,6 @@ object HomeRowComposer {
      * @param sections 当前助手的全部段，顺序即显示顺序
      * @param tabKey   [ALL_CHATS_KEY] 或文件夹 id
      */
-    @JvmStatic
     fun compose(sections: List<HomeSectionRows>, tabKey: String?): List<HomeRow> =
         if (tabKey == null || tabKey == ALL_CHATS_KEY) allChats(sections)
         else folderTab(sections, tabKey)
@@ -45,7 +44,6 @@ object HomeRowComposer {
      * 缩进同样往前挪一格（[FOLDER_TAB_INDENT]），理由与文件夹 Tab 一致：
      * 这个视图里没有文件夹标题，日期标题就是最高级。
      */
-    @JvmStatic
     fun allChats(sections: List<HomeSectionRows>): List<HomeRow> {
         val rows = ArrayList<HomeRow>(sections.size * 4)
         for (section in sections) {
@@ -68,7 +66,6 @@ object HomeRowComposer {
      * 点了文件夹却看见所有对话。文件夹被删掉这种情况由桥接层的
      * `resolveFolderId` 先折成 null，走不到这里。
      */
-    @JvmStatic
     fun folderTab(sections: List<HomeSectionRows>, folderId: String): List<HomeRow> {
         for (section in sections) {
             if (folderId == section.folderId) {
@@ -81,6 +78,5 @@ object HomeRowComposer {
     }
 
     /** 文件夹标题行的键。段键加上前缀，避免与日期键、置顶键撞。 */
-    @JvmStatic
     fun folderHeaderKey(sectionKey: String): String = "f:$sectionKey"
 }

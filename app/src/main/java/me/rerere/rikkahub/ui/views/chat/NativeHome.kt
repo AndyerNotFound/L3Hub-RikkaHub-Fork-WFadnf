@@ -1967,7 +1967,6 @@ class NativeHome @JvmOverloads constructor(
         }
 
         /** 把字符串转 UUID 的口子，给桥接层用。 */
-        @JvmStatic
         fun toUuid(raw: String?): UUID? {
             if (raw == null) return null
             return try {

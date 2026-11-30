@@ -48,10 +48,10 @@ object NativeComposeHost {
      * 挂窗口那一拍会抛另一句。
      */
     class Env(
-        @JvmField val compositionContext: CompositionContext,
-        @JvmField val lifecycleOwner: LifecycleOwner,
-        @JvmField val savedStateRegistryOwner: SavedStateRegistryOwner,
-        @JvmField val viewModelStoreOwner: ViewModelStoreOwner?,
+        val compositionContext: CompositionContext,
+        val lifecycleOwner: LifecycleOwner,
+        val savedStateRegistryOwner: SavedStateRegistryOwner,
+        val viewModelStoreOwner: ViewModelStoreOwner?,
     )
 
     /**
@@ -62,7 +62,6 @@ object NativeComposeHost {
      *
      * @return 挂上去的 view；[content] 里已经可以接着调 `setContent`
      */
-    @JvmStatic
     fun mount(
         container: ViewGroup,
         env: Env,
@@ -88,7 +87,6 @@ object NativeComposeHost {
      * 窗口已经没了，收得更晚。显式销毁可以把 `DisposableEffect` 的清理、
      * 选图 launcher 的注销都放在该放的那一拍。
      */
-    @JvmStatic
     fun disposeChildren(container: ViewGroup) {
         for (i in container.childCount - 1 downTo 0) {
             (container.getChildAt(i) as? AbstractComposeView)?.disposeComposition()
