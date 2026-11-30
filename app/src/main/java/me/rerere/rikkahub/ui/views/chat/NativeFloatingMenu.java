@@ -193,7 +193,10 @@ public final class NativeFloatingMenu extends FrameLayout {
 
         if (theme != null) {
             menu.panel.setCardBackgroundColor(theme.surfaceContainer);
-            menu.panel.setStrokeColor(theme.outlineVariant);
+            // 不描边：这个面板也会被容器变换从按钮长出来，而变换画的形状只有填充色。
+            // 描边是卡片沿轮廓内侧自己描的一圈，收尾那几帧会浮在形状外面。
+            // 层次交给 cardElevation 的阴影
+            menu.panel.setStrokeWidth(0);
         }
         rows.bindRows(menu.layer.findViewById(R.id.l3_native_floating_menu_items), action -> {
             if (menu.phase == Phase.OPEN || menu.phase == Phase.OPENING) close(menu, action);

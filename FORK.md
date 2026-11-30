@@ -458,6 +458,8 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     那圈线会浮在变换的形状外面，看起来像「形状贴不上」。
     层次交给 `cardElevation` 的阴影。首卡与 `createGroupContainer` 现建的组卡
     都走 `applyCardColors`，两边都清掉
+  - `NativeFloatingMenu`（会话页「更多」那个浮层）同一套：`setStrokeWidth(0)`，
+    它的面板也是被 `MaterialContainerTransform` 从按钮长出来的
   - 菜单项主标题（`?attr/colorOnSurface`）、副标题（`colorOnSurfaceVariant`）、
     对勾（`colorPrimary`）—— 在 `addItemView` 里按运行期调色板逐个重灌
   - `setTheme` 之前只存字段，菜单**开着**时切调色板不会重刷：已渲染的 View 不会自己
