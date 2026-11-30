@@ -163,6 +163,8 @@ public final class NativeHome extends LinearLayout {
     private static final String ICON_ACTION_SETTINGS = "settings";
 
     private final LinearLayout header;
+    /** Tab 条那一层：夹在可收起区与列表之间，不参与收起。 */
+    private final FrameLayout tabBar;
     /** 会话列表的容器：每个 Tab 一个 {@link RecyclerView}，切 Tab 只换可见的那一个。 */
     private final FrameLayout listContainer;
     private final LinearLayout bottom;
@@ -405,6 +407,7 @@ public final class NativeHome extends LinearLayout {
 
         LayoutInflater.from(context).inflate(R.layout.l3_native_home, this, true);
         header = findViewById(R.id.l3_native_home_header);
+        tabBar = findViewById(R.id.l3_native_home_tab_bar);
         listContainer = findViewById(R.id.l3_native_home_list_container);
         bottom = findViewById(R.id.l3_native_home_bottom);
 
@@ -849,6 +852,9 @@ public final class NativeHome extends LinearLayout {
         }
         setNormalHeaderVisible(!enabled);
         if (enabled) updateSelectionCount(0);
+        // 进出多选都把顶部恢复成展开：多选期间不收起，
+        // 退出时若还停在收起态，工具条换回来会看不见
+        resetHeaderCollapse();
     }
 
     /** 多选工具条上的计数。 */
@@ -858,13 +864,23 @@ public final class NativeHome extends LinearLayout {
                 R.string.chat_page_selected_count, count));
     }
 
-    /** 顶栏里除工具条之外的那几块一起显隐。 */
+    /**
+     * 顶栏里除工具条之外的那几块一起显隐。
+     *
+     * <p>Tab 条也要一起藏：多选态下切 Tab 会换掉整份可见列表，
+     * 而勾选只记在当前那一份里 —— 换 Tab 等于把勾选丢了。
+     * 它已经从 header 移到 tabBar 那一层，所以这里要单独处理。
+     */
     private void setNormalHeaderVisible(boolean visible) {
-        if (header == null) return;
-        for (int i = 0; i < header.getChildCount(); i++) {
-            View child = header.getChildAt(i);
-            if (child == selectionBar) continue;
-            child.setVisibility(visible ? VISIBLE : GONE);
+        if (header != null) {
+            for (int i = 0; i < header.getChildCount(); i++) {
+                View child = header.getChildAt(i);
+                if (child == selectionBar) continue;
+                child.setVisibility(visible ? VISIBLE : GONE);
+            }
+        }
+        if (tabBar != null) {
+            tabBar.setVisibility(visible ? VISIBLE : GONE);
         }
     }
 
@@ -1088,6 +1104,130 @@ public final class NativeHome extends LinearLayout {
         for (TabList tab : tabLists.values()) tab.list.addOnScrollListener(l);
     }
 
+    // region 滚动收起顶部内容
+
+    /** 顶部那一块展开时的自然高度。收起时按它做插值，展开后不再重新量。 */
+    private int headerNaturalHeight = -1;
+
+    /** 0 = 完全展开，1 = 完全收起。 */
+    private float headerCollapse;
+
+    /** 收起动画进行中的那一条。方向反转时要先停掉它。 */
+    @Nullable
+    private ValueAnimator headerAnimator;
+
+    /** 上一次滚动事件里手指的方向：向下滚（内容上移）为 +1，向上滚为 -1。 */
+    private int lastScrollDirection;
+
+    /**
+     * 滚动时收起 / 展开顶部内容。
+     *
+     * <p>方向按「内容怎么动」算，与手指相反：手指往下拖，内容往上走，
+     * 这时把顶部收起来，把空间让给列表；往回滑（内容往下走）再展开。
+     *
+     * <p>只管 {@link #header}：Tab 条在 {@link #tabBar} 那一层，列表在下面，
+     * 两者都不参与收起。顶栏（聊天页那条工具条）根本不在这个 View 里，
+     * 所以它天然不受影响。
+     *
+     * <p>只在跨过阈值时切一次，不在每个像素上调高度：那会让列表每帧重新量一次，
+     * 滚动会抖。
+     */
+    private final RecyclerView.OnScrollListener headerCollapseListener =
+            new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    if (dy == 0) return;
+                    int direction = dy > 0 ? 1 : -1;
+                    lastScrollDirection = direction;
+                    // 内容往上走 = 用户往下翻，收起；反之展开
+                    if (direction > 0 && headerCollapse < 1f) {
+                        setHeaderCollapsed(true);
+                    } else if (direction < 0 && headerCollapse > 0f) {
+                        setHeaderCollapsed(false);
+                    }
+                }
+            };
+
+    /**
+     * 收起 / 展开顶部内容。
+     *
+     * <p>多选态不收：那时顶部换成工具条，收起会把「已选 N 项」一起藏掉。
+     * 关掉动效时直接落到终态。
+     */
+    void setHeaderCollapsed(boolean collapsed) {
+        float target = collapsed ? 1f : 0f;
+        if (headerCollapse == target) return;
+        if (selectionMode) return;
+
+        if (headerAnimator != null) {
+            headerAnimator.cancel();
+            headerAnimator = null;
+        }
+        if (headerNaturalHeight <= 0) headerNaturalHeight = header.getHeight();
+        if (headerNaturalHeight <= 0) {
+            // 还没量过：直接按可见性切，别去插值一个未知高度
+            header.setVisibility(collapsed ? GONE : VISIBLE);
+            headerCollapse = target;
+            return;
+        }
+        if (!animationsEnabled) {
+            applyHeaderCollapse(target);
+            return;
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(headerCollapse, target);
+        animator.setDuration(transformDurationMillis);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(a -> applyHeaderCollapse((float) a.getAnimatedValue()));
+        headerAnimator = animator;
+        animator.start();
+    }
+
+    /** 把收起比例落到 View 上：高度插值 + 透明度跟着走。 */
+    private void applyHeaderCollapse(float fraction) {
+        headerCollapse = fraction;
+        ViewGroup.LayoutParams lp = header.getLayoutParams();
+        if (lp != null) {
+            if (fraction <= 0f) {
+                // 展开到底：还原成自适应高度。留着插值算出来的固定值，
+                // 之后更新卡 / 备份卡出现时就会被那个旧高度裁掉。
+                //
+                // 这里**不清** headerNaturalHeight：清掉之后下一次收起会去读
+                // header.getHeight()，而此刻它刚被设成 wrap_content、还没重新布局，
+                // 读回来是 0 —— 于是「收起」直接跳成 GONE，动画没了。
+                // 缓存失效只发生在 buildHeader 重建子视图时。
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            } else {
+                int height = Math.round(headerNaturalHeight * (1f - fraction));
+                lp.height = Math.max(0, height);
+            }
+            header.setLayoutParams(lp);
+        }
+        header.setAlpha(1f - fraction);
+        // 收到 0 时彻底不占位，也不参与命中测试
+        header.setVisibility(fraction >= 1f ? GONE : VISIBLE);
+    }
+
+    /** 多选态结束时把顶部恢复成展开：那时工具条已经换回来了。 */
+    void resetHeaderCollapse() {
+        if (headerCollapse == 0f) return;
+        if (headerAnimator != null) {
+            headerAnimator.cancel();
+            headerAnimator = null;
+        }
+        // 不在这里清 headerNaturalHeight：同 applyHeaderCollapse 的理由 ——
+        // 复位之后 View 还没重新布局，下一次收起读 getHeight() 会读到 0
+        headerCollapse = 0f;
+        ViewGroup.LayoutParams lp = header.getLayoutParams();
+        if (lp != null) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            header.setLayoutParams(lp);
+        }
+        header.setAlpha(1f);
+        header.setVisibility(VISIBLE);
+    }
+
+    // endregion
+
     /** 当前可见的列表。还没推过数据时为 null。 */
     @Nullable
     public RecyclerView recyclerView() {
@@ -1140,6 +1280,8 @@ public final class NativeHome extends LinearLayout {
             adapter.setListener(new AdapterBridge());
             list.setAdapter(adapter);
             for (RecyclerView.OnScrollListener l : scrollListeners) list.addOnScrollListener(l);
+            // 滚动收起顶部内容：每个列表都挂，切 Tab 之后照样生效
+            list.addOnScrollListener(headerCollapseListener);
             // 换排序的待办要等新行真的填进来才兑现：submitList 的 DiffUtil 是异步的，
             // 提交那一刻列表里还是旧顺序的那批行，滚下去也没用。
             // 只覆盖两参的 onItemRangeChanged：三参版在基类里就是转发给它，
@@ -1250,6 +1392,8 @@ public final class NativeHome extends LinearLayout {
 
     private void buildHeader() {
         header.removeAllViews();
+        // 子视图换了一批，缓存的高度不再代表这一块 —— 下次收起时重量一次
+        headerNaturalHeight = -1;
         // 整块重建：下面每一行都会重新登记，旧的那批抓着刚被摘掉的 View
         dropTintJobsUnder(header);
 
@@ -1390,12 +1534,13 @@ public final class NativeHome extends LinearLayout {
                 true
         ), entryLp());
 
-        // 文件夹条 + 排序
+        // 文件夹条 + 排序。挂到 tab_bar 而不是 header：header 会随滚动收起，
+        // 而 Tab 要留在列表正上方不动
         View folderBar = LayoutInflater.from(getContext())
-                .inflate(R.layout.l3_native_home_folder_bar, header, false);
+                .inflate(R.layout.l3_native_home_folder_bar, tabBar, false);
         LinearLayout.LayoutParams folderLp = matchWrap();
         folderLp.topMargin = dp(4);
-        header.addView(folderBar, folderLp);
+        tabBar.addView(folderBar, folderLp);
         folderTabs = folderBar.findViewById(R.id.l3_native_folder_tabs);
         folderTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override

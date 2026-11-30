@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  侧边栏的骨架。
+  首页的骨架。
 
-  竖着三段：
-  - header：更新提醒、备份提醒、用户信息、快捷入口、文件夹条。固定在顶部不跟着滚。
-    矮屏（< 640dp）时把快捷入口折起来，否则会话列表会被挤没。
+  竖着四段：
+  - header：更新提醒、备份提醒、用户信息、快捷入口。**会跟着滚动收起**（见 collapseHeader）。
+  - tab_bar：文件夹 Tab + 排序。夹在可收起区与列表之间 —— 上方内容收起后它仍留在原地，
+    否则「收起到 Tab 上方」这句话就没有落点。
   - list_container：会话列表的落点。里面是每个文件夹 Tab 一份 RecyclerView，
     由 NativeHome 在运行期挂进去 —— 切 Tab 换的是可见的那一个，不是换数据。
   - bottom：助手选择器 + 一行圆形按钮（助手/菜单/收藏/统计/设置）。
+
+  顶栏（聊天页那条 64dp 工具条）不在这里：它属于 ChatPage，这块只是首页内容，
+  所以滚动只会收起这里的第一段，碰不到顶栏。
 
   布局对齐原版 RikkaHub 的 ChatDrawer：会话历史以外的部分保持原版形态。
 -->
@@ -19,12 +23,19 @@
     android:orientation="vertical"
     android:padding="8dp">
 
-  <!-- 顶部固定区 -->
+  <!-- 可收起区：滚动时高度收到 0 -->
   <LinearLayout
       android:id="@+id/l3_native_home_header"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
+      android:clipChildren="true"
       android:orientation="vertical" />
+
+  <!-- Tab 条：不参与收起，滚到哪都停在列表正上方 -->
+  <FrameLayout
+      android:id="@+id/l3_native_home_tab_bar"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content" />
 
   <!--
     会话列表的容器。里面不是一个 RecyclerView，而是每个文件夹 Tab 一份 ——
