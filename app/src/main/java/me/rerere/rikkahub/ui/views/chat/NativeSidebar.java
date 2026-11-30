@@ -1364,7 +1364,7 @@ public final class NativeSidebar extends LinearLayout {
             if (iconSlots.get(i).container == container) iconSlots.remove(i);
         }
         iconSlots.add(new IconSlot(container, iconKey, tint));
-        container.removeAllViews();
+        NativeComposeHost.disposeChildren(container);
         if (iconBinder != null) {
             iconBinder.bindIcon(container, iconKey, tint);
         }
@@ -1385,7 +1385,7 @@ public final class NativeSidebar extends LinearLayout {
                 iconSlots.remove(i);
                 continue;
             }
-            slot.container.removeAllViews();
+            NativeComposeHost.disposeChildren(slot.container);
             iconBinder.bindIcon(slot.container, slot.iconKey, slot.tint);
         }
     }
@@ -1420,23 +1420,23 @@ public final class NativeSidebar extends LinearLayout {
     private void rebuildSlots() {
         if (slotBinder == null) return;
         if (avatarSlot != null) {
-            avatarSlot.removeAllViews();
+            NativeComposeHost.disposeChildren(avatarSlot);
             slotBinder.bindSlot(avatarSlot, SLOT_USER_AVATAR);
             // 头像本体是 Compose 的 UIAvatar，它的 Surface 自带 onClick、会吃掉触摸 ——
             // 不铺一层转发，点头像那一片就点不开卡片了（整卡可点的语义会在这里断掉）。
             shieldAvatar();
         }
         if (updateCardSlot instanceof ViewGroup) {
-            ((ViewGroup) updateCardSlot).removeAllViews();
+            NativeComposeHost.disposeChildren((ViewGroup) updateCardSlot);
             slotBinder.bindSlot((ViewGroup) updateCardSlot, SLOT_UPDATE_CARD);
         }
         if (backupCardSlot instanceof ViewGroup) {
-            ((ViewGroup) backupCardSlot).removeAllViews();
+            NativeComposeHost.disposeChildren((ViewGroup) backupCardSlot);
             slotBinder.bindSlot((ViewGroup) backupCardSlot, SLOT_BACKUP_CARD);
         }
         View picker = bottom.findViewById(R.id.l3_native_sidebar_assistant_slot);
         if (picker instanceof ViewGroup) {
-            ((ViewGroup) picker).removeAllViews();
+            NativeComposeHost.disposeChildren((ViewGroup) picker);
             slotBinder.bindSlot((ViewGroup) picker, SLOT_ASSISTANT_PICKER);
         }
     }

@@ -28,13 +28,23 @@ import me.rerere.rikkahub.R;
  * <p>为什么这块是 Java 而不是 Compose：侧栏本体已经是 View 体系，弹层跟着走同一套，
  * 颜色从 {@link NativeChatTheme} 灌进来才和侧栏一致。头像本身仍是 Compose 的
  * {@code UIAvatar}（选图 / 裁剪 / emoji / URL 那一整套都在里面），由一个槽位挂进来。
+ *
+ * <p>槽位的挂载与销毁也归这里：{@link AvatarBinder} 只管把内容交给
+ * {@link NativeComposeHost#mount}，弹层关掉时由 {@link #releaseAvatar()} 把组合一起收掉。
+ * 弹层是独立窗口，{@code ComposeView} 拿不到宿主的组合 —— 只搬 owner 不够，
+ * 头像一进组合就会因为读不到 {@code LocalToaster} 而崩。
  */
 public final class NativeNicknameSheet {
 
     /** 昵称长度上限。与 {@code counterMaxLength} 保持一致。 */
     public static final int MAX_NICKNAME_LENGTH = 64;
 
-    /** 头像槽位的回调：由桥接层挂一个 ComposeView 进来。 */
+    /**
+     * 头像槽位的回调：由桥接层把 Compose 内容挂进容器。
+     *
+     * <p>容器每次 show 都是空的，挂载走 {@link NativeComposeHost#mount}，别自己
+     * {@code new ComposeView} —— 少了父组合，头像进组合就崩。
+     */
     public interface AvatarBinder {
         void bindAvatar(@NonNull ViewGroup container);
     }
@@ -89,6 +99,10 @@ public final class NativeNicknameSheet {
         saveButton.setOnClickListener(v -> commit());
         cancelButton.setOnClickListener(v -> dismiss());
 
+        // 弹层关掉（保存、取消、点外面、按返回）就把头像那一段组合收掉：
+        // 窗口已经没了，再等 detach 去收会晚一拍，DisposableEffect 的清理也跟着拖
+        dialog.setOnDismissListener(d -> releaseAvatar());
+
         // 键盘弹起时整块上推，输入框不会被盖住
         if (dialog.getWindow() != null) {
             dialog.getWindow().setSoftInputMode(
@@ -134,12 +148,19 @@ public final class NativeNicknameSheet {
         return dialog.isShowing();
     }
 
-    /** 把头像塞进槽位。每次 show 都重挂 —— ComposeView 的 owner 是弹层自己的窗口。 */
+    /** 把头像塞进槽位。每次 show 都重挂 —— ComposeView 不能跨弹层复用。 */
     private void bindAvatar() {
         if (!(avatarSlot instanceof ViewGroup)) return;
         ViewGroup container = (ViewGroup) avatarSlot;
-        container.removeAllViews();
+        NativeComposeHost.disposeChildren(container);
         if (avatarBinder != null) avatarBinder.bindAvatar(container);
+    }
+
+    /** 收掉头像那一段组合。弹层关掉时调，容器本身留着下次 show 重挂。 */
+    private void releaseAvatar() {
+        if (avatarSlot instanceof ViewGroup) {
+            NativeComposeHost.disposeChildren((ViewGroup) avatarSlot);
+        }
     }
 
     /** 保存：trim 之后校验，过了才回调。 */

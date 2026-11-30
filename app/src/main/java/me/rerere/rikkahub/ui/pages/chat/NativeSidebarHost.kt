@@ -22,26 +22,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.findViewTreeLifecycleOwner
-import androidx.lifecycle.findViewTreeViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.findViewTreeSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.CheckmarkCircle02
@@ -63,6 +59,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
+import me.rerere.rikkahub.ui.views.chat.NativeComposeHost
 import me.rerere.rikkahub.ui.views.chat.NativeNicknameSheet
 import me.rerere.rikkahub.ui.views.chat.NativeSidebar
 import me.rerere.rikkahub.ui.views.chat.SidebarRow
@@ -110,7 +107,23 @@ internal fun NativeSidebarHost(
     val activity = appContext as ComponentActivity
     val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
     val scope = rememberCoroutineScope()
-    val hostView = LocalView.current
+    // 侧栏里那几段 Compose 挂在 Java 造的视图里，不在 AndroidView 的组合树下。
+    // 不把宿主这一段组合交出去，它们会各自起一段孤立组合 —— 应用下发的 provider 一个都不继承，
+    // 头像进组合读 LocalToaster 就抛 "Not provided"。挂载与清理都在 NativeComposeHost。
+    val parentComposition = rememberCompositionContext()
+    val hostLifecycleOwner = LocalLifecycleOwner.current
+    val hostSavedStateOwner = LocalSavedStateRegistryOwner.current
+    val hostViewModelStoreOwner = LocalViewModelStoreOwner.current
+    val composeEnv = remember(
+        parentComposition, hostLifecycleOwner, hostSavedStateOwner, hostViewModelStoreOwner,
+    ) {
+        NativeComposeHost.Env(
+            parentComposition,
+            hostLifecycleOwner,
+            hostSavedStateOwner,
+            hostViewModelStoreOwner,
+        )
+    }
 
     val historyState = drawerVm.sidebarHistory.collectAsStateWithLifecycle()
     val history = historyState.value
@@ -197,35 +210,28 @@ internal fun NativeSidebarHost(
                 val sheet = NativeNicknameSheet(themedContext).apply {
                     setTheme(theme)
                     setAvatarBinder { container ->
-                        container.addView(
-                            ComposeView(container.context).apply {
-                                hostView.findViewTreeLifecycleOwner()?.let(::setViewTreeLifecycleOwner)
-                                hostView.findViewTreeSavedStateRegistryOwner()
-                                    ?.let(::setViewTreeSavedStateRegistryOwner)
-                                hostView.findViewTreeViewModelStoreOwner()
-                                    ?.let(::setViewTreeViewModelStoreOwner)
-                                setContent {
-                                    UIAvatar(
-                                        name = settings.displaySetting.userNickname
-                                            .ifBlank { appContext.getString(R.string.user_default_name) },
-                                        value = settings.displaySetting.userAvatar,
-                                        avatarSize = 88.dp,
-                                        videoPlayback = true,
-                                        onUpdate = { avatar ->
-                                            scope.launch {
-                                                listVm.updateSettings {
-                                                    it.copy(
-                                                        displaySetting = it.displaySetting.copy(
-                                                            userAvatar = avatar
-                                                        )
+                        NativeComposeHost.mount(container, composeEnv) { view ->
+                            view.setContent {
+                                UIAvatar(
+                                    name = settings.displaySetting.userNickname
+                                        .ifBlank { appContext.getString(R.string.user_default_name) },
+                                    value = settings.displaySetting.userAvatar,
+                                    avatarSize = 88.dp,
+                                    videoPlayback = true,
+                                    onUpdate = { avatar ->
+                                        scope.launch {
+                                            listVm.updateSettings {
+                                                it.copy(
+                                                    displaySetting = it.displaySetting.copy(
+                                                        userAvatar = avatar
                                                     )
-                                                }
+                                                )
                                             }
-                                        },
-                                    )
-                                }
+                                        }
+                                    },
+                                )
                             }
-                        )
+                        }
                     }
                     setListener(object : NativeNicknameSheet.Listener {
                         override fun onSave(nickname: String) {
@@ -244,46 +250,30 @@ internal fun NativeSidebarHost(
                     setTheme(theme)
 
                     setIconBinder { container, iconKey, tint ->
-                        container.addView(
-                            ComposeView(container.context).apply {
-                                // 图标这个 ComposeView 是本层 new 出来的，还没进视图树，
-                                // 光靠向上找 owner 会在挂窗口那一拍拿不到 Recomposer，
-                                // 所以跟插槽一样显式把宿主那套搬进来
-                                hostView.findViewTreeLifecycleOwner()?.let(::setViewTreeLifecycleOwner)
-                                hostView.findViewTreeSavedStateRegistryOwner()
-                                    ?.let(::setViewTreeSavedStateRegistryOwner)
-                                setContent {
-                                    Icon(
-                                        imageVector = sidebarIcon(iconKey),
-                                        contentDescription = null,
-                                        tint = Color(tint),
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(1.dp),
-                                    )
-                                }
+                        NativeComposeHost.mount(container, composeEnv) { view ->
+                            view.setContent {
+                                Icon(
+                                    imageVector = sidebarIcon(iconKey),
+                                    contentDescription = null,
+                                    tint = Color(tint),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(1.dp),
+                                )
                             }
-                        )
+                        }
                     }
 
                     setSlotBinder { container, slot ->
-                        container.addView(
-                            ComposeView(container.context).apply {
-                                // 整块组件要读 koin 与 CompositionLocal，把宿主那套搬进来
-                                hostView.findViewTreeLifecycleOwner()?.let(::setViewTreeLifecycleOwner)
-                                hostView.findViewTreeSavedStateRegistryOwner()
-                                    ?.let(::setViewTreeSavedStateRegistryOwner)
-                                hostView.findViewTreeViewModelStoreOwner()
-                                    ?.let(::setViewTreeViewModelStoreOwner)
-                                setContent {
-                                    SidebarSlot(
-                                        slot = slot,
-                                        listVm = listVm,
-                                        onNavigateSettings = onOpenSettings,
-                                    )
-                                }
+                        NativeComposeHost.mount(container, composeEnv) { view ->
+                            view.setContent {
+                                SidebarSlot(
+                                    slot = slot,
+                                    listVm = listVm,
+                                    onNavigateSettings = onOpenSettings,
+                                )
                             }
-                        )
+                        }
                     }
 
                     setConversationListListener(object : NativeSidebar.ConversationListListener {
