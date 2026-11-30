@@ -323,6 +323,19 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     （1 秒后自动放行，避免某一下没被接住时侧栏卡死）
   - 文件夹被删时它那份列表跟着摘掉；找不到对应段时给空列表，不回退成全部对话
 - 侧栏颜色按原版 RikkaHub 的色卡接回（全部走运行期调色板，不再读静态主题的 baseline 紫灰）：
+  - **底栏那五颗按钮一度全是绿的**：`NativeSidebar` 的构造函数里就跑
+    `buildHeader()` / `buildBottom()`，那时 `theme` 还是 null，`colorAttr()` 全部落到
+    XML 的 `Theme.L3Hub.NativeChat` —— 那是 Neko 的青绿色卡（`#2C6A63` 那一族）。
+    之后 Kotlin 侧推下运行期调色板，但 `setTheme` 只重灌了文件夹条 / 顶栏文字 /
+    底板 / 用户卡四处，底栏按钮、快捷入口那几行、排序按钮、多选「取消」建好就再没碰过颜色。
+  - 修法不是给每处补一个 `applyXxxColors()`（补漏一处就是一排绿按钮），
+    而是把「上色」做成可重跑的动作：`tint(anchor, () -> {...})` 登记，
+    建的时候跑一次、拿到调色板再统一跑一遍（`applyTintJobs`）。
+    已经在 `apply*` 里覆盖的不再登记，免得同一次换配色刷两遍。
+  - 登记项带存活判断（锚点是否还在这一层视图树里），整块重建
+    （`buildHeader` / `buildBottom` 先 `removeAllViews`）时当场 `dropTintJobsUnder` 清掉。
+    「刚建好还没 addView」与「已经摘下去」在祖先链里都是找不到，所以
+    `TintJob.isAlive()` 补一条：锚点还没 attach 到窗口就算活着
   - 底板 `surfaceContainerLow`（原版 `ModalDrawerSheet` 的 `drawerContainerColor`）
   - 当前会话高亮 `surfaceColorAtElevation(8.dp)`：拿 `surfaceTint` 按 M3 公式
     `alpha = (4.5·ln(elev+1)+2)/100` 叠到 `surface` 上（约 11.9%），不是写死的 `surfaceContainerHigh`

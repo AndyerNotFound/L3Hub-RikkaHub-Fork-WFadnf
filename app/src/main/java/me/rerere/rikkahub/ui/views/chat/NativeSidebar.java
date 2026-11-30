@@ -223,6 +223,111 @@ public final class NativeSidebar extends LinearLayout {
      */
     private final List<IconSlot> iconSlots = new ArrayList<>();
 
+    /**
+     * 「换配色时要重跑一遍」的上色动作。
+     *
+     * <p>为什么要有这一层：{@code colorAttr()} 是把 attr 当场解析成 int 的，
+     * 建视图那一刻解析出来的是什么就永远是什么。而构造 {@code NativeSidebar} 时
+     * 运行期调色板还没推下来（{@code theme == null}），于是所有颜色都落到静态的
+     * {@code Theme.L3Hub.NativeChat} —— 那是 Neko 的青绿色卡，底栏五颗按钮全绿。
+     *
+     * <p>与其给每一处补一个 {@code applyXxxColors()}（补漏一处就是一排绿按钮），
+     * 不如让「上色」本身成为一个可重跑的动作：建的时候跑一次，拿到调色板再跑一次。
+     */
+    private final List<Runnable> tintJobs = new ArrayList<>();
+
+    /**
+     * 把登记过的上色动作全部重跑一遍。
+     *
+     * <p>已经不在视图树上的登记先摘掉：顶栏与底栏会整块重建
+     * （{@code buildHeader()} / {@code buildBottom()} 都是先 {@code removeAllViews()}），
+     * 旧的那批 Runnable 抓着已经摘下来的 View，重跑只是白做功。
+     *
+     * <p>判存活用「锚点的最近祖先是不是 this」—— 但**建视图期间不算**：
+     * {@code buildEntry()} 里登记时那一行还没 addView 进来，那一刻判必然为 false，
+     * 于是第一次 setTheme 就会把它当死引用扔掉，那几行永远停在静态主题的颜色上。
+     * 所以 TintJob 分两段：登记时无条件先跑一次，之后才看存活。
+     */
+    private void applyTintJobs() {
+        for (int i = tintJobs.size() - 1; i >= 0; i--) {
+            Runnable job = tintJobs.get(i);
+            if (job instanceof TintJob && !((TintJob) job).isAlive()) {
+                tintJobs.remove(i);
+                continue;
+            }
+            job.run();
+        }
+    }
+
+    /** 带存活判断的上色动作：锚在一个 View 上，那个 View 离开视图树后就不用再跑了。 */
+    private final class TintJob implements Runnable {
+        @NonNull private final View anchor;
+        @NonNull private final Runnable body;
+
+        TintJob(@NonNull View anchor, @NonNull Runnable body) {
+            this.anchor = anchor;
+            this.body = body;
+        }
+
+        /**
+         * 锚点还在这一层视图树里吗。
+         *
+         * <p>「还没挂上来」与「已经摘下去」在 {@link #isSlotAlive} 眼里是同一件事
+         * （祖先链里找不到 this），所以这里补一条：锚点自己还没 attach 到任何窗口时，
+         * 说明它正处在「刚建好、马上要 addView」的中间态，算活着。
+         */
+        boolean isAlive() {
+            if (!anchor.isAttachedToWindow()) return true;
+            return isSlotAlive(anchor);
+        }
+
+        @Override
+        public void run() {
+            body.run();
+        }
+    }
+
+    /**
+     * 摘掉锚在 [root] 这棵子树里的上色登记。
+     *
+     * <p>整块重建之前调一次：{@code removeAllViews()} 之后那些 View 已经离开树，
+     * 靠 {@link TintJob#isAlive()} 也能慢慢筛掉，但要等到下一次 {@code setTheme} ——
+     * 中间这段时间它们还占着内存、也可能被误跑一遍。这里当场清干净。
+     */
+    private void dropTintJobsUnder(@NonNull View root) {
+        for (int i = tintJobs.size() - 1; i >= 0; i--) {
+            Runnable job = tintJobs.get(i);
+            if (job instanceof TintJob) {
+                View anchor = ((TintJob) job).anchor;
+                if (anchor == root || isDescendantOf(anchor, root)) {
+                    tintJobs.remove(i);
+                }
+            }
+        }
+    }
+
+    /** [view] 是不是 [ancestor] 的后代（含自身）。 */
+    private static boolean isDescendantOf(@NonNull View view, @NonNull View ancestor) {
+        ViewParent parent = view.getParent();
+        while (parent != null) {
+            if (parent == ancestor) return true;
+            if (!(parent instanceof View)) return false;
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
+    /**
+     * 登记一个锚在 [anchor] 上的上色动作，并立刻执行一次。
+     *
+     * <p>立刻执行这一下是必要的：调用方建完这个 View 就返回了，不指望下一次
+     * {@code setTheme} 才把颜色刷上 —— 那一帧会是空白的。
+     */
+    private void tint(@NonNull View anchor, @NonNull Runnable body) {
+        tintJobs.add(new TintJob(anchor, body));
+        body.run();
+    }
+
     /** 一个图标位的登记项。 */
     private static final class IconSlot {
         @NonNull final ViewGroup container;
@@ -267,8 +372,11 @@ public final class NativeSidebar extends LinearLayout {
 
         buildHeader();
         buildBottom();
-        // 主题还没推下来的那一小段用静态主题兜底；setTheme 会立刻覆盖成运行期调色板
+        // 主题还没推下来的那一小段用静态主题兜底；setTheme 会立刻覆盖成运行期调色板。
+        // 文件夹条那几处没有走 tintJobs（TabLayout 的配色有自己的 apply），
+        // 所以这里补一次，免得调色板一直没推下来时 Tab 是没色的
         applySurfaceColor();
+        applyFolderTabColors();
     }
 
     // region 对外 API
@@ -290,12 +398,14 @@ public final class NativeSidebar extends LinearLayout {
 
     /**
      * 运行期调色板。侧边栏是用静态的 {@code Theme.L3Hub.NativeChat} inflate 的，
-     * 那套是 Material3 baseline 紫灰；不接这一份，侧边栏的强调色就跟界面其余部分对不上。
+     * 那套是 Neko 的青绿色卡（{@code #2C6A63} 那一族）；不接这一份，侧边栏的强调色
+     * 就跟界面其余部分对不上 —— 最显眼的是底栏那五颗按钮，全是绿的。
      */
     public void setTheme(@Nullable NativeChatTheme theme) {
         // 桥接层每帧都会推一次配色；实例没换就别让每个 Tab 重绑一遍
         if (this.theme == theme) return;
         this.theme = theme;
+
         for (TabList tab : tabLists.values()) {
             tab.adapter.setTheme(theme);
             tab.adapter.notifyDataSetChanged();
@@ -303,6 +413,12 @@ public final class NativeSidebar extends LinearLayout {
         applyFolderTabColors();
         applyHeaderTextColors();
         applySurfaceColor();
+        applyUserCardColors();
+        // 上面那几条只覆盖了「后来补了 apply 方法」的地方。剩下那些
+        // ——底栏五颗按钮、快捷入口那几行、排序按钮、多选工具条——
+        // 是在建视图时就把 colorAttr() 解析成 int 写死的，之后再也不看主题。
+        // 它们登记在 tintJobs 里，这里统一重跑一遍。
+        applyTintJobs();
     }
 
     /**
@@ -1000,6 +1116,8 @@ public final class NativeSidebar extends LinearLayout {
 
     private void buildHeader() {
         header.removeAllViews();
+        // 整块重建：下面每一行都会重新登记，旧的那批抓着刚被摘掉的 View
+        dropTintJobsUnder(header);
 
         // 多选工具条：进入多选后才出现，顶栏其余部分让位。
         // 原版是一条 surfaceContainerHigh 的圆角条（SelectionBar，RoundedCornerShape(12.dp)），
@@ -1009,13 +1127,12 @@ public final class NativeSidebar extends LinearLayout {
         selectionBar.setGravity(Gravity.CENTER_VERTICAL);
         selectionBar.setVisibility(GONE);
         selectionBar.setPadding(dp(12), dp(4), dp(12), dp(4));
-        selectionBar.setBackground(roundedBarBackground(colorAttr(
-                com.google.android.material.R.attr.colorSurfaceContainerHigh), 12));
+        // 背景与三颗字的颜色由 applyHeaderTextColors() 负责 —— 它本来就在 setTheme 里跑，
+        // 这里不再登记，免得同一次换配色刷两遍
 
         TextView count = new TextView(getContext());
         count.setTextAppearance(
                 com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-        count.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
         selectionCount = count;
         selectionBar.addView(count, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1024,7 +1141,6 @@ public final class NativeSidebar extends LinearLayout {
         delete.setText(getContext().getString(R.string.chat_page_delete));
         delete.setTextAppearance(
                 com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
-        delete.setTextColor(colorAttr(androidx.appcompat.R.attr.colorError));
         delete.setPadding(dp(12), dp(6), dp(12), dp(6));
         selectionDelete = delete;
         delete.setOnClickListener(v -> {
@@ -1049,9 +1165,10 @@ public final class NativeSidebar extends LinearLayout {
         cancel.setText(getContext().getString(R.string.chat_page_cancel));
         cancel.setTextAppearance(
                 com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
-        cancel.setTextColor(colorAttr(
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
         cancel.setPadding(dp(12), dp(6), dp(12), dp(6));
+        // 「取消」这一颗 applyHeaderTextColors() 里没有，只能自己登记
+        tint(selectionBar, () -> cancel.setTextColor(
+                colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)));
         cancel.setOnClickListener(v -> {
             if (listener != null) listener.onExitSelection();
         });
@@ -1083,8 +1200,8 @@ public final class NativeSidebar extends LinearLayout {
         avatarSlot = user.findViewById(R.id.l3_native_user_avatar);
         avatarSlot.setTag(SLOT_USER_AVATAR);
         FrameLayout nameEdit = user.findViewById(R.id.l3_native_user_name_edit);
-        bindIconNow(nameEdit, ICON_PENCIL, colorAttr(
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
+        tint(nameEdit, () -> bindIconNow(nameEdit, ICON_PENCIL, colorAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant)));
         userCard.setOnClickListener(v -> {
             if (listener != null) listener.onEditNickname();
         });
@@ -1166,15 +1283,16 @@ public final class NativeSidebar extends LinearLayout {
         sortCard.setOnClickListener(v -> {
             if (listener != null) listener.onSortClick(v);
         });
-        bindIconNow(folderBar.findViewById(R.id.l3_native_sort_icon), ICON_SORT,
-                colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
-
-        // Tab 与排序按钮的配色来自静态主题，接上运行期调色板
-        applyFolderTabColors();
-        sortCard.setCardBackgroundColor(colorAttr(
-                com.google.android.material.R.attr.colorSurfaceContainerLow));
-        sortCard.setRippleColor(stateLayer(colorAttr(
-                com.google.android.material.R.attr.colorOnSurface)));
+        // Tab 的配色有自己的 applyFolderTabColors()，setTheme 里已经直调，这里不重复登记。
+        // 排序按钮没有，建好就再没碰过颜色 —— 登记进来
+        tint(folderBar, () -> {
+            bindIconNow(folderBar.findViewById(R.id.l3_native_sort_icon), ICON_SORT,
+                    colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
+            sortCard.setCardBackgroundColor(colorAttr(
+                    com.google.android.material.R.attr.colorSurfaceContainerLow));
+            sortCard.setRippleColor(stateLayer(colorAttr(
+                    com.google.android.material.R.attr.colorOnSurface)));
+        });
 
         // 顶栏里的两个 Compose 插槽
         rebuildSlots();
@@ -1195,18 +1313,18 @@ public final class NativeSidebar extends LinearLayout {
         // Standard：不要容器、不要描边，只剩状态层。
         // 颜色从运行期调色板灌进来 —— 布局里那些 ?attr 走的是静态主题的 baseline 紫灰。
         MaterialCardView card = row.findViewById(R.id.l3_native_entry_card);
-        card.setCardBackgroundColor(Color.TRANSPARENT);
-        card.setStrokeWidth(0);
-        card.setRippleColor(stateLayer(colorAttr(
-                com.google.android.material.R.attr.colorOnSurface)));
-        card.setOnClickListener(v -> onClick.accept(v));
-
         TextView label = row.findViewById(R.id.l3_native_entry_text);
         label.setText(text);
-        label.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
-
-        bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey,
-                colorAttr(com.google.android.material.R.attr.colorOnSurface));
+        tint(row, () -> {
+            card.setCardBackgroundColor(Color.TRANSPARENT);
+            card.setStrokeWidth(0);
+            card.setRippleColor(stateLayer(colorAttr(
+                    com.google.android.material.R.attr.colorOnSurface)));
+            label.setTextColor(colorAttr(com.google.android.material.R.attr.colorOnSurface));
+            bindIconNow(row.findViewById(R.id.l3_native_entry_icon), iconKey,
+                    colorAttr(com.google.android.material.R.attr.colorOnSurface));
+        });
+        card.setOnClickListener(v -> onClick.accept(v));
 
         FrameLayout trailing = row.findViewById(R.id.l3_native_entry_trailing);
         LinearLayout main = row.findViewById(R.id.l3_native_entry_main);
@@ -1217,9 +1335,10 @@ public final class NativeSidebar extends LinearLayout {
             }
             // 图标挂在里面那个 18dp 的位里，不是挂在 40dp 的热区上 ——
             // 后者会把图标撑到跟热区一样大，比其余各行的图标粗一圈。
-            bindIconNow(row.findViewById(R.id.l3_native_entry_trailing_icon),
+            tint(trailing, () -> bindIconNow(
+                    row.findViewById(R.id.l3_native_entry_trailing_icon),
                     trailingIconKey,
-                    colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
+                    colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)));
             if (onTrailingClick != null) {
                 trailing.setOnClickListener(v -> onTrailingClick.accept(v));
             }
@@ -1241,6 +1360,7 @@ public final class NativeSidebar extends LinearLayout {
 
     private void buildBottom() {
         bottom.removeAllViews();
+        dropTintJobsUnder(bottom);
 
         // 助手选择器：整块交给 Compose
         FrameLayout pickerSlot = new FrameLayout(getContext());
@@ -1308,13 +1428,17 @@ public final class NativeSidebar extends LinearLayout {
     ) {
         if (button == null) return;
         button.setContentDescription(getContext().getString(descriptionRes));
-        button.setBackgroundTintList(ColorStateList.valueOf(colorAttr(
-                androidx.appcompat.R.attr.colorPrimary)));
-        button.setIconTint(ColorStateList.valueOf(colorAttr(
-                com.google.android.material.R.attr.colorOnPrimary)));
-        button.setStrokeWidth(0);
-        button.setRippleColor(stateLayer(colorAttr(
-                com.google.android.material.R.attr.colorOnPrimary)));
+        // 颜色要能随调色板重跑：构造这颗按钮时运行期调色板还没推下来，
+        // 当场解析会拿到静态主题的青绿（Neko 色卡），之后 setTheme 也不会再碰它
+        tint(button, () -> {
+            button.setBackgroundTintList(ColorStateList.valueOf(colorAttr(
+                    androidx.appcompat.R.attr.colorPrimary)));
+            button.setIconTint(ColorStateList.valueOf(colorAttr(
+                    com.google.android.material.R.attr.colorOnPrimary)));
+            button.setStrokeWidth(0);
+            button.setRippleColor(stateLayer(colorAttr(
+                    com.google.android.material.R.attr.colorOnPrimary)));
+        });
         button.setOnClickListener(v -> onClick.accept(v));
     }
 
