@@ -1433,19 +1433,20 @@ public final class NativeSidebar extends LinearLayout {
             if (trailingDescription != null) {
                 trailingButton.setContentDescription(trailingDescription);
             }
-            // 与主行同一套配色：同一层容器色、同一层状态层。两颗按钮并排时
-            // 一边有底色一边没有，看起来就像少画了半截
+            // Filled：容器是主色、图标与状态层落在 onPrimary 上。
+            // 搜索是这一行里的第二个动作，给它主色才分得清「点整行进历史」
+            // 和「点这里去搜索」
             tint(trailing, () -> {
                 trailingButton.setBackgroundTintList(ColorStateList.valueOf(
-                        colorAttr(com.google.android.material.R.attr.colorSurfaceContainer)));
+                        colorAttr(com.google.android.material.R.attr.colorPrimary)));
                 trailingButton.setRippleColor(stateLayer(colorAttr(
-                        com.google.android.material.R.attr.colorOnSurface)));
-                // 图标挂在里面那个 18dp 的位里，不是挂在 40dp 的热区上 ——
-                // 后者会把图标撑到跟热区一样大，比其余各行的图标粗一圈
+                        com.google.android.material.R.attr.colorOnPrimary)));
+                // 图标挂在里面那个 18dp 的位里，不是铺满按钮 ——
+                // 后者会把图标撑到 40dp 可见容器那么大，比其余各行的图标粗一圈
                 bindIconNow(
                         row.findViewById(R.id.l3_native_entry_trailing_icon),
                         trailingIconKey,
-                        colorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant));
+                        colorAttr(com.google.android.material.R.attr.colorOnPrimary));
             });
             if (onTrailingClick != null) {
                 trailingButton.setOnClickListener(v -> onTrailingClick.accept(v));

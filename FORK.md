@@ -364,10 +364,11 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 「聊天历史」行拆成两块：整行是「聊天历史」大按钮（weight 1），行尾一颗独立的
     40dp 搜索小按钮**并排**（原来叠在行上、不占宽）。两者各自有涟漪与热区 ——
     点搜索不会连带点亮整行
-  - 小按钮本身也是同一套样式的 `MaterialButton`：同底色（`colorSurfaceContainer`）、
-    同圆角、按下同样从 Full 收到 CornerSmall。两颗并排时是一对，而不是
-    「一条卡片旁边挂了个裸图标」。原来它只有一圈
-    `selectableItemBackgroundBorderless`，走的是静态主题的色，和主行对不上
+  - 小按钮走 M3 的 Filled icon button（`Widget.L3Hub.SidebarEntryTrailingButton`，
+    父样式 `Widget.Material3Expressive.Button.IconButton.Filled`）：实心 `colorPrimary`
+    容器、`colorOnPrimary` 图标与状态层、48dp 热区（可见 40dp）、按下同样从 Full
+    收到 CornerSmall。原来它只有一圈 `selectableItemBackgroundBorderless`，
+    走的是静态主题的色，跟主行对不上
   - 两个按钮之间留 4dp，正好等于 `entryLp()` 的 topMargin，也就是「聊天历史」与
     下面「媒体创作」那行之间的垂直间距，横竖对得上
   - 小按钮里 18dp 的图标位，与其余各行的图标等大；图标不再直接填满 40dp 热区

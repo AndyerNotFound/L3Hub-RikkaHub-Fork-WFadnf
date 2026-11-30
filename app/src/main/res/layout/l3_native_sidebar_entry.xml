@@ -30,7 +30,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
-  <!-- 主行。没有行尾按钮时 weight 把它撑满整行；有的话它自动让出 40dp + 4dp -->
+  <!-- 主行。没有行尾按钮时 weight 把它撑满整行；有的话它自动让出 48dp + 4dp -->
   <FrameLayout
       android:id="@+id/l3_native_entry_button_wrap"
       android:layout_width="0dp"
@@ -87,34 +87,27 @@
   <!--
     行尾那颗独立按钮。没有时 GONE，不占位。
 
-    与左边主行同构：一样是 MaterialButton、一样的底色、一样的圆角，
-    按下同样从 Full 收到 CornerSmall。两颗并排时看起来才是一对，
-    而不是「一条卡片旁边挂了个裸图标」。
+    M3 的 Filled icon button：实心容器、48dp 热区（可见 40dp），圆角走
+    `m3expressive_button_shape_state_list`，按下同样从 Full 收到 CornerSmall。
+    搜索是这一行里的第二个动作，给它主色 —— 一眼能看出它是按钮，不是装饰。
 
-    尺寸 40dp 是热区，里面的图标位是 18dp —— 与其余各行的图标等大。
-    图标要是直接填满 40dp，会比同屏别的图标大一圈，看着像换了一套图标。
+    里面的图标位是 18dp —— 与其余各行的图标等大。直接填满 40dp 的话，
+    会比同屏别的图标大一圈，看着像换了一套图标。
 
     图标位不点、不进无障碍树：点击与语义都由下面那颗按钮负责。
   -->
   <FrameLayout
       android:id="@+id/l3_native_entry_trailing"
-      android:layout_width="40dp"
-      android:layout_height="40dp"
+      android:layout_width="48dp"
+      android:layout_height="48dp"
       android:layout_marginStart="4dp"
       android:visibility="gone">
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/l3_native_entry_trailing_button"
-        style="@style/Widget.L3Hub.SidebarEntryButton"
+        style="@style/Widget.L3Hub.SidebarEntryTrailingButton"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:insetBottom="0dp"
-        android:insetLeft="0dp"
-        android:insetRight="0dp"
-        android:insetTop="0dp"
-        android:minHeight="0dp"
-        android:minWidth="0dp"
-        android:padding="0dp" />
+        android:layout_height="match_parent" />
 
     <FrameLayout
         android:id="@+id/l3_native_entry_trailing_icon"

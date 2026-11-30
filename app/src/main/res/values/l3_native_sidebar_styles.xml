@@ -46,4 +46,20 @@
   <style name="Widget.L3Hub.SidebarEntryButton" parent="Widget.Material3Expressive.Button.TextButton">
     <item name="android:textAllCaps">false</item>
   </style>
+
+  <!--
+    侧栏行尾那颗搜索按钮（M3 的 Filled icon button）。
+
+    `Widget.Material3Expressive.Button.IconButton` 本身就是 filled 那一版
+    （`materialThemeOverlay` 指向 `ThemeOverlay.Material3Expressive.Button.Filled`），
+    `.Filled` 只是它的别名。给到的是：可见容器 40dp、可点热区 48dp（四边 inset 4dp），
+    圆角走 `m3expressive_button_shape_state_list`，按下同样从 Full 收到 CornerSmall。
+
+    颜色不写在样式里：`colorContainer` 取的是静态主题的 colorPrimary（Neko 青绿），
+    跟运行期调色板对不上。底色 / 状态层 / 图标色由 NativeSidebar#buildEntry 重灌。
+  -->
+  <style name="Widget.L3Hub.SidebarEntryTrailingButton"
+      parent="Widget.Material3Expressive.Button.IconButton.Filled">
+    <item name="android:padding">0dp</item>
+  </style>
 </resources>
