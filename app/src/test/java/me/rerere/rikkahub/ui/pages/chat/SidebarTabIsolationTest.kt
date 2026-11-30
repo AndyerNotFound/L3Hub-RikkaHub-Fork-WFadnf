@@ -129,7 +129,7 @@ class SidebarTabIsolationTest {
 
     @Test
     fun `rebasing keeps the row key so DiffUtil still recognises the same row`() {
-        val row = SidebarRow.conversation("abc", "周报", false, false, false, 2)
+        val row = SidebarRow.conversation("abc", "周报", false, SidebarRow.Status.DONE, false, 2)
 
         val moved = row.rebased(-1)
         assertEquals(row.key, moved.key)
