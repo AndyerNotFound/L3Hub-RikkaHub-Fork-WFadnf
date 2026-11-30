@@ -293,7 +293,10 @@ class NativeSelectMenu(private val context: Context) {
             true, // 让弹层窗口先处理系统返回
         )
         // 点击全屏弹层内的空白处由 backdrop 接收。保留窗口外事件用于弹层被系统裁剪的情形。
-        shown.background = ColorDrawable(Color.TRANSPARENT)
+        // 只能走 setBackgroundDrawable：PopupWindow 没有 setBackground(Drawable)，
+        // Kotlin 把 getBackground() 合成成只读属性，写不进去
+        @Suppress("DEPRECATION")
+        shown.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         shown.isOutsideTouchable = true
         shown.inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
         shown.animationStyle = 0
