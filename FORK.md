@@ -346,6 +346,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
     状态色是语义色（像红绿灯），换一套品牌配色不该让「失败」变成另一个红。
     取值对齐 `extendColors` 的浅色那一套（`#00B42A` / `#9E9E9E` / `#F53F3F` / `#E0A030`）。
     形状与配色四套齐了，但「失败」「归档」的数据源还没接 —— 会话模型上暂时没那两个字段
+- 归档（`Conversation.isArchived`）：
+  - DB 39 → 40，手写 `Migration_39_40` 加 `is_archived` 列（`INTEGER NOT NULL DEFAULT 0`）。
+    `app/schemas` 只到 `35.json` —— 36 起就没再提交过 schema，AutoMigration 没有上一版
+    快照可比对，只能 `ALTER TABLE`
+  - 归档不删数据、不隐藏：侧栏里照列，行首图标换成黄盒；长按菜单里再点一次解除。
+    文案随 `isArchived` 在「归档聊天 / 解除归档」之间切
+  - 侧栏状态判断里归档优先于运行态：一条会话被收起来了，还在不在跑都不该盖住那个黄盒
   - 文件夹 Tab 的选中文字与指示线 `primary`、未选中 `onSurfaceVariant`
     （对齐 `Widget.Material3.TabLayout` 的 `m3_tabs_text_color.xml`）
   - 多选工具条铺 `surfaceContainerHigh` 圆角条，删除字 `error`
