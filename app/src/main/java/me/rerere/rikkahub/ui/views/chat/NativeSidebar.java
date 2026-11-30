@@ -139,7 +139,6 @@ public final class NativeSidebar extends LinearLayout {
     private static final String ICON_MEDIA = "media";
     private static final String ICON_TRANSLATE = "translate";
     private static final String ICON_SORT = "sort";
-    private static final String ICON_PENCIL = "pencil";
     private static final String ICON_FOLDER = "folder";
 
     /**
@@ -1301,9 +1300,6 @@ public final class NativeSidebar extends LinearLayout {
         greeting = user.findViewById(R.id.l3_native_user_greeting);
         avatarSlot = user.findViewById(R.id.l3_native_user_avatar);
         avatarSlot.setTag(SLOT_USER_AVATAR);
-        FrameLayout nameEdit = user.findViewById(R.id.l3_native_user_name_edit);
-        tint(nameEdit, () -> bindIconNow(nameEdit, ICON_PENCIL, colorAttr(
-                com.google.android.material.R.attr.colorOnSurfaceVariant)));
         userCard.setOnClickListener(v -> {
             if (listener != null) listener.onEditNickname();
         });

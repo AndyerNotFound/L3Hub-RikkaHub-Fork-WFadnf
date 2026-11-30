@@ -15,7 +15,6 @@ import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.Sparkles
-import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Pin
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Settings03
@@ -41,9 +40,6 @@ internal fun sidebarIcon(key: String): ImageVector = when (key) {
     // 文件夹条与排序
     "sort" -> HugeIcons.Sorting01
     "folder" -> HugeIcons.Folder01
-
-    // 用户区
-    "pencil" -> HugeIcons.PencilEdit01
 
     // 底部那排圆按钮 —— 与原版 ChatDrawer 底栏一一对应，别拿形状相近的顶替
     "assistant" -> HugeIcons.LookTop

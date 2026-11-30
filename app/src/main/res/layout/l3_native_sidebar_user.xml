@@ -62,12 +62,6 @@
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textColor="?attr/colorOnSurface" />
 
-        <!-- 行尾一支铅笔：整卡已经可点，这里只是「能改」的提示，不再单独挂点击 -->
-        <FrameLayout
-            android:id="@+id/l3_native_user_name_edit"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="6dp" />
       </LinearLayout>
 
       <TextView
