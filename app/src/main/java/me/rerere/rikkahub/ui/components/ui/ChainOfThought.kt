@@ -93,7 +93,7 @@ internal class ChainOfThoughtStepStates {
  * 供步骤读写的展开态宿主。没有外层 [ChainOfThought] 时（比如单测或预览里单独用
  * 一个步骤）退回一份本地的，行为与提升之前一致。
  */
-val LocalChainOfThoughtStepStates = compositionLocalOf<ChainOfThoughtStepStates?> { null }
+internal val LocalChainOfThoughtStepStates = compositionLocalOf<ChainOfThoughtStepStates?> { null }
 
 /**
  * 思考段的状态宿主：按思考段的稳定 id 持有 `ReasoningState`。
@@ -107,7 +107,7 @@ val LocalChainOfThoughtStepStates = compositionLocalOf<ChainOfThoughtStepStates?
  * 与 [ChainOfThoughtStepStates] 同一套思路，只是这里装的是重一点的对象。
  */
 @Stable
-class ReasoningStateRegistry {
+internal class ReasoningStateRegistry {
     private val states = mutableMapOf<String, Any>()
 
     /**
@@ -121,7 +121,7 @@ class ReasoningStateRegistry {
 }
 
 /** 卡片层的思考段状态宿主；没有外层时（单测 / 预览）为 null，调用方退回本地 remember。 */
-val LocalReasoningStateRegistry = compositionLocalOf<ReasoningStateRegistry?> { null }
+internal val LocalReasoningStateRegistry = compositionLocalOf<ReasoningStateRegistry?> { null }
 
 /**
  * 以时间线/步骤卡片的形式展示一组思考过程。
