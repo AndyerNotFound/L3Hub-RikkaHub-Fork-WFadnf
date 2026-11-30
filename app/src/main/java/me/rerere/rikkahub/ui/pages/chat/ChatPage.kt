@@ -395,10 +395,8 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                 state = pageState.copy(sidebarOpen = false),
                 actions = pageActions.copy(
                     onOpenSidebar = {
-                        // 这里在 ChatPageContent 里，拿不到 ChatPage 那个 appContext；
-                        // 本作用域有 context（LocalContext.current）
-                        context.startActivity(
-                            SidebarActivity.intent(context, conversationId.toString())
+                        appContext.startActivity(
+                            SidebarActivity.intent(appContext, conversationId.toString())
                         )
                     },
                 ),

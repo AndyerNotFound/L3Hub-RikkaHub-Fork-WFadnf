@@ -63,9 +63,9 @@ class SidebarActivity : NavActivity() {
     }
 
     /** 退场只淡出：容器变换已经把那一行画到会话窗口的 overlay 上了。 */
-    private fun fadeOut(duration: Int) =
+    private fun fadeOut(duration: Long) =
         com.google.android.material.transition.platform.MaterialFade().apply {
-            this.duration = duration.toLong()
+            this.duration = duration
         }
 
     /**
@@ -77,9 +77,9 @@ class SidebarActivity : NavActivity() {
      *
      * <p>距离与曲线由 material 按主题自己取（30dp / motionEasingEmphasized）。
      */
-    private fun sharedAxis(forward: Boolean, duration: Int) =
+    private fun sharedAxis(forward: Boolean, duration: Long) =
         MaterialSharedAxis(MaterialSharedAxis.X, forward).apply {
-            this.duration = duration.toLong()
+            this.duration = duration
             // 两个窗口之间不铺遮罩：它们是同一层里的相邻两页
             excludeTarget(android.R.id.background, true)
             excludeTarget(android.R.id.statusBarBackground, true)

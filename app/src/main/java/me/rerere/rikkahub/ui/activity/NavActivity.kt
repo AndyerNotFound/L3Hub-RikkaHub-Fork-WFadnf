@@ -180,6 +180,7 @@ abstract class NavActivity : ComponentActivity() {
 
         // 第一帧画出来之后才放行进场：提前放行会让变换拿到 0 尺寸的终点，
         // 观感变成「先淡进来，再从按钮长一次」
+        val content = findViewById<View>(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
