@@ -43,50 +43,24 @@ class SidebarTabIsolationTest {
     }
 
     @Test
-    fun `all chats tab keeps every conversation with folder headers`() {
+    fun `all chats tab keeps every conversation`() {
         val sections = sections(
             history(listOf(work, life), listOf(chat(work.id, "周报"), chat(life.id, "买菜"), chat(null, "随笔")))
         )
         val all = SidebarRowComposer.allChats(sections)
 
-        // 「聊天」那一份要带文件夹标题，它才是分组视图
-        assertEquals(
-            listOf("f:unfiled:$assistantId", "f:${work.id}", "f:${life.id}"),
-            all.filter { it.kind == SidebarRow.Kind.FOLDER_HEADER }.map { it.key },
-        )
-        assertEquals(
-            setOf("随笔", "周报", "买菜"),
-            titles(all).toSet(),
-        )
-        assertTrue(all.any { it.kind == SidebarRow.Kind.FOLDER_HEADER })
+        assertEquals(setOf("随笔", "周报", "买菜"), titles(all).toSet())
     }
 
     @Test
-    fun `folder tab has no folder header because the tab already says it`() {
+    fun `neither view renders a folder header because the tab is the top level`() {
         val sections = sections(history(listOf(work), listOf(chat(work.id, "周报"))))
 
+        // 文件夹标题那一层整条下线了：日期标题就是最高级，两个视图版式一致。
+        assertTrue(SidebarRowComposer.allChats(sections).none { it.kind == SidebarRow.Kind.FOLDER_HEADER })
         assertTrue(SidebarRowComposer.folderTab(sections, work.id.toString()).none {
             it.kind == SidebarRow.Kind.FOLDER_HEADER
         })
-    }
-
-    @Test
-    fun `folding a folder only hides it in the all chats tab`() {
-        val conversation = chat(work.id, "周报")
-        val snapshot = history(listOf(work), listOf(conversation))
-        val collapsedKey = SidebarRowComposer.folderHeaderKey(work.id.toString())
-        val sections = sections(snapshot, collapsed = setOf(collapsedKey))
-
-        // 全量视图里只剩一个标题
-        assertEquals(
-            listOf(SidebarRow.Kind.FOLDER_HEADER),
-            SidebarRowComposer.allChats(sections).map { it.kind },
-        )
-        // 文件夹 Tab 里照常显示会话：那里没有标题可以收
-        assertEquals(
-            listOf("周报"),
-            titles(SidebarRowComposer.folderTab(sections, work.id.toString())),
-        )
     }
 
     @Test
@@ -127,20 +101,18 @@ class SidebarTabIsolationTest {
     }
 
     @Test
-    fun `folder tab pulls its rows one level forward because the tab is the top level`() {
+    fun `both views put the date header at depth zero and the conversation right below`() {
         val conversation = chat(work.id, "周报")
         val sections = sections(history(listOf(work), listOf(conversation)))
 
-        // 全量视图：文件夹标题 0 → 日期标题 1 → 会话 2
-        val all = SidebarRowComposer.allChats(sections)
-        assertEquals(0, all.first { it.kind == SidebarRow.Kind.FOLDER_HEADER }.depth)
-        assertEquals(1, all.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
-        assertEquals(2, all.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
-
-        // 文件夹 Tab：没有文件夹标题，日期标题就是最高级 0 → 会话 1
-        val tab = SidebarRowComposer.folderTab(sections, work.id.toString())
-        assertEquals(0, tab.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
-        assertEquals(1, tab.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+        // 两个视图都没有文件夹标题那一层，摊平之后版式相同：日期 0 → 会话 1
+        for (rows in listOf(
+            SidebarRowComposer.allChats(sections),
+            SidebarRowComposer.folderTab(sections, work.id.toString()),
+        )) {
+            assertEquals(0, rows.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
+            assertEquals(1, rows.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+        }
     }
 
     @Test
@@ -150,7 +122,7 @@ class SidebarTabIsolationTest {
         )
         val tab = SidebarRowComposer.folderTab(sections, work.id.toString())
 
-        // 置顶标题在全量视图里就是 0，往前挪一格会变负数 —— 压回 0
+        // 置顶标题摊平时就是 0，往前挪一格会变负数 —— 压回 0
         assertEquals(0, tab.first { it.kind == SidebarRow.Kind.PINNED_HEADER }.depth)
         assertEquals(1, tab.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
     }

@@ -4,6 +4,8 @@ import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.views.chat.SidebarRow
+import me.rerere.rikkahub.ui.views.chat.SidebarRowComposer
+import me.rerere.rikkahub.ui.views.chat.SidebarSectionRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,22 +26,36 @@ class SidebarHistoryTest {
     private val secondWeekKey = "d:${second.id}:$week"
     private val unfiledWeekKey = "d:unfiled:$assistantId:$week"
     private val otherUnfiledWeekKey = "d:unfiled:$otherAssistantId:$week"
+    // 「聊天」Tab 只有一个段，段键是空串，于是周键里夹着一个空段。
+    private val allChatsWeekKey = "d::$week"
 
     @Test
-    fun `activity changes section order without moving tabs or changing the selected folder`() {
+    fun `activity changes folder order without moving tabs or changing the selected folder`() {
         val firstChat = chat(first.id)
         val secondChat = chat(second.id).copy(updateAt = timestamp.plusSeconds(1))
         val updatedFirst = firstChat.copy(updateAt = timestamp.plusSeconds(2))
         val before = history(listOf(first, second), listOf(secondChat, firstChat))
         val after = history(listOf(first, second), listOf(updatedFirst, secondChat))
 
-        assertEquals(listOf(second.id, first.id), before.sections.map { it.folderId })
-        assertEquals(listOf(first.id, second.id), after.sections.map { it.folderId })
+        // 文件夹 Tab 按段内最新一条会话排，最新在前；仓库给的是创建顺序，不参与。
+        assertEquals(listOf(second.id, first.id), before.folders.map { it.id })
+        assertEquals(listOf(first.id, second.id), after.folders.map { it.id })
         for (snapshot in listOf(before, after)) {
-            assertEquals(listOf(first.id, second.id), snapshot.folders.map { it.id })
             assertEquals(second.id, snapshot.resolveFolderId(second.id))
             assertEquals(listOf(secondChat.id.toString()), rows(snapshot, second.id).conversationIds())
         }
+    }
+
+    @Test
+    fun `flipping the direction reverses the folder tabs`() {
+        val snapshot = history(
+            folders = listOf(first, second),
+            chats = listOf(chat(first.id), chat(second.id).copy(updateAt = timestamp.plusSeconds(1))),
+            descending = false,
+        )
+
+        // 同一批会话，方向翻过来，Tab 顺序也就跟着翻。
+        assertEquals(listOf(first.id, second.id), snapshot.folders.map { it.id })
     }
 
     @Test
@@ -62,36 +78,35 @@ class SidebarHistoryTest {
             chat(second.id),
         )
         val snapshot = history(listOf(first, second), chats)
-        val firstKeys = rows(snapshot, first.id).groupHeaderKeys()
-        val secondKeys = rows(snapshot, second.id).groupHeaderKeys()
-        val allRows = rows(snapshot, null)
-        val allKeys = allRows.groupHeaderKeys()
 
         // 两个同名文件夹靠 id 区分：段键不同，周键和置顶键也就不撞。
-        assertEquals(listOf("p:${first.id}", firstWeekKey), firstKeys)
-        assertEquals(listOf("p:${second.id}", secondWeekKey), secondKeys)
-        assertEquals(firstKeys + secondKeys, allKeys)
-        assertEquals(listOf("f:${first.id}", "f:${second.id}"), allRows.folderHeaderKeys())
+        assertEquals(listOf("p:${first.id}", firstWeekKey), rows(snapshot, first.id).groupHeaderKeys())
+        assertEquals(listOf("p:${second.id}", secondWeekKey), rows(snapshot, second.id).groupHeaderKeys())
+        // 全量视图把两段依次摊平，四个标题键各自独立。
+        assertEquals(
+            listOf("p:${first.id}", firstWeekKey, "p:${second.id}", secondWeekKey),
+            rows(snapshot, null).groupHeaderKeys(),
+        )
     }
 
     @Test
-    fun `folding a folder hides its chats only in the all chats view`() {
-        val conversation = chat(first.id)
-        val snapshot = history(listOf(first), listOf(conversation))
-        val collapsed = setOf("f:${first.id}")
+    fun `all chats tab is one flat date header without a folder level`() {
+        val snapshot = history(listOf(first, second), listOf(chat(first.id), chat(second.id)))
+        val all = allChatsRows(snapshot)
 
-        val allRows = rows(snapshot, null, collapsed)
-        val header = allRows.single()
-        assertEquals(SidebarRow.Kind.FOLDER_HEADER, header.kind)
-        assertEquals("f:${first.id}", header.key)
-        assertEquals(first.id.toString(), header.folderId)
-        assertEquals(1, header.count)
-        assertTrue(header.collapsed)
-
-        // 文件夹 Tab 里没有文件夹标题可以收起，会话照常显示。
-        val tabRows = rows(snapshot, first.id, collapsed)
-        assertEquals(listOf(conversation.id.toString()), tabRows.conversationIds())
-        assertTrue(tabRows.none { it.kind == SidebarRow.Kind.FOLDER_HEADER })
+        // 文件夹那一层已经不在「聊天」Tab 里了：日期标题是最高级，会话跟在它下面。
+        assertEquals(
+            listOf(
+                SidebarRow.Kind.DATE_HEADER,
+                SidebarRow.Kind.CONVERSATION,
+                SidebarRow.Kind.CONVERSATION,
+            ),
+            all.map { it.kind },
+        )
+        assertEquals(listOf(allChatsWeekKey), all.filter { it.kind == SidebarRow.Kind.DATE_HEADER }.map { it.key })
+        assertEquals(0, all.first { it.kind == SidebarRow.Kind.DATE_HEADER }.depth)
+        assertEquals(1, all.first { it.kind == SidebarRow.Kind.CONVERSATION }.depth)
+        assertTrue(all.none { it.kind == SidebarRow.Kind.FOLDER_HEADER })
     }
 
     @Test
@@ -105,8 +120,6 @@ class SidebarHistoryTest {
         assertEquals(listOf(firstWeekKey, secondWeekKey), firstHeaders.map { it.key })
         assertEquals(listOf(true, false), firstHeaders.map { it.collapsed })
         assertEquals(listOf(secondChat.id.toString()), collapsedFirst.conversationIds())
-        assertEquals(listOf("f:${first.id}", "f:${second.id}"), collapsedFirst.folderHeaderKeys())
-        assertTrue(collapsedFirst.none { it.kind == SidebarRow.Kind.FOLDER_HEADER && it.collapsed })
 
         val collapsedSecond = rows(snapshot, null, setOf(secondWeekKey))
         assertEquals(listOf(firstChat.id.toString()), collapsedSecond.conversationIds())
@@ -162,31 +175,19 @@ class SidebarHistoryTest {
     }
 
     @Test
-    fun `unfiled folding is isolated across assistants`() {
+    fun `unfiled sections stay apart across assistants`() {
         val mineChat = chat(null)
         val theirsChat = chat(null, assistantId = otherAssistantId)
         val mine = history(emptyList(), listOf(mineChat))
         val theirs = history(emptyList(), listOf(theirsChat), assistantId = otherAssistantId)
         val combined = SidebarHistory(folders = mine.folders, sections = mine.sections + theirs.sections)
 
+        // 未归类段的键带助手 id，两个助手各占一段，不会并成一段。
         assertEquals(
-            listOf("f:unfiled:$assistantId", "f:unfiled:$otherAssistantId"),
-            rows(combined, null).folderHeaderKeys(),
+            listOf("unfiled:$assistantId", "unfiled:$otherAssistantId"),
+            combined.sections.map { it.key },
         )
-
-        val collapsedMine = rows(combined, null, setOf("f:unfiled:$assistantId"))
-        assertEquals(
-            listOf(true, false),
-            collapsedMine.filter { it.kind == SidebarRow.Kind.FOLDER_HEADER }.map { it.collapsed },
-        )
-        assertEquals(listOf(theirsChat.id.toString()), collapsedMine.conversationIds())
-
-        val collapsedTheirs = rows(combined, null, setOf("f:unfiled:$otherAssistantId"))
-        assertEquals(
-            listOf(false, true),
-            collapsedTheirs.filter { it.kind == SidebarRow.Kind.FOLDER_HEADER }.map { it.collapsed },
-        )
-        assertEquals(listOf(mineChat.id.toString()), collapsedTheirs.conversationIds())
+        assertEquals(listOf(unfiledWeekKey, otherUnfiledWeekKey), rows(combined, null).groupHeaderKeys())
 
         // 周键带同一份段键，所以两边互不干扰。
         assertEquals(
@@ -197,6 +198,20 @@ class SidebarHistoryTest {
             listOf(mineChat.id.toString()),
             rows(combined, null, setOf(otherUnfiledWeekKey)).conversationIds(),
         )
+    }
+
+    @Test
+    fun `sorting by title drops the week headers`() {
+        val snapshot = history(
+            folders = listOf(first),
+            chats = listOf(chat(first.id), chat(first.id)),
+            sortOrder = ConversationSortOrder.TITLE,
+        )
+        val tab = rows(snapshot, first.id)
+
+        // 一周一周的标题会把字母顺序切碎，按标题排时只留置顶段。
+        assertTrue(tab.groupHeaderKeys().isEmpty())
+        assertEquals(2, tab.conversationIds().size)
     }
 
     private fun chat(
@@ -216,16 +231,19 @@ class SidebarHistoryTest {
         folders: List<Folder>,
         chats: List<Conversation>,
         assistantId: Uuid = this.assistantId,
+        sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
+        descending: Boolean = true,
     ) = buildSidebarHistory(
         assistantId = assistantId,
         folders = folders,
         conversations = chats,
-        sortOrder = ConversationSortOrder.UPDATE_TIME,
-        descending = true,
+        sortOrder = sortOrder,
+        descending = descending,
         defaultLabel = "Chat",
         weekLabel = { it.toString() },
     )
 
+    /** 某个 Tab 的行；[requestedId] 为 null 时是全量视图（各段依次摊平）。 */
     private fun rows(history: SidebarHistory, requestedId: Uuid?, collapsed: Set<String> = emptySet()) =
         buildSidebarRows(
             sections = history.sections,
@@ -236,6 +254,21 @@ class SidebarHistoryTest {
             defaultLabel = "Chat",
             pinnedLabel = "Pinned",
         )
+
+    /** 「聊天」Tab 的行：走 [SidebarHistory.allChats] 那一份，与生产代码同一条路径。 */
+    private fun allChatsRows(history: SidebarHistory): List<SidebarRow> {
+        val section = history.allChats ?: return emptyList()
+        return SidebarRowComposer.allChats(sections(listOf(section)))
+    }
+
+    private fun sections(sections: List<SidebarSection>): List<SidebarSectionRows> = buildSidebarSections(
+        sections = sections,
+        collapsedSections = emptySet(),
+        runningIds = emptySet(),
+        checkedIds = emptySet(),
+        defaultLabel = "Chat",
+        pinnedLabel = "Pinned",
+    )
 
     private fun List<SidebarRow>.conversationIds() =
         filter { it.kind == SidebarRow.Kind.CONVERSATION }.map { it.conversationId }
