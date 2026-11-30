@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import me.rerere.rikkahub.ui.shape.withInterpolatableCorners
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import kotlin.math.roundToInt
@@ -387,13 +386,8 @@ private fun CardGroupListItem(
     count: Int,
     index: Int,
 ) {
-    // 分组形状仍由 M3 按 index/count 解析；给自定义轮廓补齐 lerp，
-    // 否则仅继承 CornerBasedShape 也会在按压动画的中点硬切。
-    val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
-    val prototype = MaterialTheme.shapes.large
-    val shapes = remember(baseShapes, prototype) {
-        baseShapes.withInterpolatableCorners(prototype)
-    }
+    // 分组形状仍由 M3 按 index/count 解析
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val interactionSource = remember { MutableInteractionSource() }
     // Explicit row colors (selection, warnings) remain owned by the caller.
     val colors = item.colors ?: CustomColors.listItemColors

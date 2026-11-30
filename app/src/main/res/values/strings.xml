@@ -848,15 +848,6 @@
   <string name="setting_display_page_haptics_strength_system">Follow system</string>
   <string name="setting_display_page_haptics_strength_light">Light</string>
   <string name="setting_display_page_haptics_strength_strong">Strong</string>
-  <string name="setting_display_page_corner_style_title">Corner Style</string>
-  <string name="setting_display_page_corner_style_desc">Component outline: cut, continuous, wavy and more. Full-width components stay square.</string>
-  <string name="setting_display_page_corner_style_rounded">Rounded</string>
-  <string name="setting_display_page_corner_style_cut">Cut</string>
-  <string name="setting_display_page_corner_style_squircle">Squircle</string>
-  <string name="setting_display_page_corner_style_smooth">Continuous</string>
-  <string name="setting_display_page_corner_style_wavy">Wavy</string>
-  <string name="setting_display_page_corner_style_scoop">Scoop</string>
-  <string name="setting_display_page_corner_style_notch">Notch</string>
   <string name="setting_display_page_corner_scale_title">Corner Size</string>
   <string name="setting_display_page_corner_scale_desc">50%–200%, scales every corner radius.</string>
   <string name="setting_display_page_corner_throttle_title">Corner Animation Throttle</string>

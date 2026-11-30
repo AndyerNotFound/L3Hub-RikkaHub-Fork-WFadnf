@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.CornerStyle
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.HapticsStrength
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
@@ -314,26 +313,7 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                         )
                     }
                 }
-                // 轮廓：形状类型 / 边角大小 / 按压轮廓的节流，取自 ImageToolbox 的「布局」分组
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_corner_style_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_corner_style_desc)) },
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CornerStyle.entries.forEach { style ->
-                            FilterChip(
-                                selected = displaySetting.cornerStyle == style,
-                                onClick = {
-                                    updateDisplaySetting { copy(cornerStyle = style) }
-                                },
-                                label = { Text(cornerStyleLabel(style)) },
-                            )
-                        }
-                    }
-                }
+                // 轮廓：边角大小 / 按压轮廓的节流
                 formItem(
                     headlineContent = { Text(text = stringResource(R.string.setting_display_page_corner_scale_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_corner_scale_desc)) },
@@ -660,20 +640,6 @@ private fun switchTypeLabel(type: SwitchType): String = stringResource(
         SwitchType.LIQUID_GLASS -> R.string.setting_display_page_switch_type_liquid_glass
         SwitchType.HYPEROS -> R.string.setting_display_page_switch_type_hyperos
         SwitchType.ONE_UI -> R.string.setting_display_page_switch_type_one_ui
-    }
-)
-
-/** 形状类型的中文/英文标签；只给设置页用，别在别处重复一份。 */
-@Composable
-private fun cornerStyleLabel(style: CornerStyle): String = stringResource(
-    when (style) {
-        CornerStyle.ROUNDED -> R.string.setting_display_page_corner_style_rounded
-        CornerStyle.CUT -> R.string.setting_display_page_corner_style_cut
-        CornerStyle.SQUIRCLE -> R.string.setting_display_page_corner_style_squircle
-        CornerStyle.SMOOTH -> R.string.setting_display_page_corner_style_smooth
-        CornerStyle.WAVY -> R.string.setting_display_page_corner_style_wavy
-        CornerStyle.SCOOP -> R.string.setting_display_page_corner_style_scoop
-        CornerStyle.NOTCH -> R.string.setting_display_page_corner_style_notch
     }
 )
 

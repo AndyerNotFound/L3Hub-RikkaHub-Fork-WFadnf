@@ -263,8 +263,6 @@ dependencies {
 
     // Haze (background blur and glass)
     implementation(libs.haze)
-    implementation(libs.capsule)
-    implementation(libs.squircle.shape)
     implementation(libs.haze.blur)
     implementation(libs.haze.blur.material3)
     implementation(libs.haze.glass)
