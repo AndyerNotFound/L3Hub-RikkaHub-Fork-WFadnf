@@ -198,6 +198,10 @@ enum class ConversationSortOrder {
 
     @SerialName("create_time")
     CREATE_TIME,
+
+    /** 按会话标题。没有时间维度，所以不按日期分段。 */
+    @SerialName("title")
+    TITLE,
 }
 
 @Serializable
@@ -483,6 +487,13 @@ data class DisplaySetting(
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
+    /**
+     * 会话排序方向。
+     *
+     * true  = 倒序：时间类排序是「新的在前」，标题排序是 Z→A
+     * false = 正序：时间类排序是「旧的在前」，标题排序是 A→Z
+     */
+    val conversationSortDescending: Boolean = true,
     // 屏幕方向：竖屏 / 横屏 / 自动 / 跟随系统
     val displayMode: DisplayMode = DisplayMode.SYSTEM,
 )

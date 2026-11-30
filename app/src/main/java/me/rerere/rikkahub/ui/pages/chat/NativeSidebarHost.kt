@@ -182,6 +182,7 @@ internal fun NativeSidebarHost(
     val workspaces by drawerVm.workspaces.collectAsStateWithLifecycle()
 
     val rowsByKey = remember(
+        history.allChats,
         history.sections,
         history.folders,
         collapsedSections,
@@ -190,20 +191,38 @@ internal fun NativeSidebarHost(
     ) {
         // 每一份都算出来一起推。切 Tab 于是变成纯本地动作：指示条与内容在同一个帧里换，
         // 不必等 Compose 绕一圈回来 —— 手快连点也不会再串到别的 Tab。
-        val sections = buildSidebarSections(
+        val runningIds = conversationJobs.keys.map { it.toString() }.toSet()
+        val defaultLabel = appContext.getString(R.string.chat_page_folder_default)
+        val pinnedLabel = appContext.getString(R.string.pinned_chats)
+        val folderSections = buildSidebarSections(
             sections = history.sections,
             collapsedSections = collapsedSections,
-            runningIds = conversationJobs.keys.map { it.toString() }.toSet(),
+            runningIds = runningIds,
             checkedIds = selectedIds,
-            defaultLabel = appContext.getString(R.string.chat_page_folder_default),
-            pinnedLabel = appContext.getString(R.string.pinned_chats),
+            defaultLabel = defaultLabel,
+            pinnedLabel = pinnedLabel,
         )
+        // 「聊天」Tab 与文件夹 Tab 同构：同一套摊平规则、同一套缩进，
+        // 区别只剩「没有文件夹那一层」。这一份在 Kotlin 侧已经按当前排序摊好，
+        // 这里只是把它变成行并按文件夹 Tab 的层级 rebase
+        val allChatsRows = history.allChats?.let { section ->
+            SidebarRowComposer.allChats(
+                buildSidebarSections(
+                    sections = listOf(section),
+                    collapsedSections = collapsedSections,
+                    runningIds = runningIds,
+                    checkedIds = selectedIds,
+                    defaultLabel = defaultLabel,
+                    pinnedLabel = pinnedLabel,
+                )
+            )
+        }.orEmpty()
         buildMap<String, List<SidebarRow>> {
-            put(SidebarRowComposer.ALL_CHATS_KEY, SidebarRowComposer.allChats(sections))
+            put(SidebarRowComposer.ALL_CHATS_KEY, allChatsRows)
             for (folder in history.folders) {
                 put(
                     folder.id.toString(),
-                    SidebarRowComposer.folderTab(sections, folder.id.toString()),
+                    SidebarRowComposer.folderTab(folderSections, folder.id.toString()),
                 )
             }
         }
@@ -532,9 +551,13 @@ internal fun NativeSidebarHost(
     // 排序方式菜单：从「排序」那颗 Standard 按钮长出来
     if (sortMenuExpanded) {
         val currentSort = settings.displaySetting.conversationSortOrder
+        val descending = settings.displaySetting.conversationSortDescending
         val sortLabels = SortMenuLabels(
             updateTime = appContext.getString(R.string.chat_page_sort_by_update_time),
             createTime = appContext.getString(R.string.chat_page_sort_by_create_time),
+            title = appContext.getString(R.string.chat_page_sort_by_title),
+            descending = appContext.getString(R.string.chat_page_sort_descending),
+            ascending = appContext.getString(R.string.chat_page_sort_ascending),
         )
         // 换完排序要滚回顶部：旧下标在新顺序下指向的是另一条会话，
         // 停在原处看着像是列表自己跳了一下。不能当场滚 —— 换排序是
@@ -555,12 +578,27 @@ internal fun NativeSidebarHost(
                 }
             }
         }
+        // 方向是同一份设置里的另一半：点一下翻转，不换规则
+        val applyDescending: (Boolean) -> Unit = { value ->
+            if (value != descending) {
+                scope.launch {
+                    listVm.updateSettings {
+                        it.copy(
+                            displaySetting = it.displaySetting.copy(
+                                conversationSortDescending = value
+                            )
+                        )
+                    }.join()
+                    sidebarHolder.sidebar?.requestScrollToTop()
+                }
+            }
+        }
         rememberNativeSelectMenu(
             expanded = true,
             onDismiss = { sortMenuExpanded = false },
             anchorBounds = sortMenuAnchor,
         ) {
-            // 只有两项，不加分组标题：那颗按钮的 contentDescription 已经说明它是排序。
+            // 三档规则，不加分组标题：那颗按钮的 contentDescription 已经说明它是排序。
             // 打勾走 addItem 的 selected，与原版 DropdownMenuItem 的 trailingIcon 一致
             addItem(
                 sortLabels.updateTime,
@@ -572,6 +610,19 @@ internal fun NativeSidebarHost(
                 null,
                 currentSort == ConversationSortOrder.CREATE_TIME,
             ) { applySort(ConversationSortOrder.CREATE_TIME) }
+            addItem(
+                sortLabels.title,
+                null,
+                currentSort == ConversationSortOrder.TITLE,
+            ) { applySort(ConversationSortOrder.TITLE) }
+            addDivider()
+            // 方向单独一项：文案写的是「点下去会变成什么」，不是当前状态 ——
+            // 三档规则都可能翻方向，摆成一行比每档各带两个箭头清楚
+            addItem(
+                if (descending) sortLabels.ascending else sortLabels.descending,
+                null,
+                false,
+            ) { applyDescending(!descending) }
         }
     }
 
@@ -694,6 +745,11 @@ private data class FolderMenuLabels(
 private data class SortMenuLabels(
     val updateTime: String,
     val createTime: String,
+    val title: String,
+    /** 「切到倒序」那一项。文案永远写「点下去会变成什么」。 */
+    val descending: String,
+    /** 「切到正序」那一项。 */
+    val ascending: String,
 )
 
 /** 菜单文案一次读齐：content lambda 在 LaunchedEffect 里跑，那里没有 Composition。 */

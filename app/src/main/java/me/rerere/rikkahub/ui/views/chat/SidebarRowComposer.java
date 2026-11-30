@@ -39,25 +39,21 @@ public final class SidebarRowComposer {
     }
 
     /**
-     * 「聊天」全量视图：每个段前面一个文件夹标题，折叠的段只剩标题。
+     * 「聊天」Tab：把给进来的行直接摊平，不做文件夹那一层。
      *
-     * <p>「未归类」段也走这条路 —— 它在全量视图里是一个可折叠的段，
-     * 只是没有自己的 Tab。
+     * <p>传进来的段在 Kotlin 侧已经只装「聊天」Tab 自己的会话（全部会话按当前规则
+     * 排好、按日期分段），这里只需要摆平。结构与 {@link #folderTab} 完全一样：
+     * 日期标题是最高级，会话在它下面 —— 两个视图的层级、折叠键、行类型都相同，
+     * 用户从文件夹 Tab 切回来时看到的是同一个版式。
+     *
+     * <p>缩进同样往前挪一格（{@link #FOLDER_TAB_INDENT}），理由与文件夹 Tab 一致：
+     * 这个视图里没有文件夹标题，日期标题就是最高级。
      */
     @NonNull
     public static List<SidebarRow> allChats(@NonNull List<SidebarSectionRows> sections) {
         List<SidebarRow> rows = new ArrayList<>();
         for (SidebarSectionRows section : sections) {
-            rows.add(SidebarRow.folderHeader(
-                    folderHeaderKey(section.key),
-                    section.label,
-                    section.count,
-                    section.collapsed,
-                    section.folderId
-            ));
-            // 折叠只影响全量视图：标题还在，下面的行整段让位
-            if (section.collapsed) continue;
-            rows.addAll(section.rows);
+            for (SidebarRow row : section.rows) rows.add(row.rebased(FOLDER_TAB_INDENT));
         }
         return rows;
     }

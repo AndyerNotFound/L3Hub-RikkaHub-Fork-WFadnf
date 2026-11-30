@@ -54,11 +54,13 @@ interface ConversationDAO {
 
     // 侧栏会话分组只取清单列，不碰 nodes
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByTitle AND NOT :descending THEN title END ASC, CASE WHEN :sortByTitle AND :descending THEN title END DESC, CASE WHEN NOT :sortByTitle AND NOT :descending THEN (CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END) END ASC, CASE WHEN NOT :sortByTitle AND :descending THEN (CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END) END DESC"
     )
     fun getLightConversationsOfAssistant(
         assistantId: String,
         sortByCreateTime: Boolean,
+        sortByTitle: Boolean,
+        descending: Boolean,
     ): Flow<List<LightConversationEntity>>
 
     @Query(

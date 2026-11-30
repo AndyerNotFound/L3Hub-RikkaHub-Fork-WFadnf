@@ -2083,6 +2083,9 @@
   <string name="chat_page_sort_conversations">Sort chats</string>
   <string name="chat_page_sort_by_update_time">By last updated</string>
   <string name="chat_page_sort_by_create_time">By date created</string>
+  <string name="chat_page_sort_by_title">By title</string>
+  <string name="chat_page_sort_descending">Descending</string>
+  <string name="chat_page_sort_ascending">Ascending</string>
   <string name="memory_dreaming">Dreaming…</string>
   <string name="memory_dream_title">Dreaming</string>
   <string name="memory_dream_notification_text">Turning your chats into memories</string>

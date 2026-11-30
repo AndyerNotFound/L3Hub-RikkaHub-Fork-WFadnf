@@ -109,10 +109,13 @@ class ConversationRepository(
     fun getLightConversationsOfAssistant(
         assistantId: Uuid,
         sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
+        descending: Boolean = true,
     ): Flow<List<Conversation>> = conversationDAO
         .getLightConversationsOfAssistant(
             assistantId = assistantId.toString(),
             sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
+            sortByTitle = sortOrder == ConversationSortOrder.TITLE,
+            descending = descending,
         )
         .map { entities -> entities.map { entity -> conversationSummaryToConversation(entity) } }
 

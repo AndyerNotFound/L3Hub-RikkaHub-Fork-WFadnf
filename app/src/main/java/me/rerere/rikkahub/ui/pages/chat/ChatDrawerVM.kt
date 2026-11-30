@@ -50,8 +50,11 @@ class ChatDrawerVM(
         .map { it.assistantId }
         .distinctUntilChanged()
 
-    private val sortOrderFlow = settingsStore.settingsFlow
-        .map { it.displaySetting.conversationSortOrder }
+    /** 规则与方向一起走：换任意一半都要重查一遍。 */
+    private val sortFlow = settingsStore.settingsFlow
+        .map {
+            it.displaySetting.conversationSortOrder to it.displaySetting.conversationSortDescending
+        }
         .distinctUntilChanged()
 
     // 文件夹绑定的写操作串行化，见 updateFolderWorkspaces
@@ -91,16 +94,18 @@ class ChatDrawerVM(
         .flatMapLatest { assistantId ->
             combine(
                 folderRepo.getFoldersOfAssistant(assistantId),
-                sortOrderFlow.flatMapLatest { sortOrder ->
-                    conversationRepo.getLightConversationsOfAssistant(assistantId, sortOrder)
-                        .map { conversations -> sortOrder to conversations }
+                sortFlow.flatMapLatest { (sortOrder, descending) ->
+                    conversationRepo
+                        .getLightConversationsOfAssistant(assistantId, sortOrder, descending)
+                        .map { conversations -> Triple(sortOrder, descending, conversations) }
                 },
-            ) { folders, (sortOrder, conversations) ->
+            ) { folders, (sortOrder, descending, conversations) ->
                 buildSidebarHistory(
                     assistantId = assistantId,
                     folders = folders,
                     conversations = conversations,
                     sortOrder = sortOrder,
+                    descending = descending,
                     defaultLabel = context.getString(R.string.chat_page_folder_default),
                     weekLabel = ::getWeekLabel,
                 )
