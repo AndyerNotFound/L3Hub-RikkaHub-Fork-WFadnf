@@ -3,6 +3,11 @@ package me.rerere.rikkahub.ui.views.chat;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.AbsoluteSizeSpan;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -33,8 +38,9 @@ import me.rerere.rikkahub.R;
  * 再加一行 error 说明 —— 与昵称那个弹层同一套做法。
  *
  * <p>字体那四档直接复用界面偏好设置里的「聊天字体」（{@code ChatFontFamily}）：
- * 默认 / 衬线体 / 等宽 / 自定义。文案也从那边借，不另写一份 ——
- * 两边说的必须是同一件事，文案分叉了就成了两套设置。
+ * 默认 / 衬线体 / 等宽 / 自定义。文案与样字也一样 —— 每颗按钮上行一个 Aa、
+ * 下行档位名，整颗用该档自己的字渲染。选「自定义」但还没导入过字体时，
+ * 由宿主拉起系统文件选择器（导入走的是设置页那一份实现），弹层自己只负责喊一声。
  *
  * <p>为什么这块是 Java 而不是 Compose：侧栏本体已经是 View 体系，弹层跟着走同一套，
  * 颜色从 {@link NativeChatTheme} 灌进来才和侧栏一致。
@@ -52,6 +58,22 @@ public final class NativeSidebarTitleSheet {
      */
     public static final String[] FONT_KEYS = {"DEFAULT", "SERIF", "MONOSPACE", "CUSTOM"};
 
+    /**
+     * 字体四档的标签，与 {@link #FONT_KEYS} 一一对应。
+     *
+     * <p>文案借设置页「聊天字体」那一份 resource，不另写 —— 两边说的必须是同一件事，
+     * 文案分叉了就成了两套设置。
+     */
+    private static final int[] FONT_LABELS = {
+            R.string.setting_display_page_chat_font_family_default,
+            R.string.setting_display_page_chat_font_family_serif,
+            R.string.setting_display_page_chat_font_family_monospace,
+            R.string.setting_display_page_chat_font_family_custom,
+    };
+
+    /** {@link #FONT_KEYS} 里「自定义」那一档。 */
+    private static final String FONT_CUSTOM = "CUSTOM";
+
     /** 弹层上的动作。 */
     public interface Listener {
         /**
@@ -65,11 +87,10 @@ public final class NativeSidebarTitleSheet {
         /**
          * 用户选了「自定义」但一款字体都没导入。
          *
-         * <p>这里不替用户拉起文件选择器：侧栏这一页没有导入用的 ActivityResult 通道，
-         * 而且导入是设置页的事（那边导完还会把字体切到 CUSTOM）。
-         * 只报一声，让用户知道该去哪。
+         * <p>由宿主拉起系统文件选择器 —— 与设置页「聊天字体」走同一条导入路径，
+         * 只是入口不同。弹层自己不碰 ActivityResult：那属于页面层的事。
          */
-        void onCustomFontMissing();
+        void onPickCustomFont();
     }
 
     private final BottomSheetDialog dialog;
@@ -84,6 +105,14 @@ public final class NativeSidebarTitleSheet {
     private final List<MaterialButton> fontButtons = new ArrayList<>();
     /** 自定义字体的绝对路径，按回退顺序。只有 CUSTOM 那一颗用得上。 */
     private final List<String> customFontFiles = new ArrayList<>();
+    /**
+     * 用户点了「自定义」但因为还没有字体被送去导入，正在等结果。
+     *
+     * <p>这期间勾选暂时退回默认 —— 让人盯着一颗「已选中」但保存时会被回落的按钮，
+     * 比看到它自己弹回去更费解。导入成功（{@link #setCustomFontFiles} 收到非空列表）后
+     * 再自动勾回 CUSTOM。
+     */
+    private boolean awaitingCustomFont;
     /** 正在按外部状态勾选（{@link #checkFont}）。用来挡掉程序化触发的那次 checked 回调。 */
     private boolean programmaticCheck;
 
@@ -129,15 +158,22 @@ public final class NativeSidebarTitleSheet {
         saveButton.setOnClickListener(v -> commit());
         cancelButton.setOnClickListener(v -> dismiss());
 
-        // 「自定义」还没导入字体时提醒一声。监听器挂在 group 上而不是按钮上：
+        // 「自定义」还没导入字体时把人送去导入。监听器挂在 group 上而不是按钮上：
         // ToggleGroup 的 checked 变化只有这一个出口。
-        // 用 userPicked 挡住 checkFont() 触发的程序化勾选 —— 打开弹层时不该先弹一句提示。
+        // 用 programmaticCheck 挡住 checkFont() 触发的程序化勾选 ——
+        // 打开弹层时不该因为当前就是 CUSTOM 就先弹一次选择器。
         fontGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked || programmaticCheck || listener == null) return;
-            if (checkedId == R.id.l3_native_sidebar_title_font_custom
-                    && customFontFiles.isEmpty()) {
-                listener.onCustomFontMissing();
+            boolean custom = checkedId == R.id.l3_native_sidebar_title_font_custom;
+            if (!custom) {
+                awaitingCustomFont = false;
+                return;
             }
+            if (!customFontFiles.isEmpty()) return;
+            // 没有字体可选：勾选先退回默认，等导入结果回来再由 setCustomFontFiles 勾上
+            awaitingCustomFont = true;
+            checkFont(FONT_KEYS[0]);
+            listener.onPickCustomFont();
         });
 
         // 键盘弹起时整块上推，输入框不会被盖住
@@ -164,19 +200,64 @@ public final class NativeSidebarTitleSheet {
         customFontFiles.clear();
         customFontFiles.addAll(paths);
         applyFontSamples();
+        // 刚导入完，把刚才退回默认的勾选接回来
+        if (awaitingCustomFont && !customFontFiles.isEmpty()) {
+            awaitingCustomFont = false;
+            checkFont(FONT_CUSTOM);
+        }
     }
 
     /**
      * 每颗字体按钮用自己那款字写自己：选之前就看得见效果，不用先切过去再看。
      *
+     * <p>版式照设置页「聊天字体」那一块：上行一个 Aa 样字、下行档位名，两行字号不同。
+     * 只写档位名是看不出差别的 —— 中文在系统的 Serif / Monospace 下常常回退到同一款字，
+     * 用户点了「衬线」跟没点一样。Aa 是拉丁字母，四档的差异一眼就在。
+     *
+     * <p>MaterialButton 是 TextView，一行里塞不下两种字号，所以用 {@link SpannableString}
+     * 分行分号；整颗按钮的字体仍是该档自己的字，样字和名字一起变，看到的就是最终效果。
+     *
      * <p>「自定义」那档在没有导入字体时退回系统默认字 —— 它本来也没有字可显示。
      */
     private void applyFontSamples() {
         for (int index = 0; index < fontButtons.size(); index++) {
-            fontButtons.get(index).setTypeface(
+            MaterialButton button = fontButtons.get(index);
+            button.setText(fontSample(button.getContext(), index));
+            button.setTypeface(
                     SidebarTitleFonts.typefaceFor(FONT_KEYS[index], customFontFiles),
                     Typeface.NORMAL);
+            // 布局里写的是单行（还没填内容时最省高度），这里按实际的两行改回来
+            button.setSingleLine(false);
+            button.setMaxLines(2);
+            button.setEllipsize(TextUtils.TruncateAt.END);
+            button.setGravity(Gravity.CENTER);
+            button.setAllCaps(false);
+            // 两行拼在同一个 TextView 里，默认的字体留白会把行距撑得很开
+            button.setIncludeFontPadding(false);
         }
+    }
+
+    /**
+     * 「Aa / 档位名」两行样字：上行 16sp、下行 10sp，与设置页那边的
+     * titleMedium / labelSmall 对齐。
+     *
+     * <p>字号走 {@link AbsoluteSizeSpan} 而不是给按钮设 textSize：两行要不一样大，
+     * 而按钮的 textSize 是整颗一起的。
+     */
+    @NonNull
+    private CharSequence fontSample(@NonNull Context context, int index) {
+        String raw = "Aa\n" + context.getString(FONT_LABELS[index]);
+        SpannableString text = new SpannableString(raw);
+        text.setSpan(new AbsoluteSizeSpan(sp(16)), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new AbsoluteSizeSpan(sp(10)), 3, raw.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return text;
+    }
+
+    private int sp(int value) {
+        float scaledDensity = dialog.getContext().getResources()
+                .getDisplayMetrics().scaledDensity;
+        return Math.round(value * scaledDensity);
     }
 
     public void setListener(@Nullable Listener listener) {
@@ -194,6 +275,8 @@ public final class NativeSidebarTitleSheet {
         // 光标落在末尾：直接接着改，不用先点一下
         titleField.setSelection(titleField.getText() == null ? 0 : titleField.getText().length());
         validate(titleField.getText() == null ? 0 : titleField.getText().length());
+        // 上一次「等导入」的标记不该跨次生效
+        awaitingCustomFont = false;
         checkFont(currentFontKey == null ? FONT_KEYS[0] : currentFontKey);
         applyColors();
         dialog.show();
@@ -212,6 +295,20 @@ public final class NativeSidebarTitleSheet {
     public String selectedFontKey() {
         int index = indexOfChecked();
         return index < 0 ? FONT_KEYS[0] : FONT_KEYS[index];
+    }
+
+    /**
+     * 真正要写回去的字体。
+     *
+     * <p>选了「自定义」但一款字体都没有时回落默认：否则设置里存下 CUSTOM，
+     * 下次加载又拿不到字体，正文和标题一起退回系统字 —— 用户以为选上了，其实什么都没变。
+     * 在导入对话框里点取消就会走到这条路上。
+     */
+    @NonNull
+    private String effectiveFontKey() {
+        String key = selectedFontKey();
+        if (FONT_CUSTOM.equals(key) && customFontFiles.isEmpty()) return FONT_KEYS[0];
+        return key;
     }
 
     /**
@@ -256,7 +353,7 @@ public final class NativeSidebarTitleSheet {
         // validate 已经拦掉空与超长，这里再挡一次是因为按钮状态与输入长度之间
         // 只靠 TextWatcher 连着，中间隔了一次 trim —— 全是空格时长度不为 0，trim 完才是 0
         if (!validate(trimmed.length())) return;
-        if (listener != null) listener.onSave(trimmed, selectedFontKey());
+        if (listener != null) listener.onSave(trimmed, effectiveFontKey());
         dismiss();
     }
 

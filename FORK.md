@@ -400,12 +400,25 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
   - 字体四档直接复用界面偏好设置里的「聊天字体」（`ChatFontFamily`）：
     默认 / 衬线体 / 等宽 / 自定义。文案也借那边的，不另写一份 ——
     两边说的必须是同一件事，文案分叉了就成了两套设置
+  - 每颗按钮照设置页那块排两行：上行一个 `Aa` 样字（16sp）、下行档位名（10sp），
+    整颗用该档自己的字渲染。原来是单行档位名，而中文在系统的 Serif / Monospace 下
+    常常回退到同一款字 —— 点了「衬线」跟没点一样，看不出选了什么。`Aa` 是拉丁字母，
+    四档的差别一眼就在。`MaterialButton` 是 TextView，一行塞不下两种字号，
+    用 `SpannableString` + `AbsoluteSizeSpan` 分行分号
+  - 选「自定义」但一款字体都没导入时，不再只弹一句「去设置里导入」：
+    勾选先退回默认，宿主直接拉起系统文件选择器，导入成功后再自动勾回 CUSTOM。
+    导入本身和设置页共用同一份实现（`ui/theme/ChatFontImport.kt` 的
+    `importCustomChatFont` / `withImportedChatFont`）—— 两边各写一份的话，
+    迟早分叉成「设置页能导入、弹层只会弹提示」
+  - 保存时「选了 CUSTOM 但一款字体都没有」回落成 DEFAULT：否则设置里存下 CUSTOM，
+    下次加载拿不到字体，正文和标题一起退回系统字，用户以为选上了、其实什么都没变
   - 选中的字体写回 `displaySetting.chatFontFamily`，标题写进新字段
     `displaySetting.sidebarTitle`（空串表示没改过，界面回退到默认的「会话历史」）
   - View 侧要 `Typeface`，Compose 侧的 `resolveChatFontFamily` 返回 `FontFamily`，
-    两套模型没有公共父类型，所以 `SidebarTitleFonts` 另写一份对应关系；
-    自定义字体在 View 侧拿不到那条字形回退链，标题这一个字串用不上多语言回退，
-    退回系统默认比为了标题重读一遍字体文件更稳
+    两套模型没有公共父类型，所以 `SidebarTitleFonts` 另写一份对应关系。
+    自定义那条也照样接完整：API 29+ 用 `Typeface.CustomFallbackBuilder` 按顺序
+    拼字形回退链（缺字形顺延到下一款），低版本退回第一款能读的字体文件；
+    读不出来的那一款只丢自己，不拖垮整条链
 - 选择菜单的调色板之前只接了一半：`colorAttr()` 是现读的，但布局里写 `?attr` 的那几处
   走静态 `Theme.L3Hub.NativeChat`（Neko 的青绿色卡），从没被覆盖。漏的六处：
   - 首卡底色 / 描边（`?attr/colorSurfaceContainer`、`colorOutlineVariant`）——

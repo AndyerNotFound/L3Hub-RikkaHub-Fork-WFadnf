@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,16 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
+import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
 import me.rerere.rikkahub.ui.activity.ChatActivity
 import me.rerere.rikkahub.ui.activity.SettingsActivity
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.CustomFontMimeTypes
+import me.rerere.rikkahub.ui.theme.importCustomChatFont
 import me.rerere.rikkahub.ui.theme.resolveCustomFontFiles
+import me.rerere.rikkahub.ui.theme.withImportedChatFont
 import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleBar
 import me.rerere.rikkahub.ui.views.chat.NativeSidebarTitleSheet
 import me.rerere.rikkahub.ui.views.chat.rememberNativeChatContext
@@ -77,6 +85,32 @@ fun SidebarPage(fromChatId: Uuid?) {
         settings.displaySetting.chatCustomFontPaths,
     ) {
         settings.displaySetting.resolveCustomFontFiles(appContext).map { it.absolutePath }
+    }
+
+    // 弹层里选「自定义」但一款字体都没导入时，从这儿拉起系统文件选择器。
+    // 导入逻辑与设置页「聊天字体」共用同一份（importCustomChatFont / withImportedChatFont），
+    // 弹层自己只负责把「还没有字体」这件事喊出来 —— 两边各写一份的话，
+    // 迟早变成「设置页能导入、弹层只会弹一句提示」
+    val importSuccessMsg = stringResource(R.string.setting_display_page_custom_font_import_success)
+    val importFailedMsg = stringResource(R.string.setting_display_page_custom_font_import_failed)
+    val fontPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    importCustomChatFont(appContext, uri)
+                }
+            }.onSuccess { importedFont ->
+                listVm.updateSettings { latest ->
+                    latest.applyDisplaySettingEdit { withImportedChatFont(importedFont) }
+                }
+                toaster.show(importSuccessMsg, type = ToastType.Success)
+            }.onFailure { error ->
+                toaster.show(importFailedMsg.format(error.message.orEmpty()), type = ToastType.Error)
+            }
+        }
     }
 
     val sheetHolder = remember(themedContext) { SidebarTitleSheetHolder() }
@@ -138,15 +172,12 @@ fun SidebarPage(fromChatId: Uuid?) {
                                     }
                                 }
 
-                                override fun onCustomFontMissing() {
-                                    // 导入字体的通道在设置页（那边导完会顺手切到 CUSTOM），
-                                    // 这里只报一声并把人送过去
-                                    toaster.show(
-                                        appContext.getString(
-                                            R.string.l3_native_sidebar_title_font_custom_missing
-                                        ),
-                                        type = ToastType.Error,
-                                    )
+                                override fun onPickCustomFont() {
+                                    // 还没导入过字体：直接拉起系统选择器。导入与合并逻辑
+                                    // 跟设置页「聊天字体」共用一份，这里只是另一个入口。
+                                    // 用户取消也不要紧 —— 弹层保存时会把「选了 CUSTOM
+                                    // 但没有字体」回落成默认，不会写进一个空字体设置
+                                    fontPickerLauncher.launch(CustomFontMimeTypes)
                                 }
                             })
                         }

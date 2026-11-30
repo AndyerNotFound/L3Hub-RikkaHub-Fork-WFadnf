@@ -19,5 +19,4 @@
   <string name="l3_native_sidebar_title_hint">标题</string>
   <string name="l3_native_sidebar_title_too_long">标题最多 %1$d 个字</string>
   <string name="l3_native_sidebar_title_font_label">字体</string>
-  <string name="l3_native_sidebar_title_font_custom_missing">还没有导入自定义字体 —— 去「设置 → 界面偏好 → 聊天字体」里导入</string>
 </resources>

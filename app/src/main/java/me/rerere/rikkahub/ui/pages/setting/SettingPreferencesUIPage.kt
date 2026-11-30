@@ -1,8 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import android.content.Context
-import android.graphics.Typeface
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -49,8 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.io.File
-import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,8 +66,6 @@ import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.DisplayMode
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.applyDisplaySettingEdit
-import me.rerere.rikkahub.data.files.FileFolders
-import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.data.model.DEFAULT_FLOATING_BAR_ITEMS
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.MAX_FLOATING_BAR_ITEMS
@@ -97,8 +91,11 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.CustomFontMimeTypes
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
+import me.rerere.rikkahub.ui.theme.importCustomChatFont
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
+import me.rerere.rikkahub.ui.theme.withImportedChatFont
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.AppModalSheet
@@ -158,25 +155,11 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    importCustomChatFontInternal(context, uri)
+                    importCustomChatFont(context, uri)
                 }
             }.onSuccess { importedFont ->
-                // 追加到回退链尾部：旧配置单字体迁移到列表首位；names 与 paths 按索引对齐（缺失补空串，UI 有兜底显示）
-                updateDisplaySetting {
-                    val basePaths = if (chatCustomFontPaths.isNotEmpty()) chatCustomFontPaths
-                        else listOf(chatCustomFontPath).filter { it.isNotBlank() }
-                    val baseNames = basePaths.mapIndexed { i, _ -> chatCustomFontNames.getOrNull(i) ?: "" }
-                    val newPaths = basePaths + importedFont.relativePath
-                    val newNames = baseNames + importedFont.displayName
-                    copy(
-                        chatFontFamily = ChatFontFamily.CUSTOM,
-                        chatCustomFontPaths = newPaths,
-                        chatCustomFontNames = newNames,
-                        // 单字段同步为新首位，避免导入/删除后悬挂引用
-                        chatCustomFontPath = newPaths.first(),
-                        chatCustomFontName = newNames.first(),
-                    )
-                }
+                // 追加到回退链尾部并切到 CUSTOM：这段合并逻辑与侧栏标题弹层共用一份
+                updateDisplaySetting { withImportedChatFont(importedFont) }
                 toaster.show(importSuccessMsg, type = ToastType.Success)
             }.onFailure { error ->
                 toaster.show(importFailedMsg.format(error.message.orEmpty()), type = ToastType.Error)
@@ -564,7 +547,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                                 displaySetting.chatCustomFontPaths.isEmpty() &&
                                 displaySetting.chatCustomFontPath.isBlank()
                             ) {
-                                fontPickerLauncher.launch(CustomFontMimeTypesUI)
+                                fontPickerLauncher.launch(CustomFontMimeTypes)
                             } else {
                                 updateDisplaySetting { copy(chatFontFamily = family) }
                             }
@@ -597,7 +580,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     headlineContent = { Text(stringResource(R.string.setting_display_page_font_global_title)) },
                 )
                 item(
-                    onClick = { fontPickerLauncher.launch(CustomFontMimeTypesUI) },
+                    onClick = { fontPickerLauncher.launch(CustomFontMimeTypes) },
                     headlineContent = { Text(text = stringResource(R.string.setting_display_page_custom_font_title)) },
                     supportingContent = {
                         Text(text = if (customFontPaths.isEmpty()) {
@@ -608,7 +591,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     },
                     trailingContent = {
                         IconButton(
-                            onClick = { fontPickerLauncher.launch(CustomFontMimeTypesUI) }
+                            onClick = { fontPickerLauncher.launch(CustomFontMimeTypes) }
                         ) {
                             Icon(
                                 HugeIcons.FileImport,
@@ -813,22 +796,6 @@ private fun FloatingBarAddSheet(
     }
 }
 
-private val CustomFontMimeTypesUI = arrayOf(
-    "font/*",
-    "application/x-font-ttf",
-    "application/x-font-otf",
-    "application/vnd.ms-opentype",
-    "application/octet-stream",
-    "*/*",
-)
-
-private val CustomFontExtensionsUI = setOf("ttf", "otf", "ttc")
-
-private data class ImportedChatFontUI(
-    val relativePath: String,
-    val displayName: String,
-)
-
 @Composable
 private fun ChatFontFamily.labelUI(): String = when (this) {
     ChatFontFamily.DEFAULT -> stringResource(R.string.setting_display_page_chat_font_family_default)
@@ -842,42 +809,6 @@ private fun ChatFontFamily.toFontFamilyUI(customFontFamily: FontFamily): FontFam
     ChatFontFamily.SERIF -> FontFamily.Serif
     ChatFontFamily.MONOSPACE -> FontFamily.Monospace
     ChatFontFamily.CUSTOM -> customFontFamily
-}
-
-private fun importCustomChatFontInternal(context: Context, uri: Uri): ImportedChatFontUI {
-    val displayName = FileUtils.getFileNameFromUri(context, uri)?.takeIf { it.isNotBlank() } ?: "custom_font"
-    val extension = displayName.substringAfterLast('.', "")
-        .lowercase()
-        .takeIf { it in CustomFontExtensionsUI }
-        ?: "ttf"
-    val fontDir = File(context.filesDir, FileFolders.FONTS).apply { mkdirs() }
-    val targetFile = File(fontDir, "chat_font.${UUID.randomUUID()}.$extension")
-    val tempFile = File(fontDir, "chat_font_import.tmp")
-
-    try {
-        tempFile.delete()
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            tempFile.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        } ?: error("Unable to open selected font")
-
-        runCatching {
-            Typeface.createFromFile(tempFile)
-        }.onFailure { error ->
-            throw IllegalArgumentException(error.message ?: "Invalid font file", error)
-        }
-
-        // 多字体回退链：文件名带时间戳天然唯一，直接落盘，不清理已有字体
-        check(tempFile.renameTo(targetFile)) { "Unable to save selected font" }
-    } catch (error: Throwable) {
-        tempFile.delete()
-        throw error
-    }
-
-    val relativePath = FileUtils.getRelativePathInFilesDir(context.filesDir, targetFile)
-        ?: "${FileFolders.FONTS}/${targetFile.name}"
-    return ImportedChatFontUI(relativePath = relativePath, displayName = displayName)
 }
 
 /** 从回退链中移除第 index 款字体；删光后回到默认字体并清空所有字体字段 */

@@ -1156,7 +1156,6 @@
   <string name="l3_native_sidebar_title_hint">標題</string>
   <string name="l3_native_sidebar_title_too_long">標題最多 %1$d 個字</string>
   <string name="l3_native_sidebar_title_font_label">字型</string>
-  <string name="l3_native_sidebar_title_font_custom_missing">還沒有匯入自訂字型 —— 去「設定 → 介面偏好 → 聊天字型」裡匯入</string>
   <string name="setting_display_page_custom_font_import">匯入自訂字型</string>
   <string name="setting_display_page_custom_font_import_failed">匯入字型失敗：%1$s</string>
   <string name="setting_display_page_custom_font_import_success">自訂字型已匯入</string>
