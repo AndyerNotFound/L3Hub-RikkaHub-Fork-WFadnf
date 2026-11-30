@@ -221,6 +221,7 @@ class SidebarHistoryTest {
         folders = folders,
         conversations = chats,
         sortOrder = ConversationSortOrder.UPDATE_TIME,
+        descending = true,
         defaultLabel = "Chat",
         weekLabel = { it.toString() },
     )

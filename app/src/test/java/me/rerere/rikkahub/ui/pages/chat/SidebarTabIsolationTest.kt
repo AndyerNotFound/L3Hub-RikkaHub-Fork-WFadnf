@@ -199,6 +199,7 @@ class SidebarTabIsolationTest {
         folders = folders,
         conversations = chats,
         sortOrder = ConversationSortOrder.UPDATE_TIME,
+        descending = true,
         defaultLabel = "聊天",
         weekLabel = { it.toString() },
     )
