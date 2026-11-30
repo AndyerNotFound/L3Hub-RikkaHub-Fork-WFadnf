@@ -92,6 +92,31 @@ Java 化当初的收益在「XML 布局 + 运行期调色板」上，而纯数�
 `HomeRowComposer.folderTab` 返回 `emptyList()` 而不是 Java 的 `new ArrayList<>()`：
 调用方从不往里写，`ArrayList` 那一层没有意义。
 
+## 回迁 Kotlin：第二批（纯计算与主题）
+
+这一批仍然零 View 依赖，都是「算出一个值交给 View 去画」的东西：
+
+| 原 Java | 现 Kotlin | 说明 |
+| --- | --- | --- |
+| `NativeChatTheme.java` | `NativeChatTheme.kt` | 运行期调色板 + `surfaceAtElevation` + `colorFor` + 三种按钮着色 |
+| `HomeTabFadeThrough.java` | `HomeTabFadeThrough.kt` | 切 Tab 的两段曲线与时长拆分 |
+| `HomeTitleFonts.java` | `HomeTitleFonts.kt` | 字体枚举名 → `Typeface`，含 API 29 的字形回退链 |
+| `ChainOfThoughtModelState.java` | `ChainOfThoughtModelState.kt` | 思维链步骤登记与展开态 |
+| `UserBubbleShape.java` | `UserBubbleShape.kt` | 用户气泡四角解算 |
+
+同样保留 `@JvmField` / `@JvmStatic` / `const val`，Java 侧调用点没改：
+`theme.primary`、`HomeTabFadeThrough.outAlpha(...)`、`UserBubbleShape.TOP_START`
+读起来跟原来一样。
+
+两处刻意「不像 Kotlin」的地方：
+
+- `ChainOfThoughtModelState` 的 `isChainExpanded()` / `setChainExpanded()` 保持方法形状。
+  写成 Kotlin 属性的话 Java 侧会变成 `getChainExpanded()`，`ChainOfThoughtCard` 全得改；
+  这次只换语言，不顺手改调用点。
+- `HomeTitleFonts` 的 API 29 回退链仍放在嵌套 `object Chain` 里。`android.graphics.fonts.*`
+  直接出现在外层方法体里，低版本解析外层类时会 `NoClassDefFoundError` ——
+  androidx 的 `TypefaceCompatApi29Impl` 也是这么隔的。
+
 ## 验证与待验收
 
 手机 Termux **不执行 Gradle/javac/原生编译**。本地只做文本级检查（XML/TOML 解析、资源引用和重复键、diff whitespace、源码审阅）；它们不能代表 Android 资源链接或编译通过。
