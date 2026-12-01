@@ -47,6 +47,7 @@ import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.style.AppTab
 import me.rerere.rikkahub.ui.style.AppTabRow
+import me.rerere.rikkahub.ui.style.AppTabIconSize
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -90,7 +91,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            AppTabRow(selectedTabIndex = selectedTab, fillWidth = true) {
+            AppTabRow(selectedTabIndex = selectedTab) {
                 AppTab(
                     selected = !isGuideTab,
                     onClick = { selectedTab = TAB_MESSAGES },
@@ -99,7 +100,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                         Icon(
                             imageVector = HugeIcons.Zap,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(AppTabIconSize),
                         )
                     },
                 )
@@ -111,7 +112,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                         Icon(
                             imageVector = HugeIcons.MagicWand01,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(AppTabIconSize),
                         )
                     },
                 )

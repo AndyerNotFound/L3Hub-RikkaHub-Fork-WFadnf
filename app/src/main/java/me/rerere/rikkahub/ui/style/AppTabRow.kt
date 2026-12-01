@@ -8,24 +8,28 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
 import me.rerere.rikkahub.ui.theme.LocalAnimationSpeed
@@ -34,8 +38,19 @@ import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 /** 指示线的高度，与 M3 的 PrimaryNavigationTab 规格一致。 */
 private val IndicatorHeight = 3.dp
 
-/** 指示线两端的圆角；3dp 高的条子上这一圈就够圆了。 */
-private val IndicatorShape = RoundedCornerShape(3.dp)
+/**
+ * 指示线两端的圆角：只圆上面两个角。
+ *
+ * 与首页那条 Tab 用的 `m3_tabs_rounded_line_indicator` 一致 —— 3dp 高的条子上
+ * 四角全圆和只圆上面看着差不多，但贴着底边时下沿必须是齐的，否则会露出一条缝。
+ */
+private val IndicatorShape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+
+/** Tab 条的高度：首页那条 TabLayout 写死 48dp。 */
+private val TabHeight = 48.dp
+
+/** 行内图标的大小：首页 TabLayout 没有图标，聊天顶栏那条是 `tabInlineLabel` + 18dp。 */
+val AppTabIconSize = 18.dp
 
 /**
  * 各页面通用的 Tab 条，观感照「首页概览」那条来：
@@ -46,50 +61,42 @@ private val IndicatorShape = RoundedCornerShape(3.dp)
  *   这是 Material `TabLayout` 的 elastic 模式（首页那条 Tab 用的就是它），Compose 这套
  *   只给了一个 offset + width 的同参动画，做不出拉长，所以指示线自己量、自己排。
  * - 选中的字是 primary，未选中是 onSurfaceVariant。
- *
- * [fillWidth] 为 true 时用固定 Tab（几个 Tab 平分宽度），否则是横向可滚动的。
  */
 @Composable
 fun AppTabRow(
     selectedTabIndex: Int,
     modifier: Modifier = Modifier,
-    fillWidth: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
     edgePadding: Dp = 16.dp,
     minTabWidth: Dp = 72.dp,
     tabs: @Composable () -> Unit,
 ) {
-    if (fillWidth) {
-        PrimaryTabRow(
-            selectedTabIndex = selectedTabIndex,
-            modifier = modifier,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            indicator = { HomeStyleIndicator(selectedTabIndex = selectedTabIndex) },
-            divider = {},
-            tabs = tabs,
-        )
-    } else {
-        PrimaryScrollableTabRow(
-            selectedTabIndex = selectedTabIndex,
-            modifier = modifier,
-            scrollState = scrollState,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            edgePadding = edgePadding,
-            indicator = { HomeStyleIndicator(selectedTabIndex = selectedTabIndex) },
-            divider = {},
-            minTabWidth = minTabWidth,
-            tabs = tabs,
-        )
-    }
+    // 只用可滚动那一档：首页的 TabLayout 是 tabMode="scrollable" + tabGravity="start"，
+    // 几个 Tab 从左往右排、宽度按内容走。固定平分那一档（tabMode="fixed"）在首页没有对应物，
+    // 少一个可选项，各页面才不会又长出第二种样子
+    PrimaryScrollableTabRow(
+        selectedTabIndex = selectedTabIndex,
+        modifier = modifier,
+        scrollState = scrollState,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        edgePadding = edgePadding,
+        indicator = { HomeStyleIndicator(selectedTabIndex = selectedTabIndex) },
+        divider = {},
+        minTabWidth = minTabWidth,
+        tabs = tabs,
+    )
 }
 
 /**
  * Tab 条里的一格。选中态走 primary、未选中走 onSurfaceVariant —— 和首页那条一致。
  *
- * 不直接调 `Tab` 是为了让颜色只有一处可改：`Tab` 的选中 / 未选中色各是默认值，
- * 每个调用点自己填一遍就会走样。
+ * 不直接调 `Tab` 是为了让这几件事只有一处可改：
+ * - **行高 48dp**：M3 的 Tab 一旦拿到 `icon` 槽就把图标顶到文字上方，行高涨到 60dp 以上，
+ *   和首页那条差一截；
+ * - **图标走行内**（TabLayout 的 `tabInlineLabel`）：图标与文字同一排，中间 8dp；
+ * - **字号 13sp**：首页用的是 `TextAppearance.M3.LabelLarge` 收回 13sp，M3 默认是 14sp；
+ * - **选中 / 未选中色**：`Tab` 的这两个色都是默认值，每个调用点自己填一遍就会走样。
  */
 @Composable
 fun AppTab(
@@ -102,11 +109,21 @@ fun AppTab(
     Tab(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
-        text = text,
-        icon = icon,
+        modifier = modifier.height(TabHeight),
         selectedContentColor = MaterialTheme.colorScheme.primary,
         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        text = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                icon?.invoke()
+                ProvideTextStyle(
+                    MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    content = text,
+                )
+            }
+        },
     )
 }
 

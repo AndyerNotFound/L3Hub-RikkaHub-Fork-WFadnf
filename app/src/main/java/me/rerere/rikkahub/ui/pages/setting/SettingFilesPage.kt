@@ -76,6 +76,7 @@ import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.AppTab
 import me.rerere.rikkahub.ui.style.AppTabRow
+import me.rerere.rikkahub.ui.style.AppTabIconSize
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
@@ -335,7 +336,7 @@ private fun FolderRow(
                     Icon(
                         imageVector = HugeIcons.FolderOpen,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(AppTabIconSize),
                     )
                 },
             )

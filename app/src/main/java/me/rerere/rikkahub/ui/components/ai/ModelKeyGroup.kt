@@ -24,6 +24,7 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.style.AppTab
 import me.rerere.rikkahub.ui.style.AppTabRow
+import me.rerere.rikkahub.ui.style.AppTabIconSize
 
 /**
  * 模型列表里的一页：一把启用的 Key，或收「没有绑定 Key」的模型的那一页。
@@ -141,7 +142,7 @@ fun ModelKeyGroupStrip(
                         Icon(
                             imageVector = if (group.key == null) HugeIcons.Layers01 else groupIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(AppTabIconSize),
                         )
                     },
                 )

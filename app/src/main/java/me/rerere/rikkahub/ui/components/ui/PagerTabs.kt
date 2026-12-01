@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import me.rerere.rikkahub.ui.style.AppTab
 import me.rerere.rikkahub.ui.style.AppTabRow
+import me.rerere.rikkahub.ui.style.AppTabIconSize
 
 internal interface PagerTab {
     val icon: ImageVector
@@ -68,7 +69,7 @@ internal fun PagerTabs(
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(AppTabIconSize),
                     )
                 },
             )

@@ -229,11 +229,6 @@ private fun containerTransformAnimator(
     stackAnimator(animationSpec = tween(durationMillis, easing = FancyTransitionEasing)) { factor, _, content ->
         // 这一页在窗口里的位置。转场期间布局不动，量一次就够
         val windowPosition = remember { mutableStateOf(Offset.Zero) }
-        // TEMP-DIAG：验完删掉
-        val debugContext = androidx.compose.ui.platform.LocalContext.current
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            android.widget.Toast.makeText(debugContext, "容器变换·播放", android.widget.Toast.LENGTH_SHORT).show()
-        }
         content(
             Modifier
                 .onGloballyPositioned { coordinates ->
