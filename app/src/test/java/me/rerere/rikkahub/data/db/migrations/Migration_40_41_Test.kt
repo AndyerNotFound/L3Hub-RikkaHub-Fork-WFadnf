@@ -15,10 +15,10 @@ import org.junit.Test
  * `INTEGER NOT NULL DEFAULT 0`），Room 打开库时的结构校验才通得过；默认值也决定了升级后
  * 旧工作区的行为（允许联网、不屏蔽路径）。这里用代理记录 execSQL，不需要真机。
  */
-class Migration_38_39_Test {
+class Migration_40_41_Test {
     private fun recordingDatabase(statements: MutableList<String>): SupportSQLiteDatabase =
         Proxy.newProxyInstance(
-            Migration_38_39_Test::class.java.classLoader,
+            Migration_40_41_Test::class.java.classLoader,
             arrayOf(SupportSQLiteDatabase::class.java),
         ) { _, method, args ->
             when (method.name) {
@@ -35,7 +35,7 @@ class Migration_38_39_Test {
     fun `adds both switches with defaults that keep old behaviour`() {
         val statements = mutableListOf<String>()
 
-        Migration_38_39.migrate(recordingDatabase(statements))
+        Migration_40_41.migrate(recordingDatabase(statements))
 
         assertEquals(
             listOf(
@@ -49,10 +49,10 @@ class Migration_38_39_Test {
     }
 
     @Test
-    fun `migration covers exactly version 38 to 39`() {
-        val migration: Migration = Migration_38_39
+    fun `migration covers exactly version 40 to 41`() {
+        val migration: Migration = Migration_40_41
 
-        assertEquals(38, migration.startVersion)
-        assertEquals(39, migration.endVersion)
+        assertEquals(40, migration.startVersion)
+        assertEquals(41, migration.endVersion)
     }
 }

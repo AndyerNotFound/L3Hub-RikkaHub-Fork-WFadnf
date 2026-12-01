@@ -5,32 +5,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 
 /**
- * 新增 model_fingerprint_history：模型指纹检测的历史记录表。
+ * conversationentity 新增 is_archived 列：会话的归档标记。
  *
- * 只建新表，不碰任何已有表，旧数据原样保留。
- * 建表语句与 ModelFingerprintEntity 生成的 schema 逐字对应（列名、类型、NOT NULL、AUTOINCREMENT 主键、
- * index_model_fingerprint_history_created_at），Room 运行时校验才不会失败。
+ * 只加一列、带默认值 0，旧数据原样保留 —— 升级后所有会话都算「未归档」。
+ * 语句要与 ConversationEntity 生成的 schema 逐字对上（`INTEGER NOT NULL DEFAULT 0`），
+ * Room 运行时校验才通得过。
+ *
+ * 不用 AutoMigration：这个库从 36 起就没有提交 schema（`app/schemas` 只到 35.json），
+ * 没有上一版快照可供比对，只能手写。
  */
 val Migration_39_40 = object : Migration(39, 40) {
     override fun migrate(db: SupportSQLiteDatabase) {
         DatabaseMigrationTracker.onMigrationStart(39, 40)
         try {
             db.execSQL(
-                "CREATE TABLE IF NOT EXISTS `model_fingerprint_history` (" +
-                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "`created_at` INTEGER NOT NULL, " +
-                    "`model_label` TEXT NOT NULL, " +
-                    "`provider_label` TEXT NOT NULL, " +
-                    "`result_label` TEXT, " +
-                    "`candidates_json` TEXT NOT NULL, " +
-                    "`confidence` REAL NOT NULL, " +
-                    "`detector_version` TEXT NOT NULL, " +
-                    "`status` TEXT NOT NULL, " +
-                    "`error` TEXT)"
-            )
-            db.execSQL(
-                "CREATE INDEX IF NOT EXISTS `index_model_fingerprint_history_created_at` " +
-                    "ON `model_fingerprint_history` (`created_at`)"
+                "ALTER TABLE `conversationentity` ADD COLUMN `is_archived` INTEGER NOT NULL DEFAULT 0"
             )
         } finally {
             DatabaseMigrationTracker.onMigrationEnd()

@@ -5,23 +5,33 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 
 /**
- * (38 → 39) workspaces 新增两个本地安全开关：`allow_network`（默认 1）与 `path_shield_enabled`（默认 0）。
+ * 新增 model_fingerprint_history：模型指纹检测的历史记录表。
  *
- * 只加两列、都带默认值，旧数据原样保留 —— 升级后所有已有工作区仍然是「允许联网、不屏蔽路径」，
- * 与升级前的行为一致。SSH 工作区不显示也不应用这两个开关，列里的默认值对它没有意义。
- *
- * 语句要与 WorkspaceEntity 生成的 schema 逐字对上（`INTEGER NOT NULL DEFAULT 1` /
- * `INTEGER NOT NULL DEFAULT 0`），Room 运行时校验才通得过。
- *
- * 不用 AutoMigration：这个库从 36 起就没有提交 schema（`app/schemas` 只到 35.json），
- * 没有上一版快照可供比对，只能手写。
+ * 只建新表，不碰任何已有表，旧数据原样保留。
+ * 建表语句与 ModelFingerprintEntity 生成的 schema 逐字对应（列名、类型、NOT NULL、AUTOINCREMENT 主键、
+ * index_model_fingerprint_history_created_at），Room 运行时校验才不会失败。
  */
 val Migration_38_39 = object : Migration(38, 39) {
     override fun migrate(db: SupportSQLiteDatabase) {
         DatabaseMigrationTracker.onMigrationStart(38, 39)
         try {
-            db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `allow_network` INTEGER NOT NULL DEFAULT 1")
-            db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `path_shield_enabled` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `model_fingerprint_history` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`created_at` INTEGER NOT NULL, " +
+                    "`model_label` TEXT NOT NULL, " +
+                    "`provider_label` TEXT NOT NULL, " +
+                    "`result_label` TEXT, " +
+                    "`candidates_json` TEXT NOT NULL, " +
+                    "`confidence` REAL NOT NULL, " +
+                    "`detector_version` TEXT NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`error` TEXT)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_model_fingerprint_history_created_at` " +
+                    "ON `model_fingerprint_history` (`created_at`)"
+            )
         } finally {
             DatabaseMigrationTracker.onMigrationEnd()
         }

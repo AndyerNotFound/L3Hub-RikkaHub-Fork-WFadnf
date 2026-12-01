@@ -44,4 +44,8 @@ data class ConversationEntity(
     val subAgentState: String = "",
     @ColumnInfo("todos", defaultValue = "")
     val todos: String = "",
+    // 归档标记：DB 40 起有这一列（旧线建的库已经是 41）。这棵树上还没有归档入口，
+    // 先让实体认下列，Room 校验才不会因为「多一列」报错。
+    @ColumnInfo("is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
 )
