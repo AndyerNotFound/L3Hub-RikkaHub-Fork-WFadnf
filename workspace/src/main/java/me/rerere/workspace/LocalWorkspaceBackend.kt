@@ -11,6 +11,8 @@ class LocalWorkspaceBackend(
     private val shellCompatibilityMode: Boolean = false,
     /** 该工作区自己的挂载, 叠加在 [WorkspaceManager] 的全局挂载表之后 */
     private val extraMounts: List<WorkspaceBindMount> = emptyList(),
+    /** 该工作区的安全开关, 见 [WorkspaceSecurityOptions] */
+    private val security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
 ) : WorkspaceBackend {
     override val layout: WorkspaceLayout = manager.layout(extraMounts)
 
@@ -52,17 +54,17 @@ class LocalWorkspaceBackend(
 
     override fun absoluteFileSize(path: String): Long {
         manager.ensureWorkspace(root)
-        return manager.rootfsFileSize(root, path, extraMounts)
+        return manager.rootfsFileSize(root, path, extraMounts, security)
     }
 
     override fun exportAbsoluteFile(path: String, outputStream: OutputStream) {
         manager.ensureWorkspace(root)
-        manager.exportRootfsFile(root, path, outputStream, extraMounts)
+        manager.exportRootfsFile(root, path, outputStream, extraMounts, security)
     }
 
     override fun readAbsoluteFile(path: String, maxBytes: Int): ByteArray {
         manager.ensureWorkspace(root)
-        val file = manager.requireReadableRootfsFile(root, path, extraMounts)
+        val file = manager.requireReadableRootfsFile(root, path, extraMounts, security)
         return readBoundedWorkspaceFile(path, file.length(), maxBytes) { output ->
             file.inputStream().use { it.copyTo(output) }
         }
@@ -71,6 +73,7 @@ class LocalWorkspaceBackend(
     // 在 Rootfs 内用 shell 写入: Rootfs 里的绝对路径软链只有 PRoot 内才能正确解析
     override fun writeAbsoluteText(path: String, text: String, overwrite: Boolean): WorkspaceFileEntry {
         requireInsideWritableRoot(path)
+        manager.requireOutsideAppData(root, path, manager.resolveRootfsFile(root, path, extraMounts), extraMounts, security)
         val pathArg = path.shellQuote()
         val result = runCommand(
             action = "Write file",
@@ -132,7 +135,10 @@ class LocalWorkspaceBackend(
         return manager.resolveFile(root, path, area)
     }
 
-    override fun localAbsoluteFile(path: String): File = manager.resolveRootfsFile(root, path, extraMounts)
+    override fun localAbsoluteFile(path: String): File =
+        manager.resolveRootfsFile(root, path, extraMounts).also { file ->
+            manager.requireOutsideAppData(root, path, file, extraMounts, security)
+        }
 
     override fun executeCommand(
         command: String,
@@ -149,12 +155,21 @@ class LocalWorkspaceBackend(
             stdin = stdin,
             shellCompatibilityMode = shellCompatibilityMode,
             extraMounts = extraMounts,
+            security = security,
         )
     }
 
     override fun startBackgroundCommand(command: String, cwd: String, id: String): WorkspaceBackgroundCommand {
         manager.ensureWorkspace(root)
-        return manager.startBackgroundCommand(root, command, cwd, id, shellCompatibilityMode, extraMounts)
+        return manager.startBackgroundCommand(
+            root = root,
+            command = command,
+            cwd = cwd,
+            id = id,
+            shellCompatibilityMode = shellCompatibilityMode,
+            extraMounts = extraMounts,
+            security = security,
+        )
     }
 
     private fun runCommand(action: String, command: String, stdin: ByteArray?): WorkspaceCommandResult {

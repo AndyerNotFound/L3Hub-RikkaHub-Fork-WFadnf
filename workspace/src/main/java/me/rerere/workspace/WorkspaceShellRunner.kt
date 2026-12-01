@@ -6,6 +6,9 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 interface WorkspaceShellRunner {
+    /** 能否在执行层拒绝网络; 宿主与远程后端做不到, 必须为 false */
+    val supportsNetworkIsolation: Boolean get() = false
+
     fun execute(context: WorkspaceShellContext): WorkspaceCommandResult
 
     /** 在后台启动命令并立即返回, [id] 用来命名日志文件; [WorkspaceShellContext.timeoutMillis] 不起作用 */
@@ -22,6 +25,7 @@ data class WorkspaceTerminalContext(
     val tempDir: File,
     val bindMounts: List<WorkspaceBindMount> = emptyList(),
     val shellCompatibilityMode: Boolean = false,
+    val security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
 )
 
 /** 交给终端模拟器拉起的本地进程 */
@@ -44,10 +48,19 @@ data class WorkspaceShellContext(
     val stdin: ByteArray? = null,
     val bindMounts: List<WorkspaceBindMount> = emptyList(),
     val shellCompatibilityMode: Boolean = false,
+    val security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
 )
 
 class HostShellRunner : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
+        // 宿主 shell 没有可用的进程树网络隔离; 开关关掉时宁可拒绝, 也不能静默放行
+        if (!context.security.allowNetwork) {
+            return WorkspaceCommandResult(
+                exitCode = 127,
+                stdout = "",
+                stderr = "Network isolation is not supported by this shell",
+            )
+        }
         val process = ProcessBuilder(defaultShell(), "-c", context.command)
             .directory(context.workingDir)
             .redirectErrorStream(false)

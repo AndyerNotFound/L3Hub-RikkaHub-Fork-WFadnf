@@ -210,6 +210,38 @@ class WorkspaceRepository(
     }
 
     /**
+     * 本地工作区的联网开关。SSH 工作区不显示也不应用这两个本地开关, 直接拒绝。
+     *
+     * 返回写库后的记录, 供界面用落库值刷新开关; 写库失败时抛异常, 界面保持旧值。
+     */
+    suspend fun setAllowNetwork(id: String, allowNetwork: Boolean): WorkspaceEntity {
+        requireLocalWorkspace(id)
+        check(dao.setAllowNetwork(id, allowNetwork, System.currentTimeMillis()) > 0) {
+            "Workspace not found: $id"
+        }
+        // 安全开关决定后端怎么建; 同一毫秒内改两次时 updated_at 可能没变, 缓存里还是旧配置的后端
+        invalidateBackend(id)
+        return dao.getById(id) ?: error("Workspace not found: $id")
+    }
+
+    /** 本地工作区的私有目录路径屏蔽开关; 只写自己那一列, 与联网开关互不覆盖。 */
+    suspend fun setPathShieldEnabled(id: String, enabled: Boolean): WorkspaceEntity {
+        requireLocalWorkspace(id)
+        check(dao.setPathShieldEnabled(id, enabled, System.currentTimeMillis()) > 0) {
+            "Workspace not found: $id"
+        }
+        invalidateBackend(id)
+        return dao.getById(id) ?: error("Workspace not found: $id")
+    }
+
+    private suspend fun requireLocalWorkspace(id: String) {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        require(!workspace.isSsh()) {
+            "Workspace security switches are only available for local workspaces"
+        }
+    }
+
+    /**
      * 保存共享存储挂载列表, 路径规范化后按路径去重; 只对下次执行的命令和新开的终端生效。
      * 新加入的路径必须是可访问的目录, 已保存的路径不再校验, 这样 SD 卡拔出后仍能删除或修改其他条目。
      */
@@ -504,12 +536,22 @@ class WorkspaceRepository(
         return backend
     }
 
+    /** 丢掉某个工作区缓存的后端, 下一条命令/工具调用会按最新记录重建 */
+    private fun invalidateBackend(id: String) {
+        synchronized(backendCache) { backendCache.remove(id) }
+    }
+
     private fun createBackend(workspace: WorkspaceEntity): WorkspaceBackend =
         if (workspace.isSsh()) {
             val settings = workspace.sshSettings() ?: error("SSH workspace config is missing: ${workspace.id}")
             SshWorkspaceBackend(sshPool, workspace.id, settings.toConnectionConfig())
         } else {
-            manager.backend(workspace.root, workspace.shellCompatibilityMode, workspace.extraBindMounts())
+            manager.backend(
+                root = workspace.root,
+                shellCompatibilityMode = workspace.shellCompatibilityMode,
+                extraMounts = workspace.extraBindMounts(),
+                security = workspace.securityOptions(),
+            )
         }
 
     private fun SshWorkspaceSettings.toConnectionConfig() = SshConnectionConfig(
