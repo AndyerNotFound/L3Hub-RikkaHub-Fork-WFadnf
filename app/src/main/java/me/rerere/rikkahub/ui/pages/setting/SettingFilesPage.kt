@@ -71,12 +71,11 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.TopTab
+import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.style.AppTab
-import me.rerere.rikkahub.ui.style.AppTabRow
-import me.rerere.rikkahub.ui.style.AppTabIconSize
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
@@ -316,29 +315,17 @@ private fun FolderRow(
     selectedFolder: String,
     onFolderSelected: (String) -> Unit,
 ) {
-    AppTabRow(
-        selectedTabIndex = folders.indexOf(selectedFolder),
+    TopTabRow(
+        selectedIndex = folders.indexOf(selectedFolder),
         modifier = Modifier.padding(vertical = 4.dp),
-        edgePadding = 16.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         folders.forEach { folder ->
-            AppTab(
+            TopTab(
                 selected = selectedFolder == folder,
                 onClick = { onFolderSelected(folder) },
-                text = {
-                    Text(
-                        text = folderDisplayName(folder),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                icon = {
-                    Icon(
-                        imageVector = HugeIcons.FolderOpen,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppTabIconSize),
-                    )
-                },
+                label = folderDisplayName(folder),
+                icon = HugeIcons.FolderOpen,
             )
         }
     }

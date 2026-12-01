@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,8 +52,6 @@ import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.style.AppTab
-import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
 import me.rerere.ui.components.LocalSeparateWindowColors
@@ -133,13 +130,13 @@ fun EmojiPicker(
                     )
                 }
 
-                AppTabRow(
-                    selectedTabIndex = selectedCategoryIndex,
+                TopTabRow(
+                    selectedIndex = selectedCategoryIndex,
                     modifier = Modifier.padding(bottom = 8.dp),
                 ) {
                     data.categories.forEachIndexed { index, category ->
                         val tab = emojiTabs[category.name]
-                        AppTab(
+                        TopTab(
                             selected = selectedCategoryIndex == index,
                             onClick = {
                                 selectedCategoryIndex = index
@@ -147,22 +144,15 @@ fun EmojiPicker(
                                     lazyListState.animateScrollToItem(0)
                                 }
                             },
-                            text = {
-                                Text(
-                                    text = if (tab == null) category.name else stringResource(tab.labelRes),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            icon = {
-                                Text(
-                                    text = tab?.icon ?: "\uD83D\uDE03",
-                                    modifier = Modifier.clearAndSetSemantics {},
-                                    fontSize = 20.sp,
-                                    maxLines = 1,
-                                )
-                            },
-                        )
+                            label = if (tab == null) category.name else stringResource(tab.labelRes),
+                        ) {
+                            Text(
+                                text = tab?.icon ?: "\uD83D\uDE03",
+                                modifier = Modifier.clearAndSetSemantics {},
+                                fontSize = 20.sp,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
 
