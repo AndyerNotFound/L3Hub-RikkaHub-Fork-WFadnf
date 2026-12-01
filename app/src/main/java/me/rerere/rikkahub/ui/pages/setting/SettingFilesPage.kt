@@ -28,10 +28,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -76,6 +74,8 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
@@ -315,13 +315,13 @@ private fun FolderRow(
     selectedFolder: String,
     onFolderSelected: (String) -> Unit,
 ) {
-    PrimaryScrollableTabRow(
+    AppTabRow(
         selectedTabIndex = folders.indexOf(selectedFolder),
         modifier = Modifier.padding(vertical = 4.dp),
         edgePadding = 16.dp,
     ) {
         folders.forEach { folder ->
-            Tab(
+            AppTab(
                 selected = selectedFolder == folder,
                 onClick = { onFolderSelected(folder) },
                 text = {

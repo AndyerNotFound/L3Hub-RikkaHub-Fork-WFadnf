@@ -28,9 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +58,8 @@ import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.GitFork
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.ui.theme.appButtonShadow
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
@@ -185,14 +185,14 @@ private fun ChatSidePanelTabStrip(
             .padding(start = 8.dp, end = 4.dp, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PrimaryScrollableTabRow(
+        AppTabRow(
             selectedTabIndex = selectedIndex,
             modifier = Modifier.weight(1f),
             minTabWidth = 112.dp,
         ) {
             panes.forEach { pane ->
                 key(pane) {
-                    Tab(
+                    AppTab(
                         selected = pane == selected,
                         onClick = { onSelect(pane) },
                         text = {

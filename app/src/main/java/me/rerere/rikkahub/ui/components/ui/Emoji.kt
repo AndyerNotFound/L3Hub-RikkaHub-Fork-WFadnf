@@ -27,9 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +53,8 @@ import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
 import me.rerere.ui.components.LocalSeparateWindowColors
@@ -133,13 +133,13 @@ fun EmojiPicker(
                     )
                 }
 
-                PrimaryScrollableTabRow(
+                AppTabRow(
                     selectedTabIndex = selectedCategoryIndex,
                     modifier = Modifier.padding(bottom = 8.dp),
                 ) {
                     data.categories.forEachIndexed { index, category ->
                         val tab = emojiTabs[category.name]
-                        Tab(
+                        AppTab(
                             selected = selectedCategoryIndex == index,
                             onClick = {
                                 selectedCategoryIndex = index

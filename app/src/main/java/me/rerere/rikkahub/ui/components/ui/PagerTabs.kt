@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +17,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 
 internal interface PagerTab {
     val icon: ImageVector
@@ -29,7 +29,7 @@ internal interface PagerTab {
 private class TabRequest(val index: Int)
 
 // tabs 的顺序要和 pager 的页一一对应。
-// 指示器交给 M3 的 PrimaryScrollableTabRow：它按 targetPage 换位，不再逐帧跟随滑动。
+// 条子与指示线走 AppTabRow（首页概览那条的同款）：指示线按 targetPage 换位，不逐帧跟随滑动。
 @Composable
 internal fun PagerTabs(
     pagerState: PagerState,
@@ -49,12 +49,12 @@ internal fun PagerTabs(
         }
     }
 
-    PrimaryScrollableTabRow(
+    AppTabRow(
         selectedTabIndex = selectedIndex,
         modifier = modifier.padding(contentPadding),
     ) {
         tabs.fastForEachIndexed { index, tab ->
-            Tab(
+            AppTab(
                 selected = index == selectedIndex,
                 onClick = { if (index != selectedIndex) request = TabRequest(index) },
                 text = {

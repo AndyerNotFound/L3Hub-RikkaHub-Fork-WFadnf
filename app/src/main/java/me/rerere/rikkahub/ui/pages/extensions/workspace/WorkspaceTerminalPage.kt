@@ -24,10 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,6 +57,8 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.ColorMode
@@ -176,14 +176,14 @@ private fun WorkspaceTerminalContent(
                 BackButton()
                 Box(modifier = Modifier.weight(1f)) {
                     if (selectedTab != null) {
-                        PrimaryScrollableTabRow(
+                        AppTabRow(
                             selectedTabIndex = selectedIndex,
                             minTabWidth = 160.dp,
                         ) {
                             state.tabs.forEach { tab ->
                                 key(tab.id) {
                                     val isSelected = selectedTab.id == tab.id
-                                    Tab(
+                                    AppTab(
                                         selected = isSelected,
                                         onClick = { onSelectTab(tab.id) },
                                         text = {

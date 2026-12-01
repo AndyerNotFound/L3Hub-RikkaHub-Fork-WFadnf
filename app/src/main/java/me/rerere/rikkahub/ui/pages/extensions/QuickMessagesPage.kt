@@ -17,10 +17,8 @@ import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -47,6 +45,8 @@ import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
+import me.rerere.rikkahub.ui.style.AppTab
+import me.rerere.rikkahub.ui.style.AppTabRow
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -90,8 +90,8 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                Tab(
+            AppTabRow(selectedTabIndex = selectedTab, fillWidth = true) {
+                AppTab(
                     selected = !isGuideTab,
                     onClick = { selectedTab = TAB_MESSAGES },
                     text = { Text(stringResource(R.string.quick_messages_tab_messages)) },
@@ -103,7 +103,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                         )
                     },
                 )
-                Tab(
+                AppTab(
                     selected = isGuideTab,
                     onClick = { selectedTab = TAB_GUIDES },
                     text = { Text(stringResource(R.string.quick_messages_tab_guides)) },
