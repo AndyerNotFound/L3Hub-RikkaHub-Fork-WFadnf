@@ -57,7 +57,6 @@ class PreferenceStoreV8MigrationTest {
             SettingsStore.TRANSLATE_MODEL to onnxModel,
             SettingsStore.MEMORY_MODEL to onnxModel,
             SettingsStore.IMAGE_GENERATION_MODEL to ggufModel,
-            SettingsStore.MODEL_FINGERPRINT_MODEL to onlineModel,
             SettingsStore.OCR_MODEL to liteRtModel,
             SettingsStore.THEME_ID to "custom-theme",
         ).toPreferences()
@@ -70,7 +69,6 @@ class PreferenceStoreV8MigrationTest {
         assertNull(after[SettingsStore.MEMORY_MODEL])
         assertNull(after[SettingsStore.IMAGE_GENERATION_MODEL])
         assertNull(after[SettingsStore.OCR_MODEL])
-        assertEquals(onlineModel, after[SettingsStore.MODEL_FINGERPRINT_MODEL])
         assertEquals("custom-theme", after[SettingsStore.THEME_ID])
         assertMigratedSettings(after.toSettings())
     }

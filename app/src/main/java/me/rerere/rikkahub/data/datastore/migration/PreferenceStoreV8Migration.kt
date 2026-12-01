@@ -84,7 +84,6 @@ private val MODEL_SELECTIONS = linkedMapOf<Preferences.Key<String>, String>().ap
     put(SettingsStore.FAST_MODEL, "fastModelId")
     put(SettingsStore.TRANSLATE_MODEL, "translateModeId")
     put(SettingsStore.MEMORY_MODEL, "memoryModelId")
-    put(SettingsStore.MODEL_FINGERPRINT_MODEL, "modelFingerprintModelId")
     put(SettingsStore.IMAGE_GENERATION_MODEL, "imageGenerationModelId")
     put(SettingsStore.OCR_MODEL, "ocrModelId")
 }
