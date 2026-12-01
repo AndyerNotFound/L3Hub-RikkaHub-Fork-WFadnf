@@ -123,6 +123,8 @@ fun NavScaffold(
         LocalToaster provides toastState,
         LocalTTSState provides tts,
         LocalASRState provides asr,
+        // 行点下去时把这一行的矩形记到窗口的账本上（见 ContainerTransform.kt）
+        LocalContainerTransform provides component.containerTransform,
     ) {
         TTSController()
         Box(
@@ -133,6 +135,12 @@ fun NavScaffold(
         ) {
             // 根栈带预测性返回；右列详情页不接手势，走同一套 fade + slide + scale
             val pageAnimMillis = slideDurationMillis()
+            // 只有设置页的进出场走容器变换：别的页没有「从哪一行长出来」这回事。
+            // lambda 只闭包住账本本身，所以 remember 之后照样读到最新的记录
+            val containerTransform = component.containerTransform
+            val containerOriginOf: (Screen) -> ContainerTransformOrigin? = { screen ->
+                if (screen.isSettingBoard()) containerTransform.originOf(screen) else null
+            }
             val rootAnimation: StackAnimation<Screen, NavChild> =
                 remember(component, pageAnimMillis) {
                     l3HubStackAnimation(
@@ -145,10 +153,18 @@ fun NavScaffold(
                         sharedAxisMode = { newScreen, oldScreen, _ ->
                             homeAxisMode(newScreen, oldScreen)
                         },
+                        containerOriginOf = containerOriginOf,
                     )
                 }
             val sideAnimation: StackAnimation<DetailDestination, NavChild> =
-                remember(pageAnimMillis) { l3HubDetailAnimation(pageAnimMillis) }
+                remember(pageAnimMillis) {
+                    l3HubDetailAnimation(
+                        durationMillis = pageAnimMillis,
+                        containerOriginOf = { destination ->
+                            (destination as? DetailDestination.Page)?.screen?.let(containerOriginOf)
+                        },
+                    )
+                }
 
             val windowDpSize = currentWindowDpSize()
             val landscape = windowDpSize.width > windowDpSize.height

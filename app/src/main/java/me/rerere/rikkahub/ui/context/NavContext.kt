@@ -32,6 +32,10 @@ class AppNavigator(private val component: RootComponent) : Navigator {
 
     override fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit) {
         val options = NavigateOptionsBuilder().apply(builder)
+        // 刚点的那一行要与这一页绑在一起：转场那边按「这一页是不是绑过的那一页」
+        // 决定要不要从那一行展开。窗口外的导航（WindowAwareNavigator 走 startActivity）
+        // 不会经过这里，所以别的窗口不会误用本窗口的矩形
+        component.containerTransform.bind(screen)
         component.navigate { current ->
             val target = options.popUpToScreen
             when {

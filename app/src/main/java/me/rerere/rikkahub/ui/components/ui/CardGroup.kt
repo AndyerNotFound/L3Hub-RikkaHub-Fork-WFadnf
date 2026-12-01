@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.navigation.containerTransformSource
+import me.rerere.rikkahub.ui.navigation.rememberContainerTransformRecorder
+import me.rerere.rikkahub.ui.style.OptionRowInnerCorner
+import me.rerere.rikkahub.ui.style.OptionRowOuterCorner
 import me.rerere.rikkahub.ui.style.optionRowItemShapes
 import me.rerere.rikkahub.ui.style.optionRowShape
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -392,18 +396,27 @@ private fun CardGroupListItem(
         count = count,
         interactionSource = if (item.onClick != null) interactionSource else null,
     )
+    // 点这一行会开一页时，容器变换从这一行展开、返回时收回这一行
+    val corner = if (index == 0 || index == count - 1) OptionRowOuterCorner else OptionRowInnerCorner
+    val containerTransform = rememberContainerTransformRecorder(corner = corner)
+    val onItemClick = item.onClick
     // Explicit row colors (selection, warnings) remain owned by the caller.
     val colors = item.colors ?: CustomColors.listItemColors
 
     SegmentedListItem(
         shapes = shapes,
-        modifier = item.modifier.fillMaxWidth(),
+        modifier = item.modifier
+            .fillMaxWidth()
+            .containerTransformSource(containerTransform),
         overlineContent = item.overlineContent,
         supportingContent = item.supportingContent,
         leadingContent = item.leadingContent,
         trailingContent = item.trailingContent,
         colors = colors,
-        onClick = item.onClick ?: {},
+        onClick = {
+            if (onItemClick != null) containerTransform.record()
+            onItemClick?.invoke()
+        },
         onLongClick = item.onLongClick,
         interactionSource = interactionSource,
         content = item.headlineContent ?: {},

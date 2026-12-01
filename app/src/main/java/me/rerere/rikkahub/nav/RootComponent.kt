@@ -14,6 +14,7 @@ import com.arkivanov.essenty.instancekeeper.InstanceKeeper
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import kotlinx.serialization.Serializable
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.navigation.ContainerTransformState
 
 /**
  * 每个导航目的地一个 [NavChild]：包住 Decompose 给的 child ComponentContext，
@@ -87,6 +88,15 @@ class RootComponent(
 
     private val mainNavigation = StackNavigation<Screen>()
     private val sideNavigation = StackNavigation<DetailDestination>()
+
+    /**
+     * 这个窗口的容器变换记账。
+     *
+     * <p>放在这里而不放在 NavScaffold 里：导航器（[me.rerere.rikkahub.ui.context.AppNavigator]）
+     * 要把「刚点的那一行」跟目标页绑在一起，而它只拿得到这个 component。
+     * 一个窗口一份，两个窗口同时开着也各记各的。
+     */
+    val containerTransform = ContainerTransformState()
 
     private val sideContext: ComponentContext =
         componentContext.childContext(key = "l3hub_settings_detail")
