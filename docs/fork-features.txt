@@ -909,6 +909,32 @@ L3Hub Fork 功能总览
   默认后台执行、结果回投；需要结果时用 wait=true 在工具调用里阻塞等待，
   不空转、不轮询。
 
+7.10 工作区安全开关
+----------------------------------------------------------------
+
+- 入口: 工作区详情 → 基础 → 工作区安全（仅本地工作区；SSH 工作区不显示也不应用）
+- 数据: workspaces 加 allow_network（默认 1）与 path_shield_enabled（默认 0），
+  Room 40 → 41，Migration_40_41 手写两条 ALTER TABLE；每个开关一条单列 UPDATE
+  并各带 updated_at，连点两个开关不会互相覆盖；写库后清 backendCache。
+- 允许联网（默认开）: 关掉后由 libworkspace_exec.so 在 exec proot 前装 seccomp
+  过滤器，被 proot 及全部 tracee 继承 —— 拒绝 socket() 的非 AF_UNIX 域、
+  io_uring_setup、pidfd_getfd，AF_UNIX 放行以保住 PRoot 自身的 IPC。启动器用
+  execv 换掉自己，pid / $PPID / TracerPid 都不变，terminateProot 与 PTY 的
+  kill 逻辑不受影响。
+- 失败关闭: 启动器缺失、过滤器装不上、自检不通过时一律拒绝启动（退出码
+  126 / 127），不静默放行；HostShellRunner 声明 supportsNetworkIsolation=false，
+  被要求断网时同样拒绝。
+- 生效范围: 只覆盖 shell / 终端 / 后台命令，且只对此后启动的进程生效；已在跑的
+  任务不会被 kill。应用自身（模型请求、同步、rootfs 下载）不受影响。
+- 已知不覆盖: 已继承的 AF_INET fd、SCM_RIGHTS 传来的 fd、AF_UNIX 连到本机
+  daemon、32 位 ABI 的 socketcall。
+- 路径屏蔽（默认关）: 挂载源落在应用私有目录且未标 allowFromAppData 时拒绝启动
+  （技能 / 内置技能 / 工具输出 / 上传四个目录显式放行）；/proc 与 /sys 不再整体
+  bind，/dev 只逐节点给；文件工具按绝对路径读时，落点不在工作区目录或共享挂载里
+  就拒绝。常开的越界与软链逃逸校验不受这个开关影响。
+- 文案边界: 明确写「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法
+  逃逸；确认弹窗只说清后果，不替用户 kill 任务。
+
 
 ================================================================
 8 提供商、模型与计费

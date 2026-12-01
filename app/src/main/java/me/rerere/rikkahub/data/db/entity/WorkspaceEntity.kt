@@ -13,6 +13,7 @@ import me.rerere.workspace.Workspace
 import me.rerere.workspace.WorkspaceBindMount
 import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspaceSecurityOptions
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceType
 import me.rerere.workspace.ssh.SshWorkspaceBackend
@@ -53,6 +54,12 @@ data class WorkspaceEntity(
     // 挂载进 Rootfs 的共享存储目录 (WorkspaceStorageMount 列表的 JSON), 只对本地工作区生效
     @ColumnInfo("storage_mounts", defaultValue = "[]")
     val storageMounts: String = "[]",
+    // 工作区安全开关, 只对本地工作区生效 (SSH 工作区不显示也不应用)。
+    // 默认值保持旧工作区行为: 允许联网、不屏蔽私有目录路径
+    @ColumnInfo("allow_network", defaultValue = "1")
+    val allowNetwork: Boolean = true,
+    @ColumnInfo("path_shield_enabled", defaultValue = "0")
+    val pathShieldEnabled: Boolean = false,
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 
@@ -98,6 +105,17 @@ data class WorkspaceEntity(
         capabilities().terminal && shellStatus != WorkspaceShellStatus.DISABLED.name
 
     fun toolModes(): Map<String, WorkspaceToolMode> = decodeWorkspaceToolModes(toolApprovals)
+
+    /**
+     * 交给 workspace 模块的安全开关。
+     *
+     * SSH 工作区不适用这两个本地开关: 记录里虽然带着默认值, 但 SSH 后端拿不到它们,
+     * 也不会通过网络限制/路径屏蔽的路径生效。
+     */
+    fun securityOptions(): WorkspaceSecurityOptions = WorkspaceSecurityOptions(
+        allowNetwork = allowNetwork,
+        pathShieldEnabled = pathShieldEnabled,
+    )
 
     fun toWorkspace(): Workspace = Workspace(
         id = id,

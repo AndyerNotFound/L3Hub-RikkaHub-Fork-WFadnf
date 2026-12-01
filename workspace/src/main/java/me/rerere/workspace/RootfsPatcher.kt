@@ -11,7 +11,7 @@ class RootfsPatcher {
         val etcDir = File(linuxDir, "etc")
         if (!etcDir.isDirectory) return
 
-        ensureRootfsDns(etcDir, options.nameservers)
+        ensureRootfsDns(etcDir, options.nameservers, options.replaceDns)
         ensureHosts(etcDir, options.hostname)
         ensureHostname(etcDir, options.hostname)
         ensureLocale(etcDir, options.locale)
@@ -22,9 +22,12 @@ class RootfsPatcher {
     private fun ensureRootfsDns(
         etcDir: File,
         nameservers: List<String>,
+        replace: Boolean = false,
     ) {
         val resolvConf = File(etcDir, "resolv.conf")
-        val shouldWrite = when {
+        // replace=true 用于关掉联网的场景: 必须把已有的公网 nameserver 换成传入的地址,
+        // 否则「已经有一条非本地 nameserver」会让整段跳过, 留下 1.1.1.1 误导用户。
+        val shouldWrite = replace || when {
             Files.isSymbolicLink(resolvConf.toPath()) -> true
             !resolvConf.exists() -> true
             !resolvConf.isFile -> true
@@ -187,4 +190,6 @@ data class RootfsPatchOptions(
     val hostname: String = "localhost",
     val locale: String = "C.UTF-8",
     val groupIds: List<Long> = emptyList(),
+    /** 无视现有 resolv.conf 直接重写, 用于「关掉联网」时清掉公网 nameserver */
+    val replaceDns: Boolean = false,
 )

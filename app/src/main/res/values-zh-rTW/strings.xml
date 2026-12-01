@@ -1470,6 +1470,16 @@
   <string name="imggen_page_select_image">選擇圖片</string>
   <string name="workspace_detail_compatibility_mode">相容模式</string>
   <string name="workspace_detail_compatibility_mode_desc">如果終端機無法啟動，請嘗試啟用此選項。這可能會降低效能。適用於新的終端機分頁和後續指令。</string>
+  <string name="workspace_detail_security_title">工作區安全</string>
+  <string name="workspace_detail_security_desc">僅對本機工作區生效。變更只對此後啟動的程序生效。</string>
+  <string name="workspace_detail_allow_network">允許連網</string>
+  <string name="workspace_detail_allow_network_desc">關閉後該工作區的指令與終端無法連網。只對之後啟動的程序生效：正在執行的指令、背景任務與終端維持目前權限，重新啟動後才會受限。</string>
+  <string name="workspace_detail_path_shield">屏蔽應用程式私有目錄</string>
+  <string name="workspace_detail_path_shield_desc">屏蔽工作區裡指向應用程式私有目錄的路徑入口。這是 PRoot 路徑遮蔽與檔案工具檢查，不是系統沙箱，也不取代系統沙箱。</string>
+  <string name="workspace_detail_allow_network_off_title">關閉連網？</string>
+  <string name="workspace_detail_allow_network_off_message">該工作區此後啟動的指令、背景任務與終端將沒有網路。已在執行的任務不受影響，這個開關也不會替你停掉它們；需要重新啟動才會生效。</string>
+  <string name="workspace_detail_path_shield_on_title">啟用路徑屏蔽？</string>
+  <string name="workspace_detail_path_shield_on_message">工作區檔案工具將無法再透過路徑入口存取應用程式私有目錄。這裡只屏蔽路徑入口：不是系統沙箱，也不承諾工作區無法用其他方式逃逸。</string>
   <string name="workspace_detail_settings_save_failed">儲存設定失敗</string>
   <string name="setting_display_page_background_effect_title">輸入列背景效果</string>
   <string name="setting_display_page_background_effect_desc">在聊天輸入列上啟用模糊或玻璃效果</string>
@@ -2724,6 +2734,7 @@
   <string name="workspace_detail_storage_path_outside">只能掛載 /storage 下的資料夾，例如 %1$s</string>
   <string name="workspace_detail_storage_path_unavailable">資料夾不存在，或未授予所有檔案存取權限</string>
   <string name="workspace_terminal_mounts_unavailable">掛載的資料夾無法使用：%1$s。請在工作區設定裡修正或移除。</string>
+  <string name="workspace_terminal_path_shield_blocked">路徑屏蔽擋下了這些指向應用私有目錄的掛載：%1$s。請在工作區設定裡移除，或關閉路徑屏蔽。</string>
   <string name="workspace_terminal_start_failed">終端啟動失敗</string>
   <string name="backup_page_import_from_deepseek">從 DeepSeek 匯入</string>
   <string name="backup_page_import_deepseek_desc">從 DeepSeek 匯出的 ZIP 裡匯入每個對話的目前分支（含思考與附件）到目前助手，已存在的對話會略過。</string>

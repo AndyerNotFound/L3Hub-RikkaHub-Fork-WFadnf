@@ -42,6 +42,16 @@ interface WorkspaceDAO {
     @Query("UPDATE workspaces SET shell_compatibility_mode = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun setShellCompatibilityMode(id: String, enabled: Boolean, updatedAt: Long): Int
 
+    /**
+     * 两个安全开关各自一条语句: 只写自己那一列, 连点两个开关时不会把对方刚写下的值覆盖掉。
+     * 每条都顺带更新 updated_at, 让后端缓存与列表排序跟着动。
+     */
+    @Query("UPDATE workspaces SET allow_network = :allowNetwork, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setAllowNetwork(id: String, allowNetwork: Boolean, updatedAt: Long): Int
+
+    @Query("UPDATE workspaces SET path_shield_enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setPathShieldEnabled(id: String, enabled: Boolean, updatedAt: Long): Int
+
     @Query("""
         UPDATE workspaces SET tool_approvals = :modes, updated_at = :updatedAt
         WHERE id = :id AND tool_approvals = :previous

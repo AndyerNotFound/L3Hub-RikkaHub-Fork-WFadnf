@@ -12,6 +12,11 @@ class WorkspaceManager(
     private val config: WorkspaceConfig = WorkspaceConfig(),
     private val shellRunner: WorkspaceShellRunner = HostShellRunner(),
     private val bindMounts: List<WorkspaceBindMount> = emptyList(),
+    /**
+     * 应用私有目录。路径屏蔽用它判断「这条路径是不是应用自己的数据」;
+     * 为 null 时屏蔽只作用于挂载表, 不做按路径的落点检查。
+     */
+    private val appDataDir: File? = null,
 ) {
     private val fileSystem = WorkspaceFileSystem(config)
 
@@ -38,7 +43,8 @@ class WorkspaceManager(
         root: String,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
-    ): WorkspaceBackend = LocalWorkspaceBackend(this, root, shellCompatibilityMode, extraMounts)
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
+    ): WorkspaceBackend = LocalWorkspaceBackend(this, root, shellCompatibilityMode, extraMounts, security)
 
     private fun mountsOf(extraMounts: List<WorkspaceBindMount>): List<WorkspaceBindMount> =
         if (extraMounts.isEmpty()) bindMounts else bindMounts + extraMounts
@@ -78,6 +84,34 @@ class WorkspaceManager(
     fun rootfsShell(root: String): String = rootfsShell(linuxDir(root))
 
     fun deleteWorkspace(root: String): Boolean = workspaceDir(root).deleteRecursively()
+
+    /**
+     * 路径屏蔽下仍允许按绝对路径访问的私有目录落点: 这个工作区自己的目录 (文件区与
+     * Rootfs 内部), 以及标了 [WorkspaceBindMount.allowFromAppData] 的共享挂载。
+     *
+     * 其余私有目录 —— 数据库、设置、别的会话、别的工作区 —— 一律拒绝。放行整个工作区
+     * 目录是必要的: 读 `/etc/os-release` 这类 Rootfs 内部文件本来就要落到宿主目录上。
+     */
+    fun appDataAllowedRoots(root: String, extraMounts: List<WorkspaceBindMount>): List<File> =
+        listOf(workspaceDir(root)) + mountsOf(extraMounts).filter { it.allowFromAppData }.map { it.source }
+
+    /** 按绝对路径读写宿主机文件前的路径屏蔽检查; 开关关掉时什么都不做 */
+    fun requireOutsideAppData(
+        root: String,
+        path: String,
+        file: File,
+        extraMounts: List<WorkspaceBindMount>,
+        security: WorkspaceSecurityOptions,
+    ) {
+        if (!security.pathShieldEnabled) return
+        val appData = appDataDir ?: return
+        WorkspacePathShield.requireOutsideAppData(
+            appDataDir = appData,
+            file = file,
+            allowedRoots = appDataAllowedRoots(root, extraMounts),
+            path = path,
+        )
+    }
 
     fun listFiles(
         root: String,
@@ -173,19 +207,32 @@ class WorkspaceManager(
         return RootfsLocation(linuxDir(root), trimmed.trimStart('/'))
     }
 
-    fun rootfsFileSize(root: String, path: String, extraMounts: List<WorkspaceBindMount> = emptyList()): Long =
-        requireReadableRootfsFile(root, path, extraMounts).length()
+    fun rootfsFileSize(
+        root: String,
+        path: String,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
+    ): Long = requireReadableRootfsFile(root, path, extraMounts, security).length()
 
-    internal fun requireReadableRootfsFile(root: String, path: String, extraMounts: List<WorkspaceBindMount>): File =
-        resolveRootfsFile(root, path, extraMounts).also { it.requireReadableFile(path) }
+    internal fun requireReadableRootfsFile(
+        root: String,
+        path: String,
+        extraMounts: List<WorkspaceBindMount>,
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
+    ): File = resolveRootfsFile(root, path, extraMounts)
+        .also { file ->
+            requireOutsideAppData(root, path, file, extraMounts, security)
+            file.requireReadableFile(path)
+        }
 
     fun exportRootfsFile(
         root: String,
         path: String,
         outputStream: OutputStream,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
     ) {
-        val file = requireReadableRootfsFile(root, path, extraMounts)
+        val file = requireReadableRootfsFile(root, path, extraMounts, security)
         outputStream.use { out -> file.inputStream().use { it.copyTo(out) } }
     }
 
@@ -232,8 +279,9 @@ class WorkspaceManager(
         stdin: ByteArray? = null,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
     ): WorkspaceCommandResult = shellRunner.execute(
-        shellContext(root, command, cwd, timeoutMillis, stdin, shellCompatibilityMode, extraMounts)
+        shellContext(root, command, cwd, timeoutMillis, stdin, shellCompatibilityMode, extraMounts, security)
     )
 
     fun startBackgroundCommand(
@@ -243,8 +291,9 @@ class WorkspaceManager(
         id: String,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
     ): WorkspaceBackgroundCommand = shellRunner.startBackground(
-        shellContext(root, command, cwd, 0, null, shellCompatibilityMode, extraMounts),
+        shellContext(root, command, cwd, 0, null, shellCompatibilityMode, extraMounts, security),
         id,
     )
 
@@ -256,9 +305,14 @@ class WorkspaceManager(
         stdin: ByteArray?,
         shellCompatibilityMode: Boolean,
         extraMounts: List<WorkspaceBindMount>,
+        security: WorkspaceSecurityOptions,
     ): WorkspaceShellContext {
         require(command.isNotBlank()) { "Command is required" }
         requireMountsAvailable(extraMounts)
+        // 关掉联网但后端做不到时直接拒绝, 避免换个 shell 实现就静默放行
+        require(security.allowNetwork || shellRunner.supportsNetworkIsolation) {
+            "Network isolation is not supported by this shell"
+        }
         val workingDir = fileSystem.resolve(filesDir(root), cwd)
         require(workingDir.exists()) { "Working directory does not exist: $cwd" }
         require(workingDir.isDirectory) { "Working path is not a directory: $cwd" }
@@ -275,22 +329,36 @@ class WorkspaceManager(
             stdin = stdin,
             bindMounts = mountsOf(extraMounts),
             shellCompatibilityMode = shellCompatibilityMode,
+            security = security,
         )
     }
 
     /** 交互式终端启动前的准备: 补齐目录, 并按当前网络刷新 Rootfs 的 DNS 等配置 */
-    fun prepareTerminal(root: String, nameservers: List<String>) {
+    fun prepareTerminal(
+        root: String,
+        nameservers: List<String>,
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
+    ) {
         ensureWorkspace(root)
         bindMounts.forEach { it.source.mkdirs() }
-        RootfsPatcher().patch(linuxDir(root), RootfsPatchOptions(nameservers = nameservers))
+        // 关掉联网时不把公网 DNS 写进 Rootfs: 过滤器已经拦掉 socket(), 留着只会误导
+        val servers = if (security.allowNetwork) nameservers else listOf("127.0.0.1")
+        RootfsPatcher().patch(
+            linuxDir(root),
+            RootfsPatchOptions(nameservers = servers, replaceDns = !security.allowNetwork),
+        )
     }
 
     fun terminalLaunch(
         root: String,
         shellCompatibilityMode: Boolean,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        security: WorkspaceSecurityOptions = WorkspaceSecurityOptions(),
     ): WorkspaceTerminalLaunch? {
         requireMountsAvailable(extraMounts)
+        require(security.allowNetwork || shellRunner.supportsNetworkIsolation) {
+            "Network isolation is not supported by this shell"
+        }
         return shellRunner.terminalLaunch(
             WorkspaceTerminalContext(
                 filesDir = filesDir(root),
@@ -298,6 +366,7 @@ class WorkspaceManager(
                 tempDir = tempDir(root),
                 bindMounts = mountsOf(extraMounts),
                 shellCompatibilityMode = shellCompatibilityMode,
+                security = security,
             )
         )
     }

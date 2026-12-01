@@ -507,6 +507,7 @@ V6 的特效搬迁仅保留作历史升级链路；从更旧版本升级会先�
 | 路径语义 | `WorkspacePaths` 按字面处理、不跟软链；宿主侧另用 canonical path 拦截 |
 | 解析收敛 | 路径解析收敛为两套内核供工具复用，失败按拒绝处理，不放行 |
 | 补全索引 | `WorkspaceIgnoreMatcher` 按目录逐级累积 `.gitignore` 并补默认忽略集，规则解析复用检索工具同一套 `GitIgnoreMatcher`，避免两处语义漂移 |
+| 开关 | 上面这些是**常开**的基础边界；`pathShieldEnabled` 是额外收窄，关掉它也不会撤回这些校验 |
 
 ### 7.4 文件夹绑定工作区
 
@@ -575,6 +576,20 @@ V6 的特效搬迁仅保留作历史升级链路；从更旧版本升级会先�
 | 前台服务与通知 | — | 生成期间挂前台服务避免被杀；Live Update 通知按 Thinking / Tool / Writing / Compressing 分片更新 |
 | 后台任务面板 | 聊天页“后台任务” / 横屏右栏 | 列出当前会话在跑的后台命令，可看输出、终止；横屏时挂右栏不再弹层 |
 | 子代理后台 | 助手 → 本地工具 | 默认后台执行、结果回投；需要结果时用 `wait=true` 在工具调用里阻塞等待，不空转、不轮询 |
+
+### 7.10 工作区安全开关（两个独立开关）
+
+| 项 | 说明 |
+| --- | --- |
+| 入口 | 工作区详情 → 基础 → 工作区安全（仅本地工作区显示；SSH 工作区不显示也不应用） |
+| 数据 | `workspaces` 加 `allow_network`（默认 1）与 `path_shield_enabled`（默认 0），Room 40 → 41，`Migration_40_41` 手写两条 `ALTER TABLE` |
+| 写入 | 每个开关一条单列 `UPDATE`，各带 `updated_at`，连点两个开关不会互相覆盖；写库后清 `backendCache`，同毫秒改两次也不会拿到旧后端 |
+| 允许联网 | 关掉后由 `libworkspace_exec.so` 在 `exec proot` 前装 seccomp 过滤器，被 proot 及全部 tracee 继承：拒绝 `socket()` 的非 `AF_UNIX` 域（含 `AF_INET`/`AF_INET6`/`AF_NETLINK`/`AF_PACKET`/`AF_VSOCK`）、`io_uring_setup`、`pidfd_getfd`；`AF_UNIX` 放行以保住 PRoot 自身的 IPC。启动器用 `execv` 换掉自己，pid / `$PPID` / `TracerPid` 都不变，`terminateProot` 与 PTY 的 kill 逻辑不受影响 |
+| 失败关闭 | 启动器缺失、过滤器装不上、自检（联网必须失败 + `AF_UNIX` 必须可用）不通过时一律拒绝启动（退出码 126 / 127），不静默放行；`HostShellRunner` 声明 `supportsNetworkIsolation = false`，被要求断网时同样拒绝 |
+| 生效范围 | 只覆盖 shell / 终端 / 后台命令，且只对**此后启动的进程**生效；已在跑的任务不会被 kill。应用自身（模型请求、同步、rootfs 下载）不受影响 |
+| 已知不覆盖 | 已继承的 `AF_INET` fd、`SCM_RIGHTS` 传来的 fd、`AF_UNIX` 连到本机 daemon（如 `/dev/socket/dnsproxyd`）、32 位 ABI 的 `socketcall` |
+| 路径屏蔽 | 挂载源落在应用私有目录且未标 `allowFromAppData` 时拒绝启动（技能 / 内置技能 / 工具输出 / 上传四个目录是显式放行的共享目录）；`/proc` 与 `/sys` 不再整体 bind，`/dev` 只逐节点给；文件工具按绝对路径读时，落点不在工作区目录或共享挂载里就拒绝 |
+| 文案边界 | 说明里明确「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法逃逸；确认弹窗只说清后果，不替用户 kill 任务 |
 
 ## 8 提供商、模型与计费
 
@@ -806,7 +821,7 @@ V6 的特效搬迁仅保留作历史升级链路；从更旧版本升级会先�
 | 不再 halt | 判定为 `SerializationException` 才降级；连 JSON 数组都解析不出来时记错误并返回空列表；读盘失败退回默认设置继续启动，`persisted` 同步设为默认值，之后只写改过的字段，不拿默认值盖掉磁盘原数据 |
 | 合并语义 | 恢复的合并模式只合并用户维护的集合（提供商、助手、提示词、主题、服务商、MCP、工具覆写、世界书、快捷消息等），同 id 以当前为准、缺的模型补进来；单值偏好（主题模式、模型选择、界面与网络偏好、语言）不被备份改动 |
 | 字段守卫 | 新增 `Settings` 顶层字段必须同时进 `SettingsFields.SETTINGS_FIELDS` 与 `PreferencesStore` 的键，否则 `SettingsFieldsTest` 失败；`backup_format` 已有键与样本值 |
-| 数据库版本 | `AppDatabase` version 38；35→36 加文件夹工作区两列，36→37 加 `usage_record.cost`，37→38 补齐上游的 `message_node(conversation_id, node_index)` 索引与 `workspaces.storage_mounts` |
+| 数据库版本 | `AppDatabase` version 41；35→36 加文件夹工作区两列，36→37 加 `usage_record.cost`，37→38 补齐上游的 `message_node(conversation_id, node_index)` 索引与 `workspaces.storage_mounts`，39→40 加 `is_archived`，40→41 加工作区安全的两列 `allow_network` / `path_shield_enabled` |
 | 迁移策略 | 上游 32→33 的 schema 与 fork 同名但内容不同，不照搬，改为一次性 `Migration_37_38` 补齐；每个手写迁移前后打 `DatabaseMigrationTracker` 标记，恢复阶段失败时能定位卡在哪一步 |
 | schema 文件 | 补 `35.json`，按实际结构修正 `33.json` / `34.json` 的 `identityHash` 与 `createSql`，让 Room 下次升版时能找到完整链条 |
 

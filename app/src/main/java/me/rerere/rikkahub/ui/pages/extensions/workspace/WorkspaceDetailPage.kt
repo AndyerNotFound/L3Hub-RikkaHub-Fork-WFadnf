@@ -266,6 +266,9 @@ fun WorkspaceDetailPage(id: String) {
                         onCycleToolMode = vm::cycleToolMode,
                         onShellCompatibilityModeChange = vm::setShellCompatibilityMode,
                         onStorageMountsChange = vm::setStorageMounts,
+                        securitySaving = state.securitySaving,
+                        onAllowNetworkChange = vm::setAllowNetwork,
+                        onPathShieldChange = vm::setPathShieldEnabled,
                         onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
                     )
 
@@ -426,6 +429,9 @@ private fun WorkspaceBasicPage(
     onCycleToolMode: (String) -> Unit,
     onShellCompatibilityModeChange: (Boolean) -> Unit,
     onStorageMountsChange: (List<WorkspaceStorageMount>) -> Unit,
+    securitySaving: Boolean,
+    onAllowNetworkChange: (Boolean) -> Unit,
+    onPathShieldChange: (Boolean) -> Unit,
     onEditSsh: () -> Unit,
 ) {
     val shellStatus = workspace?.shellStatus
@@ -506,6 +512,18 @@ private fun WorkspaceBasicPage(
                 WorkspaceStorageMountCard(
                     workspace = workspace,
                     onMountsChange = onStorageMountsChange,
+                )
+            }
+        }
+
+        if (workspace != null && !workspace.isSsh()) {
+            // 安全开关只对本地工作区有意义: SSH 工作区不显示, 也不应用
+            item {
+                WorkspaceSecurityCard(
+                    workspace = workspace,
+                    saving = securitySaving,
+                    onAllowNetworkChange = onAllowNetworkChange,
+                    onPathShieldChange = onPathShieldChange,
                 )
             }
         }
