@@ -69,7 +69,7 @@ class WorkspaceReminderTransformer(
                             home = runCatching {
                                 workspaceRepository.executeInternalCommand(
                                     id = workspaceId,
-                                    command = "printf '%s' \\\"\\$HOME\\\"",
+                                    command = "printf '%s' \"\$HOME\"",
                                     timeoutMillis = 15_000,
                                 ).stdout.trim()
                             }.getOrNull()?.takeIf { it.startsWith("/") },

@@ -535,7 +535,7 @@ class WorkspaceRepository(
     ): WorkspaceBackgroundCommand {
         val workspace = dao.getById(id) ?: error("Workspace not found: $id")
         requireCommandAllowed(workspace, command)
-        return withBackend(workspace) { it.startBackgroundCommand(command, cwd, taskId) }
+        return withBackend(workspace, interruptible = false) { it.startBackgroundCommand(command, cwd, taskId) }
     }
 
     private fun requireCommandAllowed(workspace: WorkspaceEntity, command: String) {
