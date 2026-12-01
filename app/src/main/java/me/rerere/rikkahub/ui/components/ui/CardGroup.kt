@@ -399,6 +399,8 @@ private fun CardGroupListItem(
     // 点这一行会开一页时，容器变换从这一行展开、返回时收回这一行
     val corner = if (index == 0 || index == count - 1) OptionRowOuterCorner else OptionRowInnerCorner
     val containerTransform = rememberContainerTransformRecorder(corner = corner)
+    // TEMP-DIAG：验完删掉
+    val context = androidx.compose.ui.platform.LocalContext.current
     val onItemClick = item.onClick
     // Explicit row colors (selection, warnings) remain owned by the caller.
     val colors = item.colors ?: CustomColors.listItemColors
@@ -414,7 +416,15 @@ private fun CardGroupListItem(
         trailingContent = item.trailingContent,
         colors = colors,
         onClick = {
-            if (onItemClick != null) containerTransform.record()
+            if (onItemClick != null) {
+                containerTransform.record()
+                // TEMP-DIAG：验完删掉
+                android.widget.Toast.makeText(
+                    context,
+                    "容器变换·${containerTransform.debugText()}",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
             onItemClick?.invoke()
         },
         onLongClick = item.onLongClick,

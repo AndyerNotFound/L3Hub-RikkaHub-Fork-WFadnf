@@ -84,6 +84,11 @@ class ContainerTransformRecorder internal constructor(
         val measured = bounds ?: return
         state?.record(ContainerTransformOrigin(measured, corner))
     }
+
+    // TEMP-DIAG：验完删掉
+    internal fun debugText(): String =
+        bounds?.let { "行 ${it.left.toInt()},${it.top.toInt()} ${it.width.toInt()}x${it.height.toInt()}" }
+            ?: "行·还没量过"
 }
 
 /** 行里调它拿一个记录器；[corner] 是这个按钮自己的圆角，容器变换的起点形状按它来 */
