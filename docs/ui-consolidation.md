@@ -19,6 +19,8 @@ architecture contract, not a verification report. Build and test results belong 
 | Motion parameters | `ui/theme/MotionSpecs.kt` | Use the active MD3 motion scheme and existing animation settings; do not add isolated timing tables. |
 | Expand/collapse motion | `ui/modifier/MotionBlur.kt` | Enter and exit use matching parameters. Do not build another blur pipeline for the same behavior. |
 | MD3/ImageToolbox component routing | `ui/style/StyledComponents.kt` | Shared visual components live in `ui.style` and route to the ImageToolbox `toolbox-ui` engine, not to raw Material3 calls. |
+| Option-row button | `ui/style/OptionRowButton.kt` | Group corners (large first/last, small seams) and the pressed corner retraction have one owner; pages do not hand-build option rows with `Surface` + index checks. |
+| Press-retract motion | `ui/modifier/PressRetract.kt` | The only place that turns a press into a shape retraction. Do not rebuild it with `animateDpAsState` on corner radii. |
 | Settings groups | `ui/components/ui/AppSettingsList.kt` | Conditional items stay registered and use `visible` or `optionGroup(visible = ...)`. |
 | Chat send decisions | `ui/pages/chat/ChatSendActions.kt` | Send, interject, no-answer, edit, and compression confirmation share one acceptance path. |
 | Chat pane state | `ui/pages/chat/ChatPaneHost.kt` | Pane opening, selection, and closing have one owner. |

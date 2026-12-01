@@ -91,13 +91,12 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceString
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.style.OptionRowButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.rikkahub.ui.style.TextButton
 import kotlin.time.Clock
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.adaptiveCornerRadius
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
-import me.rerere.rikkahub.ui.theme.adaptiveStyledShape
 import me.rerere.rikkahub.utils.ImageUtils
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -659,37 +658,24 @@ private fun AddButton(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 templates.fastForEachIndexed { index, template ->
-                    Surface(
+                    val typeName = template.typeName()
+                    OptionRowButton(
                         onClick = {
                             showSheet = false
                             onAdd(template.copyProvider(Uuid.random()))
                         },
-                        shape = adaptiveStyledShape(
-                            topRadius = if (index == 0) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                            bottomRadius = if (index == templates.size - 1) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                        ),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val typeName = template.typeName()
+                        index = index,
+                        count = templates.size,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        leadingContent = {
                             AutoAIIcon(
                                 name = typeName,
                                 modifier = Modifier.size(40.dp),
                             )
-                            Text(
-                                text = typeName,
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(HugeIcons.ArrowRight01, contentDescription = null)
-                        }
-                    }
+                        },
+                        trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
+                        headlineContent = { Text(text = typeName) },
+                    )
                 }
             }
 
@@ -701,36 +687,23 @@ private fun AddButton(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     removedBuiltIns.fastForEachIndexed { index, provider ->
-                        Surface(
+                        OptionRowButton(
                             onClick = {
                                 showSheet = false
                                 onRestore(provider)
                             },
-                            shape = adaptiveStyledShape(
-                                topRadius = if (index == 0) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                                bottomRadius = if (index == removedBuiltIns.size - 1) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                            ),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            index = index,
+                            count = removedBuiltIns.size,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            leadingContent = {
                                 AutoAIIcon(
                                     name = provider.name,
                                     modifier = Modifier.size(40.dp),
                                 )
-                                Text(
-                                    text = provider.name,
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(HugeIcons.Add01, contentDescription = null)
-                            }
-                        }
+                            },
+                            trailingContent = { Icon(HugeIcons.Add01, contentDescription = null) },
+                            headlineContent = { Text(text = provider.name) },
+                        )
                     }
                 }
             }

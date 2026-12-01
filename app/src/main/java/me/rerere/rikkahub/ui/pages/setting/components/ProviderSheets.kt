@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,9 +26,8 @@ import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
+import me.rerere.rikkahub.ui.style.OptionRowButton
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.theme.adaptiveCornerRadius
-import me.rerere.rikkahub.ui.theme.adaptiveStyledShape
 import me.rerere.ui.components.AppModalSheet
 
 // 新建服务商时先选类型的面板
@@ -57,33 +55,20 @@ internal fun <T> ProviderTypeSheet(
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 types.fastForEachIndexed { index, type ->
                     val name = typeName(type)
-                    Surface(
+                    OptionRowButton(
                         onClick = { onSelect(type) },
-                        shape = adaptiveStyledShape(
-                            topRadius = if (index == 0) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                            bottomRadius = if (index == types.size - 1) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                        ),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        index = index,
+                        count = types.size,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        leadingContent = {
                             AutoAIIcon(
                                 name = name,
                                 modifier = Modifier.size(40.dp)
                             )
-                            Text(
-                                text = name,
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(HugeIcons.ArrowRight01, contentDescription = null)
-                        }
-                    }
+                        },
+                        trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
+                        headlineContent = { Text(text = name) },
+                    )
                 }
             }
         }

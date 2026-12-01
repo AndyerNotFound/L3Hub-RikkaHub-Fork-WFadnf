@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
@@ -32,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,12 +43,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.style.optionRowItemShapes
+import me.rerere.rikkahub.ui.style.optionRowShape
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import kotlin.math.roundToInt
-
-private val CardGroupCorner = 20.dp
-private val CardGroupInnerCorner = 4.dp
 
 private data class CardGroupItem(
     val onClick: (() -> Unit)?,
@@ -241,12 +240,11 @@ fun CardGroupScope.animatedFormItem(
     content = content,
 )
 
-// 分组里第 index 项的形状，给不方便走 CardGroup 的列表（比如可拖拽排序的）用
-fun cardGroupItemShape(index: Int, count: Int): Shape {
-    val top = if (index == 0) CardGroupCorner else CardGroupInnerCorner
-    val bottom = if (index == count - 1) CardGroupCorner else CardGroupInnerCorner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
+// 分组里第 index 项的形状，给不方便走 CardGroup 的列表（比如可拖拽排序的）用。
+// 口径与选项行同一份：首项顶角、末项底角是大圆角，接缝处是小圆角，半径跟着「边角大小」缩放
+@Composable
+@ReadOnlyComposable
+fun cardGroupItemShape(index: Int, count: Int): Shape = optionRowShape(index = index, count = count)
 
 // 列表项开头带圆形底色的图标
 @Composable
@@ -386,9 +384,14 @@ private fun CardGroupListItem(
     count: Int,
     index: Int,
 ) {
-    // 分组形状仍由 M3 按 index/count 解析
-    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    // 分组形状：首项顶角、末项底角是大圆角，中间的小圆角；按下时圆角带弹性缩回。
+    // 不可点的行没有交互源，交回静止形状就行，不动画。
     val interactionSource = remember { MutableInteractionSource() }
+    val shapes = optionRowItemShapes(
+        index = index,
+        count = count,
+        interactionSource = if (item.onClick != null) interactionSource else null,
+    )
     // Explicit row colors (selection, warnings) remain owned by the caller.
     val colors = item.colors ?: CustomColors.listItemColors
 
