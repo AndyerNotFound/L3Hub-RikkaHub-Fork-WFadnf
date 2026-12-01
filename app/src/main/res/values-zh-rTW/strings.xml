@@ -1201,6 +1201,7 @@
   <string name="workspace_page_name">名稱</string>
   <string name="workspace_detail_title">工作區詳情</string>
   <string name="workspace_detail_tab_basic">基本</string>
+  <string name="workspace_detail_tab_security">安全</string>
   <string name="workspace_detail_tab_files">檔案</string>
   <string name="workspace_detail_import_file">匯入檔案</string>
   <string name="workspace_detail_rootfs_install_failed">Rootfs 安裝失敗</string>

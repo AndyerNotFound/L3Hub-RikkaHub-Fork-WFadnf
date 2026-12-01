@@ -1670,6 +1670,7 @@
   <string name="workspace_page_name">Name</string>
   <string name="workspace_detail_title">Workspace Details</string>
   <string name="workspace_detail_tab_basic">Basic</string>
+  <string name="workspace_detail_tab_security">Security</string>
   <string name="workspace_detail_tab_files">Files</string>
   <string name="workspace_detail_import_file">Import File</string>
   <string name="workspace_detail_rootfs_install_failed">Rootfs Installation Failed</string>

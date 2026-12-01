@@ -153,6 +153,7 @@ private enum class WorkspaceDetailTab(
     @param:StringRes private val labelRes: Int,
 ) : PagerTab {
     BASIC(HugeIcons.Settings03, R.string.workspace_detail_tab_basic),
+    SECURITY(HugeIcons.FingerPrint, R.string.workspace_detail_tab_security),
     FILES(HugeIcons.File02, R.string.workspace_detail_tab_files);
 
     override val label: String
@@ -263,14 +264,18 @@ fun WorkspaceDetailPage(id: String) {
                         workspace = state.workspace,
                         installProgress = installProgress,
                         onInstallRootfs = { showInstallDialog = true },
-                        onCycleToolMode = vm::cycleToolMode,
                         onShellCompatibilityModeChange = vm::setShellCompatibilityMode,
                         onStorageMountsChange = vm::setStorageMounts,
+                        onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
+                    )
+
+                    WorkspaceDetailTab.SECURITY -> WorkspaceSecurityPage(
+                        workspace = state.workspace,
+                        onCycleToolMode = vm::cycleToolMode,
                         securitySaving = state.securitySaving,
                         onAllowNetworkChange = vm::setAllowNetwork,
                         onPathShieldChange = vm::setPathShieldEnabled,
                         onPathMaskChange = vm::setPathMaskEnabled,
-                        onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
                     )
 
                     WorkspaceDetailTab.FILES -> WorkspaceFilesPage(
@@ -427,13 +432,8 @@ private fun WorkspaceBasicPage(
     workspace: WorkspaceEntity?,
     installProgress: RootfsInstallProgress?,
     onInstallRootfs: () -> Unit,
-    onCycleToolMode: (String) -> Unit,
     onShellCompatibilityModeChange: (Boolean) -> Unit,
     onStorageMountsChange: (List<WorkspaceStorageMount>) -> Unit,
-    securitySaving: Boolean,
-    onAllowNetworkChange: (Boolean) -> Unit,
-    onPathShieldChange: (Boolean) -> Unit,
-    onPathMaskChange: (Boolean) -> Unit,
     onEditSsh: () -> Unit,
 ) {
     val shellStatus = workspace?.shellStatus
@@ -517,9 +517,24 @@ private fun WorkspaceBasicPage(
                 )
             }
         }
+    }
+}
 
+@Composable
+private fun WorkspaceSecurityPage(
+    workspace: WorkspaceEntity?,
+    onCycleToolMode: (String) -> Unit,
+    securitySaving: Boolean,
+    onAllowNetworkChange: (Boolean) -> Unit,
+    onPathShieldChange: (Boolean) -> Unit,
+    onPathMaskChange: (Boolean) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         if (workspace != null) {
-            // 联网与路径屏蔽只对本地工作区有意义；路径掩盖在卡片内对 SSH 也可用。
             item {
                 WorkspaceSecurityCard(
                     workspace = workspace,
@@ -529,9 +544,6 @@ private fun WorkspaceBasicPage(
                     onPathMaskChange = onPathMaskChange,
                 )
             }
-        }
-
-        if (workspace != null) {
             item { WorkspaceToolModeCard(workspace, onCycleToolMode) }
         }
     }
