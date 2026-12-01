@@ -934,6 +934,15 @@ L3Hub Fork 功能总览
   就拒绝。常开的越界与软链逃逸校验不受这个开关影响。
 - 文案边界: 明确写「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法
   逃逸；确认弹窗只说清后果，不替用户 kill 任务。
+- 实测（2026-12-01，aarch64 本机编译同一份 workspace_exec.c）: AF_INET /
+  AF_INET6 / AF_PACKET / AF_NETLINK 建 socket 全部 EACCES；curl 退出 6；
+  bash /dev/tcp 报 socket: Permission denied；AF_UNIX 正常；fork 子进程、
+  exec 后的孙进程都继承限制；PTRACE_TRACEME 仍可用（PRoot 依赖它）；
+  pidfd_getfd 被拒；用法错误退出 2、目标不存在退出 127。
+- 实测（CI 与产物）: :workspace 与 :app 单测全绿；Canary APK 的
+  lib/arm64-v8a/ 里确实有 libworkspace_exec.so（6096 B，PIE，
+  INTERP=/system/bin/linker64，只依赖 libm/libdl/libc），Manifest 带
+  extractNativeLibs=true，安装后会解压到 nativeLibraryDir。
 
 
 ================================================================

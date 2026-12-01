@@ -590,6 +590,8 @@ V6 的特效搬迁仅保留作历史升级链路；从更旧版本升级会先�
 | 已知不覆盖 | 已继承的 `AF_INET` fd、`SCM_RIGHTS` 传来的 fd、`AF_UNIX` 连到本机 daemon（如 `/dev/socket/dnsproxyd`）、32 位 ABI 的 `socketcall` |
 | 路径屏蔽 | 挂载源落在应用私有目录且未标 `allowFromAppData` 时拒绝启动（技能 / 内置技能 / 工具输出 / 上传四个目录是显式放行的共享目录）；`/proc` 与 `/sys` 不再整体 bind，`/dev` 只逐节点给；文件工具按绝对路径读时，落点不在工作区目录或共享挂载里就拒绝 |
 | 文案边界 | 说明里明确「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法逃逸；确认弹窗只说清后果，不替用户 kill 任务 |
+| 实测（2026-12-01，aarch64 本机编译同一份 `workspace_exec.c`） | `AF_INET` / `AF_INET6` / `AF_PACKET` / `AF_NETLINK` 建 socket 全部 `EACCES`；`curl` 退出 6、`bash /dev/tcp` 报 `socket: Permission denied`；`AF_UNIX` 正常；fork 子进程、`exec` 后的孙进程、`subprocess` 起的孙进程都继承限制；`PTRACE_TRACEME` 仍可用（PRoot 依赖它）；`pidfd_getfd` 被拒；用法错误退出 2、目标不存在退出 127 |
+| 实测（CI + 产物） | `:workspace:testDebugUnitTest` 与 `:app:testGithubDebugUnitTest` 全绿；Canary APK 的 `lib/arm64-v8a/` 里确实有 `libworkspace_exec.so`（6096 B，PIE，`INTERP=/system/bin/linker64`，只依赖 libm/libdl/libc），`AndroidManifest` 带 `extractNativeLibs=true`，安装后会解压到 `nativeLibraryDir` |
 
 ## 8 提供商、模型与计费
 
@@ -864,7 +866,7 @@ V6 的特效搬迁仅保留作历史升级链路；从更旧版本升级会先�
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | `ci.yml` | push 到任意分支 | JVM 单测；`Web UI typecheck` job 跑 `pnpm run typecheck` |
-| `build-apk.yml` | `v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动 | 校验 tag 与版本号、装 web-ui、按渠道选变体与包名、出包、核对签名、建 Release |
+| `build-apk.yml` | `v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动 | 校验 tag 与版本号、装 web-ui、按渠道选变体与包名、出包、核对签名、建 Release；顺带检查 APK 里有没有 `lib/arm64-v8a/libworkspace_exec.so`，缺失只告警（缺的是「允许联网」开关的能力，不是应用本身） |
 | `build-datacenter.yml` | `DB-v*.*.*` tag 或手动 | 出数据中心 APK，核对 `versionName`，附 `libsimple.so` |
 | NDK 缓存 | — | `:terminal` 与 `:workspace` 的 CMake 需要 NDK 28.2.13676358（约 700MB），两个工作流都缓存；不缓存时现下，曾出现下载包损坏导致整轮失败 |
 
