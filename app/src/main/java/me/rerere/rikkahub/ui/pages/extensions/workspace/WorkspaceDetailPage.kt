@@ -276,6 +276,8 @@ fun WorkspaceDetailPage(id: String) {
                         onAllowNetworkChange = vm::setAllowNetwork,
                         onPathShieldChange = vm::setPathShieldEnabled,
                         onPathMaskChange = vm::setPathMaskEnabled,
+                        onCommandInterceptEnabledChange = { enabled, rules -> vm.setCommandInterceptEnabled(enabled, rules) },
+                        onCommandInterceptRulesChange = vm::setCommandInterceptRules,
                     )
 
                     WorkspaceDetailTab.FILES -> WorkspaceFilesPage(
@@ -528,6 +530,9 @@ private fun WorkspaceSecurityPage(
     onAllowNetworkChange: (Boolean) -> Unit,
     onPathShieldChange: (Boolean) -> Unit,
     onPathMaskChange: (Boolean) -> Unit,
+    /** 第二个参数是输入框当前的规则文本，开启时先保存再启用 */
+    onCommandInterceptEnabledChange: (Boolean, String) -> Unit,
+    onCommandInterceptRulesChange: (String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -542,6 +547,8 @@ private fun WorkspaceSecurityPage(
                     onAllowNetworkChange = onAllowNetworkChange,
                     onPathShieldChange = onPathShieldChange,
                     onPathMaskChange = onPathMaskChange,
+                    onCommandInterceptEnabledChange = onCommandInterceptEnabledChange,
+                    onCommandInterceptRulesChange = onCommandInterceptRulesChange,
                 )
             }
             item { WorkspaceToolModeCard(workspace, onCycleToolMode) }

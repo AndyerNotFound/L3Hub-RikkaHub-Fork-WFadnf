@@ -3,17 +3,22 @@ package me.rerere.rikkahub.ui.pages.extensions.workspace
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Earth
+import me.rerere.hugeicons.stroke.FingerPrint
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
@@ -26,13 +31,15 @@ import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.LocalDialogDismiss
 
 /**
- * 工作区安全：两个本地执行开关，加一个本地与 SSH 都可用的路径展示开关。
+ * 工作区安全：两个本地执行开关，加一个本地与 SSH 都可用的路径展示开关，再加命令拦截。
  *
  * - 允许联网 (默认开)：关掉后从这里新启动的进程没有网络。已经在跑的命令/后台任务/终端不受影响，
  *   这里也不去 kill 它们，所以文案只说「之后启动的生效」。
  * - 屏蔽应用私有目录 (默认关)：屏蔽工作区里指向应用私有目录的路径入口，是 PRoot 路径遮蔽与
  *   文件工具检查，不是系统沙箱，文案不承诺无法逃逸。
  * - 路径掩盖 (默认关)：把绑定文件区的根路径显示为 ~/，工具仍还原到真实路径执行。
+ * - 拦截命令 (默认关)：每行一条 glob / regex 规则，开关关闭时保留规则但不生效。开启时输入框里
+ *   未保存的规则会一起落库，不会按旧规则启用。交互式终端的逐键盘输入不经过这里，文案不把它说成沙箱。
  *
  * 开关显示的是落库的值：限制执行的开关先弹确认，确认后才写库；写库失败时页面弹错误、开关保持旧值
  * （由 [saving] 期间的禁用与父级的状态刷新保证），不会出现「显示已改、实际没写进去」。
@@ -44,8 +51,19 @@ internal fun WorkspaceSecurityCard(
     onAllowNetworkChange: (Boolean) -> Unit,
     onPathShieldChange: (Boolean) -> Unit,
     onPathMaskChange: (Boolean) -> Unit,
+    /** 第二个参数是输入框当前的规则文本，开启时由调用方先保存再启用 */
+    onCommandInterceptEnabledChange: (Boolean, String) -> Unit,
+    onCommandInterceptRulesChange: (String) -> Unit,
 ) {
     var pending by remember { mutableStateOf<SecurityToggle?>(null) }
+    var commandRules by remember(workspace.id) { mutableStateOf(workspace.commandInterceptRules) }
+    var syncedRules by remember(workspace.id) { mutableStateOf(workspace.commandInterceptRules) }
+
+    LaunchedEffect(workspace.commandInterceptRules) {
+        // 外部刷新只在输入框没有未保存修改时同步，免得打断正在编辑的规则
+        if (commandRules == syncedRules) commandRules = workspace.commandInterceptRules
+        syncedRules = workspace.commandInterceptRules
+    }
 
     CardGroup(
         title = {
@@ -91,6 +109,36 @@ internal fun WorkspaceSecurityCard(
             leadingContent = { CardGroupIcon(HugeIcons.Folder01) },
             headlineContent = { Text(stringResource(R.string.workspace_detail_path_mask)) },
         )
+        switchItem(
+            checked = workspace.commandInterceptEnabled,
+            onCheckedChange = { enabled ->
+                if (enabled) pending = SecurityToggle.CommandIntercept else onCommandInterceptEnabledChange(false, commandRules)
+            },
+            enabled = !saving,
+            supportingContent = { Text(stringResource(R.string.workspace_detail_command_intercept_desc)) },
+            leadingContent = { CardGroupIcon(HugeIcons.FingerPrint) },
+            headlineContent = { Text(stringResource(R.string.workspace_detail_command_intercept)) },
+        )
+        formItem(
+            headlineContent = { Text(stringResource(R.string.workspace_detail_command_intercept_rules)) },
+            supportingContent = { Text(stringResource(R.string.workspace_detail_command_intercept_rules_desc)) },
+        ) {
+            OutlinedTextField(
+                value = commandRules,
+                onValueChange = { commandRules = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.workspace_detail_command_intercept_rules_label)) },
+                minLines = 4,
+                maxLines = 8,
+                enabled = !saving,
+            )
+            TextButton(
+                onClick = { onCommandInterceptRulesChange(commandRules) },
+                enabled = !saving && commandRules != workspace.commandInterceptRules,
+            ) {
+                Text(stringResource(R.string.workspace_detail_command_intercept_save))
+            }
+        }
     }
 
     pending?.let { toggle ->
@@ -101,6 +149,7 @@ internal fun WorkspaceSecurityCard(
             when (toggle) {
                 SecurityToggle.AllowNetwork -> onAllowNetworkChange(false)
                 SecurityToggle.PathShield -> onPathShieldChange(true)
+                SecurityToggle.CommandIntercept -> onCommandInterceptEnabledChange(true, commandRules)
             }
             pending = null
         }
@@ -135,5 +184,9 @@ private enum class SecurityToggle(
     PathShield(
         R.string.workspace_detail_path_shield_on_title,
         R.string.workspace_detail_path_shield_on_message,
+    ),
+    CommandIntercept(
+        R.string.workspace_detail_command_intercept_on_title,
+        R.string.workspace_detail_command_intercept_on_message,
     ),
 }

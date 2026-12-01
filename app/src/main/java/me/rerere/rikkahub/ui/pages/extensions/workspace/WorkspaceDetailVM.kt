@@ -334,6 +334,23 @@ class WorkspaceDetailVM(
         saveSecuritySwitch { repository.setPathMaskEnabled(id, enabled) }
     }
 
+    /**
+     * 工作区安全: 命令拦截开关。开启时把输入框里的规则先落库，避免"输入了规则却按旧规则启用"；
+     * 规则有语法错误会在这里抛出来，由 saveSecuritySwitch 弹给用户。关闭只管关闭，不碰未保存的输入。
+     */
+    fun setCommandInterceptEnabled(enabled: Boolean, rules: String) {
+        saveSecuritySwitch {
+            if (!enabled) return@saveSecuritySwitch repository.setCommandInterceptEnabled(id, false)
+            val saved = repository.setCommandInterceptRules(id, rules)
+            if (saved.commandInterceptEnabled) saved else repository.setCommandInterceptEnabled(id, true)
+        }
+    }
+
+    /** 工作区安全: 保存多行命令拦截规则。 */
+    fun setCommandInterceptRules(rules: String) {
+        saveSecuritySwitch { repository.setCommandInterceptRules(id, rules) }
+    }
+
     private fun saveSecuritySwitch(block: suspend () -> WorkspaceEntity) {
         if (state.value.securitySaving) return
         _state.update { it.copy(securitySaving = true) }

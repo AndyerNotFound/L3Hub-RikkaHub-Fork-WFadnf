@@ -55,6 +55,12 @@ interface WorkspaceDAO {
     @Query("UPDATE workspaces SET path_mask_enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun setPathMaskEnabled(id: String, enabled: Boolean, updatedAt: Long): Int
 
+    @Query("UPDATE workspaces SET command_intercept_enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setCommandInterceptEnabled(id: String, enabled: Boolean, updatedAt: Long): Int
+
+    @Query("UPDATE workspaces SET command_intercept_rules = :rules, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setCommandInterceptRules(id: String, rules: String, updatedAt: Long): Int
+
     @Query("""
         UPDATE workspaces SET tool_approvals = :modes, updated_at = :updatedAt
         WHERE id = :id AND tool_approvals = :previous

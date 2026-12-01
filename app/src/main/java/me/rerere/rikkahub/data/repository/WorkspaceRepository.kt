@@ -29,6 +29,7 @@ import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstaller
 import me.rerere.workspace.WorkspaceBackend
 import me.rerere.workspace.WorkspaceBackgroundCommand
+import me.rerere.workspace.WorkspaceCommandRules
 import me.rerere.workspace.WorkspaceCommandResult
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
@@ -240,6 +241,36 @@ class WorkspaceRepository(
      */
     suspend fun setPathMaskEnabled(id: String, enabled: Boolean): WorkspaceEntity {
         check(dao.setPathMaskEnabled(id, enabled, System.currentTimeMillis()) > 0) {
+            "Workspace not found: $id"
+        }
+        return dao.getById(id) ?: error("Workspace not found: $id")
+    }
+
+    /**
+     * 命令拦截开关；启用前必须至少有一条可解析的规则。
+     * 规则在 repository 层每次执行时读库检查，backend 不携带它，所以不用重建 backend。
+     */
+    suspend fun setCommandInterceptEnabled(id: String, enabled: Boolean): WorkspaceEntity {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        if (enabled) {
+            require(WorkspaceCommandRules.validate(workspace.commandInterceptRules) > 0) {
+                "Add at least one valid command rule before enabling interception"
+            }
+        }
+        check(dao.setCommandInterceptEnabled(id, enabled, System.currentTimeMillis()) > 0) {
+            "Workspace not found: $id"
+        }
+        return dao.getById(id) ?: error("Workspace not found: $id")
+    }
+
+    /** 保存多行命令规则；语法错误时抛异常，旧规则保持不变。 */
+    suspend fun setCommandInterceptRules(id: String, rules: String): WorkspaceEntity {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        val ruleCount = WorkspaceCommandRules.validate(rules)
+        require(!workspace.commandInterceptEnabled || ruleCount > 0) {
+            "Add at least one valid rule or turn off command interception first"
+        }
+        check(dao.setCommandInterceptRules(id, rules, System.currentTimeMillis()) > 0) {
             "Workspace not found: $id"
         }
         return dao.getById(id) ?: error("Workspace not found: $id")
@@ -458,26 +489,62 @@ class WorkspaceRepository(
         backendOf(workspace).deleteFile(area, path, recursive)
     }
 
+    /**
+     * 执行命令。命令拦截规则在所有用户/模型命令的统一入口检查：每次读库取最新开关和规则，
+     * 命中就在执行前抛出 `WorkspaceCommandBlockedException`。
+     *
+     * [commandForRules] 是用来匹配规则的文本，默认就是 [command] 本身。后台命令的 wrapper
+     * 要传原始命令，否则 wrapper 里的 mkdir / nohup 会被用户规则误拦。
+     */
     suspend fun executeCommand(
         id: String,
         command: String,
         cwd: String = "",
         timeoutMillis: Long = WorkspaceManager.DEFAULT_COMMAND_TIMEOUT_MS,
         stdin: ByteArray? = null,
+        commandForRules: String = command,
     ): WorkspaceCommandResult {
+        // 所有用户/模型命令的统一入口：每次读库取最新开关和规则，命中就在执行前拦下。
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        requireCommandAllowed(workspace, commandForRules)
         // runInterruptible 让协程取消转化为线程中断，从而打断阻塞的 Process.waitFor 并杀掉进程
-        return withBackend(id, interruptible = true) {
+        return withBackend(workspace, interruptible = true) {
             it.executeCommand(command, cwd, timeoutMillis, stdin)
         }
     }
 
-    /** 在后台启动命令并立即返回, 进程的生命周期由调用方管理 */
+    /**
+     * 应用内部写死的探测命令（如 $HOME），不是用户或模型写的，不套用户规则。
+     * 用户/AI 命令一律走 [executeCommand]，别为了绕规则把输入接到这里。
+     */
+    internal suspend fun executeInternalCommand(
+        id: String,
+        command: String,
+        cwd: String = "",
+        timeoutMillis: Long = WorkspaceManager.DEFAULT_COMMAND_TIMEOUT_MS,
+    ): WorkspaceCommandResult = withBackend(id, interruptible = true) {
+        it.executeCommand(command, cwd, timeoutMillis, null)
+    }
+
+    /** 在后台启动命令并立即返回, 进程的生命周期由调用方管理；同样先过命令拦截规则。 */
     suspend fun startBackgroundCommand(
         id: String,
         command: String,
         cwd: String,
         taskId: String,
-    ): WorkspaceBackgroundCommand = withBackend(id) { it.startBackgroundCommand(command, cwd, taskId) }
+    ): WorkspaceBackgroundCommand {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        requireCommandAllowed(workspace, command)
+        return withBackend(workspace) { it.startBackgroundCommand(command, cwd, taskId) }
+    }
+
+    private fun requireCommandAllowed(workspace: WorkspaceEntity, command: String) {
+        WorkspaceCommandRules.requireAllowed(
+            command = command,
+            enabled = workspace.commandInterceptEnabled,
+            rulesText = workspace.commandInterceptRules,
+        )
+    }
 
     suspend fun delete(id: String): Boolean {
         val workspace = dao.getById(id) ?: return false

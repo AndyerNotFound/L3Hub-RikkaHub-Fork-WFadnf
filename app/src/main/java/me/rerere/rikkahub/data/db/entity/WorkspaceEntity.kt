@@ -64,6 +64,11 @@ data class WorkspaceEntity(
     // 把绑定工作区文件区的真实根路径对外显示为 ~/，本地与 SSH 工作区都适用。
     @ColumnInfo("path_mask_enabled", defaultValue = "0")
     val pathMaskEnabled: Boolean = false,
+    // 命令拦截：每行一条 glob / regex 规则，在工具与命令执行入口拒绝匹配命令。
+    @ColumnInfo("command_intercept_enabled", defaultValue = "0")
+    val commandInterceptEnabled: Boolean = false,
+    @ColumnInfo("command_intercept_rules", defaultValue = "")
+    val commandInterceptRules: String = "",
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 

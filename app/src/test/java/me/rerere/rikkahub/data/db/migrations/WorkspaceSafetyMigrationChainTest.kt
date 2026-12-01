@@ -98,4 +98,23 @@ class WorkspaceSafetyMigrationChainTest {
             statements,
         )
     }
+
+    @Test
+    fun `42 to 43 adds command interception columns`() {
+        val statements = mutableListOf<String>()
+        Migration_42_43.migrate(
+            recordingDatabase(
+                statements,
+                workspaceColumns = listOf("id"),
+                conversationColumns = listOf("id"),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "ALTER TABLE `workspaces` ADD COLUMN `command_intercept_enabled` INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE `workspaces` ADD COLUMN `command_intercept_rules` TEXT NOT NULL DEFAULT ''",
+            ),
+            statements,
+        )
+    }
 }

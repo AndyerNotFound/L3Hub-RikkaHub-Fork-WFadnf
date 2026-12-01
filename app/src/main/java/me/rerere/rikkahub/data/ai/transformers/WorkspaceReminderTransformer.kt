@@ -67,9 +67,9 @@ class WorkspaceReminderTransformer(
                             shell = workspaceRepository.shell(workspace),
                             distro = readDistroName(workspace),
                             home = runCatching {
-                                workspaceRepository.executeCommand(
+                                workspaceRepository.executeInternalCommand(
                                     id = workspaceId,
-                                    command = "printf '%s' \"\$HOME\"",
+                                    command = "printf '%s' \\\"\\$HOME\\\"",
                                     timeoutMillis = 15_000,
                                 ).stdout.trim()
                             }.getOrNull()?.takeIf { it.startsWith("/") },
@@ -348,6 +348,12 @@ private fun buildSshWorkspacePrompt(
                 "address that root with `~/...` in workspace tool parameters, and use `cwd`/relative paths for workspace_shell."
         )
     }
+    if (workspace.commandInterceptEnabled) {
+        appendLine(
+            "- Command interception is on for this workspace: matching commands are rejected before execution. " +
+                "Treat that rejection as a user-configured rule, not a command failure to work around."
+        )
+    }
     appendLine(
         "- This is not a sandbox: commands run with the SSH user's real permissions and can affect other data and services on the machine. Avoid destructive or system-wide changes unless the user asks for them."
     )
@@ -388,6 +394,12 @@ private fun StringBuilder.appendWorkspaceSecurityLines(workspace: WorkspaceEntit
         appendLine(
             "- Path masking is on: the workspace files root is presented as ~/ and its children as ~/..., " +
                 "and the tools accept those aliases back. Use the masked paths in replies when referring to files."
+        )
+    }
+    if (workspace.commandInterceptEnabled) {
+        appendLine(
+            "- Command interception is on for this workspace: matching commands are rejected before execution. " +
+                "Treat that rejection as a user-configured rule, not a command failure to work around."
         )
     }
 }

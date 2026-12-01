@@ -1471,6 +1471,14 @@
   <string name="workspace_detail_path_shield_desc">屏蔽工作區裡指向應用程式私有目錄的路徑入口。這是 PRoot 路徑遮蔽與檔案工具檢查，不是系統沙箱，也不取代系統沙箱。</string>
   <string name="workspace_detail_path_mask">路徑掩蓋</string>
   <string name="workspace_detail_path_mask_desc">將繫結工作區檔案區的根路徑顯示為 ~/。工具接受 ~ 與 ~/... 並在內部還原為真實路徑，不會改寫檔案內文。</string>
+  <string name="workspace_detail_command_intercept">攔截指令</string>
+  <string name="workspace_detail_command_intercept_desc">在指令透過工作區工具或指令執行入口執行前，依下方規則拒絕符合的指令。規則按指令文字匹配，不是系統沙箱；互動式終端機的逐鍵輸入不經過此檢查。</string>
+  <string name="workspace_detail_command_intercept_rules">指令規則</string>
+  <string name="workspace_detail_command_intercept_rules_desc">每行一條規則。glob:rm -rf * 或直接寫 rm -rf * 依萬用字元匹配整個指令分段；regex: 後接正規表示式，在指令文字裡做包含匹配，引號或 $(...) 裡的指令也能命中。會檢查整條指令及 ; | &amp;&amp; 分段，預設不區分大小寫。只是文字匹配，不是沙箱。</string>
+  <string name="workspace_detail_command_intercept_rules_label">規則，每行一條</string>
+  <string name="workspace_detail_command_intercept_save">儲存規則</string>
+  <string name="workspace_detail_command_intercept_on_title">啟用指令攔截？</string>
+  <string name="workspace_detail_command_intercept_on_message">符合這些規則的指令將在執行前被拒絕。輸入框裡尚未儲存的規則會隨開關一起儲存；至少需要一條有效規則。</string>
   <string name="workspace_detail_allow_network_off_title">關閉連網？</string>
   <string name="workspace_detail_allow_network_off_message">該工作區此後啟動的指令、背景任務與終端將沒有網路。已在執行的任務不受影響，這個開關也不會替你停掉它們；需要重新啟動才會生效。</string>
   <string name="workspace_detail_path_shield_on_title">啟用路徑屏蔽？</string>

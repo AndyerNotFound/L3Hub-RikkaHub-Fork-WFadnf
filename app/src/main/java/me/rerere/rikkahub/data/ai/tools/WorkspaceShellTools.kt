@@ -14,6 +14,7 @@ import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.BackgroundShellTask
+import me.rerere.workspace.WorkspaceCommandBlockedException
 import me.rerere.workspace.WorkspaceManager
 import kotlin.uuid.Uuid
 
@@ -24,6 +25,26 @@ internal const val WORKSPACE_SHELL_TOOL_NAME = "workspace_shell"
 internal fun WorkspaceTarget.requiresShellApproval(command: String): Boolean =
     executionPermission == ExecutionPermission.APPROVAL &&
         (needsApproval(WORKSPACE_SHELL_TOOL_NAME) || WorkspaceCommandPolicy.classify(command) == WorkspaceCommandPolicy.Risk.DANGEROUS)
+
+/** 命令被工作区规则拦下：按工具结果回给模型，带命中的规则和片段，不把异常栈塞进工具输出。 */
+internal fun blockedCommandResult(
+    error: WorkspaceCommandBlockedException,
+    command: String,
+    workspaceName: String,
+): List<UIMessagePart> = listOf(
+    UIMessagePart.Text(
+        buildJsonObject {
+            put(
+                "error",
+                "Command blocked by workspace rule at line ${error.match.line}: ${error.match.rule}. " +
+                    "This is a user-configured rule, not a command failure to work around."
+            )
+            put("blockedSegment", error.match.segment)
+            put("command", command)
+            put("workspace", workspaceName)
+        }.toString()
+    )
+)
 
 internal class BackgroundShell(
     val manager: BackgroundShellManager,
@@ -152,6 +173,8 @@ internal fun createShellTool(
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
         val command = params.string("command") ?: error("command is required")
+        // 命令拦截统一在 repository 层做（每次读库，开关和规则都是最新的）；这里只把拦下的
+        // 结果按工具 JSON 回给模型，不让异常栈进工具输出
         // 会话里存的是相对路径（旧数据可能是绝对路径），归一化后再交给 shell
         val fallbackCwd = WorkspaceCwd.normalize(target.layout.workspaceDir, workspaceCwds[target.id]).orEmpty()
         val cwd = params.string("cwd")?.let { target.layout.relativeToWorkspace(it) } ?: fallbackCwd
@@ -177,7 +200,11 @@ internal fun createShellTool(
         }
         // 本地 Rootfs 的后台任务交给管理器：有任务 id、结束通知和输出/终止工具
         if (runInBackground && background != null && target.supportsBackgroundShell) {
-            val task = background.manager.start(background.conversationId, target.id, command, cwd)
+            val task = try {
+                background.manager.start(background.conversationId, target.id, command, cwd)
+            } catch (e: WorkspaceCommandBlockedException) {
+                return@Tool blockedCommandResult(e, command, target.name)
+            }
             return@Tool listOf(UIMessagePart.Text(task.toJson(target).toString()))
         }
         if (detached || runInBackground) {
@@ -195,7 +222,12 @@ internal fun createShellTool(
                 // 第一行是 pid，第二行是 shell 展开后的真实日志路径（模板里的 $TMPDIR 只有
                 // shell 才知道），模型拿到的是可以直接 tail 的绝对路径
                 "echo \$!; printf '%s\\n' \"$log\""
-            val started = workspaceRepository.executeCommand(target.id, wrapped, cwd, 15_000)
+            // 规则只匹配用户写的那条命令：wrapper 里的 mkdir / nohup 是我们加的脚手架，不该被用户规则误拦
+            val started = try {
+                workspaceRepository.executeCommand(target.id, wrapped, cwd, 15_000, commandForRules = command)
+            } catch (e: WorkspaceCommandBlockedException) {
+                return@Tool blockedCommandResult(e, command, target.name)
+            }
             val lines = started.stdout.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
             val pid = lines.firstOrNull().orEmpty()
             val reportedLog = lines.getOrNull(1).orEmpty()
@@ -223,12 +255,16 @@ internal fun createShellTool(
                 )
             )
         } else {
-            val result = workspaceRepository.executeCommand(
-                target.id,
-                command,
-                cwd,
-                timeoutMillis,
-            )
+            val result = try {
+                workspaceRepository.executeCommand(
+                    target.id,
+                    command,
+                    cwd,
+                    timeoutMillis,
+                )
+            } catch (e: WorkspaceCommandBlockedException) {
+                return@Tool blockedCommandResult(e, command, target.name)
+            }
             listOf(
                 UIMessagePart.Text(
                     buildJsonObject {

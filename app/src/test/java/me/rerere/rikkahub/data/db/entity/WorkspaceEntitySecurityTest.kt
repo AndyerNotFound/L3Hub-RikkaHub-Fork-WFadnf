@@ -20,6 +20,8 @@ class WorkspaceEntitySecurityTest {
         allowNetwork: Boolean = true,
         pathShieldEnabled: Boolean = false,
         pathMaskEnabled: Boolean = false,
+        commandInterceptEnabled: Boolean = false,
+        commandInterceptRules: String = "",
     ) = WorkspaceEntity(
         id = "ws",
         name = "ws",
@@ -30,6 +32,8 @@ class WorkspaceEntitySecurityTest {
         allowNetwork = allowNetwork,
         pathShieldEnabled = pathShieldEnabled,
         pathMaskEnabled = pathMaskEnabled,
+        commandInterceptEnabled = commandInterceptEnabled,
+        commandInterceptRules = commandInterceptRules,
     )
 
     @Test
@@ -92,6 +96,17 @@ class WorkspaceEntitySecurityTest {
         // 路径掩盖是展示层行为, SSH 工作区同样可用
         assertFalse(ssh.pathMaskEnabled)
         assertTrue(workspace(type = WorkspaceType.SSH, pathMaskEnabled = true).pathMaskEnabled)
+    }
+
+    @Test
+    fun `command interception settings stay on the entity`() {
+        val entity = workspace(
+            commandInterceptEnabled = true,
+            commandInterceptRules = "glob:rm -rf *",
+        )
+
+        assertTrue(entity.commandInterceptEnabled)
+        assertEquals("glob:rm -rf *", entity.commandInterceptRules)
     }
 
     @Test

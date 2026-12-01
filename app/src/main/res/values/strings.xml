@@ -1889,6 +1889,14 @@
   <string name="workspace_detail_path_shield_desc">Hide the path entries that lead into the app private directory from workspace file tools. This is a PRoot path shield and a file tool check, not an OS sandbox, and it does not replace the system sandbox.</string>
   <string name="workspace_detail_path_mask">Mask workspace path</string>
   <string name="workspace_detail_path_mask_desc">Show the bound workspace files root as ~/. Tools accept ~ and ~/... and resolve them internally to the real path. File contents are never rewritten.</string>
+  <string name="workspace_detail_command_intercept">Block commands</string>
+  <string name="workspace_detail_command_intercept_desc">Reject commands matching the rules below before workspace tools or command execution. Rules match command text, not a system sandbox; interactive terminal keystrokes are not inspected.</string>
+  <string name="workspace_detail_command_intercept_rules">Command rules</string>
+  <string name="workspace_detail_command_intercept_rules_desc">One rule per line. glob:rm -rf * or a bare rm -rf * matches a whole command segment with wildcards; regex: followed by a pattern matches anywhere in the command text, so it also catches quoted or $(...) forms. The whole command and its ; | &amp;&amp; segments are checked, case-insensitively. Text matching only, not a sandbox.</string>
+  <string name="workspace_detail_command_intercept_rules_label">Rules, one per line</string>
+  <string name="workspace_detail_command_intercept_save">Save rules</string>
+  <string name="workspace_detail_command_intercept_on_title">Enable command interception?</string>
+  <string name="workspace_detail_command_intercept_on_message">Commands matching these rules will be rejected before execution. Rules typed but not saved yet are saved together with this switch; at least one valid rule is required.</string>
   <string name="workspace_detail_allow_network_off_title">Turn off network access?</string>
   <string name="workspace_detail_allow_network_off_message">New commands, background tasks and terminals in this workspace will run without network. Anything already running is not affected and is not stopped by this switch; restart it to apply the change.</string>
   <string name="workspace_detail_path_shield_on_title">Enable path shield?</string>

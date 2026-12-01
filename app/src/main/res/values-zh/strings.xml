@@ -1883,6 +1883,14 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_path_shield_desc">屏蔽工作区里指向应用私有目录的路径入口。这是 PRoot 路径遮蔽与文件工具检查，不是系统沙箱，也不替代系统沙箱。</string>
   <string name="workspace_detail_path_mask">路径掩盖</string>
   <string name="workspace_detail_path_mask_desc">将绑定工作区文件区的根路径显示为 ~/。工具接受 ~ 与 ~/... 并在内部还原为真实路径，不会改写文件正文。</string>
+  <string name="workspace_detail_command_intercept">拦截命令</string>
+  <string name="workspace_detail_command_intercept_desc">在命令通过工作区工具或命令执行入口运行前，按下方规则拒绝匹配命令。规则按命令文本匹配，不是系统沙箱；交互式终端的逐键盘输入不经过此检查。</string>
+  <string name="workspace_detail_command_intercept_rules">命令规则</string>
+  <string name="workspace_detail_command_intercept_rules_desc">每行一条规则。glob:rm -rf * 或直接写 rm -rf * 按通配符匹配整个命令分段；regex: 后接正则，在命令文本里做包含匹配，引号或 $(...) 里的命令也能命中。会检查整条命令及 ; | &amp;&amp; 分段，默认不区分大小写。只是文本匹配，不是沙箱。</string>
+  <string name="workspace_detail_command_intercept_rules_label">规则，每行一条</string>
+  <string name="workspace_detail_command_intercept_save">保存规则</string>
+  <string name="workspace_detail_command_intercept_on_title">启用命令拦截？</string>
+  <string name="workspace_detail_command_intercept_on_message">匹配这些规则的命令将在执行前被拒绝。输入框里尚未保存的规则会随开关一起保存；至少需要一条有效规则。</string>
   <string name="workspace_detail_allow_network_off_title">关闭联网？</string>
   <string name="workspace_detail_allow_network_off_message">该工作区此后启动的命令、后台任务与终端将没有网络。已经在运行的任务不受影响，这个开关也不会替你停掉它们；需要重新启动才会生效。</string>
   <string name="workspace_detail_path_shield_on_title">启用路径屏蔽？</string>
