@@ -27,3 +27,12 @@ val Migration_38_39 = object : Migration(38, 39) {
         }
     }
 }
+
+internal fun SupportSQLiteDatabase.ensureWorkspaceProcessSecurityColumns() {
+    addColumnIfMissing("workspaces", "allow_network", "INTEGER NOT NULL DEFAULT 1")
+    addColumnIfMissing("workspaces", "path_shield_enabled", "INTEGER NOT NULL DEFAULT 0")
+}
+
+internal fun SupportSQLiteDatabase.ensureConversationArchiveColumn() {
+    addColumnIfMissing("conversationentity", "is_archived", "INTEGER NOT NULL DEFAULT 0")
+}

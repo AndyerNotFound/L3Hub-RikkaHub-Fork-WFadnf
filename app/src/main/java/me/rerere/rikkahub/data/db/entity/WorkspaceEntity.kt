@@ -13,6 +13,7 @@ import me.rerere.workspace.Workspace
 import me.rerere.workspace.WorkspaceBindMount
 import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspacePathMask
 import me.rerere.workspace.WorkspaceSecurityOptions
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceType
@@ -60,6 +61,9 @@ data class WorkspaceEntity(
     val allowNetwork: Boolean = true,
     @ColumnInfo("path_shield_enabled", defaultValue = "0")
     val pathShieldEnabled: Boolean = false,
+    // 把绑定工作区文件区的真实根路径对外显示为 ~/，本地与 SSH 工作区都适用。
+    @ColumnInfo("path_mask_enabled", defaultValue = "0")
+    val pathMaskEnabled: Boolean = false,
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 
@@ -86,6 +90,13 @@ data class WorkspaceEntity(
         } else {
             WorkspaceManager.ROOTFS_WORKSPACE_DIR
         }
+
+    /** 绑定选择器与详情等面向外界的展示路径；执行仍使用 [workspaceDir]。 */
+    fun displayWorkspaceDir(): String = WorkspacePathMask.displayRoot(workspaceDir(), pathMaskEnabled)
+
+    /** 把环境内绝对路径换成路径掩盖后的展示形式。 */
+    fun displayPath(path: String): String =
+        WorkspacePathMask.displayPath(workspaceDir(), path, pathMaskEnabled)
 
     fun storageMountList(): List<WorkspaceStorageMount> = runCatching {
         JsonInstant.decodeFromString<List<WorkspaceStorageMount>>(storageMounts)

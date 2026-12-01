@@ -34,6 +34,9 @@ internal class BackgroundShell(
     private fun task(taskId: String): BackgroundShellTask? =
         manager.tasks.value[taskId]?.takeIf { it.conversationId == conversationId }
 
+    fun targetFor(task: BackgroundShellTask): WorkspaceTarget? =
+        targets.firstOrNull { it.id == task.workspaceId }
+
     fun needsApproval(args: JsonElement): Boolean {
         val taskId = (args as? JsonObject)?.string("task_id") ?: return false
         val task = task(taskId) ?: return false
@@ -62,7 +65,7 @@ internal fun createShellTool(
     name = WORKSPACE_SHELL_TOOL_NAME,
     description = buildString {
         append(
-            "Run a shell command in the selected workspace. The workspace files area is at ${targets.layout.workspaceDir}. "
+            "Run a shell command in the selected workspace. The workspace files area is at ${targets.workspaceDirHint}. "
         )
         append("Use cwd for a path relative to the workspace files root. ")
         if (workspaceCwds.isNotEmpty()) {
@@ -77,6 +80,12 @@ internal fun createShellTool(
             if (!readOnly) append(" Use workspace_shell_kill to stop it.")
         }
         append("Requires Rootfs to be installed and ready.")
+        if (targets.acceptsMaskedPaths) {
+            append(
+                " Path masking may show the files root as ~/ in results; it is a display alias, not shell expansion, " +
+                    "so use `cwd` and relative paths in commands instead of typing ~/."
+            )
+        }
         if (readOnly) {
             append(
                 " Only read-only commands are allowed in this mode: anything that writes files, installs packages" +
@@ -169,7 +178,7 @@ internal fun createShellTool(
         // 本地 Rootfs 的后台任务交给管理器：有任务 id、结束通知和输出/终止工具
         if (runInBackground && background != null && target.supportsBackgroundShell) {
             val task = background.manager.start(background.conversationId, target.id, command, cwd)
-            return@Tool listOf(UIMessagePart.Text(task.toJson().toString()))
+            return@Tool listOf(UIMessagePart.Text(task.toJson(target).toString()))
         }
         if (detached || runInBackground) {
             // 日志目录沿用 $TMPDIR / $HOME/tmp 展开规则：Termux 上 /tmp 属于 shell 用户且被
@@ -196,12 +205,12 @@ internal fun createShellTool(
                 UIMessagePart.Text(
                     buildJsonObject {
                         put("background", true)
-                        put("log", if (logReady) reportedLog else log)
+                        put("log", if (logReady) target.maskText(reportedLog) else target.maskText(log))
                         put("workspace", target.name)
                         if (pidReady && logReady) {
                             put("pid", pid)
                             put(
-                                "hint", "Read output with workspace_shell + `tail -n 100 $reportedLog`." +
+                                "hint", "Read output with workspace_shell + `tail -n 100 ${target.maskText(reportedLog)}`." +
                                     if (readOnly) "" else " Stop with `kill -- -$pid`."
                             )
                         } else {
@@ -224,8 +233,8 @@ internal fun createShellTool(
                 UIMessagePart.Text(
                     buildJsonObject {
                         put("exitCode", result.exitCode)
-                        put("stdout", result.stdout)
-                        put("stderr", result.stderr)
+                        put("stdout", target.maskText(result.stdout))
+                        put("stderr", target.maskText(result.stderr))
                         put("timedOut", result.timedOut)
                         if (result.truncated) put("truncated", true)
                         put("workspace", target.name)
@@ -270,13 +279,14 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
             .coerceIn(0L, SHELL_TIMEOUT_MAX_SECONDS) * 1_000L
         background.requireTaskAccess(taskId)
         val result = background.manager.readOutput(background.conversationId, taskId, waitMillis)
+        val target = background.targetFor(result.task)
         listOf(
             UIMessagePart.Text(
-                result.task.toJson {
-                    put("output", result.output)
+                result.task.toJson(target) {
+                    put("output", target?.maskText(result.output) ?: result.output)
                     if (result.skippedBytes > 0) {
                         put("skippedBytes", result.skippedBytes)
-                        put("note", "Earlier output was omitted. The full log is at ${result.task.logPath}.")
+                        put("note", "Earlier output was omitted. The full log is at ${target?.maskText(result.task.logPath) ?: result.task.logPath}.")
                     }
                 }.toString()
             )
@@ -302,14 +312,18 @@ internal fun createShellKillTool(background: BackgroundShell) = Tool(
         val taskId = it.jsonObject.string("task_id") ?: error("task_id is required")
         background.requireTaskAccess(taskId)
         val task = background.manager.kill(background.conversationId, taskId)
-        listOf(UIMessagePart.Text(task.toJson().toString()))
+        val target = background.targetFor(task)
+        listOf(UIMessagePart.Text(task.toJson(target).toString()))
     },
 )
 
-internal fun BackgroundShellTask.toJson(extra: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
+internal fun BackgroundShellTask.toJson(
+    target: WorkspaceTarget? = null,
+    extra: JsonObjectBuilder.() -> Unit = {},
+) = buildJsonObject {
     put("taskId", id)
     put("status", status.name.lowercase())
     exitCode?.let { put("exitCode", it) }
-    put("logPath", logPath)
+    put("logPath", target?.maskText(logPath) ?: logPath)
     extra()
 }

@@ -1881,11 +1881,13 @@
   <string name="workspace_detail_compatibility_mode">Compatibility mode</string>
   <string name="workspace_detail_compatibility_mode_desc">Try enabling this if the terminal fails to start. It may reduce performance. Applies to new terminal tabs and subsequent commands.</string>
   <string name="workspace_detail_security_title">Workspace security</string>
-  <string name="workspace_detail_security_desc">Applies to local workspaces only. Changes take effect for processes started afterwards.</string>
+  <string name="workspace_detail_security_desc">Network and path shield apply to local workspaces and newly started processes. Path masking works with local and SSH workspaces.</string>
   <string name="workspace_detail_allow_network">Allow network access</string>
   <string name="workspace_detail_allow_network_desc">When off, commands and terminals in this workspace have no network. Only newly started processes are affected: running commands, background tasks and terminals keep their current access until restarted.</string>
   <string name="workspace_detail_path_shield">Shield app private folders</string>
   <string name="workspace_detail_path_shield_desc">Hide the path entries that lead into the app private directory from workspace file tools. This is a PRoot path shield and a file tool check, not an OS sandbox, and it does not replace the system sandbox.</string>
+  <string name="workspace_detail_path_mask">Mask workspace path</string>
+  <string name="workspace_detail_path_mask_desc">Show the bound workspace files root as ~/. Tools accept ~ and ~/... and resolve them internally to the real path. File contents are never rewritten.</string>
   <string name="workspace_detail_allow_network_off_title">Turn off network access?</string>
   <string name="workspace_detail_allow_network_off_message">New commands, background tasks and terminals in this workspace will run without network. Anything already running is not affected and is not stopped by this switch; restart it to apply the change.</string>
   <string name="workspace_detail_path_shield_on_title">Enable path shield?</string>

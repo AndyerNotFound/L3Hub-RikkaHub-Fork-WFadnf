@@ -21,6 +21,7 @@ import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspacePathMask
 import me.rerere.workspace.WorkspacePaths
 import me.rerere.workspace.WorkspaceShellStatus
 import kotlin.uuid.Uuid
@@ -43,8 +44,23 @@ internal data class WorkspaceTarget(
     val supportsBackgroundShell: Boolean = false,
     val isLocalRootfs: Boolean = false,
     val executionPermission: ExecutionPermission = ExecutionPermission.APPROVAL,
+    val pathMaskEnabled: Boolean = false,
 ) {
     val layout: WorkspaceLayout get() = checkNotNull(readyLayout) { "Workspace '$name' is not ready." }
+
+    val workspaceDirHint: String
+        get() = WorkspacePathMask.displayRoot(layout.workspaceDir, pathMaskEnabled)
+
+    /** 工具输入的真实绝对路径或路径掩盖别名，统一在这里还原。 */
+    fun resolvePath(raw: String): String =
+        WorkspacePathMask.resolve(layout.workspaceDir, raw, pathMaskEnabled)
+
+    fun displayPath(path: String): String =
+        WorkspacePathMask.displayPath(layout.workspaceDir, path, pathMaskEnabled)
+
+    /** 只用于命令输出等结果文本；读文件正文不能调用，避免改写用户内容。 */
+    fun maskText(text: String): String =
+        WorkspacePathMask.maskText(layout.workspaceDir, text, pathMaskEnabled)
 
     fun allowsTool(name: String): Boolean =
         readyLayout != null && toolModes.toolMode(name) != WorkspaceToolMode.DISABLED && when {
@@ -93,6 +109,7 @@ internal suspend fun createWorkspaceTools(
             supportsBackgroundShell = capabilities.backgroundShell,
             isLocalRootfs = capabilities.rootfs,
             executionPermission = executionPermission,
+            pathMaskEnabled = workspace.pathMaskEnabled,
         )
     }
     return buildWorkspaceTools(
@@ -205,6 +222,8 @@ internal class WorkspaceToolTargets(
 ) {
     val enabled = bound.filter { it.allowsTool(toolName) }
     val layout get() = enabled.first().layout
+    val workspaceDirHint get() = enabled.first().workspaceDirHint
+    val acceptsMaskedPaths get() = enabled.any { it.pathMaskEnabled }
 
     private val defaultEnabled = enabled.any { it.id == defaultId }
     private val showSelector get() = bound.size > 1 || !defaultEnabled
@@ -342,11 +361,23 @@ internal fun kotlinx.serialization.json.JsonObject.absolutePathOrNull(name: Stri
         ?: error("$name must be an absolute path inside Rootfs: $raw")
 }
 
+internal fun kotlinx.serialization.json.JsonObject.absolutePathOrNull(
+    name: String,
+    target: WorkspaceTarget,
+): String? {
+    val raw = string(name) ?: return null
+    require(raw.isNotBlank()) { "$name is required" }
+    return runCatching { target.resolvePath(raw) }.getOrElse { error("$name must be an absolute path or ~/...: $raw") }
+}
+
 internal fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String =
     absolutePathOrNull(name) ?: error("$name is required")
 
+internal fun kotlinx.serialization.json.JsonObject.absolutePath(name: String, target: WorkspaceTarget): String =
+    absolutePathOrNull(name, target) ?: error("$name is required")
+
 internal fun JsonObjectBuilder.putPathProperty(
-    layout: WorkspaceLayout,
+    targets: WorkspaceToolTargets,
     required: Boolean,
     defaultHint: String? = null,
 ) {
@@ -355,21 +386,26 @@ internal fun JsonObjectBuilder.putPathProperty(
         put(
             "description",
             buildString {
-                append(
-                    if (required) {
-                        "Absolute path inside Rootfs. Use ${layout.workspaceDir} for the workspace files area."
-                    } else {
-                        "Optional absolute path inside Rootfs. Use ${layout.workspaceDir} for the workspace files area."
-                    }
-                )
+                if (targets.acceptsMaskedPaths) {
+                    append("Absolute path inside Rootfs, or ~/... when path masking is enabled for the selected workspace. ")
+                    append("Use ${targets.workspaceDirHint} for the workspace files area.")
+                } else {
+                    append(
+                        if (required) {
+                            "Absolute path inside Rootfs. Use ${targets.workspaceDirHint} for the workspace files area."
+                        } else {
+                            "Optional absolute path inside Rootfs. Use ${targets.workspaceDirHint} for the workspace files area."
+                        }
+                    )
+                }
                 if (!required && defaultHint != null) append(" Defaults to $defaultHint.")
             }
         )
     })
 }
 
-internal fun WorkspaceFileEntry.toJson() = buildJsonObject {
-    put("path", path)
+internal fun WorkspaceFileEntry.toJson(displayPath: String = path) = buildJsonObject {
+    put("path", displayPath)
     put("name", name)
     put("isDirectory", isDirectory)
     put("sizeBytes", sizeBytes)

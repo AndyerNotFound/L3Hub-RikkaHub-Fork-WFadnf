@@ -30,7 +30,7 @@ internal fun createReadFileTool(
     name = "workspace_read_file",
     description = """
         Read a file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
-        Use ${targets.layout.workspaceDir} for the workspace files area.
+        Use ${targets.workspaceDirHint} for the workspace files area. When path masking is enabled, ~ and ~/... address that root.
         Supports UTF-8 text files and image files (png, jpg, jpeg, gif, webp, bmp, svg, heic, heif, avif, ico).
         Returns at most `limit` lines starting at `offset` (1-based); check totalLines to page through large files.
         ${targets.workspaceNote()}
@@ -39,7 +39,7 @@ internal fun createReadFileTool(
         InputSchema.Obj(
             properties = buildJsonObject {
                 putWorkspaceProperty(targets)
-                putPathProperty(targets.layout, required = true)
+                putPathProperty(targets, required = true)
                 put("offset", buildJsonObject {
                     put("type", "integer")
                     put("description", "1-based line number to start reading from. Defaults to 1.")
@@ -57,9 +57,9 @@ internal fun createReadFileTool(
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val path = params.absolutePath("path")
+        val path = params.absolutePath("path", target)
         if (path.isImagePath()) {
-            workspaceRepository.readImageInRootfs(target.id, path)
+            workspaceRepository.readImageInRootfs(target, path)
         } else {
             val text = workspaceRepository.readTextInRootfs(target.id, path)
             val page = pageText(
@@ -70,7 +70,7 @@ internal fun createReadFileTool(
             listOf(
                 UIMessagePart.Text(
                     buildJsonObject {
-                        put("path", path)
+                        put("path", target.displayPath(path))
                         put("text", page.text)
                         put("startLine", page.startLine)
                         put("endLine", page.endLine)
@@ -98,10 +98,10 @@ private suspend fun WorkspaceRepository.readFileForTool(workspaceId: String, pat
     }
 
 private suspend fun WorkspaceRepository.readImageInRootfs(
-    workspaceId: String,
+    target: WorkspaceTarget,
     path: String,
 ): List<UIMessagePart> {
-    val bytes = readFileForTool(workspaceId, path)
+    val bytes = readFileForTool(target.id, path)
 
     val filesManager = getKoin().get<FilesManager>()
     val uris = filesManager.createChatFilesByByteArrays(listOf(bytes))
@@ -109,7 +109,7 @@ private suspend fun WorkspaceRepository.readImageInRootfs(
         UIMessagePart.Image(url = uris.first().toString()),
         UIMessagePart.Text(
             buildJsonObject {
-                put("path", path)
+                put("path", target.displayPath(path))
                 put("description", "Image file read successfully")
             }.toString()
         ),

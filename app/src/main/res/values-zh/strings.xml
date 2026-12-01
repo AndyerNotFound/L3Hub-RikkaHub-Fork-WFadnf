@@ -1875,11 +1875,13 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_compatibility_mode">兼容模式</string>
   <string name="workspace_detail_compatibility_mode_desc">如果终端无法启动，请尝试启用此功能。这可能会降低性能。适用于新的终端标签页及后续命令。</string>
   <string name="workspace_detail_security_title">工作区安全</string>
-  <string name="workspace_detail_security_desc">仅对本地工作区生效。改动只对此后启动的进程生效。</string>
+  <string name="workspace_detail_security_desc">联网与路径屏蔽仅对本地工作区此后启动的进程生效；路径掩盖适用于本地与 SSH 工作区。</string>
   <string name="workspace_detail_allow_network">允许联网</string>
   <string name="workspace_detail_allow_network_desc">关闭后该工作区的命令与终端无法联网。只对之后启动的进程生效：正在运行的命令、后台任务与终端保持当前权限，重新启动后才会受限。</string>
   <string name="workspace_detail_path_shield">屏蔽应用私有目录</string>
   <string name="workspace_detail_path_shield_desc">屏蔽工作区里指向应用私有目录的路径入口。这是 PRoot 路径遮蔽与文件工具检查，不是系统沙箱，也不替代系统沙箱。</string>
+  <string name="workspace_detail_path_mask">路径掩盖</string>
+  <string name="workspace_detail_path_mask_desc">将绑定工作区文件区的根路径显示为 ~/。工具接受 ~ 与 ~/... 并在内部还原为真实路径，不会改写文件正文。</string>
   <string name="workspace_detail_allow_network_off_title">关闭联网？</string>
   <string name="workspace_detail_allow_network_off_message">该工作区此后启动的命令、后台任务与终端将没有网络。已经在运行的任务不受影响，这个开关也不会替你停掉它们；需要重新启动才会生效。</string>
   <string name="workspace_detail_path_shield_on_title">启用路径屏蔽？</string>

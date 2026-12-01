@@ -175,7 +175,7 @@ internal fun createRepoMapTool(
         InputSchema.Obj(
             properties = buildJsonObject {
                 putWorkspaceProperty(targets)
-                putPathProperty(targets.layout, required = false, defaultHint = DEFAULT_PATH_HINT)
+                putPathProperty(targets, required = false, defaultHint = DEFAULT_PATH_HINT)
                 put("max_files", buildJsonObject {
                     put("type", "integer")
                     put("description", "Maximum files to scan. Defaults to 300, max 800.")
@@ -189,7 +189,7 @@ internal fun createRepoMapTool(
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val root = params.absolutePathOrNull("path") ?: target.cwdRoot(cwds)
+        val root = params.absolutePathOrNull("path", target) ?: target.cwdRoot(cwds)
         val maxFiles = params.string("max_files")?.toIntOrNull()?.coerceIn(1, MAX_REPO_MAP_FILES) ?: DEFAULT_REPO_MAP_FILES
 
         val files = mutableListOf<RepoMapFile>()
@@ -216,7 +216,7 @@ internal fun createRepoMapTool(
         listOf(
             UIMessagePart.Text(
                 buildJsonObject {
-                    put("path", root)
+                    put("path", target.displayPath(root))
                     put("fileCount", files.size)
                     put("truncated", files.size >= maxFiles)
                     put("map", RepoMap.render(files))
@@ -249,7 +249,7 @@ internal fun createListTool(
         InputSchema.Obj(
             properties = buildJsonObject {
                 putWorkspaceProperty(targets)
-                putPathProperty(targets.layout, required = false, defaultHint = DEFAULT_PATH_HINT)
+                putPathProperty(targets, required = false, defaultHint = DEFAULT_PATH_HINT)
             },
             required = targets.required(),
         )
@@ -259,7 +259,7 @@ internal fun createListTool(
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val path = params.absolutePathOrNull("path") ?: target.cwdRoot(cwds)
+        val path = params.absolutePathOrNull("path", target) ?: target.cwdRoot(cwds)
         val (area, relative) = resolveStorageArea(target.layout, path)
         val all = workspaceRepository.listFiles(target.id, area, relative)
             .sortedWith(compareByDescending<WorkspaceFileEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
@@ -267,12 +267,12 @@ internal fun createListTool(
         listOf(
             UIMessagePart.Text(
                 buildJsonObject {
-                    put("path", path)
+                    put("path", target.displayPath(path))
                     put("entries", buildJsonArray {
                         entries.forEach { entry ->
                             add(buildJsonObject {
                                 put("name", entry.name)
-                                put("path", joinAbsolute(path, entry.name))
+                                put("path", target.displayPath(joinAbsolute(path, entry.name)))
                                 put("type", if (entry.isDirectory) "directory" else "file")
                                 put("sizeBytes", entry.sizeBytes)
                                 put("updatedAt", entry.updatedAt)
@@ -307,7 +307,7 @@ internal fun createGlobTool(
                     put("type", "string")
                     put("description", "Glob pattern matched against paths relative to `path`, e.g. **/*.kt")
                 })
-                putPathProperty(targets.layout, required = false, defaultHint = DEFAULT_PATH_HINT)
+                putPathProperty(targets, required = false, defaultHint = DEFAULT_PATH_HINT)
                 put("limit", buildJsonObject {
                     put("type", "integer")
                     put("description", "Maximum number of files to return. Defaults to $MAX_GLOB_RESULTS, max 2000.")
@@ -323,7 +323,7 @@ internal fun createGlobTool(
         val target = targets.resolveForExecution(params)
         val pattern = params.string("pattern")?.trim().orEmpty()
         require(pattern.isNotEmpty()) { "pattern is required" }
-        val root = params.absolutePathOrNull("path") ?: target.cwdRoot(cwds)
+        val root = params.absolutePathOrNull("path", target) ?: target.cwdRoot(cwds)
         val limit = (params.int("limit") ?: MAX_GLOB_RESULTS).coerceIn(1, 2000)
         val matcher = GlobMatcher(pattern)
         require(matcher.isValid) { "Invalid glob pattern: $pattern" }
@@ -342,11 +342,11 @@ internal fun createGlobTool(
             UIMessagePart.Text(
                 buildJsonObject {
                     put("pattern", pattern)
-                    put("path", root)
+                    put("path", target.displayPath(root))
                     put("files", buildJsonArray {
                         matches.forEach { entry ->
                             add(buildJsonObject {
-                                put("path", entry.path)
+                                put("path", target.displayPath(entry.path))
                                 put("sizeBytes", entry.sizeBytes)
                             })
                         }
@@ -379,7 +379,7 @@ internal fun createGrepTool(
                     put("type", "string")
                     put("description", "Text to search for, or a regular expression when regex=true")
                 })
-                putPathProperty(targets.layout, required = false, defaultHint = DEFAULT_PATH_HINT)
+                putPathProperty(targets, required = false, defaultHint = DEFAULT_PATH_HINT)
                 put("include", buildJsonObject {
                     put("type", "string")
                     put("description", "Only search files whose name matches this glob, e.g. *.kt")
@@ -407,7 +407,7 @@ internal fun createGrepTool(
         val target = targets.resolveForExecution(params)
         val query = params.string("query").orEmpty()
         require(query.isNotEmpty()) { "query is required" }
-        val root = params.absolutePathOrNull("path") ?: target.cwdRoot(cwds)
+        val root = params.absolutePathOrNull("path", target) ?: target.cwdRoot(cwds)
         val limit = (params.int("limit") ?: MAX_GREP_RESULTS).coerceIn(1, 1000)
         val include = params.string("include")?.trim()?.takeIf { it.isNotEmpty() }
         val includeMatcher = include?.let(::GlobMatcher)
@@ -443,11 +443,11 @@ internal fun createGrepTool(
             UIMessagePart.Text(
                 buildJsonObject {
                     put("query", query)
-                    put("path", root)
+                    put("path", target.displayPath(root))
                     put("matches", buildJsonArray {
                         matches.forEach { match ->
                             add(buildJsonObject {
-                                put("path", match.path)
+                                put("path", target.displayPath(match.path))
                                 put("line", match.line)
                                 put("text", match.text)
                             })

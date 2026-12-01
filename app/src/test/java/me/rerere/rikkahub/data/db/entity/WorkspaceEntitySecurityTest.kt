@@ -19,6 +19,7 @@ class WorkspaceEntitySecurityTest {
         type: WorkspaceType = WorkspaceType.LOCAL,
         allowNetwork: Boolean = true,
         pathShieldEnabled: Boolean = false,
+        pathMaskEnabled: Boolean = false,
     ) = WorkspaceEntity(
         id = "ws",
         name = "ws",
@@ -28,6 +29,7 @@ class WorkspaceEntitySecurityTest {
         type = type.name,
         allowNetwork = allowNetwork,
         pathShieldEnabled = pathShieldEnabled,
+        pathMaskEnabled = pathMaskEnabled,
     )
 
     @Test
@@ -36,6 +38,7 @@ class WorkspaceEntitySecurityTest {
 
         assertTrue(entity.allowNetwork)
         assertFalse(entity.pathShieldEnabled)
+        assertFalse(entity.pathMaskEnabled)
         assertEquals(
             WorkspaceSecurityOptions(allowNetwork = true, pathShieldEnabled = false),
             entity.securityOptions(),
@@ -83,8 +86,22 @@ class WorkspaceEntitySecurityTest {
         val ssh = workspace(type = WorkspaceType.SSH)
 
         assertTrue(ssh.isSsh())
-        // SSH 工作区不显示也不应用这两个开关: 记录里保持默认值, 后端也不会拿到它们
+        // SSH 工作区不显示也不应用这两个执行开关: 记录里保持默认值, 后端也不会拿到它们
         assertTrue(ssh.allowNetwork)
         assertFalse(ssh.pathShieldEnabled)
+        // 路径掩盖是展示层行为, SSH 工作区同样可用
+        assertFalse(ssh.pathMaskEnabled)
+        assertTrue(workspace(type = WorkspaceType.SSH, pathMaskEnabled = true).pathMaskEnabled)
+    }
+
+    @Test
+    fun `path mask is independent from process security switches`() {
+        val masked = workspace(pathMaskEnabled = true)
+
+        assertEquals(
+            WorkspaceSecurityOptions(allowNetwork = true, pathShieldEnabled = false),
+            masked.securityOptions(),
+        )
+        assertEquals("~/", masked.displayWorkspaceDir())
     }
 }

@@ -182,7 +182,7 @@ internal fun createTestTool(
             })
             put("output", summary.rawTail)
         }
-        listOf(UIMessagePart.Text(payload.toString()))
+        listOf(UIMessagePart.Text(target.maskText(payload.toString())))
     },
 )
 

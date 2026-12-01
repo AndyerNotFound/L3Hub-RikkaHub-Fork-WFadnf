@@ -11,6 +11,7 @@ import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspacePathMask
 import me.rerere.workspace.WorkspacePaths
 import me.rerere.workspace.WorkspaceShellStatus
 import java.util.concurrent.ConcurrentHashMap
@@ -157,7 +158,7 @@ class WorkspaceReminderTransformer(
             appendLine("Follow the AGENTS.md instructions below.")
             instructions.forEach { (path, content) ->
                 appendLine()
-                appendLine("AGENTS.md source: $path")
+                appendLine("AGENTS.md source: ${WorkspacePathMask.displayPath(workspace.workspaceDir(), path, workspace.pathMaskEnabled)}")
                 appendLine(content)
             }
             append("</workspace_instructions>")
@@ -261,16 +262,23 @@ private fun buildWorkspacePrompt(
     cwd: String?,
     tools: Set<String>,
 ): String = buildString {
+    val filesRoot = workspace.displayWorkspaceDir()
     appendLine("<workspace>")
     appendLine(
         "You have access to a persistent Linux workspace named \"${workspace.name}\", running in a sandboxed proot rootfs environment."
     )
     appendLine(
-        "- The workspace files area is mounted at `/workspace`. Use it as your working directory; files written there persist across turns of this conversation."
+        "- The workspace files area is mounted at `$filesRoot`. Use it as your working directory; files written there persist across turns of this conversation."
     )
+    if (workspace.pathMaskEnabled) {
+        appendLine(
+            "- `$filesRoot` is a masked alias for the workspace files root. The real path is only used inside execution; " +
+                "address that root with `~/...` in workspace tool parameters, and use `cwd`/relative paths for workspace_shell."
+        )
+    }
     appendWorkspaceSecurityLines(workspace)
     appendLine(
-        "- All paths passed to workspace tools must be absolute and inside the Rootfs (for example `/workspace/notes.md`)."
+        "- All paths passed to workspace tools must be absolute and inside the Rootfs (for example `$filesRoot/notes.md`)."
     )
     if (distro != null) {
         appendLine("- The Rootfs distribution is $distro.")
@@ -289,7 +297,7 @@ private fun buildWorkspacePrompt(
         "- Built-in skills shipped with the app are mounted at `/builtin_skills/<skill-name>/` with the same layout. Treat `/builtin_skills` as READ-ONLY: you may read files and run scripts there, but never modify, overwrite, or delete anything. A skill in `/skills` with the same name overrides the built-in one."
     )
     appendLine(
-        "- Files the user uploaded are mounted at `/upload`. Treat `/upload` as READ-ONLY: read uploaded files from `/upload/<file-name>`, but never modify, overwrite, or delete anything there. If you need to change an uploaded file, copy it into `/workspace` first and edit the copy."
+        "- Files the user uploaded are mounted at `/upload`. Treat `/upload` as READ-ONLY: read uploaded files from `/upload/<file-name>`, but never modify, overwrite, or delete anything there. If you need to change an uploaded file, copy it into `$filesRoot` first and edit the copy."
     )
     val storageMounts = workspace.storageMountList()
     if (storageMounts.isNotEmpty()) {
@@ -302,12 +310,13 @@ private fun buildWorkspacePrompt(
         // 实测: 共享存储 (FUSE) 拒绝建软链接; PRoot 的 link2symlink 模拟硬链接时会先把原文件改名成 .l2s.*,
         // 建软链接失败后不回滚, 原文件名就消失了
         appendLine(
-            "  These directories are on Android shared storage, which supports neither symbolic nor hard links. Never run `ln` there: a failed hard link renames the original file to a hidden `.l2s.*` file. Tools that create links (such as git, which hard-links object files, or package managers) can break there, so run them in `/workspace` and copy the results back."
+            "  These directories are on Android shared storage, which supports neither symbolic nor hard links. Never run `ln` there: a failed hard link renames the original file to a hidden `.l2s.*` file. Tools that create links (such as git, which hard-links object files, or package managers) can break there, so run them in `$filesRoot` and copy the results back."
         )
     }
     if (!cwd.isNullOrBlank()) {
+        val displayCwd = WorkspacePathMask.displayPath(WorkspaceManager.ROOTFS_WORKSPACE_DIR, cwd, workspace.pathMaskEnabled)
         appendLine(
-            "- Current working directory: `$cwd`. Use this as the default context for file operations and shell commands."
+            "- Current working directory: `$displayCwd`. Use this as the default context for file operations and shell commands."
         )
     }
     append("</workspace>")
@@ -322,16 +331,23 @@ private fun buildSshWorkspacePrompt(
     tools: Set<String>,
 ): String = buildString {
     val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" } ?: "the remote host"
+    val filesRoot = workspace.displayWorkspaceDir()
     appendLine("<workspace>")
     appendLine(
         "You have access to a persistent remote workspace named \"${workspace.name}\" on a real machine, reached over SSH as `$address`."
     )
     appendLine(
-        "- The workspace directory is `${layout.workspaceDir}`. Use it as your working directory; files written there persist across turns of this conversation."
+        "- The workspace directory is `$filesRoot`. Use it as your working directory; files written there persist across turns of this conversation."
     )
     appendLine(
-        "- All paths passed to workspace tools must be absolute paths on the remote machine (for example `${layout.workspaceDir}/notes.md`)."
+        "- All paths passed to workspace tools must be absolute paths on the remote machine (for example `$filesRoot/notes.md`)."
     )
+    if (workspace.pathMaskEnabled) {
+        appendLine(
+            "- `$filesRoot` is a masked alias for the workspace files root. The real remote path is only used inside execution; " +
+                "address that root with `~/...` in workspace tool parameters, and use `cwd`/relative paths for workspace_shell."
+        )
+    }
     appendLine(
         "- This is not a sandbox: commands run with the SSH user's real permissions and can affect other data and services on the machine. Avoid destructive or system-wide changes unless the user asks for them."
     )
@@ -341,15 +357,16 @@ private fun buildSshWorkspacePrompt(
     if (WORKSPACE_SHELL_TOOL_NAME in tools) appendShellLine(shell)
     appendAvailableWorkspaceTools(tools)
     if (!cwd.isNullOrBlank()) {
+        val displayCwd = WorkspacePathMask.displayPath(layout.workspaceDir, cwd, workspace.pathMaskEnabled)
         appendLine(
-            "- Current working directory: `$cwd`. Use this as the default context for file operations and shell commands."
+            "- Current working directory: `$displayCwd`. Use this as the default context for file operations and shell commands."
         )
     }
     append("</workspace>")
 }
 
 /**
- * 把工作区的两个安全开关告诉模型。
+ * 把工作区的安全开关告诉模型。
  *
  * 关掉联网时, 命令失败的原因往往是 `EACCES`, 不说明的话模型会反复重试或改用别的联网方式;
  * 路径屏蔽时, 让它知道读不到应用私有目录是设置而不是故障, 免得把「读不到」当成文件不存在。
@@ -365,6 +382,12 @@ private fun StringBuilder.appendWorkspaceSecurityLines(workspace: WorkspaceEntit
         appendLine(
             "- The path shield is on: paths that lead into the app's private data are not available. " +
                 "Treat a refusal there as a setting, not a missing file, and do not try to reach it through /proc, symlinks or mounted directories."
+        )
+    }
+    if (workspace.pathMaskEnabled) {
+        appendLine(
+            "- Path masking is on: the workspace files root is presented as ~/ and its children as ~/..., " +
+                "and the tools accept those aliases back. Use the masked paths in replies when referring to files."
         )
     }
 }
@@ -390,7 +413,7 @@ private fun buildNotReadyPrompt(workspace: WorkspaceEntity): String =
     buildString {
         appendLine("<workspace>")
         appendLine(
-            "You are bound to a workspace named \"${workspace.name}\" (${workspace.workspaceDir()}), " +
+            "You are bound to a workspace named \"${workspace.name}\" (${workspace.displayWorkspaceDir()}), " +
                 "but it is not ready yet: status=${workspace.shellStatus}."
         )
         appendLine(
@@ -409,7 +432,7 @@ private fun buildUnreachablePrompt(workspace: WorkspaceEntity, layout: Workspace
         appendLine(
             "You are bound to a workspace named \"${workspace.name}\"" +
                 (address?.let { " on `$it`" } ?: "") +
-                " with directory `${layout.workspaceDir}`, but it is currently unreachable: ${error.message}"
+                " with directory `${workspace.displayWorkspaceDir()}`, but it is currently unreachable: ${error.message}"
         )
         appendLine(
             "- Workspace tools will fail until the connection is restored. If the user asks you to work in the workspace, tell them it is unreachable."

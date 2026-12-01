@@ -269,6 +269,7 @@ fun WorkspaceDetailPage(id: String) {
                         securitySaving = state.securitySaving,
                         onAllowNetworkChange = vm::setAllowNetwork,
                         onPathShieldChange = vm::setPathShieldEnabled,
+                        onPathMaskChange = vm::setPathMaskEnabled,
                         onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
                     )
 
@@ -432,6 +433,7 @@ private fun WorkspaceBasicPage(
     securitySaving: Boolean,
     onAllowNetworkChange: (Boolean) -> Unit,
     onPathShieldChange: (Boolean) -> Unit,
+    onPathMaskChange: (Boolean) -> Unit,
     onEditSsh: () -> Unit,
 ) {
     val shellStatus = workspace?.shellStatus
@@ -516,14 +518,15 @@ private fun WorkspaceBasicPage(
             }
         }
 
-        if (workspace != null && !workspace.isSsh()) {
-            // 安全开关只对本地工作区有意义: SSH 工作区不显示, 也不应用
+        if (workspace != null) {
+            // 联网与路径屏蔽只对本地工作区有意义；路径掩盖在卡片内对 SSH 也可用。
             item {
                 WorkspaceSecurityCard(
                     workspace = workspace,
                     saving = securitySaving,
                     onAllowNetworkChange = onAllowNetworkChange,
                     onPathShieldChange = onPathShieldChange,
+                    onPathMaskChange = onPathMaskChange,
                 )
             }
         }

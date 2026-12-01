@@ -185,7 +185,7 @@ internal fun TerminalWorkspacePickerSheet(
                         onClick = { onSelect(workspace.id) },
                         leadingContent = { CardGroupIcon(HugeIcons.ComputerTerminal01) },
                         headlineContent = { Text(workspace.name) },
-                        supportingContent = { Text(workspace.workspaceDir()) },
+                        supportingContent = { Text(workspace.displayWorkspaceDir()) },
                     )
                 }
             }

@@ -234,6 +234,17 @@ class WorkspaceRepository(
         return dao.getById(id) ?: error("Workspace not found: $id")
     }
 
+    /**
+     * 路径掩盖只影响提示词与展示，不改变后端执行方式，因此本地与 SSH 工作区都可使用。
+     * 单列写入，不覆盖其他安全开关。
+     */
+    suspend fun setPathMaskEnabled(id: String, enabled: Boolean): WorkspaceEntity {
+        check(dao.setPathMaskEnabled(id, enabled, System.currentTimeMillis()) > 0) {
+            "Workspace not found: $id"
+        }
+        return dao.getById(id) ?: error("Workspace not found: $id")
+    }
+
     private suspend fun requireLocalWorkspace(id: String) {
         val workspace = dao.getById(id) ?: error("Workspace not found: $id")
         require(!workspace.isSsh()) {

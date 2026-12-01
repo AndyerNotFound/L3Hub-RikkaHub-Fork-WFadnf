@@ -214,7 +214,7 @@ internal fun createGitTool(
                 }
 
                 "worktree_add" -> {
-                    val path = params.str("path")?.trim()
+                    val path = target.resolveOptionalMaskedPath(params.str("path"))
                     val branch = params.str("branch")?.trim()
                     require(!path.isNullOrEmpty()) { "path is required for worktree_add" }
                     require(!branch.isNullOrEmpty()) { "branch is required for worktree_add" }
@@ -227,7 +227,7 @@ internal fun createGitTool(
                 }
 
                 "worktree_remove" -> {
-                    val path = params.str("path")?.trim()
+                    val path = target.resolveOptionalMaskedPath(params.str("path"))
                     require(!path.isNullOrEmpty()) { "path is required for worktree_remove" }
                     val result = git.removeWorktree(target.id, cwd, path)
                     buildJsonObject {
@@ -239,9 +239,16 @@ internal fun createGitTool(
 
                 else -> error("Unknown action: $action")
             }
-            listOf(UIMessagePart.Text(text = payload.toString()))
+            listOf(UIMessagePart.Text(text = target.maskText(payload.toString())))
         },
     )
 }
 
 private fun JsonObject.str(name: String): String? = this[name]?.jsonPrimitive?.contentOrNull
+
+/** worktree 的路径参数可能是路径掩盖别名；其余相对路径参数保持原样交给 git。 */
+private fun WorkspaceTarget.resolveOptionalMaskedPath(raw: String?): String? {
+    val value = raw?.trim().orEmpty()
+    if (value.isEmpty()) return null
+    return if (pathMaskEnabled && (value == "~" || value.startsWith("~/"))) resolvePath(value) else value
+}

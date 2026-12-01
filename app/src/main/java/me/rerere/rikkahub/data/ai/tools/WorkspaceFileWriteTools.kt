@@ -17,7 +17,7 @@ import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.workspace.ApplyOutcome
 import me.rerere.rikkahub.data.workspace.UnifiedDiff
 import me.rerere.rikkahub.utils.generateUnifiedDiff
-import me.rerere.workspace.WorkspaceLayout
+import me.rerere.workspace.WorkspacePathMask
 import me.rerere.workspace.WorkspacePaths
 
 internal fun createWriteFileTool(
@@ -27,14 +27,14 @@ internal fun createWriteFileTool(
     name = "workspace_write_file",
     description = """
         Write a UTF-8 text file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
-        Use ${targets.layout.workspaceDir} for the workspace files area.
+        Use ${targets.workspaceDirHint} for the workspace files area. When path masking is enabled, ~ and ~/... address that root.
         ${targets.workspaceNote()}
     """.trimIndent().replace("\n", " "),
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
                 putWorkspaceProperty(targets)
-                putPathProperty(targets.layout, required = true)
+                putPathProperty(targets, required = true)
                 put("text", buildJsonObject {
                     put("type", "string")
                     put("description", "UTF-8 text content to write")
@@ -49,18 +49,18 @@ internal fun createWriteFileTool(
     },
     needsApproval = { args ->
         targets.needsApproval(args) { target, params ->
-            target.requiresWriteApproval("workspace_write_file", params.pathOutsideWritableRoots(target.layout, "path"))
+            target.requiresWriteApproval("workspace_write_file", params.pathOutsideWritableRoots(target, "path"))
         }
     },
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val path = params.writePath("path", target.layout)
+        val path = params.writePath("path", target)
         val text = params.string("text") ?: error("text is required")
         val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
         val entry = workspaceRepository.writeAbsoluteText(target.id, path, text, overwrite)
         val payload = buildJsonObject {
-            entry.toJson().forEach { (key, value) -> put(key, value) }
+            entry.toJson(displayPath = target.displayPath(entry.path)).forEach { (key, value) -> put(key, value) }
         }.toString()
         listOf(UIMessagePart.Text(payload))
     },
@@ -73,7 +73,7 @@ internal fun createEditFileTool(
     name = "workspace_edit_file",
     description = """
         Edit a UTF-8 text file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
-        Use ${targets.layout.workspaceDir} for the workspace files area.
+        Use ${targets.workspaceDirHint} for the workspace files area. When path masking is enabled, ~ and ~/... address that root.
         Provide old_text and new_text. By default old_text must occur exactly once; set replace_all=true to replace every occurrence.
         If no exact match is found, whitespace-tolerant line matching is attempted automatically.
         ${targets.workspaceNote()}
@@ -82,7 +82,7 @@ internal fun createEditFileTool(
         InputSchema.Obj(
             properties = buildJsonObject {
                 putWorkspaceProperty(targets)
-                putPathProperty(targets.layout, required = true)
+                putPathProperty(targets, required = true)
                 put("old_text", buildJsonObject {
                     put("type", "string")
                     put("description", "Exact text to replace")
@@ -101,13 +101,13 @@ internal fun createEditFileTool(
     },
     needsApproval = { args ->
         targets.needsApproval(args) { target, params ->
-            target.requiresWriteApproval("workspace_edit_file", params.pathOutsideWritableRoots(target.layout, "path"))
+            target.requiresWriteApproval("workspace_edit_file", params.pathOutsideWritableRoots(target, "path"))
         }
     },
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val path = params.writePath("path", target.layout)
+        val path = params.writePath("path", target)
         val oldText = params.string("old_text") ?: error("old_text is required")
         val newText = params.string("new_text") ?: error("new_text is required")
         val replaceAll = params["replace_all"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
@@ -118,14 +118,14 @@ internal fun createEditFileTool(
         val result = try {
             replaceText(original, oldText, newText, replaceAll)
         } catch (e: IllegalArgumentException) {
-            error("${e.message} (path: $path)")
+            error("${e.message} (path: ${target.displayPath(path)})")
         }
         val entry = workspaceRepository.writeAbsoluteText(target.id, path, result.updated, overwrite = true)
         val diff = generateUnifiedDiff(original, result.updated, entry.path)
         listOf(
             UIMessagePart.Text(
                 text = buildJsonObject {
-                    put("path", entry.path)
+                    put("path", target.displayPath(entry.path))
                     put("replacements", result.replacements)
                     if (result.strategy != ExactReplacer.name) put("matchStrategy", result.strategy)
                     put("sizeBytes", entry.sizeBytes)
@@ -145,8 +145,8 @@ internal fun createApplyPatchTool(
 ) = Tool(
     name = "workspace_apply_patch",
     description = """
-        Apply a unified diff to the assistant's bound workspace Rootfs. Paths in the patch are relative to the selected workspace files root (${targets.layout.workspaceDir});
-        absolute paths inside Rootfs are accepted too. Supports multiple files and multiple hunks per file, new files (/dev/null old path) and deletions.
+        Apply a unified diff to the assistant's bound workspace Rootfs. Paths in the patch are relative to the selected workspace files root (${targets.workspaceDirHint});
+        absolute paths inside Rootfs, and ~/... when path masking is enabled, are accepted too. Supports multiple files and multiple hunks per file, new files (/dev/null old path) and deletions.
         Hunks are matched by context; a missing or ambiguous context rejects the whole patch and nothing is written, so always read the file before patching.
         Returns per-file added/removed counts and any conflicts with hunk index and line. Use dry_run=true to validate without writing.
         ${targets.workspaceNote()}
@@ -169,7 +169,7 @@ internal fun createApplyPatchTool(
     },
     needsApproval = { args ->
         targets.needsApproval(args) { target, params ->
-            target.requiresWriteApproval("workspace_apply_patch", params.patchOutsideWritableRoots(target.layout))
+            target.requiresWriteApproval("workspace_apply_patch", params.patchOutsideWritableRoots(target))
         }
     },
     execute = {
@@ -218,16 +218,16 @@ private suspend fun applyUnifiedPatch(
     diffs.forEach { diff ->
         if (diff.isBinary) {
             skipped += buildJsonObject {
-                put("path", diff.newPath ?: diff.oldPath.orEmpty())
+                put("path", target.displayPath(diff.newPath ?: diff.oldPath.orEmpty()))
                 put("reason", "binary patch is not supported")
             }
             return@forEach
         }
         val rawPath = (diff.newPath ?: diff.oldPath).orEmpty()
-        val absolutePath = runCatching { target.layout.resolvePatchPath(rawPath) }.getOrNull()
+        val absolutePath = runCatching { target.resolvePatchPath(rawPath) }.getOrNull()
         if (absolutePath == null) {
             conflicts += buildJsonObject {
-                put("path", rawPath)
+                put("path", target.displayPath(rawPath))
                 put("hunk", 0)
                 put("line", 0)
                 put("reason", "invalid path")
@@ -236,7 +236,7 @@ private suspend fun applyUnifiedPatch(
         }
         if (!target.layout.isWritable(absolutePath)) {
             conflicts += buildJsonObject {
-                put("path", rawPath)
+                put("path", target.displayPath(rawPath))
                 put("hunk", 0)
                 put("line", 0)
                 put("reason", "path is outside the writable area")
@@ -250,7 +250,7 @@ private suspend fun applyUnifiedPatch(
             // /dev/null 开头但目标已存在：直接拒绝，否则会覆盖原文件，撤销时还会把它删掉
             if (existing != null) {
                 conflicts += buildJsonObject {
-                    put("path", rawPath)
+                    put("path", target.displayPath(rawPath))
                     put("hunk", 0)
                     put("line", 0)
                     put("reason", "file already exists; read it and send a normal diff instead of /dev/null")
@@ -261,7 +261,7 @@ private suspend fun applyUnifiedPatch(
         } else {
             if (existing == null) {
                 conflicts += buildJsonObject {
-                    put("path", rawPath)
+                    put("path", target.displayPath(rawPath))
                     put("hunk", 0)
                     put("line", 0)
                     put("reason", "file not found")
@@ -281,7 +281,7 @@ private suspend fun applyUnifiedPatch(
             )
 
             is ApplyOutcome.Conflict -> conflicts += buildJsonObject {
-                put("path", outcome.path ?: rawPath)
+                put("path", target.displayPath(outcome.path ?: rawPath))
                 put("hunk", outcome.hunkIndex)
                 put("line", outcome.line)
                 put("reason", outcome.reason)
@@ -331,25 +331,26 @@ private suspend fun applyUnifiedPatch(
     }
 }
 
-/** 补丁里的路径是仓库相对路径, 统一映射到 Rootfs 内的工作区目录 */
-private fun WorkspaceLayout.resolvePatchPath(raw: String): String {
+/** 补丁里的路径是仓库相对路径、绝对路径或路径掩盖别名，统一映射到 Rootfs 内的工作区目录 */
+private fun WorkspaceTarget.resolvePatchPath(raw: String): String {
     val cleaned = raw.replace('\\', '/').trim()
     require(cleaned.isNotEmpty()) { "empty path in patch" }
     require(!cleaned.contains('\u0000')) { "invalid character in patch path" }
     require(cleaned.split('/').none { it == ".." }) { "patch path must not escape the workspace: $raw" }
-    return if (cleaned.startsWith("/")) {
-        WorkspacePaths.normalize(cleaned) ?: error("invalid path in patch: $raw")
+    val masked = pathMaskEnabled && (cleaned == "~" || cleaned.startsWith("~/"))
+    return if (cleaned.startsWith("/") || masked) {
+        WorkspacePathMask.resolve(layout.workspaceDir, cleaned, pathMaskEnabled)
     } else {
-        WorkspacePaths.join(workspaceDir, cleaned) ?: error("invalid path in patch: $raw")
+        WorkspacePaths.join(layout.workspaceDir, cleaned) ?: error("invalid path in patch: $raw")
     }
 }
 
-private fun kotlinx.serialization.json.JsonObject.patchOutsideWritableRoots(layout: WorkspaceLayout): Boolean =
+private fun kotlinx.serialization.json.JsonObject.patchOutsideWritableRoots(target: WorkspaceTarget): Boolean =
     runCatching {
         val text = string("patch").orEmpty()
         UnifiedDiff.parse(text).any { diff ->
             val raw = diff.newPath ?: diff.oldPath ?: return@any false
-            !layout.isWritable(layout.resolvePatchPath(raw))
+            !target.layout.isWritable(target.resolvePatchPath(raw))
         }
     }.getOrDefault(true)
 
@@ -360,23 +361,19 @@ private fun kotlinx.serialization.json.JsonObject.patchOutsideWritableRoots(layo
  * 审批判定和落盘必须用同一个规范形式, 否则 `/workspace/../etc/x` 会在审批时被判成
  * 「在可写区内」, 到真正写入时才被折叠成 `/etc/x`。
  */
-internal fun WorkspaceLayout.normalizeWritePath(raw: String): String {
-    val cleaned = raw.replace('\\', '/').trim()
-    require(cleaned.isNotEmpty()) { "path is required" }
-    return WorkspacePaths.normalize(cleaned)
-        ?: error("path must be an absolute path inside Rootfs: $raw")
-}
+internal fun WorkspaceTarget.normalizeWritePath(raw: String): String =
+    WorkspacePathMask.resolve(layout.workspaceDir, raw, pathMaskEnabled)
 
 private fun kotlinx.serialization.json.JsonObject.writePath(
     name: String,
-    layout: WorkspaceLayout,
-): String = layout.normalizeWritePath(absolutePath(name))
+    target: WorkspaceTarget,
+): String = target.normalizeWritePath(absolutePath(name, target))
 
 // 免强制审批的可写安全区由工作区后端给出, 本地为工作区文件目录、临时目录和技能目录
 private fun kotlinx.serialization.json.JsonElement.pathOutsideWritableRoots(
-    layout: WorkspaceLayout,
+    target: WorkspaceTarget,
     name: String,
 ): Boolean =
     runCatching {
-        !layout.isWritable(layout.normalizeWritePath(jsonObject.absolutePath(name)))
+        !target.layout.isWritable(target.normalizeWritePath(jsonObject.absolutePath(name, target)))
     }.getOrDefault(true)

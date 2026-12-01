@@ -54,6 +54,7 @@ fun WorkspaceCwdPickerSheet(
     visible: Boolean,
     workspaceId: String,
     workspaceDir: String,
+    displayWorkspaceDir: String = workspaceDir,
     currentCwd: String?,
     onSelectCwd: (String?) -> Unit,
     onDismiss: () -> Unit,
@@ -127,7 +128,11 @@ fun WorkspaceCwdPickerSheet(
                     Icon(HugeIcons.ArrowTurnBackward, contentDescription = null)
                 }
                 Text(
-                    text = WorkspaceCwd.absolute(workspaceDir, browsePath),
+                    text = if (displayWorkspaceDir == "/") {
+                        if (browsePath.isBlank()) "/" else browsePath.trimStart('/')
+                    } else {
+                        displayWorkspaceDir.trimEnd('/') + if (browsePath.isBlank()) "" else "/${browsePath.trimStart('/')}"
+                    },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

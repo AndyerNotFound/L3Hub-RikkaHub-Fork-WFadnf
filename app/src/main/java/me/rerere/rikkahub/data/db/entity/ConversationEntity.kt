@@ -44,4 +44,7 @@ data class ConversationEntity(
     val subAgentState: String = "",
     @ColumnInfo("todos", defaultValue = "")
     val todos: String = "",
+    // 旧安全分支的 DB 40/41 已经有这一列。实体必须认下它，Room 才能直接打开这些库。
+    @ColumnInfo("is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
 )

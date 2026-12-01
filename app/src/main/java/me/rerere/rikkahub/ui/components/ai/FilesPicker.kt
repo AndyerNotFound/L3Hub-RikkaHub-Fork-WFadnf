@@ -317,11 +317,13 @@ internal fun FilesPicker(
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
                                         Text(
-                                            text = WorkspaceCwd.absolute(
-                                                workspace.workspaceDir(),
-                                                WorkspaceCwd.normalize(
+                                            text = workspace.displayPath(
+                                                WorkspaceCwd.absolute(
                                                     workspace.workspaceDir(),
-                                                    conversation.workspaceCwds[workspace.id],
+                                                    WorkspaceCwd.normalize(
+                                                        workspace.workspaceDir(),
+                                                        conversation.workspaceCwds[workspace.id],
+                                                    ),
                                                 ),
                                             ),
                                             // 路径的末尾更有辨识度，放不下时省略开头
@@ -432,6 +434,7 @@ internal fun FilesPicker(
         visible = cwdWorkspace != null,
         workspaceId = cwdWorkspace?.id.orEmpty(),
         workspaceDir = cwdWorkspace?.workspaceDir().orEmpty(),
+        displayWorkspaceDir = cwdWorkspace?.displayWorkspaceDir().orEmpty(),
         currentCwd = cwdWorkspace?.let { conversation.workspaceCwds[it.id] },
         onSelectCwd = { newCwd ->
             cwdWorkspace?.let { onUpdateWorkspaceCwd(Uuid.parse(it.id), newCwd) }

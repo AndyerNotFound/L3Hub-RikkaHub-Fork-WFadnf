@@ -695,7 +695,7 @@ private fun WorkspaceLine(workspace: WorkspaceEntity) {
             val status = workspace.statusLabel()
             val showStatus = workspace.isSsh() || workspace.shellStatus != WorkspaceShellStatus.READY.name
             Text(
-                text = if (showStatus) "${workspace.workspaceDir()} · $status" else workspace.workspaceDir(),
+                text = if (showStatus) "${workspace.displayWorkspaceDir()} · $status" else workspace.displayWorkspaceDir(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
