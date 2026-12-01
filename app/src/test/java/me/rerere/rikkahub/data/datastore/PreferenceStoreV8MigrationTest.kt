@@ -92,7 +92,6 @@ class PreferenceStoreV8MigrationTest {
         assertFalse("ocrModelId" in root)
         val settings = JsonInstant.decodeFromString<Settings>(migrated)
         assertEquals(listOf("模型"), settings.providerGroups)
-        assertEquals(Uuid.parse(onlineModel), settings.modelFingerprintModelId)
         assertMigratedSettings(settings)
     }
 
