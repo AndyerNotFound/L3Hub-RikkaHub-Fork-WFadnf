@@ -268,6 +268,7 @@ private fun buildWorkspacePrompt(
     appendLine(
         "- The workspace files area is mounted at `/workspace`. Use it as your working directory; files written there persist across turns of this conversation."
     )
+    appendWorkspaceSecurityLines(workspace)
     appendLine(
         "- All paths passed to workspace tools must be absolute and inside the Rootfs (for example `/workspace/notes.md`)."
     )
@@ -345,6 +346,27 @@ private fun buildSshWorkspacePrompt(
         )
     }
     append("</workspace>")
+}
+
+/**
+ * 把工作区的两个安全开关告诉模型。
+ *
+ * 关掉联网时, 命令失败的原因往往是 `EACCES`, 不说明的话模型会反复重试或改用别的联网方式;
+ * 路径屏蔽时, 让它知道读不到应用私有目录是设置而不是故障, 免得把「读不到」当成文件不存在。
+ */
+private fun StringBuilder.appendWorkspaceSecurityLines(workspace: WorkspaceEntity) {
+    if (!workspace.allowNetwork) {
+        appendLine(
+            "- Network access is turned off for this workspace: commands and terminals started from now on cannot open network sockets. " +
+                "Do not retry with curl/wget/git clone/package managers or work around it; ask the user to turn \"allow workspace network\" back on if the task needs the network."
+        )
+    }
+    if (workspace.pathShieldEnabled) {
+        appendLine(
+            "- The path shield is on: paths that lead into the app's private data are not available. " +
+                "Treat a refusal there as a setting, not a missing file, and do not try to reach it through /proc, symlinks or mounted directories."
+        )
+    }
 }
 
 private fun StringBuilder.appendAvailableWorkspaceTools(tools: Set<String>) {

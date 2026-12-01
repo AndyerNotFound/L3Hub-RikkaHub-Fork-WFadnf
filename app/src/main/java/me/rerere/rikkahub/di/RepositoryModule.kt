@@ -61,29 +61,39 @@ val repositoryModule = module {
 
     single {
         val context: Context = get()
+        val appDataDir = File(context.applicationInfo.dataDir)
         WorkspaceManager(
             baseDir = File(context.filesDir, "workspaces"),
             shellRunner = ProotShellRunner(
                 nativeLibraryDir = File(context.applicationInfo.nativeLibraryDir),
+                // 路径屏蔽用: 判定挂载源是否落在应用私有目录里
+                appDataDir = appDataDir,
             ),
+            // 路径屏蔽也管文件工具: 按绝对路径读文件时用它判断落点是不是应用私有目录
+            appDataDir = appDataDir,
             // 同一份挂载表同时用于 PRoot 的 -b 参数 (命令执行与终端)、文件工具的路径解析和写入审批, 避免多处漂移
             bindMounts = listOf(
                 WorkspaceBindMount(
                     source = File(context.filesDir, FileFolders.SKILLS).apply { mkdirs() },
                     target = "/skills",
                     writable = true,
+                    // 技能目录本来就要给工作区用, 路径屏蔽下仍然放行
+                    allowFromAppData = true,
                 ),
                 WorkspaceBindMount(
                     source = File(context.filesDir, FileFolders.BUILTIN_SKILLS).apply { mkdirs() },
                     target = "/builtin_skills",
+                    allowFromAppData = true,
                 ),
                 WorkspaceBindMount(
                     source = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() },
                     target = "/tool_outputs",
+                    allowFromAppData = true,
                 ),
                 WorkspaceBindMount(
                     source = File(context.filesDir, FileFolders.UPLOAD).apply { mkdirs() },
                     target = "/upload",
+                    allowFromAppData = true,
                 ),
             ),
         )

@@ -313,6 +313,39 @@ class WorkspaceDetailVM(
         }
     }
 
+    /**
+     * 工作区安全: 联网开关。
+     *
+     * 保存成功后才用落库值刷新界面, 失败保持旧值并弹错误; 保存中把两个开关一起禁用,
+     * 免得两次点击互相覆盖。已经跑着的命令/后台任务/终端不受影响 —— 这里不 kill 任何东西,
+     * 只是下一次启动进程时按新设置来。
+     */
+    fun setAllowNetwork(allowNetwork: Boolean) {
+        saveSecuritySwitch { repository.setAllowNetwork(id, allowNetwork) }
+    }
+
+    /** 工作区安全: 私有目录路径屏蔽开关, 与联网开关分开写库。 */
+    fun setPathShieldEnabled(enabled: Boolean) {
+        saveSecuritySwitch { repository.setPathShieldEnabled(id, enabled) }
+    }
+
+    private fun saveSecuritySwitch(block: suspend () -> WorkspaceEntity) {
+        if (state.value.securitySaving) return
+        _state.update { it.copy(securitySaving = true) }
+        viewModelScope.launch {
+            try {
+                val workspace = block()
+                _state.update { it.copy(workspace = workspace, securitySaving = false) }
+            } catch (error: CancellationException) {
+                _state.update { it.copy(securitySaving = false) }
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(securitySaving = false) }
+                _settingsError.value = error.message.orEmpty()
+            }
+        }
+    }
+
     fun cycleToolMode(toolName: String) {
         viewModelScope.launch {
             try {
@@ -421,6 +454,8 @@ data class WorkspaceDetailState(
     val exportCompleted: Int = 0,
     val exportTotal: Int = 0,
     val exportResult: String? = null,
+    /** 安全开关正在写库; 期间禁用两个开关, 避免并发覆盖 */
+    val securitySaving: Boolean = false,
 )
 
 data class WorkspaceTerminalState(

@@ -1880,6 +1880,16 @@
   <string name="imggen_page_select_image">Select image</string>
   <string name="workspace_detail_compatibility_mode">Compatibility mode</string>
   <string name="workspace_detail_compatibility_mode_desc">Try enabling this if the terminal fails to start. It may reduce performance. Applies to new terminal tabs and subsequent commands.</string>
+  <string name="workspace_detail_security_title">Workspace security</string>
+  <string name="workspace_detail_security_desc">Applies to local workspaces only. Changes take effect for processes started afterwards.</string>
+  <string name="workspace_detail_allow_network">Allow network access</string>
+  <string name="workspace_detail_allow_network_desc">When off, commands and terminals in this workspace have no network. Only newly started processes are affected: running commands, background tasks and terminals keep their current access until restarted.</string>
+  <string name="workspace_detail_path_shield">Shield app private folders</string>
+  <string name="workspace_detail_path_shield_desc">Hide the path entries that lead into the app private directory from workspace file tools. This is a PRoot path shield and a file tool check, not an OS sandbox, and it does not replace the system sandbox.</string>
+  <string name="workspace_detail_allow_network_off_title">Turn off network access?</string>
+  <string name="workspace_detail_allow_network_off_message">New commands, background tasks and terminals in this workspace will run without network. Anything already running is not affected and is not stopped by this switch; restart it to apply the change.</string>
+  <string name="workspace_detail_path_shield_on_title">Enable path shield?</string>
+  <string name="workspace_detail_path_shield_on_message">Workspace file tools will no longer reach the app private directory through path entries. Only path entries are shielded: it is not an OS sandbox and does not promise that the workspace cannot escape by other means.</string>
   <string name="workspace_detail_settings_save_failed">Failed to save settings</string>
   <string name="setting_display_page_background_effect_title">Global effects</string>
   <string name="setting_display_page_background_effect_desc">Apply blur or glass to the input bar, message bubbles, top bar, settings cards and overlays</string>
@@ -3025,6 +3035,7 @@
   <string name="workspace_detail_storage_path_outside">Only folders under /storage can be mounted, for example %1$s</string>
   <string name="workspace_detail_storage_path_unavailable">The folder does not exist, or all files access is not granted</string>
   <string name="workspace_terminal_mounts_unavailable">Mounted folders are unavailable: %1$s. Fix or remove them in the workspace settings.</string>
+  <string name="workspace_terminal_path_shield_blocked">The path shield blocked these mounts into the app private data: %1$s. Remove them in the workspace settings, or turn the path shield off.</string>
   <string name="workspace_terminal_start_failed">Failed to start the terminal</string>
   <string name="backup_page_import_from_deepseek">Import from DeepSeek</string>
   <string name="backup_page_import_deepseek_desc">Import only the current branch of each chat, including reasoning and attachments, from a DeepSeek export ZIP into the current assistant. Existing conversations are skipped.</string>

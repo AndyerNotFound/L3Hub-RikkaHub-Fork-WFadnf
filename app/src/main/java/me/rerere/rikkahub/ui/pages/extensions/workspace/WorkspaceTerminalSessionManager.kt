@@ -23,6 +23,7 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.WorkspaceMountUnavailableException
+import me.rerere.workspace.WorkspacePathShieldException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -144,7 +145,12 @@ class WorkspaceTerminalSessionManager internal constructor(
                     if (!workspaceManager.hasRootfs(root)) {
                         false
                     } else {
-                        workspaceManager.prepareTerminal(root, appContext.activeDnsServers())
+                        workspaceManager.prepareTerminal(
+                            root = root,
+                            nameservers = appContext.activeDnsServers(),
+                            // 关掉联网的终端不写公网 DNS, 只留本机地址
+                            security = workspace.securityOptions(),
+                        )
                         true
                     }
                 }
@@ -192,6 +198,12 @@ class WorkspaceTerminalSessionManager internal constructor(
                     error.targets.joinToString(),
                 )
 
+                // 路径屏蔽拦下的私有目录挂载: 说清是设置, 不是挂载坏了
+                is WorkspacePathShieldException -> appContext.getString(
+                    R.string.workspace_terminal_path_shield_blocked,
+                    error.targets.joinToString(),
+                )
+
                 else -> error?.message ?: appContext.getString(R.string.workspace_terminal_start_failed)
             }
             updateState(root) { it.copy(isCreating = false, errorMessage = message) }
@@ -226,6 +238,8 @@ class WorkspaceTerminalSessionManager internal constructor(
                 root = workspace.root,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
                 extraMounts = workspace.extraBindMounts(),
+                // 本地安全开关: 联网限制与路径屏蔽在启动终端这一刻生效
+                security = workspace.securityOptions(),
             )?.toTransport()
                 ?: error("Interactive terminal is not supported")
         }

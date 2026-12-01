@@ -1874,6 +1874,16 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="imggen_page_select_image">选择图片</string>
   <string name="workspace_detail_compatibility_mode">兼容模式</string>
   <string name="workspace_detail_compatibility_mode_desc">如果终端无法启动，请尝试启用此功能。这可能会降低性能。适用于新的终端标签页及后续命令。</string>
+  <string name="workspace_detail_security_title">工作区安全</string>
+  <string name="workspace_detail_security_desc">仅对本地工作区生效。改动只对此后启动的进程生效。</string>
+  <string name="workspace_detail_allow_network">允许联网</string>
+  <string name="workspace_detail_allow_network_desc">关闭后该工作区的命令与终端无法联网。只对之后启动的进程生效：正在运行的命令、后台任务与终端保持当前权限，重新启动后才会受限。</string>
+  <string name="workspace_detail_path_shield">屏蔽应用私有目录</string>
+  <string name="workspace_detail_path_shield_desc">屏蔽工作区里指向应用私有目录的路径入口。这是 PRoot 路径遮蔽与文件工具检查，不是系统沙箱，也不替代系统沙箱。</string>
+  <string name="workspace_detail_allow_network_off_title">关闭联网？</string>
+  <string name="workspace_detail_allow_network_off_message">该工作区此后启动的命令、后台任务与终端将没有网络。已经在运行的任务不受影响，这个开关也不会替你停掉它们；需要重新启动才会生效。</string>
+  <string name="workspace_detail_path_shield_on_title">启用路径屏蔽？</string>
+  <string name="workspace_detail_path_shield_on_message">工作区文件工具将无法再通过路径入口访问应用私有目录。这里只屏蔽路径入口：不是系统沙箱，也不承诺工作区无法用其他方式逃逸。</string>
   <string name="workspace_detail_settings_save_failed">保存设置失败</string>
   <string name="setting_display_page_background_effect_title">全局特效</string>
   <string name="setting_display_page_background_effect_desc">让输入栏、消息气泡、顶栏、设置卡片与浮层跟随模糊或玻璃效果</string>
@@ -3022,6 +3032,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_storage_path_outside">只能挂载 /storage 下的文件夹，例如 %1$s</string>
   <string name="workspace_detail_storage_path_unavailable">文件夹不存在，或未授予所有文件访问权限</string>
   <string name="workspace_terminal_mounts_unavailable">挂载的文件夹不可用：%1$s。请在工作区设置里修复或移除。</string>
+  <string name="workspace_terminal_path_shield_blocked">路径屏蔽拦下了这些指向应用私有目录的挂载：%1$s。请在工作区设置里移除，或关闭路径屏蔽。</string>
   <string name="workspace_terminal_start_failed">终端启动失败</string>
   <string name="backup_page_import_from_deepseek">从 DeepSeek 导入</string>
   <string name="backup_page_import_deepseek_desc">从 DeepSeek 导出的 ZIP 里导入每个会话的当前分支（含思考与附件）到当前助手，已存在的会话会跳过。</string>
