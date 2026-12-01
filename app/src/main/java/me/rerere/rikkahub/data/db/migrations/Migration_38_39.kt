@@ -15,25 +15,29 @@ val Migration_38_39 = object : Migration(38, 39) {
     override fun migrate(db: SupportSQLiteDatabase) {
         DatabaseMigrationTracker.onMigrationStart(38, 39)
         try {
-            db.execSQL(
-                "CREATE TABLE IF NOT EXISTS `model_fingerprint_history` (" +
-                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "`created_at` INTEGER NOT NULL, " +
-                    "`model_label` TEXT NOT NULL, " +
-                    "`provider_label` TEXT NOT NULL, " +
-                    "`result_label` TEXT, " +
-                    "`candidates_json` TEXT NOT NULL, " +
-                    "`confidence` REAL NOT NULL, " +
-                    "`detector_version` TEXT NOT NULL, " +
-                    "`status` TEXT NOT NULL, " +
-                    "`error` TEXT)"
-            )
-            db.execSQL(
-                "CREATE INDEX IF NOT EXISTS `index_model_fingerprint_history_created_at` " +
-                    "ON `model_fingerprint_history` (`created_at`)"
-            )
+            db.ensureModelFingerprintHistoryTable()
         } finally {
             DatabaseMigrationTracker.onMigrationEnd()
         }
     }
+}
+
+internal fun SupportSQLiteDatabase.ensureModelFingerprintHistoryTable() {
+    execSQL(
+        "CREATE TABLE IF NOT EXISTS `model_fingerprint_history` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`created_at` INTEGER NOT NULL, " +
+            "`model_label` TEXT NOT NULL, " +
+            "`provider_label` TEXT NOT NULL, " +
+            "`result_label` TEXT, " +
+            "`candidates_json` TEXT NOT NULL, " +
+            "`confidence` REAL NOT NULL, " +
+            "`detector_version` TEXT NOT NULL, " +
+            "`status` TEXT NOT NULL, " +
+            "`error` TEXT)"
+    )
+    execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_model_fingerprint_history_created_at` " +
+            "ON `model_fingerprint_history` (`created_at`)"
+    )
 }
