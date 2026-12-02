@@ -184,7 +184,6 @@ val appModule = module {
             subAgentResultStore = get(),
             subAgentWaits = get(),
             backgroundShellManager = get(),
-            draftStore = get(),
             chatDraftStore = get(),
         )
     }

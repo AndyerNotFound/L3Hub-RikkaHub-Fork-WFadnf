@@ -2686,4 +2686,6 @@
   <string name="setting_display_page_chat_scroll_mode_desc">أبقِ رسالتك في الأعلى، أو تابع الرد بالتمرير</string>
   <string name="setting_display_page_chat_scroll_mode_pin">تثبيت رسالتي</string>
   <string name="setting_display_page_chat_scroll_mode_follow">متابعة الرد</string>
+  <string name="quick_start_card_title">لا توجد نماذج متاحة بعد</string>
+  <string name="quick_start_card_desc">يحتاج RikkaHub إلى مزوّد نماذج للدردشة. اتبع البدء السريع لإعداد مزوّد ونموذج افتراضي، أو انقل سجل محادثاتك من DeepSeek.</string>
 </resources>

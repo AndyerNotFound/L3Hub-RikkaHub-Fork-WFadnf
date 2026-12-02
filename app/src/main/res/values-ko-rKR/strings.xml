@@ -2688,4 +2688,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_display_page_chat_scroll_mode_desc">메시지를 상단에 유지하거나 답변과 함께 스크롤합니다</string>
   <string name="setting_display_page_chat_scroll_mode_pin">내 메시지 고정</string>
   <string name="setting_display_page_chat_scroll_mode_follow">응답 따라가기</string>
+  <string name="quick_start_card_title">아직 사용 가능한 모델이 없습니다</string>
+  <string name="quick_start_card_desc">RikkaHub에서 채팅하려면 모델 제공자가 필요합니다. 빠른 시작에 따라 제공자와 기본 모델을 설정하거나 DeepSeek에서 채팅 기록을 마이그레이션하세요.</string>
 </resources>
