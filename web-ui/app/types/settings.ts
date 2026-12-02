@@ -15,7 +15,7 @@ export interface DisplaySetting {
   codeBlockAutoCollapse: boolean;
   showLineNumbers: boolean;
   sendOnEnter: boolean;
-  enableAutoScroll: boolean;
+  chatScrollMode: "pin_message" | "follow_reply";
   /** 输入框上方的上下文用量样式；OFF 关闭整块 */
   contextMeterStyle?: "OFF" | "BAR" | "RING";
   /** 用量显示绝对值还是百分比 */

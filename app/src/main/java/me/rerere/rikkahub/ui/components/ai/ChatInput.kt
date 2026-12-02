@@ -689,6 +689,10 @@ fun ChatInput(
                                 val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
                                     settings.getQuickMessagesOfAssistant(assistant)
                                 }
+                                // 录音中熄屏会截断语音输入；两种情况共用一个，各放一个的话先结束的那个会清掉亮屏标记
+                                if (loading || asrState.isRecording) {
+                                    KeepScreenOn()
+                                }
                                 val asrButton: @Composable () -> Unit = {
                                     if (!voiceState.isActive && (asrState.isAvailable || asrState.isRecording)) {
                                         AsrButton(
@@ -708,7 +712,6 @@ fun ChatInput(
                                                             }
                                                         }
                                                     }
-
                                                     ASRStatus.Connecting, ASRStatus.Stopping -> {}
                                                 }
                                             }
@@ -726,9 +729,6 @@ fun ChatInput(
                                     }
                                 }
                                 val sendButton: @Composable () -> Unit = {
-                                    if (loading) {
-                                        KeepScreenOn()
-                                    }
                                     AnimatedVisibility(
                                         visible = !asrState.isRecording,
                                         enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(animationSpec = rememberSpatialSpec<Float>()),

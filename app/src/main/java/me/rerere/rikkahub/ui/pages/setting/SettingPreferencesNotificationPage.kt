@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
@@ -65,7 +66,6 @@ import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.floating.FloatingPanelSizing
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
-import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
 import me.rerere.ui.components.LocalSeparateWindowColors
 import me.rerere.ui.components.SeparateWindowContent
@@ -114,9 +114,11 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
 
     val context = LocalContext.current
     var canDrawOverlays by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var ignoringBatteryOptimizations by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     // 从系统设置页授权回来后刷新
     LifecycleResumeEffect(Unit) {
         canDrawOverlays = Settings.canDrawOverlays(context)
+        ignoringBatteryOptimizations = isIgnoringBatteryOptimizations(context)
         onPauseOrDispose {}
     }
 
@@ -124,15 +126,6 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
         )
-    }
-
-    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
-    var ignoringBatteryOptimizations by remember {
-        mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true)
-    }
-    LifecycleResumeEffect(Unit) {
-        ignoringBatteryOptimizations = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
-        onPauseOrDispose {}
     }
 
     fun requestIgnoreBatteryOptimizations() {
@@ -433,3 +426,5 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
     }
 }
 
+private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true

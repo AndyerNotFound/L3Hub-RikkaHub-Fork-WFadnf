@@ -74,6 +74,8 @@ internal class ChatSendActions(
     private val vm: ChatVM,
     private val scope: CoroutineScope,
     private val chatListState: LazyListState,
+    /** 真正发出去之前的准备：置顶模式下记下这一轮该把哪条用户消息停在顶部 */
+    private val onBeforeSend: () -> Unit = {},
 ) {
     /** 编辑中的消息写回那条消息；不在编辑态时返回 false，交给 [send] */
     fun submitEdit(): Boolean {
@@ -88,6 +90,8 @@ internal class ChatSendActions(
      * 返回 ChatService 是否受理。
      */
     fun send(answer: Boolean = true, interject: Boolean = false): Boolean {
+        // 置顶的锚点要在消息写进会话之前记下，否则拿不到"发送前最后一条用户消息"
+        onBeforeSend()
         val accepted = vm.handleMessageSend(
             content = inputState.getContents(),
             answer = answer,

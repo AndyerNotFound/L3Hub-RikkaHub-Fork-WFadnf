@@ -84,8 +84,8 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
+import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.findProvider
-import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.FloatingBarItem
@@ -143,7 +143,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
             parametersOf(id.toString())
         }
     )
-    val filesManager: FilesManager = koinInject()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
 
@@ -281,32 +280,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
 
     val inputState = vm.inputState
 
-    // 初始化输入状态（处理传入的 files 和 text 参数）
+    // 处理传入的 files 和 text 参数，和草稿的先后由 VM 决定
     LaunchedEffect(files, text) {
-        if (files.isNotEmpty()) {
-            val localFiles = filesManager.createChatFilesByContents(files)
-            val contentTypes = files.mapNotNull { file ->
-                filesManager.getFileMimeType(file)
-            }
-            val parts = buildList {
-                localFiles.forEachIndexed { index, file ->
-                    val type = contentTypes.getOrNull(index)
-                    if (type?.startsWith("image/") == true) {
-                        add(UIMessagePart.Image(url = file.toString()))
-                    } else if (type?.startsWith("video/") == true) {
-                        add(UIMessagePart.Video(url = file.toString()))
-                    } else if (type?.startsWith("audio/") == true) {
-                        add(UIMessagePart.Audio(url = file.toString()))
-                    }
-                }
-            }
-            inputState.messageContent = parts
-        }
-        text?.base64Decode()?.let { decodedText ->
-            if (decodedText.isNotEmpty()) {
-                inputState.setMessageText(decodedText)
-            }
-        }
+        vm.applyIncomingContent(files, text?.base64Decode())
     }
 
     val chatListState = rememberLazyListState()
@@ -684,11 +660,18 @@ private fun ChatPageContent(
     // 上下文已经爆了且开了自动压缩：点发送先确认，确认后由 ChatService 先压缩再发送
     var showCompressAndSendDialog by remember { mutableStateOf(false) }
     // 四条发送路径共用的收尾动作（清空 + 100ms 后滚到底），见 ChatSendActions
+    // 发送后把用户消息停在顶部还是跟着回复滚，设置里选
+    val chatScrollAnchor = remember(state.setting.displaySetting.chatScrollMode) {
+        ChatScrollAnchorState(
+            followReply = state.setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY,
+        )
+    }
     val sendActions = ChatSendActions(
         inputState = state.inputState,
         vm = state.vm,
         scope = scope,
         chatListState = state.chatListState,
+        onBeforeSend = { chatScrollAnchor.anchorNextUserMessage(state.conversationState.value.messageNodes) },
     )
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
@@ -1129,6 +1112,7 @@ private fun ChatPageContent(
                         state = state.chatListState,
                         previewListState = previewListState,
                         selectionState = selectionState,
+                        scrollAnchor = chatScrollAnchor,
                         loading = state.loadingJob != null,
                         generationSpeed = generationSpeed,
                         compressing = state.sessionActivity == SessionActivity.Compressing,
@@ -1143,6 +1127,7 @@ private fun ChatPageContent(
                         onDismissError = actions.onDismissError,
                         onClearAllErrors = actions.onClearAllErrors,
                         onRegenerate = {
+                            chatScrollAnchor.anchorTurnOf(state.conversationState.value.messageNodes, it.id)
                             state.vm.regenerateAtMessage(it)
                         },
                         onEdit = {

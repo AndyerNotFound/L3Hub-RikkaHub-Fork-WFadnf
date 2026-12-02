@@ -294,8 +294,9 @@ internal class InteractionsAPI(
             ReasoningLevel.MINIMAL -> if (supportsMinimal) "minimal" else "low"
             ReasoningLevel.LOW -> "low"
             ReasoningLevel.MEDIUM -> "medium"
+            ReasoningLevel.HIGH -> "high"
+            ReasoningLevel.XHIGH, ReasoningLevel.MAX -> "xhigh"
             ReasoningLevel.ULTRA -> "ultra"
-            else -> "high" // HIGH, XHIGH, MAX
         }
     }
 

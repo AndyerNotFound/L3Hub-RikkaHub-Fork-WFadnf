@@ -51,13 +51,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.DropShadowPainter
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -293,7 +295,7 @@ private fun LogoBubble(animating: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .size(BUBBLE_SIZE)
             // 不能用 elevation 阴影：轮廓是凹多边形，每帧都要重新三角剖分，变形时会把 RenderThread 卡住几十秒
-            .dropShadow(logoShape, Shadow(radius = 6.dp, offset = DpOffset(0.dp, 2.dp), alpha = 0.3f))
+            .morphingDropShadow(logoShape, BubbleShadow)
             .clip(logoShape)
             .clickable(onClick = onClick)
             .drawAppLogo(logoLayers)
@@ -324,7 +326,7 @@ private fun BubbleWithIcon(icon: FloatingBubbleIcon, animating: Boolean, onClick
                 scaleX = scale.value
                 scaleY = scale.value
             }
-            .dropShadow(CircleShape, Shadow(radius = 6.dp, offset = DpOffset(0.dp, 2.dp), alpha = 0.3f))
+            .morphingDropShadow(CircleShape, BubbleShadow)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable(onClick = onClick),
@@ -336,6 +338,19 @@ private fun BubbleWithIcon(icon: FloatingBubbleIcon, animating: Boolean, onClick
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
+}
+
+private val BubbleShadow = Shadow(radius = 6.dp, offset = DpOffset(0.dp, 2.dp), alpha = 0.3f)
+
+/**
+ * 给每帧都换一个 [Shape] 实例的轮廓画阴影。
+ *
+ * 不能用 Modifier.dropShadow：它把渲染器连同模糊好的位图按 Shape 缓存在窗口的 ShadowContext 里，
+ * 从不淘汰。变形时每帧一个新 Shape，缓存只增不减，生成十几分钟就把内存耗尽 (#2377)。
+ * 直接构造的 [DropShadowPainter] 不经过缓存，画完位图就可以回收，画出来的阴影是一样的。
+ */
+private fun Modifier.morphingDropShadow(shape: Shape, shadow: Shadow): Modifier = drawBehind {
+    with(DropShadowPainter(shape, shadow)) { draw(size) }
 }
 
 @Composable

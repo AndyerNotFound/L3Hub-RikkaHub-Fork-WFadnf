@@ -120,8 +120,8 @@ import me.rerere.rikkahub.ui.hooks.ImeLazyListAutoScroller
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.modifier.scrollMotionBlur
-import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
+import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
@@ -181,6 +181,7 @@ fun ChatList(
     // 跟踪器放在这里的话首条消息会被当成"打开会话的历史"，一条动画都不播
     enteringMessageIds: Set<Uuid> = emptySet(),
     onMessageEnterFinished: (Uuid) -> Unit = {},
+    scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     // 当前轮次的生成速度，加载图标的颜色按它取
     generationSpeed: GenerationSpeed,
@@ -254,6 +255,7 @@ fun ChatList(
                 innerPadding = innerPadding,
                 conversationState = conversationState,
                 state = state,
+                scrollAnchor = scrollAnchor,
                 loading = loading,
                 generationSpeed = generationSpeed,
                 compressing = compressing,
@@ -315,6 +317,7 @@ private fun ChatListNormal(
     innerPadding: PaddingValues,
     conversationState: State<Conversation>,
     state: LazyListState,
+    scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     generationSpeed: GenerationSpeed,
     compressing: Boolean,
@@ -392,10 +395,10 @@ private fun ChatListNormal(
         loading,
         innerPadding,
         density,
-        settings.displaySetting.enableAutoScroll,
+        scrollAnchor.nodeId,
     ) {
         derivedStateOf {
-            if (!loading || !settings.displaySetting.enableAutoScroll) {
+            if (!loading || scrollAnchor.nodeId != null) {
                 false
             } else {
                 !state.isScrollInProgress && state.layoutInfo.visibleItemsInfo.isAtBottom()
@@ -408,7 +411,14 @@ private fun ChatListNormal(
     var showExportSheet by remember { mutableStateOf(false) }
 
     // 自动跟随键盘滚动
-    ImeLazyListAutoScroller(lazyListState = state)
+    ImeLazyListAutoScroller(lazyListState = state, canScroll = scrollAnchor::allowsImeScroll)
+
+    // 发送后用户消息置顶，最后一条消息把下面不够一屏的部分用空白补上
+    val lastNodeMinHeight = scrollAnchor.rememberLastNodeMinHeight(
+        listState = state,
+        nodes = conversation.messageNodes,
+        bottomKey = ScrollBottomKey,
+    )
 
     val assistant = remember(
         settings.assistants,
@@ -579,7 +589,8 @@ private fun ChatListNormal(
             val grew = conversation.messageNodes.size > lastNodeCount
             lastNodeCount = conversation.messageNodes.size
             if (!grew || !loadingState || state.isScrollInProgress) return@LaunchedEffect
-            if (!settings.displaySetting.enableAutoScroll) return@LaunchedEffect
+            // 置顶模式（有锚点）时不跟到底部，回复在锚点下面展开
+            if (scrollAnchor.nodeId != null) return@LaunchedEffect
             if (conversation.messageNodes.lastOrNull()?.role != MessageRole.ASSISTANT) return@LaunchedEffect
             if (!state.layoutInfo.visibleItemsInfo.isAtBottom()) return@LaunchedEffect
             // 等新 item 完成布局再算目标，否则拿到的还是追加前的位置
@@ -607,7 +618,7 @@ private fun ChatListNormal(
         // 自动滚动到底部：只补最后一项到视口底部之间差的那一段。
         // 原来每次都 requestScrollToItem 一把贴底，内容每长一截就跳一次，流式输出看着是一格一格地窜；
         // 按缺口逐帧补，每帧只挪内容真正长出来的那几像素，位移才连得起来，滚动模糊也才有东西可跟。
-        if (settings.displaySetting.enableAutoScroll) {
+        if (scrollAnchor.nodeId == null) {
             // 滚到底时最后一项的底边停在 contentPadding 的上沿，这里取同一份额度
             val bottomPadding = with(LocalDensity.current) {
                 listContentPadding.calculateBottomPadding().toPx().roundToInt()
@@ -693,12 +704,25 @@ private fun ChatListNormal(
                     animateEnter = node.id in enteringMessageIds,
                     onEnterFinished = onMessageEnterFinished,
                 ) {
-                    Column {
+                    Column(
+                        // 置顶时最后一条消息要撑够一屏，锚点才停得住
+                        modifier = if (index == lastMessageIndex) {
+                            Modifier.chatAnchorMinHeight(lastNodeMinHeight)
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         if (itemGap > 0.dp) {
                             Spacer(Modifier.height(itemGap))
                         }
                         ListSelectableItem(
                             key = node.id,
+                            // 加在消息本身（不含加载行）上，量出锚点高度
+                            modifier = if (node.id == scrollAnchor.nodeId) {
+                                Modifier.chatAnchorMessage(scrollAnchor)
+                            } else {
+                                Modifier
+                            },
                             onSelectChange = {
                                 if (!selectedItems.contains(node.id)) {
                                     selectedItems.add(node.id)
