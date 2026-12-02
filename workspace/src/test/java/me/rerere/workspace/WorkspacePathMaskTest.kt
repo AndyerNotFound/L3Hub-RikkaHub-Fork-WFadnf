@@ -10,7 +10,7 @@ class WorkspacePathMaskTest {
     fun `disabled mask keeps real paths`() {
         assertEquals(root, WorkspacePathMask.displayRoot(root, enabled = false))
         assertEquals(root, WorkspacePathMask.resolve(root, root, enabled = false))
-        assertEquals(root, WorkspacePathMask.displayPath(root, "$root/src/a.kt", enabled = false))
+        assertEquals("$root/src/a.kt", WorkspacePathMask.displayPath(root, "$root/src/a.kt", enabled = false))
         assertEquals("cd $root && pwd", WorkspacePathMask.maskText(root, "cd $root && pwd", enabled = false))
     }
 
@@ -50,7 +50,7 @@ class WorkspacePathMaskTest {
     @Test
     fun `slash root is not rewritten as free text`() {
         assertEquals("/etc/hostname", WorkspacePathMask.maskText("/", "/etc/hostname", enabled = true))
-        assertEquals("/", WorkspacePathMask.displayPath("/", "/", enabled = true))
+        assertEquals("~/", WorkspacePathMask.displayPath("/", "/", enabled = true))
         assertEquals("~/etc", WorkspacePathMask.displayPath("/", "/etc", enabled = true))
     }
 }
