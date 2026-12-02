@@ -1476,6 +1476,8 @@
   <string name="workspace_detail_command_intercept_rules">指令規則</string>
   <string name="workspace_detail_command_intercept_rules_desc">每行一條規則。glob:rm -rf * 或直接寫 rm -rf * 依萬用字元匹配整個指令分段；regex: 後接正規表示式，在指令文字裡做包含匹配，引號或 $(...) 裡的指令也能命中。會檢查整條指令及 ; | &amp;&amp; 分段，預設不區分大小寫。只是文字匹配，不是沙箱。</string>
   <string name="workspace_detail_command_intercept_rules_label">規則，每行一條</string>
+  <string name="workspace_detail_command_intercept_rules_count">%1$d 條有效規則</string>
+  <string name="workspace_detail_command_intercept_rules_invalid">規則語法有誤：regex: 後面的正規表示式無法編譯，或 glob: 後面是空的。修正後再儲存。</string>
   <string name="workspace_detail_command_intercept_save">儲存規則</string>
   <string name="workspace_detail_command_intercept_on_title">啟用指令攔截？</string>
   <string name="workspace_detail_command_intercept_on_message">符合這些規則的指令將在執行前被拒絕。輸入框裡尚未儲存的規則會隨開關一起儲存；至少需要一條有效規則。</string>

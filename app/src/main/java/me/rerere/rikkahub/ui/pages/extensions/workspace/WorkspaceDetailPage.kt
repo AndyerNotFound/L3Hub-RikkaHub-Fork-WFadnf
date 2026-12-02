@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -62,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -80,7 +78,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert02
 import me.rerere.hugeicons.stroke.ArrowTurnBackward
 import me.rerere.hugeicons.stroke.Bash
-import me.rerere.hugeicons.stroke.Book01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.CheckList
 import me.rerere.hugeicons.stroke.CloudServer
@@ -88,17 +85,13 @@ import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.File02
-import me.rerere.hugeicons.stroke.FileEdit
 import me.rerere.hugeicons.stroke.FileExport
 import me.rerere.hugeicons.stroke.FileImport
-import me.rerere.hugeicons.stroke.FileView
 import me.rerere.hugeicons.stroke.FingerPrint
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderOpen
-import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Refresh01
-import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share08
 import me.rerere.hugeicons.stroke.Tag01
@@ -106,16 +99,12 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.data.ai.tools.WorkspaceFileWriteToolNames
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
-import me.rerere.rikkahub.data.model.WorkspaceToolMode
-import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
-import me.rerere.rikkahub.ui.components.ui.CardGroupTip
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
@@ -132,7 +121,6 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.utils.fileSizeToString
@@ -620,80 +608,6 @@ private fun ShellStatusBadge(status: String?) {
         )
     }
 }
-
-@Composable
-private fun WorkspaceToolModeCard(
-    workspace: WorkspaceEntity,
-    onCycleToolMode: (String) -> Unit,
-) {
-    val modes = remember(workspace.toolApprovals) { workspace.toolModes() }
-    val fileWriteTools = workspace.capabilities().fileWriteTools
-    val tools = workspaceToolItems().filter { (name) ->
-        fileWriteTools || name !in WorkspaceFileWriteToolNames
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        CardGroupTip(stringResource(R.string.workspace_detail_tool_approval_mode_hint))
-        CardGroup(title = { Text(stringResource(R.string.workspace_detail_tool_approval)) }) {
-            tools.forEach { (toolName, label, icon) ->
-                val mode = modes.toolMode(toolName)
-                item(
-                    onClick = { onCycleToolMode(toolName) },
-                    supportingContent = {
-                        Text(
-                            text = toolName,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingContent = { CardGroupIcon(icon) },
-                    headlineContent = { Text(label) },
-                    trailingContent = { WorkspaceToolModeIndicator(mode) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkspaceToolModeIndicator(mode: WorkspaceToolMode) {
-    val (label, color) = when (mode) {
-        WorkspaceToolMode.DISABLED -> R.string.workspace_detail_tool_mode_disabled to
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
-        WorkspaceToolMode.APPROVAL -> R.string.workspace_detail_tool_mode_approval to Color(0xFFE0A800)
-        WorkspaceToolMode.AUTO -> R.string.workspace_detail_tool_mode_auto to MaterialTheme.extendColors.green6
-    }
-    val dotColor by motionColorAsState(color, label = "workspaceToolMode")
-    Row(
-        modifier = Modifier.widthIn(max = 112.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).background(dotColor, CircleShape))
-        Text(
-            text = stringResource(label),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun workspaceToolItems() = listOf(
-    Triple("workspace_read_file", stringResource(R.string.workspace_detail_tool_read_file), HugeIcons.FileView),
-    Triple("workspace_list", stringResource(R.string.workspace_detail_tool_list), HugeIcons.Folder01),
-    Triple("workspace_glob", stringResource(R.string.workspace_detail_tool_glob), HugeIcons.File02),
-    Triple("workspace_grep", stringResource(R.string.workspace_detail_tool_grep), HugeIcons.Search01),
-    Triple("workspace_write_file", stringResource(R.string.workspace_detail_tool_write_file), HugeIcons.PencilEdit01),
-    Triple("workspace_edit_file", stringResource(R.string.workspace_detail_tool_edit_file), HugeIcons.FileEdit),
-    Triple("workspace_apply_patch", stringResource(R.string.workspace_detail_tool_apply_patch), HugeIcons.Wrench01),
-    Triple("workspace_git", stringResource(R.string.workspace_detail_tool_git), HugeIcons.Package01),
-    Triple("workspace_test", stringResource(R.string.workspace_detail_tool_test), HugeIcons.Tick01),
-    Triple("workspace_repo_map", stringResource(R.string.workspace_detail_tool_repo_map), HugeIcons.Book01),
-    Triple("workspace_shell", stringResource(R.string.workspace_detail_tool_shell), HugeIcons.ComputerTerminal01),
-)
 
 @Composable
 private fun RootfsProgress(progress: RootfsInstallProgress) {

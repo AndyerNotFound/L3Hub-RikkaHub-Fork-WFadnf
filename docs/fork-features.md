@@ -475,7 +475,7 @@
 
 | 项 | 说明 |
 | --- | --- |
-| 入口 | 工作区详情 → 基础 → 工作区工具 |
+| 入口 | 工作区详情 → 安全 → 工作区工具 |
 | 三态循环 | 点击整行按 关闭 → 需审批 → 免审批 → 关闭 循环；右侧显示状态圆点与文字，关闭为暗色、需审批为黄色、免审批为绿色 |
 | 关闭 | 所有权限档位都不允许在该工作区调用此工具；绑定的工作区均不可用时不向模型注册此工具 |
 | 完全权限 | 跳过已启用工具的审批，不会重新启用关闭项；后端文件与路径保护仍适用 |
@@ -571,18 +571,21 @@
 | 后台任务面板 | 聊天页“后台任务” / 横屏右栏 | 列出当前会话在跑的后台命令，可看输出、终止；横屏时挂右栏不再弹层 |
 | 子代理后台 | 助手 → 本地工具 | 默认后台执行、结果回投；需要结果时用 `wait=true` 在工具调用里阻塞等待，不空转、不轮询 |
 
-### 7.10 工作区安全开关（两个独立开关）
+### 7.10 工作区安全（安全 Tab）
 
 | 项 | 说明 |
 | --- | --- |
-| 入口 | 工作区详情 → 基础 → 工作区安全（仅本地工作区显示；SSH 工作区不显示也不应用） |
-| 数据 | `workspaces` 加 `allow_network`（默认 1）与 `path_shield_enabled`（默认 0），Room 40 → 41，`Migration_40_41` 手写两条 `ALTER TABLE` |
-| 写入 | 每个开关一条单列 `UPDATE`，各带 `updated_at`，连点两个开关不会互相覆盖；写库后清 `backendCache`，同毫秒改两次也不会拿到旧后端 |
+| 入口 | 工作区详情 → 安全（基本与文件之间的独立 Tab）；安全与工作区工具两个区块都从基本页迁到这里 |
+| 数据 | `workspaces` 加 `allow_network`（默认 1）、`path_shield_enabled`（默认 0）、`path_mask_enabled`（默认 0）、`command_intercept_enabled`（默认 0）与 `command_intercept_rules`（默认空）；Room 40 → 41 → 42 → 43，`Migration_40_41` / `41_42` / `42_43` 逐列 `ALTER TABLE`，并用列存在性检查兼容从旧分支或归档安装升级的库 |
+| 写入 | 每个开关一条单列 `UPDATE`，各带 `updated_at`，连点两个开关不会互相覆盖；改后端相关开关后清 `backendCache`，同毫秒改两次也不会拿到旧后端 |
 | 允许联网 | 关掉后由 `libworkspace_exec.so` 在 `exec proot` 前装 seccomp 过滤器，被 proot 及全部 tracee 继承：拒绝 `socket()` 的非 `AF_UNIX` 域（含 `AF_INET`/`AF_INET6`/`AF_NETLINK`/`AF_PACKET`/`AF_VSOCK`）、`io_uring_setup`、`pidfd_getfd`；`AF_UNIX` 放行以保住 PRoot 自身的 IPC。启动器用 `execv` 换掉自己，pid / `$PPID` / `TracerPid` 都不变，`terminateProot` 与 PTY 的 kill 逻辑不受影响 |
 | 失败关闭 | 启动器缺失、过滤器装不上、自检（联网必须失败 + `AF_UNIX` 必须可用）不通过时一律拒绝启动（退出码 126 / 127），不静默放行；`HostShellRunner` 声明 `supportsNetworkIsolation = false`，被要求断网时同样拒绝 |
 | 生效范围 | 只覆盖 shell / 终端 / 后台命令，且只对**此后启动的进程**生效；已在跑的任务不会被 kill。应用自身（模型请求、同步、rootfs 下载）不受影响 |
 | 已知不覆盖 | 已继承的 `AF_INET` fd、`SCM_RIGHTS` 传来的 fd、`AF_UNIX` 连到本机 daemon（如 `/dev/socket/dnsproxyd`）、32 位 ABI 的 `socketcall` |
 | 路径屏蔽 | 挂载源落在应用私有目录且未标 `allowFromAppData` 时拒绝启动（技能 / 内置技能 / 工具输出 / 上传四个目录是显式放行的共享目录）；`/proc` 与 `/sys` 不再整体 bind，`/dev` 只逐节点给；文件工具按绝对路径读时，落点不在工作区目录或共享挂载里就拒绝 |
+| 路径掩盖 | 把绑定工作区文件区的真实根路径对外显示为 `~/`：提示词、路径参数说明、结构化结果、命令输出与后台日志路径都走同一套掩盖；工具输入接受 `~` 与 `~/...` 并还原成真实路径执行，文件正文不改写。本地与 SSH 工作区都可用，默认关闭 |
+| 拦截命令 | 每行一条规则：`glob:rm -rf *`（或直接写通配符）按整段匹配，`regex:` 后接正则做包含匹配，`#` 开头为注释，默认不区分大小写；同时检查整条命令与 `;` / 换行 / 管道 / `&&` 分段，`\` + 换行按 shell 续行合并后再匹配。拦截点在 `WorkspaceRepository.executeCommand` / `startBackgroundCommand`，每次执行前读库，后台命令 wrapper 只按原始命令匹配。开启时输入框里未保存的规则先落库再启用，语法错误就地提示且不允许保存 |
+| 拦截边界 | 文本层面的启发式拦截，不是沙箱：引号与 `$(...)` 里的命令整段通配符匹配不到（`regex:` 覆盖面更广），写成脚本再执行任何按命令名写的规则都拦不住；交互式终端的逐键盘输入不经过这个检查。被拦下的命令按工具 JSON 回给模型（带命中规则与片段），不暴露异常栈 |
 | 文案边界 | 说明里明确「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法逃逸；确认弹窗只说清后果，不替用户 kill 任务 |
 
 ## 8 提供商、模型与计费
@@ -799,7 +802,7 @@
 | 不再 halt | 判定为 `SerializationException` 才降级；连 JSON 数组都解析不出来时记错误并返回空列表；读盘失败退回默认设置继续启动，`persisted` 同步设为默认值，之后只写改过的字段，不拿默认值盖掉磁盘原数据 |
 | 合并语义 | 恢复的合并模式只合并用户维护的集合（提供商、助手、提示词、主题、服务商、MCP、工具覆写、世界书、快捷消息等），同 id 以当前为准、缺的模型补进来；单值偏好（主题模式、模型选择、界面与网络偏好、语言）不被备份改动 |
 | 字段守卫 | 新增 `Settings` 顶层字段必须同时进 `SettingsFields.SETTINGS_FIELDS` 与 `PreferencesStore` 的键，否则 `SettingsFieldsTest` 失败；`backup_format` 已有键与样本值 |
-| 数据库版本 | `AppDatabase` version 41；35→36 加文件夹工作区两列，36→37 加 `usage_record.cost`，37→38 补齐上游的 `message_node(conversation_id, node_index)` 索引与 `workspaces.storage_mounts`，39→40 加 `is_archived`，40→41 加工作区安全的两列 `allow_network` / `path_shield_enabled` |
+| 数据库版本 | `AppDatabase` version 43；35→36 加文件夹工作区两列，36→37 加 `usage_record.cost`，37→38 补齐上游的 `message_node(conversation_id, node_index)` 索引与 `workspaces.storage_mounts`，39→40 加 `is_archived`，40→41 加工作区安全的 `allow_network` / `path_shield_enabled`，41→42 加 `path_mask_enabled`，42→43 加 `command_intercept_enabled` / `command_intercept_rules` |
 | 迁移策略 | 上游 32→33 的 schema 与 fork 同名但内容不同，不照搬，改为一次性 `Migration_37_38` 补齐；每个手写迁移前后打 `DatabaseMigrationTracker` 标记，恢复阶段失败时能定位卡在哪一步 |
 | schema 文件 | 补 `35.json`，按实际结构修正 `33.json` / `34.json` 的 `identityHash` 与 `createSql`，让 Room 下次升版时能找到完整链条 |
 

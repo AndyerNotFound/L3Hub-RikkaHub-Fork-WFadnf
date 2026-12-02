@@ -765,7 +765,7 @@ L3Hub Fork 功能总览
 7.2 工作区工具三态与审批
 ----------------------------------------------------------------
 
-- 入口：工作区详情 → 基础 → 工作区工具。
+- 入口：工作区详情 → 安全 → 工作区工具。
 - 三态循环：点击整行按 关闭 → 需审批 → 免审批 → 关闭 循环；右侧显示状态
   圆点与文字，关闭为暗色、需审批为黄色、免审批为绿色。
 - 关闭：所有权限档位都不允许在该工作区调用此工具；绑定的工作区均不可用时
@@ -909,13 +909,18 @@ L3Hub Fork 功能总览
   默认后台执行、结果回投；需要结果时用 wait=true 在工具调用里阻塞等待，
   不空转、不轮询。
 
-7.10 工作区安全开关
+7.10 工作区安全（安全 Tab）
 ----------------------------------------------------------------
 
-- 入口: 工作区详情 → 基础 → 工作区安全（仅本地工作区；SSH 工作区不显示也不应用）
-- 数据: workspaces 加 allow_network（默认 1）与 path_shield_enabled（默认 0），
-  Room 40 → 41，Migration_40_41 手写两条 ALTER TABLE；每个开关一条单列 UPDATE
-  并各带 updated_at，连点两个开关不会互相覆盖；写库后清 backendCache。
+- 入口: 工作区详情 → 安全（基本与文件之间的独立 Tab）；安全与工作区工具两块都
+  从基本页迁到这里。联网与路径屏蔽只对本地工作区显示，路径掩盖与命令拦截本地
+  与 SSH 都可用。
+- 数据: workspaces 加 allow_network（默认 1）、path_shield_enabled（默认 0）、
+  path_mask_enabled（默认 0）、command_intercept_enabled（默认 0）与
+  command_intercept_rules（默认空）；Room 40 → 41 → 42 → 43，三个手写迁移逐列
+  ALTER TABLE，并用列存在性检查兼容从旧分支或归档安装升级的库。每个开关一条
+  单列 UPDATE 并各带 updated_at，连点两个开关不会互相覆盖；改后端相关开关后清
+  backendCache。
 - 允许联网（默认开）: 关掉后由 libworkspace_exec.so 在 exec proot 前装 seccomp
   过滤器，被 proot 及全部 tracee 继承 —— 拒绝 socket() 的非 AF_UNIX 域、
   io_uring_setup、pidfd_getfd，AF_UNIX 放行以保住 PRoot 自身的 IPC。启动器用
@@ -932,6 +937,19 @@ L3Hub Fork 功能总览
   （技能 / 内置技能 / 工具输出 / 上传四个目录显式放行）；/proc 与 /sys 不再整体
   bind，/dev 只逐节点给；文件工具按绝对路径读时，落点不在工作区目录或共享挂载里
   就拒绝。常开的越界与软链逃逸校验不受这个开关影响。
+- 路径掩盖（默认关）: 绑定工作区文件区的真实根路径对外显示为 ~/，提示词、路径
+  参数说明、结构化结果、命令输出与后台日志路径都走同一套掩盖；工具输入接受 ~
+  与 ~/... 并还原成真实路径执行，文件正文不改写。本地与 SSH 工作区都可用。
+- 拦截命令（默认关）: 每行一条规则。glob:rm -rf * 或直接写通配符按整段匹配，
+  regex: 后接正则做包含匹配，# 开头是注释，默认不区分大小写；同时检查整条命令
+  与 ; 换行 管道 && 分段，反斜杠+换行按 shell 续行合并后再匹配。拦截点在
+  WorkspaceRepository.executeCommand / startBackgroundCommand，每次执行前读库，
+  后台命令 wrapper 只按原始命令匹配。开启时输入框里未保存的规则先落库再启用，
+  语法错误就地提示且不允许保存。
+- 拦截边界: 文本层面的启发式拦截，不是沙箱 —— 引号与 $(...) 里的命令整段通配符
+  匹配不到（regex: 覆盖面更广），写成脚本再执行任何按命令名写的规则都拦不住；
+  交互式终端的逐键盘输入不经过这个检查。被拦下的命令按工具 JSON 回给模型，带
+  命中规则与片段，不暴露异常栈。
 - 文案边界: 明确写「PRoot 路径遮蔽 + 文件工具检查，不是系统沙箱」，不承诺无法
   逃逸；确认弹窗只说清后果，不替用户 kill 任务。
 
@@ -1313,9 +1331,11 @@ L3Hub Fork 功能总览
 - 字段守卫：新增 Settings 顶层字段必须同时进 SettingsFields.SETTINGS_FIELDS 与
   PreferencesStore 的键，否则 SettingsFieldsTest 失败；backup_format 已有键
   与样本值。
-- 数据库版本：AppDatabase version 38；35→36 加文件夹工作区两列，36→37 加
+- 数据库版本：AppDatabase version 43；35→36 加文件夹工作区两列，36→37 加
   usage_record.cost，37→38 补齐上游的 message_node(conversation_id, node_index)
-  索引与 workspaces.storage_mounts。
+  索引与 workspaces.storage_mounts，39→40 加 is_archived，40→41 加 allow_network /
+  path_shield_enabled，41→42 加 path_mask_enabled，42→43 加
+  command_intercept_enabled / command_intercept_rules。
 - 迁移策略：上游 32→33 的 schema 与 fork 同名但内容不同，不照搬，改为一次性
   Migration_37_38 补齐；每个手写迁移前后打 DatabaseMigrationTracker 标记，
   恢复阶段失败时能定位卡在哪一步。
