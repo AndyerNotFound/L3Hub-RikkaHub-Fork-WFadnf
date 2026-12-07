@@ -86,6 +86,8 @@ jobs:
           path: |
             **/build/reports/tests/**
             **/build/test-results/**
+            app/build/reports/lint-results-githubDebug.*
+            app/build/intermediates/lint_intermediate_text_report/githubDebug/lintReportGithubDebug/lint-results-githubDebug.txt
           if-no-files-found: warn
 
   bridge-android:
