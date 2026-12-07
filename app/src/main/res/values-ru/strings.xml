@@ -2197,7 +2197,7 @@
   <string name="setting_page_ssh_note_desc">Пароль SSH совпадает с паролем доступа к веб-серверу, отдельный токен не нужен. Имя пользователя может быть любым, l3hub — только пример. Доступные команды: help, conversations, models, send, tail, whoami, exit</string>
   <string name="setting_page_ssh_port">Порт SSH</string>
   <string name="setting_page_ssh_port_desc">Порт прослушивания SSH (1024-65535); настраивается отдельно от порта веб-сервера</string>
-  <string name="setting_page_ssh_title">Использование в терминале (пока недоступно)</string>
+  <string name="setting_page_ssh_title">Использование в терминале</string>
   <string name="setting_page_ssh_title_desc">Подключитесь к приложению системным клиентом ssh и управляйте им из командной строки</string>
   <string name="setting_page_ssh_token">Token</string>
   <string name="setting_page_ssh_token_empty">Token ещё не задан; сначала настройте пароль доступа к веб-серверу</string>

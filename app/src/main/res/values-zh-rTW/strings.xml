@@ -2304,7 +2304,7 @@
   <string name="setting_page_ssh_note_desc">SSH 密碼即 Web 伺服器存取密碼，無需另行維護第二份令牌。使用者名稱任意填寫，l3hub 僅為示例。可用命令：help、conversations、models、send、tail、whoami、exit</string>
   <string name="setting_page_ssh_port">SSH 埠</string>
   <string name="setting_page_ssh_port_desc">SSH 監聽埠（1024-65535），與 Web 伺服器埠分開配置</string>
-  <string name="setting_page_ssh_title">在終端中使用（暫不可用）</string>
+  <string name="setting_page_ssh_title">在終端中使用</string>
   <string name="setting_page_ssh_title_desc">使用系統 ssh 客戶端連線本應用，在命令列中執行操作</string>
   <string name="setting_page_ssh_token">令牌</string>
   <string name="setting_page_ssh_token_empty">尚未設定令牌，請先配置 Web 伺服器存取密碼</string>

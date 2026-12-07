@@ -4,10 +4,8 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
-import android.os.Binder
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.os.Process
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.os.BundleCompat
@@ -16,8 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import me.rerere.rikkahub.data.db.AppDatabase
 import com.l3hub.syncproto.BundleFormat
+import me.rerere.rikkahub.data.datastore.AppLockStateStore
+import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.BundleRequest
 import me.rerere.rikkahub.data.sync.PendingDelta
@@ -25,10 +24,11 @@ import me.rerere.rikkahub.data.sync.PendingRestore
 import me.rerere.rikkahub.data.sync.RestoreOptions
 import me.rerere.rikkahub.data.sync.SyncDelta
 import me.rerere.rikkahub.data.sync.bridge.SyncBridge
+import me.rerere.rikkahub.data.sync.bridge.SyncCallerVerifier
 import me.rerere.rikkahub.data.sync.buildSyncManifest
 import me.rerere.rikkahub.data.sync.collectSyncableFiles
-import me.rerere.rikkahub.data.sync.readDeviceSchema
 import me.rerere.rikkahub.data.sync.isSyncablePath
+import me.rerere.rikkahub.data.sync.readDeviceSchema
 import me.rerere.rikkahub.utils.JsonInstant
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -54,10 +54,30 @@ private const val TAG = "VersionSyncProvider"
  * 两条路都由接收侧在下次启动、Room 打开之前落地——[PendingRestore] 与 [PendingDelta] 都必须在
  * Koin 与 Room 之前安装，运行中的进程换不掉数据库。
  *
- * 鉴权见 [SyncBridge] 的说明：两版签名不同，只能用 UID 反查包名。provider 默认跑在本应用的主进程里，
- * 被调用时会连带走一遍 RikkaHubApp.onCreate（Web 服务等），这是 ContentProvider 的固有行为。
+ * 鉴权见 [SyncCallerVerifier]：UID 反查包名之后还要过签名。正式版、Canary 与数据中心共用同一把
+ * release key，Nightly 用仓库里的 debug key，两条路都能认出来；只比包名挡不住改包名的空壳。
+ * provider 默认跑在本应用的主进程里，被调用时会连带走一遍 RikkaHubApp.onCreate（Web 服务等），
+ * 这是 ContentProvider 的固有行为。
  */
 class VersionSyncProvider : ContentProvider(), KoinComponent {
+    private companion object {
+        /**
+         * 真正搬运数据的几个方法：应用锁生效时一律拒绝。
+         *
+         * 其余方法放行：`ping` / `schema` 只回状态与结构，`job` / `cleanup` 只读任务进度或删
+         * 本进程生成的临时文件。全拒的话对端会分不清「锁着」和「协议不支持」，同步界面只能
+         * 停在未知状态。
+         */
+        val LOCK_SENSITIVE_METHODS = setOf(
+            SyncBridge.METHOD_EXPORT,
+            SyncBridge.METHOD_EXPORT_DELTA,
+            SyncBridge.METHOD_EXPORT_BUNDLE,
+            SyncBridge.METHOD_MANIFEST,
+            SyncBridge.METHOD_IMPORT,
+            SyncBridge.METHOD_IMPORT_DELTA,
+        )
+    }
+
     private val backupManager: BackupManager by inject()
     private val database: AppDatabase by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -81,6 +101,7 @@ class VersionSyncProvider : ContentProvider(), KoinComponent {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         requireTrustedCaller()
+        requireUnlocked(method)
         return when (method) {
             SyncBridge.METHOD_PING -> describeLocalBuild()
             SyncBridge.METHOD_EXPORT -> startExport(extras)
@@ -98,6 +119,8 @@ class VersionSyncProvider : ContentProvider(), KoinComponent {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         requireTrustedCaller()
+        // 归档里就是整库与附件：锁定时连取走已生成的那一份都不许
+        requireUnlocked(SyncBridge.METHOD_EXPORT)
         require(!mode.contains('w')) { "Version sync archives are read-only" }
         val token = uri.lastPathSegment ?: throw IllegalArgumentException("Missing export token")
         val archive = exports[token]?.file ?: throw IllegalStateException("Export is not finished")
@@ -128,13 +151,25 @@ class VersionSyncProvider : ContentProvider(), KoinComponent {
     ): Int = throw UnsupportedOperationException("Version sync does not update rows")
 
     private fun requireTrustedCaller() {
-        val uid = Binder.getCallingUid()
-        if (uid == Process.myUid()) return
+        // 包名之外还要过签名：没装的那个通道可以被第三方应用占成自己的 applicationId，
+        // 只比包名等于把整库交给一个同名空壳。见 SyncCallerVerifier
+        SyncCallerVerifier.requireTrusted(requireNotNull(context))
+    }
+
+    /**
+     * 应用锁生效期间拒绝跨进程读写。
+     *
+     * 应用锁原来只在 RouteActivity 里拦，provider 是独立入口：别的应用（或本机另一个通道）
+     * 在锁屏状态下照样能导出整库或覆写数据，锁等于没上。
+     *
+     * 只拦真正搬运数据的几个方法；`ping` / `schema` / `job` / `cleanup` 只回状态或删临时文件，
+     * 放行是为了让对端能在锁定时仍然正确判断「这台机器现在不能同步」而不是卡在未知状态。
+     */
+    private fun requireUnlocked(method: String) {
+        if (method !in LOCK_SENSITIVE_METHODS) return
         val caller = requireNotNull(context)
-        val packages = caller.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
-        // 同 UID 的包必须全部在允许列表里：包名全设备唯一，伪造只能靠改包名，那会撞掉安装
-        if (packages.isEmpty() || packages.any { it !in SyncBridge.TRUSTED_CALLERS }) {
-            throw SecurityException("Version sync is limited to L3Hub builds")
+        if (AppLockStateStore(caller).shouldLock()) {
+            throw SecurityException("App is locked")
         }
     }
 

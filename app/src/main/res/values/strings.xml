@@ -1383,7 +1383,7 @@
   <string name="setting_page_web_server_start">Start</string>
   <string name="setting_page_web_server_stop">Stop</string>
 
-  <string name="setting_page_ssh_title">Use in terminal (unavailable)</string>
+  <string name="setting_page_ssh_title">Use in terminal</string>
   <string name="setting_page_ssh_title_desc">Connect to this app with the system ssh client and drive it from the command line</string>
   <string name="setting_page_ssh_enable">SSH server</string>
   <string name="setting_page_ssh_enable_desc">Built-in SSH server exposing a line-based command interface</string>

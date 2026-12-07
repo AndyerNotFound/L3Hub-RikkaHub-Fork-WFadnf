@@ -73,6 +73,10 @@ class SshServerManager(
                     return@launch
                 }
 
+                // 必须在 setUpDefaultServer 之前：默认组件构造时就会解析 user.home / user.dir，
+                // Android 上这两个属性都不存在，晚做会在初始化阶段抛路径异常
+                SshAndroidEnvironment.ensure(context)
+
                 val api = SshCommandApi(chatService, conversationRepo, settingsStore)
                 val sshd = SshServer.setUpDefaultServer()
                 sshd.setHost(listenHost)
@@ -131,13 +135,21 @@ class SshServerManager(
         }
     }
 
-    /** 主机密钥固定落在 filesDir/ssh/hostkey.ser，不存在时由 sshd 生成一次，之后一直复用 */
+    /**
+     * 主机密钥固定落在 `filesDir/ssh/hostkey.pem`，不存在时由 sshd 生成一次，之后一直复用。
+     *
+     * 扩展名跟着实际格式走：`SimpleGeneratorHostKeyProvider` 从 2.9.2 起写的是 OpenSSH 格式
+     * （CVE-2022-45047 之后弃用了 Java 序列化），`.ser` 只作为遗留格式**读**入。
+     * 老版本留下的 `hostkey.ser` 仍会被加载，不会导致客户端指纹变化。
+     */
     private fun hostKeyFile(): File {
         val dir = File(context.filesDir, "ssh")
         if (!dir.exists()) {
             dir.mkdirs()
         }
-        return File(dir, "hostkey.ser")
+        val legacy = File(dir, "hostkey.ser")
+        if (legacy.isFile) return legacy
+        return File(dir, "hostkey.pem")
     }
 
     private fun isPortAvailable(host: String, port: Int): Boolean = try {

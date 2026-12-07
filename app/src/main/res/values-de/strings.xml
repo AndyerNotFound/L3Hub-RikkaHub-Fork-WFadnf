@@ -2192,7 +2192,7 @@
   <string name="setting_page_ssh_note_desc">Das SSH-Passwort ist das Zugangspasswort des Webservers; ein zweites Token ist nicht nötig. Der Benutzername ist frei wählbar, l3hub ist nur ein Beispiel. Verfügbare Befehle: help, conversations, models, send, tail, whoami, exit</string>
   <string name="setting_page_ssh_port">SSH-Port</string>
   <string name="setting_page_ssh_port_desc">SSH-Listening-Port (1024–65535), getrennt vom Port des Webservers konfiguriert</string>
-  <string name="setting_page_ssh_title">Im Terminal verwenden (derzeit nicht verfügbar)</string>
+  <string name="setting_page_ssh_title">Im Terminal verwenden</string>
   <string name="setting_page_ssh_title_desc">Mit dem ssh-Systemclient verbinden und die App über die Kommandozeile steuern</string>
   <string name="setting_page_ssh_token">Token</string>
   <string name="setting_page_ssh_token_empty">Noch kein Token gesetzt; zuerst das Zugangspasswort des Webservers konfigurieren</string>

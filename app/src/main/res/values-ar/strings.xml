@@ -2189,7 +2189,7 @@
   <string name="setting_page_ssh_note_desc">كلمة مرور SSH هي كلمة مرور الوصول إلى خادم الويب، فلا حاجة إلى رمز ثانٍ. واسم المستخدم اختياري، وl3hub مجرد مثال. الأوامر المتاحة: help, conversations, models, send, tail, whoami, exit</string>
   <string name="setting_page_ssh_port">منفذ SSH</string>
   <string name="setting_page_ssh_port_desc">منفذ استماع SSH (1024-65535)، ويُضبط بشكل منفصل عن منفذ خادم الويب</string>
-  <string name="setting_page_ssh_title">الاستخدام في الطرفية (غير متاح حاليًا)</string>
+  <string name="setting_page_ssh_title">الاستخدام في الطرفية</string>
   <string name="setting_page_ssh_title_desc">الاتصال بهذا التطبيق عبر عميل ssh في النظام والتحكم به من سطر الأوامر</string>
   <string name="setting_page_ssh_token">الرمز</string>
   <string name="setting_page_ssh_token_empty">لا يوجد رمز بعد؛ اضبط كلمة مرور الوصول إلى خادم الويب أولًا</string>

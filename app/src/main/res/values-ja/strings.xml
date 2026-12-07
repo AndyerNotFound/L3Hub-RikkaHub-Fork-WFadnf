@@ -2191,7 +2191,7 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_page_ssh_note_desc">SSH のパスワードは Web サーバーのアクセスパスワードです。2 つ目の Token を別途管理する必要はありません。ユーザー名は任意で、l3hub はあくまで例です。使用できるコマンド：help、conversations、models、send、tail、whoami、exit</string>
   <string name="setting_page_ssh_port">SSH ポート</string>
   <string name="setting_page_ssh_port_desc">SSH の待ち受けポート（1024-65535）。Web サーバーのポートとは別に設定します</string>
-  <string name="setting_page_ssh_title">ターミナルで使用（現在利用できません）</string>
+  <string name="setting_page_ssh_title">ターミナルで使用</string>
   <string name="setting_page_ssh_title_desc">システムの ssh クライアントで本アプリに接続し、コマンドラインから操作します</string>
   <string name="setting_page_ssh_token">Token</string>
   <string name="setting_page_ssh_token_empty">Token が未設定です。先に Web サーバーのアクセスパスワードを設定してください</string>
