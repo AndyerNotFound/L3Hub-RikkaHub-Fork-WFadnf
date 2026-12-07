@@ -173,7 +173,8 @@ object PendingDelta {
      */
     suspend fun applyPending(context: Context, json: Json): Boolean = withContext(Dispatchers.IO) {
         val root = rootOf(context)
-        cleanup(root)
+        // 残留目录的清理挪到启动后的后台（见 [sweepLeftovers]）：failed-* 可能是上 GB 的增量库，
+        // 在这里同步删它会把冷启动拖成 ANR，而它与本次安装并无顺序依赖。
         val pending = File(root, "pending")
         if (!pending.isDirectory) return@withContext false
         val options = readOptions(pending)
@@ -295,11 +296,17 @@ object PendingDelta {
             .getOrDefault(RestoreOptions())
     }
 
-    private fun cleanup(root: File) {
-        root.listFiles()?.filter {
-            it.name.startsWith("completed-") || it.name.startsWith("preparing-") ||
-                it.name.startsWith("failed-")
-        }?.forEach { it.deleteRecursively() }
+    /** 与 [applyPending] 解耦的残留清理：启动后由后台协程调用，不在主线程删大目录 */
+    fun sweepLeftovers(context: Context) {
+        rootOf(context).listFiles()?.forEach { entry ->
+            val name = entry.name
+            if (name.startsWith("completed-") ||
+                name.startsWith("preparing-") ||
+                name.startsWith("failed-")
+            ) {
+                runCatching { entry.deleteRecursively() }
+            }
+        }
     }
 
     private fun rootOf(context: Context): File = File(context.noBackupFilesDir, ROOT_DIR)

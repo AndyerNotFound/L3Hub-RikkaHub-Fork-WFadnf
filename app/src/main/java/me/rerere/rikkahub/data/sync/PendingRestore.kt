@@ -42,10 +42,9 @@ internal class PendingRestore(
     }
 
     suspend fun apply(restoreSettings: suspend (String, RestoreMode) -> Unit): Boolean {
-        // Completed restores must never be replayed, even if cleanup was interrupted.
-        root.listFiles()?.filter {
-            it.name.startsWith("completed-") || it.name.startsWith("preparing-")
-        }?.forEach { it.deleteRecursively() }
+        // 已完成的恢复不能再被重放；但「删掉上一次留下的目录」跟「这次要不要安装」没有顺序依赖，
+        // 所以不在这里做——失败过一次的 failed-* 可能是上 GB 的库与附件，在主线程删它等于
+        // 每次冷启动都赌一次 ANR。清理改到 [sweepLeftovers]，由启动后的后台协程调用。
         if (!pending.isDirectory) return false
 
         val options = readOptions()
@@ -238,6 +237,25 @@ internal class PendingRestore(
 
         /** 待恢复目录，位于 noBackupFilesDir 下，不参与系统备份 */
         private const val ROOT_DIR = "backup-restore"
+
+        /**
+         * 清掉上一次安装留下的残留目录。
+         *
+         * 与安装流程没有顺序依赖，可以放到 Room 打开之后在后台跑：completed-* 与 preparing-*
+         * 是成功的收尾，failed-* 是失败留档（可能上 GB）。在主线程删这些目录是启动 ANR 的
+         * 一个现成来源——尤其是上一次恢复失败之后，每次冷启动都会重新撞上同一份大目录。
+         */
+        fun sweepLeftovers(context: Context) {
+            rootOf(context).listFiles()?.forEach { entry ->
+                val name = entry.name
+                if (name.startsWith("completed-") ||
+                    name.startsWith("preparing-") ||
+                    name.startsWith("failed-")
+                ) {
+                    runCatching { entry.deleteRecursively() }
+                }
+            }
+        }
 
         fun rootOf(context: Context): File = File(context.noBackupFilesDir, ROOT_DIR)
 

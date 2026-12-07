@@ -39,6 +39,7 @@ import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.PendingDelta
+import me.rerere.rikkahub.data.sync.PendingRestore
 import me.rerere.rikkahub.data.sync.RestoreFailedException
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
@@ -78,25 +79,30 @@ class RikkaHubApp : Application() {
         applyRequestLogPreferences()
 
         // Restore files and settings before eager Koin singletons or workers can access them.
-        try {
-            val restored = runBlocking(Dispatchers.IO) {
-                BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
+        // 没有待安装任务时不要进 runBlocking：正常启动占绝大多数，白等一次线程调度没意义。
+        if (PendingRestore.hasPending(this)) {
+            try {
+                val restored = runBlocking(Dispatchers.IO) {
+                    BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
+                }
+                if (restored) {
+                    Toast.makeText(this, R.string.backup_page_restore_success, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: RestoreFailedException) {
+                Log.e(TAG, "Backup restore rolled back", e)
+                Toast.makeText(this, "备份恢复失败，已保留原数据，请重新导入备份。", Toast.LENGTH_LONG).show()
             }
-            if (restored) {
-                Toast.makeText(this, R.string.backup_page_restore_success, Toast.LENGTH_LONG).show()
-            }
-        } catch (e: RestoreFailedException) {
-            Log.e(TAG, "Backup restore rolled back", e)
-            Toast.makeText(this, "备份恢复失败，已保留原数据，请重新导入备份。", Toast.LENGTH_LONG).show()
         }
 
         // 增量同步的安装点在整份恢复之后：它代表更新的那一部分，失败只记日志，不拦启动
-        try {
-            runBlocking(Dispatchers.IO) {
-                PendingDelta.applyPending(this@RikkaHubApp, JsonInstant)
+        if (PendingDelta.hasPending(this)) {
+            try {
+                runBlocking(Dispatchers.IO) {
+                    PendingDelta.applyPending(this@RikkaHubApp, JsonInstant)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Delta sync failed", e)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Delta sync failed", e)
         }
         startKoin {
             androidLogger()
@@ -145,6 +151,9 @@ class RikkaHubApp : Application() {
 
         startHeartbeat()
 
+        // 恢复 / 同步的残留目录在后台清，别放在启动路径上
+        sweepSyncLeftovers()
+
         // Increment launch count
         incrementLaunchCount()
 
@@ -183,6 +192,23 @@ class RikkaHubApp : Application() {
                 get<HeartbeatScheduler>().start()
             }.onFailure {
                 Log.e(TAG, "startHeartbeat failed", it)
+            }
+        }
+    }
+
+    /**
+     * 清掉恢复 / 同步留下的残留目录。
+     *
+     * 原来是同步删在安装流程里，失败一次留下上 GB 的 failed-* 之后，每次冷启动都要在
+     * Application.onCreate 里重删一遍。它与安装没有顺序依赖，挪到 Room 打开之后跑。
+     */
+    private fun sweepSyncLeftovers() {
+        get<AppScope>().launch(Dispatchers.IO) {
+            runCatching {
+                PendingRestore.sweepLeftovers(this@RikkaHubApp)
+                PendingDelta.sweepLeftovers(this@RikkaHubApp)
+            }.onFailure {
+                Log.w(TAG, "sweepSyncLeftovers failed", it)
             }
         }
     }

@@ -9,8 +9,11 @@ import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.core.merge
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.ImageEditParams
+import me.rerere.ai.provider.ImageGenerationParams
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
@@ -139,6 +142,29 @@ class UsageRecorder(
                     gate.release(ticket)
                 }
             }
+        }
+
+        /**
+         * 生图与改图：先过定时锁再发。
+         *
+         * 这两条路径原来直接透传 delegate，既不过 [ProviderGate] 也不查锁——用户配了「夜间
+         * 不请求」，生图在锁定期内照样发出去扣费。这里只补锁检查：生图没有 token 用量，
+         * 按费用或请求数计窗需要先定口径，不在这一处顺手决定。
+         */
+        override suspend fun generateImage(
+            providerSetting: ProviderSetting,
+            params: ImageGenerationParams,
+        ): Flow<ImageGenerationItem> {
+            gate.requireUnlocked(providerSetting)
+            return delegate.generateImage(providerSetting, params)
+        }
+
+        override suspend fun editImage(
+            providerSetting: ProviderSetting,
+            params: ImageEditParams,
+        ): Flow<ImageGenerationItem> {
+            gate.requireUnlocked(providerSetting)
+            return delegate.editImage(providerSetting, params)
         }
     }
 }

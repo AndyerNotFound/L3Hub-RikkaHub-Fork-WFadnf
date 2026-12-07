@@ -270,6 +270,22 @@ class ProviderGate(
         }
     }
 
+    /**
+     * 只查定时锁，不占位、不计用量。
+     *
+     * 给生图 / 改图用：它们没有 token 概念，进不了 [begin]（那要估算输入 token），但**定时锁
+     * 必须照样生效**——用户设了「夜间不请求」，结果生图在锁定期内照发照扣费，这是纯粹的
+     * 金钱损失。RPM / TPM / 时间窗仍只覆盖文本请求，口径问题单独处理。
+     */
+    fun requireUnlocked(setting: ProviderSetting) {
+        val until = setting.guard.lockState(Instant.fromEpochMilliseconds(clock())).lockedUntil
+            ?: return
+        throw ProviderLimitException(
+            texts.locked(setting.name, until),
+            retryAt = until,
+        )
+    }
+
     suspend fun status(setting: ProviderSetting): ProviderGateStatus {
         val now = clock()
         val guard = setting.guard
