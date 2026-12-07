@@ -36,10 +36,15 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        sdkmanager --install 'ndk;28.2.13676358' > "$RUNNER_TEMP/lll-ndk-install.log" 2>&1 || {
-          cat "$RUNNER_TEMP/lll-ndk-install.log"
-          exit 1
-        }
+        bridge_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+        if [ ! -x "$bridge_sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]; then
+          "$bridge_sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$bridge_sdk" \
+            --install 'ndk;28.2.13676358' > "$RUNNER_TEMP/lll-ndk-install.log" 2>&1 || {
+            cat "$RUNNER_TEMP/lll-ndk-install.log"
+            exit 1
+          }
+        fi
+        echo "ANDROID_HOME=$bridge_sdk" >> "$GITHUB_ENV"
 
     - name: Cross compile and verify bridge
       shell: bash
