@@ -261,6 +261,9 @@ class BridgeSubAgentRunner(
         val child = conversations.getConversationById(conversationId) ?: error("Sub-agent was deleted")
         val delegation = child.config?.bridgeDelegation ?: error("This is an archived legacy sub-agent")
         val session = sessions[delegation.rootId] ?: error("Sub-agent process ended; start a new task")
+        if (action == "send_message") {
+            tools.resume(conversationId)
+        }
         if (action == "cancel") {
             val descendants = mutableSetOf(delegation.uid)
             repeat(3) { archives.all().filter { it.rootId == delegation.rootId && it.snapshot.parentUid in descendants }.forEach { descendants.add(it.snapshot.uid) } }

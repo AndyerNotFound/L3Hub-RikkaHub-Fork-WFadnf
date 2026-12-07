@@ -37,6 +37,13 @@ internal class HostToolAdapter(
         active[id]?.toList()?.forEach { it.cancel() }
     }
 
+    fun resume(id: Uuid) {
+        if (id in stopped) {
+            check(active[id].orEmpty().none { it.isActive }) { "Sub-agent tools are still stopping" }
+            stopped.remove(id)
+        }
+    }
+
     suspend fun answer(frame: JsonObject): JsonObject {
         val id = frame.getValue("id").jsonPrimitive.content
         return try {

@@ -14,8 +14,8 @@ import kotlin.uuid.Uuid
 
 class BridgeArchivesTest {
     @get:Rule val temp = TemporaryFolder()
-    private val root = Conversation(assistantId = Uuid.random())
-    private val child = Conversation(assistantId = Uuid.random(), parentConversationId = root.id)
+    private val root = Conversation(assistantId = Uuid.random(), messageNodes = emptyList())
+    private val child = Conversation(assistantId = Uuid.random(), parentConversationId = root.id, messageNodes = emptyList())
     private val conversations = mutableMapOf(root.id to root, child.id to child)
     private val notices = mutableListOf<UIMessagePart.Notice>()
 

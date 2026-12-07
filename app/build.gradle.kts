@@ -145,6 +145,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // This is a PIE executable launched from nativeLibraryDir; preserve its checksum.
+            keepDebugSymbols += "**/liblll_agent_bridge.so"
         }
         resources {
             // BouncyCastle 的 Picnic 后量子签名查找表（约 1.2MB），JSch 用不到

@@ -1,0 +1,34 @@
+LLL-Agent sub-agent runtime
+Source: https://github.com/AndyerNotFound/LLL-Agent
+Pinned source: .github/actions/lll-bridge/action.yml in the L3Hub source tree.
+
+The Android executable is built from rust/agent-loop (package lll-agent-loop,
+MIT license), including its lll-agent CLI entry point. The surrounding
+LLL-Agent project is distributed under GNU AGPL-3.0; its source license is
+included alongside this notice as LLL-Agent-LICENSE.txt.
+
+The executable and its changes are available from the pinned source commit.
+L3Hub bridge integration source:
+https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf
+
+MIT License (rust/agent-loop package)
+
+Copyright (c) LLL-Agent contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
