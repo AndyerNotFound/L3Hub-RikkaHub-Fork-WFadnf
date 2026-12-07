@@ -11,7 +11,9 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.subagent.DEFAULT_SUB_AGENT_WAIT_SECONDS
-import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
+import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.rikkahub.data.ai.subagent.matchesSubAgentName
 import me.rerere.rikkahub.data.ai.subagent.subAgentLabel
 import me.rerere.rikkahub.data.model.Assistant
@@ -24,7 +26,7 @@ const val SUB_AGENT_LIST_TOOL_NAME = "list_agents"
 internal fun buildSubAgentTool(
     conversationId: Uuid,
     subAgents: List<Assistant>,
-    runner: SubAgentRunner,
+    runner: BridgeSubAgentRunner,
 ): Tool {
     val catalog = subAgents.joinToString(separator = "\n") { assistant ->
         val name = subAgentLabel(assistant)
@@ -73,6 +75,11 @@ internal fun buildSubAgentTool(
                         put("type", "boolean")
                         put("description", "Default false: return at once and let the result be delivered later. Set true to block this call until the sub-agent finishes its first round and return that result directly; use it only when you cannot continue without the result.")
                     })
+                    put("allowed_tools", buildJsonObject {
+                        put("type", "array")
+                        put("description", "Optional tool names to delegate. Omit to inherit the authorized intersection; an empty array grants no tools.")
+                        put("items", buildJsonObject { put("type", "string") })
+                    })
                     put("timeout_seconds", buildJsonObject {
                         put("type", "integer")
                         put("description", "Only used with wait=true. How long to block before giving up, in seconds. Default 600, clamped to 30..1800.")
@@ -99,6 +106,10 @@ internal fun buildSubAgentTool(
                     task = task,
                     wait = wait,
                     timeoutSeconds = timeoutSeconds ?: DEFAULT_SUB_AGENT_WAIT_SECONDS,
+                    allowedTools = obj["allowed_tools"]?.jsonArray?.map {
+                        require(it is JsonPrimitive && it.isString) { "allowed_tools must contain tool names" }
+                        it.content
+                    }?.toSet(),
                 )
             }
             listOf(UIMessagePart.Text(result))
@@ -108,7 +119,7 @@ internal fun buildSubAgentTool(
 
 internal fun buildSubAgentAwaitTool(
     conversationId: Uuid,
-    runner: SubAgentRunner,
+    runner: BridgeSubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_AWAIT_TOOL_NAME,
     description = """
@@ -164,13 +175,12 @@ internal fun buildSubAgentAwaitTool(
 
 internal fun buildSubAgentListTool(
     conversationId: Uuid,
-    runner: SubAgentRunner,
+    runner: BridgeSubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_LIST_TOOL_NAME,
     description = """
         List this conversation's sub-agent tree: every sub-agent dispatched from it and all reachable descendants, with name, state, and task title.
-        Shared capacity reports running/limit; do not spawn more agents when capacity is limited.
-        running means it is working; completed means its latest round finished; failed means it ended without a result. A completed or failed sub-agent may still be continued and start new rounds.
+        running means it is working; completed means its latest round finished; failed means it ended without a result. Completed sub-agents may be continued while their bridge process is alive.
         While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use this tool to orient yourself before dispatching more.
     """.trimIndent(),
     systemPrompt = { _, _ ->

@@ -31,26 +31,6 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "ChatToolFactory"
 
-/**
- * 子代理会话沿用免确认规则，只跳过审批，不改变可用工具或执行时的权限检查。
- * `ask_user` 需要真人回答，子代理只能自己决定，这里直接给模型回一条提示。
- */
-internal fun Tool.withAutoApproval(): Tool {
-    if (name == ASK_USER_TOOL_NAME) {
-        return copy(
-            needsApproval = { false },
-            execute = {
-                listOf(
-                    UIMessagePart.Text(
-                        "This is a sub-agent conversation, so there is no user to answer questions. Decide on your own from the information you already have and do not call ask_user."
-                    )
-                )
-            },
-        )
-    }
-    return copy(needsApproval = { false })
-}
-
 private const val MAX_TOOL_OUTPUT_CHARS = 32 * 1024
 private const val TOOL_OUTPUT_PREVIEW_CHARS = 4 * 1024
 
@@ -99,8 +79,6 @@ class ChatToolFactory(
         model: Model,
         workspaceCwds: Map<String, String> = emptyMap(),
         conversationId: Uuid? = null,
-        isSubAgentConversation: Boolean = false,
-        autoApproveTools: Boolean = false,
     ): ChatToolSet {
         val workspaceTools = createWorkspaceTools(
             workspaceIds = assistant.allWorkspaceIds.map { it.toString() },
@@ -125,14 +103,7 @@ class ChatToolFactory(
             }
             addAll(
                 localTools.getTools(
-                    // 派发能力只由两个独立的东西决定：助手本地工具里勾了「派发子代理」，或者这个会话自己就是子代理会话
-                    // （子代理可以继续派发下一层，不用它自己再开一次）。助手上的 isSubAgent 只表示「能被别人派发」，
-                    // 这种助手也常被直接当主助手聊天，不能因此白送 dispatch_sub_agent
-                    options = if (isSubAgentConversation) {
-                        (assistant.localTools + LocalToolOption.SubAgent).distinct()
-                    } else {
-                        assistant.localTools
-                    },
+                    options = assistant.localTools,
                     conversationId = conversationId,
                     assistants = settings.assistants,
                     dispatcher = assistant,
@@ -185,7 +156,7 @@ class ChatToolFactory(
         }
         val overridden = applyToolOverrides(truncated, settings.toolOverrides)
         return ChatToolSet(
-            tools = if (autoApproveTools) overridden.map { it.withAutoApproval() } else overridden,
+            tools = overridden,
             workspaceToolNames = workspaceTools.namesByWorkspace,
         )
     }

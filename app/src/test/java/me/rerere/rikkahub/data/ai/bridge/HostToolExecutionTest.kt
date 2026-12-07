@@ -1,0 +1,77 @@
+package me.rerere.rikkahub.data.ai.bridge
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonNull
+import me.rerere.ai.core.Tool
+import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.ai.ui.UIMessagePart
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.uuid.Uuid
+
+class HostToolExecutionTest {
+    @Test
+    fun `a write waits for an explicit decision and denial never executes it`() = runTest {
+        var executed = false
+        val decision = CompletableDeferred<ToolApprovalState>()
+        val tool = Tool("write", "", needsApproval = { true }, execute = { executed = true; emptyList() })
+        val running = async { executeHostTool(JsonNull, { tool }, { decision.await() }) }
+        yield()
+        assertFalse(running.isCompleted)
+        assertFalse(executed)
+        decision.complete(ToolApprovalState.Denied("no"))
+        assertTrue(running.await().decision is ToolApprovalState.Denied)
+        assertFalse(executed)
+    }
+
+    @Test
+    fun `revocation during approval prevents execution`() = runTest {
+        var enabled = true
+        var executed = false
+        val tool = Tool("write", "", needsApproval = { true }, execute = { executed = true; emptyList() })
+        val failure = runCatching {
+            executeHostTool(JsonNull, { check(enabled); tool }, { enabled = false; ToolApprovalState.Approved })
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertFalse(executed)
+    }
+
+    @Test
+    fun `approval exceptions fail closed and only this invocation is approved`() = runTest {
+        var approvals = 0
+        var executions = 0
+        val tool = Tool("write", "", needsApproval = { error("unavailable") }, execute = { executions++; listOf(UIMessagePart.Text("done")) })
+        repeat(2) { executeHostTool(JsonNull, { tool }, { approvals++; ToolApprovalState.Approved }) }
+        assertEquals(2, approvals)
+        assertEquals(2, executions)
+    }
+
+    @Test
+    fun `approval is scoped to conversation even when model call ids collide`() = runTest {
+        val first = Uuid.random()
+        val second = Uuid.random()
+        val adapter = HostApprovalAdapter(publish = { _, _ -> })
+        val part = UIMessagePart.Tool("same-call", "write", "{}")
+        val one = async { adapter.request(first, part) }
+        val two = async { adapter.request(second, part) }
+        yield()
+        assertFalse(adapter.complete(Uuid.random(), "same-call", true, "", null))
+        assertTrue(adapter.complete(first, "same-call", true, "", null))
+        assertEquals(ToolApprovalState.Approved, one.await())
+        assertFalse(two.isCompleted)
+        adapter.cancel(second)
+        assertTrue(two.await() is ToolApprovalState.Denied)
+    }
+
+    @Test
+    fun `expired approvals deny and cannot be completed later`() = runTest {
+        val id = Uuid.random()
+        val adapter = HostApprovalAdapter(publish = { _, _ -> }, timeoutMillis = 1)
+        val outcome = adapter.request(id, UIMessagePart.Tool("expired", "write", "{}"))
+        assertTrue(outcome is ToolApprovalState.Denied)
+        assertFalse(adapter.complete(id, "expired", true, "", null))
+    }
+}

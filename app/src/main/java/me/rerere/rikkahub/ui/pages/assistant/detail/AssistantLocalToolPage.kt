@@ -295,10 +295,9 @@ private fun AssistantLocalToolContent(
                 title = R.string.assistant_page_local_tools_sub_agent_title,
                 description = R.string.assistant_page_local_tools_sub_agent_desc,
             )
-            // 开了派发工具，或者它自己是子代理（子代理会话会自动拿到派发工具）时，
-            // 这个范围都可能生效
+            // 派发需要显式开启工具并选择目标。
                 animatedItem(
-                    visible = { assistant.localTools.contains(LocalToolOption.SubAgent) || assistant.isSubAgent },
+                    visible = { assistant.localTools.contains(LocalToolOption.SubAgent) },
                     onClick = if (subAgentCandidates.isNotEmpty() || assistant.allowedSubAgentIds.isNotEmpty()) {
                         { showSubAgentPicker = true }
                     } else {
@@ -319,7 +318,7 @@ private fun AssistantLocalToolContent(
                                     R.string.assistant_page_allowed_sub_agents_empty
                                 )
                                 assistant.allowedSubAgentIds.isEmpty() -> stringResource(
-                                    R.string.assistant_page_allowed_sub_agents_summary_all
+                                    R.string.assistant_page_allowed_sub_agents_summary_none
                                 )
                                 allowedSubAgentCount == 0 -> stringResource(
                                     R.string.assistant_page_allowed_sub_agents_missing
@@ -356,7 +355,7 @@ private fun AssistantLocalToolContent(
     )
 }
 
-/** 多选派发范围；一项都不勾表示不限制 */
+/** 多选派发范围；一项都不勾不授权任何目标。 */
 @Composable
 private fun SubAgentAllowlistDialog(
     show: Boolean,

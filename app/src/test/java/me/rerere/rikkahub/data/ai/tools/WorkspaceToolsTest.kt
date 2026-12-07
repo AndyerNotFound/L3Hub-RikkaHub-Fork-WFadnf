@@ -183,6 +183,19 @@ class WorkspaceToolsTest {
         assertFalse(scope.needsApproval(args()))
     }
 
+    @Test
+    fun `new approval mode blocks a stale automatic execution`() = runTest {
+        val target = targets.first().copy(toolModes = mapOf(WORKSPACE_SHELL_TOOL_NAME to WorkspaceToolMode.AUTO))
+        val persisted = WorkspaceEntity(id = target.id, name = target.name, root = target.id,
+            shellStatus = WorkspaceShellStatus.READY.name, createdAt = 0, updatedAt = 0,
+            toolApprovals = """{"workspace_shell":"APPROVAL"}""")
+        val stale = scope(bound = listOf(target), loadWorkspace = { persisted })
+        val failure = runCatching { stale.resolveForExecution(args()) }.exceptionOrNull()
+        assertTrue(failure?.message.orEmpty().contains("approval mode changed"))
+        assertEquals(target.copy(toolModes = persisted.toolModes()),
+            scope(bound = listOf(target.copy(toolModes = persisted.toolModes())), loadWorkspace = { persisted }).resolveForExecution(args()))
+    }
+
     private fun scope(
         tool: String = WORKSPACE_SHELL_TOOL_NAME,
         bound: List<WorkspaceTarget> = targets,

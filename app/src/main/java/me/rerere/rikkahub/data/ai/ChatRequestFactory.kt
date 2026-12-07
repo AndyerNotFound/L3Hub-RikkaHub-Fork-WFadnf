@@ -132,13 +132,25 @@ class ChatRequestFactory(
     )
 
     /** 解析本轮的助手、模型、记忆和工具；MCP 服务名不合法时抛出 InvalidMcpServerNamesException */
-    suspend fun createContext(settings: Settings, conversation: Conversation): ChatTurnContext {
+    suspend fun createContext(
+        settings: Settings,
+        conversation: Conversation,
+        capabilityLimit: Assistant? = null,
+    ): ChatTurnContext {
         // 模型、思考级别、搜索、工具等以会话上固定的配置为准；
         // 会话所在文件夹绑了工作区时，那一组盖在上面（工具、提醒、工作目录都跟着走）
         val assistant = settings.getAssistantOf(conversation)
             .withWorkspaceBinding(folderRepository.workspaceBindingOf(conversation))
-        val model = settings.getChatModelOf(conversation)
-            ?: throw IllegalStateException("No chat model selected")
+            .let { current ->
+                val limit = capabilityLimit ?: conversation.config?.bridgeDelegation?.capabilitySnapshot
+                if (limit == null) current else me.rerere.rikkahub.data.ai.bridge.delegatedCapabilities(limit, current)
+            }
+        val model = (settings.getChatModelOf(conversation)
+            ?: throw IllegalStateException("No chat model selected")).let { selected ->
+            if (conversation.config?.bridgeDelegation?.allowBuiltInSearch == false) {
+                selected.copy(tools = selected.tools - me.rerere.ai.provider.BuiltInTools.Search)
+            } else selected
+        }
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
         val workspaceCwds = conversation.effectiveWorkspaceCwds(assistant)
         val toolSet = chatToolFactory.createTools(
@@ -147,10 +159,6 @@ class ChatRequestFactory(
             model = model,
             workspaceCwds = workspaceCwds,
             conversationId = conversation.id,
-            // 只有会话本身是子代理会话时才继承派发能力；助手上的「设为子代理」只管「能被派发」
-            isSubAgentConversation = conversation.parentConversationId != null,
-            // 子代理会话是自己跑完的，没有人给它点审批
-            autoApproveTools = conversation.parentConversationId != null,
         )
         return ChatTurnContext(
             settings = settings,
@@ -414,6 +422,9 @@ class ChatRequestFactory(
         return result.message.compressionSummaryOrNull()
             ?: error(context.getString(R.string.chat_page_compress_tool_call_response))
     }
+
+    internal suspend fun bridgeStep(turn: ChatTurnContext, messages: List<UIMessage>): StepRequest =
+        buildStep(turn, messages, transformers = emptyList(), respectMessageLimit = false)
 
     /** 一步请求实际发出的消息和参数；正常对话和压缩共用，二者的请求前缀必须一致才能命中提示词缓存 */
     private suspend fun buildStep(

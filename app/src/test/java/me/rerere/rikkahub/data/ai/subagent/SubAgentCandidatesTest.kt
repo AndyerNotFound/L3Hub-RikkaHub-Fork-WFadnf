@@ -24,8 +24,8 @@ class SubAgentCandidatesTest {
         candidatesOf(dispatcher.copy(allowedSubAgentIds = allowed.toSet()))
 
     @Test
-    fun `empty allowlist keeps every sub-agent except the dispatcher`() {
-        assertEquals(listOf(childA, childB), candidates())
+    fun `empty allowlist authorizes no targets`() {
+        assertTrue(candidates().isEmpty())
     }
 
     @Test

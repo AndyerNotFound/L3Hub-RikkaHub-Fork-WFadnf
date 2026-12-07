@@ -2043,11 +2043,11 @@
   <string name="assistant_page_execution_permission_read_only">只讀權限</string>
   <string name="assistant_page_local_tools_sub_agent_desc">允許 AI 將獨立任務派發給標記為子代理的助手，並等待其返回結果</string>
   <string name="assistant_page_allowed_sub_agents">允許派發的子代理</string>
-  <string name="assistant_page_allowed_sub_agents_summary_all">不限制</string>
+  <string name="assistant_page_allowed_sub_agents_summary_none">未授權任何子代理</string>
   <string name="assistant_page_allowed_sub_agents_summary_selected">已選擇 %1$d 個</string>
   <string name="assistant_page_allowed_sub_agents_empty">沒有其他助手被設為子代理。先到那個助手的「基礎」裡開啟「設為子代理」</string>
   <string name="assistant_page_allowed_sub_agents_missing">已選擇的子代理都不可用了，點此重新選擇</string>
-  <string name="assistant_page_allowed_sub_agents_dialog_desc">勾選這個助手允許派發的子代理；全部不勾選表示不限制</string>
+  <string name="assistant_page_allowed_sub_agents_dialog_desc">僅勾選的子代理可接收任務；全部不勾選表示無授權。舊設定也遵循此規則，需在此重新選擇。</string>
   <string name="assistant_page_local_tools_sub_agent_title">派發子代理</string>
   <string name="assistant_page_memory_auto_compress">自動壓縮</string>
   <string name="assistant_page_memory_auto_compress_desc">上下文佔用達到觸發閾值時，把歷史壓成摘要：每次回覆結束後檢查，每批工具執行完也檢查；效果與手動壓縮一致</string>

@@ -58,7 +58,7 @@ internal fun Settings.withoutInvalidReferences(): Settings {
     val validLorebookIds = settings.lorebooks.map { it.id }.toSet()
     val validQuickMessageIds = settings.quickMessages.map { it.id }.toSet()
     // 只有仍然存在的子代理才能被派发；删掉目标或取消「设为子代理」后，
-    // 允许列表里的残留 id 会清掉，否则它会把派发能力永久锁死
+    // 清理失效目标；空列表继续保持无授权，旧数据不自动扩权。
     val validSubAgentIds = settings.assistants.filter { it.isSubAgent }.map { it.id }.toSet()
     val validModelIds by lazy { settings.providers.flatMap { it.models }.mapTo(HashSet()) { it.id } }
     val asrProviders = settings.asrProviders.distinctBy { it.id }

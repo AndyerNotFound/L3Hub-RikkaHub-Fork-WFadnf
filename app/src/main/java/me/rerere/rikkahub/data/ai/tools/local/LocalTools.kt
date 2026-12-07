@@ -2,7 +2,7 @@ package me.rerere.rikkahub.data.ai.tools.local
 
 import android.content.Context
 import me.rerere.ai.core.Tool
-import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
+import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.dispatchableSubAgents
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
@@ -19,7 +19,7 @@ class LocalTools(
     private val eventBus: AppEventBus,
     private val ttsManager: TTSManager,
     private val settingsStore: SettingsStore,
-    private val subAgentRunner: SubAgentRunner,
+    private val subAgentRunner: BridgeSubAgentRunner,
     private val phoneUseManager: PhoneUseManager,
     private val filesManager: FilesManager,
 ) {
@@ -91,7 +91,7 @@ class LocalTools(
             tools.add(chartDisplayTool)
         }
         if (options.contains(LocalToolOption.SubAgent) && conversationId != null) {
-            // 只把派发者允许的目标列进工具目录；留空时是不限制
+            // 只注册显式授权的目标；子代理标记不会自动开启派发工具
             val subAgents = dispatchableSubAgents(dispatcher, assistants)
             if (subAgents.isNotEmpty()) {
                 tools.add(buildSubAgentTool(conversationId, subAgents, subAgentRunner))

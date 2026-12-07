@@ -4,8 +4,7 @@ import kotlinx.serialization.json.Json
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
-import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
-import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
+import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -35,17 +34,17 @@ val appModule = module {
     }
 
     single {
-        SubAgentWaits()
-    }
-
-    single {
-        SubAgentRunner(
-            settingsStore = get(),
-            conversationRepository = get(),
-            chatServiceProvider = { get() },
-            subAgentWaits = get(),
+        BridgeSubAgentRunner(
+            context = get(),
+            appScope = get(),
+            settings = get(),
+            conversations = get(),
+            requests = { get() },
+            providers = get(),
+            usage = get(),
+            chat = { get() },
         )
-    }
+    } onClose { it?.close() }
 
     single {
         HeartbeatScheduler(
@@ -181,8 +180,7 @@ val appModule = module {
             filesManager = get(),
             folderRepository = get(),
             draftStore = get(),
-            subAgentResultStore = get(),
-            subAgentWaits = get(),
+            bridge = get(),
             backgroundShellManager = get(),
             chatDraftStore = get(),
         )
