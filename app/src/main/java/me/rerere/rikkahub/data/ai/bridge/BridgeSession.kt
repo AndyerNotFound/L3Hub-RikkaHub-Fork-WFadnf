@@ -4,11 +4,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -59,7 +61,9 @@ internal class BridgeSession(
                                 val reply = onRequest(frame)
                                 process.write(reply)
                             } catch (e: Exception) {
-                                if (e !is CancellationException) onClosed(e)
+                                if (e is CancellationException) withContext(NonCancellable) {
+                                    runCatching { process.write(canceledBridgeReply(frame)) }
+                                } else onClosed(e)
                             }
                         }
                     }

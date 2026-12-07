@@ -6,6 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlinx.serialization.json.jsonPrimitive
 
 class BridgeFrameTest {
     private fun framing(bytes: ByteArray) = BridgeFraming(ByteArrayInputStream(bytes), ByteArrayOutputStream())
@@ -35,5 +36,17 @@ class BridgeFrameTest {
         assertThrows(IllegalStateException::class.java) { framing(ByteArray(BRIDGE_FRAME_BYTES) { 32 }).read() }
         val writer = framing(byteArrayOf())
         assertThrows(IllegalArgumentException::class.java) { writer.write(buildJsonObject { put("body", "x".repeat(BRIDGE_FRAME_BYTES)) }) }
+    }
+
+    @Test
+    fun `canceling each host request returns a correlated terminal failure`() {
+        val expected = mapOf("model_request" to "model_reply", "tool_request" to "tool_reply", "approval_request" to "approval_reply")
+        expected.forEach { (request, reply) ->
+            val result = canceledBridgeReply(buildJsonObject { put("type", request); put("id", "request-1") })
+            assertEquals(reply, result["type"]!!.jsonPrimitive.content)
+            assertEquals("request-1", result["id"]!!.jsonPrimitive.content)
+            if (request == "approval_request") assertEquals("false", result["approved"]!!.jsonPrimitive.content)
+            else assertNotNull(result["error"])
+        }
     }
 }
