@@ -7,13 +7,19 @@ on:
   push:
     branches: ['**']
   workflow_dispatch:
+    inputs:
+      lint_ref:
+        description: Optional historical commit to audit with Android lint instead of running normal CI
+        required: false
+        default: ''
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.lint_ref }}
   cancel-in-progress: true
 
 jobs:
   unit-tests:
+    if: ${{ inputs.lint_ref == '' }}
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -91,6 +97,7 @@ jobs:
           if-no-files-found: warn
 
   bridge-android:
+    if: ${{ inputs.lint_ref == '' }}
     name: Android bridge cross compile
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -109,6 +116,7 @@ jobs:
   # web-ui 的构建仅在发版时执行，日常 Kotlin 单测不覆盖该部分。
   # 此处单独运行类型检查，使前端改动（尤其是后端 DTO 同步）在 PR 阶段即可暴露问题。
   web-ui:
+    if: ${{ inputs.lint_ref == '' }}
     name: Web UI typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -132,3 +140,41 @@ jobs:
       - name: Typecheck
         working-directory: web-ui
         run: pnpm run typecheck
+
+  lint-audit:
+    if: ${{ inputs.lint_ref != '' }}
+    name: Historical Android lint audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.lint_ref }}
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Record inspected commit
+        run: git rev-parse HEAD
+      - name: Cache NDK
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
+          key: ndk-28.2.13676358-ubuntu
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Run Android lint
+        run: ./gradlew :app:lintGithubDebug -Pkotlin.daemon.jvmargs=-Xmx3g -x :web:buildWebUi --console=plain
+      - name: Upload lint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-audit-${{ github.run_id }}
+          path: |
+            app/build/reports/lint-results-githubDebug.*
+            app/build/intermediates/lint_intermediate_text_report/githubDebug/lintReportGithubDebug/lint-results-githubDebug.txt
+          if-no-files-found: error
