@@ -91,14 +91,23 @@ class UsageRecorder(
             // 先过提供商自己的频率 / 时间窗 / 锁定检查，再真正发请求
             val ticket = gate.begin(providerSetting, messages, params)
             var usage: TokenUsage? = null
+            // 拿到结果才算成交；抛异常的那次整条撤掉，别让预估 token 留在账本里锁死渠道。
+            // 上游其实扣了费的那一次会体现在下一次的真实 usage 上，本地窗口少算一次
+            // 总比断网重试几次就误锁渠道要好。
+            var settled = false
             try {
                 val result = delegate.generateText(providerSetting, messages, params)
                 usage = result.usage
+                settled = true
                 return result
             } finally {
-                // 先让 gate 按真实 usage 结算费用，再把费用和 token 一起写进流水
-                val cost = gate.finish(ticket, usage)
-                usage?.let { record(tag, providerSetting, params, it, cost?.total ?: 0.0) }
+                if (settled) {
+                    // 先让 gate 按真实 usage 结算费用，再把费用和 token 一起写进流水
+                    val cost = gate.finish(ticket, usage)
+                    usage?.let { record(tag, providerSetting, params, it, cost?.total ?: 0.0) }
+                } else {
+                    gate.release(ticket)
+                }
             }
         }
 
@@ -108,17 +117,27 @@ class UsageRecorder(
             params: TextGenerationParams,
         ): Flow<StreamChunk> = flow {
             val ticket = gate.begin(providerSetting, messages, params)
-            val upstream = delegate.streamText(providerSetting, messages, params)
             // 同一次请求里的 usage 是逐步更新的快照，按 merge 合并；中途取消或出错时已经产生的用量也要记下
             var usage: TokenUsage? = null
+            // 已经吐过内容就说明这次请求确实到了上游：之后出错也要按一次请求结算，
+            // 一个 chunk 都没吐就结束（含同步抛异常与上游直接空流）则整条撤掉
+            var settled = false
             try {
+                // 取 Flow 本身也是 suspend 的，鉴权失败、地址拼错这类异常在这里就抛出来；
+                // 放在 try 外面的话 finally 不会执行，占位会一直留到窗口滑出去为止
+                val upstream = delegate.streamText(providerSetting, messages, params)
                 upstream.collect { chunk ->
+                    settled = true
                     if (chunk is StreamChunk.Usage) usage = usage.merge(chunk.usage)
                     emit(chunk)
                 }
             } finally {
-                val cost = gate.finish(ticket, usage)
-                usage?.let { record(tag, providerSetting, params, it, cost?.total ?: 0.0) }
+                if (settled) {
+                    val cost = gate.finish(ticket, usage)
+                    usage?.let { record(tag, providerSetting, params, it, cost?.total ?: 0.0) }
+                } else {
+                    gate.release(ticket)
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelPricing
 import me.rerere.ai.provider.Provider
+import me.rerere.ai.provider.ProviderGuard
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
@@ -116,6 +117,43 @@ class UsageRecorderTest {
 
         assertTrue(dao.records.isEmpty())
     }
+
+    @Test
+    fun `a failed request releases its slot instead of holding the estimate`() = runTest {
+        // RPM 只留 1 次：失败的请求不能占掉这一格，否则断网重试一次就被自己锁住
+        val guard = ProviderGuard(rpmLimit = 1)
+        val limited = setting.copy(guard = guard)
+        val gate = ProviderGate(dao)
+        val recorder = UsageRecorder(dao, this, gate)
+
+        val failing = recorder.wrap(FakeProvider(failure = IllegalStateException("offline")), tag)
+        val error = runCatching { failing.generateText(limited, emptyList(), params) }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+
+        // 闸门里不该留下任何占位：同一分钟内下一次请求仍然放行
+        assertTrue(runCatching { gate.begin(limited, emptyList(), params) }.isSuccess)
+        assertTrue(dao.records.isEmpty())
+    }
+
+    @Test
+    fun `a stream that throws before emitting releases its slot`() = runTest {
+        val guard = ProviderGuard(rpmLimit = 1)
+        val limited = setting.copy(guard = guard)
+        val gate = ProviderGate(dao)
+        val recorder = UsageRecorder(dao, this, gate)
+
+        val failing = recorder.wrap(
+            FakeProvider(failure = IllegalStateException("bad request")),
+            tag,
+        )
+        val error = runCatching {
+            failing.streamText(limited, emptyList(), params).toList()
+        }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+
+        assertTrue(runCatching { gate.begin(limited, emptyList(), params) }.isSuccess)
+        assertTrue(dao.records.isEmpty())
+    }
 }
 
 private class FakeUsageRecordDAO : UsageRecordDAO {
@@ -149,6 +187,7 @@ private class FakeUsageRecordDAO : UsageRecordDAO {
 private class FakeProvider(
     private val result: TokenUsage? = null,
     private val chunks: Flow<StreamChunk> = flow {},
+    private val failure: Throwable? = null,
 ) : Provider<ProviderSetting.OpenAI> {
     override suspend fun listModels(providerSetting: ProviderSetting.OpenAI): List<Model> = emptyList()
 
@@ -156,16 +195,22 @@ private class FakeProvider(
         providerSetting: ProviderSetting.OpenAI,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ) = TextGenerationResult(
+    ): TextGenerationResult {
+        failure?.let { throw it }
+        return TextGenerationResult(
         id = "result",
         model = params.model.modelId,
         message = UIMessage.assistant(""),
         usage = result
-    )
+        )
+    }
 
     override suspend fun streamText(
         providerSetting: ProviderSetting.OpenAI,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): Flow<StreamChunk> = chunks
+    ): Flow<StreamChunk> {
+        failure?.let { throw it }
+        return chunks
+    }
 }

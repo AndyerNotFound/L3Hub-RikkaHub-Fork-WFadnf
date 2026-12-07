@@ -3,10 +3,17 @@ package me.rerere.ai.util
 import android.content.Context
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import me.rerere.ai.provider.ProviderSetting
 import java.io.File
 
 interface KeyRoulette {
-    fun next(keys: String, providerId: String = ""): String
+    /**
+     * 从 [keys]（多行 / 逗号分隔的文本框原文）里挑一个 Key。
+     *
+     * [disabled] 是被停用的 Key：它们既不该被抽中，也不该在「只剩一个 Key」的快速路径里被当成
+     * 唯一候选发出去。调用方传 `providerSetting.disabledApiKeys` 即可，和设置页里那个停用列表同源。
+     */
+    fun next(keys: String, providerId: String = "", disabled: Collection<String> = emptyList()): String
 
     companion object {
         fun default(): KeyRoulette = DefaultKeyRoulette()
@@ -19,19 +26,29 @@ interface KeyRoulette {
     }
 }
 
+/**
+ * 按提供商配置挑一个 Key。
+ *
+ * 停用列表跟设置页、分组页同源（`disabledApiKeys`），这样被停用的 Key 既不会在
+ * 文本里被抽中，也不会在「只剩一个」的快速路径里被当成唯一候选发出去。
+ */
+fun KeyRoulette.next(setting: ProviderSetting.ApiKey): String =
+    next(setting.apiKey, setting.id.toString(), setting.disabledApiKeys)
+
 private val SPLIT_KEY_REGEX = "[\\s,]+".toRegex() // 空格换行和逗号
 
-private fun splitKey(key: String): List<String> {
+private fun splitKey(key: String, disabled: Collection<String>): List<String> {
+    val blocked = disabled.toSet()
     return key
         .split(SPLIT_KEY_REGEX)
         .map { it.trim() }
-        .filter { it.isNotBlank() }
+        .filter { it.isNotBlank() && it !in blocked }
         .distinct()
 }
 
 private class DefaultKeyRoulette : KeyRoulette {
-    override fun next(keys: String, providerId: String): String {
-        val keyList = splitKey(keys)
+    override fun next(keys: String, providerId: String, disabled: Collection<String>): String {
+        val keyList = splitKey(keys, disabled)
         return if (keyList.isNotEmpty()) {
             keyList.random()
         } else {
@@ -53,8 +70,8 @@ private class LruKeyRoulette(
     private val context: Context,
 ) : KeyRoulette {
 
-    override fun next(keys: String, providerId: String): String {
-        val keyList = splitKey(keys)
+    override fun next(keys: String, providerId: String, disabled: Collection<String>): String {
+        val keyList = splitKey(keys, disabled)
         if (keyList.isEmpty()) return keys
 
         synchronized(LruFileLock) {

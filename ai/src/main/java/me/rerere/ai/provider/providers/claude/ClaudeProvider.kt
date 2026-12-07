@@ -70,6 +70,7 @@ import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
+import me.rerere.ai.util.next
 import me.rerere.ai.util.parseErrorDetail
 import me.rerere.ai.util.stringSafe
 import me.rerere.common.http.await
@@ -257,11 +258,11 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
     private val keyRoulette = if (context != null) KeyRoulette.lru(context) else KeyRoulette.default()
 
     private fun apiKeyAuth(providerSetting: ProviderSetting.Claude): MessagesAuth =
-        MessagesAuth("x-api-key", keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString()))
+        MessagesAuth("x-api-key", keyRoulette.next(providerSetting))
 
     override suspend fun getQuota(providerSetting: ProviderSetting.Claude): ProviderQuota? =
         client.runQuotaQuery(providerSetting) {
-            keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+            keyRoulette.next(providerSetting)
         }
 
     override suspend fun listModels(providerSetting: ProviderSetting.Claude): List<Model> =

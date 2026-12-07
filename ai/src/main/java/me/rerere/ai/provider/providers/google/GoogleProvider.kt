@@ -66,6 +66,7 @@ import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
+import me.rerere.ai.util.next
 import me.rerere.ai.util.removeElements
 import me.rerere.ai.util.stringSafe
 import me.rerere.common.http.await
@@ -99,7 +100,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
 
     override suspend fun getQuota(providerSetting: ProviderSetting.Google): ProviderQuota? =
         client.runQuotaQuery(providerSetting) {
-            keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+            keyRoulette.next(providerSetting)
         }
 
     // Vertex AI 只有服务账号走 Interactions，且区域须为 global/us/eu，否则仍走 generateContent
@@ -130,7 +131,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 .addHeader("Authorization", "Bearer $accessToken")
                 .build()
         } else {
-            val key = selectedApiKey ?: keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+            val key = selectedApiKey ?: keyRoulette.next(providerSetting)
             if (providerSetting.vertexAI) {
                 request.newBuilder()
                     .url(request.url.newBuilder().addQueryParameter("key", key).build())
@@ -207,7 +208,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
         )
 
-        val apiKey = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+        val apiKey = keyRoulette.next(providerSetting)
         val request = transformRequest(
             providerSetting = providerSetting,
             request = Request.Builder()
@@ -274,7 +275,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
         ).newBuilder().addQueryParameter("alt", "sse").build()
 
-        val apiKey = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
+        val apiKey = keyRoulette.next(providerSetting)
         val request = transformRequest(
             providerSetting = providerSetting,
             request = Request.Builder()

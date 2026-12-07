@@ -109,7 +109,7 @@ class ResponseAPI(
     ): Flow<StreamChunk> = streamText(providerSetting.toResponsesEndpoint(params), messages, params)
 
     private fun ProviderSetting.OpenAI.toResponsesEndpoint(params: TextGenerationParams): ResponsesEndpoint {
-        val selectedKey = keyRoulette.next(apiKey, id.toString())
+        val selectedKey = keyRoulette.next(apiKey, id.toString(), disabledApiKeys)
         return ResponsesEndpoint(
             url = "$baseUrl$responsesPath",
             capabilities = resolveResponseProviderCapabilities(baseUrl.toHttpUrl().host),

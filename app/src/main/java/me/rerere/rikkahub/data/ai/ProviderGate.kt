@@ -153,9 +153,12 @@ class ProviderGate(
     private val clock: () -> Long = { System.currentTimeMillis() },
     // 计费用的 token 单价口径（1M 或 Mi），跟设置里的「以二进制量计数」保持一致
     private val unitTokens: () -> Double = { TOKENS_PER_MILLION },
-    // 时间窗按本地时区对齐；单测固定时区，避免依赖运行机器的时区
-    private val zone: ZoneId = ZoneId.systemDefault(),
+    // 时间窗按本地时区对齐；单测传固定时区，避免依赖运行机器的时区。
+    // 默认每次现取：单例构造时缓存的话，用户跨时区旅行后固定锚点窗口仍按出发地算。
+    private val zone: ZoneId? = null,
 ) {
+    private val currentZone: ZoneId get() = zone ?: ZoneId.systemDefault()
+
     private val processStart = clock()
     private val ledgerLock = Any()
     private val hydrationMutex = Mutex()
@@ -226,22 +229,45 @@ class ProviderGate(
     /**
      * 请求结束，返回这次请求按当时价目和规则算出的费用，调用方据此写入 usage_record。
      * 费用在这里用完整的 usage 算一次（含缓存写入），之后所有汇总只读这份快照。
+     *
+     * 上游正常返回但没带 usage 时传 null：这次调用确实到了上游，仍算一次请求（RPM 与
+     * 请求数窗口照计），但**预估的 token 与费用必须清零**——长上下文的预估留着不动，
+     * 几次之后就按 100k tokens 把 TPM 或费用窗撑满，用户看到的是渠道被自己锁死。
      */
     fun finish(ticket: RequestTicket, usage: TokenUsage?): UsageCost? {
-        val actual = usage?.let { it.promptTokens + it.completionTokens } ?: 0
-        val actualCost = usage?.let {
-            usageCostOf(
-                pricing = ticket.pricing,
-                usage = it,
-                unitTokens = ticket.unitTokens,
-                atMillis = ticket.stamp.startedAt,
-            )
+        if (usage == null) {
+            synchronized(ledgerLock) {
+                ticket.stamp.tokens = 0
+                ticket.stamp.cost = 0.0
+            }
+            return null
         }
+        val actualCost = usageCostOf(
+            pricing = ticket.pricing,
+            usage = usage,
+            unitTokens = ticket.unitTokens,
+            atMillis = ticket.stamp.startedAt,
+        )
         synchronized(ledgerLock) {
-            if (actual > 0) ticket.stamp.tokens = actual
-            ticket.stamp.cost = actualCost?.total ?: 0.0
+            ticket.stamp.tokens = usage.promptTokens + usage.completionTokens
+            ticket.stamp.cost = actualCost.total
         }
         return actualCost
+    }
+
+    /**
+     * 请求没有成交（连接失败、上游没吐任何字节、用户秒取消）：把占位整条撤掉。
+     *
+     * 与 [finish] 的区别在于这次调用到底有没有发出去。[finish] 收 null 是「发出去了但上游
+     * 没报用量」，仍算一次请求；这里是「压根没成」，连一次都不该算——否则断网连点两次重试
+     * 就能靠残留的预估 token 把渠道按 TPM 锁死。
+     */
+    fun release(ticket: RequestTicket) {
+        synchronized(ledgerLock) {
+            // 按引用删，不能按 equals：同一毫秒里两次 begin 且预估相同的话，data class 的
+            // equals 会判等，remove 会误删别人那张还在进行中的占位。
+            stamps[ticket.providerId]?.removeAll { it === ticket.stamp }
+        }
     }
 
     suspend fun status(setting: ProviderSetting): ProviderGateStatus {
@@ -259,7 +285,7 @@ class ProviderGate(
                 rpmUsed = minuteEvents.size,
                 tpmUsed = minuteEvents.sumOf { it.tokens },
                 windows = guard.windows.map { window ->
-                    val period = window.periodAt(list.map { it.startedAt }, now, zone)
+                    val period = window.periodAt(list.map { it.startedAt }, now, currentZone)
                     val events = list.within(period)
                     val used = when (window.metric) {
                         ProviderQuotaMetric.REQUESTS -> events.size
@@ -338,7 +364,7 @@ class ProviderGate(
         providerName: String,
     ) {
         if (!window.isEnabled) return
-        val period = window.periodAt(events.map { it.startedAt }, now, zone)
+        val period = window.periodAt(events.map { it.startedAt }, now, currentZone)
         val recent = events.within(period)
         // 固定与首条请求窗口的重置点就是周期末尾，滑动窗口才需要算用量释放到何时
         val resetAt = period.resetAtMillis?.let { Instant.fromEpochMilliseconds(it) }
@@ -348,7 +374,7 @@ class ProviderGate(
                 val needed = used - window.limit + 1
                 if (needed <= 0) return
                 val retryAt = resetAt ?: resolveRetryAt(recent, needed, now, tokens = false) {
-                    window.releaseAt(it, zone)
+                    window.releaseAt(it, currentZone)
                 }
                 throw ProviderLimitException(
                     texts.windowRequests(providerName, window, retryAt),
@@ -361,7 +387,7 @@ class ProviderGate(
                 val needed = used + estimatedTokens - window.limit
                 if (needed <= 0) return
                 val retryAt = resetAt ?: resolveRetryAt(recent, needed, now, tokens = true) {
-                    window.releaseAt(it, zone)
+                    window.releaseAt(it, currentZone)
                 }
                 throw ProviderLimitException(
                     texts.windowTokens(providerName, window, retryAt),
@@ -421,10 +447,10 @@ class ProviderGate(
         for (event in events) {
             freed += event.cost
             if (freed + COST_EPSILON >= needed) {
-                return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, zone))
+                return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, currentZone))
             }
         }
-        return Instant.fromEpochMilliseconds(window.releaseAt(now, zone))
+        return Instant.fromEpochMilliseconds(window.releaseAt(now, currentZone))
     }
 
     private fun windowResetAt(
@@ -439,7 +465,7 @@ class ProviderGate(
                 for (event in events) {
                     freed += 1
                     if (freed >= needed) {
-                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, zone))
+                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, currentZone))
                     }
                 }
                 null
@@ -452,7 +478,7 @@ class ProviderGate(
                 for (event in events) {
                     freed += event.tokens
                     if (freed >= needed) {
-                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, zone))
+                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, currentZone))
                     }
                 }
                 null
@@ -465,7 +491,7 @@ class ProviderGate(
                 for (event in events) {
                     freed += event.cost
                     if (freed + COST_EPSILON >= needed) {
-                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, zone))
+                        return Instant.fromEpochMilliseconds(window.releaseAt(event.startedAt, currentZone))
                     }
                 }
                 null

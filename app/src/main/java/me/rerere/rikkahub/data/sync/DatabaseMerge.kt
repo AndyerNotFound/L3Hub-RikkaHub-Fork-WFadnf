@@ -18,13 +18,16 @@ internal object DatabaseMerge {
     private const val TAG = "DatabaseMerge"
 
     // 不能整表按主键合并的表：消息节点要跟着新会话走，搜索索引另有规则，
-    // 目录缓存会在启动时按文件系统重建，用量流水没有可判重的自然键
+    // 目录缓存会在启动时按文件系统重建，用量流水没有可判重的自然键，
+    // 记忆文件与收藏要按 updated_at 取新（见 mergeTables 里的专用分支）
     private val SPECIAL_TABLES = setOf(
         "message_node",
         "message_fts",
         "message_fts_rowid",
         "managed_files",
         "usage_record",
+        "memory_file",
+        "favorites",
         "GenMediaEntity",
         "room_master_table",
         "android_metadata",
@@ -113,18 +116,22 @@ internal object DatabaseMerge {
         }
 
         if ("usage_record" in backupTables && "usage_record" in liveTables) {
-            // 用量流水没有可判重的自然键，只补新会话名下的那些，避免统计翻倍
-            database.execSQL(
-                """
-                INSERT INTO main.`usage_record`(created_at, source, provider_id, model_id, model_name,
-                                                assistant_id, conversation_id, prompt_tokens,
-                                                completion_tokens, cached_tokens)
-                SELECT created_at, source, provider_id, model_id, model_name,
-                       assistant_id, conversation_id, prompt_tokens, completion_tokens, cached_tokens
-                FROM backup.`usage_record`
-                WHERE conversation_id IN (SELECT id FROM temp.restored_conversations)
-                """.trimIndent()
-            )
+            // 用量流水没有自增以外的唯一键，靠「时间戳 + 维度」判重：整行一模一样才算同一次请求。
+            // 语句本身在 DatabaseMergeSql，那里能在 JVM 单测里钉住列清单与覆盖范围。
+            database.execSQL(DatabaseMergeSql.insertUsageRecords())
+        }
+
+        // 记忆文件与收藏是跨设备可编辑的可变表：只按主键 INSERT OR IGNORE 会把对端更新的版本静默丢掉，
+        // 表现为「在另一台机器上改过的记忆合并回来还是旧的」。按 updated_at 先删旧再补新。
+        // conversation_folder 没有 updated_at（只有 create_at 与 sort_index），只能维持补缺语义。
+        if ("memory_file" in backupTables && "memory_file" in liveTables) {
+            database.execSQL(DatabaseMergeSql.refreshMemoryFiles())
+            database.execSQL(DatabaseMergeSql.insertMemoryFiles())
+        }
+
+        if ("favorites" in backupTables && "favorites" in liveTables) {
+            database.execSQL(DatabaseMergeSql.refreshFavorites())
+            database.execSQL(DatabaseMergeSql.insertFavorites())
         }
 
         if ("GenMediaEntity" in backupTables && "GenMediaEntity" in liveTables) {

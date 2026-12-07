@@ -429,6 +429,48 @@ class ProviderGateTest {
             now += 1_000L
         }
     }
+
+    @Test
+    fun `finishing without usage clears the estimated tokens`() = runTest {
+        // 长上下文（约 1000 token）在 TPM 200k 下能过第一次；结算时若不把预估清零，
+        // 残留的占位会一直算在窗口里，连点几次就把渠道按 TPM 锁死
+        val provider = setting(ProviderGuard(tpmLimit = 200_000))
+        val long = listOf(UIMessage.user("x".repeat(4_000)))
+        val ticket = gate.begin(provider, long, params)
+        val estimated = gate.status(provider).tpmUsed
+        assertTrue("begin should reserve the estimated input tokens", estimated > 0)
+
+        // 上游正常返回但没报 usage
+        assertNull(gate.finish(ticket, null))
+
+        assertEquals(0, gate.status(provider).tpmUsed)
+        // 预估已经清零，同一分钟内下一次请求仍然放行
+        assertTrue(runCatching { gate.begin(provider, long, params) }.isSuccess)
+    }
+
+    @Test
+    fun `released request leaves no trace in the window`() = runTest {
+        val provider = setting(
+            ProviderGuard(
+                windows = listOf(
+                    ProviderQuotaWindow(
+                        amount = 1,
+                        unit = ProviderQuotaWindowUnit.HOUR,
+                        metric = ProviderQuotaMetric.REQUESTS,
+                        limit = 1,
+                    )
+                )
+            )
+        )
+        val ticket = gate.begin(provider, messages, params)
+        assertEquals(1, gate.status(provider).windows.single().used)
+
+        gate.release(ticket)
+
+        // 占位撤掉后窗口是空的，下一次请求照常放行
+        assertEquals(0, gate.status(provider).windows.single().used)
+        assertTrue(runCatching { gate.begin(provider, messages, params) }.isSuccess)
+    }
 }
 
 private class EmptyUsageDao(
