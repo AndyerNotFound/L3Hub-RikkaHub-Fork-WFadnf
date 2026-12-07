@@ -28,6 +28,7 @@ import me.rerere.common.android.Logging
 import me.rerere.common.android.appTempFolder
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
+import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatWorker
 import me.rerere.rikkahub.data.datastore.LogPreferences
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
@@ -192,6 +193,12 @@ class RikkaHubApp : Application() {
                 get<HeartbeatScheduler>().start()
             }.onFailure {
                 Log.e(TAG, "startHeartbeat failed", it)
+            }
+            // 进程内循环管前台，WorkManager 管被冻结时的兜底；两者共用同一套判重
+            runCatching {
+                HeartbeatWorker.schedule(this@RikkaHubApp)
+            }.onFailure {
+                Log.e(TAG, "scheduleHeartbeatWorker failed", it)
             }
         }
     }

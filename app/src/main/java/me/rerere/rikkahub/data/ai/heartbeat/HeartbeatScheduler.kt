@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.HEARTBEAT_NOTIFICATION_CHANNEL_ID
@@ -47,6 +49,15 @@ class HeartbeatScheduler(
     private val prefs = context.getSharedPreferences("heartbeat", Context.MODE_PRIVATE)
     private var started = false
 
+    /**
+     * 串行化 [tick]。
+     *
+     * 进程内的 30 秒循环与 [HeartbeatWorker] 的后台兜底都会调它，两者可能同时进来：
+     * `tick` 的判重是「读 lastFiredAt → 比较 → 写 lastFiredAt」，中间没有原子性，
+     * 两个 tick 读到同一个旧值就会重复触发同一次心跳。
+     */
+    private val tickMutex = Mutex()
+
     fun start() {
         if (started) return
         started = true
@@ -58,7 +69,17 @@ class HeartbeatScheduler(
         }
     }
 
-    private suspend fun tick() {
+    /**
+     * 跑一轮检查。给 [HeartbeatWorker] 用：进程被系统冻结后协程循环停摆，
+     * 只有 WorkManager 能把进程重新拉起来跑这一轮。
+     *
+     * 幂等：内部按 lastFiredAt 判重，多调几次不会重复触发。
+     */
+    suspend fun tickNow() {
+        runCatching { tick() }.onFailure { Log.w(TAG, "tick failed", it) }
+    }
+
+    private suspend fun tick() = tickMutex.withLock {
         val settings = settingsStore.awaitLoaded()
         // 关掉的助手清掉标记，下次重新打开时从打开的那一刻开始计时
         settings.assistants.filter { !it.heartbeat.enabled }.forEach { assistant ->
@@ -67,7 +88,7 @@ class HeartbeatScheduler(
             }
         }
         val candidates = settings.assistants.filter { it.heartbeat.enabled }
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty()) return@withLock
 
         val now = System.currentTimeMillis()
         val hour = LocalDateTime.now().hour
