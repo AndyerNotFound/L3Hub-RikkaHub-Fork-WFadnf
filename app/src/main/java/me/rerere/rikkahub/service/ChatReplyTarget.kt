@@ -27,4 +27,3 @@ internal fun replyTargetOf(conversation: Conversation, regenerateNodeId: Uuid?):
     }
     return ReplyTarget(history, nodeId)
 }
-

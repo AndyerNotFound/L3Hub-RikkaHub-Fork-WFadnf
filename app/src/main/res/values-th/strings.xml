@@ -1934,4 +1934,5 @@
   <string name="setting_display_page_chat_scroll_mode_desc">ให้ข้อความของคุณอยู่ด้านบน หรือเลื่อนตามการตอบกลับ</string>
   <string name="setting_display_page_chat_scroll_mode_pin">ปักหมุดข้อความของฉัน</string>
   <string name="setting_display_page_chat_scroll_mode_follow">ติดตามการตอบกลับ</string>
+  <string name="assistant_page_allowed_sub_agents_summary_none">ยังไม่ได้อนุญาตตัวแทนย่อยใด</string>
 </resources>

@@ -104,4 +104,3 @@ internal fun WorkspaceTarget.requiresWriteApproval(name: String, outsideWritable
         ExecutionPermission.READ_ONLY -> true
         ExecutionPermission.APPROVAL -> needsApproval(name) || outsideWritableRoots
     }
-

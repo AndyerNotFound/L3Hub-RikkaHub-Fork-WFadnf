@@ -26,4 +26,3 @@ internal fun Assistant.matchesSubAgentName(target: String): Boolean {
     if (name.isEmpty()) return false
     return this.name.equals(name, ignoreCase = true) || id.toString().equals(name, ignoreCase = true)
 }
-
