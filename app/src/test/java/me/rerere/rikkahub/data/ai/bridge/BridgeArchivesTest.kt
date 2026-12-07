@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.ai.bridge
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import me.rerere.ai.core.MessageRole
@@ -94,10 +95,11 @@ class BridgeArchivesTest {
     }
 
     @Test
-    fun `conversation persistence may acknowledge without taking the archive lock recursively`() = runTest {
+    fun `conversation persistence may acknowledge without taking the archive lock recursively`() = runBlocking {
         lateinit var archive: BridgeArchives
         archive = archives { archive.acknowledge(it) }
-        withTimeout(1_000) { archive.save(root.id, child.id, event()) }
+        // Disk writes use Dispatchers.IO; bound them with wall time, not runTest's virtual clock.
+        withTimeout(5_000) { archive.save(root.id, child.id, event()) }
         assertEquals("completed", conversations[child.id]!!.subAgentState)
     }
 }
