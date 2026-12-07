@@ -7,7 +7,7 @@ runs:
       uses: actions/checkout@v4
       with:
         repository: AndyerNotFound/LLL-Agent
-        ref: 7da85e6b2778967b233d4e47396fe28c9ba2b09f
+        ref: 192f7945e4770eaef574df069166318edb870827
         path: .lll-agent-source
         persist-credentials: false
 
@@ -54,7 +54,7 @@ runs:
         export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bridge_ndk/aarch64-linux-android26-clang"
         export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
         export AR_aarch64_linux_android="$bridge_ndk/llvm-ar"
-        test "$(git -C .lll-agent-source rev-parse HEAD)" = '7da85e6b2778967b233d4e47396fe28c9ba2b09f'
+        test "$(git -C .lll-agent-source rev-parse HEAD)" = '192f7945e4770eaef574df069166318edb870827'
         cargo build --locked --release --bin lll-agent --target aarch64-linux-android \
           --manifest-path .lll-agent-source/rust/agent-loop/Cargo.toml
         bridge_bin=.lll-agent-source/rust/agent-loop/target/aarch64-linux-android/release/lll-agent

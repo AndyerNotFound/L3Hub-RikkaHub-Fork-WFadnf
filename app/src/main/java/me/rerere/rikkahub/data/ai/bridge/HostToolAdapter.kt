@@ -75,12 +75,8 @@ internal class HostToolAdapter(
                     else writes.withLock { execute() }
                 } ?: HostToolOutcome(ToolApprovalState.Denied("Host tool timed out"), listOf(UIMessagePart.Text("Host tool timed out")))
                 chat().updateBridgeConversation(childId) { conversation ->
-                    conversation.updateCurrentMessages(conversation.currentMessages.map { message ->
-                        message.copy(parts = message.parts.map {
-                            if (it is UIMessagePart.Tool && it.toolCallId == callId) {
-                                it.copy(output = outcome.output, approvalState = outcome.decision)
-                            } else it
-                        })
+                    conversation.updateCurrentMessages(BridgeMessages.updateLastTool(conversation.currentMessages, part) {
+                        it.copy(output = outcome.output, approvalState = outcome.decision)
                     })
                 }
                 buildJsonObject {

@@ -764,8 +764,6 @@ class ChatService(
         ) {
             try {
                 ensureInitialized(session)
-                finishInterruptedPendingTools(session)
-
                 if (session.state.value.config?.bridgeDelegation != null) {
                     require(queued.answer) { "Sub-agent messages must request a reply" }
                     require(queued.parts.all { it is UIMessagePart.Text }) { "Sub-agent continuation accepts text only" }
@@ -773,6 +771,8 @@ class ChatService(
                     queued.reply?.complete(null)
                     return@launchGenerationJob
                 }
+                finishInterruptedPendingTools(session)
+
                 val assistant = settingsStore.awaitLoaded().getStoredAssistantOf(session.state.value)
                 val processedContent = queued.parts.replaceUserRegexes(assistant)
 

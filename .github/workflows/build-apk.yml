@@ -429,6 +429,7 @@ jobs:
             case "$CHANNEL" in
               canary) want=com.rikkahub.l3hub.wfadnf.canary ;;
               nightly|preview) want=com.rikkahub.l3hub.wfadnf.debug ;;
+              manual) want=com.rikkahub.l3hub.wfadnf; if [ "$VARIANT" = "debug" ]; then want="${want}.debug"; fi ;;
               *) want=com.rikkahub.l3hub.wfadnf ;;
             esac
             pkg=$("${build_tools}aapt2" dump packagename "$apk" | tail -1)

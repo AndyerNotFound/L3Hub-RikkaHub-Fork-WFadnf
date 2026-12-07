@@ -54,10 +54,8 @@ class BridgeSubAgentRunner(
     @Volatile private var recovered = false
     private val approvals = HostApprovalAdapter(publish = { id, tool ->
         chat().updateBridgeConversation(id) { conversation ->
-            conversation.updateCurrentMessages(conversation.currentMessages.map { message ->
-                message.copy(parts = message.parts.map { part ->
-                    if (part is me.rerere.ai.ui.UIMessagePart.Tool && part.toolCallId == tool.toolCallId) tool else part
-                })
+            conversation.updateCurrentMessages(BridgeMessages.updateLastTool(conversation.currentMessages, tool) {
+                it.copy(approvalState = tool.approvalState)
             })
         }
     })

@@ -26,6 +26,32 @@ internal object BridgeMessages {
         providerMetadata = hostReference?.let { reference -> buildJsonObject { put("l3hub", reference) } },
     )
 
+    /** A reused call id belongs to the latest occurrence, never to an earlier decision. */
+    fun updateLastTool(
+        messages: List<UIMessage>,
+        expected: UIMessagePart.Tool,
+        transform: (UIMessagePart.Tool) -> UIMessagePart.Tool,
+    ): List<UIMessage> {
+        val messageIndex = messages.indexOfLast { message ->
+            message.getTools().any { it.toolCallId == expected.toolCallId }
+        }
+        if (messageIndex < 0) return messages
+        val message = messages[messageIndex]
+        val partIndex = message.parts.indices.filter { index ->
+            (message.parts[index] as? UIMessagePart.Tool)?.toolCallId == expected.toolCallId
+        }.singleOrNull() ?: return messages
+        val tool = message.parts[partIndex] as UIMessagePart.Tool
+        val sameArguments = tool.input == expected.input || runCatching {
+            BridgeJson.parseToJsonElement(tool.input) == BridgeJson.parseToJsonElement(expected.input)
+        }.getOrDefault(false)
+        if (tool.toolName != expected.toolName || !sameArguments || tool.isExecuted) return messages
+        return messages.toMutableList().also { updated ->
+            updated[messageIndex] = message.copy(parts = message.parts.toMutableList().also {
+                it[partIndex] = transform(tool)
+            })
+        }
+    }
+
     fun decode(
         messages: List<BridgeMessage>,
         previous: List<UIMessage> = emptyList(),

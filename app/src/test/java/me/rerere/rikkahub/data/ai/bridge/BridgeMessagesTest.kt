@@ -65,4 +65,40 @@ class BridgeMessagesTest {
         assertEquals(ToolApprovalState.Auto, changed.approvalState)
         assertFalse(changed.isExecuted)
     }
+
+    @Test
+    fun `approval and rich output update only the latest invocation of a reused call id`() {
+        val previous = UIMessagePart.Tool("same", "write", "{\"path\":\"a\"}",
+            listOf(UIMessagePart.Text("denied")), ToolApprovalState.Denied("no"))
+        val current = previous.copy(input = "{ \"path\": \"a\" }", output = emptyList(),
+            approvalState = ToolApprovalState.Auto, metadata = buildJsonObject { put("source", "provider") })
+        val messages = listOf(previous, current).map { UIMessage(role = MessageRole.ASSISTANT, parts = listOf(it)) }
+        val expected = current.copy(input = "{\"path\":\"a\"}")
+        val pending = BridgeMessages.updateLastTool(messages, expected) { it.copy(approvalState = ToolApprovalState.Pending) }
+        assertEquals(previous, pending.first().getTools().single())
+        assertEquals(ToolApprovalState.Pending, pending.last().getTools().single().approvalState)
+        val completed = BridgeMessages.updateLastTool(pending, expected) {
+            it.copy(output = listOf(UIMessagePart.Image("local:output")), approvalState = ToolApprovalState.Approved)
+        }
+        assertEquals(messages.first(), completed.first())
+        assertEquals(current.input, completed.last().getTools().single().input)
+        assertEquals(current.metadata, completed.last().getTools().single().metadata)
+        assertEquals(listOf(UIMessagePart.Image("local:output")), completed.last().getTools().single().output)
+    }
+
+    @Test
+    fun `stale or ambiguous tool updates never fall back to an older invocation`() {
+        val old = UIMessagePart.Tool("same", "write", "{}")
+        fun message(vararg parts: UIMessagePart.Tool) = UIMessage(role = MessageRole.ASSISTANT, parts = parts.toList())
+        for (latest in listOf(
+            message(old.copy(input = "{\"path\":\"changed\"}")),
+            message(old.copy(toolName = "read")),
+            message(old, old),
+            message(old.copy(output = listOf(UIMessagePart.Text("done")))),
+        )) {
+            val messages = listOf(message(old), latest)
+            val updated = BridgeMessages.updateLastTool(messages, old) { error("Must not update stale or ambiguous calls") }
+            assertEquals(messages, updated)
+        }
+    }
 }
