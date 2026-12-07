@@ -50,7 +50,7 @@ internal class HostModelAdapter(
                 definition
             }
             val (_, params) = requests.bridgeStep(turn, emptyList())
-            val decoded = BridgeMessages.decode(messages) { replay[it] }
+            val decoded = BridgeMessages.decode(messages, conversation.currentMessages) { replay[it] }
             chat().updateBridgeConversation(childId) { it.updateCurrentMessages(decoded.filter { m -> m.role != me.rerere.ai.core.MessageRole.SYSTEM }) }
             val result = usage.wrap(
                 providers.getProviderByType(turn.providerSetting),
@@ -60,7 +60,7 @@ internal class HostModelAdapter(
                 messages = decoded,
                 params = params.copy(tools = tools, sessionId = conversation.id.toString()),
             )
-            val reference = Uuid.random().toString()
+            val reference = result.message.id.toString()
             replay[reference] = result.message
             chat().updateBridgeConversation(childId) {
                 it.updateCurrentMessages(decoded.filter { m -> m.role != me.rerere.ai.core.MessageRole.SYSTEM } + result.message)

@@ -69,9 +69,23 @@ class HostToolExecutionTest {
     @Test
     fun `expired approvals deny and cannot be completed later`() = runTest {
         val id = Uuid.random()
-        val adapter = HostApprovalAdapter(publish = { _, _ -> }, timeoutMillis = 1)
+        val published = mutableListOf<ToolApprovalState>()
+        val adapter = HostApprovalAdapter(publish = { _, tool -> published += tool.approvalState }, timeoutMillis = 1)
         val outcome = adapter.request(id, UIMessagePart.Tool("expired", "write", "{}"))
         assertTrue(outcome is ToolApprovalState.Denied)
+        assertEquals(listOf(ToolApprovalState.Pending, outcome), published)
         assertFalse(adapter.complete(id, "expired", true, "", null))
+    }
+
+    @Test
+    fun `canceled approvals publish a final denial`() = runTest {
+        val published = mutableListOf<ToolApprovalState>()
+        val adapter = HostApprovalAdapter(publish = { _, tool -> published += tool.approvalState })
+        val request = async { adapter.request(Uuid.random(), UIMessagePart.Tool("c", "write", "{}")) }
+        yield()
+        request.cancel()
+        request.join()
+        assertEquals(ToolApprovalState.Pending, published.first())
+        assertTrue(published.last() is ToolApprovalState.Denied)
     }
 }

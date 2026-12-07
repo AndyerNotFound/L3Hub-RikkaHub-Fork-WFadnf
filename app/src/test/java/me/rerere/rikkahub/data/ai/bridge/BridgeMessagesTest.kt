@@ -5,6 +5,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.ToolApprovalState
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,5 +39,30 @@ class BridgeMessagesTest {
         val result = BridgeMessages.decode(listOf(assistant, BridgeMessage("tool", "found", toolCallId = "c1"))).single()
         assertEquals("found", (result.getTools().single().output.single() as UIMessagePart.Text).text)
         assertTrue(result.getTools().single().isExecuted)
+    }
+
+    @Test
+    fun `archival frames preserve approved rich output and provider message identity`() {
+        val original = UIMessage.assistant("answer").copy(parts = listOf(
+            UIMessagePart.Tool("c1", "read", "{}", listOf(UIMessagePart.Image("local:image")), ToolApprovalState.Approved),
+        ))
+        val wire = BridgeMessages.encode(original, original.id.toString())
+        val decoded = BridgeMessages.decode(listOf(wire, BridgeMessage("tool", "summary", toolCallId = "c1")), listOf(original)).single()
+        assertEquals(original, decoded)
+    }
+
+    @Test
+    fun `reused tool ids retain decisions per occurrence without granting changed arguments`() {
+        val denied = UIMessagePart.Tool("same", "write", "{\"path\":\"a\"}", listOf(UIMessagePart.Text("denied")), ToolApprovalState.Denied("no"))
+        val approved = denied.copy(output = listOf(UIMessagePart.Text("done")), approvalState = ToolApprovalState.Approved)
+        val messages = listOf(denied, approved).map { UIMessage(role = MessageRole.ASSISTANT, parts = listOf(it)) }
+        val wire = messages.map { BridgeMessages.encode(it) }
+        val decoded = BridgeMessages.decode(wire, messages)
+        assertEquals(listOf(denied, approved), decoded.flatMap { it.getTools() })
+        val changed = BridgeMessages.decode(listOf(BridgeMessage("assistant", toolCalls = listOf(
+            BridgeToolCall("same", function = BridgeFunction("write", "{\"path\":\"b\"}")),
+        ))), messages).single().getTools().single()
+        assertEquals(ToolApprovalState.Auto, changed.approvalState)
+        assertFalse(changed.isExecuted)
     }
 }

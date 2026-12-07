@@ -26,20 +26,28 @@ internal object BridgeMessages {
         providerMetadata = hostReference?.let { reference -> buildJsonObject { put("l3hub", reference) } },
     )
 
-    fun decode(messages: List<BridgeMessage>, replay: (String) -> UIMessage? = { null }): List<UIMessage> {
+    fun decode(
+        messages: List<BridgeMessage>,
+        previous: List<UIMessage> = emptyList(),
+        replay: (String) -> UIMessage? = { null },
+    ): List<UIMessage> {
         val result = mutableListOf<UIMessage>()
+        // A model can reuse call ids in later turns. Match each occurrence and its arguments.
+        val hostTools = previous.flatMap { it.getTools() }
+            .groupBy { Triple(it.toolCallId, it.toolName, it.input) }
+            .mapValues { (_, tools) -> ArrayDeque(tools) }
         messages.forEach { message ->
             if (message.role == "tool") {
                 val index = result.indexOfLast { it.getTools().any { part -> part.toolCallId == message.toolCallId } }
                 if (index >= 0) result[index] = result[index].copy(parts = result[index].parts.map {
                     if (it is UIMessagePart.Tool && it.toolCallId == message.toolCallId) {
-                        it.copy(output = listOf(UIMessagePart.Text(message.content.orEmpty())))
+                        if (it.isExecuted) it else it.copy(output = listOf(UIMessagePart.Text(message.content.orEmpty())))
                     } else it
                 })
             } else {
                 val reference = (message.providerMetadata?.get("l3hub") as? kotlinx.serialization.json.JsonPrimitive)?.content
-                val restored = reference?.let(replay)
-                result += restored ?: UIMessage(
+                val restored = reference?.let { ref -> previous.firstOrNull { it.id.toString() == ref } ?: replay(ref) }
+                val decoded = restored ?: UIMessage(
                     role = when (message.role) {
                         "system" -> MessageRole.SYSTEM
                         "user" -> MessageRole.USER
@@ -51,6 +59,11 @@ internal object BridgeMessages {
                         message.toolCalls.forEach { add(UIMessagePart.Tool(it.id, it.function.name, it.function.arguments)) }
                     },
                 )
+                result += decoded.copy(parts = decoded.parts.map { part ->
+                    if (part is UIMessagePart.Tool) {
+                        hostTools[Triple(part.toolCallId, part.toolName, part.input)]?.removeFirstOrNull() ?: part
+                    } else part
+                })
             }
         }
         return result

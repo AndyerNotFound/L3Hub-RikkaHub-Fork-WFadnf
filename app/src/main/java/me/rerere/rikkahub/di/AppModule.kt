@@ -25,6 +25,7 @@ import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.web.WebServerManager
 import me.rerere.tts.provider.TTSManager
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 val appModule = module {
     single<Json> { JsonInstant }

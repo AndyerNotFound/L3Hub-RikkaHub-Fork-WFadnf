@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.data.ai.bridge
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
@@ -19,23 +21,27 @@ internal class HostApprovalAdapter(
         val key = Key(conversationId, tool.toolCallId)
         val decision = CompletableDeferred<ToolApprovalState>()
         check(pending.putIfAbsent(key, decision) == null) { "Duplicate tool approval" }
+        var outcome: ToolApprovalState = ToolApprovalState.Denied("Sub-agent stopped")
         try {
             publish(conversationId, tool.copy(approvalState = ToolApprovalState.Pending))
-            return withTimeoutOrNull(timeoutMillis) { decision.await() }
+            outcome = withTimeoutOrNull(timeoutMillis) { decision.await() }
                 ?: ToolApprovalState.Denied("Tool approval timed out")
+            return outcome
         } finally {
             pending.remove(key, decision)
+            withContext(NonCancellable) {
+                publish(conversationId, tool.copy(approvalState = outcome))
+            }
         }
     }
 
     fun complete(conversationId: Uuid, toolCallId: String, approved: Boolean, reason: String, answer: String?): Boolean {
         val item = pending[Key(conversationId, toolCallId)] ?: return false
-        item.complete(when {
+        return item.complete(when {
             answer != null -> ToolApprovalState.Answered(answer)
             approved -> ToolApprovalState.Approved
             else -> ToolApprovalState.Denied(reason)
         })
-        return true
     }
 
     fun cancel(conversationId: Uuid) {
