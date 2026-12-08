@@ -5,7 +5,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.isString
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
@@ -176,13 +175,13 @@ fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
     val statuses = texts.mapNotNull { it.statusObject() }
     // 错误文本里的 \n 可能是真的换行，也可能是被 JSON 再转义过的一层；两种都要能切开，
     // 否则「错误信息 + 第一条错误行」会挤成一行
-    val body = (statuses.mapNotNull(::failureMessage).firstOrNull() ?: texts.firstOrNull()?.text.orEmpty())
+    val body = (statuses.firstNotNullOfOrNull { it.failureMessage() } ?: texts.firstOrNull()?.text.orEmpty())
         .replace("\\n", "\n")
         .replace("\\r", "")
     val lines = body.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
     val first = (lines.firstOrNull() ?: "Tool execution failed").clip()
     val location = lines.drop(1).firstOrNull(::isToolErrorLocation)?.clip()
-        ?: statuses.firstNotNullOfOrNull(::stderrLine)?.clip()
+        ?: statuses.firstNotNullOfOrNull { it.stderrLine() }?.clip()
     val details = failureDetails(statuses)
     val summary = buildString {
         append(first)
