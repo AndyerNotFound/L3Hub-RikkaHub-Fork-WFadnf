@@ -181,7 +181,7 @@ fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
     val lines = body.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
     val first = (lines.firstOrNull() ?: "Tool execution failed").clip()
     val location = lines.drop(1).firstOrNull(::isToolErrorLocation)?.clip()
-        ?: statuses.firstNotNullOfOrNull { it.stderrLine() }?.clip()
+        ?: statuses.firstNotNullOfOrNull { stderrLine(it) }?.clip()
     val details = failureDetails(statuses)
     val summary = buildString {
         append(first)
