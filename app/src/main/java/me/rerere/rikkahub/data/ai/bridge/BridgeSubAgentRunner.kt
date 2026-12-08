@@ -63,6 +63,7 @@ class BridgeSubAgentRunner(
     private val foreground = ConcurrentHashMap<Uuid, Uuid>()
     private val tools by lazy { HostToolAdapter(settings, conversations, requests(), approvals, chat) }
     private val models by lazy { HostModelAdapter(settings, conversations, requests(), providers, usage, chat) }
+    private val roots = ConcurrentHashMap<Uuid, BridgeRootSession>()
 
     suspend fun dispatch(
         parentConversationId: Uuid,
@@ -254,6 +255,37 @@ class BridgeSubAgentRunner(
     fun isManaged(id: Uuid): Boolean = archives.get(id) != null
     fun handleApproval(id: Uuid, call: String, approved: Boolean, reason: String, answer: String?): Boolean = approvals.complete(id, call, approved, reason, answer)
 
+    /**
+     * Open a bridge session that drives one root conversation itself.
+     *
+     * Batch 1 scope is a zero-tool turn: enough to prove a root turn crosses the bridge
+     * and comes back as `turn_end`. Root tool execution needs the delegation layer widened
+     * and belongs to the cutover (TRANS/06); until then a `tool_request` here is answered
+     * with an error rather than left to time out.
+     */
+    suspend fun openRootSession(conversationId: Uuid): BridgeRootSession {
+        recover()
+        conversations.getConversationById(conversationId) ?: error("Conversation was deleted")
+        roots.remove(conversationId)?.close()
+        val scope = CoroutineScope(SupervisorJob(appScope.coroutineContext[Job]) + Dispatchers.IO)
+        val root = BridgeRootSession.start(
+            context = context,
+            conversationId = conversationId,
+            scope = scope,
+            onModel = { frame -> models.answerRoot(conversationId, frame) },
+            onClosed = { cause ->
+                roots.remove(conversationId)
+                appScope.launch { failSession(conversationId) }
+            },
+        )
+        roots[conversationId] = root
+        return root
+    }
+
+    /** Run one root turn, or fail if the conversation has no live root session. */
+    suspend fun runRootTurn(conversationId: Uuid, input: String): BridgeTurnEnd =
+        (roots[conversationId] ?: error("Root bridge session ended; start a new turn")).run(input)
+
     suspend fun control(conversationId: Uuid, action: String, message: String? = null) {
         require(action in setOf("cancel", "send_message"))
         val child = conversations.getConversationById(conversationId) ?: error("Sub-agent was deleted")
@@ -288,12 +320,13 @@ class BridgeSubAgentRunner(
         val delegation = child?.config?.bridgeDelegation
         if (delegation != null && sessions.containsKey(delegation.rootId)) {
             control(id, "cancel")
-        } else if (sessions.containsKey(id)) {
+        } else if (sessions.containsKey(id) || roots.containsKey(id)) {
             failSession(id)
         }
     }
 
     private suspend fun failSession(rootId: Uuid) {
+        roots.remove(rootId)?.close()
         sessions.remove(rootId)?.close()
         archives.all().filter { it.rootId == rootId && !it.snapshot.terminal }.forEach { archive ->
             tools.cancel(archive.conversationId)
@@ -308,6 +341,8 @@ class BridgeSubAgentRunner(
     }
 
     override fun close() {
+        roots.values.forEach { it.close() }
+        roots.clear()
         sessions.values.forEach { it.close() }
         sessions.clear()
         foreground.keys.toList().forEach(::releaseForeground)
