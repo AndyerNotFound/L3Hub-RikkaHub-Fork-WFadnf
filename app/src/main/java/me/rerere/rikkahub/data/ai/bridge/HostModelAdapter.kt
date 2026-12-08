@@ -62,6 +62,12 @@ internal class HostModelAdapter(
      * every tool its turn context exposes is permitted. The conversation comes from the
      * session rather than the frame, because a root frame carries a route name in
      * `model`, not an id.
+     *
+     * Known limitation, and the reason this path is not the cutover: the write-back below
+     * stores the decoded bridge messages, which flatten every non-text part. A root turn
+     * that carried an image, a reasoning block or a citation would lose them. TRANS/06
+     * replaces this with the reference replay the sub-agent path already uses for model
+     * output. Until then a root turn is a zero-tool, text-only verification path.
      */
     suspend fun answerRoot(conversationId: Uuid, frame: JsonObject): JsonObject {
         val id = frame.getValue("id").jsonPrimitive.content

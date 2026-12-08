@@ -265,7 +265,9 @@ class BridgeSubAgentRunner(
      */
     suspend fun openRootSession(conversationId: Uuid): BridgeRootSession {
         recover()
-        conversations.getConversationById(conversationId) ?: error("Conversation was deleted")
+        checkNotNull(conversations.getConversationById(conversationId)) {
+            "Conversation was deleted"
+        }
         roots.remove(conversationId)?.close()
         val scope = CoroutineScope(SupervisorJob(appScope.coroutineContext[Job]) + Dispatchers.IO)
         val root = BridgeRootSession.start(
