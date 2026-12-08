@@ -22,11 +22,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.uuid.Uuid
 
-/** One process per root conversation. The reader always remains free to receive replies. */
+/**
+ * One process per root conversation. The reader always remains free to receive replies.
+ *
+ * The transport is an interface so the turn-correlation rules can be tested against a
+ * scripted peer: the reader, the waiter table and the control-frame discipline are the
+ * parts that break silently, and none of them need a native binary to exercise.
+ */
 internal class BridgeSession(
-    private val process: BridgeProcess,
+    private val process: BridgeTransport,
     private val scope: CoroutineScope,
     private val onRequest: suspend (JsonObject) -> JsonObject,
     private val onEvent: suspend (BridgeAgentEvent) -> Unit,
@@ -39,8 +46,15 @@ internal class BridgeSession(
     private val events = Channel<BridgeAgentEvent>(64)
     private val startMutex = Mutex()
     private val turnMutex = Mutex()
-    private var nextTurnId = 1L
-    private var opened = false
+    /**
+     * The bridge's own 1-based turn counter, mirrored here.
+     *
+     * It must advance only after a `run` frame actually reaches the bridge: advancing
+     * before the write leaves the host one id ahead for the rest of the session, and
+     * every later turn then waits for a `turn_end` that will never arrive.
+     */
+    private val nextTurnId = AtomicLong(1)
+    @Volatile private var opened = false
     var toolNames: Set<String> = emptySet()
         private set
     private val reader: Job = scope.launch {
@@ -111,16 +125,19 @@ internal class BridgeSession(
     /**
      * Drive one root turn and return its terminal frame.
      *
-     * `turn_end` carries no request id, so turns are matched by their 1-based `turn_id`:
-     * a late frame from an earlier turn can never settle the current one.
+     * `turn_end` carries no request id, so turns are matched by their 1-based `turn_id`.
+     * The counter is advanced only after the `run` frame reaches the bridge: a failed
+     * write must not consume an id the bridge never issued, or every later turn would
+     * wait on a `turn_end` that can never arrive.
      */
     suspend fun run(input: String): BridgeTurnEnd = turnMutex.withLock {
         check(opened) { "Bridge session is not ready" }
-        val turnId = nextTurnId++
+        val turnId = nextTurnId.get()
         val waiter = CompletableDeferred<BridgeTurnEnd>()
         check(turnWaiters.putIfAbsent(turnId, waiter) == null) { "Duplicate bridge turn id" }
         try {
             process.write(bridgeControlFrame("run", buildJsonObject { put("input", input) }))
+            nextTurnId.set(turnId + 1)
             withTimeout(BRIDGE_TURN_TIMEOUT_MILLIS) { waiter.await() }
         } finally {
             turnWaiters.remove(turnId, waiter)

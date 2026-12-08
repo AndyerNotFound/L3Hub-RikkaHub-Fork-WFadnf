@@ -43,11 +43,22 @@ internal class BridgeFraming(private val input: InputStream, private val output:
     }
 }
 
-internal class BridgeProcess private constructor(private val process: Process) : Closeable {
+/**
+ * The two directions a session needs.
+ *
+ * The bridge process is one implementation and a scripted fake is the other, which is how
+ * the turn-correlation rules are tested without a native binary in the test runtime.
+ */
+internal interface BridgeTransport : Closeable {
+    suspend fun read(): JsonObject?
+    suspend fun write(frame: JsonObject)
+}
+
+internal class BridgeProcess private constructor(private val process: Process) : BridgeTransport {
     private val framing = BridgeFraming(process.inputStream.buffered(), process.outputStream.buffered())
 
-    suspend fun read(): JsonObject? = withContext(Dispatchers.IO) { framing.read() }
-    suspend fun write(frame: JsonObject) = withContext(Dispatchers.IO) { framing.write(frame) }
+    override suspend fun read(): JsonObject? = withContext(Dispatchers.IO) { framing.read() }
+    override suspend fun write(frame: JsonObject) = withContext(Dispatchers.IO) { framing.write(frame) }
 
     override fun close() {
         runCatching { process.outputStream.close() }
