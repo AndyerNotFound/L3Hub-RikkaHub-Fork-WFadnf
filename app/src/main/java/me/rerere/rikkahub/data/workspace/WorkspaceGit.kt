@@ -1,12 +1,29 @@
 package me.rerere.rikkahub.data.workspace
 
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.workspace.WorkspaceCommandResult
 
 data class GitCommandOutcome(
     val ok: Boolean,
     val exitCode: Int,
     val output: String,
-)
+    val stdout: String = output,
+    val stderr: String = "",
+    val timedOut: Boolean = false,
+) {
+    /** 结构化解析只能读取 stdout，不能把展示用的 stderr 混进记录。 */
+    val parseStream: String get() = stdout
+}
+
+internal fun interface WorkspaceGitCommandRunner {
+    suspend fun execute(
+        workspaceId: String,
+        command: String,
+        cwd: String,
+        timeoutMillis: Long,
+        stdin: ByteArray?,
+    ): WorkspaceCommandResult
+}
 
 data class GitFileChange(
     val path: String,
@@ -41,16 +58,22 @@ data class GitFileStat(
  * 聊天页「本轮改动」卡片与 workspace_git 工具共用的 git 封装。
  * 全部走工作区 shell, 本地 Rootfs 和 SSH 工作区行为一致。
  */
-class WorkspaceGit(
-    private val repository: WorkspaceRepository,
+class WorkspaceGit internal constructor(
+    private val commandRunner: WorkspaceGitCommandRunner,
 ) {
+    constructor(repository: WorkspaceRepository) : this(
+        WorkspaceGitCommandRunner { workspaceId, command, cwd, timeoutMillis, stdin ->
+            repository.executeCommand(workspaceId, command, cwd, timeoutMillis, stdin)
+        }
+    )
+
     suspend fun run(
         workspaceId: String,
         cwd: String,
         command: String,
         timeoutMillis: Long = 60_000,
     ): GitCommandOutcome {
-        val result = repository.executeCommand(workspaceId, command, cwd, timeoutMillis)
+        val result = commandRunner.execute(workspaceId, command, cwd, timeoutMillis, stdin = null)
         val output = buildString {
             append(result.stdout.trimEnd())
             if (result.stderr.isNotBlank()) {
@@ -62,12 +85,21 @@ class WorkspaceGit(
             ok = result.exitCode == 0 && !result.timedOut,
             exitCode = result.exitCode,
             output = output,
+            stdout = result.stdout,
+            stderr = result.stderr,
+            timedOut = result.timedOut,
         )
     }
 
     suspend fun status(workspaceId: String, cwd: String = ""): GitStatus {
         // -z：路径不做引号包裹和八进制转义，中文/空格文件名才解析得对
-        val out = run(workspaceId, cwd, "git status --porcelain=v1 -b -z").output
+        val outcome = run(workspaceId, cwd, "git status --porcelain=v1 -b -z")
+        if (!outcome.ok) {
+            val detail = outcome.stderr.lineSequence().map(String::trim).firstOrNull(String::isNotEmpty)
+                ?: if (outcome.timedOut) "command timed out" else "exit code ${outcome.exitCode}"
+            throw IllegalStateException("git status failed: $detail")
+        }
+        val out = outcome.parseStream
         var branch = ""
         var ahead = 0
         var behind = 0
@@ -129,9 +161,8 @@ class WorkspaceGit(
             ?.joinToString(" ") { it.shQuote() }
             ?.let { " -- $it" }
             .orEmpty()
-        val tokens = run(workspaceId, cwd, "git --no-pager diff --numstat -z HEAD --no-color$suffix")
-            .output
-            .split('\u0000')
+        val numstat = run(workspaceId, cwd, "git --no-pager diff --numstat -z HEAD --no-color$suffix")
+        val tokens = numstat.parseStream.split('\u0000')
         var index = 0
         while (index < tokens.size) {
             val record = tokens[index]
@@ -196,21 +227,25 @@ class WorkspaceGit(
             appendLine("@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@")
             hunk.lines.forEach { appendLine(it) }
         }
-        val result = repository.executeCommand(
-            workspaceId,
-            "git apply -R --unidiff-zero --whitespace=nowarn -",
-            cwd,
-            60_000,
-            patch.toByteArray(),
+        val result = commandRunner.execute(
+            workspaceId = workspaceId,
+            command = "git apply -R --unidiff-zero --whitespace=nowarn -",
+            cwd = cwd,
+            timeoutMillis = 60_000,
+            stdin = patch.toByteArray(),
         )
-        val output = buildString {
-            append(result.stdout.trimEnd())
-            if (result.stderr.isNotBlank()) {
-                if (isNotEmpty()) appendLine()
-                append(result.stderr.trimEnd())
-            }
-        }.trim()
-        return GitCommandOutcome(ok = result.exitCode == 0 && !result.timedOut, exitCode = result.exitCode, output = output)
+        val output = listOf(result.stdout.trimEnd(), result.stderr.trimEnd())
+            .filter(String::isNotBlank)
+            .joinToString("\n")
+            .trim()
+        return GitCommandOutcome(
+            ok = result.exitCode == 0 && !result.timedOut,
+            exitCode = result.exitCode,
+            output = output,
+            stdout = result.stdout,
+            stderr = result.stderr,
+            timedOut = result.timedOut,
+        )
     }
 
     suspend fun commit(
@@ -228,7 +263,7 @@ class WorkspaceGit(
         )
         if (!commit.ok) return commit
         val hash = run(workspaceId, cwd, "git rev-parse --short HEAD").output.trim()
-        return commit.copy(output = if (hash.isEmpty()) commit.output else "$hash ${commit.output}")
+        return commit.copy(output = if (hash.isEmpty()) commit.output else "$hash ${commit.output}".trim())
     }
 
     suspend fun branches(workspaceId: String, cwd: String = ""): List<String> =
