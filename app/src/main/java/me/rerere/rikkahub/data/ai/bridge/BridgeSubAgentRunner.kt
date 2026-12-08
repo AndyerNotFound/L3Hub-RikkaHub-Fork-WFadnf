@@ -263,7 +263,7 @@ class BridgeSubAgentRunner(
      * and belongs to the cutover (TRANS/06); until then a `tool_request` here is answered
      * with an error rather than left to time out.
      */
-    suspend fun openRootSession(conversationId: Uuid): BridgeRootSession {
+    internal suspend fun openRootSession(conversationId: Uuid): BridgeRootSession {
         recover()
         checkNotNull(conversations.getConversationById(conversationId)) {
             "Conversation was deleted"
@@ -285,7 +285,7 @@ class BridgeSubAgentRunner(
     }
 
     /** Run one root turn, or fail if the conversation has no live root session. */
-    suspend fun runRootTurn(conversationId: Uuid, input: String): BridgeTurnEnd =
+    internal suspend fun runRootTurn(conversationId: Uuid, input: String): BridgeTurnEnd =
         (roots[conversationId] ?: error("Root bridge session ended; start a new turn")).run(input)
 
     suspend fun control(conversationId: Uuid, action: String, message: String? = null) {
