@@ -8,6 +8,7 @@ import zipfile
 
 BRIDGE_ENTRY = "lib/arm64-v8a/liblll_agent_bridge.so"
 LICENSE_ENTRY = "assets/licenses/LLL-Agent-LICENSE.txt"
+MIT_LICENSE_ENTRY = "assets/licenses/LLL-Agent-MIT-LICENSE.txt"
 NOTICE_ENTRY = "assets/licenses/LLL-Agent-NOTICE.txt"
 
 
@@ -40,7 +41,7 @@ def verify_apk(apk: Path, expected: Path) -> str:
     original = expected.read_bytes()
     validate_elf(original)
     with zipfile.ZipFile(apk) as archive:
-        for entry in (BRIDGE_ENTRY, LICENSE_ENTRY, NOTICE_ENTRY):
+        for entry in (BRIDGE_ENTRY, LICENSE_ENTRY, MIT_LICENSE_ENTRY, NOTICE_ENTRY):
             if archive.namelist().count(entry) != 1:
                 raise ValueError(f"APK must contain exactly one {entry}")
         payload = archive.read(BRIDGE_ENTRY)
@@ -48,6 +49,8 @@ def verify_apk(apk: Path, expected: Path) -> str:
             raise ValueError("Packaged bridge differs from the verified executable")
         if b"GNU AFFERO GENERAL PUBLIC LICENSE" not in archive.read(LICENSE_ENTRY):
             raise ValueError("LLL source license is missing")
+        if b"MIT License" not in archive.read(MIT_LICENSE_ENTRY):
+            raise ValueError("lll-agent-loop crate license is missing")
         if b"https://github.com/AndyerNotFound/LLL-Agent" not in archive.read(NOTICE_ENTRY):
             raise ValueError("LLL source attribution is missing")
     return hashlib.sha256(payload).hexdigest()

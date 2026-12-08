@@ -1,16 +1,8 @@
 name: Build LLL sub-agent bridge
-description: Build the pinned LLL runtime for the APK native library directory
+description: Build the vendored LLL runtime for the APK native library directory
 runs:
   using: composite
   steps:
-    - name: Checkout pinned LLL source
-      uses: actions/checkout@v4
-      with:
-        repository: AndyerNotFound/LLL-Agent
-        ref: 192f7945e4770eaef574df069166318edb870827
-        path: .lll-agent-source
-        persist-credentials: false
-
     - name: Install pinned Rust toolchain
       uses: dtolnay/rust-toolchain@stable
       with:
@@ -21,16 +13,16 @@ runs:
     - name: Cache bridge Cargo build
       uses: Swatinem/rust-cache@v2
       with:
-        workspaces: .lll-agent-source/rust/agent-loop -> target
+        workspaces: vendor/lll-agent/rust/agent-loop -> target
         shared-key: l3hub-android-arm64-ndk28-api26
 
-    - name: Verify pinned bridge format, types and protocol
+    - name: Verify vendored bridge format, types and protocol
       shell: bash
-      working-directory: .lll-agent-source/rust/agent-loop
+      working-directory: vendor/lll-agent/rust/agent-loop
       run: |
         cargo fmt --all -- --check
         cargo clippy --locked --all-targets -- -D warnings
-        cargo test --locked --test host_bridge --test host_bridge_subagents
+        cargo test --locked --test host_bridge --test host_bridge_subagents --test host_bridge_root
 
     - name: Install Android NDK
       shell: bash
@@ -59,11 +51,11 @@ runs:
         export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bridge_ndk/aarch64-linux-android26-clang"
         export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
         export AR_aarch64_linux_android="$bridge_ndk/llvm-ar"
-        test "$(git -C .lll-agent-source rev-parse HEAD)" = '192f7945e4770eaef574df069166318edb870827'
         cargo build --locked --release --bin lll-agent --target aarch64-linux-android \
-          --manifest-path .lll-agent-source/rust/agent-loop/Cargo.toml
-        bridge_bin=.lll-agent-source/rust/agent-loop/target/aarch64-linux-android/release/lll-agent
+          --manifest-path vendor/lll-agent/rust/agent-loop/Cargo.toml
+        bridge_bin=vendor/lll-agent/rust/agent-loop/target/aarch64-linux-android/release/lll-agent
         python3 tools/verify-lll-bridge.py --binary "$bridge_bin"
         install -Dm755 "$bridge_bin" app/src/main/jniLibs/arm64-v8a/liblll_agent_bridge.so
-        install -Dm644 .lll-agent-source/LICENSE app/src/main/assets/licenses/LLL-Agent-LICENSE.txt
+        install -Dm644 vendor/lll-agent/LICENSE app/src/main/assets/licenses/LLL-Agent-LICENSE.txt
+        install -Dm644 vendor/lll-agent/rust/agent-loop/LICENSE app/src/main/assets/licenses/LLL-Agent-MIT-LICENSE.txt
         sha256sum app/src/main/jniLibs/arm64-v8a/liblll_agent_bridge.so

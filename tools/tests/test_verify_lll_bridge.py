@@ -31,7 +31,7 @@ class BridgePackagingTest(unittest.TestCase):
             with self.subTest(data=invalid[:20]), self.assertRaises(ValueError):
                 bridge.validate_elf(invalid)
 
-    def check_apk(self, payload, *, license=True, executable=True):
+    def check_apk(self, payload, *, license=True, executable=True, mit=True):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             expected = root / "bridge.so"
@@ -43,6 +43,8 @@ class BridgePackagingTest(unittest.TestCase):
                 if license:
                     archive.writestr(bridge.LICENSE_ENTRY, "GNU AFFERO GENERAL PUBLIC LICENSE")
                     archive.writestr(bridge.NOTICE_ENTRY, "https://github.com/AndyerNotFound/LLL-Agent")
+                if mit:
+                    archive.writestr(bridge.MIT_LICENSE_ENTRY, "MIT License")
             return bridge.verify_apk(apk, expected)
 
     def test_packaged_payload_matches_the_verified_binary(self):
@@ -55,6 +57,8 @@ class BridgePackagingTest(unittest.TestCase):
             self.check_apk(elf(), executable=False)
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.check_apk(elf(), license=False)
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            self.check_apk(elf(), mit=False)
 
 
 if __name__ == "__main__":

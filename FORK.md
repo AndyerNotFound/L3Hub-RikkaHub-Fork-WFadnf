@@ -183,12 +183,12 @@ SSH 工作区原本只有读工具（列表 / 读文件 / shell），写文件�
 ### 桥接进程
 
 - 桥接是 Rust 编出来的 AArch64 PIE 可执行文件，装进 `jniLibs/arm64-v8a/liblll_agent_bridge.so`，运行时从 `nativeLibraryDir` 直接起进程，不是 JNI 库
-- 来源锁定在 `AndyerNotFound/LLL-Agent` 的固定提交（`192f7945e`），由 `.github/actions/lll-bridge` 交叉编译：先跑 `cargo fmt` / `clippy -D warnings` / 桥接协议测试，再用 NDK 28 的 `aarch64-linux-android26-clang` 编译，`-Wl,-z,max-page-size=16384` 兼容 16 KiB 页设备，产物由 `tools/verify-lll-bridge.py` 校验 ELF 类型、页对齐与解释器
+- 来源 vendored 在 `vendor/lll-agent/rust/agent-loop`，对应 `AndyerNotFound/LLL-Agent` 固定提交（`192f7945e`，见 `vendor/lll-agent/UPSTREAM.md`），由 `.github/actions/lll-bridge` 交叉编译：先跑 `cargo fmt` / `clippy -D warnings` / 桥接协议测试，再用 NDK 28 的 `aarch64-linux-android26-clang` 编译，`-Wl,-z,max-page-size=16384` 兼容 16 KiB 页设备，产物由 `tools/verify-lll-bridge.py` 校验 ELF 类型、页对齐与解释器
 - 出包时 `build-apk.yml` 调同一个 composite action，再跑一次 `verify-lll-bridge.py <apk> <so>`，确认 APK 里那份二进制与校验过的可执行文件逐字节一致；`packaging.keepDebugSymbols` 把 `.so` 原样保留，避免打包过程改动校验和
 - 一个根会话一个进程，会话结束就关；帧协议为 LF 分隔的 JSON（`BRIDGE_PROTOCOL = 2`），单帧 16 MiB、正文 8 MiB
 - 分工：Android 侧负责授权、持久化、模型请求、工具执行与审批；LLL 侧负责子代理循环、层级与并发。凭据不下发——进程启动前把环境变量里带 `TOKEN` / `SECRET` / `PASSWORD` / `API_KEY` / `PROXY` 的键全部删掉，stderr 直接丢 `/dev/null`
 - 双向 RPC：桥接发 `model_request` / `tool_request` / `approval_request`，宿主回 `tool_reply` / `approval_reply`；每个请求 id 只受理一次，会话关掉时给在途请求回取消回复
-- 许可：LLL-Agent 整体 AGPL-3.0，其中 `rust/agent-loop` 是 MIT。两份许可证与 `LLL-Agent-NOTICE.txt` 一起打进 `assets/licenses/`
+- 许可：LLL-Agent 整体 AGPL-3.0，其中 vendored 的 `rust/agent-loop` crate 是 MIT。AGPL 与 MIT 全文分别以 `LLL-Agent-LICENSE.txt` / `LLL-Agent-MIT-LICENSE.txt` 打进 `assets/licenses/`；`LLL-Agent-NOTICE.txt` 单独说明来源与边界
 
 ### 能力与授权
 

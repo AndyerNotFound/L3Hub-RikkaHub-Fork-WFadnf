@@ -35,8 +35,11 @@ internal class BridgeSession(
     private val ready = CompletableDeferred<JsonObject>()
     private val replies = ConcurrentHashMap<String, CompletableDeferred<BridgeSubAgentReply>>()
     private val requestIds = ConcurrentHashMap.newKeySet<String>()
+    private val turnWaiters = ConcurrentHashMap<Long, CompletableDeferred<BridgeTurnEnd>>()
     private val events = Channel<BridgeAgentEvent>(64)
     private val startMutex = Mutex()
+    private val turnMutex = Mutex()
+    private var nextTurnId = 1L
     private var opened = false
     var toolNames: Set<String> = emptySet()
         private set
@@ -46,6 +49,10 @@ internal class BridgeSession(
                 val frame = process.read() ?: error("LLL-Agent bridge exited")
                 when (frame["type"]?.jsonPrimitive?.contentOrNull) {
                     "ready" -> check(ready.complete(frame)) { "Duplicate bridge ready frame" }
+                    "turn_end" -> {
+                        val end = BridgeJson.decodeFromJsonElement(BridgeTurnEnd.serializer(), frame)
+                        turnWaiters.remove(end.turnId)?.complete(end)
+                    }
                     "sub_agent_reply" -> {
                         val reply = BridgeJson.decodeFromJsonElement(BridgeSubAgentReply.serializer(), frame)
                         replies.remove(reply.requestId)?.complete(reply)
@@ -75,6 +82,8 @@ internal class BridgeSession(
             ready.completeExceptionally(e)
             replies.values.forEach { it.completeExceptionally(e) }
             replies.clear()
+            turnWaiters.values.forEach { it.completeExceptionally(e) }
+            turnWaiters.clear()
             events.close(e)
             process.close()
             if (e !is CancellationException) onClosed(e)
@@ -99,8 +108,39 @@ internal class BridgeSession(
         opened = true
     }
 
+    /**
+     * Drive one root turn and return its terminal frame.
+     *
+     * `turn_end` carries no request id, so turns are matched by their 1-based `turn_id`:
+     * a late frame from an earlier turn can never settle the current one.
+     */
+    suspend fun run(input: String): BridgeTurnEnd = turnMutex.withLock {
+        check(opened) { "Bridge session is not ready" }
+        val turnId = nextTurnId++
+        val waiter = CompletableDeferred<BridgeTurnEnd>()
+        check(turnWaiters.putIfAbsent(turnId, waiter) == null) { "Duplicate bridge turn id" }
+        try {
+            process.write(bridgeControlFrame("run", buildJsonObject { put("input", input) }))
+            withTimeout(BRIDGE_TURN_TIMEOUT_MILLIS) { waiter.await() }
+        } finally {
+            turnWaiters.remove(turnId, waiter)
+        }
+    }
+
+    suspend fun abort() {
+        check(opened) { "Bridge session is not ready" }
+        process.write(bridgeControlFrame("abort"))
+    }
+
+    suspend fun shutdown() {
+        check(opened) { "Bridge session is not ready" }
+        process.write(bridgeControlFrame("shutdown"))
+    }
+
     suspend fun command(type: String, body: JsonObject): List<BridgeAgentSnapshot> {
         check(opened) { "Bridge session is not ready" }
+        require(type in BRIDGE_COMMAND_TYPES) { "Unsupported bridge command: $type" }
+        require("request_id" !in body && "type" !in body) { "Command body must not override control fields" }
         val id = Uuid.random().toString()
         val waiter = CompletableDeferred<BridgeSubAgentReply>()
         replies[id] = waiter
@@ -125,3 +165,7 @@ internal class BridgeSession(
         scope.cancel()
     }
 }
+
+/** A root turn is bounded like a sub-agent one. */
+internal const val BRIDGE_TURN_TIMEOUT_MILLIS = 30 * 60 * 1000L
+private val BRIDGE_COMMAND_TYPES = setOf("dispatch", "query", "control")

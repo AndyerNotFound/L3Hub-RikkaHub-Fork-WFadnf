@@ -4,8 +4,10 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.model.Assistant
 import kotlin.uuid.Uuid
@@ -106,3 +108,41 @@ internal data class BridgeArchive(
 
 @Serializable
 internal data class BridgeRoundResult(val key: String, val round: Long, val text: String)
+
+/** Terminal frame of one root-loop turn. */
+@Serializable
+internal data class BridgeTurnEnd(
+    @SerialName("turn_id") val turnId: Long,
+    val status: String,
+    val output: String = "",
+    val error: String? = null,
+    val steps: Long = 0,
+    val retries: Long = 0,
+    val usage: BridgeUsage = BridgeUsage(),
+    val compactions: List<JsonObject> = emptyList(),
+)
+
+@Serializable
+internal data class BridgeUsage(
+    @SerialName("prompt_tokens") val promptTokens: Long = 0,
+    @SerialName("completion_tokens") val completionTokens: Long = 0,
+    @SerialName("cached_tokens") val cachedTokens: Long = 0,
+    @SerialName("cache_write_tokens") val cacheWriteTokens: Long = 0,
+)
+
+/**
+ * Control frames carry no id: Rust rejects unknown keys on `run` / `abort` / `shutdown`,
+ * so a stray `request_id` would get the whole frame refused.
+ */
+internal fun bridgeControlFrame(type: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {
+    val allowedKeys = when (type) {
+        "run" -> setOf("input")
+        "abort", "shutdown" -> emptySet()
+        else -> error("Unsupported bridge control frame: $type")
+    }
+    require(body.keys.all { it in allowedKeys }) { "Unexpected fields for bridge control frame: $type" }
+    return buildJsonObject {
+        put("type", JsonPrimitive(type))
+        body.forEach { (key, value) -> put(key, value) }
+    }
+}

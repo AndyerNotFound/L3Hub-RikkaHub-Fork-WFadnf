@@ -15,7 +15,11 @@ local.properties
 keystore/*release*.jks
 keystore/*.pass
 
-# Generated only by the pinned LLL bridge build.
+# Generated only by the LLL bridge build.
 /.lll-agent-source/
 /app/src/main/jniLibs/arm64-v8a/liblll_agent_bridge.so
 /app/src/main/assets/licenses/LLL-Agent-LICENSE.txt
+/app/src/main/assets/licenses/LLL-Agent-MIT-LICENSE.txt
+
+# 运行层迁 Rust 的工作底稿，不进版本库
+/TRANS/
