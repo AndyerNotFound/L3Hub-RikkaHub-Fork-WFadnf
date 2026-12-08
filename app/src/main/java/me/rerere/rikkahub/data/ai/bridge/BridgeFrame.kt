@@ -12,7 +12,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.model.Assistant
 import kotlin.uuid.Uuid
 
-internal const val BRIDGE_PROTOCOL = 2
+internal const val BRIDGE_PROTOCOL = 3
 internal const val BRIDGE_FRAME_BYTES = 16 * 1024 * 1024
 internal const val BRIDGE_BODY_BYTES = 8 * 1024 * 1024
 @OptIn(ExperimentalSerializationApi::class)
@@ -74,8 +74,10 @@ internal data class BridgeAgentSnapshot(
     val output: String = "",
     val error: String? = null,
     val approvals: List<JsonObject> = emptyList(),
+    @SerialName("reroll_of") val rerollOf: String? = null,
 ) {
     val terminal: Boolean get() = status != "In pending"
+    val requiresRerollForContinuation: Boolean get() = status == "Failure" || status == "Canceled"
     val state: String get() = when (status) {
         "Completed" -> "completed"
         "In pending" -> "running"
@@ -103,11 +105,17 @@ internal data class BridgeArchive(
     val snapshot: BridgeAgentSnapshot,
     val messages: List<BridgeMessage> = emptyList(),
     val deliveredRound: Long = 0,
+    val deliveredRoundsByAgent: Map<String, Long> = emptyMap(),
     val pendingResults: List<BridgeRoundResult> = emptyList(),
 )
 
 @Serializable
-internal data class BridgeRoundResult(val key: String, val round: Long, val text: String)
+internal data class BridgeRoundResult(
+    val key: String,
+    val round: Long,
+    val text: String,
+    @SerialName("agent_uid") val agentUid: String = "",
+)
 
 /** Terminal frame of one root-loop turn. */
 @Serializable

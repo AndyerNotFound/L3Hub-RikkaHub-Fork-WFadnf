@@ -779,6 +779,7 @@ private fun ChatListNormal(
                                         loading = loading && !compressing &&
                                             index == lastMessageIndex &&
                                             shownMessageId == currentMessageId,
+                                        allowRegenerate = conversation.config?.bridgeDelegation == null,
                                         onRegenerate = {
                                             onRegenerate(shownNode.currentMessage)
                                         },

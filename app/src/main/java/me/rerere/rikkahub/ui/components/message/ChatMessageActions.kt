@@ -96,6 +96,7 @@ fun ColumnScope.ChatMessageActionButtons(
     onUpdate: (MessageNode) -> Unit,
     onRegenerate: () -> Unit,
     onOpenActionSheet: () -> Unit,
+    allowRegenerate: Boolean = true,
     onTranslate: ((UIMessage, Locale) -> Unit)? = null,
     onClearTranslation: (UIMessage) -> Unit = {},
 ) {
@@ -122,17 +123,19 @@ fun ColumnScope.ChatMessageActionButtons(
             onClick = { context.copyMessageToClipboard(message) },
         )
 
-        ChatMessageActionButton(
-            icon = HugeIcons.Refresh03,
-            contentDescription = stringResource(R.string.regenerate),
-            onClick = {
-                if (message.role == MessageRole.USER) {
-                    showRegenerateConfirm = true
-                } else {
-                    onRegenerate()
-                }
-            },
-        )
+        if (allowRegenerate) {
+            ChatMessageActionButton(
+                icon = HugeIcons.Refresh03,
+                contentDescription = stringResource(R.string.regenerate),
+                onClick = {
+                    if (message.role == MessageRole.USER) {
+                        showRegenerateConfirm = true
+                    } else {
+                        onRegenerate()
+                    }
+                },
+            )
+        }
 
         if (message.role == MessageRole.ASSISTANT) {
             val tts = LocalTTSState.current
@@ -430,6 +433,7 @@ internal fun UserMessageMenuQuickActions(
     node: MessageNode,
     onRegenerateRequest: () -> Unit,
     onUpdate: (MessageNode) -> Unit,
+    allowRegenerate: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -450,11 +454,13 @@ internal fun UserMessageMenuQuickActions(
                 contentDescription = stringResource(R.string.copy),
                 onClick = { context.copyMessageToClipboard(message) },
             )
-            ChatMessageActionButton(
-                icon = HugeIcons.Refresh03,
-                contentDescription = stringResource(R.string.regenerate),
-                onClick = onRegenerateRequest,
-            )
+            if (allowRegenerate) {
+                ChatMessageActionButton(
+                    icon = HugeIcons.Refresh03,
+                    contentDescription = stringResource(R.string.regenerate),
+                    onClick = onRegenerateRequest,
+                )
+            }
             ChatMessageBranchSelector(
                 node = node,
                 onUpdate = onUpdate,

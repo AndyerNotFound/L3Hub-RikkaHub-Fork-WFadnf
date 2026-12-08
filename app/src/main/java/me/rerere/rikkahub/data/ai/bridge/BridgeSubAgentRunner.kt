@@ -49,6 +49,7 @@ class BridgeSubAgentRunner(
 ) : Closeable {
     private val sessions = ConcurrentHashMap<Uuid, BridgeSession>()
     private val gates = ConcurrentHashMap<Uuid, CompletableDeferred<Unit>>()
+    private val controls = ConcurrentHashMap<Uuid, Mutex>()
     private val admission = Mutex()
     private val recovery = Mutex()
     @Volatile private var recovered = false
@@ -203,7 +204,9 @@ class BridgeSubAgentRunner(
         val childId = Uuid.parse(event.agent.model)
         gates[childId]?.await()
         val child = conversations.getConversationById(childId) ?: return
-        check(child.config?.bridgeDelegation?.rootId == rootId)
+        val delegation = child.config?.bridgeDelegation ?: return
+        check(delegation.rootId == rootId)
+        if (event.agent.uid != delegation.uid) return
         archives.save(rootId, childId, event)
         if (event.agent.terminal) releaseForeground(childId) else if (!foreground.containsKey(childId)) {
             val generationId = Uuid.random()
@@ -288,23 +291,74 @@ class BridgeSubAgentRunner(
     internal suspend fun runRootTurn(conversationId: Uuid, input: String): BridgeTurnEnd =
         (roots[conversationId] ?: error("Root bridge session ended; start a new turn")).run(input)
 
-    suspend fun control(conversationId: Uuid, action: String, message: String? = null) {
+    suspend fun control(conversationId: Uuid, action: String, message: String? = null) =
+        controls.computeIfAbsent(conversationId) { Mutex() }.withLock {
+            controlLocked(conversationId, action, message)
+        }
+
+    private suspend fun controlLocked(conversationId: Uuid, action: String, message: String?) {
         require(action in setOf("cancel", "send_message"))
+        recover()
         val child = conversations.getConversationById(conversationId) ?: error("Sub-agent was deleted")
         val delegation = child.config?.bridgeDelegation ?: error("This is an archived legacy sub-agent")
-        val session = sessions[delegation.rootId] ?: error("Sub-agent process ended; start a new task")
-        if (action == "send_message") {
-            tools.resume(conversationId)
+        val session = sessions[delegation.rootId] ?: error(ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE)
+        val current = try {
+            session.command("query", buildJsonObject {
+                put("parent_uid", delegation.parentUid)
+                put("uid", delegation.uid)
+            }).singleOrNull()
+        } catch (e: IllegalStateException) {
+            val archivedMessage = archivedBridgeTranscriptMessage(e.message) ?: throw e
+            throw IllegalStateException(archivedMessage, e)
+        } ?: error(ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE)
+        if (action == "send_message") tools.resume(conversationId)
+
+        val targetUid = if (action == "send_message") {
+            if (current.requiresRerollForContinuation) {
+                tools.cancel(conversationId)
+                val rerolled = session.command("control", buildJsonObject {
+                    put("parent_uid", delegation.parentUid)
+                    put("request", buildJsonObject {
+                        put("uid", delegation.uid)
+                        put("action", "reroll")
+                        put("defer_start", true)
+                    })
+                }).single()
+                check(rerolled.rerollOf == delegation.uid && rerolled.uid.isNotBlank()) {
+                    "Bridge returned an invalid reroll identity"
+                }
+                val updated = delegation.copy(uid = rerolled.uid)
+                chat().updateBridgeConversation(conversationId) { currentConversation ->
+                    val config = checkNotNull(currentConversation.config)
+                    currentConversation.copy(config = config.copy(bridgeDelegation = updated))
+                }
+                archives.save(delegation.rootId, conversationId, BridgeAgentEvent(rerolled))
+                tools.resume(conversationId)
+                rerolled.uid
+            } else {
+                delegation.uid
+            }
+        } else {
+            delegation.uid
         }
+
         if (action == "cancel") {
             val descendants = mutableSetOf(delegation.uid)
-            repeat(3) { archives.all().filter { it.rootId == delegation.rootId && it.snapshot.parentUid in descendants }.forEach { descendants.add(it.snapshot.uid) } }
-            archives.all().filter { it.rootId == delegation.rootId && it.snapshot.uid in descendants }.forEach { tools.cancel(it.conversationId) }
+            repeat(3) {
+                archives.all()
+                    .filter { it.rootId == delegation.rootId && it.snapshot.parentUid in descendants }
+                    .forEach { descendants.add(it.snapshot.uid) }
+            }
+            archives.all()
+                .filter { it.rootId == delegation.rootId && it.snapshot.uid in descendants }
+                .forEach { tools.cancel(it.conversationId) }
         }
         session.command("control", buildJsonObject {
             put("parent_uid", delegation.parentUid)
             put("request", buildJsonObject {
-                put("uid", delegation.uid); put("action", action); message?.let { put("message", it) }
+                put("uid", targetUid)
+                put("action", action)
+                message?.let { put("message", it) }
             })
         }).forEach { onEvent(delegation.rootId, BridgeAgentEvent(it)) }
     }
@@ -351,3 +405,11 @@ class BridgeSubAgentRunner(
         models.close()
     }
 }
+
+internal const val ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE =
+    "This sub-agent transcript is archived. Start a new task from the parent conversation."
+
+internal fun archivedBridgeTranscriptMessage(queryError: String?): String? =
+    ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE.takeIf {
+        queryError == "sub-agent not found or not accessible to this parent agent"
+    }

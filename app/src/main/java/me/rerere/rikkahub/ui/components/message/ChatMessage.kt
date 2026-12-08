@@ -185,6 +185,7 @@ fun ChatMessage(
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
     hazeState: HazeState? = null,
     conversationId: Uuid? = null,
+    allowRegenerate: Boolean = true,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -210,7 +211,7 @@ fun ChatMessage(
         ChatMessageNotices(
             message = message,
             // 回复失败时这是最后一个节点，没有助手消息可以点重新生成
-            onRetry = onRegenerate.takeIf { lastMessage && !loading },
+            onRetry = onRegenerate.takeIf { allowRegenerate && lastMessage && !loading },
             onDelete = onDelete,
             modifier = modifier,
         )
@@ -274,6 +275,7 @@ fun ChatMessage(
         UserMessageMenuQuickActions(
             message = message,
             node = node,
+            allowRegenerate = allowRegenerate,
             onRegenerateRequest = {
                 // 先收菜单再问：确认框弹在 Popup 上面时，落点算「点到菜单外」，
                 // 菜单会连同框一起被关掉，那一下点击也就丢了
@@ -490,6 +492,7 @@ fun ChatMessage(
             Column(modifier = Modifier.motionContentSize()) {
                 ChatMessageActionButtons(
                     message = message,
+                    allowRegenerate = allowRegenerate,
                     onRegenerate = onRegenerate,
                     node = node,
                     onUpdate = onUpdate,
@@ -529,7 +532,7 @@ fun ChatMessage(
     }
 
     RikkaConfirmDialog(
-        show = showRegenerateConfirm,
+        show = showRegenerateConfirm && allowRegenerate,
         title = stringResource(R.string.regenerate),
         confirmText = stringResource(R.string.confirm),
         dismissText = stringResource(R.string.cancel),

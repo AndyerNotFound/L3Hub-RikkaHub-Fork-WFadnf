@@ -264,6 +264,7 @@ private fun MessagePreview(
                         index == conversation.messageNodes.lastIndex,
                     assistant = assistant,
                     conversationId = conversation.id,
+                    allowRegenerate = false,
                     lastMessage = index == conversation.messageNodes.lastIndex,
                     onFork = {},
                     onRegenerate = {},

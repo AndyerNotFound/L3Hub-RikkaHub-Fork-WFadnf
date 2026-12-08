@@ -274,12 +274,18 @@ class ChatVM(
         settings.getChatModelOf(conversation)
     }.stateIn(viewModelScope, SharingStarted.Lazily, settings.value.getChatModelOf(conversation.value))
 
-    // 错误状态
+    // Error cards belong to the visible conversation. Global errors remain visible everywhere.
     val errors: StateFlow<List<ChatError>> = chatService.errors
+        .map { it.visibleInConversation(_conversationId) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            chatService.errors.value.visibleInConversation(_conversationId),
+        )
 
     fun dismissError(id: Uuid) = chatService.dismissError(id)
 
-    fun clearAllErrors() = chatService.clearAllErrors()
+    fun clearAllErrors() = chatService.clearVisibleErrors(_conversationId)
 
     val messageQueue = chatService.getInboxFlow(_conversationId)
 

@@ -49,22 +49,60 @@ internal class BridgeArchives(
         updates.computeIfAbsent(childId) { Mutex() }.withLock {
             val saved = lock.withLock {
                 val previous = records[childId]
-                if (previous != null && (previous.snapshot.round > event.agent.round ||
+                val sameAgent = previous?.snapshot?.uid == event.agent.uid
+                val initialIdentity = previous != null &&
+                    previous.snapshot.uid == childId.toString() &&
+                    previous.snapshot.round == 0L &&
+                    previous.snapshot.status == "In pending" &&
+                    event.agent.rerollOf == null
+                val previousSnapshot = previous?.snapshot
+                val validReroll = previousSnapshot != null &&
+                    previousSnapshot.requiresRerollForContinuation &&
+                    event.agent.uid != previousSnapshot.uid &&
+                    event.agent.rerollOf == previousSnapshot.uid
+                if (previous != null && !sameAgent && !initialIdentity && !validReroll) {
+                    return@withLock false
+                }
+                if (sameAgent && previous != null &&
+                    (previous.snapshot.round > event.agent.round ||
                         (previous.snapshot.round == event.agent.round && previous.snapshot.terminal && !event.agent.terminal))) {
                     return@withLock false
                 }
-                val pending = previous?.pendingResults.orEmpty().toMutableList()
+                val previousAgentUid = previous?.snapshot?.uid.orEmpty()
+                val pending = previous?.pendingResults.orEmpty().map { result ->
+                    if (result.agentUid.isBlank() && previousAgentUid.isNotBlank()) {
+                        result.copy(agentUid = previousAgentUid)
+                    } else {
+                        result
+                    }
+                }.toMutableList()
+                val deliveredRounds = previous?.deliveredRoundsByAgent.orEmpty().toMutableMap()
+                if (previous != null && previous.deliveredRoundsByAgent.isEmpty() && previous.snapshot.uid.isNotBlank()) {
+                    deliveredRounds[previous.snapshot.uid] = previous.deliveredRound
+                }
+                val deliveredRound = deliveredRounds[event.agent.uid] ?: 0L
+                val hasPendingResult = pending.any { result ->
+                    result.agentUid == event.agent.uid && result.round == event.agent.round
+                }
                 if (event.agent.terminal && event.agent.parentUid == rootId.toString() &&
-                    (previous == null || event.agent.round > previous.deliveredRound) && pending.none { it.round == event.agent.round }) {
+                    event.agent.round > deliveredRound && !hasPendingResult) {
                     pending += BridgeRoundResult(
                         key = "bridge:$childId:${event.agent.uid}:${event.agent.round}",
                         round = event.agent.round,
                         text = "Sub-agent \"${event.agent.name}\" ${event.agent.status.lowercase()} (round ${event.agent.round}). Conversation ID: $childId\n" +
                             event.agent.output.ifEmpty { event.agent.error ?: "No output" },
+                        agentUid = event.agent.uid,
                     )
                 }
-                val archive = BridgeArchive(childId, rootId, event.agent,
-                    event.messages.ifEmpty { previous?.messages.orEmpty() }, previous?.deliveredRound ?: 0, pending)
+                val archive = BridgeArchive(
+                    conversationId = childId,
+                    rootId = rootId,
+                    snapshot = event.agent,
+                    messages = event.messages.ifEmpty { previous?.messages.orEmpty() },
+                    deliveredRound = deliveredRound,
+                    deliveredRoundsByAgent = deliveredRounds,
+                    pendingResults = pending,
+                )
                 store.save(archive)
                 records[childId] = archive
                 true
@@ -82,9 +120,18 @@ internal class BridgeArchives(
         records.values.filter { it.rootId == parent.id && it.pendingResults.isNotEmpty() }.forEach { saved ->
             val acknowledged = saved.pendingResults.filter { result -> parent.hasBridgeResult(result.key) }
             if (acknowledged.isEmpty()) return@forEach
+            val deliveredRounds = saved.deliveredRoundsByAgent.toMutableMap()
+            if (deliveredRounds.isEmpty() && saved.snapshot.uid.isNotBlank()) {
+                deliveredRounds[saved.snapshot.uid] = saved.deliveredRound
+            }
+            acknowledged.forEach { result ->
+                val agentUid = result.agentUid.ifBlank { saved.snapshot.uid }
+                deliveredRounds[agentUid] = maxOf(deliveredRounds[agentUid] ?: 0L, result.round)
+            }
             val updated = saved.copy(
                 pendingResults = saved.pendingResults - acknowledged.toSet(),
-                deliveredRound = maxOf(saved.deliveredRound, acknowledged.maxOf { it.round }),
+                deliveredRound = deliveredRounds[saved.snapshot.uid] ?: saved.deliveredRound,
+                deliveredRoundsByAgent = deliveredRounds,
             )
             store.save(updated)
             records[saved.conversationId] = updated
@@ -129,7 +176,13 @@ internal class BridgeArchives(
         claims.remove(conversationId)
         store.delete(conversationId)
         records.values.filter { it.rootId == conversationId }.forEach { saved ->
-            val updated = saved.copy(pendingResults = emptyList(), deliveredRound = saved.snapshot.round)
+            val deliveredRounds = saved.deliveredRoundsByAgent.toMutableMap()
+            deliveredRounds[saved.snapshot.uid] = saved.snapshot.round
+            val updated = saved.copy(
+                pendingResults = emptyList(),
+                deliveredRound = saved.snapshot.round,
+                deliveredRoundsByAgent = deliveredRounds,
+            )
             store.save(updated)
             records[saved.conversationId] = updated
         }

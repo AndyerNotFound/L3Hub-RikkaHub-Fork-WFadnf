@@ -45,6 +45,15 @@ enum class ChatErrorSolution {
     CheckFastModelSettings,
 }
 
+internal fun List<ChatError>.visibleInConversation(conversationId: Uuid): List<ChatError> =
+    filter { it.conversationId == null || it.conversationId == conversationId }
+
+internal fun List<ChatError>.withoutConversationErrors(conversationId: Uuid): List<ChatError> =
+    filterNot { it.conversationId == conversationId }
+
+internal fun List<ChatError>.withoutVisibleErrors(conversationId: Uuid): List<ChatError> =
+    filterNot { it.conversationId == null || it.conversationId == conversationId }
+
 /** 错误文案里没有列出的超限表达（常见于中转网关）再用一个宽松的语义匹配兜底 */
 internal fun isContextOverflowMessage(message: String): Boolean {
     val text = message.lowercase()

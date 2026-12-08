@@ -242,6 +242,8 @@ class ChatService(
 
     fun clearAllErrors() = errorSink.clearAll()
 
+    fun clearVisibleErrors(conversationId: Uuid) = errorSink.clearVisibleInConversation(conversationId)
+
     private val _generationDoneFlow = MutableSharedFlow<Uuid>()
     val generationDoneFlow: SharedFlow<Uuid> = _generationDoneFlow.asSharedFlow()
 
@@ -481,6 +483,7 @@ class ChatService(
         notice: Boolean = false,
     ): Boolean {
         if (content.isEmptyInputMessage()) return false
+        if (!notice) errorSink.clearConversation(conversationId)
         val session = sessionManager.getOrCreate(conversationId)
         return synchronized(session) {
             if (session.maxContextReached(settingsStore) && !autoCompressEnabled(settingsStore, session.state.value)) {
@@ -763,6 +766,7 @@ class ChatService(
             keepAliveInBackground = queued.answer,
         ) {
             try {
+                if (!queued.notice) errorSink.clearConversation(conversationId)
                 ensureInitialized(session)
                 if (session.state.value.config?.bridgeDelegation != null) {
                     require(queued.answer) { "Sub-agent messages must request a reply" }
@@ -880,7 +884,9 @@ class ChatService(
                     previousJob?.join()
                     session.replyMessageId.value = null
                     ensureInitialized(session)
-                    check(session.state.value.config?.bridgeDelegation == null) { "Bridge sub-agent history is archival; send a message to continue" }
+                    if (session.state.value.config?.bridgeDelegation != null) {
+                        return@launchGenerationJob
+                    }
                     val node = session.state.value.getMessageNodeByMessageId(messageId)
                         ?: return@launchGenerationJob
 

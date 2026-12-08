@@ -34,9 +34,17 @@ class BridgeArchivesTest {
         noticeTitle = "Result",
     )
 
-    private fun event(status: String = "Completed", round: Long = 1) = BridgeAgentEvent(
-        BridgeAgentSnapshot("a1", root.id.toString(), root.id.toString(), "reviewer", "task", child.id.toString(),
-            emptyList(), status, round = round, output = if (status == "Completed") "done" else ""),
+    private fun event(
+        status: String = "Completed",
+        round: Long = 1,
+        uid: String = "a1",
+        rerollOf: String? = null,
+    ) = BridgeAgentEvent(
+        BridgeAgentSnapshot(
+            uid, root.id.toString(), root.id.toString(), "reviewer", "task", child.id.toString(),
+            emptyList(), status, round = round, output = if (status == "Completed") "done" else "",
+            rerollOf = rerollOf,
+        ),
     )
 
     @Test
@@ -92,6 +100,102 @@ class BridgeArchivesTest {
         assertEquals("Failure", recovered.get(child.id)!!.snapshot.status)
         recovered.save(root.id, child.id, event("In pending", 2))
         assertEquals(2L, recovered.get(child.id)!!.snapshot.round)
+    }
+
+    @Test
+    fun `repeated completion keeps a legacy pending round instead of posting a duplicate`() = runTest {
+        val legacyKey = "bridge:${child.id}:1"
+        BridgeArchiveStore(temp.root).save(
+            BridgeArchive(
+                conversationId = child.id,
+                rootId = root.id,
+                snapshot = event().agent,
+                pendingResults = listOf(BridgeRoundResult(legacyKey, 1, "legacy result")),
+            ),
+        )
+        val archive = archives()
+        archive.recover()
+
+        archive.save(root.id, child.id, event())
+
+        val pending = archive.get(child.id)!!.pendingResults
+        assertEquals(1, pending.size)
+        assertEquals(legacyKey, pending.single().key)
+    }
+
+    @Test
+    fun `recovery seals an unbound identity against late dispatch events`() = runTest {
+        val first = archives()
+        first.save(root.id, child.id, event("In pending", round = 0, uid = child.id.toString()))
+
+        val recovered = archives()
+        recovered.recover()
+        assertEquals("Failure", recovered.get(child.id)!!.snapshot.status)
+
+        recovered.save(root.id, child.id, event("In pending", round = 1, uid = "late-agent"))
+
+        assertEquals("Failure", recovered.get(child.id)!!.snapshot.status)
+        assertEquals(child.id.toString(), recovered.get(child.id)!!.snapshot.uid)
+    }
+
+    @Test
+    fun `initial identity and reroll use separate delivery rounds`() = runTest {
+        val archive = archives()
+        archive.save(root.id, child.id, event("In pending", round = 0, uid = child.id.toString()))
+        archive.save(root.id, child.id, event("In pending", round = 1, uid = "source-agent"))
+        archive.save(root.id, child.id, event("Failure", round = 1, uid = "source-agent"))
+
+        val sourceResult = archive.get(child.id)!!.pendingResults.single()
+        val persistedResult = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(
+            UIMessagePart.Tool(
+                "await-source",
+                "await_sub_agent",
+                "{}",
+                listOf(UIMessagePart.Text("[bridge_result:${sourceResult.key}]")),
+            ),
+        ))
+        archive.acknowledge(root.updateCurrentMessages(listOf(persistedResult)))
+        assertTrue(archive.get(child.id)!!.pendingResults.isEmpty())
+        assertEquals(1L, archive.get(child.id)!!.deliveredRoundsByAgent["source-agent"])
+
+        archive.save(root.id, child.id, event("Failure", round = 1, uid = "source-agent"))
+        assertEquals("Failure", archive.get(child.id)!!.snapshot.status)
+
+        archive.save(
+            root.id,
+            child.id,
+            event("In pending", round = 0, uid = "replacement-agent", rerollOf = "source-agent"),
+        )
+        assertEquals("replacement-agent", archive.get(child.id)!!.snapshot.uid)
+        assertEquals(0L, archive.get(child.id)!!.deliveredRound)
+
+        archive.save(
+            root.id,
+            child.id,
+            event("Completed", round = 1, uid = "replacement-agent", rerollOf = "source-agent"),
+        )
+        val replacementResult = archive.get(child.id)!!.pendingResults.single()
+        assertEquals("replacement-agent", replacementResult.agentUid)
+        assertNotEquals(sourceResult.key, replacementResult.key)
+
+        archive.save(root.id, child.id, event("Completed", round = 2, uid = "source-agent"))
+        assertEquals("replacement-agent", archive.get(child.id)!!.snapshot.uid)
+        assertEquals(1L, archive.get(child.id)!!.snapshot.round)
+    }
+
+    @Test
+    fun `completed child cannot transition to a rerolled uid`() = runTest {
+        val archive = archives()
+        archive.save(root.id, child.id, event("Completed", round = 1, uid = "completed-agent"))
+
+        archive.save(
+            root.id,
+            child.id,
+            event("In pending", round = 0, uid = "replacement-agent", rerollOf = "completed-agent"),
+        )
+
+        assertEquals("completed-agent", archive.get(child.id)!!.snapshot.uid)
+        assertEquals("Completed", archive.get(child.id)!!.snapshot.status)
     }
 
     @Test

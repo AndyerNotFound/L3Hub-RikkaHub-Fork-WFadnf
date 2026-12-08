@@ -42,6 +42,14 @@ internal class ChatErrorSink(private val context: Application) {
         _errors.value = emptyList()
     }
 
+    fun clearConversation(conversationId: Uuid) {
+        _errors.update { errors -> errors.withoutConversationErrors(conversationId) }
+    }
+
+    fun clearVisibleInConversation(conversationId: Uuid) {
+        _errors.update { errors -> errors.withoutVisibleErrors(conversationId) }
+    }
+
     /** 上下文到达 MAX 又没开自动压缩：这一条发不出去。 */
     fun reportContextLimit(conversationId: Uuid) {
         report(
