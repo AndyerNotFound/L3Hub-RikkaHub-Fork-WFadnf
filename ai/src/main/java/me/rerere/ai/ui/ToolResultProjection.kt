@@ -174,8 +174,11 @@ fun toolFailureOutput(message: String): List<UIMessagePart> = listOf(
 fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
     val texts = output.filterIsInstance<UIMessagePart.Text>()
     val statuses = texts.mapNotNull { it.statusObject() }
-    val body = statuses.mapNotNull(::failureMessage).firstOrNull()
-        ?: texts.firstOrNull()?.text.orEmpty().replace("\\n", "\n")
+    // 错误文本里的 \n 可能是真的换行，也可能是被 JSON 再转义过的一层；两种都要能切开，
+    // 否则「错误信息 + 第一条错误行」会挤成一行
+    val body = (statuses.mapNotNull(::failureMessage).firstOrNull() ?: texts.firstOrNull()?.text.orEmpty())
+        .replace("\\n", "\n")
+        .replace("\\r", "")
     val lines = body.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
     val first = (lines.firstOrNull() ?: "Tool execution failed").clip()
     val location = lines.drop(1).firstOrNull(::isToolErrorLocation)?.clip()

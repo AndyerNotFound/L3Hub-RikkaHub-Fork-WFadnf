@@ -85,6 +85,18 @@ class ToolResultClassificationTest {
     }
 
     @Test
+    fun `phone use is classified per action`() {
+        listOf("observe", "screenshot", "list_apps").forEach { action ->
+            assertEquals(action, ToolResultType.READ, knownToolResultType("phone_use", args("action" to action)))
+        }
+        listOf("tap", "type", "open_app").forEach { action ->
+            assertEquals(action, ToolResultType.WRITE, knownToolResultType("phone_use", args("action" to action)))
+        }
+        // 参数缺失时不猜：按写入处理，宁可少回传
+        assertEquals(ToolResultType.WRITE, knownToolResultType("phone_use"))
+    }
+
+    @Test
     fun `lll run_command is classified from program and args`() {
         val read = buildJsonObject {
             put("program", JsonPrimitive("git"))

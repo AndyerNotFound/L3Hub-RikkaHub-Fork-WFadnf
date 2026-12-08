@@ -20,6 +20,7 @@ import me.rerere.ai.core.ToolResultType
 fun knownToolResultType(name: String, args: JsonElement? = null): ToolResultType = when {
     name in READ_TOOL_NAMES -> ToolResultType.READ
     name in COMMAND_TOOL_NAMES -> commandResultType(args)
+    name == "phone_use" -> phoneResultType(args)
     else -> ToolResultType.WRITE
 }
 
@@ -58,7 +59,6 @@ private val READ_TOOL_NAMES = setOf(
     "text_to_speech",
     "ask_user",
     "todo_write",
-    "phone_use",
     // 派发类工具回传的是子代理会话 id 与状态，模型没有它就接不上后续
     "dispatch_sub_agent",
     "await_sub_agent",
@@ -66,6 +66,14 @@ private val READ_TOOL_NAMES = setOf(
 
 /** 命令类工具：读还是写取决于这条命令本身。 */
 private val COMMAND_TOOL_NAMES = setOf("run_command", "workspace_shell")
+
+/** 手机操作里只看屏幕的动作；其余动作会改变界面，历史调用按写入处理。 */
+private val PHONE_OBSERVE_ACTIONS = setOf("observe", "screenshot", "list_apps")
+
+private fun phoneResultType(args: JsonElement?): ToolResultType {
+    val action = (args as? JsonObject)?.get("action")?.jsonPrimitive?.contentOrNull
+    return if (action != null && action in PHONE_OBSERVE_ACTIONS) ToolResultType.READ else ToolResultType.WRITE
+}
 
 /**
  * 按命令判断读写。

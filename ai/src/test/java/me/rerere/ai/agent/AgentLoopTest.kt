@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelPricing
 import me.rerere.ai.provider.Provider
@@ -382,7 +383,7 @@ class AgentLoopTest {
             Tool(
                 name = "write",
                 description = "write",
-                resultType = me.rerere.ai.core.ToolResultType.WRITE,
+                resultType = ToolResultType.WRITE,
                 execute = { listOf(UIMessagePart.Text("""{"path":"/a.md","size":3}""")) },
             )
         )
@@ -412,7 +413,7 @@ class AgentLoopTest {
             Tool(
                 name = "write",
                 description = "write",
-                resultType = me.rerere.ai.core.ToolResultType.WRITE,
+                resultType = ToolResultType.WRITE,
                 execute = { listOf(UIMessagePart.Text("""{"path":"/a.md","size":3}""")) },
             )
         )

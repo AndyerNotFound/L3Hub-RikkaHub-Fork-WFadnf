@@ -62,9 +62,10 @@ class ToolResultProjectionTest {
         val summary = projectToolResultForModel("{\"text\":\"body\"}", output, ToolResultType.WRITE, includeDetails = false)
             .single() as UIMessagePart.Text
 
-        assertTrue(summary.text.startsWith("java.lang.IllegalStateException: denied"))
-        assertTrue(summary.text.contains("at Tool.execute(Tool.kt:12)"))
-        assertFalse(summary.text.contains("at Agent.run(Agent.kt:4)"))
+        assertEquals(
+            "java.lang.IllegalStateException: denied\nat Tool.execute(Tool.kt:12)",
+            summary.text,
+        )
     }
 
     @Test
@@ -73,6 +74,7 @@ class ToolResultProjectionTest {
 
         assertEquals(output, projectToolResultForModel("{}", output, ToolResultType.READ, includeDetails = false))
     }
+
     @Test
     fun `failing tests still return their diagnostics`() {
         val output = listOf(
@@ -109,7 +111,7 @@ class ToolResultProjectionTest {
         val summary = projectToolResultForModel("{\"command\":\"rm -rf x\"}", output, ToolResultType.WRITE, includeDetails = false)
             .single() as UIMessagePart.Text
 
-        assertTrue(summary.text.contains("Command exited with code 2"))
+        assertTrue(summary.text.startsWith("Command exited with code 2"))
         assertTrue(summary.text.contains("no such directory"))
         assertFalse(summary.text.contains("long body"))
     }
@@ -120,6 +122,21 @@ class ToolResultProjectionTest {
 
         assertEquals(output, projectToolResultForModel("{}", output, ToolResultType.READ, includeDetails = false))
         assertFalse(hasToolError(output))
+    }
+
+    @Test
+    fun `long arguments are omitted even when the key is unknown`() {
+        // MCP 写入工具的正文键名无法穷举，超过长度上限的字符串参数一律按正文处理
+        val input = buildJsonObject {
+            put("documentId", JsonPrimitive("doc-1"))
+            put("payload", JsonPrimitive("x".repeat(400)))
+        }.toString()
+
+        val receipt = writeCallReceipt(input)
+
+        assertFalse(receipt.contains("x".repeat(400)))
+        assertTrue(receipt.contains("doc-1"))
+        assertTrue(receipt.contains("omitted"))
     }
 
     @Test
