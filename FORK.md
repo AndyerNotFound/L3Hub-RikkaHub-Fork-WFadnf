@@ -171,37 +171,72 @@ SSH 工作区原本只有读工具（列表 / 读文件 / shell），写文件�
 
 ## 子代理（Sub-Agent，fork 新增）
 
+子代理的循环跑在 LLL-Agent 的桥接进程里，Android 这一侧只管授权、落库、发请求和执行工具。
+
 三处配合使用，形成一个最小的多代理协作：
 
 1. **助手 → 基础**：打开「设为子代理」，这个助手才会出现在别的助手的派发列表里
-2. **助手 → 本地工具**：打开「派发子代理」，主助手拿到 `dispatch_sub_agent`（`assistant` / `task` / 可选 `wait` / `timeout_seconds`）和 `await_sub_agent`（`conversation_id` / 可选 `timeout_seconds`）两个工具。派发能力只看这个开关（以及「当前会话自己是不是子代理会话」），「设为子代理」只表示「能被派发」，不再顺带给出派发工具
-   - 开关下方的「允许派发的子代理」可以多选目标：勾选后工具目录与 `SubAgentRunner` 都只认这些助手，不勾选表示不限制（老配置行为不变）。子代理继续派发下一层时用它自己那份限制
+2. **助手 → 本地工具**：打开「派发子代理」，主助手拿到 `dispatch_sub_agent`（`assistant` / `task` / 可选 `wait` / `timeout_seconds` / `allowed_tools`）、`await_sub_agent`（`conversation_id` / 可选 `timeout_seconds`）与 `list_agents` 三个工具。派发能力只看这个开关，「设为子代理」只表示「能被派发」，不再顺带给出派发工具
+   - 开关下方的「允许派发的子代理」可以多选目标：勾选后工具目录与 `BridgeSubAgentRunner` 都只认这些助手。**一项都不勾表示不授权任何目标**，不再等于「不限制」；老配置里的空列表按无授权处理，需要在界面里重新选一遍。子代理继续派发下一层时用它自己那份限制
 3. **聊天页右上角**：任务树按钮，展开当前会话下所有子代理会话，以及每个会话里执行过的工具调用与输出
 
-实现要点：
+### 桥接进程
+
+- 桥接是 Rust 编出来的 AArch64 PIE 可执行文件，装进 `jniLibs/arm64-v8a/liblll_agent_bridge.so`，运行时从 `nativeLibraryDir` 直接起进程，不是 JNI 库
+- 来源锁定在 `AndyerNotFound/LLL-Agent` 的固定提交（`192f7945e`），由 `.github/actions/lll-bridge` 交叉编译：先跑 `cargo fmt` / `clippy -D warnings` / 桥接协议测试，再用 NDK 28 的 `aarch64-linux-android26-clang` 编译，`-Wl,-z,max-page-size=16384` 兼容 16 KiB 页设备，产物由 `tools/verify-lll-bridge.py` 校验 ELF 类型、页对齐与解释器
+- 出包时 `build-apk.yml` 调同一个 composite action，再跑一次 `verify-lll-bridge.py <apk> <so>`，确认 APK 里那份二进制与校验过的可执行文件逐字节一致；`packaging.keepDebugSymbols` 把 `.so` 原样保留，避免打包过程改动校验和
+- 一个根会话一个进程，会话结束就关；帧协议为 LF 分隔的 JSON（`BRIDGE_PROTOCOL = 2`），单帧 16 MiB、正文 8 MiB
+- 分工：Android 侧负责授权、持久化、模型请求、工具执行与审批；LLL 侧负责子代理循环、层级与并发。凭据不下发——进程启动前把环境变量里带 `TOKEN` / `SECRET` / `PASSWORD` / `API_KEY` / `PROXY` 的键全部删掉，stderr 直接丢 `/dev/null`
+- 双向 RPC：桥接发 `model_request` / `tool_request` / `approval_request`，宿主回 `tool_reply` / `approval_reply`；每个请求 id 只受理一次，会话关掉时给在途请求回取消回复
+- 许可：LLL-Agent 整体 AGPL-3.0，其中 `rust/agent-loop` 是 MIT。两份许可证与 `LLL-Agent-NOTICE.txt` 一起打进 `assets/licenses/`
+
+### 能力与授权
+
+- 派发时按「父 ∩ 子」算一份能力快照（`delegatedCapabilities`）：工作区取交集、本地工具取交集、MCP 服务器取交集、启用的技能取交集、联网搜索两边都开才开；执行权限取更严的一侧（只读 > 需审批 > 完全），近期会话引用一律关闭，记忆要两边都开全局记忆才留
+- 内置搜索单独判：父模型与子模型都声明了 `BuiltInTools.Search` 才带，否则从子会话的模型能力里摘掉
+- 快照随会话落盘，存在会话配置列 `bridgeDelegation` 里，**不涉及数据库迁移**。之后每次工具调用都按快照复核：工具名必须在 `allowedTools` 里，`agent_uid` 必须与快照一致，工具定义按当前设置重新解析一次，弹窗期间被关掉的工具会当场报错而不是照旧执行
+- 子代理最多三代（主 → 子 → 孙，`max_agent_depth = 3`）；并行数取设置里的「子代理并行上限」（1–8，默认 3）；单次工具超时 30 分钟，单个子代理最多 256 步
+
+### 运行与回传
 
 - 子代理跑在独立会话里，会话带 `parentConversationId`，挂在父会话下面，不占用主对话上下文
-- 子代理最多三代（主 → 子 → 孙），超过后工具直接返回提示；不能把任务派发给自己
 - 子代理会话就是普通会话：和别的会话一样出现在侧边栏与「历史会话」里，也能被搜索到；打开时侧边栏会跟着切到它自己的助手，`parentConversationId` 只用来画任务树
-- 数据库升到 v33，新增 `parent_conversation_id` / `sub_agent_task` / `sub_agent_state` 三列，走 Room 自动迁移
-- 子代理会话没有人在旁边点确认，工具调用一律按完全权限直接执行；`ask_user` 没有真人可答，直接返回提示让子代理自己决定
-- `wait` 模式：`wait=true` 时父回合停在这次工具调用里，等子代理跑完第一轮，结果直接作为工具结果返回；默认等 600 秒，可传 `timeout_seconds`（夹在 30–1800 之间）。超时或父回合被掐断，这一轮照样落盘并按后台通知补投，不会丢
-- 子代理没跑出结果（被停掉、生成出错、卡在工具审批、回复为空）时，`wait=true` 的调用会立刻拿到失败说明，不会干等到超时
-- `background` 模式：派发后立即返回。子代理每一轮生成结束都把这一轮的结果投回父会话（自己派的孙代理回传结果后触发的新一轮同样回传），父会话正在生成时先缓冲，空闲后把多条结果合并成一条消息投递，不打断当前工作；回传正文带 `finished round N`，父会话据此区分同一个子代理的多条结果
-- `await_sub_agent`：等已经派发出去的子会话，按顺序处理——会话被删就直说；还在跑就和 `wait=true` 一样等下一轮（队列里压着的旧轮次不会被当成新结果）；已完成且还有没投递的结果就直接返回那一份，并注明是等待开始前的旧结果；已完成且没有未投递结果就说明「没有可等的了」，不再等也不重复送；失败就立即返回失败说明。拿走的这一份当场取走（不再当通知投递）
-- 父会话被停止或生成失败后队列是暂停状态：队列里没有别的消息时，新到的结果会自己恢复队列并开新一轮接着干；队列里还压着用户消息时才继续等，免得通知混进一堆不会执行的消息里
-- `wait=true` / `await_sub_agent` 拿到的结果：这一轮的账是「+1 之后当场 -1」，所以不进队列、流式结尾不会再当通知送第二遍；父回合在这之后被打断（工具输出没落库）时，会把正文退回待回传，这一份照常补投
-- 回传与否由**每个子代理一条账**决定，不再靠比对正文。账 =「还在排队的结果数 − 欠账数」：
-  - 正常跑完一轮（自动跑的、用户手动拉起的都算）→ 排队多一段，+1
-  - 这一轮正好被 `await_sub_agent` 当场取走 → +1 之后立刻 -1，不进队列
-  - 异常中止（中断、被掐断、待审批、空回复）→ 记一笔欠账，-1，没有结果可回传
-  - 回传被父会话收下 → 清掉这一段（-1），这批涉及的子会话欠账一起归零
-  - 用户手动把停下来的任务重新拉起 → 不动账，只是按普通一轮正常结尾计
-
-  只有「账 > 0」才回传：刚中止过一次的子代理，下一次正常结尾只排队、不打扰父会话，留到再下一次正常结尾一起送；连续两轮正常结尾而前一轮还没送出去时，两段合并成一条通知。老文件的待投递结果没有欠账这一列，按 0 处理
-- `await_sub_agent` 与派发工具共用「派发子代理」开关：清空允许列表后，已经派发出去的子会话就 await 不到了，只能等通知
-- 中间层子代理会话没有页面在打开时也会继续跑：它收到孙代理回传的结果就直接开下一轮，否则整条子代理链会断在中间这一层
+- 派发前先落一条「运行中」的存档再发命令：进程被杀不会留下一个永远在跑的幽灵会话。恢复时按存档把没结束的会话标成失败并释放前台服务
+- `wait=true` 时父回合停在这次工具调用里等第一轮结果，默认 600 秒，可传 `timeout_seconds`（夹在 30–1800 之间）；超时或进程结束就返回「还在跑或被中断，结果会自动投递」，不干等
+- 后台模式派发后立即返回，子代理每轮结束都把结果排进发件箱。发件箱按轮次记账（键 `bridge:<childId>:<uid>:<round>`），**只有父会话把那一段真正落盘才算投递完成**；父会话正在生成时先攒着，空闲后合并成一条系统通知送进去
+- `await_sub_agent` 取走的这一份会带上 `[bridge_result:<key>]` 标记，父会话落盘时据此核销，不会再当通知送第二遍；父回合在这之后被打断（工具输出没落库）时这一段仍留在发件箱，下次照常补投
 - 回投的那条消息是系统通知，不是用户发言：为了各家 provider 都能带进请求，它存的角色是 USER，但带 `isSubAgentNotice` 标记，聊天页按「子代理任务完成 · 系统自动回传」的卡片渲染，导出 XML 记为 `system`，组装请求时才补一句「不是你输入的内容」
+- 中间层子代理会话没有页面在打开时也会继续跑：它收到孙代理回传的结果就直接开下一轮，否则整条子代理链会断在中间这一层
+- 子代理会话的停止、续聊都走桥接控制帧（`control` 的 `cancel` / `send_message`），取消会连带把三层以内的后代一起停掉；历史里没有 `bridgeDelegation` 的旧子代理只当归档，不能再续聊
+
+### 工具审批与结果回传
+
+- 子代理的 `ask_user` 有真人可答：审批请求会以「待审批」状态写进子会话的那条工具卡，用户在聊天页点确认/拒绝/回答后回传桥接；默认等 5 分钟，超时按拒绝处理，理由写「审批超时」
+- 审批是按「会话 + 调用 id」记的一次性决定，弹窗期间权限或工具定义变了会重新解析一次，以最新设置为准
+- 提供商高级设置新增「回传工具调用详情」（`guard.toolCallDetailsEnabled`）。关闭后：读取类结果照旧回传，失败的工具调用回传失败摘要与错误行，成功的写入只回传调用参数——正文（写进去的内容、命令输出）不回传。压缩请求走同一条规则，否则关掉开关后写入的正文仍会经摘要请求漏进上下文
+- MCP 工具新增显式「读取类 / 写入类」标注（`McpToolType`，默认写入），设置页收起状态就能看到类型；导入导出 JSON 一并带上 `type`。认不出来的工具按写入处理——判错一次只是少回传一段输出，反过来把写入当读取才会把刚写进去的内容整段送回模型
+- 工具结果分类（`ToolResultType`）与并发调度（`isReadOnly`）拆开：前者决定回传多少，后者决定能不能并发
+- 桥接进程只会拿到工具结果的投影（`projectToolResultForModel`），聊天里保存的消息一个字都不动
+
+### 相关文件
+
+```
+ai/.../core/Tool.kt                              ToolResultType、按参数判类型
+ai/.../ui/ToolResultClassification.kt            工具名兜底表（LLL 自带工具、历史工具）
+ai/.../ui/ToolResultProjection.kt                结果投影：读取/写入 × 成功/失败
+app/.../data/ai/bridge/BridgeFrame.kt            协议常量、BridgeDelegation、帧结构
+app/.../data/ai/bridge/BridgeProcess.kt          起进程、LF 分帧、环境变量清洗
+app/.../data/ai/bridge/BridgeSession.kt          单进程会话、请求/事件分发
+app/.../data/ai/bridge/BridgeSubAgentRunner.kt   派发、等待、任务树、控制帧
+app/.../data/ai/bridge/BridgeArchives.kt         存档与按轮发件箱
+app/.../data/ai/bridge/BridgeArchiveStore.kt     filesDir/bridge_subagents 落盘
+app/.../data/ai/bridge/HostModelAdapter.kt       桥接侧的模型请求转成宿主请求
+app/.../data/ai/bridge/HostToolAdapter.kt        工具复核、审批、执行、结果投影
+app/.../data/ai/bridge/HostApprovalAdapter.kt    审批决定与超时
+app/.../data/ai/bridge/BridgeCapabilities.kt     父 ∩ 子的能力快照
+```
+
+CI 侧：`ci.yml` 加了 `bridge-android` 作业（交叉编译 + 校验），Android lint 只对桥接相关代码设闸，项目里既有的告警仍照旧只打印总数；`workflow_dispatch` 传 `lint_ref` 可以对历史提交单独跑一遍 lint 审计。`build-apk.yml` 在打包前调同一个 composite action，并在 Verify APK 步骤里核对二进制。
 
 ## 备份覆盖范围（fork 备注）
 
