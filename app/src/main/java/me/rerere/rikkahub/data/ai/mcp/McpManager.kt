@@ -127,7 +127,8 @@ class McpManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val cause = generateSequence(e) { it.cause }.last()
+            // cause 是 Throwable，种子是 Exception：显式给出公共类型，序列才推得出来
+            val cause = generateSequence<Throwable>(e) { it.cause }.last()
             val details = cause.message?.takeIf(String::isNotBlank)
                 ?: cause.javaClass.simpleName.ifBlank { "Unknown MCP error" }
             return listOf(UIMessagePart.Text("MCP tool call failed: $details").withToolErrorMarker())
