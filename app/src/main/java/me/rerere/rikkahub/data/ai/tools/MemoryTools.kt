@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -50,6 +51,7 @@ fun buildMemoryTools(
 ): List<Tool> = listOf(
     Tool(
         name = MemoryToolNames.READ,
+        resultType = ToolResultType.READ,
         description = "Read one or more memory files. Returns each file's content and version.",
         parameters = {
             InputSchema.Obj(
@@ -181,6 +183,7 @@ fun buildMemoryTools(
     ),
     Tool(
         name = MemoryToolNames.LIST,
+        resultType = ToolResultType.READ,
         description = "List memory files (path, size, update time), optionally filtered by path prefix.",
         parameters = {
             InputSchema.Obj(

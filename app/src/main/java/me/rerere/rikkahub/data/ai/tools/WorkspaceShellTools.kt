@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.WorkspaceCwd
@@ -169,6 +170,15 @@ internal fun createShellTool(
     needsApproval = { args ->
         targets.needsApproval(args) { target, params -> target.requiresShellApproval(params.string("command").orEmpty()) }
     },
+    // 一条命令是读还是写要看它自己：`git status` 的输出模型必须看见，`sed -i` 改了什么则不必回传
+    resultTypeForArguments = { args ->
+        val command = (args as? JsonObject)?.string("command").orEmpty()
+        if (command.isNotBlank() && WorkspaceCommandPolicy.isReadOnly(command)) {
+            ToolResultType.READ
+        } else {
+            ToolResultType.WRITE
+        }
+    },
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
@@ -308,6 +318,7 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
         )
     },
     needsApproval = background::needsApproval,
+    resultType = ToolResultType.READ,
     execute = {
         val params = it.jsonObject
         val taskId = params.string("task_id") ?: error("task_id is required")
@@ -331,6 +342,8 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
 )
 internal fun createShellKillTool(background: BackgroundShell) = Tool(
     name = "workspace_shell_kill",
+    // 回执是任务状态（stopped / exitCode），模型要拿它确认停掉了
+    resultType = ToolResultType.READ,
     description = "Stop a background command started by workspace_shell with run_in_background, together with every process it started.",
     parameters = {
         InputSchema.Obj(

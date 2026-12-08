@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.workspace.ChangedTestSelector
@@ -32,6 +33,8 @@ internal fun createTestTool(
     workspaceRepository: WorkspaceRepository,
 ): Tool = Tool(
     name = WORKSPACE_TEST_TOOL_NAME,
+    // 测试结果（passed/failed/diagnostics）本身就是模型要继续处理的输入，按读取类回传
+    resultType = ToolResultType.READ,
     description = """
         Run the project's tests in the bound workspace and return structured diagnostics (file, line, test name, message) instead of raw stdout.
         Give the command you would normally run (./gradlew test, pytest -q, npm test, go test ./..., cargo test); the framework is detected from it.

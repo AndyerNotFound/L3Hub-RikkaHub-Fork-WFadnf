@@ -7,6 +7,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.utils.JsonInstantPretty
@@ -32,6 +33,7 @@ fun createSearchTools(settings: Settings): Set<Tool> {
         add(
             Tool(
                 name = "search_web",
+                resultType = ToolResultType.READ,
                 description = """
                     Search the web for up-to-date or specific information.
                     Use this when the user asks for the latest news, current facts, or needs verification.
@@ -109,6 +111,7 @@ fun createSearchTools(settings: Settings): Set<Tool> {
             add(
                 Tool(
                     name = "scrape_web",
+                    resultType = ToolResultType.READ,
                     description = """
                         Scrape a URL for detailed page content.
                         Use this when the user requests content from a specific page, when search snippets are insufficient,

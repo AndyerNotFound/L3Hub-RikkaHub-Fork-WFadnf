@@ -18,6 +18,7 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelPricing
 import me.rerere.ai.provider.Provider
+import me.rerere.ai.provider.ProviderGuard
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
@@ -48,9 +49,10 @@ class AgentLoopTest {
         stream: Boolean = true,
         maxSteps: Int = 256,
         retry: RetryPolicy = RetryPolicy.NONE,
+        guard: ProviderGuard = ProviderGuard(),
     ) = AgentRequest(
         provider = provider,
-        providerSetting = ProviderSetting.OpenAI(),
+        providerSetting = ProviderSetting.OpenAI(guard = guard),
         messages = messages,
         tools = tools,
         stream = stream,
@@ -372,6 +374,61 @@ class AgentLoopTest {
         assertTrue(output.contains("IllegalStateException"))
         assertTrue(output.contains("disk full"))
         assertEquals(AgentFinishReason.Completed, finished.reason)
+    }
+
+    @Test
+    fun `tool results reach the model projected but stay intact in the message`() = runTest {
+        val tools = listOf(
+            Tool(
+                name = "write",
+                description = "write",
+                resultType = me.rerere.ai.core.ToolResultType.WRITE,
+                execute = { listOf(UIMessagePart.Text("""{"path":"/a.md","size":3}""")) },
+            )
+        )
+        provider.stream {
+            toolCall("call-1", "write", """{"path":"/a.md","text":"secret body"}""")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        val finished = runToEnd(
+            request(tools = tools, guard = ProviderGuard(toolCallDetailsEnabled = false))
+        ).finished()
+
+        val sent = provider.requests[1].messages.flatMap { it.getTools() }.single { it.toolCallId == "call-1" }
+        assertFalse(sent.outputText().contains("secret body"))
+        assertTrue(sent.outputText().contains("/a.md"))
+        // 会话里保存的仍是原始结果，界面上看得到写成功了什么
+        assertEquals("""{"path":"/a.md","size":3}""", finished.message.tool("call-1").outputText())
+    }
+
+    @Test
+    fun `tool results are untouched when details are enabled`() = runTest {
+        val tools = listOf(
+            Tool(
+                name = "write",
+                description = "write",
+                resultType = me.rerere.ai.core.ToolResultType.WRITE,
+                execute = { listOf(UIMessagePart.Text("""{"path":"/a.md","size":3}""")) },
+            )
+        )
+        provider.stream {
+            toolCall("call-1", "write", """{"path":"/a.md","text":"secret body"}""")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        runToEnd(request(tools = tools))
+
+        val sent = provider.requests[1].messages.flatMap { it.getTools() }.single { it.toolCallId == "call-1" }
+        assertEquals("""{"path":"/a.md","size":3}""", sent.outputText())
     }
 
     @Test

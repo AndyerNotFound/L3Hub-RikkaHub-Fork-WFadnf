@@ -191,6 +191,8 @@ sealed class UIMessagePart {
         // 本地执行的起止时间，只统计真正运行工具的耗时；拒绝、问答和旧消息都为空
         val startedAt: Instant? = null,
         val finishedAt: Instant? = null,
+        // 工具执行失败时仍须把错误摘要发回模型，即使成功结果详情已关闭
+        val executionError: Boolean = false,
     ) : UIMessagePart() {
         /** Whether the tool has been executed (has output) */
         val isExecuted: Boolean get() = output.isNotEmpty()
@@ -216,6 +218,7 @@ sealed class UIMessagePart {
                 metadata = if (other.metadata != null) other.metadata else metadata,
                 startedAt = startedAt,
                 finishedAt = finishedAt,
+                executionError = executionError || other.executionError,
             )
         }
     }

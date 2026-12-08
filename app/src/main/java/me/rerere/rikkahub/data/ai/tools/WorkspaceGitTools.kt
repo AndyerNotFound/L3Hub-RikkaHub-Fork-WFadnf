@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.workspace.WorkspaceGit
@@ -86,6 +87,11 @@ internal fun createGitTool(
             )
         },
         needsApproval = { targets.needsApproval(it) },
+        // 读动作的结果是 git 状态，写动作的结果是命令回执：前者模型必须看见，后者只有参数有意义
+        resultTypeForArguments = { args ->
+            val action = (args as? JsonObject)?.str("action")
+            if (action != null && action in GIT_READ_ONLY_ACTIONS) ToolResultType.READ else ToolResultType.WRITE
+        },
         execute = {
             val params = it.jsonObject
             val target = targets.resolveForExecution(params)

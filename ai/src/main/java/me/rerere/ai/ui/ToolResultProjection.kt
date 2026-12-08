@@ -1,0 +1,236 @@
+package me.rerere.ai.ui
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.isString
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.util.json
+
+private const val TOOL_ERROR_METADATA = "tool_error"
+
+/** 超过这个长度的文本不再当成状态对象解析：那是数据（比如读到的文件内容），不是回执。 */
+private const val STATUS_TEXT_LIMIT = 4096
+
+/** 摘要单行上限：失败摘要要能一眼看完，不能变成正文。 */
+private const val SUMMARY_LINE_LIMIT = 500
+
+/** 失败摘要里附带的其他字段上限，够模型重试就行。 */
+private const val FAILURE_DETAILS_LIMIT = 1200
+
+/** 不进入失败摘要的字段：正文和整段输出。 */
+private val BULKY_KEYS = setOf(
+    "content", "current_content", "output", "stdout", "stderr", "diff", "log", "result", "data",
+    "files", "entries", "items", "elements", "messages", "tree", "matches", "diagnostics", "todos",
+)
+
+/**
+ * 把工具结果整理成发给模型的样子，聊天里保存的消息一个字都不动。
+ *
+ * 开关打开时原样返回；关闭时读取类结果照旧回传，写入类成功只回传调用参数，写入类失败只回传失败信息
+ * 与错误行——正文（写进去的内容、命令输出）才是要藏起来的部分，失败原因不是。
+ */
+fun projectToolResultsForModel(
+    messages: List<UIMessage>,
+    tools: List<Tool>,
+    includeDetails: Boolean,
+): List<UIMessage> {
+    if (includeDetails) return messages
+    val definitions = tools.associateBy { it.name }
+    return messages.map { message ->
+        var changed = false
+        val parts = message.parts.map { part ->
+            if (part !is UIMessagePart.Tool || !part.isExecuted) return@map part
+            val args = part.inputAsJson()
+            val resultType = definitions[part.toolName]
+                ?.let { tool -> runCatching { tool.resultTypeForArguments(args) }.getOrNull() }
+                ?: knownToolResultType(part.toolName, args)
+            val projected = projectToolResultForModel(
+                input = part.input,
+                output = part.output,
+                resultType = resultType,
+                includeDetails = false,
+                executionError = part.executionError,
+            )
+            if (projected == part.output) part else part.copy(output = projected).also { changed = true }
+        }
+        if (changed) message.copy(parts = parts) else message
+    }
+}
+
+/** 宿主桥接把工具结果交回 LLL 时用同一条规则，两侧行为不能有两套。 */
+fun projectToolResultForModel(
+    input: String,
+    output: List<UIMessagePart>,
+    resultType: ToolResultType,
+    includeDetails: Boolean,
+    executionError: Boolean = false,
+): List<UIMessagePart> {
+    if (includeDetails) return output
+    // 读取类结果原样回传：读回来的内容（文件、搜索结果、测试 diagnostics）就是模型要用的东西，
+    // 读取失败时那句原因也一样
+    if (resultType == ToolResultType.READ) return output
+    // 写入类失败时只留失败信息与错误行：正文和整段输出都不回传
+    if (executionError || hasToolError(output)) return toolFailureSummary(output)
+    return listOf(UIMessagePart.Text(writeCallReceipt(input)))
+}
+
+/**
+ * 写入成功时的回执：调用参数里除了要写进去的正文，其余原样留下。
+ *
+ * 正文必须去掉——`workspace_write_file` 的 `text`、`memory_write` 的 `content`、`apply_patch` 的
+ * `patch` 都是整段内容，把它们回传等于什么都没藏；而 `path`、`action`、`cwd` 这些是模型判断
+ * 「刚才那一步落到哪里」的依据，不能省。
+ *
+ * MCP 工具的正文键名无法穷举，所以再加一条兜底：任何超过 [LONG_ARGUMENT_LIMIT] 的字符串参数都按正文
+ * 处理。路径、枚举、id 都远短于这个长度，不会误伤。
+ */
+fun writeCallReceipt(input: String): String {
+    val params = runCatching { json.parseToJsonElement(input.ifBlank { "{}" }) as? JsonObject }.getOrNull()
+        ?: return input.ifBlank { "{}" }
+    val kept = JsonObject(
+        params.mapValues { (key, value) ->
+            val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapValues value
+            if (key in BODY_ARGUMENT_KEYS || text.length > LONG_ARGUMENT_LIMIT) {
+                JsonPrimitive("[${text.length} characters omitted]")
+            } else {
+                value
+            }
+        }
+    )
+    return kept.toString()
+}
+
+/** 参数里承载「写进去的内容」的键；命中就压成字数说明。 */
+private val BODY_ARGUMENT_KEYS = setOf("text", "content", "new_str", "old_str", "patch", "code", "message", "body")
+
+/** 超过这个长度的字符串参数一律按正文处理，覆盖键名未知的 MCP 写入工具。 */
+private const val LONG_ARGUMENT_LIMIT = 200
+
+/**
+ * 判断结果是不是失败。
+ *
+ * 三条来源：MCP 与内置工具显式打的标记、工具自己写的状态对象（`error`、`ok:false`、`success:false`、
+ * 非零 `exitCode`、`timedOut`）、以及调用方记下的 [UIMessagePart.Tool.executionError]。太长的文本按
+ * 数据看待，不去猜它是不是状态。
+ */
+fun hasToolError(output: List<UIMessagePart>): Boolean = output.any { part ->
+    if (part !is UIMessagePart.Text) return@any false
+    if (isMarkedToolError(part)) return@any true
+    part.statusObject()?.isFailureStatus() == true
+}
+
+/** 工具或适配器显式打过的失败标记，不依赖文本内容去猜。 */
+private fun isMarkedToolError(part: UIMessagePart.Text): Boolean =
+    part.metadata?.get(TOOL_ERROR_METADATA)?.jsonPrimitive?.booleanOrNull == true
+
+private fun UIMessagePart.Text.statusObject(): JsonObject? {
+    if (text.length > STATUS_TEXT_LIMIT) return null
+    return runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+}
+
+private fun JsonObject.isFailureStatus(): Boolean {
+    if (isExplicitFailure()) return true
+    if (this["timedOut"]?.jsonPrimitive?.booleanOrNull == true) return true
+    val exit = this["exitCode"]?.jsonPrimitive?.intOrNull
+    return exit != null && exit != 0
+}
+
+/** 工具自己声明的失败：有错误字段或显式的 ok/success=false。 */
+private fun JsonObject.isExplicitFailure(): Boolean {
+    if ("error" in this) return true
+    if (this["ok"]?.jsonPrimitive?.booleanOrNull == false) return true
+    return this["success"]?.jsonPrimitive?.booleanOrNull == false
+}
+
+/** 抛异常时保留异常类型、消息和第一条来源行，栈里剩下的部分对模型没有意义。 */
+fun toolFailureOutput(error: Throwable): List<UIMessagePart> {
+    val detail = error.message?.takeIf(String::isNotBlank)
+    val message = if (detail == null) {
+        error.javaClass.simpleName.ifBlank { "Tool execution failed" }
+    } else {
+        "${error.javaClass.simpleName}: $detail"
+    }
+    val source = error.stackTrace.firstOrNull()?.let { "at ${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})" }
+    return toolFailureOutput(if (source == null) message else "$message\n$source")
+}
+
+fun toolFailureOutput(message: String): List<UIMessagePart> = listOf(
+    UIMessagePart.Text(buildJsonObject { put("error", message) }.toString()).withToolErrorMarker()
+)
+
+/**
+ * 失败摘要：错误信息 + 第一条错误位置行 + 其余关键字段。
+ *
+ * 其余字段要留着：版本冲突带 `current_version`，命令失败带 `exitCode`，模型靠它们决定重试方式。正文
+ * （`content`、`stdout`、`diff` 之类）一律不进摘要——那正是关闭开关要藏起来的部分。摘要本身是纯文本，
+ * 再投影一次不会变样。
+ */
+fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
+    val texts = output.filterIsInstance<UIMessagePart.Text>()
+    val statuses = texts.mapNotNull { it.statusObject() }
+    val body = statuses.mapNotNull(::failureMessage).firstOrNull()
+        ?: texts.firstOrNull()?.text.orEmpty().replace("\\n", "\n")
+    val lines = body.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    val first = (lines.firstOrNull() ?: "Tool execution failed").clip()
+    val location = lines.drop(1).firstOrNull(::isToolErrorLocation)?.clip()
+        ?: statuses.firstNotNullOfOrNull(::stderrLine)?.clip()
+    val details = failureDetails(statuses)
+    val summary = buildString {
+        append(first)
+        if (location != null) append('\n').append(location)
+        if (details != null) append('\n').append(details)
+    }
+    // 打标记：摘要再投影一次不会变样，也不会被当成「成功的写入」压成参数
+    return listOf(UIMessagePart.Text(summary).withToolErrorMarker())
+}
+
+private fun JsonObject.failureMessage(): String? {
+    val error = (this["error"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val hint = (this["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it != error }
+    if (error != null && hint != null) return "$error: $hint"
+    if (error != null) return error
+    if (hint != null) return hint
+    if (this["timedOut"]?.jsonPrimitive?.booleanOrNull == true) return "Command timed out"
+    val exit = this["exitCode"]?.jsonPrimitive?.intOrNull
+    if (exit != null && exit != 0) return "Command exited with code $exit"
+    if (this["ok"]?.jsonPrimitive?.booleanOrNull == false) return "Tool reported failure"
+    if (this["success"]?.jsonPrimitive?.booleanOrNull == false) return "Tool reported failure"
+    return null
+}
+
+/** 命令失败时 stderr 的第一行通常就是真正的错误行。 */
+private fun stderrLine(status: JsonObject): String? =
+    (status["stderr"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        ?.lineSequence()?.map(String::trim)?.firstOrNull { it.isNotEmpty() }
+
+/** 状态对象里除正文以外的字段，压成一行 JSON；太长就不带。 */
+private fun failureDetails(statuses: List<JsonObject>): String? {
+    val parts = statuses.mapNotNull { status ->
+        val rest = JsonObject(status.filterKeys { it != "error" && it != "message" && it !in BULKY_KEYS })
+        if (rest.isEmpty()) null else rest.toString()
+    }
+    if (parts.isEmpty()) return null
+    val joined = parts.joinToString(" ")
+    return if (joined.length > FAILURE_DETAILS_LIMIT) null else "details: $joined"
+}
+
+private fun String.clip(): String = if (length <= SUMMARY_LINE_LIMIT) this else take(SUMMARY_LINE_LIMIT) + "…"
+
+private fun isToolErrorLocation(line: String): Boolean =
+    line.startsWith("at ") || line.startsWith("Caused by:") ||
+        Regex("(?:^|\\s)(?:[A-Za-z0-9_./-]+\\.(?:kt|java|rs|py|js|ts):\\d+|line \\d+)(?:\\b|$)")
+            .containsMatchIn(line)
+
+/** 给错误文本打标记，投影时才能把成功结果和失败结果分开。 */
+fun UIMessagePart.Text.withToolErrorMarker(): UIMessagePart.Text = copy(
+    metadata = buildJsonObject {
+        metadata?.forEach { (key, value) -> put(key, value) }
+        put(TOOL_ERROR_METADATA, true)
+    },
+)

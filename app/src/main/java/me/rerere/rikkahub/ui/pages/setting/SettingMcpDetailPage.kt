@@ -73,6 +73,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.ai.mcp.McpTool
+import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
@@ -162,7 +163,11 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                             commonOptions = server.commonOptions.copy(
                                 tools = server.commonOptions.tools.map {
                                     if (it.name == tool.name) {
-                                        it.copy(enable = tool.enable, needsApproval = tool.needsApproval)
+                                        it.copy(
+                                            enable = tool.enable,
+                                            needsApproval = tool.needsApproval,
+                                            type = tool.type,
+                                        )
                                     } else {
                                         it
                                     }
@@ -670,6 +675,7 @@ private fun McpToolsConfigure(
                 tool = tool,
                 onEnableChange = { onToolChange(tool.copy(enable = it)) },
                 onNeedsApprovalChange = { onToolChange(tool.copy(needsApproval = it)) },
+                onTypeChange = { onToolChange(tool.copy(type = it)) },
             )
         }
     }
@@ -680,6 +686,7 @@ private fun McpToolCard(
     tool: McpTool,
     onEnableChange: (Boolean) -> Unit,
     onNeedsApprovalChange: (Boolean) -> Unit,
+    onTypeChange: (McpToolType) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Card(
@@ -708,6 +715,16 @@ private fun McpToolCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // 类型一眼可见：收起状态下也能判断这个工具的结果会不会被回传
+                Tag(type = if (tool.type == McpToolType.READ) TagType.INFO else TagType.DEFAULT) {
+                    Text(
+                        text = stringResource(
+                            if (tool.type == McpToolType.READ) R.string.setting_mcp_tool_type_read
+                            else R.string.setting_mcp_tool_type_write
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
                 // 需要审批开关
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -752,8 +769,26 @@ private fun McpToolCard(
                     )
                 }
             }
-            // 展开后显示描述和参数
+            // 展开后显示类型、描述和参数
             if (expanded) {
+                Text(stringResource(R.string.setting_mcp_tool_type))
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    McpToolType.entries.forEachIndexed { index, type ->
+                        SegmentedButton(
+                            selected = tool.type == type,
+                            onClick = { onTypeChange(type) },
+                            shape = SegmentedButtonDefaults.itemShape(index, McpToolType.entries.size),
+                            colors = glassSegmentedButtonColors(),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (type == McpToolType.READ) R.string.setting_mcp_tool_type_read
+                                    else R.string.setting_mcp_tool_type_write
+                                )
+                            )
+                        }
+                    }
+                }
                 // 描述
                 if (!tool.description.isNullOrBlank()) {
                     Text(

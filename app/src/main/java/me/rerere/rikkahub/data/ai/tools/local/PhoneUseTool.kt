@@ -22,6 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.phoneuse.PhoneController
 import me.rerere.rikkahub.phoneuse.PhoneElement
@@ -72,6 +73,9 @@ private val ACTIONS = listOf(
     "observe", "screenshot", "tap", "long_press", "swipe", "scroll", "type", "press", "open_app", "list_apps", "wait",
 )
 
+/** 只是看一眼屏幕的动作：结果就是界面本身，模型必须看见。 */
+private val OBSERVE_ACTIONS = setOf("observe", "screenshot", "list_apps")
+
 /** 悬浮窗和通知里显示当前在做哪个动作；参数还在流式输出时解析不出来，返回 null */
 fun phoneUseActionOf(input: String): String? = runCatching {
     Json.parseToJsonElement(input).jsonObject["action"]?.jsonPrimitive?.contentOrNull
@@ -99,6 +103,11 @@ internal fun buildPhoneUseTool(
     )
     return Tool(
         name = PHONE_USE_TOOL_NAME,
+        // 看屏幕的动作回传界面；点按、输入这类动作只回传「执行了什么」
+        resultTypeForArguments = { args ->
+            val action = (args as? JsonObject)?.get("action")?.jsonPrimitive?.contentOrNull
+            if (action != null && action in OBSERVE_ACTIONS) ToolResultType.READ else ToolResultType.WRITE
+        },
         description = """
             Operate the user's Android phone: read the screen, tap, swipe, type and open apps.
             Workflow: open_app (or press home) first, then observe to get the on-screen elements, then act.

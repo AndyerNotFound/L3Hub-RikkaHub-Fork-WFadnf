@@ -51,12 +51,19 @@ data class McpOAuthState(
 }
 
 @Serializable
+enum class McpToolType {
+    READ,
+    WRITE,
+}
+
+@Serializable
 data class McpTool(
     val enable: Boolean = true,
     val name: String = "",
     val description: String? = null,
     val inputSchema: InputSchema? = null,
-    val needsApproval: Boolean = false
+    val needsApproval: Boolean = false,
+    val type: McpToolType = McpToolType.WRITE,
 )
 
 @Serializable

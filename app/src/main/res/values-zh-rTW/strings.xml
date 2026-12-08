@@ -787,6 +787,9 @@
   <string name="setting_mcp_page_name_desc">MCP伺服器的顯示名稱</string>
   <string name="setting_mcp_page_name_placeholder">例如：My MCP Server</string>
   <string name="setting_mcp_page_needs_approval">需要審核</string>
+  <string name="setting_mcp_tool_type">工具類型</string>
+  <string name="setting_mcp_tool_type_read">讀取類</string>
+  <string name="setting_mcp_tool_type_write">寫入類</string>
   <string name="setting_mcp_page_no_mcp_servers_found">找不到 MCP 伺服器</string>
   <string name="setting_mcp_page_save">保存</string>
   <string name="setting_mcp_page_server_url">伺服器地址</string>
@@ -928,6 +931,8 @@
   <string name="setting_provider_page_add_provider">添加提供商</string>
   <string name="setting_provider_page_add_provider_override">新增提供商覆寫</string>
   <string name="setting_provider_page_advanced_settings">進階設定</string>
+  <string name="setting_provider_tool_call_details">回傳工具呼叫詳情</string>
+  <string name="setting_provider_tool_call_details_desc">關閉後回傳讀取結果和失敗的工具呼叫；成功寫入只回傳呼叫參數。</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API 路徑</string>

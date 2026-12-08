@@ -733,6 +733,9 @@
   <string name="setting_mcp_page_name_desc">MCPサーバーの表示名</string>
   <string name="setting_mcp_page_name_placeholder">例：My MCP Server</string>
   <string name="setting_mcp_page_needs_approval">承認が必要</string>
+  <string name="setting_mcp_tool_type">ツールの種類</string>
+  <string name="setting_mcp_tool_type_read">読み取り</string>
+  <string name="setting_mcp_tool_type_write">書き込み</string>
   <string name="setting_mcp_page_no_mcp_servers_found">MCPサーバーが見つかりません</string>
   <string name="setting_mcp_page_save">保存</string>
   <string name="setting_mcp_page_server_url">サーバーURL</string>
@@ -875,6 +878,8 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_provider_page_add_provider">プロバイダーを追加</string>
   <string name="setting_provider_page_add_provider_override">プロバイダーオーバーライドを追加</string>
   <string name="setting_provider_page_advanced_settings">詳細設定</string>
+  <string name="setting_provider_tool_call_details">ツール呼び出しの詳細を返す</string>
+  <string name="setting_provider_tool_call_details_desc">オフの場合、読み取り結果と失敗した呼び出しを返します。成功した書き込みでは引数のみを返します。</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">APIパス</string>

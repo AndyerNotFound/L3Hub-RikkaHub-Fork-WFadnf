@@ -967,6 +967,9 @@
   <string name="setting_mcp_page_name_desc">Display name for the MCP server</string>
   <string name="setting_mcp_page_name_placeholder">e.g.: My MCP Server</string>
   <string name="setting_mcp_page_needs_approval">Needs Approval</string>
+  <string name="setting_mcp_tool_type">Tool type</string>
+  <string name="setting_mcp_tool_type_read">Read</string>
+  <string name="setting_mcp_tool_type_write">Write</string>
   <string name="setting_mcp_page_no_mcp_servers_found">No MCP servers found</string>
   <string name="setting_mcp_page_save">Save</string>
   <string name="setting_mcp_page_server_url">Server URL</string>
@@ -1405,6 +1408,8 @@
   <string name="setting_provider_page_add_provider">Add Provider</string>
   <string name="setting_provider_page_add_provider_override">Add Provider Override</string>
   <string name="setting_provider_page_advanced_settings">Advanced Settings</string>
+  <string name="setting_provider_tool_call_details">Return tool call details</string>
+  <string name="setting_provider_tool_call_details_desc">When off, return read results and failed tool calls. Successful writes return only their arguments.</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API Path</string>

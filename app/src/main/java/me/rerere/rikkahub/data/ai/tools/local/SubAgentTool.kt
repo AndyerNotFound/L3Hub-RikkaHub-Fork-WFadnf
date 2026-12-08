@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.subagent.DEFAULT_SUB_AGENT_WAIT_SECONDS
 import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
@@ -36,6 +37,8 @@ internal fun buildSubAgentTool(
 
     return Tool(
         name = SUB_AGENT_TOOL_NAME,
+        // 回传的是子代理会话 id 与派发状态，模型没有它就接不上后续
+        resultType = ToolResultType.READ,
         description = """
             Dispatch a self-contained task to a sub-agent. Sub-agents run in parallel in their own isolated context, so they do not consume this conversation's context. The sub-agent returns its result, not its intermediate steps.
             By default the call returns immediately. When the sub-agent finishes, its result is delivered back to this conversation automatically; do not poll for it and do not assume it has finished before the result arrives.
@@ -122,6 +125,8 @@ internal fun buildSubAgentAwaitTool(
     runner: BridgeSubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_AWAIT_TOOL_NAME,
+    // 等回来的是子代理的结论，不是需要藏起来的写入正文
+    resultType = ToolResultType.READ,
     description = """
         Wait for a sub-agent you dispatched earlier to finish its next round and return that result directly.
         Use it only when you already dispatched a task in background and cannot continue without its result. Do not sleep, poll, or dispatch the task again.
@@ -178,6 +183,8 @@ internal fun buildSubAgentListTool(
     runner: BridgeSubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_LIST_TOOL_NAME,
+    // 状态树就是读取结果
+    resultType = ToolResultType.READ,
     description = """
         List this conversation's sub-agent tree: every sub-agent dispatched from it and all reachable descendants, with name, state, and task title.
         running means it is working; completed means its latest round finished; failed means it ended without a result. Completed sub-agents may be continued while their bridge process is alive.

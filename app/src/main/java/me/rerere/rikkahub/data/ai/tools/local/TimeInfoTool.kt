@@ -4,6 +4,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
@@ -11,6 +12,7 @@ import java.util.Locale
 
 internal fun buildTimeInfoTool(): Tool = Tool(
     name = "get_time_info",
+    resultType = ToolResultType.READ,
     description = """
         Get the current local date and time info from the device.
         Returns year/month/day, weekday, ISO date/time strings, timezone, and timestamp.

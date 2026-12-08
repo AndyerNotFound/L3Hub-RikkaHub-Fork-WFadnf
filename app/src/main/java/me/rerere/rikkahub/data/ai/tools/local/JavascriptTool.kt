@@ -16,11 +16,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import kotlin.time.Duration.Companion.milliseconds
 
 internal fun buildJavascriptTool(): Tool = Tool(
     name = "eval_javascript",
+    // 计算结果是模型下一步要用的值；代码本来就在参数里，回传结果不额外泄露什么
+    resultType = ToolResultType.READ,
     description = """
         Execute JavaScript code using QuickJS engine (ES2020).
         The result is the value of the last expression in the code.

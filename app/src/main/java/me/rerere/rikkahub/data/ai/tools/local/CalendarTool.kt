@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import java.time.Instant
 import java.time.LocalDate
@@ -27,6 +28,7 @@ import java.time.ZonedDateTime
 
 internal fun buildCalendarQueryTool(context: Context): Tool = Tool(
     name = "calendar_query",
+    resultType = ToolResultType.READ,
     description = """
         Query calendar events on the user's device within a time range.
         Specify a custom interval with 'begin'/'end', or use the 'range' preset (today/week/month).

@@ -33,6 +33,8 @@ data class ProviderGuard(
     val quotaRefreshSeconds: Int = 120,
     // 用一条 cURL 命令覆写聊天请求
     val requestOverride: RequestOverride = RequestOverride(),
+    // 原样把工具结果交给模型；关闭后读取结果仍可回传，写入成功只回传参数
+    val toolCallDetailsEnabled: Boolean = true,
 ) {
     val hasRateLimit: Boolean
         get() = rpmLimit > 0 || tpmLimit > 0 || windows.any { it.isEnabled }

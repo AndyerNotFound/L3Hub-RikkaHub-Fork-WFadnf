@@ -531,6 +531,7 @@ private fun mergeTools(storedTools: List<McpTool>, serverTools: List<Tool>): Lis
             name = serverTool.name,
             description = serverTool.description,
             enable = true,
+            type = McpToolType.WRITE,
             inputSchema = serverTool.inputSchema.toSchema(),
         )
     }

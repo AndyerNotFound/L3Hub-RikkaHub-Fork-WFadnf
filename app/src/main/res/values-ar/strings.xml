@@ -888,6 +888,9 @@
   <string name="setting_mcp_page_name_invalid">يمكن أن يحتوي الاسم على أحرف إنجليزية وأرقام فقط</string>
   <string name="setting_mcp_page_name_placeholder">مثال: خادم MCP الخاص بي</string>
   <string name="setting_mcp_page_needs_approval">يتطلب موافقة</string>
+  <string name="setting_mcp_tool_type">نوع الأداة</string>
+  <string name="setting_mcp_tool_type_read">قراءة</string>
+  <string name="setting_mcp_tool_type_write">كتابة</string>
   <string name="setting_mcp_page_no_mcp_servers_found">لم يتم العثور على خوادم MCP</string>
   <string name="setting_mcp_page_save">حفظ</string>
   <string name="setting_mcp_page_server_url">عنوان URL للخادم</string>
@@ -1047,6 +1050,8 @@
   <string name="setting_provider_page_add_provider">إضافة مزوّد</string>
   <string name="setting_provider_page_add_provider_override">إضافة تجاوز للمزوّد</string>
   <string name="setting_provider_page_advanced_settings">إعدادات متقدمة</string>
+  <string name="setting_provider_tool_call_details">إرجاع تفاصيل استدعاء الأداة</string>
+  <string name="setting_provider_tool_call_details_desc">عند الإيقاف، تُعاد نتائج القراءة واستدعاءات الأدوات الفاشلة. عند نجاح الكتابة، تُعاد الوسائط فقط.</string>
   <string name="setting_provider_page_api_base_url">عنوان URL الأساسي لـ API</string>
   <string name="setting_provider_page_api_key">مفتاح API</string>
   <string name="setting_provider_page_api_path">مسار API</string>

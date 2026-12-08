@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getSelectedTTSProvider
@@ -20,6 +21,8 @@ internal fun buildTextToSpeechTool(
     settingsStore: SettingsStore,
 ): Tool = Tool(
     name = "text_to_speech",
+    // 回执只有 success:true，朗读的正文就在参数里
+    resultType = ToolResultType.READ,
     description = """
         Speak text aloud to the user using the device's text-to-speech engine.
         Use this when the user asks you to read something aloud, or when audio output is appropriate.

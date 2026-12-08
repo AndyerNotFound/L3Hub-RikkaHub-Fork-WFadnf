@@ -26,6 +26,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isTruncatedOutput
 import me.rerere.ai.ui.limitContext
+import me.rerere.ai.ui.projectToolResultsForModel
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.GUIDANCE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.TODO_REMINDER_TOOL_NAME
@@ -402,6 +403,12 @@ class ChatRequestFactory(
         } else {
             requestMessages + UIMessage.user(prompt)
         }
+        // 压缩请求同样要遵守「回传工具调用详情」：否则关掉开关后，写入的正文仍会经由摘要请求进入模型上下文
+        val projectedMessages = projectToolResultsForModel(
+            messages = messagesWithPrompt,
+            tools = turn.tools,
+            includeDetails = turn.providerSetting.guard.toolCallDetailsEnabled,
+        )
         val result = withRetry(
             policy = turn.settings.retryPolicy(),
             onRetry = { Log.w(TAG, "Compression request failed, retrying in ${it.delay}", it.cause) },
@@ -411,7 +418,7 @@ class ChatRequestFactory(
                 UsageTag(UsageSource.COMPRESSION, turn.assistant.id, turn.conversationId),
             ).generateText(
                 providerSetting = turn.providerSetting,
-                messages = messagesWithPrompt,
+                messages = projectedMessages,
                 params = params.copy(maxTokens = maxTokens),
             )
         }

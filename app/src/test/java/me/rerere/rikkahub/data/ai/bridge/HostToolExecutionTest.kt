@@ -6,13 +6,26 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonNull
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.projectToolResultForModel
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.uuid.Uuid
 
 class HostToolExecutionTest {
+    @Test
+    fun `host tool reply uses the same provider result projection`() {
+        val args = "{\"path\":\"a\"}"
+        val output = listOf(UIMessagePart.Text("full result"))
+
+        assertEquals(
+            listOf(UIMessagePart.Text(args)),
+            projectToolResultForModel(args, output, ToolResultType.WRITE, includeDetails = false),
+        )
+    }
+
     @Test
     fun `a write waits for an explicit decision and denial never executes it`() = runTest {
         var executed = false

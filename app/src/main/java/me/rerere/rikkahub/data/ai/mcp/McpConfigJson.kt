@@ -54,6 +54,7 @@ private data class McpToolEntry(
     val name: String,
     val enable: Boolean = true,
     val needsApproval: Boolean = false,
+    val type: McpToolType = McpToolType.WRITE,
 )
 
 /** 把全部 MCP 配置导出为可再次导入的 JSON。 */
@@ -101,6 +102,7 @@ private fun McpServerConfig.toExportEntry(): McpServerEntry = McpServerEntry(
                 name = tool.name,
                 enable = tool.enable,
                 needsApproval = tool.needsApproval,
+                type = tool.type,
             )
         },
 )
@@ -115,6 +117,8 @@ private fun JsonElement.toExportedConfig(): McpServerConfig? {
             enable = tool.boolean("enable") ?: true,
             name = name,
             needsApproval = tool.boolean("needsApproval") ?: false,
+            type = tool.string("type")?.let { value -> runCatching { McpToolType.valueOf(value.uppercase()) }.getOrNull() }
+                ?: McpToolType.WRITE,
         )
     }
     return createConfig(

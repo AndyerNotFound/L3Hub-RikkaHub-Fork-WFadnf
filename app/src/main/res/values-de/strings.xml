@@ -764,6 +764,9 @@
   <string name="setting_mcp_page_name_desc">Anzeigename für den MCP-Server</string>
   <string name="setting_mcp_page_name_placeholder">z. B.: Mein MCP-Server</string>
   <string name="setting_mcp_page_needs_approval">Genehmigung erforderlich</string>
+  <string name="setting_mcp_tool_type">Tool-Typ</string>
+  <string name="setting_mcp_tool_type_read">Lesen</string>
+  <string name="setting_mcp_tool_type_write">Schreiben</string>
   <string name="setting_mcp_page_no_mcp_servers_found">Keine MCP-Server gefunden</string>
   <string name="setting_mcp_page_save">Speichern</string>
   <string name="setting_mcp_page_server_url">Server-URL</string>
@@ -950,6 +953,8 @@
   <string name="setting_provider_page_add_provider">Anbieter hinzufügen</string>
   <string name="setting_provider_page_add_provider_override">Anbieter-Override hinzufügen</string>
   <string name="setting_provider_page_advanced_settings">Erweiterte Einstellungen</string>
+  <string name="setting_provider_tool_call_details">Tool-Aufrufdetails zurückgeben</string>
+  <string name="setting_provider_tool_call_details_desc">Wenn deaktiviert, werden Leseergebnisse und fehlgeschlagene Tool-Aufrufe zurückgegeben. Erfolgreiche Schreibvorgänge geben nur ihre Argumente zurück.</string>
   <string name="setting_provider_page_api_base_url">API-Basis-URL</string>
   <string name="setting_provider_page_api_key">API-Schlüssel</string>
   <string name="setting_provider_page_api_path">API-Pfad</string>

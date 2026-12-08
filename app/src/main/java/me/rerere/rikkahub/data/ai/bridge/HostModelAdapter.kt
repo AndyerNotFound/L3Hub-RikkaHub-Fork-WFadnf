@@ -13,6 +13,7 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.projectToolResultsForModel
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.UsageRecorder
 import me.rerere.rikkahub.data.ai.UsageSource
@@ -51,13 +52,18 @@ internal class HostModelAdapter(
             }
             val (_, params) = requests.bridgeStep(turn, emptyList())
             val decoded = BridgeMessages.decode(messages, conversation.currentMessages) { replay[it] }
+            val modelMessages = projectToolResultsForModel(
+                messages = decoded,
+                tools = tools,
+                includeDetails = turn.providerSetting.guard.toolCallDetailsEnabled,
+            )
             chat().updateBridgeConversation(childId) { it.updateCurrentMessages(decoded.filter { m -> m.role != me.rerere.ai.core.MessageRole.SYSTEM }) }
             val result = usage.wrap(
                 providers.getProviderByType(turn.providerSetting),
                 UsageTag(UsageSource.CHAT, turn.assistant.id, conversation.id),
             ).generateText(
                 providerSetting = turn.providerSetting,
-                messages = decoded,
+                messages = modelMessages,
                 params = params.copy(tools = tools, sessionId = conversation.id.toString()),
             )
             val reference = result.message.id.toString()

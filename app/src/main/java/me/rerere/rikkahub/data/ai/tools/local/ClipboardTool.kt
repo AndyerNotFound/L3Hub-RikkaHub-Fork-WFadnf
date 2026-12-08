@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai.tools.local
 
 import android.content.Context
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.utils.readClipboardText
 import me.rerere.rikkahub.utils.writeClipboardText
@@ -21,6 +23,13 @@ internal fun buildClipboardTool(context: Context): Tool = Tool(
         Use action: read or write. For write, provide text.
         Do NOT write to the clipboard unless the user has explicitly requested it.
     """.trimIndent().replace("\n", " "),
+    resultTypeForArguments = { args ->
+        if ((args as? JsonObject)?.get("action")?.jsonPrimitive?.contentOrNull == "read") {
+            ToolResultType.READ
+        } else {
+            ToolResultType.WRITE
+        }
+    },
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {

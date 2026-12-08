@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.db.fts.MessageSearchResult
@@ -30,6 +31,7 @@ fun createConversationTools(
 ): List<Tool> = listOf(
     Tool(
         name = "recent_chats",
+        resultType = ToolResultType.READ,
         description = """
             List the user's recent conversations with you to understand their preferences and ongoing topics.
             Returns conversation titles and the date of last activity, ordered by pinned first then most recently updated.
@@ -75,6 +77,7 @@ fun createConversationTools(
 
 private fun conversationSearchTool(search: suspend (query: String) -> List<MessageSearchResult>) = Tool(
     name = "conversation_search",
+    resultType = ToolResultType.READ,
     description = """
         Full-text search across the user's past conversations to recall specific information they mentioned before.
         Use focused keywords. Run multiple searches with different keywords if needed.
@@ -132,6 +135,7 @@ fun createMemoryConversationTools(
     conversationSearchTool { query -> conversationRepo.searchMessagesOfAssistants(query, assistantIds) },
     Tool(
         name = "conversation_read",
+        resultType = ToolResultType.READ,
         description = """
             Read the messages of one conversation in full, by position.
             Use it when a message you were given was cut off, or a search snippet needs its surrounding context.

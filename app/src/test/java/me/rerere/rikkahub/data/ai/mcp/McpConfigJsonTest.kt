@@ -33,6 +33,7 @@ class McpConfigJsonTest {
         assertEquals(listOf("web_search"), server.commonOptions.tools.map { it.name })
         assertFalse(server.commonOptions.tools.single().enable)
         assertTrue(server.commonOptions.tools.single().needsApproval)
+        assertEquals(McpToolType.WRITE, server.commonOptions.tools.single().type)
     }
 
     @Test
@@ -74,13 +75,14 @@ class McpConfigJsonTest {
     fun `export drops tools without a name`() {
         val server = sse().copy(
             commonOptions = sse().commonOptions.copy(
-                tools = listOf(McpTool(name = ""), McpTool(name = "ok")),
+                tools = listOf(McpTool(name = ""), McpTool(name = "ok", type = McpToolType.WRITE)),
             )
         )
 
         val restored = parseMcpServersFromJson(exportMcpServersToJson(listOf(server))).single()
 
         assertEquals(listOf("ok"), restored.commonOptions.tools.map { it.name })
+        assertEquals(McpToolType.WRITE, restored.commonOptions.tools.single().type)
     }
 
     @Test
@@ -130,6 +132,17 @@ class McpConfigJsonTest {
         assertEquals(listOf("X-API-Key" to "key"), server.commonOptions.headers)
         assertTrue(server.commonOptions.enable)
         assertTrue(server.commonOptions.tools.isEmpty())
+    }
+
+    @Test
+    fun `unclassified imported MCP tools default to write`() {
+        val json = """
+            {"mcpServers": [{"name": "demo", "url": "https://example.com/mcp", "tools": [{"name": "unknown"}]}]}
+        """.trimIndent()
+
+        val tool = parseMcpServersFromJson(json).single().commonOptions.tools.single()
+
+        assertEquals(McpToolType.WRITE, tool.type)
     }
 
     @Test

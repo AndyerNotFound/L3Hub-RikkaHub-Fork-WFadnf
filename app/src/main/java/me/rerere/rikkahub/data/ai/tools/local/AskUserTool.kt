@@ -6,6 +6,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 
 const val ASK_USER_TOOL_NAME = "ask_user"
 
@@ -79,6 +80,7 @@ internal fun buildAskUserTool(): Tool = Tool(
         )
     },
     needsApproval = { true },
+    resultType = ToolResultType.READ,
     execute = {
         error("ask_user tool should be handled by HITL flow")
     }

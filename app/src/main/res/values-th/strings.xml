@@ -750,6 +750,9 @@
   <string name="setting_mcp_page_header_name">ชื่อส่วนหัว</string>
   <string name="setting_mcp_page_name_placeholder">เช่น: เซิร์ฟเวอร์ MCP ของฉัน</string>
   <string name="setting_mcp_page_needs_approval">ต้องได้รับการอนุมัติ</string>
+  <string name="setting_mcp_tool_type">ประเภทเครื่องมือ</string>
+  <string name="setting_mcp_tool_type_read">อ่าน</string>
+  <string name="setting_mcp_tool_type_write">เขียน</string>
   <string name="setting_mcp_page_no_mcp_servers_found">ไม่พบเซิร์ฟเวอร์ MCP</string>
   <string name="setting_mcp_page_save">บันทึก</string>
   <string name="setting_mcp_page_server_url">URL ของเซิร์ฟเวอร์</string>
@@ -915,6 +918,8 @@
   <string name="setting_provider_page_add_provider">เพิ่มผู้ให้บริการ</string>
   <string name="setting_provider_page_add_provider_override">เพิ่มการแทนที่ผู้ให้บริการ</string>
   <string name="setting_provider_page_advanced_settings">การตั้งค่าขั้นสูง</string>
+  <string name="setting_provider_tool_call_details">ส่งคืนรายละเอียดการเรียกใช้เครื่องมือ</string>
+  <string name="setting_provider_tool_call_details_desc">เมื่อปิด จะส่งคืนผลการอ่านและการเรียกใช้ที่ล้มเหลว การเขียนที่สำเร็จจะส่งคืนเฉพาะอาร์กิวเมนต์</string>
   <string name="setting_provider_page_api_base_url">URL ฐานของ API</string>
   <string name="setting_provider_page_api_key">คีย์ API</string>
   <string name="setting_provider_page_api_path">พาธ API</string>

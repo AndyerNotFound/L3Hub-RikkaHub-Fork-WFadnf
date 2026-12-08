@@ -7,8 +7,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.sum
 import me.rerere.ai.provider.PriceRuleContext
@@ -16,11 +14,14 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.UsageCost
 import me.rerere.ai.provider.estimateCost
 import me.rerere.ai.ui.StreamChunkHandler
-import me.rerere.ai.ui.isTruncatedOutput
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.finishReasoning
+import me.rerere.ai.ui.hasToolError
+import me.rerere.ai.ui.isTruncatedOutput
+import me.rerere.ai.ui.projectToolResultsForModel
+import me.rerere.ai.ui.toolFailureOutput
 import me.rerere.ai.util.json
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -105,6 +106,11 @@ internal class AgentLoop(
         appendPendingParts()
         val current = message
         val step = hooks.prepareStep(if (current == null) history else history + current)
+        val modelMessages = projectToolResultsForModel(
+            messages = step.messages,
+            tools = request.tools + request.executorOnlyTools,
+            includeDetails = request.providerSetting.guard.toolCallDetailsEnabled,
+        )
         val params = step.params.copy(tools = request.tools)
         val base = current?.let { it.copy(modelId = it.modelId ?: params.model.id) }
             ?: UIMessage(
@@ -114,9 +120,9 @@ internal class AgentLoop(
             )
         val stepAtMillis = System.currentTimeMillis()
         val output = if (request.stream) {
-            stream(step.messages, params, base, stepAtMillis)
+            stream(modelMessages, params, base, stepAtMillis)
         } else {
-            generate(step.messages, params, base, stepAtMillis)
+            generate(modelMessages, params, base, stepAtMillis)
         }
         // 上下文挤占导致输出被截断（没写满配置的输出上限）：去掉未执行的工具调用——参数可能写到一半，
         // 发给模型会被拒绝——保留已生成的正文，结束本轮。调用方把半截回复压进摘要后重新请求，
@@ -251,7 +257,11 @@ internal class AgentLoop(
         if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
         val output = execute(tool)
         updateTool(tool.toolCallId) {
-            it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
+            it.copy(
+                output = output,
+                executionError = it.executionError || it.approvalState is ToolApprovalState.Denied || hasToolError(output),
+                finishedAt = if (runs) Clock.System.now() else it.finishedAt,
+            )
         }
     }
 
@@ -267,7 +277,9 @@ internal class AgentLoop(
         }
         val finished = Clock.System.now()
         results.forEach { (toolCallId, output) ->
-            updateTool(toolCallId) { it.copy(output = output, finishedAt = finished) }
+            updateTool(toolCallId) {
+                it.copy(output = output, executionError = it.executionError || hasToolError(output), finishedAt = finished)
+            }
         }
     }
 
@@ -291,7 +303,7 @@ internal class AgentLoop(
 
     private suspend fun execute(tool: UIMessagePart.Tool): List<UIMessagePart> =
         when (val state = tool.approvalState) {
-            is ToolApprovalState.Denied -> errorOutput(
+            is ToolApprovalState.Denied -> toolFailureOutput(
                 "Tool execution denied by user. Reason: ${state.reason.ifBlank { "No reason provided" }}"
             )
 
@@ -308,8 +320,8 @@ internal class AgentLoop(
     } catch (e: CancellationException) {
         // 取消必须向上传播，否则停止生成会被误报为工具执行错误
         throw e
-    } catch (e: Throwable) {
-        errorOutput("[${e.javaClass.name}] ${e.message}\n${e.stackTraceToString()}")
+    } catch (e: Exception) {
+        toolFailureOutput(e)
     }
 
     private fun findTool(name: String) =
@@ -332,9 +344,6 @@ internal class AgentLoop(
 
 private fun UIMessagePart?.isModelsTurn() =
     (this is UIMessagePart.Tool && isExecuted) || this is UIMessagePart.Notice
-
-private fun errorOutput(error: String): List<UIMessagePart> =
-    listOf(UIMessagePart.Text(buildJsonObject { put("error", error) }.toString()))
 
 // 把本步的 usage、费用和生成耗时累加到之前步骤的统计上；接收者只带本步的 usage。
 // 流式预览不结算费用，避免每个 chunk 都按规则算一遍；这一步结束时才用最终 usage 入账。

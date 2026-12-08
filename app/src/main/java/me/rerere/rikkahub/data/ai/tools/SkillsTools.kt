@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import me.rerere.rikkahub.data.skills.SkillMetadata
@@ -29,6 +30,7 @@ fun createSkillToolForCatalog(allSkills: List<SkillMetadata>): Tool = buildSkill
 
 private fun buildSkillTool(available: List<SkillMetadata>): Tool = Tool(
     name = "use_skill",
+    resultType = ToolResultType.READ,
     description = """
         Load and apply a skill to get specialized instructions or capabilities.
         Call this tool when the user's request matches one of the available skills.

@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 
 private val CHART_STYLES = listOf("line", "bar", "scatter")
@@ -22,6 +23,8 @@ private val HEX_COLOR_REGEX = Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 internal fun buildChartDisplayTool(): Tool = Tool(
     name = "chart_display",
+    // 回执只有「画好了 / 参数不对」，没有需要藏起来的正文
+    resultType = ToolResultType.READ,
     description = """
         Display a line, bar, or scatter chart to the user inside the chat.
         For line and bar charts, every series must use 'values' (numbers aligned by position with x_axis.data)

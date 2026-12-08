@@ -7,8 +7,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
+import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.toolFailureOutput
+import me.rerere.ai.ui.toolFailureSummary
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.tools.local.SUB_AGENT_AWAIT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.SUB_AGENT_LIST_TOOL_NAME
@@ -56,13 +59,19 @@ internal class HostToolAdapter(
                 val name = frame.getValue("name").jsonPrimitive.content
                 val args = frame.getValue("arguments")
                 require(args.toString().toByteArray().size <= BRIDGE_BODY_BYTES)
-                suspend fun resolve(): me.rerere.ai.core.Tool {
+                // 委托快照可能在弹窗期间变化，审批后要再解析一次；解析时顺手取回本轮的开关与工具定义
+                var resolved: Tool? = null
+                var includeDetails = true
+                suspend fun resolve(): Tool {
                     check(childId !in stopped) { "Sub-agent was stopped" }
                     val child = conversations.getConversationById(childId) ?: error("Sub-agent was deleted")
                     val delegation = child.config?.bridgeDelegation ?: error("No delegated capability snapshot")
                     check(frame.getValue("agent_uid").jsonPrimitive.content == delegation.uid) { "Sub-agent identity mismatch" }
                     check(name in delegation.allowedTools) { "Tool is outside the delegated capability snapshot" }
-                    return requests.createContext(settings.awaitLoaded(), child).tools.firstOrNull { it.name == name }
+                    val turn = requests.createContext(settings.awaitLoaded(), child)
+                    includeDetails = turn.providerSetting.guard.toolCallDetailsEnabled
+                    return turn.tools.firstOrNull { it.name == name }
+                        ?.also { resolved = it }
                         ?: error("Tool was disabled since dispatch")
                 }
                 val callId = frame.getValue("call_id").jsonPrimitive.content
@@ -73,16 +82,25 @@ internal class HostToolAdapter(
                     // Delegation can wait on another host request, so it must not hold the write lock.
                     if (name in setOf(SUB_AGENT_TOOL_NAME, SUB_AGENT_AWAIT_TOOL_NAME, SUB_AGENT_LIST_TOOL_NAME)) execute()
                     else writes.withLock { execute() }
-                } ?: HostToolOutcome(ToolApprovalState.Denied("Host tool timed out"), listOf(UIMessagePart.Text("Host tool timed out")))
+                } ?: HostToolOutcome(
+                    ToolApprovalState.Denied("Host tool timed out"),
+                    toolFailureOutput("Host tool timed out"),
+                )
                 chat().updateBridgeConversation(childId) { conversation ->
                     conversation.updateCurrentMessages(BridgeMessages.updateLastTool(conversation.currentMessages, part) {
-                        it.copy(output = outcome.output, approvalState = outcome.decision)
+                        it.copy(output = outcome.output, approvalState = outcome.decision, executionError = outcome.failed)
                     })
                 }
+                val modelOutput = outcome.modelOutput(
+                    args = args,
+                    toolName = name,
+                    tool = resolved,
+                    includeDetails = includeDetails,
+                )
                 buildJsonObject {
                     put("type", "tool_reply"); put("id", id)
-                    put("content", outcome.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text })
-                    put("error", outcome.decision is ToolApprovalState.Denied)
+                    put("content", modelOutput.textOnly())
+                    put("error", outcome.failed)
                 }
             } finally {
                 jobs.remove(job)
@@ -90,10 +108,17 @@ internal class HostToolAdapter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // 桥接侧拿到的是错误摘要，不是异常栈；写不进去的原因要原样交给 LLL
+            val summary = toolFailureSummary(toolFailureOutput(e)).textOnly()
             buildJsonObject {
                 put("type", "tool_reply"); put("id", id)
-                put("content", "Host tool refused or failed (${e::class.simpleName})"); put("error", true)
+                put("content", summary)
+                put("error", true)
             }
         }
     }
 }
+
+/** 桥接回复只带文本，媒体结果（截图等）保留在会话里由界面渲染。 */
+private fun List<UIMessagePart>.textOnly(): String =
+    filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }

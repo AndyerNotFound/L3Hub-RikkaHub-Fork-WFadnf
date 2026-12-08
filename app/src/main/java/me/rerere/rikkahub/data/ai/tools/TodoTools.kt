@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.MAX_TODO_ITEMS
 import me.rerere.rikkahub.data.model.MAX_TODO_TEXT_CHARS
@@ -40,6 +41,8 @@ fun createTodoTools(
 ): List<Tool> = listOf(
     Tool(
         name = TODO_WRITE_TOOL_NAME,
+        // 清单内容就在参数里，回执只是统计，不需要藏
+        resultType = ToolResultType.READ,
         description = """
             Create or replace the task list for this conversation. Use it for multi-step work so progress survives context compression.
             Pass the full list every time: it replaces the previous one. Keep exactly one item in_progress, mark items completed as soon as they are done,
