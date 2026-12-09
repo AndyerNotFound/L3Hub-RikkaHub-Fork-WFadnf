@@ -283,8 +283,10 @@ internal fun createShellTool(
                 UIMessagePart.Text(
                     buildJsonObject {
                         put("exitCode", result.exitCode)
-                        put("stdout", target.maskText(result.stdout))
-                        put("stderr", target.maskText(result.stderr))
+                        // 命令输出按用户数据处理：不套 maskText。shell 的 `~` 落在 HOME，不落在工作区，
+                        // 把真路径遮成 `~/b` 之后模型照抄 `cat ~/b` 必然踩空
+                        put("stdout", result.stdout)
+                        put("stderr", result.stderr)
                         put("timedOut", result.timedOut)
                         if (result.truncated) put("truncated", true)
                         put("workspace", target.name)
@@ -334,7 +336,8 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
         listOf(
             UIMessagePart.Text(
                 result.task.toJson(target) {
-                    put("output", target?.maskText(result.output) ?: result.output)
+                    // 同上：读回来的命令输出是用户数据，遮罩只会制造 shell 展开不了的路径
+                    put("output", result.output)
                     if (result.skippedBytes > 0) {
                         put("skippedBytes", result.skippedBytes)
                         put("note", "Earlier output was omitted. The full log is at ${target?.maskText(result.task.logPath) ?: result.task.logPath}.")
