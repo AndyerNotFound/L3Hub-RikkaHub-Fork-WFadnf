@@ -69,6 +69,7 @@ import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
+import me.rerere.ai.util.logResponseContent
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.ai.util.next
@@ -448,8 +449,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
                 type: String?,
                 data: String
             ) {
-                // 逐 chunk 的原始报文只在打开该 tag 的 DEBUG 时记录：流式时每秒上百条，写进 logd 会把主线程一起拖住
-                if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "onEvent: type=$type, data=$data")
+                logResponseContent(TAG) { "onEvent: type=$type, data=$data" }
                 try {
                     val result = decoder.accept(SseEvent(id = id, event = type, data = data))
                     sendChunks(result.chunks)
@@ -469,7 +469,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
                 try {
                     if (!bodyRaw.isNullOrBlank()) {
                         val bodyElement = Json.parseToJsonElement(bodyRaw)
-                        Log.i(TAG, "Error response: $bodyElement")
+                        logResponseContent(TAG) { "Error response: $bodyElement" }
                         exception = bodyElement.parseErrorDetail()
                     }
                 } catch (e: Throwable) {

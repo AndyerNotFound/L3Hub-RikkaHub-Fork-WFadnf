@@ -9,7 +9,13 @@ plugins {
 
 android {
     namespace = "com.l3hub.database.wfadnf"
-    compileSdk = 37
+    // 与 :app 保持一致：Compose BOM 2026.12.00 里的 Compose 1.13 要求 compileSdk ≥ 37.1，
+    // 停在 37.0 会在 checkReleaseAarMetadata 阶段直接失败
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.l3hub.database.wfadnf"

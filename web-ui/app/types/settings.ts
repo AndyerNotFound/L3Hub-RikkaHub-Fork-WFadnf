@@ -14,6 +14,7 @@ export interface DisplaySetting {
   codeBlockAutoWrap: boolean;
   codeBlockAutoCollapse: boolean;
   showLineNumbers: boolean;
+  enableLatexRendering: boolean;
   sendOnEnter: boolean;
   chatScrollMode: "pin_message" | "follow_reply";
   /** 输入框上方的上下文用量样式；OFF 关闭整块 */

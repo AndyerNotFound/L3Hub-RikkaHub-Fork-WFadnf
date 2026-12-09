@@ -373,6 +373,17 @@ data class MotionBlurSetting(
 )
 
 @Serializable
+enum class ChainOfThoughtStyle {
+    // 卡片包裹，步骤之间用时间线串起来
+    @SerialName("card")
+    CARD,
+
+    // 无容器，步骤以图标 + 文字平铺在消息流里
+    @SerialName("text")
+    TEXT,
+}
+
+@Serializable
 data class DisplaySetting(
     val userAvatar: Avatar = Avatar.Dummy,
     val userNickname: String = "",
@@ -380,8 +391,8 @@ data class DisplaySetting(
     val showAssistantBubble: Boolean = false,
     val splitAssistantBubbleByParagraph: Boolean = false,
     val bubbleOpacity: Float = 1.0f,
-    val showModelIcon: Boolean = true,
-    val showModelName: Boolean = true,
+    val showModelIcon: Boolean = false,
+    val showModelName: Boolean = false,
     val showDateTimeInMessage: Boolean = false,
     val showTokenUsage: Boolean = true,
     // 顶栏下方的限额折叠条：收起时一行摘要，展开后看当前渠道的限流与限额
@@ -410,6 +421,8 @@ data class DisplaySetting(
     val autoCloseThinking: Boolean = true,
     // 折叠的思考卡标题取思考内容的第一句，关掉则只显示思考时长
     val showThinkingSummary: Boolean = true,
+
+    val chainOfThoughtStyle: ChainOfThoughtStyle = ChainOfThoughtStyle.CARD,
     val updateCheckDisabledUntilEpochMillis: Long = 0L,
     val showMessageJumper: Boolean = true,
     val messageJumperOnLeft: Boolean = false,
@@ -456,7 +469,8 @@ data class DisplaySetting(
     val pasteLongTextAsFile: Boolean = false,
     val pasteLongTextThreshold: Int = 1000,
     val sendOnEnter: Boolean = false,
-    val chatScrollMode: ChatScrollMode = ChatScrollMode.PIN_MESSAGE,
+    val chatScrollMode: ChatScrollMode = ChatScrollMode.FOLLOW_REPLY,
+    val swipeToConversationMap: Boolean = true,
     val enableLatexRendering: Boolean = true,
     val enableQuoteHighlight: Boolean = false,
     val showTopBarBackground: Boolean = false,
