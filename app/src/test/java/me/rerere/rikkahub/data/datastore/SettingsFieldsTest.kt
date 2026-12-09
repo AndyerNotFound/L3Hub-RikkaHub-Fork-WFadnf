@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.core.ResultQueryMode
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
@@ -17,6 +18,7 @@ import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.Tag
 import me.rerere.rikkahub.data.model.ToolOverride
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.PaletteColors
@@ -500,6 +502,13 @@ private val SAMPLE = Settings(
             parameters = """{"type":"object","properties":{}}""",
         )
     ),
+    toolRuntime = mapOf(
+        "workspace_read_file" to ToolRuntimeSetting(
+            returnDetails = false,
+            minRounds = 3,
+            resultModes = setOf(ResultQueryMode.LINE_RANGE),
+        )
+    ),
     webDavConfig = WebDavConfig(url = "https://dav.example.com"),
     s3Config = S3Config(bucket = "backup"),
     uploadS3Config = S3Config(bucket = "upload"),
@@ -585,6 +594,7 @@ private val STORED_KEYS = setOf(
     "enabled_search_service_ids",
     "mcp_servers",
     "tool_overrides",
+    "tool_runtime",
     "webdav_config",
     "s3_config",
     "upload_s3_config",
