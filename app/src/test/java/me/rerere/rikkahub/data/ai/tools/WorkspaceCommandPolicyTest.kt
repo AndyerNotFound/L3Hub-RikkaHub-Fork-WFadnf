@@ -70,6 +70,31 @@ class WorkspaceCommandPolicyTest {
     }
 
     @Test
+    fun `environment probes are readable without approval`() {
+        listOf(
+            "date",
+            "date -u",
+            "date +%F",
+            "whoami",
+            "id",
+            "uname -m",
+            "hostname",
+            "seq 1 5",
+            "seq 1 5; date",
+        ).forEach { command ->
+            assertTrue(command, WorkspaceCommandPolicy.isReadOnly(command))
+        }
+        // 能改状态的写法仍然要审批
+        listOf(
+            "date -s 2020-01-01",
+            "date --set=2020-01-01",
+            "hostname evil",
+        ).forEach { command ->
+            assertFalse(command, WorkspaceCommandPolicy.isReadOnly(command))
+        }
+    }
+
+    @Test
     fun `risk classification separates read write and dangerous`() {
         listOf("ls -la", "git status", "rg foo src", "cat README.md").forEach { command ->
             assertEquals(command, WorkspaceCommandPolicy.Risk.READ_ONLY, WorkspaceCommandPolicy.classify(command))

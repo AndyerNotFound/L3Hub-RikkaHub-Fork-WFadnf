@@ -16,6 +16,8 @@ internal object WorkspaceCommandPolicy {
         "file", "stat", "du", "df", "pwd", "echo", "printf", "basename", "dirname",
         "realpath", "readlink", "sort", "uniq", "cut", "tr", "jq", "which", "type",
         "diff", "comm", "column", "nl", "od", "xxd", "strings", "md5sum", "sha256sum",
+        // 探测环境用的纯查询：模型反复重试「现在是几点/谁在跑/什么内核」时不该每题一次审批
+        "date", "whoami", "id", "uname", "hostname", "seq",
         "git",
     )
 
@@ -116,6 +118,9 @@ internal object WorkspaceCommandPolicy {
             "uniq" -> args.count { !it.startsWith("-") } <= 1
             "diff" -> args.none { it.startsWith("--output") }
             "xxd" -> args.none { it == "-r" }
+            // date 能改系统时钟，hostname 能改主机名：只放行纯查询的写法
+            "date" -> args.none { it == "-s" || it.startsWith("--set") }
+            "hostname" -> args.isEmpty()
             "type", "which" -> true
             else -> true
         }

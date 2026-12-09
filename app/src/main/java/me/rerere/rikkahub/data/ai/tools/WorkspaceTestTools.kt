@@ -184,6 +184,12 @@ internal fun createTestTool(
                 }
             })
             put("output", summary.rawTail)
+            // 框架缺失或命令根本跑不起来时 diagnostics 一定是空的：只说「0 通过 0 失败」
+            // 会让模型以为测试文件是空的，把最后一行输出带出来才分得清
+            noDiagnosticsHint(output, result.exitCode, result.timedOut, summary.diagnostics.size)?.let { line ->
+                put("reason", "no_diagnostics")
+                put("hint", line)
+            }
         }
         listOf(UIMessagePart.Text(target.maskText(payload.toString())))
     },
@@ -191,3 +197,19 @@ internal fun createTestTool(
 
 private fun kotlinx.serialization.json.JsonObject.str(name: String): String? =
     this[name]?.jsonPrimitive?.contentOrNull
+
+/**
+ * 测试进程非零退出却一条 diagnostics 都没有时，返回最后一行非空输出作为线索。
+ *
+ * 框架没装（`No module named pytest`）和「测试文件是空的」在计数上长得一模一样，
+ * 不补一句原始输出，模型只会再跑一遍同样的命令。
+ */
+internal fun noDiagnosticsHint(
+    output: String,
+    exitCode: Int,
+    timedOut: Boolean,
+    diagnosticCount: Int,
+): String? {
+    if (timedOut || exitCode == 0 || diagnosticCount > 0) return null
+    return output.lineSequence().map(String::trim).lastOrNull(String::isNotEmpty)
+}

@@ -75,6 +75,27 @@ class HostShellRunner : WorkspaceShellRunner {
 // 单个流保留的最大字符数, 防止命令疯狂输出导致 OOM 或撑爆 LLM 上下文
 const val MAX_OUTPUT_CHARS = 128 * 1024
 
+/**
+ * proot 在宿主不允許 bind `/dev/full` 時, 每條命令都會往 stderr 寫這一行。
+ *
+ * 它跟命令本身無關, 卻讓模型每次都要判斷一次「這是不是出錯了」, 也是 `workspace_git` 把
+ * stderr 拼進 porcelain 記錄的燃料。只認這一個前綴, 不做寬鬆的正則清洗。
+ */
+private const val PROOT_BINDING_WARNING_PREFIX =
+    "proot warning: can't sanitize binding \"/dev/full\""
+
+/** 去掉已知的 proot 綁定警告行; 其餘 stderr 原樣保留。 */
+internal fun String.withoutProotBindingWarning(): String {
+    if (!contains(PROOT_BINDING_WARNING_PREFIX)) return this
+    var removed = false
+    val kept = lineSequence()
+        .filterNot { line ->
+            line.trim().startsWith(PROOT_BINDING_WARNING_PREFIX).also { drop -> removed = removed || drop }
+        }
+        .toList()
+    return if (removed) kept.joinToString("\n") else this
+}
+
 // 进程退出后等采集线程读完管道的时间。父进程退出但管道还被孙进程持有时读不到 EOF,
 // 这里不能无限等; 但也不能等不到就当读完了——没读完时把 truncated 置上, 让调用方知道
 // 这份输出可能是不完整的。
@@ -116,7 +137,7 @@ fun Process.readResult(
         return WorkspaceCommandResult(
             exitCode = if (finished) exitValue() else -1,
             stdout = stdout.text(),
-            stderr = stderr.text(),
+            stderr = stderr.text().withoutProotBindingWarning(),
             timedOut = !finished,
             truncated = stdout.truncated || stderr.truncated || !stdoutDrained || !stderrDrained,
         )
