@@ -1791,3 +1791,67 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
 - **文案**：8 种语言的 `strings.xml` 先取 Fork 版本，再把上游新增的 31 个键补进去。在用的 25 个已按各语言补齐翻译；`deep_thinking_seconds`、`chat_page_folder_add`、`setting_display_page_auto_compress_*` 这 6 个当前没有引用，留英文原文。
 - **版本号**：本次只合代码，`versionCode` / `versionName`（352 / `L.3.2.30.174`）未动，出包时再统一决定。
 - **验证**：本机不编译，行为验证走 CI 单测（push 即触发）；真机观感未实测。
+
+## 同步上游 3.3.4（2026-12-09）
+
+上游 30 个提交，`17739023e..619fe7c75`，合并进 `sync/upstream-3.3.4`，31 处冲突。
+
+### 上游这一轮带来的功能
+
+- **思考与工具步骤双样式**：新增 `ChainOfThoughtStyle`（`CARD` / `TEXT`）。
+  文本样式没有卡片衬底，步骤以图标 + 文字平铺进消息流，折叠后整组收成一行摘要
+  （`ThinkingStepsSummary`：生成中显示当前步骤，结束后汇总「思考了 N 秒 · 调用了 N 个工具」）；
+  卡片样式保持原样。设置入口在显示设置的思考卡里。
+- **左滑进入对话地图开关**：`DisplaySetting.swipeToConversationMap`，关掉后从菜单打开的
+  对话地图仍可右滑返回（`ChatList` 的 `canEnterPreview` 拆成两件事）。
+- Kimi 搜索服务、小力孩文游 AI 提供商、Thinking Machines 与 happywan 图标。
+- 消息默认不显示模型图标与名称（`showModelIcon` / `showModelName` 默认改 `false`）。
+- 发布版不再把对话内容写进 logcat：`logResponseContent` 只在 DEBUG 构建里打印，
+  替掉各处手写的 `if (Log.isLoggable(TAG, Log.DEBUG))`。
+- 落单代理字符修复（`SurrogateUtils`，`replaceLoneSurrogates` / `splitSqliteMergedSurrogates`）、
+  Google 模型列表缺 `supportedGenerationMethods` 时跳过而不是崩、OpenAI Realtime 听写停止时等最终转写。
+- 依赖升级：AGP 9.4.1、Kotlin 2.5.0、Compose BOM 2026.12.00、Material3 1.5.0 正式版、
+  CameraX 1.7.0、haze 2.2.0、okhttp 5.5.1、ktor 3.6.2、jsch 2.28.9、bouncycastle 1.87；
+  库模块 `compileSdk` 升到 37.2（Compose 1.13 的 aar 元数据要求 ≥ 37.1）。
+
+### 取舍与实现差异
+
+- **`ChainOfThought.kt` 整份重写**：上游把「折叠控制条 / 摘要行 / 步骤内容」拆成几个私有
+  composable，本仓的卡片样式还要走 `adaptiveShape`、全宽组件、`MotionExpandCollapse`
+  收放与描边，两边的结构对不上，逐块合会留下一半断掉的调用。现在按
+  「CARD / TEXT 双样式 × 本仓动效卡」重写：卡片样式保留时间线连线、第二行进度条
+  （`ChainOfThoughtProgress` 的波浪条 + 耗时）、`MotionExpandCollapse` 收放；
+  文本样式用上游的摘要行 + 右向箭头，展开内容左侧一条竖线，耗时直接跟在标题后面。
+  `ChainOfThoughtScope` 新增 `style` 字段，`stepLabelTextStyle` / `stepLabelColor` /
+  `stepIconTint` / `StepContentBlock` 四个扩展按样式取值。
+- **`ChatMessageReasoning.kt`**：保留本仓的滚动标题（`extractLatestThinkingTitle` 取最新短句、
+  `motionBlurOnToggle` 做几何切换的模糊、断在半路的段按失败收尾、只有确实在写才计时），
+  叠加上游的 style 感知：`previewWhileLoading = style == CARD`，文本样式生成中不自动展开
+  100dp 预览；标题前缀「深度思考 · 」只在卡片样式出现。
+- **`ChatMessageTools.kt`**：保留本仓的图标切换动画（slide + fade + scale 同参同档），
+  图标与着色换成上游的 `stepIconTint(failed)` / `stepLabelColor(failed)` / `stepLabelMaxLines`；
+  `expanded` 初值改成「卡片样式才跟随 `showToolCallOutput`，文本样式一律先收起」；
+  合并时带出的重复 `val failed` 删掉一份（保留本仓那版）。
+- **`ChatMessage.kt`**：`border` 与 `collapsedSummary` 两边都留。文本样式下思考卡的
+  材质、描边与配色全部不挂，只把步骤平铺进消息流；`collapsedVisibleCount` 文本样式收成
+  0（单步时为 1），卡片样式沿用 `COLLAPSED_VISIBLE_STEPS` 并保留待审批步骤。
+  纯思考块（`isReasoningOnlyBlock`）在折叠态用自适应宽度，同时传给思考步骤。
+- **`SettingPreferencesUIPage.kt`**：合并把上游的「模型图标 / 模型名称 / 时间 / 用量」四个
+  开关塞进了本仓的动态模糊卡里，而它们在上面的 CardGroup 里已经有了一份。这里丢掉重复的那份，
+  只把「思考与工具步骤样式」的选择放进思考设置卡（`showThinkingSummary` 之后）。
+- **`SettingPreferencesGeneralPage.kt`**：上游把左滑开关挂在「聊天滚动方式」下面，
+  合并时却落进了应用锁卡。这里放回消息列表卡，紧跟 `chatScrollMode` 之后。
+- **`libs.versions.toml`**：本仓已把 navigation3 整体换成 Decompose，`nav3Core` /
+  `nav3Material` / `lifecycleViewmodelNav3` 三个版本键与对应库条目都不再需要，删掉；
+  `haze` 跟随上游升到 2.2.0（Glass 换成连续 16dp 圆角、新增 `rimHighlight` / `edgeOutline`，
+  本仓的 `SaltGlassStyles` 只显式写形状与着色，不受影响）。`decompose` / `capsule` /
+  `squircle-shape` / `saltui` / `re2j` 保留。
+- **`datacenter/build.gradle.kts`**：`compileSdk` 同步升到 37.2。这个模块用同一份 Compose BOM，
+  停在 37.0 会在 `checkReleaseAarMetadata` 阶段直接失败。
+- **README 三份**：保持本仓在 `245a68408` 里删掉赞助商表格的决定，不把上游的赞助商行加回来。
+- **`strings.xml`**：9 种语言先取本仓版本，再补上游新增的 7 个键
+  （思考样式三档、思考摘要两条、左滑开关两条），按各语言补齐翻译。
+  `placeholder_battery_level` 随上游移除电池电量占位符一起删掉。
+- **版本号**：本次只合代码，`versionCode` / `versionName`（402 / `L.3.3.1.7`）未动。
+- **验证**：本机不编译，静态自检覆盖残留冲突标记、括号配平、`R.string` 引用完整性、
+  `libs.versions.toml` 的 `version.ref` 定义、导入去重；行为验证走 CI 单测（push 即触发）。
