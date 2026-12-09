@@ -84,7 +84,7 @@ class SubAgentResultStore(
     }
 
     /** Take the latest pending result for one child. */
-    suspend fun takeEntry(
+    internal suspend fun takeEntry(
         parentConversationId: Uuid,
         childConversationId: Uuid,
     ): SubAgentStoredResult? = withContext(dispatcher) {

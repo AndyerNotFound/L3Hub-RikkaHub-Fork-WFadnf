@@ -210,7 +210,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 助手
         uuid(SELECT_ASSISTANT, Settings::assistantId) { copy(assistantId = it) },
-        plain(SUB_AGENT_MAX_PARALLEL, Settings::subAgentMaxParallel) { copy(subAgentMaxParallel = it) }
+        plain(SUB_AGENT_MAX_PARALLEL, Settings::subAgentMaxParallel) { copy(subAgentMaxParallel = it) },
         plain(TOOL_MAX_PARALLEL, Settings::toolMaxParallel) { copy(toolMaxParallel = it) },
         plain(SUB_AGENT_MAX_DEPTH, Settings::subAgentMaxDepth) { copy(subAgentMaxDepth = it) },
         json(ASSISTANTS, Settings::assistants) { copy(assistants = it) },
