@@ -27,7 +27,7 @@ data class ConversationConfig(
     val workspaceId: Uuid? = null,
     val workspaceIds: Set<Uuid> = emptySet(),
     val enabledSkills: Set<String> = emptySet(),
-    val bridgeDelegation: me.rerere.rikkahub.data.ai.bridge.BridgeDelegation? = null,
+    val bridgeDelegation: me.rerere.rikkahub.data.ai.subagent.SubAgentDelegation? = null,
 )
 
 // 内置搜索是模型的开关，不在助手上，由调用方另行填入

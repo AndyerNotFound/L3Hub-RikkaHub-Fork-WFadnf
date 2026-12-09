@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.data.ai.bridge
+package me.rerere.rikkahub.data.ai.subagent
 
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.ExecutionPermission

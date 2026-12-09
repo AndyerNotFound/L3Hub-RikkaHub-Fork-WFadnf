@@ -322,9 +322,6 @@ jobs:
             rm -rf "$ndk"
           fi
 
-      - name: Build LLL sub-agent bridge
-        uses: ./.github/actions/lll-bridge
-
       - uses: pnpm/action-setup@v4
         with:
           # web-ui/pnpm-workspace.yaml 仅包含 allowBuilds（pnpm 10.26+ 的字段），无 packages:，
@@ -438,8 +435,6 @@ jobs:
               exit 1
             fi
             echo "包名：${pkg}"
-            python3 tools/verify-lll-bridge.py "$apk" \
-              app/src/main/jniLibs/arm64-v8a/liblll_agent_bridge.so
             # 「允许联网」开关靠 nativeLibraryDir 里的 libworkspace_exec.so 装 seccomp 过滤器。
             # 它没被打包时, 关掉联网的工作区会 fail closed (拒绝执行) —— 只告警, 不让整个出包失败:
             # 缺的是这个开关的能力, 不是应用本身。

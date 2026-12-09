@@ -616,20 +616,6 @@ class ChatService(
         }
     }
 
-    /**
-     * 让桥接进程改写一条已归档的子会话。
-     *
-     * 桥接还在树里（尚未删除），它不跑 Kotlin 迴圈，只能由宿主代为落库；
-     * 一旦 bridge 包被拆掉，这个方法跟着一起删。
-     */
-    suspend fun updateBridgeConversation(conversationId: Uuid, transform: (Conversation) -> Conversation) {
-        withLoadedSession(conversationId, createIfMissing = false) { session ->
-            if (!session.existsInDatabase) return@withLoadedSession
-            session.update(transform)
-            session.flush()
-        }
-    }
-
     // ---- background 子代理的结果投递 ----
 
     init {

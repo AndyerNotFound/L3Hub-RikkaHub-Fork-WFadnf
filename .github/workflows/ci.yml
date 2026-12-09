@@ -111,23 +111,6 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/githubDebug/lintReportGithubDebug/lint-results-githubDebug.txt
           if-no-files-found: warn
 
-  bridge-android:
-    if: ${{ inputs.lint_ref == '' }}
-    name: Android bridge cross compile
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check bridge packaging verifier
-        run: python3 -B -m unittest discover -s tools/tests -p 'test_*.py' -v
-      - name: Build LLL sub-agent bridge
-        uses: ./.github/actions/lll-bridge
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lll-bridge-arm64-${{ github.sha }}
-          path: app/src/main/jniLibs/arm64-v8a/liblll_agent_bridge.so
-          if-no-files-found: error
-
   # web-ui 的构建仅在发版时执行，日常 Kotlin 单测不覆盖该部分。
   # 此处单独运行类型检查，使前端改动（尤其是后端 DTO 同步）在 PR 阶段即可暴露问题。
   web-ui:

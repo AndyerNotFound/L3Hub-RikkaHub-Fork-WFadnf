@@ -144,7 +144,7 @@ class ChatRequestFactory(
             .withWorkspaceBinding(folderRepository.workspaceBindingOf(conversation))
             .let { current ->
                 val limit = capabilityLimit ?: conversation.config?.bridgeDelegation?.capabilitySnapshot
-                if (limit == null) current else me.rerere.rikkahub.data.ai.bridge.delegatedCapabilities(limit, current)
+                if (limit == null) current else me.rerere.rikkahub.data.ai.subagent.delegatedCapabilities(limit, current)
             }
         val model = (settings.getChatModelOf(conversation)
             ?: throw IllegalStateException("No chat model selected")).let { selected ->
