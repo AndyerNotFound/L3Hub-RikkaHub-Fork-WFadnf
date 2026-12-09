@@ -100,14 +100,15 @@ class SubAgentRunner(
             ).bindConfig(settings).let { conversation ->
                 conversation.copy(config = conversation.config?.copy(bridgeDelegation = delegation))
             }
-            val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 8)
+            val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 4)
             val admission = dispatchMutex.withLock {
-                val rootId = rootConversationId(parent.id)
-                    ?: throw IllegalStateException("The parent conversation no longer exists.")
-                val descendants = descendantsOf(rootId)
-                val occupancy = activeOccupancy(descendants)
-                val running = descendants.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
-                val hasQueuedTasks = descendants.any { it.subAgentState == SUB_AGENT_STATE_QUEUED }
+                // 上限是全 APP 共用的：所有根会话下的子代理一起算，不再只看这一棵树
+                val active = conversationRepository.getSubAgentSummariesInStates(
+                    listOf(SUB_AGENT_STATE_RUNNING, SUB_AGENT_STATE_WAITING, SUB_AGENT_STATE_QUEUED),
+                )
+                val occupancy = globalOccupancy(active)
+                val running = active.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
+                val hasQueuedTasks = active.any { it.subAgentState == SUB_AGENT_STATE_QUEUED }
                 val state = subAgentDispatchState(occupancy, maxParallel, hasQueuedTasks)
                 admittedState = state
                 val child = draft.copy(subAgentState = state)
@@ -269,33 +270,40 @@ class SubAgentRunner(
         }
     }
 
-    /** 子任务结束、删除或等待者释放执行槽后调用，按创建顺序启动有空位的任务。 */
+    /**
+     * 子任务结束、删除或等待者释放执行槽后调用，按创建顺序启动有空位的任务。
+     *
+     * 名额是全 APP 共用的，所以不看传入的是哪一棵树：任何一次释放都可能让别处的排队任务开始。
+     * 参数保留是为了让调用方不必关心池的范围。
+     */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun pumpQueue(conversationId: Uuid) {
         val chatService = chatServiceProvider()
         chatService.awaitSubAgentRecovery()
         while (true) {
             val scheduled = dispatchMutex.withLock {
-                val rootId = rootConversationId(conversationId) ?: return
                 val settings = settingsStore.awaitLoaded()
-                val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 8)
-                val descendants = descendantsOf(rootId)
-                val waitingParents = descendants.filter { it.subAgentState == SUB_AGENT_STATE_WAITING }
+                val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 4)
+                // 上限是全 APP 共用的：排队也放在同一个池里按创建时间补位
+                val active = conversationRepository.getSubAgentSummariesInStates(
+                    listOf(SUB_AGENT_STATE_RUNNING, SUB_AGENT_STATE_WAITING, SUB_AGENT_STATE_QUEUED),
+                )
+                val waitingParents = active.filter { it.subAgentState == SUB_AGENT_STATE_WAITING }
                     .mapTo(mutableSetOf()) { it.id }
-                val running = descendants.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
-                val targets = synchronized(waitingTargets) {
-                    waitingTargets.filterKeys { it == rootId || it in waitingParents }
-                }
+                val running = active.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
+                val targets = synchronized(waitingTargets) { waitingTargets.toMap() }
                 val pairedRunning = targets.count { (parentId, targetId) ->
-                    parentId in waitingParents && descendants.any {
+                    parentId in waitingParents && active.any {
                         it.id == targetId && it.subAgentState == SUB_AGENT_STATE_RUNNING
                     }
                 }
                 val occupancy = (running + waitingParents.size - pairedRunning).coerceAtLeast(0)
                 val normalSlots = (maxParallel - occupancy).coerceAtLeast(0)
-                val queued = descendants.filter { it.subAgentState == SUB_AGENT_STATE_QUEUED }
+                val queued = active.filter { it.subAgentState == SUB_AGENT_STATE_QUEUED }
                     .sortedBy { it.createAt }
                 val preferredIds = targets.values.toSet()
                 val preferredQueued = queued.filter { it.id in preferredIds }
+                // 有等待者的子代理优先补位：它们一动，父代理就能从等待里出来
                 val reservedPreferred = preferredQueued.filter { child ->
                     targets.any { (parentId, targetId) ->
                         targetId == child.id && parentId in waitingParents
@@ -345,15 +353,17 @@ class SubAgentRunner(
 
     suspend fun listTree(parentConversationId: Uuid): String {
         val settings = settingsStore.awaitLoaded()
-        val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 8)
+        val maxParallel = settings.subAgentMaxParallel.coerceIn(1, 4)
         val maxDepth = settings.subAgentMaxDepth.coerceIn(1, 8)
         val remainingDepth = (maxDepth - depthOf(parentConversationId)).coerceAtLeast(0)
         val names = settings.assistants.associate { it.id to subAgentLabel(it) }
-        val rootId = rootConversationId(parentConversationId) ?: parentConversationId
-        val descendants = descendantsOf(rootId)
-        val running = descendants.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
-        val waiting = descendants.count { it.subAgentState == SUB_AGENT_STATE_WAITING }
-        val queued = descendants.count { it.subAgentState == SUB_AGENT_STATE_QUEUED }
+        // 容量是全 APP 的，不是这一棵树的
+        val active = conversationRepository.getSubAgentSummariesInStates(
+            listOf(SUB_AGENT_STATE_RUNNING, SUB_AGENT_STATE_WAITING, SUB_AGENT_STATE_QUEUED),
+        )
+        val running = active.count { it.subAgentState == SUB_AGENT_STATE_RUNNING }
+        val waiting = active.count { it.subAgentState == SUB_AGENT_STATE_WAITING }
+        val queued = active.count { it.subAgentState == SUB_AGENT_STATE_QUEUED }
         val lines = mutableListOf<String>()
 
         suspend fun walk(id: Uuid, depth: Int) {
@@ -372,7 +382,7 @@ class SubAgentRunner(
             }
         }
         walk(parentConversationId, 1)
-        val capacity = "Shared task-tree capacity: $running/$maxParallel running, $waiting waiting, $queued queued; maximum depth: $maxDepth."
+        val capacity = "Shared app-wide capacity: $running/$maxParallel running, $waiting waiting, $queued queued; maximum depth: $maxDepth."
         return if (lines.isEmpty()) {
             "No sub-agents have been dispatched from this conversation. $capacity"
         } else {
@@ -400,11 +410,11 @@ class SubAgentRunner(
     private fun waitTimeout(timeoutSeconds: Int): Duration =
         timeoutSeconds.coerceIn(MIN_WAIT_TIMEOUT_SECONDS, MAX_WAIT_TIMEOUT_SECONDS).seconds
 
-    private fun activeOccupancy(descendants: List<Conversation>): Int {
-        val runningIds = descendants
+    private fun globalOccupancy(active: List<Conversation>): Int {
+        val runningIds = active
             .filter { it.subAgentState == SUB_AGENT_STATE_RUNNING }
             .mapTo(mutableSetOf()) { it.id }
-        val waitingParents = descendants
+        val waitingParents = active
             .filter { it.subAgentState == SUB_AGENT_STATE_WAITING }
             .mapTo(mutableSetOf()) { it.id }
         val targets = synchronized(waitingTargets) { waitingTargets.toMap() }
@@ -422,33 +432,5 @@ class SubAgentRunner(
             depth++
         }
         return depth
-    }
-
-    private suspend fun rootConversationId(conversationId: Uuid): Uuid? {
-        var current = conversationRepository.getConversationSummary(conversationId) ?: return null
-        var depth = 0
-        while (current.parentConversationId != null && depth < MAX_TREE_WALK_DEPTH) {
-            current = conversationRepository.getConversationSummary(current.parentConversationId!!) ?: break
-            depth++
-        }
-        return current.id
-    }
-
-    private suspend fun descendantsOf(rootId: Uuid): List<Conversation> {
-        val result = mutableListOf<Conversation>()
-        val visited = mutableSetOf(rootId)
-
-        suspend fun walk(parentId: Uuid, depth: Int) {
-            if (depth >= MAX_TREE_WALK_DEPTH) return
-            conversationRepository.getChildConversationSummaries(parentId).forEach { child ->
-                if (visited.add(child.id)) {
-                    result += child
-                    walk(child.id, depth + 1)
-                }
-            }
-        }
-
-        walk(rootId, 0)
-        return result
     }
 }

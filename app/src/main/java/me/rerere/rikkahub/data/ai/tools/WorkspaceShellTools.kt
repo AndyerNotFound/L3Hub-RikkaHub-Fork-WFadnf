@@ -325,6 +325,13 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
     },
     needsApproval = background::needsApproval,
     resultType = ToolResultType.READ,
+    // 只读：读输出可以和别的只读调用一起跑
+    isReadOnly = true,
+    // 带 wait 时只是等命令结束，不占发件箱名额，否则并行上限为 1 时会把自己等死
+    waitsForExternalResultForArguments = { args ->
+        val wait = (args as? JsonObject)?.string("wait")?.toLongOrNull() ?: 0L
+        wait > 0
+    },
     execute = {
         val params = it.jsonObject
         val taskId = params.string("task_id") ?: error("task_id is required")

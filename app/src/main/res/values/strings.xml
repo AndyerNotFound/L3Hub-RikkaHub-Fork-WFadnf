@@ -1034,8 +1034,11 @@
   <string name="setting_page_display_setting">Display Settings</string>
   <string name="setting_page_display_setting_desc">Manage display settings</string>
   <string name="setting_page_preferences">Preferences</string>
-  <string name="setting_page_agent_title">Sub-agent parallel limit</string>
-  <string name="setting_page_agent_desc">One shared running-task limit for the whole sub-agent tree (1–8). New tasks wait in a queue when all slots are occupied.</string>
+  <string name="setting_page_agent_settings">Agent settings</string>
+  <string name="setting_page_agent_title">Simultaneous agents</string>
+  <string name="setting_page_agent_desc">One app-wide limit for every agent (1–4), including the main conversation and sub-agents. New tasks wait in a queue when all slots are occupied.</string>
+  <string name="setting_page_tool_parallel_title">Parallel tool calls</string>
+  <string name="setting_page_tool_parallel_desc">One app-wide limit for every tool call in the outbox (1–12). Calls start in order; anything past the limit waits in a queue without failing. Read-only calls run together, writes run alone.</string>
   <string name="setting_page_agent_depth_title">Maximum nesting depth</string>
   <string name="setting_page_agent_depth_desc">Maximum sub-agent levels below the main conversation (1–8).</string>
   <string name="setting_page_preferences_desc">Theme, notifications, UI and general settings</string>

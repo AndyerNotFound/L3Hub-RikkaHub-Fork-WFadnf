@@ -519,6 +519,12 @@ class ConversationRepository(
     /** 上次进程中断留下的 running / queued / waiting 任务不再有执行者。 */
     suspend fun failInterruptedSubAgents(): Int = conversationDAO.failInterruptedSubAgents()
 
+    /** 全 APP 指定状态的子代理摘要；调度上限跨根会话共用，不能只看一棵树 */
+    suspend fun getSubAgentSummariesInStates(states: List<String>): List<Conversation> =
+        conversationDAO.getSubAgentsInStates(states).map { entity ->
+            conversationEntityToConversation(entity, emptyList())
+        }
+
     fun getPinnedConversations(): Flow<List<Conversation>> {
         return conversationDAO
             .getPinnedConversations()

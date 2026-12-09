@@ -98,6 +98,10 @@ interface ConversationDAO {
     @Query("SELECT * FROM conversationentity WHERE parent_conversation_id = :parentId ORDER BY create_at ASC")
     suspend fun getChildrenOf(parentId: String): List<ConversationEntity>
 
+    /** 全 APP 指定状态的子代理；调度上限跨根会话共用，不能只看一棵树 */
+    @Query("SELECT * FROM conversationentity WHERE sub_agent_state IN (:states) ORDER BY create_at ASC")
+    suspend fun getSubAgentsInStates(states: List<String>): List<ConversationEntity>
+
     @Query("SELECT id FROM conversationentity")
     suspend fun getAllIds(): List<String>
 

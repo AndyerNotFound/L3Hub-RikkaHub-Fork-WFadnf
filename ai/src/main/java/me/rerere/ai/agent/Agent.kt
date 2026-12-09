@@ -31,6 +31,19 @@ data class AgentRequest(
     /** 最多请求模型的次数 */
     val maxSteps: Int = 256,
     val retry: RetryPolicy = RetryPolicy.NONE,
+    /**
+     * 全 APP 共用的工具发件箱。为 null 时按原来的方式直接执行。
+     *
+     * 工具调用按提交顺序从这里开始，超过并行上限的进入排队，不报错。
+     */
+    val toolOutbox: ToolOutbox? = null,
+    /**
+     * 全 APP 共用的模型请求闸门（「同时运行的代理数」）。只包住请求模型这一段，
+     * 不包工具执行，否则父代理等子代理时会一直占着名额。
+     */
+    val stepLimiter: StepLimiter? = null,
+    /** 这个代理属于哪条通道：用户会话是主通道，子代理是子通道 */
+    val lane: AgentLane = AgentLane.PRIMARY,
 )
 
 /** 调用方在循环各个节点上的介入点 */

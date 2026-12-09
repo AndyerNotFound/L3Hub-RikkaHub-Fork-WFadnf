@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.agent.AgentEvent
 import me.rerere.ai.agent.AgentFinishReason
+import me.rerere.ai.agent.AgentLane
 import me.rerere.ai.agent.RetryAttempt
 import me.rerere.ai.agent.runAgent
 import me.rerere.ai.core.MessageRole
@@ -285,7 +286,12 @@ class ChatService(
         appScope.launch {
             backgroundShellManager.noticeEvents.collect { event ->
                 when (event) {
-                    is BackgroundShellNoticeEvent.Posted -> postNotice(event.conversationId, event.key, event.notice)
+                    is BackgroundShellNoticeEvent.Posted -> postNotice(
+                        event.conversationId,
+                        event.key,
+                        event.notice,
+                        origin = NoticeOrigin.BACKGROUND_SHELL,
+                    )
                     is BackgroundShellNoticeEvent.Withdrawn ->
                         sessionManager.get(event.conversationId)?.inbox?.withdraw(event.key)
                 }
@@ -717,8 +723,13 @@ class ChatService(
      * 放入一条运行时通知，例如后台命令结束。
      * 正在生成时这一轮在下一步请求模型前取走；空闲时主动开一轮，不用等用户再发消息。
      */
-    fun postNotice(conversationId: Uuid, key: String, notice: UIMessagePart.Notice) {
-        sessionManager.getOrCreate(conversationId).inbox.post(key, notice)
+    fun postNotice(
+        conversationId: Uuid,
+        key: String,
+        notice: UIMessagePart.Notice,
+        origin: NoticeOrigin = NoticeOrigin.RUNTIME,
+    ) {
+        sessionManager.getOrCreate(conversationId).inbox.post(key, notice, origin)
         dispatchInbox(conversationId)
     }
 
@@ -1156,6 +1167,12 @@ class ChatService(
                         },
                         takePendingParts = { current ->
                             session.takeInjectionParts(current, liveAssistant())
+                        },
+                        // 子代理会话走子通道：排队单独可见，但仍然和主会话共用同一个上限
+                        lane = if (session.state.value.parentConversationId != null) {
+                            AgentLane.CHILD
+                        } else {
+                            AgentLane.PRIMARY
                         },
                     )
                     finishReason = null

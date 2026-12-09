@@ -25,6 +25,17 @@ data class Tool(
     // 带 result_selector 的调用可选择保留工具原始输出，供模型请求视图筛选；只在本地执行，不序列化。
     @Transient
     val executeWithResultSelector: (suspend (JsonElement) -> List<UIMessagePart>)? = null,
+    /**
+     * 这个工具只是等一个外部结果（子代理、后台命令），自己几乎不占执行资源。
+     *
+     * 等待型工具不占用发件箱名额：否则上限调到 1 时，等子代理的工具会占着唯一名额，
+     * 子代理永远排不进来。
+     */
+    @Transient
+    val waitsForExternalResult: Boolean = false,
+    /** 是否等待外部结果要看参数时用这个（比如 dispatch 的 wait=true） */
+    @Transient
+    val waitsForExternalResultForArguments: (JsonElement) -> Boolean = { waitsForExternalResult },
 )
 
 @Serializable

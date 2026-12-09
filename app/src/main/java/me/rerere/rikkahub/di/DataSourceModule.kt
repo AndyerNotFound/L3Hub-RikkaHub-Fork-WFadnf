@@ -16,6 +16,7 @@ import me.rerere.mediagen.provider.MediaGenerationManager
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.data.ai.AIRequestInterceptor
+import me.rerere.rikkahub.data.ai.AgentScheduler
 import me.rerere.rikkahub.data.ai.ConversationMetaGenerator
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.MemoryConsolidator
@@ -166,6 +167,7 @@ val dataSourceModule = module {
             conversationRepo = get(),
             consolidationDao = get(),
             settingsStore = get(),
+            agentScheduler = get(),
         )
     }
 

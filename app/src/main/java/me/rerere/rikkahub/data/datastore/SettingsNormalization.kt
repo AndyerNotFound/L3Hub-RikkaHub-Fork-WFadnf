@@ -118,7 +118,8 @@ internal fun Settings.withoutInvalidReferences(): Settings {
 private fun Settings.withValuesInRange(): Settings = copy(
     searchServiceSelected = searchServiceSelected.coerceIn(0, (searchServices.size - 1).coerceAtLeast(0)),
     defaultTTSPlaybackSpeed = defaultTTSPlaybackSpeed.coerceIn(0.5f, 2.0f),
-    subAgentMaxParallel = subAgentMaxParallel.coerceIn(1, 8),
+    subAgentMaxParallel = subAgentMaxParallel.coerceIn(1, 4),
+    toolMaxParallel = toolMaxParallel.coerceIn(1, 12),
     subAgentMaxDepth = subAgentMaxDepth.coerceIn(1, 8),
     advancedAppearanceSetting = advancedAppearanceSetting.normalized(),
     displaySetting = displaySetting.normalizedAppearanceInputs(),

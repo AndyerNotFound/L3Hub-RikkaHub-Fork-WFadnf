@@ -36,11 +36,11 @@ internal fun buildSubAgentTool(
         name = SUB_AGENT_TOOL_NAME,
         description = """
             Dispatch a self-contained task to a sub-agent. Sub-agents run in parallel in their own isolated context, so they do not consume this conversation's context. The sub-agent returns its result, not its intermediate steps.
-            By default the call returns immediately. A task starts at once when the shared task-tree pool has a free slot, otherwise it is queued and starts automatically when a slot opens. Queued tasks are in progress and have no result yet.
+            By default the call returns immediately. A task starts at once when the app-wide agent pool has a free slot, otherwise it is queued and starts automatically when a slot opens. Queued tasks are in progress and have no result yet.
             When a round completes, its latest undelivered result is delivered to this conversation automatically. Failed rounds do not enter the inbox. If a task completes another round before its prior result is delivered, the new result replaces the old one. Open the conversation ID to inspect its full round history.
             Set wait=true only when you cannot continue without the result. The call waits for the first round and returns its result directly. A waiting sub-agent yields its pool slot to the task it is waiting for.
             Never sleep, poll, or loop to wait for a sub-agent. Use wait=true or await_sub_agent, or end your turn and let the result arrive.
-            All descendants share one parallel limit. Maximum nesting depth is configurable from 1 to 8 below the main conversation. Finish the task in the deepest allowed conversation.
+            All agents share one app-wide parallel limit. Maximum nesting depth is configurable from 1 to 8 below the main conversation. Finish the task in the deepest allowed conversation.
             Do not repeat a task after dispatching it, and do not run the same task yourself while a sub-agent is working on it. If you dispatched in background and now need that exact result, call await_sub_agent with its conversation id instead of dispatching again.
             The task description must be self-contained: background, goal, constraints, and the expected output format. The sub-agent cannot see this conversation.
             Available sub-agents:
@@ -81,6 +81,13 @@ internal fun buildSubAgentTool(
                 required = listOf("assistant", "task"),
             )
         },
+        // 带 wait=true 时整段都在等子代理跑完，不占发件箱名额
+        waitsForExternalResultForArguments = { args ->
+            (args as? kotlinx.serialization.json.JsonObject)
+                ?.get("wait")
+                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull }
+                ?: false
+        },
         execute = { args ->
             val obj = args.jsonObject
             val target = obj["assistant"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
@@ -111,6 +118,8 @@ internal fun buildSubAgentAwaitTool(
     runner: SubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_AWAIT_TOOL_NAME,
+    // 这个调用整段都在等子代理，不占发件箱名额：否则上限为 1 时子代理永远排不进来
+    waitsForExternalResult = true,
     description = """
         Wait for a sub-agent you dispatched earlier to finish its next round and return that result directly.
         Use it only when you already dispatched a task in background and cannot continue without its result. Do not sleep, poll, or dispatch the task again.
@@ -168,7 +177,7 @@ internal fun buildSubAgentListTool(
 ): Tool = Tool(
     name = SUB_AGENT_LIST_TOOL_NAME,
     description = """
-        List this conversation's sub-agent branch and the shared task-tree capacity, with each task UID, name, state, and title.
+        List this conversation's sub-agent branch and the app-wide agent capacity, with each task UID, name, state, and title.
         Running tasks occupy the shared limit. Queued and waiting tasks are in progress and have no result yet. Completed means the latest round finished; failed means it ended without a result. A completed or failed sub-agent may be continued.
         While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use this tool to orient yourself before dispatching more.
     """.trimIndent(),

@@ -81,8 +81,10 @@ data class Settings(
     val appLockTimeoutMinutes: Int = 5,
     // 额外信任的自签 CA（PEM 文本）
     val customCaCertificates: List<String> = emptyList(),
-    // 整棵子代理树共用的运行上限（1..8，默认 3）；满载时新任务排队
+    // 全 APP 同时运行的代理数（1..4，默认 3）；所有会话与子代理共用，满载时排队
     val subAgentMaxParallel: Int = 3,
+    // 全 APP 共用的工具并行上限（1..12，默认 4）；超出的调用排队，不报错
+    val toolMaxParallel: Int = 4,
     // 主会话下方允许的子代理层数（1..8，默认 2）
     val subAgentMaxDepth: Int = 2,
     val assistants: List<Assistant> = DEFAULT_ASSISTANTS,

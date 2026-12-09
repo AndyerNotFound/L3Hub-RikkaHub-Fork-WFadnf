@@ -1604,8 +1604,11 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_theme_page_delete_theme_title">删除主题</string>
   <string name="setting_theme_page_delete_theme_message">确定要删除此主题吗？</string>
   <string name="setting_page_preferences">偏好设置</string>
-  <string name="setting_page_agent_title">子代理并行上限</string>
-  <string name="setting_page_agent_desc">整棵子代理任务树共用运行上限（1–8）；满载时新任务进入队列，空出位置后自动开始。</string>
+  <string name="setting_page_agent_settings">Agent 设置</string>
+  <string name="setting_page_agent_title">同时运行的代理数</string>
+  <string name="setting_page_agent_desc">全 APP 的代理共用这个上限（1–4），包括主会话与子代理；满载时新任务排队，空出位置后自动开始。</string>
+  <string name="setting_page_tool_parallel_title">并行工具调用</string>
+  <string name="setting_page_tool_parallel_desc">发件箱内所有代理的工具调用共用这个上限（1–12）。按调用顺序从前往后开始，超出上限的进入排队，不会报错；只读调用可并行，写入独占执行。</string>
   <string name="setting_page_agent_depth_title">最大嵌套层数</string>
   <string name="setting_page_agent_depth_desc">主会话下方允许的子代理层数（1–8）。</string>
   <string name="setting_page_preferences_desc">主题、通知、界面和常规设置</string>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import me.rerere.ai.agent.AgentHooks
+import me.rerere.ai.agent.AgentLane
 import me.rerere.ai.agent.AgentRequest
 import me.rerere.ai.agent.StepRequest
 import me.rerere.ai.agent.expandNotices
@@ -110,6 +111,7 @@ class ChatRequestFactory(
     private val folderRepository: FolderRepository,
     templateTransformer: TemplateTransformer,
     workspaceRepository: WorkspaceRepository,
+    private val agentScheduler: AgentScheduler,
 ) {
     private val workspaceReminderTransformer = WorkspaceReminderTransformer(workspaceRepository)
 
@@ -269,6 +271,8 @@ class ChatRequestFactory(
         liveTodos: suspend () -> List<TodoItem> = { turn.todos },
         // 价目表可能在一轮里被改：每一步请求前按最新设置取一次价目，取不到再用轮次快照
         livePricing: suspend (Model) -> ModelPricing? = { null },
+        // 这条请求属于哪条通道：子代理会话走子通道，排队情况和主会话分开统计
+        lane: AgentLane = AgentLane.PRIMARY,
     ): Pair<AgentRequest, AgentHooks> {
         val injectedMessages = mutableListOf<UIMessage>()
         val request = AgentRequest(
@@ -286,6 +290,10 @@ class ChatRequestFactory(
             ),
             stream = turn.assistant.streamOutput,
             retry = turn.settings.retryPolicy(),
+            // 全 APP 共用的工具发件箱与请求闸门：工具排队、代理排队都在这里
+            toolOutbox = agentScheduler.toolOutbox,
+            stepLimiter = agentScheduler.stepGate,
+            lane = lane,
         )
         val hooks = object : AgentHooks {
             override suspend fun prepareStep(messages: List<UIMessage>): StepRequest {

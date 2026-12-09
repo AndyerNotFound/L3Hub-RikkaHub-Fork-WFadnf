@@ -75,6 +75,7 @@ class MemoryConsolidator(
     private val conversationRepo: ConversationRepository,
     private val consolidationDao: MemoryConsolidationDAO,
     private val settingsStore: SettingsStore,
+    private val agentScheduler: AgentScheduler,
 ) : MemoryConsolidationWorker {
 
     override suspend fun pendingOf(conversation: Conversation): PendingMemoryConversation? =
@@ -211,9 +212,11 @@ class MemoryConsolidator(
                 stream = false,
                 maxSteps = MAX_STEPS,
                 retry = settings.retryPolicy(),
+                // 后台记忆整理也算一个代理：和对话共用工具发件箱与代理名额
+                toolOutbox = agentScheduler.toolOutbox,
+                stepLimiter = agentScheduler.stepGate,
             ),
-            hooks = hooks,
-        ).filterIsInstance<AgentEvent.Finished>().single()
+            hooks = hooks,        ).filterIsInstance<AgentEvent.Finished>().single()
         if (finished.reason == AgentFinishReason.StepLimitReached) {
             Logging.log(TAG, "consolidate $memoryId: stopped after $MAX_STEPS steps")
         }

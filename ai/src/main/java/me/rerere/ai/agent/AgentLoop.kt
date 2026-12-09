@@ -122,10 +122,23 @@ internal class AgentLoop(
                 modelId = params.model.id,
             )
         val stepAtMillis = System.currentTimeMillis()
-        val output = if (request.stream) {
-            stream(modelMessages, params, base, stepAtMillis)
+        // 全 APP 的「同时运行的代理数」只卡请求模型这一段：工具执行和等待结果不占名额，
+        // 否则父代理等子代理时会互相等死
+        val limiter = request.stepLimiter
+        val output = if (limiter == null) {
+            if (request.stream) {
+                stream(modelMessages, params, base, stepAtMillis)
+            } else {
+                generate(modelMessages, params, base, stepAtMillis)
+            }
         } else {
-            generate(modelMessages, params, base, stepAtMillis)
+            limiter.withPermit {
+                if (request.stream) {
+                    stream(modelMessages, params, base, stepAtMillis)
+                } else {
+                    generate(modelMessages, params, base, stepAtMillis)
+                }
+            }
         }
         // 上下文挤占导致输出被截断（没写满配置的输出上限）：去掉未执行的工具调用——参数可能写到一半，
         // 发给模型会被拒绝——保留已生成的正文，结束本轮。调用方把半截回复压进摘要后重新请求，
@@ -237,9 +250,75 @@ internal class AgentLoop(
         return StepResult(generated, result.finishReason)
     }
 
-    // 连续的只读调用并发跑，写操作仍按顺序；中途取消时已完成的结果都会写回
+    // 一批工具按调用顺序进发件箱，超过并行上限的排队；写操作由发件箱独占，不会和别的调用交错。
+    // 等待型工具（等子代理、后台命令）不占名额，否则上限调到 1 时会把自己等死。
     private suspend fun executeTools() {
         val tools = checkNotNull(message).getTools().filter { !it.isExecuted }
+        if (tools.isEmpty()) return
+        // 没接发件箱（记忆整理、库的单独使用）时按原来的规则：只读并发、写串行
+        val outbox = request.toolOutbox ?: return executeToolsSequentially(tools)
+        val tickets = tools.map { tool ->
+            val runs = tool.approvalState == ToolApprovalState.Auto ||
+                tool.approvalState == ToolApprovalState.Approved
+            val definition = findTool(tool.toolName)
+            val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }.getOrNull()
+            val waits = args != null && definition?.waitsForExternalResultForArguments?.invoke(args) == true
+            when {
+                !runs -> null
+                // 等待外部结果的调用不占名额，否则名额会被「等」这件事本身占死；
+                // 它本身不写任何东西，所以也不需要和写操作互斥
+                waits -> outbox.submit(readOnly = true, lane = request.lane, counts = false)
+                else -> outbox.submit(
+                    readOnly = definition?.isReadOnly == true,
+                    lane = request.lane,
+                )
+            }
+        }
+        // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
+        val runs = tools.map { tool ->
+            tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
+        }
+        val started = Clock.System.now()
+        tools.forEachIndexed { index, tool ->
+            if (runs[index]) {
+                updateTool(tool.toolCallId) { it.copy(startedAt = started, finishedAt = null) }
+            }
+        }
+        // 结果统一回到这里再写回消息：并行执行时不能各自改同一条消息
+        val results = coroutineScope {
+            tools.mapIndexed { index, tool ->
+                async { tool.toolCallId to executeWithTicket(tool, tickets[index]) }
+            }.awaitAll()
+        }
+        val finished = Clock.System.now()
+        results.forEach { (toolCallId, output) ->
+            updateTool(toolCallId) {
+                it.copy(
+                    output = output,
+                    executionError = it.executionError ||
+                        it.approvalState is ToolApprovalState.Denied ||
+                        hasToolError(output),
+                    finishedAt = if (it.startedAt != null) finished else it.finishedAt,
+                )
+            }
+        }
+    }
+
+    private suspend fun executeWithTicket(
+        tool: UIMessagePart.Tool,
+        ticket: ToolTicket?,
+    ): List<UIMessagePart> {
+        if (ticket == null) return execute(tool)
+        try {
+            ticket.awaitStart()
+            return execute(tool)
+        } finally {
+            ticket.finish()
+        }
+    }
+
+    // 没有发件箱时的旧规则：连续的只读调用并发跑，写操作仍按顺序
+    private suspend fun executeToolsSequentially(tools: List<UIMessagePart.Tool>) {
         var index = 0
         while (index < tools.size) {
             if (canRunInParallel(tools[index])) {
@@ -255,7 +334,6 @@ internal class AgentLoop(
     }
 
     private suspend fun executeOne(tool: UIMessagePart.Tool) {
-        // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
         val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
         if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
         val output = execute(tool)

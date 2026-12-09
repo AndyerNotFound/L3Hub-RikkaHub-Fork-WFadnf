@@ -512,7 +512,7 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                     }
             }
 
-            CardGroup {
+            CardGroup(title = { Text(stringResource(R.string.setting_page_agent_settings)) }) {
                 formItem(
                     headlineContent = { Text(text = stringResource(R.string.setting_page_agent_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_page_agent_desc)) },
@@ -525,7 +525,22 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                         onValueChange = { value ->
                             vm.updateSettings { it.copy(subAgentMaxParallel = value) }
                         },
-                        valueRange = 1..8,
+                        valueRange = 1..4,
+                    )
+                }
+                formItem(
+                    headlineContent = { Text(text = stringResource(R.string.setting_page_tool_parallel_title)) },
+                    supportingContent = { Text(stringResource(R.string.setting_page_tool_parallel_desc)) },
+                    trailingContent = {
+                        CardGroupValue("${settings.toolMaxParallel}")
+                    },
+                ) {
+                    NumberSlider(
+                        value = settings.toolMaxParallel,
+                        onValueChange = { value ->
+                            vm.updateSettings { it.copy(toolMaxParallel = value) }
+                        },
+                        valueRange = 1..12,
                     )
                 }
                 formItem(

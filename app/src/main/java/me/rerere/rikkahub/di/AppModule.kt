@@ -2,6 +2,7 @@ package me.rerere.rikkahub.di
 
 import kotlinx.serialization.json.Json
 import me.rerere.rikkahub.AppScope
+import me.rerere.rikkahub.data.ai.AgentScheduler
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
 import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
@@ -154,6 +155,10 @@ val appModule = module {
     }
 
     single {
+        AgentScheduler(settingsStore = get())
+    }
+
+    single {
         ChatRequestFactory(
             context = get(),
             providerManager = get(),
@@ -163,6 +168,7 @@ val appModule = module {
             folderRepository = get(),
             templateTransformer = get(),
             workspaceRepository = get(),
+            agentScheduler = get(),
         )
     }
 

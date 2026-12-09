@@ -34,12 +34,29 @@ data class QueuedMessage(
 /**
  * 运行时事件，例如后台命令结束：正在生成时在下一步请求模型前插进这一轮，空闲时单独开一轮。
  * [key] 标识事件来源，来源可以据此撤回已经不需要发送的通知。
+ *
+ * 后台工具调用这类非即时任务的结果走这里：它不打断正在生成的这一轮，只在上文要回传给
+ * 上游模型时（也就是下一次请求之前）插入。
  */
 data class QueuedNotice(
     override val id: Uuid = Uuid.random(),
     val key: String,
     val notice: UIMessagePart.Notice,
+    /** 事件来源：后台命令、子代理回传等，界面据此分组 */
+    val origin: NoticeOrigin = NoticeOrigin.RUNTIME,
 ) : InboxItem
+
+/** 收件箱事件的来源，只用于展示与统计，不参与排序 */
+enum class NoticeOrigin {
+    /** 后台命令结束 */
+    BACKGROUND_SHELL,
+
+    /** 子代理回传 */
+    SUB_AGENT,
+
+    /** 其它运行时事件 */
+    RUNTIME,
+}
 
 data class InboxState(
     val items: List<InboxItem> = emptyList(),
@@ -117,14 +134,16 @@ class ConversationInbox {
 
     /** 放入一条通知；同一来源已有没发出的通知时原地替换 */
     @Synchronized
-    fun post(key: String, notice: UIMessagePart.Notice) {
+    fun post(key: String, notice: UIMessagePart.Notice, origin: NoticeOrigin = NoticeOrigin.RUNTIME) {
         val items = state.value.items
         val index = items.indexOfFirst { it is QueuedNotice && it.key == key }
         mutableState.value = state.value.copy(
             items = if (index == -1) {
-                items + QueuedNotice(key = key, notice = notice)
+                items + QueuedNotice(key = key, notice = notice, origin = origin)
             } else {
-                items.toMutableList().apply { set(index, (get(index) as QueuedNotice).copy(notice = notice)) }
+                items.toMutableList().apply {
+                    set(index, (get(index) as QueuedNotice).copy(notice = notice, origin = origin))
+                }
             },
         )
     }
