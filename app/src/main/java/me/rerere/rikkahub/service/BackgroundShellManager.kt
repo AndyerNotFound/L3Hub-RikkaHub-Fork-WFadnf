@@ -37,10 +37,6 @@ private const val MAX_OUTPUT_BYTES = 16 * 1024
 /** 终止命令后等待退出状态写回的时间, 正常情况下 kill 返回时进程已经退出 */
 private const val KILL_EXIT_WAIT_MS = 5_000L
 
-/** 结束通知附带的输出末尾: 最多这么多行, 且只从最后这么多字节里取 */
-private const val NOTICE_TAIL_LINES = 20
-private const val NOTICE_TAIL_BYTES = 2 * 1024L
-
 /** 任务面板显示的日志末尾 */
 private const val LOG_TAIL_BYTES = 32 * 1024L
 
@@ -246,20 +242,13 @@ class BackgroundShellManager(
         }
     }
 
-    // 在等待退出的线程上调用, 可以直接读日志
+    // 在等待退出的线程上更新任务状态并发出轻量通知
     private fun onExit(id: String, handle: Handle, exitCode: Int) {
         // 只读一次: 状态和通知要对同一个结论, 退出时才收到的终止请求算作自行结束
         val killed = handle.killing
         val stoppedByUser = killed && handle.stoppedByUser
         Log.i(TAG, "exit: $id, code=$exitCode, killed=$killed, stoppedByUser=$stoppedByUser")
         val endedAt = System.currentTimeMillis()
-        val tail = if (killed) {
-            ""
-        } else {
-            runCatching { readTail(handle.command) }
-                .onFailure { Log.w(TAG, "read tail failed: $id", it) }
-                .getOrDefault("")
-        }
         _tasks.update { tasks ->
             val task = tasks[id] ?: return@update tasks
             tasks + (id to task.copy(
@@ -274,7 +263,7 @@ class BackgroundShellManager(
             when {
                 stoppedByUser -> buildStoppedNotice(context, task)
                 killed -> null
-                else -> buildNotice(context, task, tail)
+                else -> buildNotice(context, task)
             }?.let { BackgroundShellNoticeEvent.Posted(task.conversationId, noticeKey(id), it) }
         }
         notice?.let(_noticeEvents::tryEmit)
@@ -328,50 +317,35 @@ internal fun readTailLines(command: WorkspaceBackgroundCommand, maxBytes: Long):
     return (if (start > 0 && lines.size > 1) lines.drop(1) else lines).dropLastWhile { it.isBlank() }
 }
 
-private fun readTail(command: WorkspaceBackgroundCommand): String =
-    readTailLines(command, NOTICE_TAIL_BYTES).takeLast(NOTICE_TAIL_LINES).joinToString("\n")
-
 private fun BackgroundShellTask.commandPreview(): String = command.replace("\n", " ").trim().let {
     if (it.length > COMMAND_PREVIEW_CHARS) it.take(COMMAND_PREVIEW_CHARS) + "…" else it
 }
 
-private fun BackgroundShellTask.durationSeconds(): Long = ((endedAt ?: startedAt) - startedAt) / 1000
+internal fun backgroundShellNoticeText(
+    task: BackgroundShellTask,
+    stoppedByUser: Boolean = false,
+): String = buildString {
+    appendLine("<background_shell_notice>")
+    appendLine("task_id=${task.id}")
+    appendLine("status=${if (stoppedByUser) "stopped" else task.status.name.lowercase()}")
+    task.exitCode?.let { appendLine("exit_code=$it") }
+    append("</background_shell_notice>")
+}
 
 private fun buildStoppedNotice(context: Context, task: BackgroundShellTask): UIMessagePart.Notice {
     val command = task.commandPreview()
-    val text = buildString {
-        appendLine("<background_shell_notice>")
-        appendLine(
-            "Background command `${task.id}` was stopped by the user after ${task.durationSeconds()}s: `$command`"
-        )
-        appendLine("Full log: ${task.logPath}")
-        append("</background_shell_notice>")
-    }
     return UIMessagePart.Notice(
         title = context.getString(R.string.background_shell_notice_stopped, command),
-        text = text,
+        text = backgroundShellNoticeText(task, stoppedByUser = true),
     )
 }
 
-private fun buildNotice(context: Context, task: BackgroundShellTask, tail: String): UIMessagePart.Notice {
+private fun buildNotice(context: Context, task: BackgroundShellTask): UIMessagePart.Notice {
     val command = task.commandPreview()
-    val seconds = task.durationSeconds()
-    val text = buildString {
-        appendLine("<background_shell_notice>")
-        appendLine("Background command `${task.id}` exited with code ${task.exitCode} after ${seconds}s: `$command`")
-        if (tail.isBlank()) {
-            appendLine("It produced no output.")
-        } else {
-            appendLine("Last lines of its output:")
-            appendLine(tail)
-        }
-        appendLine("Full log: ${task.logPath}")
-        append("</background_shell_notice>")
-    }
     return UIMessagePart.Notice(
-        // 标题只给界面看, 按发出时的语言写入; 发给模型的 text 保持英文
+        // 标题只给界面看; 发给模型的正文只含任务句柄和终态
         title = context.getString(R.string.background_shell_notice_exited, task.exitCode ?: -1, command),
-        text = text,
+        text = backgroundShellNoticeText(task),
     )
 }
 
