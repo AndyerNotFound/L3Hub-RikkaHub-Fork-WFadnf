@@ -50,7 +50,8 @@ import me.rerere.rikkahub.data.ai.stepsSinceLastTodoReminder
 import me.rerere.rikkahub.data.ai.todoReminderToolPart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
-import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
+import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
+import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
@@ -122,7 +123,8 @@ class ChatService(
     private val filesManager: FilesManager,
     private val folderRepository: FolderRepository,
     private val draftStore: DraftStore,
-    private val bridge: BridgeSubAgentRunner,
+    private val subAgentResultStore: SubAgentResultStore,
+    private val subAgentWaits: SubAgentWaits,
     private val backgroundShellManager: BackgroundShellManager,
     private val chatDraftStore: ChatDraftStore,
 ) {
@@ -147,7 +149,6 @@ class ChatService(
             } else {
                 conversationRepo.updateConversation(current)
             }
-            if (current.config?.bridgeDelegation == null) bridge.acknowledge(current)
             if (previous != null && previous.messageNodes !== current.messageNodes) {
                 withContext(Dispatchers.IO) { deleteUnreferencedFiles(previous, current) }
                 val currentNodeIds = current.messageNodes.mapTo(HashSet()) { it.id }
@@ -161,7 +162,18 @@ class ChatService(
     fun currentTodos(conversationId: Uuid): List<TodoItem>? =
         sessionManager.get(conversationId)?.state?.value?.todos
 
-    /** Update the session before flushing so queued tool calls and manual edits share one owner. */
+    /**
+     * 任务清单的唯一写入口。
+     *
+     * 之前是「工具直接写库 + 另一次调用同步内存」，两条路没有顺序保证：库先写、内存后改，
+     * 中间任何一次 flush 都会把旧清单整条写回去；而内存里算出来的归属节点要等下一次整条保存
+     * 才落库，进程在这之间被杀就丢了归属（压缩恰好会删掉那条 todo_write 消息）。
+     * 这里按会话的既有规矩走：先 update 再 flush。
+     *
+     * @param keepOwner 用户手动改清单时为 true。模型写的清单跟着那条 todo_write 消息走，
+     *   手动改的清单不属于任何消息——沿用原归属。否则归属会被搬到最新一条消息上，
+     *   之后重新生成或删除那条消息，会连用户自己写进去的任务一起清掉。
+     */
     suspend fun updateTodos(
         conversationId: Uuid,
         todos: List<TodoItem>,
@@ -227,6 +239,18 @@ class ChatService(
         },
     )
 
+    private val gateway = SubAgentGateway(
+        context = context,
+        settingsStore = settingsStore,
+        conversationRepo = conversationRepo,
+        sessionManager = sessionManager,
+        subAgentResultStore = subAgentResultStore,
+        subAgentWaits = subAgentWaits,
+        sendMessage = { conversationId, content, notice ->
+            sendMessage(conversationId, content, answer = true, notice = notice)
+        },
+    )
+
     // 错误状态：写入口在 ChatErrorSink，这几个名字留给聊天页、悬浮窗与 Web 路由
     private val errorSink = ChatErrorSink(context)
     val errors: StateFlow<List<ChatError>> = errorSink.state
@@ -276,14 +300,27 @@ class ChatService(
             session.inbox.failReplyWaiters(context.getString(R.string.chat_page_voice_tool_approval))
         }
         appScope.launch {
-            bridge.settleResults(session.id)
+            // 先回报这一轮（读到的还是刚跑完的状态），再放行下一条排队消息：
+            // 否则新的一轮已经把用户消息追加进来，轮次和内容都会算错
+            try {
+                // 压缩任务也占任务槽，但它不是子代理的一轮，不能在这里回报
+                if (activity != SessionActivity.Compressing) gateway.reportSubAgentRound(session, cause)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 回报失败不能拖住这个会话后面的排队消息和缓冲结果
+                Log.w(TAG, "report sub agent round failed: ${session.id}", e)
+            }
+            // 这一轮里交给 await_sub_agent 的那几份，正常结束就算真的送到了（账当场已经 -1）；
+            // 被打断的话工具输出可能压根没写进会话，把正文退回待回传，让这一份照常补投
+            gateway.settleClaims(session.id, interrupted = cause != null)
             // 先压缩再处理收件箱：压缩任务结束时会再回到这里
             if (cause == null && compressor.launchAutoCompressIfNeeded(session) != null) {
-                bridge.flushResults(session.id)
+                gateway.flushSubAgentResults(session.id)
                 return@launch
             }
             dispatchInbox(session.id)
-            bridge.flushResults(session.id)
+            gateway.flushSubAgentResults(session.id)
         }
     }
 
@@ -371,7 +408,7 @@ class ChatService(
             lifecycle.recoverInterruptedTurn(session)
         }
         // 上一轮还在忙的时候攒下的子代理结果，等用户打开这个会话再投递
-        bridge.flushResults(conversationId)
+        gateway.flushSubAgentResults(conversationId)
     }
 
     private suspend fun ensureInitialized(session: ConversationSession) =
@@ -457,7 +494,7 @@ class ChatService(
         // flush 抛异常也必须把队列开起来，否则 resume() 之后没有任何 job，界面像死了一样
         appScope.launch {
             try {
-                bridge.flushResults(conversationId)
+                gateway.flushSubAgentResults(conversationId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -571,7 +608,20 @@ class ChatService(
         }
     }
 
-    /** Host RPC updates the archived child without starting a Kotlin agent loop. */
+    /** 子代理结束时更新任务树状态；会话可能已经被回收，因此从数据库重新加载。 */
+    suspend fun updateSubAgentState(conversationId: Uuid, state: String) {
+        withLoadedSession(conversationId, createIfMissing = false) { session ->
+            session.update { it.copy(subAgentState = state) }
+            session.flush()
+        }
+    }
+
+    /**
+     * 让桥接进程改写一条已归档的子会话。
+     *
+     * 桥接还在树里（尚未删除），它不跑 Kotlin 迴圈，只能由宿主代为落库；
+     * 一旦 bridge 包被拆掉，这个方法跟着一起删。
+     */
     suspend fun updateBridgeConversation(conversationId: Uuid, transform: (Conversation) -> Conversation) {
         withLoadedSession(conversationId, createIfMissing = false) { session ->
             if (!session.existsInDatabase) return@withLoadedSession
@@ -580,17 +630,38 @@ class ChatService(
         }
     }
 
+    // ---- background 子代理的结果投递 ----
+
     init {
+        // 进程被杀时还有子代理结果没投递出去：启动后补投一次，否则整条子代理链会停在这一层。
+        // 等设置装载完成再开始，避免在设置还是占位值时就开跑
         appScope.launch {
-            try {
-                settingsStore.awaitLoaded()
-                bridge.recover()
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                addError(e)
-            }
+            settingsStore.awaitLoaded()
+            gateway.resumePendingSubAgentResults()
         }
     }
+
+    /**
+     * background 子代理完成后调用：父会话空闲就立刻把结果当作一条用户消息投递；
+     * 正在生成时由 [takeSubAgentNotices] 在下一个工具间隙插进当前这一轮；
+     * 停在工具审批上或还没打开时先攒着，等这一轮结束或下次打开会话时合并投递。
+     */
+    suspend fun deliverSubAgentResult(
+        parentConversationId: Uuid,
+        childConversationId: Uuid,
+        result: String,
+    ) = gateway.deliverSubAgentResult(parentConversationId, childConversationId, result)
+
+    /**
+     * await_sub_agent 用：取走某条子会话最早一段还没回传的结果。
+     *
+     * 取走就算回传（这一段不再当通知投递，账同时 -1）。父回合在这之后被打断、工具输出没落库时，
+     * 按交接账里这条记录把正文退回待回传，两头都不丢。
+     */
+    suspend fun takePendingSubAgentResult(
+        parentConversationId: Uuid,
+        childConversationId: Uuid,
+    ): String? = gateway.takePendingSubAgentResult(parentConversationId, childConversationId)
 
     /** Enqueue immediately; the result belongs to this item even after edits or later turns. */
     fun enqueueVoiceMessage(conversationId: Uuid, text: String): Deferred<String?> {
@@ -688,6 +759,8 @@ class ChatService(
     ): List<UIMessagePart> {
         val parts = mutableListOf<UIMessagePart>()
         parts += inbox.takeNotices()
+        // 子代理结果也在这里进来：父会话正在跑的时候，结果不该等到这一轮收尾才被看到
+        parts += gateway.takeSubAgentNotices(this)
         if (current == null) return parts
         // 上下文超限后这一步会重装，[appendPendingParts] 会被再调一次；末尾还是上一次插进去的合成调用，
         // 说明中间没有跑过新的工具批次，这一批已经在消息里了
@@ -768,13 +841,6 @@ class ChatService(
             try {
                 if (!queued.notice) errorSink.clearConversation(conversationId)
                 ensureInitialized(session)
-                if (session.state.value.config?.bridgeDelegation != null) {
-                    require(queued.answer) { "Sub-agent messages must request a reply" }
-                    require(queued.parts.all { it is UIMessagePart.Text }) { "Sub-agent continuation accepts text only" }
-                    bridge.control(conversationId, "send_message", queued.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text })
-                    queued.reply?.complete(null)
-                    return@launchGenerationJob
-                }
                 finishInterruptedPendingTools(session)
 
                 val assistant = settingsStore.awaitLoaded().getStoredAssistantOf(session.state.value)
@@ -841,7 +907,6 @@ class ChatService(
                     load = { lifecycle.loadConversation(conversationId) },
                     create = { throw NotFoundException("Conversation not found") },
                 )
-                check(session.state.value.config?.bridgeDelegation == null) { "Bridge sub-agents receive runtime feedback through LLL" }
                 // 加载前不知道是否在等审批；审批后执行完工具，这一轮会自己取走通知
                 if (session.state.value.isAwaitingToolApproval) return@launchGenerationJob
                 val notices = session.inbox.takeNotices()
@@ -884,9 +949,6 @@ class ChatService(
                     previousJob?.join()
                     session.replyMessageId.value = null
                     ensureInitialized(session)
-                    if (session.state.value.config?.bridgeDelegation != null) {
-                        return@launchGenerationJob
-                    }
                     val node = session.state.value.getMessageNodeByMessageId(messageId)
                         ?: return@launchGenerationJob
 
@@ -935,12 +997,7 @@ class ChatService(
         reason: String = "",
         answer: String? = null,
     ) {
-        if (bridge.handleApproval(conversationId, toolCallId, approved, reason, answer)) return
         val session = sessionManager.getOrCreate(conversationId)
-        if (session.state.value.config?.bridgeDelegation != null || bridge.isManaged(conversationId)) {
-            addError(IllegalStateException("This sub-agent approval is no longer active"), conversationId)
-            return
-        }
         synchronized(session) {
             val previousJob = session.getJob()
 
@@ -996,7 +1053,6 @@ class ChatService(
         regenerateNodeId: Uuid? = null,
     ): TurnResult {
         val conversationId = session.id
-        check(session.state.value.config?.bridgeDelegation == null) { "Bridge sub-agents must execute through LLL" }
         // 先清理上一轮状态；确定历史后，仅为真正的续写恢复消息 ID。
         session.replyMessageId.value = null
         // 生成开始前失败时通知只用来取消 Live Update，用不到发送者名称
@@ -1623,8 +1679,11 @@ class ChatService(
         }
         jobs.forEach { job -> runCatching { job.join() } }
         discardQueuedMessages(session)
-        bridge.stop(conversationId)
-        bridge.forget(conversationId)
+        // 有人在工具调用里等这个子代理的话，先告诉他会话没了，别干等到超时
+        gateway.abortWaiter(
+            conversationId,
+            "Sub-agent conversation $conversationId was deleted before it produced a result. Do not wait for it again.",
+        )
         session.replace(lifecycle.newConversation(conversationId), existsInDatabase = false) { previous ->
             conversationRepo.getConversationById(conversationId)?.let { conversationRepo.deleteConversation(it) }
             // 数据库那份不知道只在内存里出现过的附件
@@ -1632,6 +1691,8 @@ class ChatService(
         }
         // 会话没了草稿也没用了，否则同一个 id 再打开会恢复出已经删掉的内容
         draftStore.clear(conversationId)
+        // 待投递的子代理结果没有接收方了
+        gateway.clearPendingResults(conversationId)
         lifecycle.forgetDraftRestore(conversationId)
         sessionManager.removeIfIdle(session)
         chatDraftStore.discard(conversationId)
@@ -1786,7 +1847,6 @@ class ChatService(
 
     // 不清理会话缓存
     suspend fun stopGeneration(conversationId: Uuid) {
-        bridge.stop(conversationId)
         val session = sessionManager.get(conversationId) ?: return
         val jobs = synchronized(session) {
             session.inbox.pause()

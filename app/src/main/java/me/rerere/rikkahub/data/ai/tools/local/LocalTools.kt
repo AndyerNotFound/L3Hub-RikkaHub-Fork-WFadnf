@@ -2,7 +2,7 @@ package me.rerere.rikkahub.data.ai.tools.local
 
 import android.content.Context
 import me.rerere.ai.core.Tool
-import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
+import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.dispatchableSubAgents
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
@@ -19,7 +19,7 @@ class LocalTools(
     private val eventBus: AppEventBus,
     private val ttsManager: TTSManager,
     private val settingsStore: SettingsStore,
-    private val subAgentRunner: BridgeSubAgentRunner,
+    private val subAgentRunner: SubAgentRunner,
     private val phoneUseManager: PhoneUseManager,
     private val filesManager: FilesManager,
 ) {

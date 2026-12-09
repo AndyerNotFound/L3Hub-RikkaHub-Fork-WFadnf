@@ -4,7 +4,8 @@ import kotlinx.serialization.json.Json
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
-import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
+import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
+import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -25,7 +26,6 @@ import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.web.WebServerManager
 import me.rerere.tts.provider.TTSManager
 import org.koin.dsl.module
-import org.koin.dsl.onClose
 
 val appModule = module {
     single<Json> { JsonInstant }
@@ -35,17 +35,17 @@ val appModule = module {
     }
 
     single {
-        BridgeSubAgentRunner(
-            context = get(),
-            appScope = get(),
-            settings = get(),
-            conversations = get(),
-            requests = { get() },
-            providers = get(),
-            usage = get(),
-            chat = { get() },
+        SubAgentWaits()
+    }
+
+    single {
+        SubAgentRunner(
+            settingsStore = get(),
+            conversationRepository = get(),
+            chatServiceProvider = { get() },
+            subAgentWaits = get(),
         )
-    } onClose { it?.close() }
+    }
 
     single {
         HeartbeatScheduler(
@@ -181,7 +181,8 @@ val appModule = module {
             filesManager = get(),
             folderRepository = get(),
             draftStore = get(),
-            bridge = get(),
+            subAgentResultStore = get(),
+            subAgentWaits = get(),
             backgroundShellManager = get(),
             chatDraftStore = get(),
         )

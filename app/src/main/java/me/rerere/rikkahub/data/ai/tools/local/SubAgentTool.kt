@@ -9,12 +9,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
-import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.subagent.DEFAULT_SUB_AGENT_WAIT_SECONDS
-import me.rerere.rikkahub.data.ai.bridge.BridgeSubAgentRunner
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.JsonPrimitive
+import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.matchesSubAgentName
 import me.rerere.rikkahub.data.ai.subagent.subAgentLabel
 import me.rerere.rikkahub.data.model.Assistant
@@ -27,7 +24,7 @@ const val SUB_AGENT_LIST_TOOL_NAME = "list_agents"
 internal fun buildSubAgentTool(
     conversationId: Uuid,
     subAgents: List<Assistant>,
-    runner: BridgeSubAgentRunner,
+    runner: SubAgentRunner,
 ): Tool {
     val catalog = subAgents.joinToString(separator = "\n") { assistant ->
         val name = subAgentLabel(assistant)
@@ -37,8 +34,6 @@ internal fun buildSubAgentTool(
 
     return Tool(
         name = SUB_AGENT_TOOL_NAME,
-        // 回传的是子代理会话 id 与派发状态，模型没有它就接不上后续
-        resultType = ToolResultType.READ,
         description = """
             Dispatch a self-contained task to a sub-agent. Sub-agents run in parallel in their own isolated context, so they do not consume this conversation's context. The sub-agent returns its result, not its intermediate steps.
             By default the call returns immediately. When the sub-agent finishes, its result is delivered back to this conversation automatically; do not poll for it and do not assume it has finished before the result arrives.
@@ -78,11 +73,6 @@ internal fun buildSubAgentTool(
                         put("type", "boolean")
                         put("description", "Default false: return at once and let the result be delivered later. Set true to block this call until the sub-agent finishes its first round and return that result directly; use it only when you cannot continue without the result.")
                     })
-                    put("allowed_tools", buildJsonObject {
-                        put("type", "array")
-                        put("description", "Optional tool names to delegate. Omit to inherit the authorized intersection; an empty array grants no tools.")
-                        put("items", buildJsonObject { put("type", "string") })
-                    })
                     put("timeout_seconds", buildJsonObject {
                         put("type", "integer")
                         put("description", "Only used with wait=true. How long to block before giving up, in seconds. Default 600, clamped to 30..1800.")
@@ -109,10 +99,6 @@ internal fun buildSubAgentTool(
                     task = task,
                     wait = wait,
                     timeoutSeconds = timeoutSeconds ?: DEFAULT_SUB_AGENT_WAIT_SECONDS,
-                    allowedTools = obj["allowed_tools"]?.jsonArray?.map {
-                        require(it is JsonPrimitive && it.isString) { "allowed_tools must contain tool names" }
-                        it.content
-                    }?.toSet(),
                 )
             }
             listOf(UIMessagePart.Text(result))
@@ -122,11 +108,9 @@ internal fun buildSubAgentTool(
 
 internal fun buildSubAgentAwaitTool(
     conversationId: Uuid,
-    runner: BridgeSubAgentRunner,
+    runner: SubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_AWAIT_TOOL_NAME,
-    // 等回来的是子代理的结论，不是需要藏起来的写入正文
-    resultType = ToolResultType.READ,
     description = """
         Wait for a sub-agent you dispatched earlier to finish its next round and return that result directly.
         Use it only when you already dispatched a task in background and cannot continue without its result. Do not sleep, poll, or dispatch the task again.
@@ -180,14 +164,13 @@ internal fun buildSubAgentAwaitTool(
 
 internal fun buildSubAgentListTool(
     conversationId: Uuid,
-    runner: BridgeSubAgentRunner,
+    runner: SubAgentRunner,
 ): Tool = Tool(
     name = SUB_AGENT_LIST_TOOL_NAME,
-    // 状态树就是读取结果
-    resultType = ToolResultType.READ,
     description = """
         List this conversation's sub-agent tree: every sub-agent dispatched from it and all reachable descendants, with name, state, and task title.
-        running means it is working; completed means its latest round finished; failed means it ended without a result. Completed sub-agents may be continued while their bridge process is alive.
+        Shared capacity reports running/limit; do not spawn more agents when capacity is limited.
+        running means it is working; completed means its latest round finished; failed means it ended without a result. A completed or failed sub-agent may still be continued and start new rounds.
         While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use this tool to orient yourself before dispatching more.
     """.trimIndent(),
     systemPrompt = { _, _ ->
