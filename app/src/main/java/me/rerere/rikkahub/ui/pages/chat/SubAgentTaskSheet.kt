@@ -57,7 +57,10 @@ import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_COMPLETED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_QUEUED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_WAITING
+import me.rerere.rikkahub.data.ai.subagent.isSubAgentInProgress
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
@@ -81,7 +84,7 @@ private data class FlatAgent(
     val depth: Int,
 )
 
-private const val MAX_TREE_DEPTH = 6
+private const val MAX_SUB_AGENT_DEPTH = 8
 
 // 拆出 SubAgentTaskTree 之后标题行也算在它的高度里了，弹层这边补回来，
 // 竖屏的总高和改造前一致（标题 titleMedium + 上下各 8dp）
@@ -134,10 +137,17 @@ internal fun SubAgentTaskTree(
     // 主会话还在生成时随时可能派发新的子代理；它停了我们才有理由停轮询
     val generating by chatService.getGenerationJobStateFlow(conversationId).collectAsState(initial = null)
 
-    LaunchedEffect(conversationId) {
+    LaunchedEffect(conversationId, settings.subAgentMaxDepth) {
         var attempts = 0
         while (true) {
-            val loaded = runCatching { loadTree(repository, chatService, conversationId) }.getOrNull()
+            val loaded = runCatching {
+                loadTree(
+                    repository = repository,
+                    chatService = chatService,
+                    id = conversationId,
+                    maxDepth = settings.subAgentMaxDepth.coerceIn(1, MAX_SUB_AGENT_DEPTH),
+                )
+            }.getOrNull()
             if (loaded != null) tree = loaded
             attempts++
             // 读失败先重试两次，别让一次异常把空态钉死
@@ -160,7 +170,7 @@ internal fun SubAgentTaskTree(
             val loaded = runCatching { chatService.getConversation(id) }.getOrNull()
             detail = loaded
             // 主会话的 subAgentState 恒为 null，生成期间要靠 generating 继续刷新工具明细
-            val stillRunning = loaded?.subAgentState == SUB_AGENT_STATE_RUNNING ||
+            val stillRunning = loaded?.subAgentState.isSubAgentInProgress() == true ||
                 (id == conversationId && generating != null)
             if (!stillRunning) break
             delay(1000)
@@ -248,6 +258,7 @@ private suspend fun loadTree(
     repository: ConversationRepository,
     chatService: ChatService,
     id: Uuid,
+    maxDepth: Int,
     depth: Int = 0,
     // 上层已经取到的摘要，避免每个子会话再查一次
     summary: Conversation? = null,
@@ -259,11 +270,11 @@ private suspend fun loadTree(
     } else {
         repository.getConversationSummary(id)
     })?.copy(messageNodes = emptyList()) ?: return@withContext null
-    val children = if (depth >= MAX_TREE_DEPTH) {
+    val children = if (depth >= maxDepth) {
         emptyList()
     } else {
         repository.getChildConversationSummaries(id).mapNotNull { child ->
-            loadTree(repository, chatService, child.id, depth + 1, summary = child)
+            loadTree(repository, chatService, child.id, maxDepth, depth + 1, summary = child)
         }
     }
     TaskNode(conversation = conversation, children = children)
@@ -271,7 +282,7 @@ private suspend fun loadTree(
 
 /** 树里还有没有在跑的任务，决定要不要继续轮询 */
 private fun TaskNode.hasRunning(): Boolean =
-    conversation.subAgentState == SUB_AGENT_STATE_RUNNING || children.any { it.hasRunning() }
+    conversation.subAgentState.isSubAgentInProgress() || children.any { it.hasRunning() }
 
 /** 左栏：代理关系，一层缩进一级 */
 @Composable
@@ -556,6 +567,8 @@ private fun CodeBlock(text: String, maxLines: Int, emphasized: Boolean = false) 
 @Composable
 private fun stateColor(state: String?): Color = when (state) {
     SUB_AGENT_STATE_RUNNING -> MaterialTheme.colorScheme.primary
+    SUB_AGENT_STATE_QUEUED -> MaterialTheme.colorScheme.secondary
+    SUB_AGENT_STATE_WAITING -> MaterialTheme.colorScheme.tertiary
     SUB_AGENT_STATE_COMPLETED -> MaterialTheme.colorScheme.tertiary
     SUB_AGENT_STATE_FAILED -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.outline
@@ -565,6 +578,8 @@ private fun stateColor(state: String?): Color = when (state) {
 private fun StateBadge(state: String?) {
     val (label, color) = when (state) {
         SUB_AGENT_STATE_RUNNING -> stringResource(R.string.task_tree_state_running) to MaterialTheme.colorScheme.primary
+        SUB_AGENT_STATE_QUEUED -> stringResource(R.string.task_tree_state_queued) to MaterialTheme.colorScheme.secondary
+        SUB_AGENT_STATE_WAITING -> stringResource(R.string.task_tree_state_waiting) to MaterialTheme.colorScheme.tertiary
         SUB_AGENT_STATE_COMPLETED -> stringResource(R.string.task_tree_state_completed) to MaterialTheme.colorScheme.tertiary
         SUB_AGENT_STATE_FAILED -> stringResource(R.string.task_tree_state_failed) to MaterialTheme.colorScheme.error
         else -> return

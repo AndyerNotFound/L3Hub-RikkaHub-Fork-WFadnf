@@ -51,6 +51,7 @@ import me.rerere.rikkahub.data.ai.todoReminderToolPart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
 import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
+import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.TODO_WRITE_TOOL_NAME
@@ -125,6 +126,7 @@ class ChatService(
     private val draftStore: DraftStore,
     private val subAgentResultStore: SubAgentResultStore,
     private val subAgentWaits: SubAgentWaits,
+    private val subAgentRunner: SubAgentRunner,
     private val backgroundShellManager: BackgroundShellManager,
     private val chatDraftStore: ChatDraftStore,
 ) {
@@ -239,6 +241,8 @@ class ChatService(
         },
     )
 
+    private val subAgentRecovery = CompletableDeferred<Unit>()
+
     private val gateway = SubAgentGateway(
         context = context,
         settingsStore = settingsStore,
@@ -314,6 +318,13 @@ class ChatService(
             // 这一轮里交给 await_sub_agent 的那几份，正常结束就算真的送到了（账当场已经 -1）；
             // 被打断的话工具输出可能压根没写进会话，把正文退回待回传，让这一份照常补投
             gateway.settleClaims(session.id, interrupted = cause != null)
+            try {
+                subAgentRunner.pumpQueue(session.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "pump sub-agent queue failed: ${session.id}", e)
+            }
             // 先压缩再处理收件箱：压缩任务结束时会再回到这里
             if (cause == null && compressor.launchAutoCompressIfNeeded(session) != null) {
                 gateway.flushSubAgentResults(session.id)
@@ -619,12 +630,25 @@ class ChatService(
     // ---- background 子代理的结果投递 ----
 
     init {
-        // 进程被杀时还有子代理结果没投递出去：启动后补投一次，否则整条子代理链会停在这一层。
-        // 等设置装载完成再开始，避免在设置还是占位值时就开跑
         appScope.launch {
-            settingsStore.awaitLoaded()
-            gateway.resumePendingSubAgentResults()
+            try {
+                settingsStore.awaitLoaded()
+                // 上一进程的任务没有执行者，不能让残留状态永久占用共享并行池。
+                conversationRepo.failInterruptedSubAgents()
+                gateway.resumePendingSubAgentResults()
+            } catch (e: CancellationException) {
+                subAgentRecovery.completeExceptionally(e)
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "recover sub-agent state failed", e)
+            } finally {
+                subAgentRecovery.complete(Unit)
+            }
         }
+    }
+
+    suspend fun awaitSubAgentRecovery() {
+        subAgentRecovery.await()
     }
 
     /**
@@ -897,8 +921,13 @@ class ChatService(
                 if (session.state.value.isAwaitingToolApproval) return@launchGenerationJob
                 val notices = session.inbox.takeNotices()
                 if (notices.isEmpty()) return@launchGenerationJob
-                // 存成 user 节点：重新生成和分支都和普通消息一样
-                session.update { it.copy(messageNodes = it.messageNodes + notices.toNoticeNode()) }
+                // 子代理收到后代结果时也会开启新一轮，继续占用调度池并回传自己的最新轮次。
+                session.update {
+                    it.copy(
+                        messageNodes = it.messageNodes + notices.toNoticeNode(),
+                        subAgentState = if (it.parentConversationId != null) SUB_AGENT_STATE_RUNNING else it.subAgentState,
+                    )
+                }
                 session.flush()
                 runTurn(session)
                 _generationDoneFlow.emit(conversationId)
@@ -937,6 +966,10 @@ class ChatService(
                     ensureInitialized(session)
                     val node = session.state.value.getMessageNodeByMessageId(messageId)
                         ?: return@launchGenerationJob
+                    if (session.state.value.parentConversationId != null) {
+                        session.update { it.copy(subAgentState = SUB_AGENT_STATE_RUNNING) }
+                        session.flush()
+                    }
 
                     if (node.role == MessageRole.USER) {
                         var todosCleared = false
@@ -1657,6 +1690,7 @@ class ChatService(
      * 还停在这个会话上的页面看到的是空会话，之后再发消息会新建记录，不会写回已删除的那条。
      */
     suspend fun deleteConversation(conversationId: Uuid) {
+        val parentConversationId = conversationRepo.getConversationSummary(conversationId)?.parentConversationId
         val session = sessionManager.getOrCreate(conversationId)
         // 正在生成的这一轮必须先停掉：否则它会把内容写回刚被清空的会话，甚至把会话重新落库
         val jobs = synchronized(session) {
@@ -1679,6 +1713,9 @@ class ChatService(
         draftStore.clear(conversationId)
         // 待投递的子代理结果没有接收方了
         gateway.clearPendingResults(conversationId)
+        parentConversationId?.let { parentId ->
+            appScope.launch { subAgentRunner.pumpQueue(parentId) }
+        }
         lifecycle.forgetDraftRestore(conversationId)
         sessionManager.removeIfIdle(session)
         chatDraftStore.discard(conversationId)

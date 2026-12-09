@@ -1034,8 +1034,10 @@
   <string name="setting_page_display_setting">Display Settings</string>
   <string name="setting_page_display_setting_desc">Manage display settings</string>
   <string name="setting_page_preferences">Preferences</string>
-  <string name="setting_page_agent_title">Agent</string>
-  <string name="setting_page_agent_desc">Maximum number of sub-agents running in parallel (1–8). Further dispatches are refused while at the limit.</string>
+  <string name="setting_page_agent_title">Sub-agent parallel limit</string>
+  <string name="setting_page_agent_desc">One shared running-task limit for the whole sub-agent tree (1–8). New tasks wait in a queue when all slots are occupied.</string>
+  <string name="setting_page_agent_depth_title">Maximum nesting depth</string>
+  <string name="setting_page_agent_depth_desc">Maximum sub-agent levels below the main conversation (1–8).</string>
   <string name="setting_page_preferences_desc">Theme, notifications, UI and general settings</string>
   <string name="setting_page_preferences_theme">Theme</string>
   <string name="setting_page_preferences_theme_desc">Dynamic color, theme, AMOLED dark mode</string>
@@ -2413,6 +2415,8 @@
   <string name="task_tree_tools">Tool calls</string>
   <string name="task_tree_no_tools">No tool calls</string>
   <string name="task_tree_state_running">Running</string>
+  <string name="task_tree_state_queued">Queued</string>
+  <string name="task_tree_state_waiting">Waiting for a sub-agent</string>
   <string name="task_tree_state_completed">Completed</string>
   <string name="task_tree_state_failed">Failed</string>
 

@@ -36,11 +36,11 @@ internal fun buildSubAgentTool(
         name = SUB_AGENT_TOOL_NAME,
         description = """
             Dispatch a self-contained task to a sub-agent. Sub-agents run in parallel in their own isolated context, so they do not consume this conversation's context. The sub-agent returns its result, not its intermediate steps.
-            By default the call returns immediately. When the sub-agent finishes, its result is delivered back to this conversation automatically; do not poll for it and do not assume it has finished before the result arrives.
-            Set wait=true only when you cannot continue without the result: the call then blocks until the sub-agent finishes its first round and returns that result directly, instead of delivering it later as a notice.
-            Tool calls in one step run one after another, so use wait=true for at most one sub-agent per turn; dispatch the rest in background or their waits add up.
-            Never sleep, poll, or loop to wait for a sub-agent: either wait in this call, or end your turn and let the result arrive.
-            Sub-agents can dispatch further sub-agents. Nesting is limited to three generations (main -> child -> grandchild); a dispatch from the third generation is rejected, so finish that work in the current conversation.
+            By default the call returns immediately. A task starts at once when the shared task-tree pool has a free slot, otherwise it is queued and starts automatically when a slot opens. Queued tasks are in progress and have no result yet.
+            When a round completes, its latest undelivered result is delivered to this conversation automatically. Failed rounds do not enter the inbox. If a task completes another round before its prior result is delivered, the new result replaces the old one. Open the conversation ID to inspect its full round history.
+            Set wait=true only when you cannot continue without the result. The call waits for the first round and returns its result directly. A waiting sub-agent yields its pool slot to the task it is waiting for.
+            Never sleep, poll, or loop to wait for a sub-agent. Use wait=true or await_sub_agent, or end your turn and let the result arrive.
+            All descendants share one parallel limit. Maximum nesting depth is configurable from 1 to 8 below the main conversation. Finish the task in the deepest allowed conversation.
             Do not repeat a task after dispatching it, and do not run the same task yourself while a sub-agent is working on it. If you dispatched in background and now need that exact result, call await_sub_agent with its conversation id instead of dispatching again.
             The task description must be self-contained: background, goal, constraints, and the expected output format. The sub-agent cannot see this conversation.
             Available sub-agents:
@@ -114,7 +114,7 @@ internal fun buildSubAgentAwaitTool(
     description = """
         Wait for a sub-agent you dispatched earlier to finish its next round and return that result directly.
         Use it only when you already dispatched a task in background and cannot continue without its result. Do not sleep, poll, or dispatch the task again.
-        Pass the conversation id that dispatch_sub_agent returned. If the sub-agent already finished, this returns its undelivered result immediately; if that result was already delivered, it says so instead of waiting. If it is still running, the call blocks until the round finishes or the timeout expires.
+        Pass the conversation id returned by dispatch_sub_agent. A queued task is still in progress and this waits until its next round completes or the timeout expires. Completed tasks return their latest undelivered result. Failed tasks return a failure status and never add a result to the inbox.
     """.trimIndent(),
     systemPrompt = { _, _ ->
         """
@@ -168,9 +168,8 @@ internal fun buildSubAgentListTool(
 ): Tool = Tool(
     name = SUB_AGENT_LIST_TOOL_NAME,
     description = """
-        List this conversation's sub-agent tree: every sub-agent dispatched from it and all reachable descendants, with name, state, and task title.
-        Shared capacity reports running/limit; do not spawn more agents when capacity is limited.
-        running means it is working; completed means its latest round finished; failed means it ended without a result. A completed or failed sub-agent may still be continued and start new rounds.
+        List this conversation's sub-agent branch and the shared task-tree capacity, with each task UID, name, state, and title.
+        Running tasks occupy the shared limit. Queued and waiting tasks are in progress and have no result yet. Completed means the latest round finished; failed means it ended without a result. A completed or failed sub-agent may be continued.
         While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use this tool to orient yourself before dispatching more.
     """.trimIndent(),
     systemPrompt = { _, _ ->

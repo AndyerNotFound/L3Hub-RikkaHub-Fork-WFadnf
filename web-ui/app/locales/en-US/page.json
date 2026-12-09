@@ -42,6 +42,8 @@
     "loading": "Loading sub-agent tasks",
     "empty": "No sub-agent tasks dispatched from this conversation",
     "state_running": "Running",
+    "state_queued": "Queued",
+    "state_waiting": "Waiting",
     "state_completed": "Completed",
     "state_failed": "Failed"
   },

@@ -528,6 +528,21 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                         valueRange = 1..8,
                     )
                 }
+                formItem(
+                    headlineContent = { Text(text = stringResource(R.string.setting_page_agent_depth_title)) },
+                    supportingContent = { Text(stringResource(R.string.setting_page_agent_depth_desc)) },
+                    trailingContent = {
+                        CardGroupValue("${settings.subAgentMaxDepth}")
+                    },
+                ) {
+                    NumberSlider(
+                        value = settings.subAgentMaxDepth,
+                        onValueChange = { value ->
+                            vm.updateSettings { it.copy(subAgentMaxDepth = value) }
+                        },
+                        valueRange = 1..8,
+                    )
+                }
             }
 
             CardGroup(title = { Text(stringResource(R.string.setting_page_tts_settings)) }) {

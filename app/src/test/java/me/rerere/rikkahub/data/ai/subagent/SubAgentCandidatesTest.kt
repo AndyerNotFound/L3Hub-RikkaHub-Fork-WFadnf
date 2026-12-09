@@ -56,6 +56,29 @@ class SubAgentCandidatesTest {
     }
 
     @Test
+    fun `dispatch queues at capacity and also respects an existing queue`() {
+        assertEquals(SUB_AGENT_STATE_RUNNING, subAgentDispatchState(0, 3))
+        assertEquals(SUB_AGENT_STATE_RUNNING, subAgentDispatchState(2, 3))
+        assertEquals(SUB_AGENT_STATE_QUEUED, subAgentDispatchState(3, 3))
+        assertEquals(SUB_AGENT_STATE_QUEUED, subAgentDispatchState(1, 3, hasQueuedTasks = true))
+    }
+
+    @Test
+    fun `dispatch depth counts sub-agent levels below the main conversation`() {
+        assertTrue(subAgentCanDispatchAtDepth(0, 2))
+        assertTrue(subAgentCanDispatchAtDepth(1, 2))
+        assertFalse(subAgentCanDispatchAtDepth(2, 2))
+    }
+
+    @Test
+    fun `queued and waiting tasks count as in progress`() {
+        assertTrue(SUB_AGENT_STATE_QUEUED.isSubAgentInProgress())
+        assertTrue(SUB_AGENT_STATE_WAITING.isSubAgentInProgress())
+        assertFalse(SUB_AGENT_STATE_COMPLETED.isSubAgentInProgress())
+        assertFalse(SUB_AGENT_STATE_FAILED.isSubAgentInProgress())
+    }
+
+    @Test
     fun `target matching accepts the name case-insensitively and the id`() {
         assertTrue(childA.matchesSubAgentName("alpha"))
         assertTrue(childA.matchesSubAgentName("  ALPHA  "))

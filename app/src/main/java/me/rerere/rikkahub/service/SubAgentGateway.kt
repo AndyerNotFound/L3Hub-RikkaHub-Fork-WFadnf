@@ -12,6 +12,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_NOTICE_FRAMING
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_COMPLETED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
+import me.rerere.rikkahub.data.ai.subagent.SubAgentResultBatch
 import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
 import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.subagent.formatSubAgentRoundResult
@@ -58,8 +59,6 @@ internal class SubAgentGateway(
         // 停止和中途出错都只留下半截回复，不把半截内容当成「子代理完成」
         if (cause != null) {
             setSubAgentState(session, SUB_AGENT_STATE_FAILED)
-            // 异常中止：没有结果可回传，记一笔欠账，抵掉下一次正常结尾的自动回传
-            subAgentResultStore.recordAbort(parentConversationId, session.id)
             failSubAgentWaiter(
                 session,
                 if (cause is CancellationException) "it was stopped" else "generation failed",
@@ -73,8 +72,7 @@ internal class SubAgentGateway(
             .orEmpty()
         if (conversation.isAwaitingToolApproval || answer.isBlank()) {
             setSubAgentState(session, SUB_AGENT_STATE_FAILED)
-            // 卡在审批上没人会点、回复又是空的：这一轮同样没有结果可回传，按异常中止记账
-            subAgentResultStore.recordAbort(parentConversationId, session.id)
+            // 等审批或没有文本都没有本轮结果，失败只唤醒显式等待者，不投递到父会话收件箱。
             failSubAgentWaiter(
                 session,
                 if (conversation.isAwaitingToolApproval) {
@@ -95,9 +93,7 @@ internal class SubAgentGateway(
         // 每一轮正常结尾都要回传，用户手动拉起的那一轮也算：父会话那边看到的是同一条子代理任务
         val assistantName = subAgentLabel(settingsStore.awaitLoaded().getStoredAssistantOf(conversation))
         val result = formatSubAgentRoundResult(assistantName, session.id, round, answer)
-        // 先叫醒等待者：有人接走就说明这一份已经通过 await_sub_agent 回传给父会话了。
-        // 这一轮的账是「+1 之后当场 -1」，所以不进队列、流式结尾也不会再当通知送第二遍；
-        // 父回合在这之后被打断（工具输出没落库）时，按这条记录把结果退回待回传
+        // 先叫醒显式等待者。若父回合在工具输出落库前被打断，交接记录会把结果退回待回传。
         val awaited = subAgentWaits.complete(session.id, result)
         val handedOver = awaited && rememberClaim(parentConversationId, session.id, result)
         if (!handedOver) {
@@ -234,13 +230,22 @@ internal class SubAgentGateway(
         subAgentResultStore.clear(conversationId)
     }
 
+    /** 仅把最新轮次仍为 Completed 的任务结果自动送入父会话收件箱。 */
+    private suspend fun peekCompletedResults(parentConversationId: Uuid): SubAgentResultBatch {
+        val pendingChildren = subAgentResultStore.pendingChildIds(parentConversationId)
+        val completedChildren = pendingChildren.filterTo(mutableSetOf()) { childId ->
+            conversationRepo.getConversationSummary(childId)?.subAgentState == SUB_AGENT_STATE_COMPLETED
+        }
+        return subAgentResultStore.peekDeliverable(parentConversationId, completedChildren)
+    }
+
     internal suspend fun flushSubAgentResults(conversationId: Uuid) {
         // 同一会话同一时刻只投递一批：投递期间新到的结果留到下一轮再合并
         synchronized(deliveringSubAgentResults) {
             if (!deliveringSubAgentResults.add(conversationId)) return
         }
         try {
-            val pending = subAgentResultStore.peekDeliverable(conversationId)
+            val pending = peekCompletedResults(conversationId)
             if (pending.isEmpty) return
             val session = sessionManager.get(conversationId)
             // 会话没打开时：子代理会话只能自己接着跑，普通会话等用户下次打开再送。
@@ -321,7 +326,7 @@ internal class SubAgentGateway(
             if (!deliveringSubAgentResults.add(session.id)) return emptyList()
         }
         try {
-            val pending = subAgentResultStore.peekDeliverable(session.id)
+            val pending = peekCompletedResults(session.id)
             if (pending.isEmpty) return emptyList()
             val notice = UIMessagePart.Notice(
                 title = context.getString(R.string.chat_message_sub_agent_notice_title),

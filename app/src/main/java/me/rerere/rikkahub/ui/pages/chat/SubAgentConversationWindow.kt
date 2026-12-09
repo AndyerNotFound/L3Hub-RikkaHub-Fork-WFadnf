@@ -51,7 +51,10 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_COMPLETED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_QUEUED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_WAITING
+import me.rerere.rikkahub.data.ai.subagent.isSubAgentInProgress
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.service.ChatService
@@ -101,7 +104,7 @@ fun SubAgentConversationWindow(
             conversation = fetched
             attempts++
             if (fetched != null) loaded = true
-            if (fetched?.subAgentState != SUB_AGENT_STATE_RUNNING) {
+            if (fetched?.subAgentState.isSubAgentInProgress() != true) {
                 // 读失败先重试两次，别把瞬时失败当成「会话已不存在」
                 if (fetched != null || attempts >= 3) {
                     loaded = true
@@ -282,6 +285,8 @@ private fun MessagePreview(
 private fun StateDot(state: String?) {
     val color = when (state) {
         SUB_AGENT_STATE_RUNNING -> MaterialTheme.colorScheme.tertiary
+        SUB_AGENT_STATE_QUEUED -> MaterialTheme.colorScheme.secondary
+        SUB_AGENT_STATE_WAITING -> MaterialTheme.colorScheme.tertiaryContainer
         SUB_AGENT_STATE_COMPLETED -> MaterialTheme.colorScheme.primary
         SUB_AGENT_STATE_FAILED -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.outline

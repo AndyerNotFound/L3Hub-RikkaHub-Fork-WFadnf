@@ -12,75 +12,38 @@ import java.io.File
 import kotlin.uuid.Uuid
 
 private const val TAG = "SubAgentResultStore"
-
 private const val RESULT_SUFFIX = ".json"
 private const val RESULT_TEMP_SUFFIX = ".json.tmp"
+private val ROUND_PATTERN = Regex("finished round (\\d+)")
 
-/** 一段还没回传给父会话的子代理正文：哪条子会话产出的、正文是什么 */
-private data class PendingSubAgentResult(
+internal data class PendingSubAgentResult(
+    val entryId: String,
     val conversationId: String,
+    val round: Int,
     val text: String,
 )
 
-/** 读出来的队列：条目按到达顺序，欠账按子会话 */
-private class QueuedResults(
-    val entries: MutableList<PendingSubAgentResult>,
-    val holds: MutableMap<String, Int>,
-)
+internal data class SubAgentStoredResult(val round: Int, val text: String)
 
-/**
- * 一次投递的快照。
- *
- * [texts] 是这次要当通知送给父会话的正文；[settledChildren] 是这批里结清了账的子会话（送完就清掉
- * 它们的排队结果和欠账）；[snapshotSize] 是快照覆盖了几条，投递期间新到的在队尾、不会被带上。
- */
 class SubAgentResultBatch internal constructor(
     val texts: List<String>,
-    internal val snapshotSize: Int,
-    internal val settledChildren: Set<String>,
+    internal val entryIds: Set<String>,
 ) {
     val isEmpty: Boolean get() = texts.isEmpty()
 }
 
-/**
- * 磁盘上的格式。
- *
- * [results] 与 [conversationIds] 按位置对齐；分开存是为了兼容只有 `results` 的老文件——
- * 老文件读出来 conversationId 为空串，只能按普通通知投递。
- *
- * [holds] 是每个子会话的欠账：子代理异常中止一次记一笔，抵掉它下一次正常结尾的自动回传。
- * 没有这个 key 的老文件按 0 补齐。
- */
+/** Existing files with only results and conversationIds remain readable. */
 @Serializable
 internal data class PendingSubAgentResults(
     val results: List<String> = emptyList(),
     val conversationIds: List<String> = emptyList(),
-    val holds: Map<String, Int> = emptyMap(),
+    val rounds: List<Int> = emptyList(),
+    val entryIds: List<String> = emptyList(),
 )
 
 /**
- * 子代理跑完、父会话还没接收的那批结果。
- *
- * 这些结果原来只放在内存里：父会话正忙、停在工具审批上、或者根本没打开时，进程一被杀
- * 整批就没了，子代理会话里的正文还在库中，但再也不会回投。这里照 [me.rerere.rikkahub.data.chat.DraftStore]
- * 的做法落到独立文件：不进数据库，也不改变 [me.rerere.rikkahub.data.model.Conversation] 的落库语义。
- *
- * 写入先写 `<name>.tmp` 再 rename，任何时候被 kill 都不会留下半个 JSON。读失败的文件直接删掉，
- * 当作没有待投递结果——坏掉的一份结果不值得让整个会话再也开不了。写盘失败会记 error 并返回
- * false：这一条只在本进程内能投出去，进程重启后就没有了，除此之外没有补偿手段。
- *
- * 投递用 [peekDeliverable] + [commit] 两步：先取出一批，父会话收下之后再丢掉这批。投递被拒（上下文已满）
- * 或者进程在两步之间被杀，结果都还在文件里，下一轮会重新投递。
- *
- * 每个子会话的账：`还在排队的结果数 - 欠账数`。
- * - 正常跑完一轮（不管自动跑的还是用户手动拉起的）→ +1，多一段排队的结果
- * - 被 await_sub_agent 当场接走 → +1 之后立刻 -1，不进队列
- * - 异常中止（中断、被掐断、待审批、空回复）→ -1，记一笔欠账
- * - 回传被父会话收下 → 清掉这一段（也就是 -1），这批涉及的子会话欠账一起归零
- * - 用户手动把停下来的任务重新拉起 → 不动账；正常结尾、取走、异常中止、回传这四件事才会改它
- *
- * 所以「账 > 0」才回传：刚中止过一次的子代理，下一次正常结尾只排队、不打扰父会话，
- * 留到再下一次正常结尾一起送。
+ * Stores the latest completed, undelivered round for each child conversation.
+ * Different children remain independent and are merged into one parent inbox message.
  */
 class SubAgentResultStore(
     private val root: File,
@@ -88,98 +51,94 @@ class SubAgentResultStore(
 ) {
     private val fileMutex = Mutex()
 
-    /**
-     * 记下一段正常结尾；父会话的多条结果按到达顺序排队，投递时合并成一条消息。
-     *
-     * 要不要现在回传由 [peekDeliverable] 按每个子会话的账决定，不由调用方判断。
-     *
-     * @return 是否落盘成功。false 表示这一条只在本进程里排队，进程被杀就没了
-     */
+    /** Replace a child's older undelivered round with its latest completed round. */
     suspend fun append(
         parentConversationId: Uuid,
         childConversationId: Uuid,
         result: String,
+        round: Int = roundFromResult(result),
     ): Boolean = withContext(dispatcher) {
         fileMutex.withLock {
             val queue = read(parentConversationId)
-            queue.entries += PendingSubAgentResult(childConversationId.toString(), result)
+            val childId = childConversationId.toString()
+            val previous = queue.entries.firstOrNull { it.conversationId == childId }
+            if (previous != null && round < previous.round) return@withLock true
+            queue.entries.removeAll { it.conversationId == childId }
+            queue.entries += PendingSubAgentResult(
+                entryId = Uuid.random().toString(),
+                conversationId = childId,
+                round = round.coerceAtLeast(0),
+                text = result,
+            )
             write(parentConversationId, queue)
         }
     }
 
-    /** 子代理异常中止：记一笔欠账，抵掉它下一次正常结尾的自动回传 */
-    suspend fun recordAbort(
-        parentConversationId: Uuid,
-        childConversationId: Uuid,
-    ) = withContext(dispatcher) {
+    /** The child IDs with pending completed results. */
+    suspend fun pendingChildIds(parentConversationId: Uuid): Set<Uuid> = withContext(dispatcher) {
         fileMutex.withLock {
-            val queue = read(parentConversationId)
-            val child = childConversationId.toString()
-            queue.holds[child] = (queue.holds[child] ?: 0) + 1
-            write(parentConversationId, queue)
-            Unit
+            read(parentConversationId).entries
+                .mapNotNull { entry -> runCatching { Uuid.parse(entry.conversationId) }.getOrNull() }
+                .toSet()
         }
     }
 
-    /**
-     * 取走某条子会话最早一段还没回传的正文（await_sub_agent 用）。
-     *
-     * 取走就算回传：这一段不再当通知投递，对应的账同时 -1。
-     *
-     * @return 取到的正文；这条子会话没有待投递结果时返回 null
-     */
-    suspend fun take(
+    /** Take the latest pending result for one child. */
+    suspend fun takeEntry(
         parentConversationId: Uuid,
         childConversationId: Uuid,
-    ): String? = withContext(dispatcher) {
+    ): SubAgentStoredResult? = withContext(dispatcher) {
         fileMutex.withLock {
             val queue = read(parentConversationId)
-            val child = childConversationId.toString()
-            val index = queue.entries.indexOfFirst { it.conversationId == child }
+            val childId = childConversationId.toString()
+            val index = queue.entries.indexOfLast { it.conversationId == childId }
             if (index < 0) return@withLock null
             val taken = queue.entries.removeAt(index)
             write(parentConversationId, queue)
-            taken.text
+            SubAgentStoredResult(taken.round, taken.text)
         }
     }
 
-    /** 取出这一批要当通知送出去的正文，但不删除；父会话收下后由 [commit] 丢掉 */
-    suspend fun peekDeliverable(parentConversationId: Uuid): SubAgentResultBatch =
-        withContext(dispatcher) {
-            fileMutex.withLock {
-                val queue = read(parentConversationId)
-                val counts = queue.entries.groupingBy { it.conversationId }.eachCount()
-                // 账 > 0 的子会话才回传：排队的结果比欠账多，说明至少有一段是欠父会话的
-                val settled = counts.filter { (child, count) -> count - (queue.holds[child] ?: 0) > 0 }.keys
-                SubAgentResultBatch(
-                    texts = queue.entries.filter { it.conversationId in settled }.map { it.text },
-                    snapshotSize = queue.entries.size,
-                    settledChildren = settled,
-                )
-            }
-        }
+    suspend fun take(parentConversationId: Uuid, childConversationId: Uuid): String? =
+        takeEntry(parentConversationId, childConversationId)?.text
 
-    /**
-     * 投递完成：把这批送出去的清掉，涉及到的子会话欠账归零。
-     *
-     * 按条数而不是整个文件清空：投递期间新到的结果追加在队尾，不能跟着一起删掉。
-     * 这一批里没被选中的子会话（账 <= 0，正被欠账压着）保持原样，留到下一次。
-     */
+    /** Snapshot eligible entries. Newer replacements receive new IDs and survive an older commit. */
+    suspend fun peekDeliverable(
+        parentConversationId: Uuid,
+        eligibleChildren: Set<Uuid>? = null,
+    ): SubAgentResultBatch = withContext(dispatcher) {
+        fileMutex.withLock {
+            val entries = read(parentConversationId).entries.filter { entry ->
+                entry.conversationId.isEmpty() || eligibleChildren == null ||
+                    runCatching { Uuid.parse(entry.conversationId) }.getOrNull() in eligibleChildren
+            }
+            SubAgentResultBatch(
+                texts = entries.map { it.text },
+                entryIds = entries.mapTo(mutableSetOf()) { it.entryId },
+            )
+        }
+    }
+
+    /** Remove exactly the entries in the delivered snapshot, leaving concurrent replacements intact. */
     suspend fun commit(parentConversationId: Uuid, batch: SubAgentResultBatch) = withContext(dispatcher) {
         fileMutex.withLock {
             val queue = read(parentConversationId)
-            val count = minOf(batch.snapshotSize, queue.entries.size)
-            val kept = queue.entries.take(count).filterNot { it.conversationId in batch.settledChildren } +
-                queue.entries.drop(count)
-            batch.settledChildren.forEach { queue.holds.remove(it) }
-            queue.entries.clear()
-            queue.entries += kept
+            queue.entries.removeAll { it.entryId in batch.entryIds }
             write(parentConversationId, queue)
             Unit
         }
     }
 
-    /** 会话被删除：这批结果已经没有接收方了 */
+    suspend fun clearChild(parentConversationId: Uuid, childConversationId: Uuid) = withContext(dispatcher) {
+        fileMutex.withLock {
+            val queue = read(parentConversationId)
+            queue.entries.removeAll { it.conversationId == childConversationId.toString() }
+            write(parentConversationId, queue)
+            Unit
+        }
+    }
+
+    /** A deleted parent has no recipient for its pending results. */
     suspend fun clear(conversationId: Uuid) = withContext(dispatcher) {
         fileMutex.withLock {
             file(conversationId).delete()
@@ -188,7 +147,6 @@ class SubAgentResultStore(
         }
     }
 
-    /** 还有待投递结果的会话 id；进程重启后按这个补投一次 */
     suspend fun listAll(): List<Uuid> = withContext(dispatcher) {
         root.listFiles().orEmpty()
             .asSequence()
@@ -199,28 +157,48 @@ class SubAgentResultStore(
 
     private fun read(conversationId: Uuid): QueuedResults {
         val file = file(conversationId)
-        if (!file.isFile) return QueuedResults(mutableListOf(), mutableMapOf())
+        if (!file.isFile) return QueuedResults(mutableListOf())
         val stored = runCatching {
             JsonInstant.decodeFromString(PendingSubAgentResults.serializer(), file.readText())
         }.onFailure {
-            // 解析失败意味着这一队结果一起没了，至少把丢掉的规模记下来
             Log.e(TAG, "read: dropping unreadable results of $conversationId (${file.length()} bytes)", it)
             file.delete()
-        }.getOrNull() ?: return QueuedResults(mutableListOf(), mutableMapOf())
+        }.getOrNull() ?: return QueuedResults(mutableListOf())
 
         val entries = stored.results.mapIndexed { index, text ->
+            val childId = stored.conversationIds.getOrNull(index).orEmpty()
+            val round = stored.rounds.getOrNull(index) ?: roundFromResult(text)
             PendingSubAgentResult(
-                conversationId = stored.conversationIds.getOrNull(index).orEmpty(),
+                entryId = stored.entryIds.getOrNull(index)
+                    ?: "legacy:$index:${childId.hashCode()}:${text.hashCode()}",
+                conversationId = childId,
+                round = round,
                 text = text,
             )
-        }.toMutableList()
-        // 只保留正的欠账；老文件没有这一列，等于全是 0
-        val holds = stored.holds.filterValues { it > 0 }.toMutableMap()
-        return QueuedResults(entries, holds)
+        }
+        return QueuedResults(normalize(entries))
+    }
+
+    private fun normalize(entries: List<PendingSubAgentResult>): MutableList<PendingSubAgentResult> {
+        val normalized = mutableListOf<PendingSubAgentResult>()
+        entries.forEach { entry ->
+            if (entry.conversationId.isEmpty()) {
+                normalized += entry
+            } else {
+                val previousIndex = normalized.indexOfLast { it.conversationId == entry.conversationId }
+                if (previousIndex < 0) {
+                    normalized += entry
+                } else if (entry.round >= normalized[previousIndex].round) {
+                    normalized.removeAt(previousIndex)
+                    normalized += entry
+                }
+            }
+        }
+        return normalized
     }
 
     private fun write(conversationId: Uuid, queue: QueuedResults): Boolean {
-        if (queue.entries.isEmpty() && queue.holds.isEmpty()) {
+        if (queue.entries.isEmpty()) {
             file(conversationId).delete()
             tempFile(conversationId).delete()
             return true
@@ -236,11 +214,11 @@ class SubAgentResultStore(
                     PendingSubAgentResults(
                         results = queue.entries.map { it.text },
                         conversationIds = queue.entries.map { it.conversationId },
-                        holds = queue.holds.toMap(),
+                        rounds = queue.entries.map { it.round },
+                        entryIds = queue.entries.map { it.entryId },
                     ),
                 )
             )
-            // rename 是原子的：要么还是旧的一份完整结果，要么已经是新的
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
@@ -250,7 +228,12 @@ class SubAgentResultStore(
         }.isSuccess
     }
 
+    private fun roundFromResult(result: String): Int =
+        ROUND_PATTERN.find(result)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+
     private fun file(conversationId: Uuid): File = File(root, "$conversationId$RESULT_SUFFIX")
 
     private fun tempFile(conversationId: Uuid): File = File(root, "$conversationId$RESULT_TEMP_SUFFIX")
+
+    private data class QueuedResults(val entries: MutableList<PendingSubAgentResult>)
 }

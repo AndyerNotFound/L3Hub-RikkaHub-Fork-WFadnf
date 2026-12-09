@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -20,8 +20,10 @@ interface SubAgentDialogProps {
   onOpenConversation: (id: string) => void;
 }
 
-function stateOf(node: { state?: string | null; isGenerating: boolean }): "running" | "failed" | "completed" {
+function stateOf(node: { state?: string | null; isGenerating: boolean }): "running" | "queued" | "waiting" | "failed" | "completed" {
   if (node.isGenerating || node.state === "running") return "running";
+  if (node.state === "queued") return "queued";
+  if (node.state === "waiting") return "waiting";
   if (node.state === "failed") return "failed";
   return "completed";
 }
@@ -77,6 +79,8 @@ export function SubAgentDialog({
                 >
                   {state === "running" ? (
                     <Loader2 className="text-primary mt-0.5 size-4 shrink-0 animate-spin" />
+                  ) : state === "queued" || state === "waiting" ? (
+                    <Clock3 className="text-primary mt-0.5 size-4 shrink-0" />
                   ) : state === "failed" ? (
                     <XCircle className="text-destructive mt-0.5 size-4 shrink-0" />
                   ) : (
@@ -88,7 +92,7 @@ export function SubAgentDialog({
                       <span
                         className={cn(
                           "shrink-0 rounded-full border px-1.5 py-0.5 text-[10px]",
-                          state === "running"
+                          state === "running" || state === "queued" || state === "waiting"
                             ? "border-primary/40 text-primary"
                             : state === "failed"
                               ? "border-destructive/40 text-destructive"

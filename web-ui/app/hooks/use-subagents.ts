@@ -7,7 +7,7 @@ interface SubAgentNode extends SubAgentConversationDto {
   depth: number;
 }
 
-const MAX_DEPTH = 2;
+const MAX_DEPTH = 8;
 
 async function loadChildren(
   conversationId: string,

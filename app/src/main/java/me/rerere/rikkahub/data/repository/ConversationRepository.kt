@@ -505,6 +505,20 @@ class ConversationRepository(
             conversationEntityToConversation(entity, emptyList())
         }
 
+    /** 仅当任务仍处于预期状态时变更，供并发调度认领 Queued 任务。 */
+    suspend fun updateSubAgentStateIfCurrent(
+        conversationId: Uuid,
+        expectedState: String,
+        state: String,
+    ): Boolean = conversationDAO.updateSubAgentStateIfCurrent(
+        id = conversationId.toString(),
+        expectedState = expectedState,
+        state = state,
+    ) > 0
+
+    /** 上次进程中断留下的 running / queued / waiting 任务不再有执行者。 */
+    suspend fun failInterruptedSubAgents(): Int = conversationDAO.failInterruptedSubAgents()
+
     fun getPinnedConversations(): Flow<List<Conversation>> {
         return conversationDAO
             .getPinnedConversations()

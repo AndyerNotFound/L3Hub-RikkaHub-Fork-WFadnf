@@ -107,6 +107,12 @@ interface ConversationDAO {
     @Query("SELECT EXISTS(SELECT 1 FROM conversationentity WHERE id = :id)")
     suspend fun existsById(id: String): Boolean
 
+    @Query("UPDATE conversationentity SET sub_agent_state = :state WHERE id = :id AND sub_agent_state = :expectedState")
+    suspend fun updateSubAgentStateIfCurrent(id: String, expectedState: String, state: String): Int
+
+    @Query("UPDATE conversationentity SET sub_agent_state = 'failed' WHERE sub_agent_state IN ('running', 'queued', 'waiting')")
+    suspend fun failInterruptedSubAgents(): Int
+
     /** 只取分组和父会话归属，解析工作区绑定时用，不加载消息树 */
     @Query(
         "SELECT folder_id AS folderId, parent_conversation_id AS parentConversationId FROM conversationentity WHERE id = :id"

@@ -42,6 +42,8 @@
     "loading": "正在读取子代理任务",
     "empty": "当前会话还没有派发过子代理",
     "state_running": "进行中",
+    "state_queued": "排队中",
+    "state_waiting": "等待子代理",
     "state_completed": "已完成",
     "state_failed": "失败"
   },
