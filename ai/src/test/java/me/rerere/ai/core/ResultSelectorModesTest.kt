@@ -40,7 +40,7 @@ class ResultSelectorModesTest {
     fun `an untouched tool keeps the full selector`() {
         val schema = tool(modes = null).modelParameters()
 
-        assertEquals(setOf("json_pointer", "line_range", "line_match"), selectorModes(schema))
+        assertEquals(listOf("json_pointer", "line_range", "line_match"), selectorModes(schema))
         assertEquals(RESULT_SELECTOR_SCHEMA, (schema as InputSchema.Obj).properties[RESULT_SELECTOR_KEY])
     }
 
