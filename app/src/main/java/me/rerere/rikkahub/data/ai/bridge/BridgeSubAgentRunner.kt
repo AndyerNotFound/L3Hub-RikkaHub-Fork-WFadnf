@@ -314,10 +314,13 @@ class BridgeSubAgentRunner(
         } ?: error(ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE)
         if (action == "send_message") tools.resume(conversationId)
 
-        val targetUid = if (action == "send_message") {
-            if (current.requiresRerollForContinuation) {
+        val targetUid = resolveControlUid(
+            action = action,
+            current = current,
+            delegationUid = delegation.uid,
+            reroll = {
                 tools.cancel(conversationId)
-                val rerolled = session.command("control", buildJsonObject {
+                session.command("control", buildJsonObject {
                     put("parent_uid", delegation.parentUid)
                     put("request", buildJsonObject {
                         put("uid", delegation.uid)
@@ -325,23 +328,18 @@ class BridgeSubAgentRunner(
                         put("defer_start", true)
                     })
                 }).single()
-                check(rerolled.rerollOf == delegation.uid && rerolled.uid.isNotBlank()) {
-                    "Bridge returned an invalid reroll identity"
-                }
-                val updated = delegation.copy(uid = rerolled.uid)
+            },
+            rememberReroll = { rerolled ->
                 chat().updateBridgeConversation(conversationId) { currentConversation ->
                     val config = checkNotNull(currentConversation.config)
-                    currentConversation.copy(config = config.copy(bridgeDelegation = updated))
+                    currentConversation.copy(
+                        config = config.copy(bridgeDelegation = delegation.copy(uid = rerolled.uid))
+                    )
                 }
                 archives.save(delegation.rootId, conversationId, BridgeAgentEvent(rerolled))
                 tools.resume(conversationId)
-                rerolled.uid
-            } else {
-                delegation.uid
-            }
-        } else {
-            delegation.uid
-        }
+            },
+        )
 
         if (action == "cancel") {
             val descendants = mutableSetOf(delegation.uid)
@@ -414,3 +412,26 @@ internal fun archivedBridgeTranscriptMessage(queryError: String?): String? =
     ARCHIVED_BRIDGE_TRANSCRIPT_MESSAGE.takeIf {
         queryError == "sub-agent not found or not accessible to this parent agent"
     }
+
+/**
+ * 決定這次控制把命令下給哪一代 child。
+ *
+ * `Failure` / `Canceled` 的 child 要先由宿主 reroll 出新一代，uid 落到會話上才接得住消息；
+ * `In pending` 和 `Completed` 直接沿用 delegation 的 uid。`reroll` 與 `rememberReroll`
+ * 由呼叫方提供，測試才能不碰 Room 和活的 session。
+ */
+internal suspend fun resolveControlUid(
+    action: String,
+    current: BridgeAgentSnapshot,
+    delegationUid: String,
+    reroll: suspend () -> BridgeAgentSnapshot,
+    rememberReroll: suspend (BridgeAgentSnapshot) -> Unit,
+): String {
+    if (action != "send_message" || !current.requiresRerollForContinuation) return delegationUid
+    val rerolled = reroll()
+    check(rerolled.rerollOf == delegationUid && rerolled.uid.isNotBlank()) {
+        "Bridge returned an invalid reroll identity"
+    }
+    rememberReroll(rerolled)
+    return rerolled.uid
+}
