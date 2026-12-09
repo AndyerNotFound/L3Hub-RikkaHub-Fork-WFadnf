@@ -117,7 +117,7 @@ class ResultSelectorProjectionTest {
         val selected = select(text(source), """{"mode":"line_match","field":"hit"}""")
         val content = selected["content"]?.jsonPrimitive?.content.orEmpty()
 
-        assertEquals(100, content.lineSequence().count())
+        assertEquals(content, 100, content.lineSequence().count())
         assertTrue(content.endsWith("100: hit 100\n"))
         assertEquals("true", selected["truncated"]?.jsonPrimitive?.content)
     }
@@ -128,7 +128,7 @@ class ResultSelectorProjectionTest {
         val selected = select(text(source), """{"mode":"line_range","start_line":1,"end_line":150}""")
         val content = selected["content"]?.jsonPrimitive?.content.orEmpty()
 
-        assertEquals(100, content.lineSequence().count())
+        assertEquals(content, 100, content.lineSequence().count())
         assertTrue(content.endsWith("100: 100\n"))
         assertEquals("true", selected["truncated"]?.jsonPrimitive?.content)
     }

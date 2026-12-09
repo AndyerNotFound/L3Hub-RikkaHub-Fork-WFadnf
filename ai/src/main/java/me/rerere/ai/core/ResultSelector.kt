@@ -81,7 +81,8 @@ fun InputSchema.Obj.withResultSelector(): InputSchema.Obj = InputSchema.Obj(
 )
 
 /** provider 發給模型的工具參數：工具自己的定義加上共用的選擇器，新工具不必各自套一層。 */
-fun Tool.modelParameters(): InputSchema.Obj =
+// 回傳型別刻意寫成 sealed 基底類別：provider 用多型序列化，才會寫出 `"type":"object"`
+fun Tool.modelParameters(): InputSchema =
     (parameters() as? InputSchema.Obj ?: InputSchema.Obj(properties = JsonObject(emptyMap())))
         .withResultSelector()
 

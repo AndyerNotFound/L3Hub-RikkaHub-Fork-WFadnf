@@ -26,7 +26,7 @@ class ResultSelectorTest {
             execute = { emptyList() },
         )
 
-        val schema = tool.modelParameters()
+        val schema = tool.modelParameters() as InputSchema.Obj
 
         assertEquals(listOf("path"), schema.required)
         assertEquals(setOf("path", RESULT_SELECTOR_KEY), schema.properties.keys)
@@ -40,7 +40,7 @@ class ResultSelectorTest {
     fun `a tool without a schema still offers the selector and gains no required field`() {
         val tool = Tool(name = "time", description = "time", execute = { emptyList() })
 
-        val schema = tool.modelParameters()
+        val schema = tool.modelParameters() as InputSchema.Obj
 
         assertNull(schema.required)
         assertEquals(setOf(RESULT_SELECTOR_KEY), schema.properties.keys)

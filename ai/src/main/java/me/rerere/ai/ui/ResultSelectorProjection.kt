@@ -123,14 +123,20 @@ private fun parseSelector(selector: JsonObject): Selector {
 private fun selectText(output: List<UIMessagePart>, partIndex: Int?, mode: String): Pair<String, Int> {
     if (partIndex != null) {
         val part = output.getOrNull(partIndex)
-            ?: throw SelectionFailure(failed(mode, partIndex, "part_index_out_of_range"))
-        if (part !is UIMessagePart.Text) throw SelectionFailure(failed(mode, partIndex, "selected_part_is_not_text"))
+            ?: throw SelectionFailure(failed(mode, partIndex, "invalid_selector", "part_index_out_of_range"))
+        if (part !is UIMessagePart.Text) {
+            throw SelectionFailure(failed(mode, partIndex, "invalid_selector", "selected_part_is_not_text"))
+        }
         return framed(part.text) to partIndex
     }
     // 多 part 結果必須指明 part_index；單一 part 之外不做猜測
     val single = output.singleOrNull()
-        ?: throw SelectionFailure(failed(mode, 0, if (output.isEmpty()) "selected_part_is_not_text" else "part_index_required"))
-    if (single !is UIMessagePart.Text) throw SelectionFailure(failed(mode, 0, "selected_part_is_not_text"))
+        ?: throw SelectionFailure(
+            failed(mode, 0, "invalid_selector", if (output.isEmpty()) "selected_part_is_not_text" else "part_index_required")
+        )
+    if (single !is UIMessagePart.Text) {
+        throw SelectionFailure(failed(mode, 0, "invalid_selector", "selected_part_is_not_text"))
+    }
     return framed(single.text) to 0
 }
 
@@ -139,7 +145,7 @@ private fun framed(text: String): String = text.removePrefix("OK: ")
 
 private fun selectJsonPointer(selector: Selector.JsonPointer, text: String, partIndex: Int): JsonObject {
     val root = runCatching { json.parseToJsonElement(text) }.getOrNull()
-        ?: return failed(selector.mode, partIndex, "selected_part_is_not_json")
+        ?: return failed(selector.mode, partIndex, "invalid_selector", "selected_part_is_not_json")
     val tokens = pointerTokens(selector.pointer)
         ?: return failed(selector.mode, partIndex, "invalid_selector", "invalid_json_pointer")
     val selectedValue = walkPointer(root, tokens)
@@ -276,7 +282,7 @@ private fun selectLineRange(selector: Selector.LineRange, text: String, partInde
 private fun selectLineMatch(selector: Selector.LineMatch, text: String, partIndex: Int): JsonObject {
     val pattern = selector.regex?.let { regex ->
         runCatching { Pattern.compile(regex, if (selector.ignoreCase) Pattern.CASE_INSENSITIVE else 0) }.getOrNull()
-            ?: return failed(selector.mode, partIndex, "invalid_regex")
+            ?: return failed(selector.mode, partIndex, "invalid_selector", "invalid_regex")
     }
     val needle = selector.field?.let { if (selector.ignoreCase) it.lowercase() else it }
     val lines = resultLines(text).withIndex()
@@ -294,14 +300,12 @@ private fun selectLineMatch(selector: Selector.LineMatch, text: String, partInde
 
 /** 行號從 1 開始；最多 [MAX_MATCH_LINES] 條完整行，整個 JSON 視圖不超過 [MAX_OUTPUT_BYTES]。 */
 private fun renderLines(mode: String, partIndex: Int, lines: Sequence<Pair<Int, String>>): JsonObject {
+    // 先切到上限再加一：多出來的那一條只拿來判斷截斷，不進正文
+    val collected = lines.take(MAX_MATCH_LINES + 1).toList()
+    var truncated = collected.size > MAX_MATCH_LINES
     val content = StringBuilder()
     var matchCount = 0
-    var truncated = false
-    for ((lineNumber, line) in lines) {
-        if (matchCount == MAX_MATCH_LINES) {
-            truncated = true
-            break
-        }
+    for ((lineNumber, line) in collected.take(MAX_MATCH_LINES)) {
         val rendered = "$lineNumber: $line\n"
         if (rendered.toByteArray(Charsets.UTF_8).size > MAX_OUTPUT_BYTES) {
             truncated = true
