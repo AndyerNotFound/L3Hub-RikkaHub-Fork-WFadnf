@@ -82,7 +82,8 @@ fun InputSchema.Obj.withResultSelector(): InputSchema.Obj = InputSchema.Obj(
 
 /** provider 發給模型的工具參數：工具自己的定義加上共用的選擇器，新工具不必各自套一層。 */
 fun Tool.modelParameters(): InputSchema.Obj =
-    (parameters() ?: InputSchema.Obj(properties = JsonObject(emptyMap()))).withResultSelector()
+    (parameters() as? InputSchema.Obj ?: InputSchema.Obj(properties = JsonObject(emptyMap())))
+        .withResultSelector()
 
 /** 模型附在這次呼叫上的選擇器；沒有就回 null。 */
 fun JsonElement.resultSelectorOrNull(): JsonElement? = (this as? JsonObject)?.get(RESULT_SELECTOR_KEY)

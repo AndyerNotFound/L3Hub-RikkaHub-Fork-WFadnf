@@ -29,8 +29,8 @@ fun applyResultSelector(output: List<UIMessagePart>, selector: JsonElement): Lis
     listOf(UIMessagePart.Text(selectResult(output, selector).toString()))
 
 private fun selectResult(output: List<UIMessagePart>, raw: JsonElement): JsonObject {
-    if (raw.toString().toByteArray(Charsets.UTF_8).size > MAX_SELECTOR_BYTES) return invalid("selector_too_large")
-    val selector = raw as? JsonObject ?: return invalid("selector_must_be_an_object")
+    if (raw.toString().toByteArray(Charsets.UTF_8).size > MAX_SELECTOR_BYTES) return invalid("selector_too_large").body
+    val selector = raw as? JsonObject ?: return invalid("selector_must_be_an_object").body
     val parsed = try {
         parseSelector(selector)
     } catch (failure: SelectionFailure) {
@@ -348,7 +348,7 @@ private fun invalid(error: String): SelectionFailure = SelectionFailure(
     },
 )
 
-private fun failed(mode: String, partIndex: Int, status: String, error: String?): JsonObject = buildJsonObject {
+private fun failed(mode: String, partIndex: Int, status: String, error: String? = null): JsonObject = buildJsonObject {
     put("kind", "result_selection")
     put("status", status)
     put("mode", mode)
