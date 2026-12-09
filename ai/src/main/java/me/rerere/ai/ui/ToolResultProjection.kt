@@ -55,12 +55,22 @@ fun projectToolResultsForModel(
         var changed = false
         val parts = message.parts.map { part ->
             if (part !is UIMessagePart.Tool || !part.isExecuted) return@map part
-            // 开关打开又没带选择器时结果原样发出，连参数都不必解析：写入类的大参数不该在这一层反复解析
-            if (includeDetails && RESULT_SELECTOR_KEY !in part.input) return@map part
+            val definition = definitions[part.toolName]
+            val overrides = definition?.hasReturnDetailsOverride == true
+            // 开关打开、工具也没单独要求改回传、又没带选择器时结果原样发出，
+            // 连参数都不必解析：写入类的大参数不该在这一层反复解析
+            if (includeDetails && !overrides && RESULT_SELECTOR_KEY !in part.input) return@map part
             val args = part.inputAsJson()
             val toolArgs = args.withoutResultSelector()
             val selector = args.resultSelectorOrNull()
-            val resultType = definitions[part.toolName]
+            // 单个工具可以把回传关掉，覆盖提供商的开关；失败结果照旧只回摘要
+            val details = if (overrides) {
+                runCatching { definition?.returnDetailsForArguments?.invoke(toolArgs) }.getOrNull()
+                    ?: includeDetails
+            } else {
+                includeDetails
+            }
+            val resultType = definition
                 ?.let { tool -> runCatching { tool.resultTypeForArguments(toolArgs) }.getOrNull() }
                 ?: knownToolResultType(part.toolName, toolArgs)
             val projected = if (selector != null && !part.executionError && !hasToolError(part.output)) {
@@ -71,8 +81,11 @@ fun projectToolResultsForModel(
                     input = part.input,
                     output = part.output,
                     resultType = resultType,
-                    includeDetails = includeDetails,
+                    includeDetails = details,
                     executionError = part.executionError,
+                    // 工具自己把回传关掉时，读取类结果也一起压成回执：
+                    // 用户在抽屉里关的是「这个工具的正文别进来」，不是「只关写入类」
+                    forceReceipt = overrides && details == false,
                 )
             }
             if (projected == part.output) part else part.copy(output = projected).also { changed = true }
@@ -81,18 +94,23 @@ fun projectToolResultsForModel(
     }
 }
 
-/** 宿主桥接把工具结果交回 LLL 时用同一条规则，两侧行为不能有两套。 */
+/**
+ * 宿主桥接把工具结果交回 LLL 时用同一条规则，两侧行为不能有两套。
+ *
+ * [forceReceipt] 是「这个工具被单独关掉回传」：读取类结果也不再原样回传，压成调用参数回执。
+ */
 fun projectToolResultForModel(
     input: String,
     output: List<UIMessagePart>,
     resultType: ToolResultType,
     includeDetails: Boolean,
     executionError: Boolean = false,
+    forceReceipt: Boolean = false,
 ): List<UIMessagePart> {
     if (includeDetails) return output
     // 读取类结果原样回传：读回来的内容（文件、搜索结果、测试 diagnostics）就是模型要用的东西，
     // 读取失败时那句原因也一样
-    if (resultType == ToolResultType.READ) return output
+    if (resultType == ToolResultType.READ && !forceReceipt) return output
     // 写入类失败时只留失败信息与错误行：正文和整段输出都不回传
     if (executionError || hasToolError(output)) return toolFailureSummary(output)
     // 后台上台成功时，模型要的是控制句柄而不是调用参数；普通写入仍然只回执

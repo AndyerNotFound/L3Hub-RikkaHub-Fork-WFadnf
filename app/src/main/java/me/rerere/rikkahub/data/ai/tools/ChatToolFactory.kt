@@ -158,8 +158,14 @@ class ChatToolFactory(
             tools.map { withOutputTruncation(it, readers) }
         }
         val overridden = applyToolOverrides(truncated, settings.toolOverrides)
+        // 运行期设置（回传 / 限流 / 结果查询方式）盖在覆写之后：它改的是行为，不是定义文本
+        val workspaceNames = workspaceTools.namesByWorkspace.values.flatten().toSet()
+        val tuned = overridden.map { tool ->
+            // 工作区工具已经按自己的工作区设置处理过，这里不再用全局值覆盖
+            if (tool.name in workspaceNames) tool else tool.withGlobalRuntime(settings.toolRuntime)
+        }
         return ChatToolSet(
-            tools = overridden,
+            tools = tuned,
             workspaceToolNames = workspaceTools.namesByWorkspace,
         )
     }

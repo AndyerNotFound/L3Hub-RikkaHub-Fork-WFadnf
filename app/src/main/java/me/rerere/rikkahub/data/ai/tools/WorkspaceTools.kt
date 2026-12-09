@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.ExecutionPermission
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
 import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -45,6 +46,8 @@ internal data class WorkspaceTarget(
     val isLocalRootfs: Boolean = false,
     val executionPermission: ExecutionPermission = ExecutionPermission.APPROVAL,
     val pathMaskEnabled: Boolean = false,
+    /** 每个工具的运行期设置（回传 / 限流 / 结果查询方式） */
+    val toolRuntime: Map<String, ToolRuntimeSetting> = emptyMap(),
 ) {
     val layout: WorkspaceLayout get() = checkNotNull(readyLayout) { "Workspace '$name' is not ready." }
 
@@ -110,6 +113,7 @@ internal suspend fun createWorkspaceTools(
             isLocalRootfs = capabilities.rootfs,
             executionPermission = executionPermission,
             pathMaskEnabled = workspace.pathMaskEnabled,
+            toolRuntime = workspace.toolRuntimeSettings(),
         )
     }
     return buildWorkspaceTools(
@@ -170,7 +174,7 @@ private fun buildWorkspaceTools(
     }
     fun register(name: String, create: (WorkspaceToolTargets) -> Tool) {
         val scope = WorkspaceToolTargets(name, targets, defaultId, workspaceRepository::getById)
-        if (scope.enabled.isNotEmpty()) add(create(scope), scope.enabled)
+        if (scope.enabled.isNotEmpty()) add(create(scope).withWorkspaceRuntime(scope), scope.enabled)
     }
 
     register("workspace_read_file") { createReadFileTool(it, workspaceRepository) }
@@ -199,13 +203,13 @@ private fun buildWorkspaceTools(
                 workspaceCwds = cwds,
                 readOnly = readOnly,
                 background = background,
-            ),
+            ).withWorkspaceRuntime(shellTargets),
             shellTargets.enabled,
         )
     }
     if (background != null) {
-        add(createShellOutputTool(background), background.targets)
-        if (!readOnly) add(createShellKillTool(background), background.targets)
+        add(createShellOutputTool(background).withWorkspaceRuntime(shellTargets), background.targets)
+        if (!readOnly) add(createShellKillTool(background).withWorkspaceRuntime(shellTargets), background.targets)
     }
     return WorkspaceToolSet(
         tools = tools,
@@ -215,7 +219,7 @@ private fun buildWorkspaceTools(
 }
 
 internal class WorkspaceToolTargets(
-    private val toolName: String,
+    val toolName: String,
     private val bound: List<WorkspaceTarget>,
     private val defaultId: String,
     private val loadWorkspace: suspend (String) -> WorkspaceEntity?,

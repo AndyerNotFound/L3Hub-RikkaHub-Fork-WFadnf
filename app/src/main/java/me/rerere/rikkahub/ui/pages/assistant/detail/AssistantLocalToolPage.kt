@@ -20,6 +20,8 @@ import me.rerere.rikkahub.ui.components.ui.animatedItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.components.ui.ToolRuntimeChoice
+import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -27,10 +29,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,6 +63,9 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.subagent.subAgentLabel
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
+import me.rerere.rikkahub.data.ai.tools.local.toolNames
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
+import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.phoneuse.isPhoneUseCheckedInSystem
@@ -129,6 +137,27 @@ private fun AssistantLocalToolContent(
     val allowedSubAgentCount = subAgentCandidates.count { it.id in assistant.allowedSubAgentIds }
     val navController = LocalNavController.current
     val settingsStore: SettingsStore = koinInject()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+    // 长按本地工具打开运行设置抽屉；null 表示关着
+    var runtimeTool by remember { mutableStateOf<String?>(null) }
+    var runtimeToolShown by remember { mutableStateOf<String?>(null) }
+    var runtimeChoices by remember { mutableStateOf<List<ToolRuntimeChoice>>(emptyList()) }
+    LaunchedEffect(runtimeTool) { if (runtimeTool != null) runtimeToolShown = runtimeTool }
+    val scope = rememberCoroutineScope()
+    val toolRuntime = settings.toolRuntime
+    fun openRuntime(option: LocalToolOption) {
+        val names = option.toolNames()
+        // 一组工具（日历两个、子代理三个）列出来供切换；只有一个时那一行不出现
+        runtimeChoices = names.map { ToolRuntimeChoice(it, it) }
+        runtimeTool = names.firstOrNull() ?: return
+    }
+    fun saveRuntime(name: String, setting: ToolRuntimeSetting) {
+        scope.launch {
+            settingsStore.update { latest ->
+                latest.copy(toolRuntime = latest.toolRuntime + (name to setting.normalized()))
+            }
+        }
+    }
     val phoneUseManager: PhoneUseManager = koinInject()
     val phoneUseServiceOn = phoneUseManager.controller.collectAsStateWithLifecycle().value != null
     // 系统设置里勾选着但服务没连上：被系统停掉了，要关掉重开。从系统设置回来时重新读
@@ -210,6 +239,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.JavascriptEngine in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.JavascriptEngine, it) },
+                onLongClick = { openRuntime(LocalToolOption.JavascriptEngine) },
                 icon = HugeIcons.JavaScript,
                 title = R.string.assistant_page_local_tools_javascript_engine_title,
                 description = R.string.assistant_page_local_tools_javascript_engine_desc,
@@ -217,6 +247,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.TimeInfo in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.TimeInfo, it) },
+                onLongClick = { openRuntime(LocalToolOption.TimeInfo) },
                 icon = HugeIcons.Clock01,
                 title = R.string.assistant_page_local_tools_time_info_title,
                 description = R.string.assistant_page_local_tools_time_info_desc,
@@ -224,6 +255,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.Clipboard in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.Clipboard, it) },
+                onLongClick = { openRuntime(LocalToolOption.Clipboard) },
                 icon = HugeIcons.ClipboardPaste,
                 title = R.string.assistant_page_local_tools_clipboard_title,
                 description = R.string.assistant_page_local_tools_clipboard_desc,
@@ -231,6 +263,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.Tts in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.Tts, it) },
+                onLongClick = { openRuntime(LocalToolOption.Tts) },
                 icon = HugeIcons.VolumeHigh,
                 title = R.string.assistant_page_local_tools_tts_title,
                 description = R.string.assistant_page_local_tools_tts_desc,
@@ -238,6 +271,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.AskUser in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.AskUser, it) },
+                onLongClick = { openRuntime(LocalToolOption.AskUser) },
                 icon = HugeIcons.MessageQuestion,
                 title = R.string.assistant_page_local_tools_ask_user_title,
                 description = R.string.assistant_page_local_tools_ask_user_desc,
@@ -245,6 +279,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.ScreenTime in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.ScreenTime, it) },
+                onLongClick = { openRuntime(LocalToolOption.ScreenTime) },
                 icon = HugeIcons.SmartPhone01,
                 title = R.string.assistant_page_local_tools_screen_time_title,
                 description = R.string.assistant_page_local_tools_screen_time_desc,
@@ -252,6 +287,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.Calendar in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.Calendar, it) },
+                onLongClick = { openRuntime(LocalToolOption.Calendar) },
                 icon = HugeIcons.Calendar03,
                 title = R.string.assistant_page_local_tools_calendar_title,
                 description = R.string.assistant_page_local_tools_calendar_desc,
@@ -259,6 +295,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.ChartDisplay in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.ChartDisplay, it) },
+                onLongClick = { openRuntime(LocalToolOption.ChartDisplay) },
                 icon = HugeIcons.ChartLineData01,
                 title = R.string.assistant_page_local_tools_chart_display_title,
                 description = R.string.assistant_page_local_tools_chart_display_desc,
@@ -270,6 +307,7 @@ private fun AssistantLocalToolContent(
                     onCheckedChange = { toggleLocalTool(LocalToolOption.PhoneUse, it) },
                     icon = HugeIcons.Tap01,
                     title = R.string.assistant_page_local_tools_phone_use_title,
+                    onLongClick = { openRuntime(LocalToolOption.PhoneUse) },
                 ) {
                     Text(stringResource(R.string.assistant_page_local_tools_phone_use_desc))
                     // 开了工具但服务没开时模型调用会直接报错，在这里说明原因；
@@ -291,6 +329,7 @@ private fun AssistantLocalToolContent(
             localToolSwitchItem(
                 checked = LocalToolOption.SubAgent in assistant.localTools,
                 onCheckedChange = { toggleLocalTool(LocalToolOption.SubAgent, it) },
+                onLongClick = { openRuntime(LocalToolOption.SubAgent) },
                 icon = HugeIcons.Flowchart01,
                 title = R.string.assistant_page_local_tools_sub_agent_title,
                 description = R.string.assistant_page_local_tools_sub_agent_desc,
@@ -339,6 +378,19 @@ private fun AssistantLocalToolContent(
                     },
                 )
         }
+    }
+
+    // 收起动画期间 runtimeTool 已经是 null，用最后展示过的那个把退场演完
+    runtimeToolShown?.let { tool ->
+        ToolRuntimeSheet(
+            visible = runtimeTool != null,
+            toolName = tool,
+            setting = toolRuntime.runtimeSetting(tool),
+            onSettingChange = { saveRuntime(tool, it) },
+            choices = runtimeChoices,
+            onSelectTool = { runtimeTool = it },
+            onDismiss = { runtimeTool = null },
+        )
     }
 
     SubAgentAllowlistDialog(
@@ -431,9 +483,11 @@ private fun CardGroupScope.localToolSwitchItem(
     icon: ImageVector,
     @StringRes title: Int,
     @StringRes description: Int,
+    onLongClick: (() -> Unit)? = null,
 ) = switchItem(
     checked = checked,
     onCheckedChange = onCheckedChange,
+    onLongClick = onLongClick,
     leadingContent = {
         CardGroupIcon(
             icon = icon,
@@ -462,10 +516,12 @@ private fun CardGroupScope.phoneUseSwitchItem(
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector,
     @StringRes title: Int,
+    onLongClick: (() -> Unit)? = null,
     supporting: @Composable () -> Unit,
 ) = switchItem(
     checked = checked,
     onCheckedChange = onCheckedChange,
+    onLongClick = onLongClick,
     leadingContent = {
         CardGroupIcon(
             icon = icon,

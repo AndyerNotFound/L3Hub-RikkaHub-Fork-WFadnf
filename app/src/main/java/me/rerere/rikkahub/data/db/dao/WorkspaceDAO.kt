@@ -67,6 +67,12 @@ interface WorkspaceDAO {
     """)
     suspend fun updateToolModes(id: String, previous: String, modes: String, updatedAt: Long): Int
 
+    @Query("""
+        UPDATE workspaces SET tool_runtime = :runtime, updated_at = :updatedAt
+        WHERE id = :id AND tool_runtime = :previous
+    """)
+    suspend fun updateToolRuntime(id: String, previous: String, runtime: String, updatedAt: Long): Int
+
     @Query("DELETE FROM workspaces WHERE id = :id")
     suspend fun deleteById(id: String): Int
 }

@@ -17,9 +17,11 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.SavedSshSecrets
 import me.rerere.rikkahub.data.model.SshWorkspaceDraft
 import me.rerere.rikkahub.data.model.SshWorkspaceSettings
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.data.model.WorkspaceToolDefaults
 import me.rerere.rikkahub.data.model.dropUndecryptableSecrets
+import me.rerere.rikkahub.data.model.encodeToolRuntimeSettings
 import me.rerere.rikkahub.data.model.normalizeStorageMountPath
 import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.data.sync.SyncTombstones
@@ -319,6 +321,32 @@ class WorkspaceRepository(
                 id = id,
                 previous = workspace.toolApprovals,
                 modes = JsonInstant.encodeToString(modes),
+                updatedAt = System.currentTimeMillis(),
+            )
+            if (updated > 0) return dao.getById(id)
+        }
+    }
+
+    /**
+     * 保存单个工具的运行期设置。
+     *
+     * 按「读最新 → 写自己这一条」比较并交换，连点滑杆或同时改两个工具都不会互相覆盖；
+     * 默认值的条目直接删掉，读回来就是默认行为。
+     */
+    suspend fun setToolRuntimeSetting(
+        id: String,
+        toolName: String,
+        setting: ToolRuntimeSetting,
+    ): WorkspaceEntity? {
+        require(toolName in WorkspaceToolDefaults) { "Unknown workspace tool: $toolName" }
+        while (true) {
+            val workspace = dao.getById(id) ?: return null
+            val current = workspace.toolRuntimeSettings()
+            val next = current + (toolName to setting.normalized())
+            val updated = dao.updateToolRuntime(
+                id = id,
+                previous = workspace.toolRuntime,
+                runtime = encodeToolRuntimeSettings(next),
                 updatedAt = System.currentTimeMillis(),
             )
             if (updated > 0) return dao.getById(id)

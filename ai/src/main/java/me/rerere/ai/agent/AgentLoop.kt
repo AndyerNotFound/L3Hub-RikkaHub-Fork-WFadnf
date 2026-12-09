@@ -48,6 +48,12 @@ internal class AgentLoop(
     // 本轮的助手消息；新的一轮在第一次请求模型时才创建
     private var message: UIMessage?
 
+    // 工具调用轮次：一批工具算一轮，限流按它数；同一次运行内递增
+    private var currentRound = 0
+    // 每个工具上次真正执行的轮次；限流用，被拒绝的调用不刷新它。
+    // 同一批里的工具是并行执行的，用并发安全的表免得写坏 HashMap
+    private val lastRunRound = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     init {
         val last = request.messages.lastOrNull()
         if (last?.role == MessageRole.ASSISTANT) {
@@ -255,6 +261,8 @@ internal class AgentLoop(
     private suspend fun executeTools() {
         val tools = checkNotNull(message).getTools().filter { !it.isExecuted }
         if (tools.isEmpty()) return
+        // 一批工具算一轮：限流按这个粒度数，模型等下一轮才有机会再调
+        currentRound++
         // 没接发件箱（记忆整理、库的单独使用）时按原来的规则：只读并发、写串行
         val outbox = request.toolOutbox ?: return executeToolsSequentially(tools)
         val tickets = tools.map { tool ->
@@ -393,23 +401,46 @@ internal class AgentLoop(
             ToolApprovalState.Pending -> error("Tool ${tool.toolCallId} is still waiting for approval")
         }
 
-    private suspend fun runTool(tool: UIMessagePart.Tool): List<UIMessagePart> = try {
-        val definition = findTool(tool.toolName) ?: error("Tool ${tool.toolName} not found")
-        val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }
-            .getOrElse { error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}") }
-        // 工具只执行一次，看到的参数里没有框架的 result_selector；完整参数留在 tool.input 里供回放
-        val toolArguments = args.withoutResultSelector()
-        val execute = if (args.resultSelectorOrNull() != null) {
-            definition.executeWithResultSelector ?: definition.execute
-        } else {
-            definition.execute
+    private suspend fun runTool(tool: UIMessagePart.Tool): List<UIMessagePart> {
+        return try {
+            val definition = findTool(tool.toolName) ?: error("Tool ${tool.toolName} not found")
+            val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }
+                .getOrElse { error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}") }
+            // 工具只执行一次，看到的参数里没有框架的 result_selector；完整参数留在 tool.input 里供回放
+            val toolArguments = args.withoutResultSelector()
+            // 限流：间隔没到就不执行，把一句提示当结果交回去，模型自己等下一轮
+            val waitRounds = runCatching { definition.minRoundsForArguments(toolArguments) }.getOrDefault(1)
+            val throttled = if (waitRounds > 1) throttleMessage(tool.toolName, waitRounds) else null
+            if (throttled != null) {
+                listOf(UIMessagePart.Text(throttled))
+            } else {
+                val execute = if (args.resultSelectorOrNull() != null) {
+                    definition.executeWithResultSelector ?: definition.execute
+                } else {
+                    definition.execute
+                }
+                execute(toolArguments).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
+                    .also { lastRunRound[tool.toolName] = currentRound }
+            }
+        } catch (e: CancellationException) {
+            // 取消必须向上传播，否则停止生成会被误报为工具执行错误
+            throw e
+        } catch (e: Exception) {
+            toolFailureOutput(e)
         }
-        execute(toolArguments).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
-    } catch (e: CancellationException) {
-        // 取消必须向上传播，否则停止生成会被误报为工具执行错误
-        throw e
-    } catch (e: Exception) {
-        toolFailureOutput(e)
+    }
+
+    /**
+     * 距上次执行还不够 [minRounds] 轮时返回给模型的提示；够用则返回 null。
+     *
+     * 只数同一个工具：不同工具之间互不影响，模型可以照常用别的工具往前推。
+     */
+    private fun throttleMessage(toolName: String, minRounds: Int): String? {
+        val last = lastRunRound[toolName] ?: return null
+        val waited = currentRound - last
+        if (waited >= minRounds) return null
+        val remaining = minRounds - waited
+        return "Please wait $remaining more round(s) before using this tool ($toolName)."
     }
 
     private fun findTool(name: String) =

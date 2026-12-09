@@ -21,7 +21,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
+import me.rerere.rikkahub.data.model.WorkspaceToolMode
+import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.workspace.RootfsInstallProgress
@@ -373,6 +376,50 @@ class WorkspaceDetailVM(
             try {
                 toolModeMutex.withLock {
                     val workspace = repository.cycleToolMode(id, toolName)
+                    _state.update { it.copy(workspace = workspace) }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _settingsError.value = error.message.orEmpty()
+            }
+        }
+    }
+
+    /** 抽屉里直接选三态：与点击整行共用同一把锁，连点不会互相覆盖。 */
+    fun setToolMode(toolName: String, mode: WorkspaceToolMode) {
+        viewModelScope.launch {
+            try {
+                toolModeMutex.withLock {
+                    var workspace: WorkspaceEntity? = repository.getById(id) ?: return@withLock
+                    // 三态只有一个写入口（循环推进），这里按目标值往前走，最多走满一圈
+                    var guard = 0
+                    while (workspace?.toolModes()?.toolMode(toolName) != mode &&
+                        guard++ < WorkspaceToolMode.entries.size
+                    ) {
+                        workspace = repository.cycleToolMode(id, toolName) ?: return@withLock
+                    }
+                    _state.update { it.copy(workspace = workspace) }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _settingsError.value = error.message.orEmpty()
+            }
+        }
+    }
+
+    /**
+     * 保存单个工具的运行期设置。
+     *
+     * 抽屉里的改动是即时的（拖滑杆、点按钮），失败只弹提示、界面保留原值，
+     * 因为下一次改动会带着完整的设置再写一遍。
+     */
+    fun setToolRuntimeSetting(toolName: String, setting: ToolRuntimeSetting) {
+        viewModelScope.launch {
+            try {
+                toolModeMutex.withLock {
+                    val workspace = repository.setToolRuntimeSetting(id, toolName, setting)
                     _state.update { it.copy(workspace = workspace) }
                 }
             } catch (error: CancellationException) {

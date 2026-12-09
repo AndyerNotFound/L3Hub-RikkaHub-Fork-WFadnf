@@ -117,4 +117,31 @@ class WorkspaceSafetyMigrationChainTest {
             statements,
         )
     }
+
+    @Test
+    fun `43 to 44 adds the per-tool runtime column once`() {
+        val statements = mutableListOf<String>()
+        Migration_43_44.migrate(
+            recordingDatabase(
+                statements,
+                workspaceColumns = listOf("id"),
+                conversationColumns = listOf("id"),
+            ),
+        )
+        assertEquals(
+            listOf("ALTER TABLE `workspaces` ADD COLUMN `tool_runtime` TEXT NOT NULL DEFAULT '{}'"),
+            statements,
+        )
+
+        // 已经在别的分支上有这一列时不再重复 ALTER，升级不会因为列重复而失败
+        val again = mutableListOf<String>()
+        Migration_43_44.migrate(
+            recordingDatabase(
+                again,
+                workspaceColumns = listOf("id", "tool_runtime"),
+                conversationColumns = listOf("id"),
+            ),
+        )
+        assertEquals(emptyList<String>(), again)
+    }
 }

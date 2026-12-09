@@ -26,6 +26,8 @@ internal fun Settings.mergedWith(backup: Settings): Settings = copy(
     enabledSearchServiceIds = enabledSearchServiceIds + backup.enabledSearchServiceIds,
     mcpServers = mcpServers.unionBy(backup.mcpServers) { it.id },
     toolOverrides = toolOverrides.unionBy(backup.toolOverrides) { it.name },
+    // 运行期设置按工具名合并，同名的以当前为准
+    toolRuntime = backup.toolRuntime + toolRuntime,
     mediaGenerationProviders = mediaGenerationProviders.unionBy(backup.mediaGenerationProviders) { it.id },
     ttsProviders = ttsProviders.unionBy(backup.ttsProviders) { it.id },
     asrProviders = asrProviders.unionBy(backup.asrProviders) { it.id },

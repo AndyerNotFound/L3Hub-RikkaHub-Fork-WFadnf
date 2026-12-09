@@ -5,8 +5,10 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import me.rerere.rikkahub.data.model.SshWorkspaceSettings
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
+import me.rerere.rikkahub.data.model.decodeToolRuntimeSettings
 import me.rerere.rikkahub.data.model.decodeWorkspaceToolModes
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.Workspace
@@ -69,6 +71,10 @@ data class WorkspaceEntity(
     val commandInterceptEnabled: Boolean = false,
     @ColumnInfo("command_intercept_rules", defaultValue = "")
     val commandInterceptRules: String = "",
+    // 每个工具的运行期设置（回传 / 限流 / 结果查询方式），键是工具名，值是 ToolRuntimeSetting 的 JSON。
+    // 空表表示全部按默认行为走，旧工作区升级后不会改变任何工具的行为
+    @ColumnInfo("tool_runtime", defaultValue = "{}")
+    val toolRuntime: String = "{}",
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 
@@ -121,6 +127,9 @@ data class WorkspaceEntity(
         capabilities().terminal && shellStatus != WorkspaceShellStatus.DISABLED.name
 
     fun toolModes(): Map<String, WorkspaceToolMode> = decodeWorkspaceToolModes(toolApprovals)
+
+    /** 每个工具的运行期设置；没配过的工具不在表里，读出来就是默认行为。 */
+    fun toolRuntimeSettings(): Map<String, ToolRuntimeSetting> = decodeToolRuntimeSettings(toolRuntime)
 
     /**
      * 交给 workspace 模块的安全开关。

@@ -164,6 +164,9 @@ class SettingsStore internal constructor(
         // 工具覆写
         val TOOL_OVERRIDES = stringPreferencesKey("tool_overrides")
 
+        // 工具运行期设置（回传 / 限流 / 结果查询方式），按工具名生效
+        val TOOL_RUNTIME = stringPreferencesKey("tool_runtime")
+
         // WebDAV
         val WEBDAV_CONFIG = stringPreferencesKey("webdav_config")
 

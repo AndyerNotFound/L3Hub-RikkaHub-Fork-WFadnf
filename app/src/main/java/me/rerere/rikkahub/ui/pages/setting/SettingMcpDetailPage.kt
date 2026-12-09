@@ -36,6 +36,7 @@ import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVertica
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -72,6 +73,8 @@ import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
+import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.ai.mcp.McpTool
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -79,6 +82,7 @@ import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
+import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.components.ui.glassSegmentedButtonColors
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
@@ -233,6 +237,14 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         McpToolsConfigure(
                             config = config,
                             onToolChange = onToolChange,
+                            toolRuntime = settings.toolRuntime,
+                            onRuntimeChange = { name, setting ->
+                                vm.updateSettings { latest ->
+                                    latest.copy(
+                                        toolRuntime = latest.toolRuntime + (name to setting.normalized())
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -657,6 +669,8 @@ private fun McpCommonOptionsConfigure(
 private fun McpToolsConfigure(
     config: McpServerConfig,
     onToolChange: (McpTool) -> Unit,
+    toolRuntime: Map<String, ToolRuntimeSetting>,
+    onRuntimeChange: (name: String, setting: ToolRuntimeSetting) -> Unit,
 ) {
     val mcpManager = koinInject<McpManager>()
     LazyColumn(
@@ -671,15 +685,25 @@ private fun McpToolsConfigure(
             }
         }
         items(config.commonOptions.tools) { tool ->
+            val runtimeKey = mcpToolName(config, tool)
             McpToolCard(
                 tool = tool,
                 onEnableChange = { onToolChange(tool.copy(enable = it)) },
                 onNeedsApprovalChange = { onToolChange(tool.copy(needsApproval = it)) },
                 onTypeChange = { onToolChange(tool.copy(type = it)) },
+                runtimeSetting = toolRuntime.runtimeSetting(runtimeKey),
+                onRuntimeChange = { setting -> onRuntimeChange(runtimeKey, setting) },
             )
         }
     }
 }
+
+/**
+ * MCP 工具在请求里叫 `mcp__<服务器名>__<工具名>`，运行设置也按这个名字存。
+ * 名字与 ChatToolFactory 注册时用的拼法一致，改名时两边要一起改。
+ */
+private fun mcpToolName(config: McpServerConfig, tool: McpTool): String =
+    "mcp__${config.commonOptions.name}__${tool.name}"
 
 @Composable
 private fun McpToolCard(
@@ -687,8 +711,11 @@ private fun McpToolCard(
     onEnableChange: (Boolean) -> Unit,
     onNeedsApprovalChange: (Boolean) -> Unit,
     onTypeChange: (McpToolType) -> Unit,
+    runtimeSetting: ToolRuntimeSetting,
+    onRuntimeChange: (ToolRuntimeSetting) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(false) }
     Card(
         colors = CardDefaults.cardColors(
             containerColor = CustomColors.listItemColors.containerColor
@@ -817,9 +844,55 @@ private fun McpToolCard(
                         }
                     }
                 }
+                // 运行设置：回传、限流、结果查询方式，和工作区工具共用同一个抽屉
+                OutlinedButton(
+                    onClick = { showRuntime = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = HugeIcons.Settings03,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.tool_runtime_entry))
+                }
+                val badge = runtimeBadge(runtimeSetting)
+                if (badge != null) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }
+
+    ToolRuntimeSheet(
+        visible = showRuntime,
+        toolName = mcpToolNameForDisplay(tool),
+        setting = runtimeSetting,
+        onSettingChange = onRuntimeChange,
+        onDismiss = { showRuntime = false },
+    )
+}
+
+/** 抽屉标题只显示工具本名，`mcp__server__` 前缀对用户没有意义。 */
+private fun mcpToolNameForDisplay(tool: McpTool): String = tool.name
+
+/** 收起来的卡片上也能看出这个工具被改过什么。 */
+@Composable
+private fun runtimeBadge(setting: ToolRuntimeSetting): String? {
+    val parts = buildList {
+        if (setting.returnDetails == false) add(stringResource(R.string.tool_runtime_badge_no_details))
+        if (setting.minRounds > ToolRuntimeSetting.MIN_ROUNDS) add("1/${setting.minRounds}")
+        val modes = setting.resultModes.orEmpty()
+        if (modes.isNotEmpty()) {
+            add(stringResource(R.string.tool_runtime_badge_modes, modes.size))
+        }
+    }
+    return if (parts.isEmpty()) null else parts.joinToString(" · ")
 }
 
 private fun isValidMcpName(name: String): Boolean {

@@ -8,6 +8,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
+import me.rerere.rikkahub.data.model.decodeToolRuntimeSettings
+import me.rerere.rikkahub.data.model.encodeToolRuntimeSettings
 import kotlin.reflect.KProperty1
 import kotlin.uuid.Uuid
 
@@ -229,6 +232,15 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 工具覆写
         json(TOOL_OVERRIDES, Settings::toolOverrides) { copy(toolOverrides = it) },
+
+        // 工具运行期设置
+        SettingsField(
+            TOOL_RUNTIME,
+            Settings::toolRuntime,
+            { copy(toolRuntime = it) },
+            encode = { encodeToolRuntimeSettings(it) },
+            decode = { decodeToolRuntimeSettings(it) },
+        ),
 
         // WebDAV
         json(WEBDAV_CONFIG, Settings::webDavConfig) { copy(webDavConfig = it) },

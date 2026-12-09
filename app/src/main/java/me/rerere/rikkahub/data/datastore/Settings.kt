@@ -22,6 +22,7 @@ import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.Tag
 import me.rerere.rikkahub.data.model.ToolOverride
+import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.PaletteSetting
@@ -97,6 +98,8 @@ data class Settings(
     val mcpServers: List<McpServerConfig> = emptyList(),
     // 用户手写的工具覆写，按工具名全局生效；覆写后不再跟随应用与 MCP 的自动更新
     val toolOverrides: List<ToolOverride> = emptyList(),
+    // 工具运行期设置：回传、限流、结果查询方式，按工具名全局生效（工作区工具另有按工作区的设置）
+    val toolRuntime: Map<String, ToolRuntimeSetting> = emptyMap(),
     val webDavConfig: WebDavConfig = WebDavConfig(),
     val s3Config: S3Config = S3Config(),
     // 素材上传后端：S3 或 WebDAV

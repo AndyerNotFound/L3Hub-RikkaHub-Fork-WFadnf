@@ -26,6 +26,34 @@ data class Tool(
     @Transient
     val executeWithResultSelector: (suspend (JsonElement) -> List<UIMessagePart>)? = null,
     /**
+     * 这次调用的结果要不要完整回传。
+     *
+     * null 表示跟随提供商的「回传工具调用详情」；false 时即使提供商开着也只回传失败信息与调用参数，
+     * 用来把单个工具（比如整段文件写入）挡在上下文之外。
+     *
+     * 做成按参数求值是因为同一个工具可能落在多个工作区上，各工作区可以有不同的设置。
+     */
+    @Transient
+    val returnDetailsForArguments: (JsonElement) -> Boolean? = { null },
+    /** 有没有装 [returnDetailsForArguments]；false 时投影可以跳过参数解析走快路径。 */
+    @Transient
+    val hasReturnDetailsOverride: Boolean = false,
+    /**
+     * 允许模型使用的结果查询方式；null 表示不受限（完整的 [RESULT_SELECTOR_SCHEMA]）。
+     *
+     * 非空时只声明这几种 mode，模型看不到没开的键；空集合表示这次不注入选择器，结果按默认回传设置走。
+     */
+    @Transient
+    val resultSelectorModes: Set<ResultQueryMode>? = null,
+    /**
+     * 两次调用之间至少间隔多少「工具调用轮次」，1 表示不限制。
+     *
+     * 轮次由 agent 循环按「一批工具调用」计数；还没到间隔的调用直接拿到一句英文提示，不执行。
+     * 按参数求值：同一个工具可能落在多个工作区上，各工作区可以有不同的设置。
+     */
+    @Transient
+    val minRoundsForArguments: (JsonElement) -> Int = { 1 },
+    /**
      * 这个工具只是等一个外部结果（子代理、后台命令），自己几乎不占执行资源。
      *
      * 等待型工具不占用发件箱名额：否则上限调到 1 时，等子代理的工具会占着唯一名额，

@@ -111,6 +111,10 @@ internal fun Settings.withoutInvalidReferences(): Settings {
             .associateBy { it.name }
             .values
             .toList(),
+        // 运行期设置：默认值的条目没必要留着，顺手收回限流区间
+        toolRuntime = settings.toolRuntime
+            .mapValues { (_, value) -> value.normalized() }
+            .filterValues { !it.isDefault },
     )
 }
 

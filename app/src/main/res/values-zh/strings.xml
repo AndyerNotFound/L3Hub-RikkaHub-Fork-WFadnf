@@ -3171,4 +3171,26 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_chat_scroll_mode_follow">跟随回复</string>
   <string name="quick_start_card_title">还没有可用的模型</string>
   <string name="quick_start_card_desc">RikkaHub 需要接入模型服务商才能聊天。跟着快速入门配置提供商和默认模型，也可以从 DeepSeek 迁移聊天记录。</string>
+
+  <!-- 工具运行设置抽屉 -->
+  <string name="tool_runtime_mode_title">状态模式</string>
+  <string name="tool_runtime_mode_desc">关闭在所有助手权限模式下都生效；需审批与免审批只在「逐项确认」下生效。</string>
+  <string name="tool_runtime_return_details_title">回传调用详情</string>
+  <string name="tool_runtime_return_details_desc">关掉后覆盖提供商设置：只回传失败信息与调用参数，正文不进上下文。</string>
+  <string name="tool_runtime_return_details_switch">回传调用详情</string>
+  <string name="tool_runtime_return_details_off">已关闭：只回传失败信息与参数</string>
+  <string name="tool_runtime_return_details_follow">跟随提供商设置</string>
+  <string name="tool_runtime_rate_limit_title">调用频率限制</string>
+  <string name="tool_runtime_rate_limit_desc">两次调用之间至少要隔这么多轮工具调用；提前调用只会拿到一句等待提示，不会真的执行。</string>
+  <string name="tool_runtime_rate_limit_value">每 %1$d 轮允许一次</string>
+  <string name="tool_runtime_rate_limit_hint">提前调用时 %2$s 回一句：Please wait N more round(s) before using this tool.</string>
+  <string name="tool_runtime_result_modes_title">结果查询模式</string>
+  <string name="tool_runtime_result_modes_desc">全不选时遵循默认回传设定（仅回传错误信息）；勾选后收窄工具定义，模型只看得到勾过的那几种。</string>
+  <string name="tool_runtime_mode_line_range">行号（坐标）</string>
+  <string name="tool_runtime_mode_field_match">字段匹配</string>
+  <string name="tool_runtime_mode_regex_match">正则匹配</string>
+  <string name="tool_runtime_long_press_hint">长按工具可打开设置</string>
+  <string name="tool_runtime_badge_no_details">不细</string>
+  <string name="tool_runtime_badge_modes">%1$d 种查询</string>
+  <string name="tool_runtime_entry">运行设置</string>
 </resources>

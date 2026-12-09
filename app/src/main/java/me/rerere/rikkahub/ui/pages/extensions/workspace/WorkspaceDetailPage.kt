@@ -101,6 +101,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
+import me.rerere.rikkahub.data.model.runtimeSetting
+import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -112,6 +114,7 @@ import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
+import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.components.ui.switchItem
@@ -160,6 +163,10 @@ fun WorkspaceDetailPage(id: String) {
     var deleteTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
     var showInstallDialog by remember { mutableStateOf(false) }
     var previewImageUri by remember { mutableStateOf<String?>(null) }
+    // 长按工作区工具时打开的那一个；null 表示抽屉关着
+    var runtimeTool by remember { mutableStateOf<String?>(null) }
+    var runtimeToolShown by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(runtimeTool) { if (runtimeTool != null) runtimeToolShown = runtimeTool }
     val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -260,6 +267,7 @@ fun WorkspaceDetailPage(id: String) {
                     WorkspaceDetailTab.SECURITY -> WorkspaceSecurityPage(
                         workspace = state.workspace,
                         onCycleToolMode = vm::cycleToolMode,
+                        onLongPressTool = { runtimeTool = it },
                         securitySaving = state.securitySaving,
                         onAllowNetworkChange = vm::setAllowNetwork,
                         onPathShieldChange = vm::setPathShieldEnabled,
@@ -352,6 +360,22 @@ fun WorkspaceDetailPage(id: String) {
                 TextButton(onClick = vm::dismissExportResult) { Text(stringResource(R.string.common_confirm)) }
             },
         )
+    }
+
+    state.workspace?.let { workspace ->
+        // 收起动画期间 runtimeTool 已经是 null，用最后展示过的那个把退场演完
+        val tool = runtimeToolShown
+        if (tool != null) {
+            ToolRuntimeSheet(
+                visible = runtimeTool != null,
+                toolName = tool,
+                setting = workspace.toolRuntimeSettings().runtimeSetting(tool),
+                onSettingChange = { setting -> vm.setToolRuntimeSetting(tool, setting) },
+                mode = workspace.toolModes().toolMode(tool),
+                onModeChange = { mode -> vm.setToolMode(tool, mode) },
+                onDismiss = { runtimeTool = null },
+            )
+        }
     }
 
     state.workspace?.let { workspace ->
@@ -514,6 +538,7 @@ private fun WorkspaceBasicPage(
 private fun WorkspaceSecurityPage(
     workspace: WorkspaceEntity?,
     onCycleToolMode: (String) -> Unit,
+    onLongPressTool: (String) -> Unit,
     securitySaving: Boolean,
     onAllowNetworkChange: (Boolean) -> Unit,
     onPathShieldChange: (Boolean) -> Unit,
@@ -539,7 +564,7 @@ private fun WorkspaceSecurityPage(
                     onCommandInterceptRulesChange = onCommandInterceptRulesChange,
                 )
             }
-            item { WorkspaceToolModeCard(workspace, onCycleToolMode) }
+            item { WorkspaceToolModeCard(workspace, onCycleToolMode, onLongPressTool) }
         }
     }
 }

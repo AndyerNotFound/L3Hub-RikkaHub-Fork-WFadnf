@@ -35,6 +35,34 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - 就算补上，analytics / crashlytics 也会把数据发到原作者的项目
 - 需要自己的埋点或崩溃收集时：注册自己的 Firebase 项目、放回 `app/google-services.json`、恢复上面删掉的 4 处即可
 
+## 单个工具的运行设置（长按抽屉，fork 新增）
+
+工作区工具、本地工具、MCP 工具都能单独调三项：回传、调用频率、结果查询方式。
+
+| 项 | 说明 |
+|---|---|
+| 入口 | 工作区详情 → 安全 → 工作区工具，长按整行；助手 → 本地工具，长按开关行；设置 → MCP → 服务器 → 工具，展开卡片后的「运行设置」 |
+| 状态模式 | 只有工作区工具有，等同点击整行的三态；抽屉里直接选目标值 |
+| 回传开关 | 关掉后覆盖提供商的「回传工具调用详情」：只回传失败信息与调用参数，读取类结果也一起压成回执，失败原因照旧保留 |
+| 调用频率 | 滑块 1..12 轮，`1` 不限流；轮次按「一批工具调用」计，提前调用不执行，回一句 `Please wait N more round(s) before using this tool (<name>).` |
+| 结果查询模式 | 行号（坐标）/ 字段匹配 / 正则匹配多选；勾选后收窄工具定义里 `result_selector.mode` 的枚举并裁掉没开的键，全不选则不注入选择器 |
+| 存储 | 工作区工具存 `workspaces.tool_runtime`（Room 43 → 44）；本地 / MCP / 子代理工具存 `Settings.toolRuntime`，按工具名生效 |
+| 多工作区 | 查询方式取并集、限流取最严格的一档；回传按调用实际落到的工作区求值 |
+
+改动文件：
+
+```
+ai/.../core/Tool.kt                              returnDetailsForArguments / resultSelectorModes / minRoundsForArguments
+ai/.../core/ResultSelector.kt                    ResultQueryMode、resultSelectorSchema 收窄
+ai/.../ui/ToolResultProjection.kt                按工具覆盖回传（forceReceipt）
+ai/.../agent/AgentLoop.kt                        轮次计数与限流提示
+app/.../data/model/ToolRuntimeSetting.kt         设置模型与 JSON 编解码
+app/.../data/ai/tools/ToolRuntime.kt             全局设置盖到工具定义
+app/.../data/ai/tools/WorkspaceToolRuntime.kt    按工作区覆盖（回传按参数求值）
+app/.../data/db/migrations/Migration_43_44.kt    workspaces.tool_runtime
+app/.../ui/components/ui/ToolRuntimeSheet.kt     全屏抽屉
+```
+
 ## 上下文预警进度条（fork 新增）
 
 输入框上方一条进度条，以模型上的 MAX 门限为分母：

@@ -162,11 +162,13 @@ fun CardGroupScope.switchItem(
     enabled: Boolean = true,
     supportingContent: (@Composable () -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     headlineContent: @Composable () -> Unit,
 ) = item(
     onClick = if (enabled) {
         { onCheckedChange(!checked) }
     } else null,
+    onLongClick = onLongClick,
     modifier = modifier,
     supportingContent = supportingContent,
     leadingContent = leadingContent,
