@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.*
 import me.rerere.ai.core.InputSchema
+import me.rerere.ai.core.modelParameters
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.ui.UIMessage
@@ -179,8 +180,8 @@ class BridgeSubAgentRunner(
         try {
             val specs = turn.tools.map { tool -> BridgeToolSpec(
                 tool.name, tool.description,
-                tool.parameters()?.let { BridgeJson.encodeToJsonElement(InputSchema.serializer(), it).jsonObject }
-                    ?: buildJsonObject { put("type", "object"); put("properties", JsonObject(emptyMap())) },
+                // 宿主工具由 L3 宣告 schema：選擇器是框架欄位，也得由這邊一起給，LLL 才能原樣轉給模型
+                BridgeJson.encodeToJsonElement(InputSchema.serializer(), tool.modelParameters()).jsonObject,
                 requiresApproval = false, readOnly = tool.isReadOnly,
             ) }
             bridge.open(buildJsonObject {

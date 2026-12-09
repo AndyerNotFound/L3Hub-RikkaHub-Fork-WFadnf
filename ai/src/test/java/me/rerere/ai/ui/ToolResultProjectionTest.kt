@@ -309,6 +309,50 @@ class ToolResultProjectionTest {
         assertEquals("""{"action":"read"}""", seen.toString())
     }
 
+    @Test
+    fun `a managed background handle survives the write receipt`() {
+        val output = listOf(
+            UIMessagePart.Text("""{"taskId":"7","status":"running","logPath":"/tmp/job.log"}""")
+                .withManagedTaskHandle("7", "running"),
+        )
+        val input = """{"command":"for i in 1 2; do echo $i; done","run_in_background":true}"""
+
+        val receipt = projectToolResultForModel(input, output, ToolResultType.WRITE, includeDetails = false)
+            .single() as UIMessagePart.Text
+        val parsed = receipt.text.asSelection()
+
+        // 模型拿得到句柄，拿不到命令、日誌路徑或 stdout
+        assertEquals("task_handle", parsed["kind"]?.jsonPrimitive?.content)
+        assertEquals("7", parsed["taskId"]?.jsonPrimitive?.content)
+        assertEquals("running", parsed["status"]?.jsonPrimitive?.content)
+        assertFalse(receipt.text.contains("for i in 1 2"))
+        assertFalse(receipt.text.contains("/tmp/job.log"))
+    }
+
+    @Test
+    fun `a detached background result keeps the ordinary write receipt`() {
+        // detached 分支只有 PID 與日誌路徑，那些不是可控句柄，不能靠欄位名猜成句柄
+        val output = listOf(UIMessagePart.Text("""{"background":true,"pid":"42","log":"~/job.log"}"""))
+        val input = """{"command":"sleep 9 &"}"""
+
+        val receipt = projectToolResultForModel(input, output, ToolResultType.WRITE, includeDetails = false)
+            .single() as UIMessagePart.Text
+
+        assertTrue(receipt.text.contains("command"))
+        assertFalse(receipt.text.contains("task_handle"))
+        assertFalse(receipt.text.contains("42"))
+    }
+
+    @Test
+    fun `enabled details still show the whole background result`() {
+        val output = listOf(
+            UIMessagePart.Text("""{"taskId":"7","status":"running","logPath":"/tmp/job.log"}""")
+                .withManagedTaskHandle("7", "running"),
+        )
+
+        assertEquals(output, projectToolResultForModel("{}", output, ToolResultType.WRITE, includeDetails = true))
+    }
+
     private fun String.asSelection() = json.parseToJsonElement(this).jsonObject
 
     private fun UIMessagePart.Tool.outputText() =

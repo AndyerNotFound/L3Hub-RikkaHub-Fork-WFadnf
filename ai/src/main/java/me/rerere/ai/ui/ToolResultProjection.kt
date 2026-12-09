@@ -16,6 +16,13 @@ import me.rerere.ai.util.json
 
 private const val TOOL_ERROR_METADATA = "tool_error"
 
+/**
+ * 背景任務的托管句柄標記：只有 BackgroundShellManager 真正接管的啟動分支才會打。
+ * 投影只認這一種帶外 metadata，不從輸出的 JSON 欄位裡猜句柄。
+ */
+const val TASK_HANDLE_METADATA = "tool_task_handle"
+private const val TASK_HANDLE_KIND = "managed_background_task"
+
 /** 超过这个长度的文本不再当成状态对象解析：那是数据（比如读到的文件内容），不是回执。 */
 private const val STATUS_TEXT_LIMIT = 4096
 
@@ -88,8 +95,33 @@ fun projectToolResultForModel(
     if (resultType == ToolResultType.READ) return output
     // 写入类失败时只留失败信息与错误行：正文和整段输出都不回传
     if (executionError || hasToolError(output)) return toolFailureSummary(output)
+    // 后台上台成功时，模型要的是控制句柄而不是调用参数；普通写入仍然只回执
+    taskHandleReceipt(output)?.let { return listOf(UIMessagePart.Text(it)) }
     return listOf(UIMessagePart.Text(writeCallReceipt(input)))
 }
+
+/**
+ * 托管句柄的回執：只回 opaque `taskId`、狀態與可選退出碼。
+ *
+ * 命令文字、PID、日誌路徑與 stdout 都不進來——它們能從本地歷史或受控讀取拿到，不該擠進每一輪請求。
+ */
+private fun taskHandleReceipt(output: List<UIMessagePart>): String? {
+    val handle = output.asSequence()
+        .filterIsInstance<UIMessagePart.Text>()
+        .mapNotNull { part -> part.metadata?.get(TASK_HANDLE_METADATA) as? JsonObject }
+        .firstOrNull { it.text("kind") == TASK_HANDLE_KIND }
+        ?: return null
+    val taskId = handle.text("task_id") ?: return null
+    return buildJsonObject {
+        put("kind", "task_handle")
+        put("ok", true)
+        put("taskId", taskId)
+        put("status", handle.text("status") ?: "running")
+        (handle["exit_code"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.let { put("exitCode", it) }
+    }.toString()
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content
 
 /**
  * 写入成功时的回执：调用参数里除了要写进去的正文，其余原样留下。
@@ -246,5 +278,27 @@ fun UIMessagePart.Text.withToolErrorMarker(): UIMessagePart.Text = copy(
     metadata = buildJsonObject {
         metadata?.forEach { (key, value) -> put(key, value) }
         put(TOOL_ERROR_METADATA, true)
+    },
+)
+
+/**
+ * 给「后台启动成功」的结果打上托管句柄标记。
+ *
+ * 只有拿得到 BackgroundShellManager 且工作区支持后台执行的分支才该调用它；detached 分支回的是
+ * PID 和日誌路徑，那些不是可控句柄，仍然走普通寫入回執。
+ */
+fun UIMessagePart.Text.withManagedTaskHandle(
+    taskId: String,
+    status: String,
+    exitCode: Int? = null,
+): UIMessagePart.Text = copy(
+    metadata = buildJsonObject {
+        metadata?.forEach { (key, value) -> put(key, value) }
+        put(TASK_HANDLE_METADATA, buildJsonObject {
+            put("kind", TASK_HANDLE_KIND)
+            put("task_id", taskId)
+            put("status", status)
+            if (exitCode != null) put("exit_code", exitCode)
+        })
     },
 )

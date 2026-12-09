@@ -10,6 +10,7 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.withManagedTaskHandle
 import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -215,7 +216,10 @@ internal fun createShellTool(
             } catch (e: WorkspaceCommandBlockedException) {
                 return@Tool blockedCommandResult(e, command, target.name)
             }
-            return@Tool listOf(UIMessagePart.Text(task.toJson(target).toString()))
+            return@Tool listOf(
+                UIMessagePart.Text(task.toJson(target).toString())
+                    .withManagedTaskHandle(task.id, task.status.name.lowercase(), task.exitCode)
+            )
         }
         if (detached || runInBackground) {
             // 日志目录沿用 $TMPDIR / $HOME/tmp 展开规则：Termux 上 /tmp 属于 shell 用户且被
