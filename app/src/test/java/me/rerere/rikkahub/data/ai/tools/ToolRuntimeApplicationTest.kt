@@ -9,6 +9,7 @@ import me.rerere.ai.core.RESULT_SELECTOR_KEY
 import me.rerere.ai.core.ResultQueryMode
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.core.modelParameters
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.projectToolResultsForModel
