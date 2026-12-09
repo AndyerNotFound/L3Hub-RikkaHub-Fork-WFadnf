@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderQuota
 import me.rerere.ai.provider.ProviderSetting
@@ -30,9 +34,9 @@ import me.rerere.hugeicons.stroke.Alert02
 import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.rikkahub.utils.SimpleCache
 import me.rerere.rikkahub.utils.toDp
-import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -60,28 +64,29 @@ fun rememberProviderQuota(
             Triple(it.id, it.disabled, it.credential.accountId)
         }.hashCode()
     }
-    val quota by produceState(
-        initialValue = cache.getIfPresent(cacheKey)?.let { Result.success(it) },
-        cacheKey,
-        refreshIntervalMillis,
-    ) {
+    var quota by remember(cacheKey) {
+        mutableStateOf<Result<ProviderQuota>?>(cache.getIfPresent(cacheKey)?.let { Result.success(it) })
+    }
+    VisibleLaunchedEffect(cacheKey, refreshIntervalMillis) {
         val cached = cache.getIfPresent(cacheKey)
         if (cached != null) {
-            value = Result.success(cached)
-            if (refreshIntervalMillis <= 0) return@produceState
+            quota = Result.success(cached)
+            if (refreshIntervalMillis <= 0) return@VisibleLaunchedEffect
         }
-        var first = true
         while (true) {
-            if (cached == null || refreshIntervalMillis > 0) {
-                val result = runCatching {
+            val result: Result<ProviderQuota> = try {
+                Result.success(
                     providerManager.getProviderByType(providerSetting).getQuota(providerSetting)
                         ?: error("Quota is not available")
-                }
-                result.onSuccess { cache.put(cacheKey, it) }
-                // 定时刷新失败时保留上一次的余额，不要闪成错误
-                if (first || result.isSuccess) value = result
-                first = false
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
             }
+            result.onSuccess { cache.put(cacheKey, it) }
+            // 回到前台的第一次查询失败，也保留之前成功的余额。
+            if (quota?.isSuccess != true || result.isSuccess) quota = result
             if (refreshIntervalMillis <= 0) break
             delay(refreshIntervalMillis)
         }

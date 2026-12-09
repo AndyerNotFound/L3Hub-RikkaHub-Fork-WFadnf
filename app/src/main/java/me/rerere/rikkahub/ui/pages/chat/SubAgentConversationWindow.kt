@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -59,6 +60,7 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.message.ChatMessage
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.ui.components.AnimatedDialog
 import org.koin.compose.koinInject
@@ -98,9 +100,17 @@ fun SubAgentConversationWindow(
 
     LaunchedEffect(conversationId) {
         visible = true
+    }
+    VisibleLaunchedEffect(conversationId, enabled = visible && !dismissing) {
         var attempts = 0
         while (true) {
-            val fetched = runCatching { chatService.getConversation(conversationId) }.getOrNull()
+            val fetched = try {
+                chatService.getConversation(conversationId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             conversation = fetched
             attempts++
             if (fetched != null) loaded = true

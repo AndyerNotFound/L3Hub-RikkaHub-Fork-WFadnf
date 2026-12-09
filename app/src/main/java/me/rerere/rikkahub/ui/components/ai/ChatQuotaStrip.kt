@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import me.rerere.ai.provider.ProviderLockState
 import me.rerere.ai.provider.ProviderQuota
@@ -67,6 +67,7 @@ import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
@@ -110,12 +111,18 @@ fun rememberChatQuotaStripData(provider: ProviderSetting): ChatQuotaStripData {
     val guard = provider.guard
     var status by remember(provider.id) { mutableStateOf<ProviderGateStatus?>(null) }
     var lockState by remember(provider.id) { mutableStateOf(gate.lockState(provider)) }
-    LaunchedEffect(provider.id, guard) {
+    VisibleLaunchedEffect(provider.id, guard) {
         while (true) {
             lockState = gate.lockState(provider)
-            if (guard.hasRateLimit) {
-                status = runCatching { gate.status(provider) }.getOrNull()
-            }
+            status = if (guard.hasRateLimit) {
+                try {
+                    gate.status(provider)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
             delay(STATUS_REFRESH_MILLIS)
         }
     }

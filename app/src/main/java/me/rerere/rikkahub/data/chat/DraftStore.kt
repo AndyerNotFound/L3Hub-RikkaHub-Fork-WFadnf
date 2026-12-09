@@ -29,9 +29,6 @@ private const val TAG = "DraftStore"
 /** 距上次落盘至少隔这么久才写下一次 */
 internal const val DRAFT_MIN_INTERVAL_MS = 800L
 
-/** 攒够这么多字节就不等间隔了 */
-internal const val DRAFT_MIN_BYTES = 2048
-
 private const val DRAFT_SUFFIX = ".json"
 private const val DRAFT_TEMP_SUFFIX = ".json.tmp"
 
@@ -57,30 +54,24 @@ data class Draft(
  * 生成期间每一帧只改内存，整轮结束才写数据库，进程被杀这一轮就没了。这里把最新的一帧写到
  * [root] 下的独立文件：不进数据库，也不改变 [Conversation] 的落库语义，进程被杀后下次打开会话再从草稿补回来。
  *
- * [record] 不挂起、不阻塞调用方：帧投进容量为 1 的通道，由 writer 协程节流落盘，中间帧被覆盖，
- * 最后那一帧一定会写下去。写文件先写 `<name>.tmp` 再 rename，任何时候被 kill 都不会留下半个 JSON。
+ * [record] 不挂起、不做 IO：每个会话只保留最新一帧，通道只负责唤醒 writer，不承载草稿。
+ * 写入间隔不随正文或工具输出的大小缩短，主会话与子代理的待存帧也不会互相覆盖。
+ * 写文件先写 `<name>.tmp` 再 rename；没有新帧时 writer 挂起，不做定时轮询。
  */
 class DraftStore(
     private val root: File,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val minIntervalMs: Long = DRAFT_MIN_INTERVAL_MS,
-    private val minBytes: Int = DRAFT_MIN_BYTES,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val monotonicClock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
-    private class Frame(val draft: Draft, val size: Int)
-
-    // 只留最新的一帧：写不动的时候也不会在内存里堆帧
-    private val frames = Channel<Frame>(Channel.CONFLATED)
+    private val pending = LinkedHashMap<Uuid, Draft>()
+    private val wakeups = Channel<Unit>(Channel.CONFLATED)
     private val fileMutex = Mutex()
 
-    // 已经 clear 过的会话，队列里还没落盘的帧不能再写回去，否则删掉的文件会被写回来
-    private val cleared = LinkedHashSet<Uuid>()
-
-    // 只有 writer 协程更新它，读不用加锁
-    private var lastWriteAt = 0L
-
     init {
+        require(minIntervalMs >= 0)
         scope.launch(dispatcher) { writeLoop() }
     }
 
@@ -93,15 +84,17 @@ class DraftStore(
             parts = message.parts,
             updatedAt = clock(),
         )
-        synchronized(cleared) { cleared.remove(conversationId) }
-        frames.trySend(Frame(draft, draft.parts.approximateBytes()))
+        synchronized(pending) { pending[conversationId] = draft }
+        wakeups.trySend(Unit)
     }
 
     /** 这一轮结束了（或者会话被删了）：删掉草稿，队列里还没写下去的帧一并作废 */
     suspend fun clear(conversationId: Uuid) {
-        synchronized(cleared) { cleared.add(conversationId) }
         withContext(dispatcher) {
             fileMutex.withLock {
+                // 和 writer 取出批次、写入共用一把锁：clear 返回后，旧批次不能把文件写回来。
+                // 不保留永久的 cleared 集合；之后同一会话的新一轮仍然可以正常 record。
+                synchronized(pending) { pending.remove(conversationId) }
                 draftFile(conversationId).delete()
                 tempFile(conversationId).delete()
             }
@@ -129,51 +122,41 @@ class DraftStore(
         .mapNotNull { runCatching { Uuid.parse(it.name.removeSuffix(DRAFT_SUFFIX)) }.getOrNull() }
         .toList()
 
-    /**
-     * 单个 writer：拿一帧，确认到了写的时间（或者攒够了字节）再写，写之前先把排队的帧全取出来，
-     * 只写最新的那一份；间隔没到就等着，等到之后写的一定是这期间最新的一帧，最后那一帧不会丢。
-     */
+    /** 单个 writer 按批次节流。等到间隔后才取最新帧，短暂突发的最后一帧也会落盘。 */
     private suspend fun writeLoop() {
-        var frame = frames.receive()
-        while (true) {
-            var bytes = frame.size
-            while (true) {
-                val wait = minIntervalMs - (clock() - lastWriteAt)
-                if (wait <= 0 || bytes >= minBytes) break
-                delay(wait)
-                while (true) {
-                    val next = frames.tryReceive().getOrNull() ?: break
-                    frame = next
-                    bytes += next.size
+        var lastWriteAt: Long? = null
+        for (ignored in wakeups) {
+            lastWriteAt?.let { last ->
+                // 节流只看单调时钟；用户校时不会让 writer 长时间停写或突然密集写入。
+                delay((minIntervalMs - (monotonicClock() - last)).coerceAtLeast(0))
+            }
+            fileMutex.withLock {
+                val batch = synchronized(pending) {
+                    pending.values.toList().also { pending.clear() }
+                }
+                if (batch.isNotEmpty()) {
+                    batch.forEach(::writeDraft)
+                    lastWriteAt = monotonicClock()
                 }
             }
-            writeFrame(frame)
-            lastWriteAt = clock()
-            frame = frames.receive()
         }
     }
 
-    private suspend fun writeFrame(frame: Frame) {
-        withContext(dispatcher) {
-            fileMutex.withLock {
-                val conversationId = frame.draft.conversationId
-                // 这一轮已经结束（clear 过了），别把删掉的文件写回来
-                if (synchronized(cleared) { conversationId in cleared }) return@withLock
-                runCatching {
-                    val payload = JsonInstant.encodeToString(Draft.serializer(), frame.draft)
-                    val target = draftFile(conversationId)
-                    val parent = target.parentFile
-                    if (parent != null && !parent.isDirectory) parent.mkdirs()
-                    val temp = tempFile(conversationId)
-                    temp.writeText(payload)
-                    // rename 是原子的：要么还是旧的一份完整草稿，要么已经是新的
-                    if (!temp.renameTo(target)) {
-                        temp.copyTo(target, overwrite = true)
-                        temp.delete()
-                    }
-                }.onFailure { Log.w(TAG, "writeFrame: failed for $conversationId", it) }
+    /** 仅由持有 fileMutex 的 writer 在 IO dispatcher 上调用。 */
+    private fun writeDraft(draft: Draft) {
+        val conversationId = draft.conversationId
+        runCatching {
+            val payload = JsonInstant.encodeToString(Draft.serializer(), draft)
+            val target = draftFile(conversationId)
+            val parent = target.parentFile
+            if (parent != null && !parent.isDirectory) parent.mkdirs()
+            val temp = tempFile(conversationId)
+            temp.writeText(payload)
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
             }
-        }
+        }.onFailure { Log.w(TAG, "writeDraft: failed for $conversationId", it) }
     }
 
     private fun draftFile(conversationId: Uuid): File = File(root, "$conversationId$DRAFT_SUFFIX")
@@ -283,18 +266,5 @@ internal fun List<UIMessagePart>.textLength(): Int = sumOf { part ->
         is UIMessagePart.Text -> part.text.length
         is UIMessagePart.Reasoning -> part.reasoning.length
         else -> 0
-    }
-}
-
-/** 粗略估算这一帧有多大，决定要不要提前落盘；不做真正的编码，每帧都调用也不能变慢 */
-internal fun List<UIMessagePart>.approximateBytes(): Int = sumOf { part ->
-    when (part) {
-        is UIMessagePart.Text -> part.text.length
-        is UIMessagePart.Reasoning -> part.reasoning.length
-        is UIMessagePart.Tool -> part.input.length + part.output.approximateBytes()
-        is UIMessagePart.ServerTool -> 128
-        is UIMessagePart.Image, is UIMessagePart.Video, is UIMessagePart.Audio -> 128
-        is UIMessagePart.Document -> 128 + part.fileName.length
-        else -> 64
     }
 }

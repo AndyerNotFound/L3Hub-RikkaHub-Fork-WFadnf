@@ -157,6 +157,7 @@ internal fun ChatSidePanes(
     modifier: Modifier = Modifier,
 ) {
     ColumnResizeHandle(onDrag = onResize)
+    val activePane = selected?.takeIf { it in panes } ?: panes.firstOrNull()
     ChatSidePanelColumn(
         panes = panes,
         selected = selected,
@@ -191,6 +192,7 @@ internal fun ChatSidePanes(
                 onOpenConversation = onOpenConversation,
                 modifier = Modifier.fillMaxSize(),
                 showTitle = false,
+                visible = pane == activePane,
             )
 
             ChatSidePane.Status -> ConversationStatusPane(
@@ -258,6 +260,7 @@ internal fun ChatSidePanes(
             ChatSidePane.BackgroundTasks -> BackgroundTasksContent(
                 tasks = backgroundTasks,
                 onStop = vm::stopBackgroundTask,
+                visible = pane == activePane,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)

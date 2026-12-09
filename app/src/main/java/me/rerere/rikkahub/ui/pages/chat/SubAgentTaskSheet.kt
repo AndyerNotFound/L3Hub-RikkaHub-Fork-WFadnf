@@ -24,8 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,6 +66,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstantPretty
@@ -109,6 +110,7 @@ fun SubAgentTaskSheet(
         SubAgentTaskTree(
             conversationId = conversationId,
             onOpenConversation = onOpenConversation,
+            visible = visible,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(bodyHeight + TaskTreeTitleHeight),
@@ -124,30 +126,38 @@ internal fun SubAgentTaskTree(
     modifier: Modifier = Modifier,
     // 侧栏自己画标题行，这里就不再重复一个
     showTitle: Boolean = true,
+    visible: Boolean = true,
 ) {
     val repository: ConversationRepository = koinInject()
     var previewId by remember { mutableStateOf<Uuid?>(null) }
     val chatService: ChatService = koinInject()
     val settingsStore: SettingsStore = koinInject()
-    val settings by settingsStore.settingsFlow.collectAsState()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val assistantNames = remember(settings.assistants) {
         settings.assistants.associate { it.id to it.name }
     }
-    var tree by remember { mutableStateOf<TaskNode?>(null) }
+    var tree by remember(conversationId) { mutableStateOf<TaskNode?>(null) }
     // 主会话还在生成时随时可能派发新的子代理；它停了我们才有理由停轮询
-    val generating by chatService.getGenerationJobStateFlow(conversationId).collectAsState(initial = null)
+    val generationFlow = remember(chatService, conversationId) {
+        chatService.getGenerationJobStateFlow(conversationId)
+    }
+    val generating by generationFlow.collectAsStateWithLifecycle(initialValue = null)
 
-    LaunchedEffect(conversationId, settings.subAgentMaxDepth) {
+    VisibleLaunchedEffect(conversationId, settings.subAgentMaxDepth, generating, enabled = visible) {
         var attempts = 0
         while (true) {
-            val loaded = runCatching {
+            val loaded = try {
                 loadTree(
                     repository = repository,
                     chatService = chatService,
                     id = conversationId,
                     maxDepth = settings.subAgentMaxDepth.coerceIn(1, MAX_SUB_AGENT_DEPTH),
                 )
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             if (loaded != null) tree = loaded
             attempts++
             // 读失败先重试两次，别让一次异常把空态钉死
@@ -164,10 +174,21 @@ internal fun SubAgentTaskTree(
     // 工具明细只为选中的会话加载：树里存的是不带消息的摘要
     val selectedConversationId = selected?.node?.conversation?.id
     var detail by remember(selectedConversationId) { mutableStateOf<Conversation?>(null) }
-    LaunchedEffect(selectedConversationId) {
-        val id = selectedConversationId ?: return@LaunchedEffect
+    VisibleLaunchedEffect(
+        selectedConversationId,
+        selected?.node?.conversation?.subAgentState,
+        generating,
+        enabled = visible,
+    ) {
+        val id = selectedConversationId ?: return@VisibleLaunchedEffect
         while (true) {
-            val loaded = runCatching { chatService.getConversation(id) }.getOrNull()
+            val loaded = try {
+                chatService.getConversation(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             detail = loaded
             // 主会话的 subAgentState 恒为 null，生成期间要靠 generating 继续刷新工具明细
             val stillRunning = loaded?.subAgentState.isSubAgentInProgress() == true ||

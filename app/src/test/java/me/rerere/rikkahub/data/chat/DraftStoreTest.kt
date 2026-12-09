@@ -90,7 +90,7 @@ class DraftStoreTest {
     @Test
     fun throttledWriterKeepsTheLastFrame() = runBlocking {
         // 节流窗口 300ms：连发三帧，最后落盘的必须是最后那一帧，中间帧不会成为最终内容
-        val store = DraftStore(root = root, scope = scope, minIntervalMs = 300, minBytes = Int.MAX_VALUE)
+        val store = DraftStore(root = root, scope = scope, minIntervalMs = 300)
         store.record(conversationId, nodeId, assistantMessage("第一帧"))
         store.record(conversationId, nodeId, assistantMessage("第二帧"))
         store.record(conversationId, nodeId, assistantMessage("第三帧，最长的那一帧"))
@@ -102,7 +102,7 @@ class DraftStoreTest {
 
     @Test
     fun clearDropsQueuedFramesSoNothingComesBack() = runBlocking {
-        val store = DraftStore(root = root, scope = scope, minIntervalMs = 300, minBytes = Int.MAX_VALUE)
+        val store = DraftStore(root = root, scope = scope, minIntervalMs = 300)
         store.record(conversationId, nodeId, assistantMessage("写到一半"))
         // 整轮结束：草稿删掉，队列里还没落盘的那一帧也不能再写回来
         store.clear(conversationId)
