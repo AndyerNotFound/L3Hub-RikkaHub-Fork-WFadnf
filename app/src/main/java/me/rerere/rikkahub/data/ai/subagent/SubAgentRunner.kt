@@ -8,6 +8,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.bindConfig
 import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
@@ -98,6 +99,22 @@ class SubAgentRunner(
             return "Sub-agent parallelism is at its limit ($running/$maxParallel running). Wait for one to finish before dispatching another."
         }
 
+        // 能力快照：父会话已经被收窄过就接着它收，否则看父助手自己的设置。
+        // 写进子会话的配置之后，之后每一轮（包括用户手动续聊）都由 ChatRequestFactory 套用。
+        val capabilitySnapshot = delegatedCapabilities(
+            parent.config?.bridgeDelegation?.capabilitySnapshot ?: dispatcher,
+            candidate,
+        )
+        val delegation = SubAgentDelegation(
+            rootId = parent.config?.bridgeDelegation?.rootId ?: parent.id,
+            uid = "",
+            parentUid = parent.id.toString(),
+            allowedTools = emptySet(),
+            capabilitySnapshot = capabilitySnapshot,
+            // 内置搜索要两个模型都声明才该带；这里拿不到两边的 turn 上下文，先不摘，
+            // 免得把子助手本来有的能力悄悄收掉
+            allowBuiltInSearch = true,
+        )
         val child = Conversation(
             assistantId = candidate.id,
             title = task.trim().lineSequence().firstOrNull()?.take(40)?.ifBlank { "Sub-agent task" }
@@ -106,7 +123,9 @@ class SubAgentRunner(
             parentConversationId = parent.id,
             subAgentTask = task,
             subAgentState = SUB_AGENT_STATE_RUNNING,
-        )
+        ).bindConfig(settings).let { draft ->
+            draft.copy(config = draft.config?.copy(bridgeDelegation = delegation))
+        }
         conversationRepository.insertConversation(child)
 
         val chatService = chatServiceProvider()
