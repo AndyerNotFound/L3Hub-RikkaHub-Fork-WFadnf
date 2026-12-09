@@ -65,7 +65,11 @@ class SubAgentCapabilitiesTest {
         val rootOnly = Uuid.random()
         val root = Assistant(enabledSkills = setOf("shared"), workspaceIds = setOf(shared))
         val middle = Assistant(enabledSkills = setOf("shared", "root-private"), workspaceIds = setOf(shared, rootOnly))
-        val leaf = Assistant(enabledSkills = setOf("shared", "root-private", "leaf-private"))
+        val leaf = Assistant(
+            enabledSkills = setOf("shared", "root-private", "leaf-private"),
+            // leaf 自己要声明 shared，交集后才留得下来；没声明就一个工作区都不该继承
+            workspaceIds = setOf(shared, rootOnly),
+        )
 
         val middleSnapshot = delegatedCapabilities(root, middle)
         assertEquals(setOf("shared"), middleSnapshot.enabledSkills)
