@@ -1,5 +1,6 @@
 package me.rerere.ai.ui
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -8,6 +9,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.util.json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -181,4 +183,134 @@ class ToolResultProjectionTest {
 
         assertEquals(output, projected.getTools().single().output)
     }
+
+    @Test
+    fun `a read call with a selector sends only the selected view`() {
+        val output = listOf(UIMessagePart.Text("""{"items":[10,20,30],"note":"hidden"}"""))
+        val input = """{"path":"a.json","result_selector":{"mode":"json_pointer","pointer":"/items/1"}}"""
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "workspace_read_file", input, output = output)),
+        )
+
+        // 打开详情也照样缩小：选择器是模型自己要求的视图
+        val projected = projectToolResultsForModel(listOf(message), emptyList(), includeDetails = true).single()
+        val view = projected.getTools().single().outputText().asSelection()
+
+        assertEquals("selected", view["status"]?.jsonPrimitive?.content)
+        assertEquals("20", view["content"]?.jsonPrimitive?.content)
+        assertFalse(projected.getTools().single().outputText().contains("hidden"))
+        // 本地历史一个字没动
+        assertEquals(output, message.getTools().single().output)
+    }
+
+    @Test
+    fun `a write call with a selector returns the selected slice instead of the receipt`() {
+        val output = listOf(UIMessagePart.Text("""{"ok":true,"lines":["alpha","beta"]}"""))
+        val input = """{"path":"a","text":"body","result_selector":{"mode":"json_pointer","pointer":"/lines/0"}}"""
+        val definition = Tool(
+            name = "workspace_write_file",
+            description = "",
+            resultType = ToolResultType.WRITE,
+            execute = { emptyList() },
+        )
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "workspace_write_file", input, output = output)),
+        )
+
+        val projected = projectToolResultsForModel(listOf(message), listOf(definition), includeDetails = false).single()
+        val text = projected.getTools().single().outputText()
+        val view = text.asSelection()
+
+        assertEquals("alpha", view["content"]?.jsonPrimitive?.content)
+        assertFalse(text.contains("omitted"))
+        assertFalse(text.contains("body"))
+    }
+
+    @Test
+    fun `a selector never filters a failed result`() {
+        val output = listOf(UIMessagePart.Text("""{"error":"permission denied","path":"a"}"""))
+        val input = """{"path":"a","result_selector":{"mode":"json_pointer","pointer":"/path"}}"""
+        val definition = Tool(
+            name = "workspace_write_file",
+            description = "",
+            resultType = ToolResultType.WRITE,
+            execute = { emptyList() },
+        )
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "workspace_write_file", input, output = output)),
+        )
+
+        val text = projectToolResultsForModel(listOf(message), listOf(definition), includeDetails = false)
+            .single().getTools().single().outputText()
+
+        // 失败走原来的失败摘要，不能被选成 /path 把原因藏起来
+        assertTrue(text.startsWith("permission denied"))
+        assertFalse(text.contains("result_selection"))
+    }
+
+    @Test
+    fun `a selector with no match reports its status instead of the full result`() {
+        val output = listOf(UIMessagePart.Text("alpha\nbeta"))
+        val input = """{"path":"a","result_selector":{"mode":"line_match","field":"absent"}}"""
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "workspace_read_file", input, output = output)),
+        )
+
+        val text = projectToolResultsForModel(listOf(message), emptyList(), includeDetails = false)
+            .single().getTools().single().outputText()
+        val view = text.asSelection()
+
+        assertEquals("no_match", view["status"]?.jsonPrimitive?.content)
+        assertFalse(text.contains("alpha"))
+    }
+
+    @Test
+    fun `an unsupported selector mode reports an invalid selector`() {
+        val output = listOf(UIMessagePart.Text("alpha\nbeta"))
+        val input = """{"path":"a","result_selector":{"mode":"slice"}}"""
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "workspace_read_file", input, output = output)),
+        )
+
+        val text = projectToolResultsForModel(listOf(message), emptyList(), includeDetails = false)
+            .single().getTools().single().outputText()
+        val view = text.asSelection()
+
+        assertEquals("invalid_selector", view["status"]?.jsonPrimitive?.content)
+        assertEquals("unsupported_mode", view["error"]?.jsonPrimitive?.content)
+        assertFalse(text.contains("alpha"))
+    }
+
+    @Test
+    fun `the selector is invisible to a tool's own argument classifier`() {
+        var seen: JsonElement? = null
+        val definition = Tool(
+            name = "clipboard",
+            description = "",
+            resultTypeForArguments = { arguments ->
+                seen = arguments
+                ToolResultType.READ
+            },
+            execute = { emptyList() },
+        )
+        val input = """{"action":"read","result_selector":{"mode":"line_range","start_line":1,"end_line":1}}"""
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Tool("call", "clipboard", input, output = listOf(UIMessagePart.Text("kept")))),
+        )
+
+        projectToolResultsForModel(listOf(message), listOf(definition), includeDetails = false)
+
+        assertEquals("""{"action":"read"}""", seen.toString())
+    }
+
+    private fun String.asSelection() = json.parseToJsonElement(this).jsonObject
+
+    private fun UIMessagePart.Tool.outputText() =
+        output.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text }
 }

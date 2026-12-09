@@ -27,6 +27,7 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.util.json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -788,6 +789,82 @@ class AgentLoopTest {
         assertEquals(2, currents.size)
         assertNull(currents[0])
         assertEquals(listOf("search"), currents[1]?.getTools()?.map { it.toolName })
+    }
+
+    @Test
+    fun `a result selector never reaches the tool and narrows only the request`() = runTest {
+        var seen: JsonElement? = null
+        val read = Tool(
+            name = "read",
+            description = "read",
+            resultType = ToolResultType.READ,
+            execute = {
+                seen = it
+                listOf(UIMessagePart.Text("""{"path":"a","text":"full body"}"""))
+            },
+        )
+        provider.stream {
+            toolCall("call-1", "read", """{"path":"a","result_selector":{"mode":"json_pointer","pointer":"/text"}}""")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        val message = runToEnd(request(tools = listOf(read))).finished().message
+
+        // 工具只看到自己的参数；选择器是结果视图的描述，不是它的入参
+        assertEquals("""{"path":"a"}""", seen.toString())
+        // 本地历史保留完整结果
+        assertEquals("""{"path":"a","text":"full body"}""", message.tool("call-1").outputText())
+        // 模型请求只带选中的视图
+        val view = provider.requests[1].messages.flatMap { it.getTools() }
+            .single { it.toolCallId == "call-1" }.outputText()
+        val parsed = json.parseToJsonElement(view).jsonObject
+        assertEquals("selected", parsed["status"]?.jsonPrimitive?.content)
+        assertEquals("full body", parsed["content"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `a selector call uses the execution callback that keeps the full result`() = runTest {
+        var truncatedCalls = 0
+        var fullCalls = 0
+        val shell = Tool(
+            name = "shell",
+            description = "shell",
+            resultType = ToolResultType.READ,
+            execute = {
+                truncatedCalls++
+                listOf(UIMessagePart.Text("head"))
+            },
+            executeWithResultSelector = {
+                fullCalls++
+                listOf(UIMessagePart.Text("head\ntail"))
+            },
+        )
+        provider.stream {
+            toolCall(
+                "call-1",
+                "shell",
+                """{"command":"cat big","result_selector":{"mode":"line_range","start_line":2,"end_line":2}}""",
+            )
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        val message = runToEnd(request(tools = listOf(shell))).finished().message
+
+        // 截断发生在投影之前：带选择器时走保留原始输出的那条执行路径
+        assertEquals(0, truncatedCalls)
+        assertEquals(1, fullCalls)
+        assertEquals("head\ntail", message.tool("call-1").outputText())
+        val view = provider.requests[1].messages.flatMap { it.getTools() }
+            .single { it.toolCallId == "call-1" }.outputText()
+        assertTrue(view.contains("2: tail"))
     }
 }
 

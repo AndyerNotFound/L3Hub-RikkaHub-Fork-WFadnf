@@ -76,9 +76,16 @@ internal class HostToolAdapter(
                 }
                 val callId = frame.getValue("call_id").jsonPrimitive.content
                 val part = UIMessagePart.Tool(callId, name, args.toString())
+                // LLL 把選擇器從參數裡剝掉後單獨傳來：有它就回完整結果，請求側再按它縮窄
+                val resultSelector = frame["result_selector"]
                 val timeout = frame.getValue("timeout_millis").jsonPrimitive.content.toLong().coerceIn(1, 1_800_000)
                 val outcome = withTimeoutOrNull(timeout) {
-                    suspend fun execute() = executeHostTool(args, ::resolve) { approvals.request(childId, part) }
+                    suspend fun execute() = executeHostTool(
+                        args = args,
+                        resolve = ::resolve,
+                        approve = { approvals.request(childId, part) },
+                        keepFullResult = resultSelector != null,
+                    )
                     // Delegation can wait on another host request, so it must not hold the write lock.
                     if (name in setOf(SUB_AGENT_TOOL_NAME, SUB_AGENT_AWAIT_TOOL_NAME, SUB_AGENT_LIST_TOOL_NAME)) execute()
                     else writes.withLock { execute() }
@@ -96,6 +103,7 @@ internal class HostToolAdapter(
                     toolName = name,
                     tool = resolved,
                     includeDetails = includeDetails,
+                    resultSelector = resultSelector,
                 )
                 buildJsonObject {
                     put("type", "tool_reply"); put("id", id)

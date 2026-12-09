@@ -30,6 +30,7 @@ import kotlinx.serialization.json.putJsonArray
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.core.modelParameters
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
@@ -472,7 +473,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                     put("description", JsonPrimitive(tool.description))
                                     put(
                                         key = "parameters",
-                                        element = json.encodeToJsonElement(tool.parameters())
+                                        element = json.encodeToJsonElement(tool.modelParameters())
                                             .removeElements(
                                                 listOf(
                                                     "const",

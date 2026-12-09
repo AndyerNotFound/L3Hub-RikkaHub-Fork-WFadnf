@@ -6,6 +6,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.ai.ui.hasToolError
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -100,5 +101,46 @@ class BridgeMessagesTest {
             val updated = BridgeMessages.updateLastTool(messages, old) { error("Must not update stale or ambiguous calls") }
             assertEquals(messages, updated)
         }
+    }
+
+    @Test
+    fun `an error framed tool reply is decoded as a failed call`() {
+        val assistant = BridgeMessage("assistant", toolCalls = listOf(BridgeToolCall("c1", function = BridgeFunction("read", "{}"))))
+
+        val tool = BridgeMessages.decode(listOf(assistant, BridgeMessage("tool", "ERROR: disk full", toolCallId = "c1")))
+            .single().getTools().single()
+
+        // 失败必须带上标记，否则请求投影会把错误当成功结果压成回执，或者被选择器滤掉
+        assertTrue(tool.executionError)
+        assertTrue(hasToolError(tool.output))
+        assertEquals("ERROR: disk full", (tool.output.single() as UIMessagePart.Text).text)
+    }
+
+    @Test
+    fun `a canonical selector still pairs with the host executed call`() {
+        val stored = UIMessagePart.Tool(
+            "c1", "read", "{\"path\":\"a\"}",
+            listOf(UIMessagePart.Text("line one\nline two")), ToolApprovalState.Approved,
+        )
+        val previous = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(stored))
+        val frame = BridgeMessage(
+            "assistant",
+            toolCalls = listOf(
+                BridgeToolCall(
+                    "c1",
+                    function = BridgeFunction(
+                        "read",
+                        "{\"path\":\"a\",\"result_selector\":{\"mode\":\"line_range\",\"start_line\":1,\"end_line\":1}}",
+                    ),
+                ),
+            ),
+        )
+
+        val decoded = BridgeMessages.decode(listOf(frame), listOf(previous)).single().getTools().single()
+
+        // 配对按去掉选择器的参数做；结果沿用宿主执行的那一份，参数保留带选择器的规范形态
+        assertEquals(stored.output, decoded.output)
+        assertTrue(decoded.input.contains("result_selector"))
+        assertTrue(decoded.isExecuted)
     }
 }

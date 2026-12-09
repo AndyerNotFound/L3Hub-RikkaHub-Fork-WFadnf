@@ -25,6 +25,7 @@ import kotlinx.serialization.json.putJsonArray
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.core.modelParameters
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.provider.Modality
@@ -272,7 +273,7 @@ internal class InteractionsAPI(
                             put("type", "function")
                             put("name", tool.name)
                             put("description", tool.description)
-                            put("parameters", json.encodeToJsonElement(tool.parameters()))
+                            put("parameters", json.encodeToJsonElement(tool.modelParameters()))
                         })
                     }
                 }

@@ -2,6 +2,7 @@ package me.rerere.ai.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.provider.Model
@@ -21,6 +22,9 @@ data class Tool(
     // 执行结果分类独立于并发调度
     val resultType: ToolResultType = if (isReadOnly) ToolResultType.READ else ToolResultType.WRITE,
     val resultTypeForArguments: (JsonElement) -> ToolResultType = { resultType },
+    // 带 result_selector 的调用可选择保留工具原始输出，供模型请求视图筛选；只在本地执行，不序列化。
+    @Transient
+    val executeWithResultSelector: (suspend (JsonElement) -> List<UIMessagePart>)? = null,
 )
 
 @Serializable

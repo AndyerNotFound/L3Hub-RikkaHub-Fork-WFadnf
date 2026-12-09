@@ -111,4 +111,35 @@ class HostToolOutcomeTest {
         assertTrue(content.contains("timed out"))
         assertFalse(content.contains("body that must not travel back"))
     }
+
+    @Test
+    fun `a selector returns the untrimmed result for the request side to narrow`() {
+        val output = listOf(UIMessagePart.Text("""{"path":"/workspace/a.md","size":42}"""))
+        val outcome = HostToolOutcome(ToolApprovalState.Approved, output)
+        val selector = buildJsonObject {
+            put("mode", JsonPrimitive("json_pointer"))
+            put("pointer", JsonPrimitive("/size"))
+        }
+
+        // 写入类平时只回执；模型显式要了结果视图，就得把完整结果交回去
+        assertEquals(output, outcome.modelOutput(args, writeTool.name, writeTool, false, selector))
+        // 没有选择器时仍是写入回执，正文不回传
+        val receipt = outcome.modelOutput(args, writeTool.name, writeTool, false).single() as UIMessagePart.Text
+        assertFalse(receipt.text.contains("size"))
+    }
+
+    @Test
+    fun `a selector does not bypass a failure`() {
+        val output = listOf(UIMessagePart.Text("""{"error":"disk full"}"""))
+        val outcome = HostToolOutcome(ToolApprovalState.Approved, output)
+        val selector = buildJsonObject {
+            put("mode", JsonPrimitive("line_match"))
+            put("field", JsonPrimitive("error"))
+        }
+
+        val content = outcome.modelOutput(args, writeTool.name, writeTool, false, selector)
+            .joinToString("") { (it as UIMessagePart.Text).text }
+
+        assertEquals("disk full", content)
+    }
 }

@@ -101,4 +101,33 @@ class HostToolExecutionTest {
         assertEquals(ToolApprovalState.Pending, published.first())
         assertTrue(published.last() is ToolApprovalState.Denied)
     }
+
+    @Test
+    fun `a selector call executes the callback that keeps the full result`() = runTest {
+        var previewCalls = 0
+        var fullCalls = 0
+        val tool = Tool(
+            name = "read",
+            description = "",
+            resultType = ToolResultType.READ,
+            execute = {
+                previewCalls++
+                listOf(UIMessagePart.Text("preview"))
+            },
+            executeWithResultSelector = {
+                fullCalls++
+                listOf(UIMessagePart.Text("entire body"))
+            },
+        )
+
+        val plain = executeHostTool(JsonNull, { tool }, { ToolApprovalState.Approved })
+        assertEquals(listOf(UIMessagePart.Text("preview")), plain.output)
+        assertEquals(1, previewCalls)
+
+        // 截断发生在执行层：带选择器时要走保留原始输出的那条路径，否则选择器只能选到预览
+        val narrowed = executeHostTool(JsonNull, { tool }, { ToolApprovalState.Approved }, keepFullResult = true)
+        assertEquals(listOf(UIMessagePart.Text("entire body")), narrowed.output)
+        assertEquals(1, previewCalls)
+        assertEquals(1, fullCalls)
+    }
 }

@@ -4,6 +4,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.ai.core.RESULT_SELECTOR_KEY
+import me.rerere.ai.core.RESULT_SELECTOR_SCHEMA
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
@@ -27,7 +29,7 @@ class ChatCompletionsToolSchemaTest {
     }
 
     @Test
-    fun `tool without parameters uses empty object schema`() {
+    fun `tool without parameters still offers the shared result selector`() {
         val tool = Tool(
             name = "get_current_time",
             description = "Get the current date and time.",
@@ -46,8 +48,13 @@ class ChatCompletionsToolSchemaTest {
             ?: error("parameters schema not found")
 
         assertEquals("object", parameters["type"]?.jsonPrimitive?.content)
-        assertEquals(JsonObject(emptyMap()), parameters["properties"]?.jsonObject)
+        // 沒有參數的工具不會多出必填欄位；唯一的屬性是每個工具都帶的選擇器
         assertFalse(parameters.containsKey("required"))
+        assertEquals(setOf(RESULT_SELECTOR_KEY), parameters["properties"]?.jsonObject?.keys)
+        assertEquals(
+            RESULT_SELECTOR_SCHEMA,
+            parameters["properties"]?.jsonObject?.get(RESULT_SELECTOR_KEY),
+        )
     }
 
     private fun buildRequest(tool: Tool): JsonObject {

@@ -52,6 +52,9 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.datetime)
 
+    // 工具結果選擇器的正則匹配：線性時間引擎，不受回溯爆炸影響
+    implementation(libs.re2j)
+
     // tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

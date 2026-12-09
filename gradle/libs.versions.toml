@@ -65,6 +65,8 @@ bouncycastle = "1.86"
 apache-sshd = "2.20.1"
 diffutils = "4.18"
 snakeyaml = "2.7"
+# 工具結果選擇器用的線性時間正則引擎（Go RE2 的純 Java 移植），避免不受限回溯正則跑滿主執行緒
+re2j = "1.9"
 # SaltUI：设置行 / 多档 Sheet / 折叠头 / 自适应窗口这一套交互（Moriafly，Apache-2.0，Maven Central）
 saltui = "3.0.0"
 
@@ -106,6 +108,7 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-material = { group = "androidx.compose.material", name = "material" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
 saltui = { module = "io.github.moriafly:salt-ui", version.ref = "saltui" }
+re2j = { group = "com.google.re2j", name = "re2j", version.ref = "re2j" }
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }

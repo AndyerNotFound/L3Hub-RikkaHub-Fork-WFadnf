@@ -261,7 +261,11 @@ class ChatToolFactory(
     private fun withOutputTruncation(tool: Tool, workspaceIds: List<String>): Tool {
         if (tool.name in TOOLS_WITHOUT_OUTPUT_TRUNCATION) return tool
         val execute = tool.execute
-        return tool.copy(execute = { truncateOutput(execute(it), workspaceIds) })
+        val executeWithSelector = tool.executeWithResultSelector ?: execute
+        return tool.copy(
+            execute = { truncateOutput(execute(it), workspaceIds) },
+            executeWithResultSelector = { executeWithSelector(it) },
+        )
     }
 
     private suspend fun truncateOutput(

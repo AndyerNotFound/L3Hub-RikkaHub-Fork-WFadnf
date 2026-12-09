@@ -4,8 +4,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.core.withoutResultSelector
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.withToolErrorMarker
 
 /** Keep provider replay data in the host; the bridge receives only opaque host references. */
 internal object BridgeMessages {
@@ -42,7 +44,8 @@ internal object BridgeMessages {
         }.singleOrNull() ?: return messages
         val tool = message.parts[partIndex] as UIMessagePart.Tool
         val sameArguments = tool.input == expected.input || runCatching {
-            BridgeJson.parseToJsonElement(tool.input) == BridgeJson.parseToJsonElement(expected.input)
+            BridgeJson.parseToJsonElement(tool.input).withoutResultSelector() ==
+                BridgeJson.parseToJsonElement(expected.input).withoutResultSelector()
         }.getOrDefault(false)
         if (tool.toolName != expected.toolName || !sameArguments || tool.isExecuted) return messages
         return messages.toMutableList().also { updated ->
@@ -60,14 +63,21 @@ internal object BridgeMessages {
         val result = mutableListOf<UIMessage>()
         // A model can reuse call ids in later turns. Match each occurrence and its arguments.
         val hostTools = previous.flatMap { it.getTools() }
-            .groupBy { Triple(it.toolCallId, it.toolName, it.input) }
+            .groupBy { Triple(it.toolCallId, it.toolName, toolArgumentsKey(it.input)) }
             .mapValues { (_, tools) -> ArrayDeque(tools) }
         messages.forEach { message ->
             if (message.role == "tool") {
                 val index = result.indexOfLast { it.getTools().any { part -> part.toolCallId == message.toolCallId } }
                 if (index >= 0) result[index] = result[index].copy(parts = result[index].parts.map {
                     if (it is UIMessagePart.Tool && it.toolCallId == message.toolCallId) {
-                        if (it.isExecuted) it else it.copy(output = listOf(UIMessagePart.Text(message.content.orEmpty())))
+                        if (it.isExecuted) it else {
+                            // LLL 把結果框架成 `OK: …` / `ERROR: …`。失敗要標成失敗，否則請求投影會把
+                            // 錯誤當成成功結果壓成回執，或被選擇器濾掉
+                            val content = message.content.orEmpty()
+                            val failed = content.startsWith("ERROR: ")
+                            val text = if (failed) UIMessagePart.Text(content).withToolErrorMarker() else UIMessagePart.Text(content)
+                            it.copy(output = listOf(text), executionError = failed)
+                        }
                     } else it
                 })
             } else {
@@ -87,7 +97,10 @@ internal object BridgeMessages {
                 )
                 result += decoded.copy(parts = decoded.parts.map { part ->
                     if (part is UIMessagePart.Tool) {
-                        hostTools[Triple(part.toolCallId, part.toolName, part.input)]?.removeFirstOrNull() ?: part
+                        val previousTool = hostTools[
+                            Triple(part.toolCallId, part.toolName, toolArgumentsKey(part.input))
+                        ]?.removeFirstOrNull()
+                        previousTool?.copy(input = part.input) ?: part
                     } else part
                 })
             }
@@ -95,3 +108,8 @@ internal object BridgeMessages {
         return result
     }
 }
+
+/** Match host-stored calls (which execute without the selector) to canonical replay calls. */
+private fun toolArgumentsKey(input: String): String = runCatching {
+    BridgeJson.parseToJsonElement(input).withoutResultSelector().toString()
+}.getOrElse { input }

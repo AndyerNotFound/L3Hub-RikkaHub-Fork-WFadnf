@@ -7,8 +7,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import me.rerere.ai.core.RESULT_SELECTOR_KEY
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.core.resultSelectorOrNull
+import me.rerere.ai.core.withoutResultSelector
 import me.rerere.ai.util.json
 
 private const val TOOL_ERROR_METADATA = "tool_error"
@@ -31,31 +34,40 @@ private val BULKY_KEYS = setOf(
 /**
  * 把工具结果整理成发给模型的样子，聊天里保存的消息一个字都不动。
  *
- * 开关打开时原样返回；关闭时读取类结果照旧回传，写入类成功只回传调用参数，写入类失败只回传失败信息
- * 与错误行——正文（写进去的内容、命令输出）才是要藏起来的部分，失败原因不是。
+ * 调用上带了 `result_selector` 时，只要结果不是失败，就把请求副本换成选中的视图——即使开关打开也一样，
+ * 因为模型自己要求只看这一部分。开关打开时其余结果原样返回；关闭时读取类结果照旧回传，写入类成功只回传调用
+ * 参数，写入类失败只回传失败信息与错误行——正文（写进去的内容、命令输出）才是要藏起来的部分，失败原因不是。
  */
 fun projectToolResultsForModel(
     messages: List<UIMessage>,
     tools: List<Tool>,
     includeDetails: Boolean,
 ): List<UIMessage> {
-    if (includeDetails) return messages
     val definitions = tools.associateBy { it.name }
     return messages.map { message ->
         var changed = false
         val parts = message.parts.map { part ->
             if (part !is UIMessagePart.Tool || !part.isExecuted) return@map part
+            // 开关打开又没带选择器时结果原样发出，连参数都不必解析：写入类的大参数不该在这一层反复解析
+            if (includeDetails && RESULT_SELECTOR_KEY !in part.input) return@map part
             val args = part.inputAsJson()
+            val toolArgs = args.withoutResultSelector()
+            val selector = args.resultSelectorOrNull()
             val resultType = definitions[part.toolName]
-                ?.let { tool -> runCatching { tool.resultTypeForArguments(args) }.getOrNull() }
-                ?: knownToolResultType(part.toolName, args)
-            val projected = projectToolResultForModel(
-                input = part.input,
-                output = part.output,
-                resultType = resultType,
-                includeDetails = false,
-                executionError = part.executionError,
-            )
+                ?.let { tool -> runCatching { tool.resultTypeForArguments(toolArgs) }.getOrNull() }
+                ?: knownToolResultType(part.toolName, toolArgs)
+            val projected = if (selector != null && !part.executionError && !hasToolError(part.output)) {
+                // 失败不走成功结果的筛选：模型必须看到工具为什么没成
+                applyResultSelector(part.output, selector)
+            } else {
+                projectToolResultForModel(
+                    input = part.input,
+                    output = part.output,
+                    resultType = resultType,
+                    includeDetails = includeDetails,
+                    executionError = part.executionError,
+                )
+            }
             if (projected == part.output) part else part.copy(output = projected).also { changed = true }
         }
         if (changed) message.copy(parts = parts) else message
