@@ -33,7 +33,7 @@ class ResultSelectorTest {
         assertEquals("string", schema.properties.getValue("path").jsonObject["type"]!!.jsonPrimitive.content)
         assertEquals(RESULT_SELECTOR_SCHEMA, schema.properties[RESULT_SELECTOR_KEY])
         // The catalog keeps the authored schema. Only provider-facing schemas receive the wrapper.
-        assertEquals(setOf("path"), tool.parameters()!!.properties.keys)
+        assertEquals(setOf("path"), (tool.parameters() as InputSchema.Obj).properties.keys)
     }
 
     @Test

@@ -315,7 +315,7 @@ class ToolResultProjectionTest {
             UIMessagePart.Text("""{"taskId":"7","status":"running","logPath":"/tmp/job.log"}""")
                 .withManagedTaskHandle("7", "running"),
         )
-        val input = """{"command":"for i in 1 2; do echo $i; done","run_in_background":true}"""
+        val input = """{"command":"for i in 1 2; do echo ${'$'}i; done","run_in_background":true}"""
 
         val receipt = projectToolResultForModel(input, output, ToolResultType.WRITE, includeDetails = false)
             .single() as UIMessagePart.Text
