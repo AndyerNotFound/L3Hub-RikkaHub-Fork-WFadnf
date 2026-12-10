@@ -1,10 +1,15 @@
 package me.rerere.ai.agent
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import me.rerere.ai.core.MessageRole
@@ -27,11 +32,20 @@ import me.rerere.ai.ui.toolFailureOutput
 import me.rerere.ai.util.json
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-// 输出为空的工具会被当成没执行过，之后每一步都会再执行一次，所以换成占位文本
+// 完成状态单独保存；无正文时仍给 provider 一个可回放的文本回执。
 private const val EMPTY_TOOL_OUTPUT = "(no output)"
+
+private data class PendingTool(val partIndex: Int, val tool: UIMessagePart.Tool)
+
+private data class CompletedTool(
+    val invocation: PendingTool,
+    val output: List<UIMessagePart>,
+    val finishedAt: Instant,
+)
 
 private class StreamChunkHandlingException(override val cause: Throwable) : RuntimeException(cause)
 
@@ -259,79 +273,107 @@ internal class AgentLoop(
     // 一批工具按调用顺序进发件箱，超过并行上限的排队；写操作由发件箱独占，不会和别的调用交错。
     // 等待型工具（等子代理、后台命令）不占名额，否则上限调到 1 时会把自己等死。
     private suspend fun executeTools() {
-        val tools = checkNotNull(message).getTools().filter { !it.isExecuted }
+        val tools = checkNotNull(message).parts.mapIndexedNotNull { index, part ->
+            (part as? UIMessagePart.Tool)?.takeUnless { it.isExecuted }?.let { PendingTool(index, it) }
+        }
         if (tools.isEmpty()) return
         // 一批工具算一轮：限流按这个粒度数，模型等下一轮才有机会再调
         currentRound++
         // 没接发件箱（记忆整理、库的单独使用）时按原来的规则：只读并发、写串行
         val outbox = request.toolOutbox ?: return executeToolsSequentially(tools)
-        val tickets = tools.map { tool ->
-            val runs = tool.approvalState == ToolApprovalState.Auto ||
-                tool.approvalState == ToolApprovalState.Approved
-            val definition = findTool(tool.toolName)
-            val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }.getOrNull()
-            val waits = args != null && definition?.waitsForExternalResultForArguments?.invoke(args) == true
-            when {
-                !runs -> null
-                // 等待外部结果的调用不占名额，否则名额会被「等」这件事本身占死；
-                // 它本身不写任何东西，所以也不需要和写操作互斥
-                waits -> outbox.submit(readOnly = true, lane = request.lane, counts = false)
-                else -> outbox.submit(
-                    readOnly = definition?.isReadOnly == true,
+        // 从第一个 submit 起就受 finally 保护，包括参数回调和启动计时事件抛错的窗口。
+        val tickets = mutableMapOf<Int, ToolTicket>()
+        val failures = mutableMapOf<Int, List<UIMessagePart>>()
+        try {
+            tools.forEach { invocation ->
+                currentCoroutineContext().ensureActive()
+                val tool = invocation.tool
+                if (!tool.runs) return@forEach
+                val definition = findTool(tool.toolName)
+                val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }.getOrNull()
+                val waits = try {
+                    args != null && definition?.waitsForExternalResultForArguments
+                        ?.invoke(args.withoutResultSelector()) == true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // 分类失败不擅自执行，也不能中断同批其他工具或遗留已注册票据。
+                    failures[invocation.partIndex] = toolFailureOutput(e)
+                    return@forEach
+                }
+                currentCoroutineContext().ensureActive()
+                tickets[invocation.partIndex] = outbox.submit(
+                    readOnly = waits || definition?.isReadOnly == true,
                     lane = request.lane,
+                    counts = !waits,
                 )
             }
-        }
-        // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
-        val runs = tools.map { tool ->
-            tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
-        }
-        val started = Clock.System.now()
-        tools.forEachIndexed { index, tool ->
-            if (runs[index]) {
-                updateTool(tool.toolCallId) { it.copy(startedAt = started, finishedAt = null) }
+            val started = Clock.System.now()
+            tools.forEach { invocation ->
+                if (invocation.partIndex in tickets) {
+                    updateTool(invocation) { it.copy(startedAt = started, finishedAt = null) }
+                }
             }
-        }
-        // 结果统一回到这里再写回消息：并行执行时不能各自改同一条消息
-        val results = coroutineScope {
-            tools.mapIndexed { index, tool ->
-                async { tool.toolCallId to executeWithTicket(tool, tickets[index]) }
-            }.awaitAll()
-        }
-        val finished = Clock.System.now()
-        results.forEach { (toolCallId, output) ->
-            updateTool(toolCallId) {
-                it.copy(
-                    output = output,
-                    executionError = it.executionError ||
-                        it.approvalState is ToolApprovalState.Denied ||
-                        hasToolError(output),
-                    finishedAt = if (it.startedAt != null) finished else it.finishedAt,
-                )
+            collectToolResults(tools, tickets, failures)
+        } finally {
+            // 也覆盖尚未启动的协程；finish/cancel 幂等，允许这里重复归还已完成票据。
+            withContext(NonCancellable) {
+                tickets.values.forEach { it.cancel() }
             }
         }
     }
 
-    private suspend fun executeWithTicket(
-        tool: UIMessagePart.Tool,
-        ticket: ToolTicket?,
-    ): List<UIMessagePart> {
-        if (ticket == null) return execute(tool)
+    /** 并发协程只交结果，唯一收集器按完成顺序更新消息；队列最多一条结果/调用。 */
+    private suspend fun collectToolResults(
+        tools: List<PendingTool>,
+        tickets: Map<Int, ToolTicket> = emptyMap(),
+        failures: Map<Int, List<UIMessagePart>> = emptyMap(),
+    ) {
+        // receive 的 prompt cancellation 可能丢弃刚取出的元素，因此 Channel 只负责通知顺序，
+        // 未提交结果另存；子协程结束后仍能由唯一收集器完整收回。
+        val pending = java.util.concurrent.ConcurrentHashMap<Int, CompletedTool>()
+        val completed = Channel<Int>(Channel.UNLIMITED)
         try {
-            ticket.awaitStart()
-            return execute(tool)
+            coroutineScope {
+                tools.forEach { invocation ->
+                    launch {
+                        val ticket = tickets[invocation.partIndex]
+                        try {
+                            ticket?.awaitStart()
+                            val output = failures[invocation.partIndex] ?: execute(invocation.tool)
+                            // 不挂起：工具已返回就先收妥回执，再释放票据，避免取消落在二者之间。
+                            pending[invocation.partIndex] = CompletedTool(invocation, output, Clock.System.now())
+                            completed.trySend(invocation.partIndex).getOrThrow()
+                        } catch (e: CancellationException) {
+                            // launch 的单独取消不会自动取消父 scope；显式传播，否则收集器会永远等结果。
+                            this@coroutineScope.cancel(e)
+                            throw e
+                        } finally {
+                            withContext(NonCancellable) { ticket?.finish() }
+                        }
+                    }
+                }
+                repeat(tools.size) {
+                    commitToolResult(checkNotNull(pending.remove(completed.receive())))
+                    events.emit(AgentEvent.MessageUpdated(checkNotNull(message)))
+                }
+            }
         } finally {
-            ticket.finish()
+            // coroutineScope 已等待子协程结束；取消时仍能收回它们已交付的结果。
+            // 此处不 emit，避免违反 Flow 的上下文和异常透明性；宿主从检查点恢复。
+            pending.values.forEach(::commitToolResult)
+            pending.clear()
+            completed.close()
         }
     }
 
     // 没有发件箱时的旧规则：连续的只读调用并发跑，写操作仍按顺序
-    private suspend fun executeToolsSequentially(tools: List<UIMessagePart.Tool>) {
+    private suspend fun executeToolsSequentially(tools: List<PendingTool>) {
         var index = 0
         while (index < tools.size) {
-            if (canRunInParallel(tools[index])) {
+            if (canRunInParallel(tools[index].tool)) {
                 var end = index + 1
-                while (end < tools.size && canRunInParallel(tools[end])) end++
+                while (end < tools.size && canRunInParallel(tools[end].tool)) end++
                 executeParallel(tools.subList(index, end))
                 index = end
             } else {
@@ -341,36 +383,25 @@ internal class AgentLoop(
         }
     }
 
-    private suspend fun executeOne(tool: UIMessagePart.Tool) {
-        val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
-        if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
-        val output = execute(tool)
-        updateTool(tool.toolCallId) {
-            it.copy(
-                output = output,
-                executionError = it.executionError || it.approvalState is ToolApprovalState.Denied || hasToolError(output),
-                finishedAt = if (runs) Clock.System.now() else it.finishedAt,
-            )
+    private suspend fun executeOne(invocation: PendingTool) {
+        if (invocation.tool.runs) {
+            updateTool(invocation) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
         }
+        val output = execute(invocation.tool)
+        commitToolResult(CompletedTool(invocation, output, Clock.System.now()))
+        events.emit(AgentEvent.MessageUpdated(checkNotNull(message)))
     }
 
-    private suspend fun executeParallel(group: List<UIMessagePart.Tool>) {
+    private suspend fun executeParallel(group: List<PendingTool>) {
         val started = Clock.System.now()
-        group.forEach { tool ->
-            updateTool(tool.toolCallId) { it.copy(startedAt = started, finishedAt = null) }
+        group.forEach { invocation ->
+            updateTool(invocation) { it.copy(startedAt = started, finishedAt = null) }
         }
-        val results = coroutineScope {
-            group.map { tool ->
-                async { tool.toolCallId to execute(tool) }
-            }.awaitAll()
-        }
-        val finished = Clock.System.now()
-        results.forEach { (toolCallId, output) ->
-            updateTool(toolCallId) {
-                it.copy(output = output, executionError = it.executionError || hasToolError(output), finishedAt = finished)
-            }
-        }
+        collectToolResults(group)
     }
+
+    private val UIMessagePart.Tool.runs: Boolean
+        get() = approvalState == ToolApprovalState.Auto || approvalState == ToolApprovalState.Approved
 
     private fun canRunInParallel(tool: UIMessagePart.Tool): Boolean {
         val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
@@ -379,15 +410,31 @@ internal class AgentLoop(
         return definition.isReadOnly
     }
 
-    private suspend fun updateTool(toolCallId: String, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool) {
+    private fun replaceTool(invocation: PendingTool, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool): UIMessage {
         val current = checkNotNull(message)
-        update(
-            current.copy(
-                parts = current.parts.map { part ->
-                    if (part is UIMessagePart.Tool && part.toolCallId == toolCallId) transform(part) else part
-                }
-            )
+        return current.copy(
+            parts = current.parts.mapIndexed { index, part ->
+                if (index == invocation.partIndex && part is UIMessagePart.Tool) transform(part) else part
+            }
         )
+    }
+
+    private suspend fun updateTool(invocation: PendingTool, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool) {
+        update(replaceTool(invocation, transform))
+    }
+
+    private fun commitToolResult(result: CompletedTool) {
+        val updated = replaceTool(result.invocation) {
+            it.copy(
+                output = result.output,
+                executionCompleted = true,
+                executionError = it.executionError || it.approvalState is ToolApprovalState.Denied ||
+                    hasToolError(result.output),
+                finishedAt = if (it.startedAt != null) result.finishedAt else it.finishedAt,
+            )
+        }
+        message = updated
+        request.toolResultCheckpoint?.record(updated)
     }
 
     private suspend fun execute(tool: UIMessagePart.Tool): List<UIMessagePart> =
@@ -409,7 +456,8 @@ internal class AgentLoop(
             // 工具只执行一次，看到的参数里没有框架的 result_selector；完整参数留在 tool.input 里供回放
             val toolArguments = args.withoutResultSelector()
             // 限流：间隔没到就不执行，把一句提示当结果交回去，模型自己等下一轮
-            val waitRounds = runCatching { definition.minRoundsForArguments(toolArguments) }.getOrDefault(1)
+            // 回调失败由下方统一隔离；不能吞掉取消后仍然进入有副作用的执行入口。
+            val waitRounds = definition.minRoundsForArguments(toolArguments)
             val throttled = if (waitRounds > 1) throttleMessage(tool.toolName, waitRounds) else null
             if (throttled != null) {
                 listOf(UIMessagePart.Text(throttled))

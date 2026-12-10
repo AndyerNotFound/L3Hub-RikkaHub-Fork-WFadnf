@@ -284,18 +284,17 @@ class ChatToolFactory(
         val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
         File(outputDir, fileName).writeText(fullText)
 
-        return listOf(
-            UIMessagePart.Text(
-                buildString {
-                    appendLine("[Tool output truncated: $totalChars characters total]")
-                    appendLine("Full output saved to: /tool_outputs/$fileName")
-                    appendLine("Use workspace_shell in workspace ${reader.id} (${reader.name}).")
-                    appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
-                    appendLine("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
-                    appendLine()
-                    append(fullText.take(TOOL_OUTPUT_PREVIEW_CHARS))
-                }
-            )
-        ) + output.filter { it !is UIMessagePart.Text }
+        return withTruncatedToolText(
+            output = output,
+            preview = buildString {
+                appendLine("[Tool output truncated: $totalChars characters total]")
+                appendLine("Full output saved to: /tool_outputs/$fileName")
+                appendLine("Use workspace_shell in workspace ${reader.id} (${reader.name}).")
+                appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
+                appendLine("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
+                appendLine()
+                append(fullText.take(TOOL_OUTPUT_PREVIEW_CHARS))
+            },
+        )
     }
 }

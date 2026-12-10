@@ -9,8 +9,11 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.ui.ToolExecutionStatus
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.withManagedTaskHandle
+import me.rerere.ai.ui.withToolErrorMarker
+import me.rerere.ai.ui.withToolExecutionStatus
 import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -45,7 +48,7 @@ internal fun blockedCommandResult(
             put("command", command)
             put("workspace", workspaceName)
         }.toString()
-    )
+    ).withToolErrorMarker()
 )
 
 internal class BackgroundShell(
@@ -206,7 +209,7 @@ internal fun createShellTool(
                         )
                         put("command", command)
                     }.toString()
-                )
+                ).withToolErrorMarker()
             )
         }
         // 本地 Rootfs 的后台任务交给管理器：有任务 id、结束通知和输出/终止工具
@@ -219,6 +222,7 @@ internal fun createShellTool(
             return@Tool listOf(
                 UIMessagePart.Text(task.toJson(target).toString())
                     .withManagedTaskHandle(task.id, task.status.name.lowercase(), task.exitCode)
+                    .withToolExecutionStatus(ToolExecutionStatus(exitCode = task.exitCode))
             )
         }
         if (detached || runInBackground) {
@@ -266,6 +270,15 @@ internal fun createShellTool(
                             if (started.stderr.isNotBlank()) put("stderr", started.stderr)
                         }
                     }.toString()
+                ).withToolExecutionStatus(
+                    ToolExecutionStatus(
+                        failed = !pidReady || !logReady,
+                        exitCode = started.exitCode,
+                        timedOut = started.timedOut,
+                        message = if (pidReady && logReady) null else
+                            "Failed to start the background job: the log file was not created",
+                        stderr = started.stderr,
+                    )
                 )
             )
         } else {
@@ -279,20 +292,7 @@ internal fun createShellTool(
             } catch (e: WorkspaceCommandBlockedException) {
                 return@Tool blockedCommandResult(e, command, target.name)
             }
-            listOf(
-                UIMessagePart.Text(
-                    buildJsonObject {
-                        put("exitCode", result.exitCode)
-                        // 命令输出按用户数据处理：不套 maskText。shell 的 `~` 落在 HOME，不落在工作区，
-                        // 把真路径遮成 `~/b` 之后模型照抄 `cat ~/b` 必然踩空
-                        put("stdout", result.stdout)
-                        put("stderr", result.stderr)
-                        put("timedOut", result.timedOut)
-                        if (result.truncated) put("truncated", true)
-                        put("workspace", target.name)
-                    }.toString()
-                )
-            )
+            listOf(result.toToolOutput(target.name))
         }
     },
 )
@@ -350,7 +350,7 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
                         put("note", "Earlier output was omitted. The full log is at ${target?.maskText(result.task.logPath) ?: result.task.logPath}.")
                     }
                 }.toString()
-            )
+            ).withToolExecutionStatus(ToolExecutionStatus(exitCode = result.task.exitCode))
         )
     },
 )
@@ -376,7 +376,10 @@ internal fun createShellKillTool(background: BackgroundShell) = Tool(
         background.requireTaskAccess(taskId)
         val task = background.manager.kill(background.conversationId, taskId)
         val target = background.targetFor(task)
-        listOf(UIMessagePart.Text(task.toJson(target).toString()))
+        listOf(
+            UIMessagePart.Text(task.toJson(target).toString())
+                .withToolExecutionStatus(ToolExecutionStatus(exitCode = task.exitCode))
+        )
     },
 )
 

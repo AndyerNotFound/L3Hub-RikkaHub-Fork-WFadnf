@@ -5,7 +5,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.RESULT_SELECTOR_KEY
 import me.rerere.ai.core.Tool
@@ -176,19 +175,21 @@ private const val LONG_ARGUMENT_LIMIT = 200
 /**
  * 判断结果是不是失败。
  *
- * 三条来源：MCP 与内置工具显式打的标记、工具自己写的状态对象（`error`、`ok:false`、`success:false`、
- * 非零 `exitCode`、`timedOut`）、以及调用方记下的 [UIMessagePart.Tool.executionError]。太长的文本按
- * 数据看待，不去猜它是不是状态。
+ * 优先使用执行层独立状态与 MCP 显式标记，不受正文长度影响；旧工具仍兼容短状态对象（`error`、
+ * `ok:false`、`success:false`、非零 `exitCode`、`timedOut`）。没有独立状态的长文本按数据看待，
+ * 不扫描正文猜状态。[UIMessagePart.Tool.executionError] 由投影入口另外合并。
  */
 fun hasToolError(output: List<UIMessagePart>): Boolean = output.any { part ->
-    if (part !is UIMessagePart.Text) return@any false
     if (isMarkedToolError(part)) return@any true
+    val status = part.toolExecutionStatusOrNull()
+    if (status != null) return@any status.isFailure
+    if (part !is UIMessagePart.Text) return@any false
     part.statusObject()?.isFailureStatus() == true
 }
 
 /** 工具或适配器显式打过的失败标记，不依赖文本内容去猜。 */
-private fun isMarkedToolError(part: UIMessagePart.Text): Boolean =
-    part.metadata?.get(TOOL_ERROR_METADATA)?.jsonPrimitive?.booleanOrNull == true
+private fun isMarkedToolError(part: UIMessagePart): Boolean =
+    (part.metadata?.get(TOOL_ERROR_METADATA) as? JsonPrimitive)?.booleanOrNull == true
 
 private fun UIMessagePart.Text.statusObject(): JsonObject? {
     if (text.length > STATUS_TEXT_LIMIT) return null
@@ -197,16 +198,16 @@ private fun UIMessagePart.Text.statusObject(): JsonObject? {
 
 private fun JsonObject.isFailureStatus(): Boolean {
     if (isExplicitFailure()) return true
-    if (this["timedOut"]?.jsonPrimitive?.booleanOrNull == true) return true
-    val exit = this["exitCode"]?.jsonPrimitive?.intOrNull
+    if ((this["timedOut"] as? JsonPrimitive)?.booleanOrNull == true) return true
+    val exit = (this["exitCode"] as? JsonPrimitive)?.intOrNull
     return exit != null && exit != 0
 }
 
 /** 工具自己声明的失败：有错误字段或显式的 ok/success=false。 */
 private fun JsonObject.isExplicitFailure(): Boolean {
     if ("error" in this) return true
-    if (this["ok"]?.jsonPrimitive?.booleanOrNull == false) return true
-    return this["success"]?.jsonPrimitive?.booleanOrNull == false
+    if ((this["ok"] as? JsonPrimitive)?.booleanOrNull == false) return true
+    return (this["success"] as? JsonPrimitive)?.booleanOrNull == false
 }
 
 /** 抛异常时保留异常类型、消息和第一条来源行，栈里剩下的部分对模型没有意义。 */
@@ -234,10 +235,15 @@ fun toolFailureOutput(message: String): List<UIMessagePart> = listOf(
  */
 fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
     val texts = output.filterIsInstance<UIMessagePart.Text>()
-    val statuses = texts.mapNotNull { it.statusObject() }
+    val executionStatuses = output.mapNotNull { it.toolExecutionStatusOrNull() }.filter { it.isFailure }
+    // 有执行层状态时不再重复解析同一块正文，也不能让成功数据的 message 抢走真正的失败原因。
+    val statuses = executionStatuses.map { it.toJson() } + texts
+        .filter { it.toolExecutionStatusOrNull() == null }
+        .mapNotNull { it.statusObject()?.takeIf { status -> status.isFailureStatus() } }
     // 错误文本里的 \n 可能是真的换行，也可能是被 JSON 再转义过的一层；两种都要能切开，
     // 否则「错误信息 + 第一条错误行」会挤成一行
-    val body = (statuses.firstNotNullOfOrNull { it.failureMessage() } ?: texts.firstOrNull()?.text.orEmpty())
+    val body = (statuses.firstNotNullOfOrNull { it.failureMessage() }
+        ?: texts.firstOrNull(::isMarkedToolError)?.text ?: texts.firstOrNull()?.text.orEmpty())
         .replace("\\n", "\n")
         .replace("\\r", "")
     val lines = body.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
@@ -251,7 +257,8 @@ fun toolFailureSummary(output: List<UIMessagePart>): List<UIMessagePart> {
         if (details != null) append('\n').append(details)
     }
     // 打标记：摘要再投影一次不会变样，也不会被当成「成功的写入」压成参数
-    return listOf(UIMessagePart.Text(summary).withToolErrorMarker())
+    val marked = UIMessagePart.Text(summary).withToolErrorMarker()
+    return listOf(executionStatuses.firstOrNull()?.let { marked.withToolExecutionStatus(it) } ?: marked)
 }
 
 private fun JsonObject.failureMessage(): String? {
@@ -260,11 +267,11 @@ private fun JsonObject.failureMessage(): String? {
     if (error != null && hint != null) return "$error: $hint"
     if (error != null) return error
     if (hint != null) return hint
-    if (this["timedOut"]?.jsonPrimitive?.booleanOrNull == true) return "Command timed out"
-    val exit = this["exitCode"]?.jsonPrimitive?.intOrNull
+    if ((this["timedOut"] as? JsonPrimitive)?.booleanOrNull == true) return "Command timed out"
+    val exit = (this["exitCode"] as? JsonPrimitive)?.intOrNull
     if (exit != null && exit != 0) return "Command exited with code $exit"
-    if (this["ok"]?.jsonPrimitive?.booleanOrNull == false) return "Tool reported failure"
-    if (this["success"]?.jsonPrimitive?.booleanOrNull == false) return "Tool reported failure"
+    if ((this["ok"] as? JsonPrimitive)?.booleanOrNull == false) return "Tool reported failure"
+    if ((this["success"] as? JsonPrimitive)?.booleanOrNull == false) return "Tool reported failure"
     return null
 }
 

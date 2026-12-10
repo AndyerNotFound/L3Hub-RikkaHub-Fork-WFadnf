@@ -42,6 +42,42 @@ class UIMessagePartTest {
     }
 
     @Test
+    fun `completed tools without output survive serialization and are not resumable`() {
+        val tool: UIMessagePart = UIMessagePart.Tool(
+            toolCallId = "silent", toolName = "write", input = "{}",
+            approvalState = ToolApprovalState.Approved, executionCompleted = true,
+        )
+        val restored = json.decodeFromString<UIMessagePart>(json.encodeToString(tool)) as UIMessagePart.Tool
+        assertTrue(restored.isExecuted)
+        assertTrue(restored.executionCompleted)
+        assertFalse(restored.canResumeExecution)
+        assertTrue(restored.output.isEmpty())
+    }
+
+    @Test
+    fun `legacy tools without a completion field retain output based execution semantics`() {
+        val pending = json.decodeFromString<UIMessagePart>(
+            """{"type":"tool","toolCallId":"a","toolName":"write","input":"{}","approvalState":{"type":"approved"}}"""
+        ) as UIMessagePart.Tool
+        val executed = json.decodeFromString<UIMessagePart>(
+            """{"type":"tool","toolCallId":"b","toolName":"write","input":"{}","output":[{"type":"text","text":"saved"}]}"""
+        ) as UIMessagePart.Tool
+        assertFalse(pending.executionCompleted)
+        assertFalse(pending.isExecuted)
+        assertTrue(pending.canResumeExecution)
+        assertFalse(executed.executionCompleted)
+        assertTrue(executed.isExecuted)
+    }
+
+    @Test
+    fun `merging streamed tool parts retains a completed invocation`() {
+        val completed = UIMessagePart.Tool("a", "write", "{}", executionCompleted = true)
+        val continuation = UIMessagePart.Tool("a", "", "")
+        assertTrue(completed.merge(continuation).executionCompleted)
+        assertTrue(continuation.merge(completed).executionCompleted)
+    }
+
+    @Test
     fun `server tool tracks in progress state`() {
         val part = UIMessagePart.ServerTool(
             toolCallId = "ws_123",

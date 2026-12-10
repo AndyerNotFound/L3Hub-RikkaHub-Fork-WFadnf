@@ -193,9 +193,11 @@ sealed class UIMessagePart {
         val finishedAt: Instant? = null,
         // 工具执行失败时仍须把错误摘要发回模型，即使成功结果详情已关闭
         val executionError: Boolean = false,
+        // 完成与正文分开保存；旧消息没有此字段时仍以已有输出判断，保持序列化兼容。
+        val executionCompleted: Boolean = false,
     ) : UIMessagePart() {
-        /** Whether the tool has been executed (has output) */
-        val isExecuted: Boolean get() = output.isNotEmpty()
+        /** A completed invocation stays completed even when its output is empty. */
+        val isExecuted: Boolean get() = executionCompleted || output.isNotEmpty()
 
         /** Whether the tool is pending user approval */
         val isPending: Boolean get() = !isExecuted && approvalState is ToolApprovalState.Pending
@@ -219,6 +221,7 @@ sealed class UIMessagePart {
                 startedAt = startedAt,
                 finishedAt = finishedAt,
                 executionError = executionError || other.executionError,
+                executionCompleted = executionCompleted || other.executionCompleted,
             )
         }
     }
