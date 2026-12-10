@@ -239,7 +239,8 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
             Log.w(TAG, "performOcr: empty response for ${part.url}")
             OcrOutcome(EMPTY_RESPONSE_NOTICE, cacheable = false)
         } else {
-            Log.i(TAG, "performOcr: $content")
+            // 识别结果本身不进日志：发布版会把用户上传图片的内容带进 logcat，只记字数
+            Log.i(TAG, "performOcr: ${content.length} chars")
             OcrOutcome(content, cacheable = true)
         }
     } catch (e: CancellationException) {

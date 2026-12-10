@@ -102,6 +102,7 @@ import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChatMessageBackgroundStyle
@@ -718,10 +719,16 @@ private fun MessagePartsBlock(
                 if (block.steps.isNotEmpty()) {
                     // 等待审批的工具不能折叠起来，否则用户看不到审批按钮，这一轮会一直卡在等待审批
                     val firstPendingIndex = block.steps.indexOfFirst { it is ThinkingStep.ToolStep && it.tool.isPending }
-                    val collapsedVisibleCount = if (firstPendingIndex == -1) {
-                        COLLAPSED_VISIBLE_STEPS
-                    } else {
-                        maxOf(COLLAPSED_VISIBLE_STEPS, block.steps.size - firstPendingIndex)
+                    val pendingStepCount = if (firstPendingIndex == -1) 0 else block.steps.size - firstPendingIndex
+                    val chainOfThoughtStyle = settings.displaySetting.chainOfThoughtStyle
+                    // 整块只有思考、没有工具：折叠态按内容自适应宽度，不撑满整行
+                    val isReasoningOnlyBlock = block.steps.all { it is ThinkingStep.ReasoningStep }
+                    // 只有一个步骤时摘要和步骤本身说的是同一件事，直接显示步骤，省得点两次
+                    val isSingleStep = block.steps.size == 1
+                    // 文本样式默认整组收成一行摘要，只露出等待审批的步骤
+                    val collapsedVisibleCount = when (chainOfThoughtStyle) {
+                        ChainOfThoughtStyle.CARD -> maxOf(COLLAPSED_VISIBLE_STEPS, pendingStepCount)
+                        ChainOfThoughtStyle.TEXT -> if (isSingleStep) 1 else pendingStepCount
                     }
                     val chainEffect = settings.displaySetting.effectiveBackgroundEffect
                     val chainStyleSetting = settings.displaySetting
@@ -751,10 +758,13 @@ private fun MessagePartsBlock(
                         hazeState != null && !loading
                     ChainOfThought(
                         // 高度交给卡片里各步骤的收放动画；这里再包一层 animateContentSize
-                        // 会和它串联成两条弹簧，展开后卡片高度在目标附近反复上下
+                        // 会和它串联成两条弹簧，展开后卡片高度在目标附近反复上下。
+                        // 文本样式没有卡片衬底，材质、描边与配色都不挂，只把内容平铺进消息流
                         modifier = Modifier
                             .then(
-                                if (richMaterial != null) {
+                                if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
+                                    Modifier
+                                } else if (richMaterial != null) {
                                     Modifier.advancedMaterial(chainShape, chainBaseColor, richMaterial, hazeState)
                                 } else if (chainHasEffect) {
                                     Modifier
@@ -773,7 +783,9 @@ private fun MessagePartsBlock(
                             ),
                         steps = block.steps,
                         collapsedVisibleCount = collapsedVisibleCount,
-                        border = if (richMaterial != null) {
+                        border = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
+                            null
+                        } else if (richMaterial != null) {
                             settings.advancedAppearanceSetting.richContentStyle.outline()
                         } else if (chainResolved != null || chainEffect == BackgroundEffectType.BLUR) {
                             BorderStroke(
@@ -783,6 +795,13 @@ private fun MessagePartsBlock(
                             )
                         } else {
                             null
+                        },
+                        collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                        style = chainOfThoughtStyle,
+                        collapsedSummary = if (isSingleStep) {
+                            null
+                        } else {
+                            { ThinkingStepsSummary(steps = block.steps, loading = loading) }
                         },
                         cardColors = CardDefaults.cardColors(
                             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -810,6 +829,7 @@ private fun MessagePartsBlock(
                                         reasoning = step.reasoning,
                                         model = model,
                                         assistant = assistant,
+                                        collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                         generating = loading,
                                         // 思考后面已经接上正文或工具，就说明这段思考写完了
                                         streaming = loading && step.reasoning === parts.lastOrNull(),

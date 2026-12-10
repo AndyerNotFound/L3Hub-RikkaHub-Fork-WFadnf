@@ -2,8 +2,6 @@ package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -48,6 +47,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Idea01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantAffectScope
 import me.rerere.rikkahub.data.model.replaceRegexes
@@ -55,6 +55,9 @@ import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
+import me.rerere.rikkahub.ui.components.ui.stepIconTint
+import me.rerere.rikkahub.ui.components.ui.stepLabelColor
+import me.rerere.rikkahub.ui.components.ui.stepLabelTextStyle
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
@@ -98,7 +101,11 @@ private class ReasoningState(
  * 计时只跟它走：进程被杀留下的段没有真实任务在跑，就不会自己在界面上一直涨。
  */
 @Composable
-private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning, running: Boolean): ReasoningState {
+private fun rememberReasoningState(
+    reasoning: UIMessagePart.Reasoning,
+    running: Boolean,
+    previewWhileLoading: Boolean,
+): ReasoningState {
     val settings = LocalSettings.current
     val loading = reasoning.finishedAt == null
     val scrollState = rememberScrollState()
@@ -114,7 +121,8 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning, running: 
 
     LaunchedEffect(reasoning.reasoning, loading) {
         if (loading) {
-            if (!state.expandState.expanded && settings.displaySetting.showThinkingContent)
+            // 文本样式没有卡片衬底，生成中不自动展开预览；卡片样式保留 100dp 预览窗口
+            if (!state.expandState.expanded && settings.displaySetting.showThinkingContent && previewWhileLoading)
                 state.expandState = ReasoningCardState.Preview
             // 每来一个 token 就 animateScrollTo 一次，等于在整段思考输出期间
             // 反复重启一条滚动动画，主线程上一直有动画在排队。预览卡只是跟着
@@ -247,7 +255,9 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     val failed = loading && !generating && !streaming
     // 只有正在写的那段才画波浪，后面出的正文或工具说明思考已经结束
     val running = loading && streaming
-    val state = rememberReasoningState(reasoning, running)
+    // 文本样式没有卡片衬底，生成中不自动展开预览；卡片样式保留 100dp 预览窗口
+    val previewWhileLoading = style == ChainOfThoughtStyle.CARD
+    val state = rememberReasoningState(reasoning, running, previewWhileLoading)
     val settings = LocalSettings.current
     val summaryEnabled = settings.displaySetting.showThinkingSummary
     // 只解析一段窗口：流式输出时思考内容每帧都在变长，全文扫一遍太贵。
@@ -266,29 +276,42 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     }
     val showBoldTitle = running && boldTitle != null
     val chatFontFamily = LocalTextStyle.current.fontFamily
+    val labelStyle = stepLabelTextStyle.copy(fontFamily = chatFontFamily)
+    val labelColor = stepLabelColor()
 
     ControlledChainOfThoughtStep(
         expanded = state.expandState == ReasoningCardState.Expanded,
-        // 正在写的段收起时留 100dp 预览，已经断掉的段要和跑完的一样能整段收起
-        onExpandedChange = { state.onExpandedChange(it, running) },
+        // 正在写且是卡片样式时收起留 100dp 预览，已经断掉的段要和跑完的一样能整段收起
+        onExpandedChange = { state.onExpandedChange(it, running && previewWhileLoading) },
         icon = {
             Icon(
                 imageVector = HugeIcons.Idea01,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = stepIconTint(cardTint = MaterialTheme.colorScheme.secondary),
             )
         },
         label = {
             when {
-                thinkingTitle != null -> ReasoningTitleRow(title = thinkingTitle, loading = running)
+                thinkingTitle != null -> ReasoningTitleRow(
+                    title = thinkingTitle,
+                    loading = running,
+                    style = labelStyle,
+                    color = labelColor,
+                    showPrefix = style == ChainOfThoughtStyle.CARD,
+                )
 
-                showBoldTitle -> ReasoningTitle(title = boldTitle!!, loading = true)
+                showBoldTitle -> ReasoningTitle(
+                    title = boldTitle!!,
+                    loading = true,
+                    style = labelStyle,
+                    color = labelColor,
+                )
 
                 else -> Text(
                     text = stringResource(R.string.deep_thinking),
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = chatFontFamily),
-                    color = MaterialTheme.colorScheme.secondary,
+                    style = labelStyle,
+                    color = labelColor,
                     modifier = Modifier.shimmer(isLoading = running),
                 )
             }
@@ -303,7 +326,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                     color = if (failed) {
                         MaterialTheme.colorScheme.error
                     } else {
-                        MaterialTheme.colorScheme.secondary
+                        labelColor
                     },
                     textAlign = TextAlign.End,
                     modifier = Modifier
@@ -331,22 +354,33 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
 private const val TITLE_ROLL_MILLIS = 420
 
 /**
- * 思考卡标题行：「深度思考 · 」这个前缀固定，后面接一段会滚动的短句。
+ * 思考卡标题行：卡片样式的「深度思考 · 」这个前缀固定，后面接一段会滚动的短句；
+ * 文本样式没有卡片衬底，前缀省掉，只留那句会滚动的摘要。
  */
 @Composable
-private fun ReasoningTitleRow(title: String, loading: Boolean) {
+private fun ReasoningTitleRow(
+    title: String,
+    loading: Boolean,
+    style: TextStyle,
+    color: Color,
+    showPrefix: Boolean,
+) {
     val chatFontFamily = LocalTextStyle.current.fontFamily
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(R.string.deep_thinking) + " · ",
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = chatFontFamily),
-            color = MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
-            modifier = Modifier.shimmer(isLoading = loading),
-        )
+        if (showPrefix) {
+            Text(
+                text = stringResource(R.string.deep_thinking) + " · ",
+                style = style.copy(fontFamily = chatFontFamily),
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.shimmer(isLoading = loading),
+            )
+        }
         ReasoningTitle(
             title = title,
             loading = loading,
+            style = style.copy(fontFamily = chatFontFamily),
+            color = color,
             modifier = Modifier.weight(1f, fill = false),
         )
     }
@@ -363,11 +397,10 @@ private fun ReasoningTitleRow(title: String, loading: Boolean) {
 private fun ReasoningTitle(
     title: String,
     loading: Boolean,
+    style: TextStyle,
+    color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val chatFontFamily = LocalTextStyle.current.fontFamily
-    val style = MaterialTheme.typography.titleSmall.copy(fontFamily = chatFontFamily)
-    val color = MaterialTheme.colorScheme.secondary
     val travel = with(LocalDensity.current) { 10.dp.toPx() }
     val blur = rememberMotionBlurSteps(maxRadius = 3.dp, steps = 8)
 

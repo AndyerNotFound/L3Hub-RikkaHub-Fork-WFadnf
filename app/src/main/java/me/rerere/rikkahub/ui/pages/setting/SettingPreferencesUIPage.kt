@@ -65,6 +65,7 @@ import me.rerere.hugeicons.stroke.Delete02
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
+import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.DisplayMode
@@ -423,6 +424,24 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     supportingContent = { Text(stringResource(R.string.setting_display_page_show_thinking_summary_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_show_thinking_summary_title)) },
                 )
+                // 上游 3.3.4：思考与工具步骤的整体外观（卡片 / 文本）
+                formItem(
+                    headlineContent = { Text(stringResource(R.string.setting_display_page_chain_of_thought_style_title)) },
+                ) {
+                    ConnectedChoiceButtons(
+                        options = ChainOfThoughtStyle.entries,
+                        selected = displaySetting.chainOfThoughtStyle,
+                        onSelect = { updateDisplaySetting(displaySetting.copy(chainOfThoughtStyle = it)) },
+                    ) { style, selected ->
+                        ConnectedChoiceLabel(
+                            text = when (style) {
+                                ChainOfThoughtStyle.CARD -> stringResource(R.string.setting_display_page_chain_of_thought_style_card)
+                                ChainOfThoughtStyle.TEXT -> stringResource(R.string.setting_display_page_chain_of_thought_style_text)
+                            },
+                            selected = selected,
+                        )
+                    }
+                }
                 switchItem(
                     checked = displaySetting.enableLatexRendering,
                     onCheckedChange = { updateDisplaySetting(displaySetting.copy(enableLatexRendering = it)) },
