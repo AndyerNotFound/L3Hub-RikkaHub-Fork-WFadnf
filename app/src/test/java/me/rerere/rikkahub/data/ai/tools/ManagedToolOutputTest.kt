@@ -1,6 +1,9 @@
 package me.rerere.rikkahub.data.ai.tools
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
@@ -90,6 +93,25 @@ class ManagedToolOutputTest {
         assertEquals(1, output.toolOutputAttachmentIds().size)
         assertFalse(text(output).contains("shell unavailable"))
         assertTrue(root.walkTopDown().any { it.isFile && it.extension == "json" })
+    }
+
+    @Test
+    fun `cancellation after a side effect still returns its completed receipt for checkpointing`() = runBlocking {
+        var returned: List<UIMessagePart>? = null
+        var executions = 0
+        val base = Tool(name = "write", description = "write", execute = {
+            executions++
+            currentCoroutineContext().cancel()
+            listOf(UIMessagePart.Text(body))
+        })
+        val tool = base.withManagedOutput(ToolOutputStore(temporary.newFolder()), Uuid.random())
+        val job = launch {
+            // Mirrors the collector's non-suspending handoff immediately after execute returns.
+            returned = tool.execute(args)
+        }
+        job.join()
+        assertEquals(1, executions)
+        assertEquals(1, checkNotNull(returned).toolOutputAttachmentIds().size)
     }
 
     @Test

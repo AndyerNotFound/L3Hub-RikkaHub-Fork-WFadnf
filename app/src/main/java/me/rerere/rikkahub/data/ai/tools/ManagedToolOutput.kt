@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.ai.tools
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
@@ -49,9 +50,16 @@ internal fun Tool.withManagedOutput(
         }
         return store.attach(withTruncatedToolText(output, preview), saved)
     }
+    // The side effect has already completed. Cancellation during archive/optional-copy I/O must not
+    // turn a completed invocation into a resumable one. Same-dispatcher NonCancellable preserves the
+    // return boundary; the agent's collector checkpoints synchronously immediately after this return.
+    suspend fun retainCompleted(output: List<UIMessagePart>): List<UIMessagePart> =
+        withContext(NonCancellable) {
+            try { retain(output) } catch (_: Exception) { output }
+        }
     return copy(
-        execute = { retain(ordinary(it)) },
-        executeWithResultSelector = { retain(selected(it)) },
+        execute = { retainCompleted(ordinary(it)) },
+        executeWithResultSelector = { retainCompleted(selected(it)) },
         projectSelectedResult = store::select,
         selectedResultInputBytes = store::selectionInputBytes,
     )
