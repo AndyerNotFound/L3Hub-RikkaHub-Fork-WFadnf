@@ -21,7 +21,9 @@ import me.rerere.ai.provider.PriceRuleContext
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.UsageCost
 import me.rerere.ai.provider.estimateCost
+import me.rerere.ai.ui.InvalidToolCallIdentityException
 import me.rerere.ai.ui.StreamChunkHandler
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -29,7 +31,9 @@ import me.rerere.ai.ui.finishReasoning
 import me.rerere.ai.ui.hasToolError
 import me.rerere.ai.ui.isTruncatedOutput
 import me.rerere.ai.ui.projectToolResultsForModel
+import me.rerere.ai.ui.requireUniqueToolCallIds
 import me.rerere.ai.ui.toolFailureOutput
+import me.rerere.ai.ui.updateToolAt
 import me.rerere.ai.util.json
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -40,7 +44,9 @@ import kotlin.time.TimeSource
 // 完成状态单独保存；无正文时仍给 provider 一个可回放的文本回执。
 private const val EMPTY_TOOL_OUTPUT = "(no output)"
 
-private data class PendingTool(val partIndex: Int, val tool: UIMessagePart.Tool)
+private data class PendingTool(val location: ToolCallLocation, val tool: UIMessagePart.Tool) {
+    val partIndex: Int get() = location.partIndex
+}
 
 private data class CompletedTool(
     val invocation: PendingTool,
@@ -49,6 +55,9 @@ private data class CompletedTool(
 )
 
 private class StreamChunkHandlingException(override val cause: Throwable) : RuntimeException(cause)
+
+// Only handler-origin identity errors use this tag; downstream collector failures must never cause another emit.
+private class InvalidStreamToolCall(val identityError: InvalidToolCallIdentityException) : RuntimeException(identityError)
 
 /** 一步模型请求的输出：消息和它的 finishReason（截断检测用） */
 private data class StepResult(val message: UIMessage, val finishReason: String?)
@@ -84,6 +93,7 @@ internal class AgentLoop(
         var steps = 0
         while (true) {
             val current = message
+            current?.let { requireUniqueToolCallIds(it.parts) }
             var toolsExecuted = false
             if (current != null && current.getTools().any { !it.isExecuted }) {
                 val pending = requestApprovals(current)
@@ -206,7 +216,11 @@ internal class AgentLoop(
                 request.provider.streamText(request.providerSetting, messages, params).collect { chunk ->
                     try {
                         val mark = firstChunk ?: TimeSource.Monotonic.markNow().also { firstChunk = it }
-                        attempt = handler.handle(listOf(attempt), chunk).single()
+                        attempt = try {
+                            handler.handle(listOf(attempt), chunk).single()
+                        } catch (e: InvalidToolCallIdentityException) {
+                            throw InvalidStreamToolCall(e)
+                        }
                         preview(
                             attempt.withStepStats(
                                 stepBase = base,
@@ -218,6 +232,8 @@ internal class AgentLoop(
                             newPartsFrom = base.parts.size,
                         )
                     } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: InvalidStreamToolCall) {
                         throw e
                     } catch (e: Throwable) {
                         // 合并失败或下游处理失败都不是网络故障，不能重放模型请求
@@ -235,6 +251,16 @@ internal class AgentLoop(
                     handler.finishReason,
                 )
             }
+        } catch (e: InvalidStreamToolCall) {
+            request.toolResultCheckpoint?.rejectToolCallAttempt(base)
+            update(base)
+            throw e.identityError
+        } catch (e: InvalidToolCallIdentityException) {
+            // Decoder failures may follow valid-looking previews. Discard this failed response's calls,
+            // including when flowOn drops the rollback frame during cancellation.
+            request.toolResultCheckpoint?.rejectToolCallAttempt(base)
+            update(base)
+            throw e
         } catch (e: StreamChunkHandlingException) {
             throw e.cause
         }
@@ -274,8 +300,11 @@ internal class AgentLoop(
     // 一批工具按调用顺序进发件箱，超过并行上限的排队；写操作由发件箱独占，不会和别的调用交错。
     // 等待型工具（等子代理、后台命令）不占名额，否则上限调到 1 时会把自己等死。
     private suspend fun executeTools() {
-        val tools = checkNotNull(message).parts.mapIndexedNotNull { index, part ->
-            (part as? UIMessagePart.Tool)?.takeUnless { it.isExecuted }?.let { PendingTool(index, it) }
+        val current = checkNotNull(message)
+        val tools = current.parts.mapIndexedNotNull { index, part ->
+            (part as? UIMessagePart.Tool)?.takeUnless { it.isExecuted }?.let {
+                PendingTool(ToolCallLocation(current.id, index), it)
+            }
         }
         if (tools.isEmpty()) return
         // 一批工具算一轮：限流按这个粒度数，模型等下一轮才有机会再调
@@ -413,11 +442,13 @@ internal class AgentLoop(
 
     private fun replaceTool(invocation: PendingTool, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool): UIMessage {
         val current = checkNotNull(message)
-        return current.copy(
-            parts = current.parts.mapIndexed { index, part ->
-                if (index == invocation.partIndex && part is UIMessagePart.Tool) transform(part) else part
+        return checkNotNull(current.updateToolAt(invocation.location) { part ->
+            check(part.toolCallId == invocation.tool.toolCallId &&
+                part.toolName == invocation.tool.toolName && part.input == invocation.tool.input) {
+                "Tool invocation at local location has changed"
             }
-        )
+            transform(part)
+        }) { "Tool invocation local location is stale" }
     }
 
     private suspend fun updateTool(invocation: PendingTool, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool) {
@@ -502,13 +533,16 @@ internal class AgentLoop(
         request.tools.find { it.name == name } ?: request.executorOnlyTools.find { it.name == name }
 
     private suspend fun update(updated: UIMessage) {
+        requireUniqueToolCallIds(updated.parts)
         message = updated
         events.emit(AgentEvent.MessageUpdated(updated))
     }
 
     // 生成中途的内容只发给调用方，这一步结束前循环内部一直基于原始内容合并
     private suspend fun preview(generating: UIMessage, newPartsFrom: Int) {
-        events.emit(AgentEvent.MessageUpdated(hooks.previewStep(generating, newPartsFrom)))
+        val preview = hooks.previewStep(generating, newPartsFrom)
+        requireUniqueToolCallIds(preview.parts)
+        events.emit(AgentEvent.MessageUpdated(preview))
     }
 
     private suspend fun finish(reason: AgentFinishReason) {

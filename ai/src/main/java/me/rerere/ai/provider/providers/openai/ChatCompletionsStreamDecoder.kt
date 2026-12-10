@@ -1,6 +1,7 @@
 package me.rerere.ai.provider.providers.openai
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -13,6 +14,7 @@ import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.stream.DecodeResult
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.provider.stream.StreamChunkDecoder
+import me.rerere.ai.ui.InvalidToolCallIdentityException
 import me.rerere.ai.ui.OpenRouterReasoningMetadata
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
@@ -28,7 +30,7 @@ import kotlin.time.Clock
 
 internal class ChatCompletionsStreamDecoder : StreamChunkDecoder {
     private val streamState = ChatCompletionsStreamState()
-    private val toolIdsByIndex = mutableMapOf<Int, String>()
+    private val toolCallIds = ChatCompletionsToolCallIds()
     private val reasoningDetailsByIndex = linkedMapOf<Int, JsonObject>()
     private var responseId: String? = null
     private var responseModel: String? = null
@@ -53,13 +55,17 @@ internal class ChatCompletionsStreamDecoder : StreamChunkDecoder {
                         addAll(streamState.append(parseMessage(messageWithoutTools), responseId))
 
                         message["tool_calls"]?.jsonArrayOrNull?.forEachIndexed { fallbackIndex, element ->
-                            val toolCall = element.jsonObjectOrNull ?: return@forEachIndexed
-                            val index = toolCall["index"]?.jsonPrimitive?.intOrNull ?: fallbackIndex
-                            val toolId = toolCall["id"]?.jsonPrimitive?.contentOrNull
-                                ?.also { toolIdsByIndex[index] = it }
-                                ?: toolIdsByIndex.getOrPut(index) {
-                                    "${responseId ?: "response"}:tool-$index"
+                            val toolCall = element.jsonObjectOrNull
+                                ?: throw InvalidToolCallIdentityException("stream tool call must be an object")
+                            val toolId = when (val value = toolCall["index"]) {
+                                null, JsonNull -> toolCallIds.resolveWithoutIndex(fallbackIndex, toolCall["id"])
+                                is JsonPrimitive -> {
+                                    val index = value.takeIf { !it.isString }?.intOrNull
+                                        ?: throw InvalidToolCallIdentityException("stream tool index must be an integer")
+                                    toolCallIds.resolve(index, toolCall["id"])
                                 }
+                                else -> throw InvalidToolCallIdentityException("stream tool index must be an integer")
+                            }
                             val function = toolCall["function"]?.jsonObjectOrNull
                             addAll(streamState.append(
                                 UIMessage(
@@ -186,7 +192,6 @@ internal class ChatCompletionsStreamDecoder : StreamChunkDecoder {
         private var reasoningId: String? = null
         private var imageId: String? = null
         private val openToolIds = linkedSetOf<String>()
-        private var lastToolId: String? = null
 
         fun append(message: UIMessage, sourceId: String?): List<StreamChunk> = buildList {
             message.parts.forEach { part ->
@@ -215,13 +220,12 @@ internal class ChatCompletionsStreamDecoder : StreamChunkDecoder {
                         addAll(closeText())
                         addAll(closeReasoning())
                         addAll(closeImage())
-                        val id = part.toolCallId.ifBlank { lastToolId ?: nextId(sourceId, "tool") }
+                        val id = part.toolCallId
                         var nameDelta = part.toolName
                         if (openToolIds.add(id)) {
                             nameDelta = ""
                             add(StreamChunk.ToolCallStart(id, part.toolName, part.metadata))
                         }
-                        lastToolId = id
                         if (nameDelta.isNotEmpty() || part.input.isNotEmpty()) {
                             add(StreamChunk.ToolCallDelta(id, nameDelta, part.input, part.metadata))
                         }
@@ -264,7 +268,6 @@ internal class ChatCompletionsStreamDecoder : StreamChunkDecoder {
         }.orEmpty()
         private fun closeTools() = openToolIds.toList().map { StreamChunk.ToolCallEnd(it) }.also {
             openToolIds.clear()
-            lastToolId = null
         }
         private fun nextId(sourceId: String?, kind: String): String =
             "${sourceId?.takeIf(String::isNotBlank)?.let { "$it:" }.orEmpty()}$kind-${++sequence}"

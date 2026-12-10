@@ -1,6 +1,7 @@
 package me.rerere.ai.provider.providers
 
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.requireUniqueToolCallIds
 
 /**
  * 消息 parts 按工具边界分组的结果
@@ -24,6 +25,8 @@ internal sealed class PartGroup {
  * 这样可以确保 tool_use/functionCall 后面紧跟 tool_result/functionResponse
  */
 internal fun groupPartsByToolBoundary(parts: List<UIMessagePart>): List<PartGroup> {
+    // Every provider using this boundary must refuse ambiguous saved calls before protocol replay.
+    requireUniqueToolCallIds(parts)
     val groups = mutableListOf<PartGroup>()
     val currentContent = mutableListOf<UIMessagePart>()
     val currentTools = mutableListOf<UIMessagePart.Tool>()

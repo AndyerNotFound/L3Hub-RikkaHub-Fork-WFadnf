@@ -14,8 +14,18 @@ class ToolResultCheckpoint {
     var message: UIMessage? = null
         private set
 
+    @Volatile
+    private var rejectedAttempt = false
+
     internal fun record(completed: UIMessage) {
+        rejectedAttempt = false
         message = completed
+    }
+
+    /** Invalid response identities must not leave executable calls from an earlier preview behind. */
+    internal fun rejectToolCallAttempt(base: UIMessage) {
+        rejectedAttempt = true
+        message = base
     }
 
     /** 保留已经收到的续写，只补回尚未交付的完成结果；按本地 part 位置定位，不按外部 ID 全局替换。 */
@@ -23,12 +33,26 @@ class ToolResultCheckpoint {
         val completed = message ?: return latest
         if (latest == null) return completed
         if (latest.id != completed.id) return latest
-        if (latest.parts.size < completed.parts.size) return completed
+        if (rejectedAttempt) return completed
+        if (latest.parts.size < completed.parts.size) {
+            // A shorter buffered frame is recoverable only if its existing local slots still match.
+            // Do not replace an edited call or a newer delivered result just because the ID repeats.
+            val samePrefix = latest.parts.withIndex().all { (index, part) ->
+                val saved = completed.parts[index]
+                if (part is UIMessagePart.Tool && saved is UIMessagePart.Tool && !part.isExecuted) {
+                    part.toolCallId == saved.toolCallId && part.toolName == saved.toolName && part.input == saved.input
+                } else {
+                    part == saved
+                }
+            }
+            return if (samePrefix) completed else latest
+        }
         return latest.copy(
             parts = latest.parts.mapIndexed { index, part ->
                 val saved = completed.parts.getOrNull(index) as? UIMessagePart.Tool
                 if (saved?.isExecuted == true && part is UIMessagePart.Tool &&
-                    part.toolCallId == saved.toolCallId && !part.isExecuted
+                    part.toolCallId == saved.toolCallId && part.toolName == saved.toolName &&
+                    part.input == saved.input && !part.isExecuted
                 ) {
                     saved
                 } else {

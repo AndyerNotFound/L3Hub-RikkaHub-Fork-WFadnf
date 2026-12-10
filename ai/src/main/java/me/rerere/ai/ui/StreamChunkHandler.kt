@@ -17,8 +17,8 @@ import kotlin.time.Clock
  *
  * 文本、推理和图片可能交错到达，因此不能只更新最后一个 part。本类会在收到对应的 `Start`
  * 事件时，记录事件 id 在 [UIMessage.parts] 中的位置；后续 `Delta`、`Snapshot` 和 `End`
- * 事件再通过同一 id 定位并更新该 part。工具调用则直接使用
- * [UIMessagePart.Tool.toolCallId] 定位。
+ * 事件再通过同一 id 定位并更新该 part。工具调用通过本次流登记的消息与部件位置更新，
+ * 不按外部 [UIMessagePart.Tool.toolCallId] 扫描整条消息。
  *
  * [handle] 不会修改传入的消息列表，而是返回包含更新后消息的新列表。如果列表末尾不是助手
  * 消息，第一个事件会自动创建一条空的助手消息。收到 [StreamChunk.Finish] 后，会标记消息完成
@@ -63,6 +63,7 @@ class StreamChunkHandler(private val model: Model? = null) {
     private val textPartIndexes = mutableMapOf<String, Int>()
     private val reasoningPartIndexes = mutableMapOf<String, Int>()
     private val imagePartIndexes = mutableMapOf<String, Int>()
+    private val toolCalls = ToolCallStreamState()
     private val serverToolInputBuffers = mutableMapOf<String, StringBuilder>()
 
     /**
@@ -166,40 +167,10 @@ class StreamChunkHandler(private val model: Model? = null) {
                 }
             }
 
-            is StreamChunk.ToolCallStart -> {
-                if (parts.any { it is UIMessagePart.Tool && it.toolCallId == chunk.id }) {
-                    this
-                } else {
-                    copy(parts = parts + UIMessagePart.Tool(
-                        toolCallId = chunk.id,
-                        toolName = chunk.toolName,
-                        input = "",
-                        metadata = chunk.metadata,
-                    ))
-                }
-            }
-
-            is StreamChunk.ToolCallDelta -> copy(parts = parts.map { part ->
-                // 工具调用可以并行生成，通过 toolCallId 而不是 part 位置识别目标。
-                if (part is UIMessagePart.Tool && part.toolCallId == chunk.id) {
-                    part.copy(
-                        toolName = part.toolName + chunk.toolNameDelta,
-                        input = part.input + chunk.inputDelta,
-                        metadata = chunk.metadata ?: part.metadata,
-                    )
-                } else {
-                    part
-                }
-            })
-
+            is StreamChunk.ToolCallStart -> toolCalls.start(this, chunk)
+            is StreamChunk.ToolCallDelta -> toolCalls.delta(this, chunk)
             is StreamChunk.ToolCallEnd -> this
-            is StreamChunk.ToolCallOutput -> copy(parts = parts.map { part ->
-                if (part is UIMessagePart.Tool && part.toolCallId == chunk.id) {
-                    part.copy(output = listOf(UIMessagePart.Text(chunk.output)))
-                } else {
-                    part
-                }
-            })
+            is StreamChunk.ToolCallOutput -> toolCalls.output(this, chunk)
             is StreamChunk.ServerToolStart -> {
                 val index = parts.indexOfFirst {
                     it is UIMessagePart.ServerTool && it.toolCallId == chunk.id
@@ -327,6 +298,7 @@ class StreamChunkHandler(private val model: Model? = null) {
                 textPartIndexes.clear()
                 reasoningPartIndexes.clear()
                 imagePartIndexes.clear()
+                toolCalls.clear()
                 serverToolInputBuffers.clear()
             }
         }
@@ -360,6 +332,7 @@ fun List<UIMessage>.handleTextGenerationResult(
         usage = result.usage,
         finishedAt = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
     ).finishReasoning()
+    requireUniqueToolCallIds(incoming.parts)
     return if (last().role != incoming.role) {
         this + incoming
     } else {
@@ -397,31 +370,8 @@ private fun UIMessage.appendMessage(delta: UIMessage): UIMessage {
                 if (deltaPart.reasoning.isEmpty() && deltaPart.metadata == null) acc else acc + deltaPart
             }
 
-            is UIMessagePart.Tool -> {
-                if (deltaPart.toolCallId.isBlank()) {
-                    val lastTool = acc.lastOrNull { it is UIMessagePart.Tool } as? UIMessagePart.Tool
-                    if (lastTool != null) {
-                        acc.map { part -> if (part === lastTool) part.merge(deltaPart) else part }
-                    } else {
-                        acc + deltaPart.copy()
-                    }
-                } else {
-                    val existingPart = acc.find {
-                        it is UIMessagePart.Tool && it.toolCallId == deltaPart.toolCallId
-                    } as? UIMessagePart.Tool
-                    if (existingPart == null) {
-                        acc + deltaPart.copy()
-                    } else {
-                        acc.map { part ->
-                            if (part is UIMessagePart.Tool && part.toolCallId == deltaPart.toolCallId) {
-                                part.merge(deltaPart)
-                            } else {
-                                part
-                            }
-                        }
-                    }
-                }
-            }
+            // Non-stream results contain complete calls, not deltas to an earlier invocation.
+            is UIMessagePart.Tool -> acc + deltaPart
 
             is UIMessagePart.ServerTool -> {
                 val existingPart = acc.find {
@@ -465,5 +415,5 @@ private fun UIMessage.appendMessage(delta: UIMessage): UIMessage {
     return copy(
         parts = newParts,
         annotations = delta.annotations.ifEmpty { annotations },
-    )
+    ).also { requireUniqueToolCallIds(it.parts) }
 }
