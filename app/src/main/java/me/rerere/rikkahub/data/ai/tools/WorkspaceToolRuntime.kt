@@ -52,7 +52,7 @@ private fun minRoundsFor(targets: WorkspaceToolTargets, toolName: String, args: 
  * `workspace_shell_output` / `workspace_shell_kill` 与 `workspace_shell` 是同一件事的三个入口，
  * 界面上只列 shell 一项，所以它们跟着 shell 的设置走。
  */
-private fun WorkspaceTarget.runtimeFor(toolName: String): ToolRuntimeSetting {
+internal fun WorkspaceTarget.runtimeFor(toolName: String): ToolRuntimeSetting {
     val own = toolRuntime.runtimeSetting(toolName)
     if (!own.isDefault || toolName !in SHELL_CHILD_TOOL_NAMES) return own
     return toolRuntime.runtimeSetting(WORKSPACE_SHELL_TOOL_NAME)

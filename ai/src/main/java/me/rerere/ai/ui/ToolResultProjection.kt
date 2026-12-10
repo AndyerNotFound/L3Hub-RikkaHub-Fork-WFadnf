@@ -55,7 +55,8 @@ fun projectToolResultsForModel(
         val parts = message.parts.map { part ->
             if (part !is UIMessagePart.Tool || !part.isExecuted) return@map part
             val definition = definitions[part.toolName]
-            val overrides = definition?.hasReturnDetailsOverride == true
+            val resultPolicy = definition?.returnDetailsForResult
+            val overrides = definition?.hasReturnDetailsOverride == true || resultPolicy != null
             // 开关打开、工具也没单独要求改回传、又没带选择器时结果原样发出，
             // 连参数都不必解析：写入类的大参数不该在这一层反复解析
             if (includeDetails && !overrides && RESULT_SELECTOR_KEY !in part.input) return@map part
@@ -63,7 +64,11 @@ fun projectToolResultsForModel(
             val toolArgs = args.withoutResultSelector()
             val selector = args.resultSelectorOrNull()
             // 单个工具可以把回传关掉，覆盖提供商的开关；失败结果照旧只回摘要
-            val details = if (overrides) {
+            val details = if (resultPolicy != null) {
+                // Result identity wins over arguments. A broken resolver must not expose another target's body.
+                runCatching { resultPolicy(toolArgs, part.output) }.getOrElse { false }
+                    ?: includeDetails
+            } else if (overrides) {
                 runCatching { definition?.returnDetailsForArguments?.invoke(toolArgs) }.getOrNull()
                     ?: includeDetails
             } else {

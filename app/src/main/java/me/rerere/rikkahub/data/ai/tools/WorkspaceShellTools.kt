@@ -351,6 +351,7 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
                     }
                 }.toString()
             ).withToolExecutionStatus(ToolExecutionStatus(exitCode = result.task.exitCode))
+                .withBackgroundTaskIdentity(result.task)
         )
     },
 )
@@ -379,6 +380,7 @@ internal fun createShellKillTool(background: BackgroundShell) = Tool(
         listOf(
             UIMessagePart.Text(task.toJson(target).toString())
                 .withToolExecutionStatus(ToolExecutionStatus(exitCode = task.exitCode))
+                .withBackgroundTaskIdentity(task)
         )
     },
 )

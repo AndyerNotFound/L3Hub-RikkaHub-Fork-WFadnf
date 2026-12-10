@@ -208,8 +208,8 @@ private fun buildWorkspaceTools(
         )
     }
     if (background != null) {
-        add(createShellOutputTool(background).withWorkspaceRuntime(shellTargets), background.targets)
-        if (!readOnly) add(createShellKillTool(background).withWorkspaceRuntime(shellTargets), background.targets)
+        add(createShellOutputTool(background).withBackgroundShellRuntime(background), background.targets)
+        if (!readOnly) add(createShellKillTool(background).withBackgroundShellRuntime(background), background.targets)
     }
     return WorkspaceToolSet(
         tools = tools,

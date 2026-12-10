@@ -65,6 +65,15 @@ data class Tool(
     /** 是否等待外部结果要看参数时用这个（比如 dispatch 的 wait=true） */
     @Transient
     val waitsForExternalResultForArguments: (JsonElement) -> Boolean = { waitsForExternalResult },
+    /**
+     * Optional result-aware return policy, for tools whose target is stored in result metadata.
+     *
+     * When present this replaces [returnDetailsForArguments] during model projection, including
+     * saved history. null follows the caller's default; exceptions suppress details rather than
+     * falling back to a potentially unrelated argument-based target. Never serialized.
+     */
+    @Transient
+    val returnDetailsForResult: ((JsonElement, List<UIMessagePart>) -> Boolean?)? = null,
 )
 
 @Serializable
