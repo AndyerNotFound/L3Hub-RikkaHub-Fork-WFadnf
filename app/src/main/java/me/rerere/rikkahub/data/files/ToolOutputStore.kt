@@ -15,7 +15,7 @@ import me.rerere.ai.ui.applyResultSelector
 import me.rerere.ai.ui.boundedJsonShape
 import me.rerere.ai.ui.resultSelectionFailure
 import me.rerere.ai.ui.utf8SizeWithin
-import me.rerere.ai.util.json
+import me.rerere.rikkahub.utils.JsonInstant as json
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest

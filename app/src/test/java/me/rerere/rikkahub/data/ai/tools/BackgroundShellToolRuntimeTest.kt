@@ -15,7 +15,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.hasToolError
 import me.rerere.ai.ui.projectToolResultsForModel
 import me.rerere.ai.ui.withToolErrorMarker
-import me.rerere.ai.util.json
+import me.rerere.rikkahub.utils.JsonInstant as json
 import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.workspace.WorkspaceLayout

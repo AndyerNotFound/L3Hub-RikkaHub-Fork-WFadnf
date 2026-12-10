@@ -9,7 +9,7 @@ import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.projectToolResultsForModel
-import me.rerere.ai.util.json
+import me.rerere.rikkahub.utils.JsonInstant as json
 import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

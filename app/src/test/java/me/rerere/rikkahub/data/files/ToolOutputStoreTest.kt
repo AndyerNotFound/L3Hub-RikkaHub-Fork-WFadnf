@@ -10,7 +10,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.ToolExecutionStatus
 import me.rerere.ai.ui.hasToolError
 import me.rerere.ai.ui.withToolExecutionStatus
-import me.rerere.ai.util.json
+import me.rerere.rikkahub.utils.JsonInstant as json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

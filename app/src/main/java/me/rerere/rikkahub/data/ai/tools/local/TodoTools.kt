@@ -124,7 +124,7 @@ private fun JsonElement.parseOperation(): TodoOperation? {
 }
 
 /** 清单当前值：先取会话内存里的（用户可能刚手改过），会话没加载才读库 */
-private fun currentTodos(
+private suspend fun currentTodos(
     conversationRepository: ConversationRepository,
     conversationId: Uuid,
 ): List<TodoItem> = chatService()?.currentTodos(conversationId)
