@@ -930,8 +930,6 @@
   <string name="setting_provider_page_add_provider">添加提供商</string>
   <string name="setting_provider_page_add_provider_override">新增提供商覆寫</string>
   <string name="setting_provider_page_advanced_settings">進階設定</string>
-  <string name="setting_provider_tool_call_details">回傳工具呼叫詳情</string>
-  <string name="setting_provider_tool_call_details_desc">關閉後回傳讀取結果和失敗的工具呼叫；成功寫入只回傳呼叫參數。</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API 路徑</string>
@@ -2801,10 +2799,10 @@
   <string name="tool_runtime_mode_title">狀態模式</string>
   <string name="tool_runtime_mode_desc">關閉在所有助手權限模式下都生效；需審批與免審批只在「逐項確認」下生效。</string>
   <string name="tool_runtime_return_details_title">回傳呼叫詳情</string>
-  <string name="tool_runtime_return_details_desc">關掉後覆蓋供應商設定：只回傳失敗訊息與呼叫參數，正文不進上下文。</string>
+  <string name="tool_runtime_return_details_desc">關閉後省略成功結果正文，保留失敗摘要、參數回執與任務控制代碼。歷史呼叫參數仍會重播；這是輸出預算設定，不是去識別化措施。</string>
   <string name="tool_runtime_return_details_switch">回傳呼叫詳情</string>
   <string name="tool_runtime_return_details_off">已關閉：只回傳失敗訊息與參數</string>
-  <string name="tool_runtime_return_details_follow">跟隨供應商設定</string>
+  <string name="tool_runtime_return_details_follow">預設：完整回傳</string>
   <string name="tool_runtime_rate_limit_title">呼叫頻率限制</string>
   <string name="tool_runtime_rate_limit_desc">兩次呼叫之間至少要隔這麼多輪工具呼叫；提前呼叫只會拿到一句等待提示，不會真的執行。</string>
   <string name="tool_runtime_rate_limit_value">每 %1$d 輪允許一次</string>

@@ -31,6 +31,9 @@ import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatWorker
 import me.rerere.rikkahub.data.datastore.LogPreferences
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.chat.DraftStore
+import me.rerere.rikkahub.data.files.collectToolOutputGarbage
+import me.rerere.rikkahub.data.files.ToolOutputStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
@@ -122,7 +125,7 @@ class RikkaHubApp : Application() {
         // delete temp files
         deleteTempFiles()
 
-        // cleanup stale tool output files
+        // Reference-aware archive GC; legacy shell copies must not be blanket-deleted.
         cleanupToolOutputs()
 
         // cleanup workspace temp dirs (proot + rootfs /tmp)
@@ -261,13 +264,19 @@ class RikkaHubApp : Application() {
     }
 
     private fun cleanupToolOutputs() {
-        get<AppScope>().launch(Dispatchers.IO) {
+        // Take the reference snapshot before UI sessions can start. Recent and live archives are retained.
+        runBlocking(Dispatchers.IO) {
             runCatching {
-                val dir = File(filesDir, FileFolders.TOOL_OUTPUTS)
-                if (dir.exists()) {
-                    dir.deleteRecursively()
-                }
-            }
+                val store = get<ToolOutputStore>()
+                val repository = get<ConversationRepository>()
+                collectToolOutputGarbage(
+                    store = store,
+                    olderThan = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000,
+                    draftReferences = { get<DraftStore>().referencedToolOutputs() },
+                    // Covers all branches, without decoding or skipping malformed message rows.
+                    hasPersistedReference = repository::hasFileReference,
+                )
+            }.onFailure { Log.w(TAG, "Tool output GC skipped; references could not be verified", it) }
         }
     }
 

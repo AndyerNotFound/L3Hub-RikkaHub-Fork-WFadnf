@@ -14,7 +14,7 @@ import me.rerere.rikkahub.utils.JsonInstant
  * 单个工具的运行期设置：回传、调用频率、结果查询方式。
  *
  * 三个字段各自独立，缺省值就是「什么都不改」：
- * - [returnDetails] 为 null 时跟随提供商的「回传工具调用详情」；false 时只回传失败信息与调用参数；
+ * - [returnDetails] 为 null 时默认完整回传；false 时只回传失败信息与调用参数；
  * - [minRounds] 为 1 时不限流，N 表示同一个工具每 N 轮才允许调一次；
  * - [resultModes] 为 null 表示没碰过、工具定义保持完整；空集合表示「全不选」，不注入结果选择器；
  *   非空时收窄工具定义里的 `mode` 枚举。

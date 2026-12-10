@@ -32,7 +32,7 @@ internal fun Tool.withWorkspaceRuntime(targets: WorkspaceToolTargets): Tool {
     )
 }
 
-/** 按这次调用实际落到的工作区取回传设置；解析失败时交回给提供商开关决定。 */
+/** 按这次调用实际落到的工作区取回传设置；解析失败时按默认完整回传处理。 */
 private fun returnDetailsFor(targets: WorkspaceToolTargets, toolName: String, args: JsonElement): Boolean? {
     val params = args as? JsonObject ?: return null
     val target = runCatching { targets.resolve(params) }.getOrNull() ?: return null

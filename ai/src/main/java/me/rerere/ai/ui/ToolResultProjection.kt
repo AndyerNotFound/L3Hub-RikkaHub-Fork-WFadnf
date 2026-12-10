@@ -48,8 +48,10 @@ fun projectToolResultsForModel(
     messages: List<UIMessage>,
     tools: List<Tool>,
     includeDetails: Boolean,
+    selectionCache: ToolSelectionCache? = null,
 ): List<UIMessage> {
     val definitions = tools.associateBy { it.name }
+    val selectionBudget = ToolSelectionRequestBudget()
     return messages.map { message ->
         var changed = false
         val parts = message.parts.map { part ->
@@ -80,7 +82,28 @@ fun projectToolResultsForModel(
             val forceReceipt = overrides && !details
             val projected = if (!forceReceipt && selector != null && !part.executionError && !hasToolError(part.output)) {
                 // 显式关闭正文时不筛选；失败不筛选；历史调用也按当前模式重新校验。
-                applyResultSelector(part.output, selector, definition?.resultSelectorModes)
+                val resolver = definition?.projectSelectedResult
+                val sourceSize = definition?.selectedResultInputBytes
+                // Charge real input on EVERY round, outside the cache. Cache warmth must never change a prefix.
+                val reserved = if (sourceSize == null) selectionBudget.reserveInput(part.output) else {
+                    selectionBudget.reserveInputBytes(runCatching { sourceSize(part.output) }.getOrDefault(-1))
+                }
+                if (!reserved) {
+                    resultSelectionFailure("selector_request_input_budget_exceeded")
+                } else {
+                    val select = {
+                        if (resolver == null && part.output.any { it.metadata?.containsKey(TOOL_OUTPUT_ATTACHMENT_METADATA) == true }) {
+                            resultSelectionFailure("tool_output_resolver_unavailable")
+                        } else {
+                            resolver?.invoke(part.output, selector, definition?.resultSelectorModes)
+                                ?: applyResultSelector(part.output, selector, definition?.resultSelectorModes)
+                        }
+                    }
+                    val selected = selectionCache?.select(part.output, selector, definition?.resultSelectorModes, resolver, select)
+                        ?: select()
+                    if (selectionBudget.reserveOutput(selected)) selected
+                    else resultSelectionFailure("selector_request_output_budget_exceeded")
+                }
             } else {
                 projectToolResultForModel(
                     input = part.input,
@@ -91,6 +114,7 @@ fun projectToolResultsForModel(
                     // 工具自己把回传关掉时，读取类结果也一起压成回执：
                     // 用户在抽屉里关的是「这个工具的正文别进来」，不是「只关写入类」
                     forceReceipt = forceReceipt,
+                    toolName = part.toolName,
                 )
             }
             if (projected == part.output) part else part.copy(output = projected).also { changed = true }
@@ -111,6 +135,7 @@ fun projectToolResultForModel(
     includeDetails: Boolean,
     executionError: Boolean = false,
     forceReceipt: Boolean = false,
+    toolName: String? = null,
 ): List<UIMessagePart> {
     if (includeDetails) return output
     // 读取类结果原样回传：读回来的内容（文件、搜索结果、测试 diagnostics）就是模型要用的东西，
@@ -120,7 +145,7 @@ fun projectToolResultForModel(
     if (executionError || hasToolError(output)) return toolFailureSummary(output)
     // 后台上台成功时，模型要的是控制句柄而不是调用参数；普通写入仍然只回执
     taskHandleReceipt(output)?.let { return listOf(UIMessagePart.Text(it)) }
-    return listOf(UIMessagePart.Text(writeCallReceipt(input)))
+    return listOf(UIMessagePart.Text(writeCallReceipt(input, toolName)))
 }
 
 /**
@@ -145,38 +170,6 @@ private fun taskHandleReceipt(output: List<UIMessagePart>): String? {
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content
-
-/**
- * 写入成功时的回执：调用参数里除了要写进去的正文，其余原样留下。
- *
- * 正文必须去掉——`workspace_write_file` 的 `text`、`memory_write` 的 `content`、`apply_patch` 的
- * `patch` 都是整段内容，把它们回传等于什么都没藏；而 `path`、`action`、`cwd` 这些是模型判断
- * 「刚才那一步落到哪里」的依据，不能省。
- *
- * MCP 工具的正文键名无法穷举，所以再加一条兜底：任何超过 [LONG_ARGUMENT_LIMIT] 的字符串参数都按正文
- * 处理。路径、枚举、id 都远短于这个长度，不会误伤。
- */
-fun writeCallReceipt(input: String): String {
-    val params = runCatching { json.parseToJsonElement(input.ifBlank { "{}" }) as? JsonObject }.getOrNull()
-        ?: return input.ifBlank { "{}" }
-    val kept = JsonObject(
-        params.mapValues { (key, value) ->
-            val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapValues value
-            if (key in BODY_ARGUMENT_KEYS || text.length > LONG_ARGUMENT_LIMIT) {
-                JsonPrimitive("[${text.length} characters omitted]")
-            } else {
-                value
-            }
-        }
-    )
-    return kept.toString()
-}
-
-/** 参数里承载「写进去的内容」的键；命中就压成字数说明。 */
-private val BODY_ARGUMENT_KEYS = setOf("text", "content", "new_str", "old_str", "patch", "code", "message", "body")
-
-/** 超过这个长度的字符串参数一律按正文处理，覆盖键名未知的 MCP 写入工具。 */
-private const val LONG_ARGUMENT_LIMIT = 200
 
 /**
  * 判断结果是不是失败。

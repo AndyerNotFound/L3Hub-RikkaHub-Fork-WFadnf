@@ -69,6 +69,23 @@ class DraftStoreTest {
     }
 
     @Test
+    fun toolOutputReferencesIncludeNestedDraftResultsAndUnreadableDraftsAbortGC() = runBlocking {
+        val archive = me.rerere.rikkahub.data.files.ToolOutputStore(File(root, "archives"))
+        val saved = archive.save(conversationId.toString(), listOf(UIMessagePart.Text("original")))
+        val parts = listOf(UIMessagePart.Tool("call", "read", "{}", archive.attach(listOf(UIMessagePart.Text("preview")), saved)))
+        val store = DraftStore(root = File(root, "drafts"), scope = scope, minIntervalMs = 0)
+        val draft = draftOf(parts)
+        val draftFile = File(File(root, "drafts").apply { mkdirs() }, "$conversationId.json")
+        draftFile.writeText(me.rerere.rikkahub.utils.JsonInstant.encodeToString(Draft.serializer(), draft))
+        assertEquals(setOf(saved.id), store.referencedToolOutputs())
+        val partial = File(draftFile.parentFile, "$conversationId.json.tmp")
+        partial.writeText("incomplete")
+        val result = runCatching { store.referencedToolOutputs() }
+        assertTrue(result.isFailure)
+        assertTrue(partial.exists()) // GC must not silently delete an unreadable reference source.
+    }
+
+    @Test
     fun draftRoundTripsThroughTheFile() = runBlocking {
         val store = DraftStore(root = root, scope = scope, minIntervalMs = 0)
         val parts = listOf(

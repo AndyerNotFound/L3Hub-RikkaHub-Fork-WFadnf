@@ -856,6 +856,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
 
     private fun UIMessagePart.Tool.toToolResultBlock() = buildJsonObject {
         put("type", "tool_result")
+        if (executionError || me.rerere.ai.ui.hasToolError(output)) put("is_error", true)
         put("tool_use_id", toolCallId)
         putJsonArray("content") {
             output.mapNotNull { it.toContentBlock() }.forEach { add(it) }

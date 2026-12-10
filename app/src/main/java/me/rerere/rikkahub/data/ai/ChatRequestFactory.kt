@@ -412,11 +412,11 @@ class ChatRequestFactory(
         } else {
             requestMessages + UIMessage.user(prompt)
         }
-        // 压缩请求同样要遵守「回传工具调用详情」：否则关掉开关后，写入的正文仍会经由摘要请求进入模型上下文
+        // 压缩请求同样要遵守单工具回传设置：否则关掉回传后，写入的正文仍会经由摘要请求进入模型上下文
         val projectedMessages = projectToolResultsForModel(
             messages = messagesWithPrompt,
             tools = turn.tools,
-            includeDetails = turn.providerSetting.guard.toolCallDetailsEnabled,
+            includeDetails = true,
         )
         val result = withRetry(
             policy = turn.settings.retryPolicy(),
@@ -565,6 +565,10 @@ private fun buildSystemPrompt(
         tools.forEach { tool ->
             appendLine()
             append(tool.systemPrompt(turn.model, messages))
+        }
+        toolResultSelectorInstruction(tools)?.let { instruction ->
+            appendLine()
+            append(instruction)
         }
     }
 }

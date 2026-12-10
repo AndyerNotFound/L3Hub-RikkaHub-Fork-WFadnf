@@ -6,6 +6,7 @@ import me.rerere.rikkahub.data.chat.DraftStore
 import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FileFolders
+import me.rerere.rikkahub.data.files.ToolOutputStore
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FavoriteRepository
@@ -28,6 +29,14 @@ import org.koin.dsl.onClose
 import java.io.File
 
 val repositoryModule = module {
+    single {
+        val context: Context = get()
+        ToolOutputStore(
+            File(context.filesDir, FileFolders.TOOL_OUTPUT_ARCHIVES),
+            File(context.filesDir, FileFolders.TOOL_OUTPUTS),
+        )
+    }
+
     single {
         ConversationRepository(get(), get(), get(), get(), get(), get())
     }

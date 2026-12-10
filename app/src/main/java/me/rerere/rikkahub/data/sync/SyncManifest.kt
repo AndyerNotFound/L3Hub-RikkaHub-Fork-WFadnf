@@ -102,8 +102,8 @@ internal fun collectSyncableFiles(filesDir: File): List<SyncManifest.FileEntry> 
             directory.listFiles().orEmpty().asSequence()
         }
         for (file in files.filter { it.isFile }) {
-            if (folder == FileFolders.MEDIA_CREATION &&
-                file.name.endsWith(MediaCreationFiles.PARTIAL_SUFFIX)
+            if ((folder == FileFolders.MEDIA_CREATION && file.name.endsWith(MediaCreationFiles.PARTIAL_SUFFIX)) ||
+                (folder == FileFolders.TOOL_OUTPUT_ARCHIVES && file.name.endsWith(".partial"))
             ) {
                 continue
             }

@@ -454,8 +454,8 @@ class BackupManager(
             val files = backupFiles(directory, nested = folder in NESTED_ATTACHMENT_FOLDERS)
             for (file in files) {
                 // A media result still being downloaded is incomplete and gets renamed when it finishes.
-                if (folder == FileFolders.MEDIA_CREATION &&
-                    file.name.endsWith(MediaCreationFiles.PARTIAL_SUFFIX)
+                if ((folder == FileFolders.MEDIA_CREATION && file.name.endsWith(MediaCreationFiles.PARTIAL_SUFFIX)) ||
+                    (folder == FileFolders.TOOL_OUTPUT_ARCHIVES && file.name.endsWith(".partial"))
                 ) {
                     continue
                 }
@@ -514,10 +514,12 @@ class BackupManager(
             FileFolders.SKILLS,
             FileFolders.FONTS,
             FileFolders.MEDIA_CREATION,
+            FileFolders.TOOL_OUTPUT_ARCHIVES,
+            FileFolders.TOOL_OUTPUTS,
         )
 
         /** Backed up with their subdirectories; the other folders only contain top-level files. */
-        internal val NESTED_ATTACHMENT_FOLDERS = setOf(FileFolders.SKILLS, FileFolders.MEDIA_CREATION)
+        internal val NESTED_ATTACHMENT_FOLDERS = setOf(FileFolders.SKILLS, FileFolders.MEDIA_CREATION, FileFolders.TOOL_OUTPUT_ARCHIVES)
 
         private const val TAG = "BackupManager"
 

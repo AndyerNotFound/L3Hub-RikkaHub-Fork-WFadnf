@@ -136,14 +136,6 @@ fun ProviderConfigure(
                 onCheckedChange = { onEdit(provider.copyProvider(enabled = it)) },
                 headlineContent = { Text(stringResource(R.string.setting_provider_page_enable)) },
             )
-            switchItem(
-                checked = provider.guard.toolCallDetailsEnabled,
-                onCheckedChange = { enabled ->
-                    onEdit(provider.copyProvider(guard = provider.guard.copy(toolCallDetailsEnabled = enabled)))
-                },
-                headlineContent = { Text(stringResource(R.string.setting_provider_tool_call_details)) },
-                supportingContent = { Text(stringResource(R.string.setting_provider_tool_call_details_desc)) },
-            )
         }
 
         when (provider) {

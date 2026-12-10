@@ -52,6 +52,7 @@ private fun selectResult(
     } catch (failure: SelectionFailure) {
         return failure.body
     }
+    if (text.utf8SizeWithin(MAX_SELECTOR_INPUT_BYTES) == null) return invalid("selector_input_too_large").body
     return when (parsed) {
         is Selector.JsonPointer -> selectJsonPointer(parsed, text, partIndex)
         is Selector.LineRange -> selectLineRange(parsed, text, partIndex)
@@ -155,6 +156,7 @@ private fun selectText(output: List<UIMessagePart>, partIndex: Int?, mode: Strin
 private fun framed(text: String): String = text.removePrefix("OK: ")
 
 private fun selectJsonPointer(selector: Selector.JsonPointer, text: String, partIndex: Int): JsonObject {
+    if (!boundedJsonShape(text)) return invalid("selector_input_structure_too_large").body
     val root = runCatching { json.parseToJsonElement(text) }.getOrNull()
         ?: return failed(selector.mode, partIndex, "invalid_selector", "selected_part_is_not_json")
     val tokens = pointerTokens(selector.pointer)
@@ -383,3 +385,12 @@ private fun selected(mode: String, partIndex: Int, body: kotlinx.serialization.j
 private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun JsonObject.integer(key: String): Int? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+
+/** Explicit bounded status for storage and aggregate-budget failures; never return preview/full text. */
+fun resultSelectionFailure(reason: String): List<UIMessagePart> = listOf(
+    UIMessagePart.Text(buildJsonObject {
+        put("kind", "result_selection")
+        put("status", "invalid_selector")
+        put("error", reason)
+    }.toString())
+)

@@ -17,6 +17,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.closeReasoning
+import me.rerere.rikkahub.data.files.toolOutputAttachmentIds
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.utils.JsonInstant
@@ -119,6 +120,21 @@ class DraftStore(
                     file.delete()
                 }
                 .getOrNull()
+        }
+    }
+
+    /** GC must fail closed on an unreadable draft, unlike normal best-effort recovery. */
+    suspend fun referencedToolOutputs(): Set<String> = withContext(dispatcher) {
+        fileMutex.withLock {
+            if (!root.exists()) return@withLock emptySet()
+            val files = checkNotNull(root.listFiles()) { "Cannot enumerate draft references" }
+            buildSet {
+                for (file in files) {
+                    if (!file.isFile || (!file.name.endsWith(DRAFT_SUFFIX) && !file.name.endsWith(DRAFT_TEMP_SUFFIX))) continue
+                    val draft = JsonInstant.decodeFromString(Draft.serializer(), file.readText())
+                    addAll(draft.parts.toolOutputAttachmentIds())
+                }
+            }
         }
     }
 

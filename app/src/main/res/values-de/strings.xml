@@ -952,8 +952,6 @@
   <string name="setting_provider_page_add_provider">Anbieter hinzufügen</string>
   <string name="setting_provider_page_add_provider_override">Anbieter-Override hinzufügen</string>
   <string name="setting_provider_page_advanced_settings">Erweiterte Einstellungen</string>
-  <string name="setting_provider_tool_call_details">Tool-Aufrufdetails zurückgeben</string>
-  <string name="setting_provider_tool_call_details_desc">Wenn deaktiviert, werden Leseergebnisse und fehlgeschlagene Tool-Aufrufe zurückgegeben. Erfolgreiche Schreibvorgänge geben nur ihre Argumente zurück.</string>
   <string name="setting_provider_page_api_base_url">API-Basis-URL</string>
   <string name="setting_provider_page_api_key">API-Schlüssel</string>
   <string name="setting_provider_page_api_path">API-Pfad</string>

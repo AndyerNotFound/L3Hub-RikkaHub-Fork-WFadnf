@@ -545,6 +545,7 @@ object FileFolders {
     const val BUILTIN_SKILLS = "builtin_skills"
     const val FONTS = "fonts"
     const val TOOL_OUTPUTS = "tool_outputs"
+    const val TOOL_OUTPUT_ARCHIVES = "tool_output_archives"
     const val MEDIA_CREATION = "media_creation"
     const val BUBBLE_ICON = "bubble_icon"
     const val CHAT_DRAFTS = "chat_drafts"

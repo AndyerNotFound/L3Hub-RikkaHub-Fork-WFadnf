@@ -20,6 +20,26 @@ class SyncManifestTest {
     }
 
     @Test
+    fun `managed result archives and legacy shell copies sync but partial archives do not`() {
+        val dir = tempDir()
+        try {
+            val archive = File(dir, "tool_output_archives/owner/result.json")
+            archive.parentFile!!.mkdirs()
+            archive.writeText("original")
+            File(archive.parentFile, "incomplete.json.partial").writeText("unfinished")
+            val legacy = File(dir, "tool_outputs/result.txt")
+            legacy.parentFile!!.mkdirs()
+            legacy.writeText("shell original")
+            val files = collectSyncableFiles(dir).map { it.path }.toSet()
+            assertEquals(setOf("tool_output_archives/owner/result.json", "tool_outputs/result.txt"), files)
+            assertTrue("tool_output_archives" in BackupManager.NESTED_ATTACHMENT_FOLDERS)
+            assertTrue(isSyncablePath("tool_output_archives/owner/result.json"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `files with the same size are not fetched again`() {
         val dir = tempDir()
         File(dir, "upload").mkdirs()

@@ -1411,8 +1411,6 @@
   <string name="setting_provider_page_add_provider">Add Provider</string>
   <string name="setting_provider_page_add_provider_override">Add Provider Override</string>
   <string name="setting_provider_page_advanced_settings">Advanced Settings</string>
-  <string name="setting_provider_tool_call_details">Return tool call details</string>
-  <string name="setting_provider_tool_call_details_desc">When off, return read results and failed tool calls. Successful writes return only their arguments.</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API Path</string>
@@ -3187,10 +3185,10 @@
   <string name="tool_runtime_mode_title">Status mode</string>
   <string name="tool_runtime_mode_desc">Disabled applies in every assistant permission mode; approval and no-approval apply only in Ask each time.</string>
   <string name="tool_runtime_return_details_title">Return call details</string>
-  <string name="tool_runtime_return_details_desc">Turning this off overrides the provider setting for this tool: only failures and call arguments come back, never the body.</string>
+  <string name="tool_runtime_return_details_desc">Suppresses successful result bodies, not historical call arguments. Failures and control handles remain. This is an output-budget setting, not data redaction.</string>
   <string name="tool_runtime_return_details_switch">Return details</string>
   <string name="tool_runtime_return_details_off">Off: failures and arguments only</string>
-  <string name="tool_runtime_return_details_follow">Following the provider setting</string>
+  <string name="tool_runtime_return_details_follow">Default: full result</string>
   <string name="tool_runtime_rate_limit_title">Call frequency</string>
   <string name="tool_runtime_rate_limit_desc">At least this many tool rounds must pass between two calls. The model gets a wait hint instead of a result.</string>
   <string name="tool_runtime_rate_limit_value">Once every %1$d round(s)</string>

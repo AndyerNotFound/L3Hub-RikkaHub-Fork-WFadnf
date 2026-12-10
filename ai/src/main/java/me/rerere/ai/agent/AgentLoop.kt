@@ -22,6 +22,7 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.UsageCost
 import me.rerere.ai.provider.estimateCost
 import me.rerere.ai.ui.InvalidToolCallIdentityException
+import me.rerere.ai.ui.ToolSelectionCache
 import me.rerere.ai.ui.StreamChunkHandler
 import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.ToolApprovalState
@@ -73,6 +74,7 @@ internal class AgentLoop(
     private var message: UIMessage?
 
     // 工具调用轮次：一批工具算一轮，限流按它数；同一次运行内递增
+    private val selectionCache = ToolSelectionCache()
     private var currentRound = 0
     // 每个工具上次真正执行的轮次；限流用，被拒绝的调用不刷新它。
     // 同一批里的工具是并行执行的，用并发安全的表免得写坏 HashMap
@@ -143,7 +145,8 @@ internal class AgentLoop(
         val modelMessages = projectToolResultsForModel(
             messages = step.messages,
             tools = request.tools + request.executorOnlyTools,
-            includeDetails = request.providerSetting.guard.toolCallDetailsEnabled,
+            selectionCache = selectionCache,
+            includeDetails = true,
         )
         val params = step.params.copy(tools = request.tools)
         val base = current?.let { it.copy(modelId = it.modelId ?: params.model.id) }

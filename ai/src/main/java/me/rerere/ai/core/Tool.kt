@@ -74,6 +74,12 @@ data class Tool(
      */
     @Transient
     val returnDetailsForResult: ((JsonElement, List<UIMessagePart>) -> Boolean?)? = null,
+    /** Resolve a bounded selected view from managed original output; only called after return policy checks. */
+    @Transient
+    val projectSelectedResult: ((List<UIMessagePart>, JsonElement, Set<ResultQueryMode>?) -> List<UIMessagePart>)? = null,
+    /** Size of the real source (not its preview), charged on cache hits too. Negative means invalid/oversized. */
+    @Transient
+    val selectedResultInputBytes: ((List<UIMessagePart>) -> Int)? = null,
 )
 
 @Serializable

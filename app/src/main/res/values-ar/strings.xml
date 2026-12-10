@@ -1049,8 +1049,6 @@
   <string name="setting_provider_page_add_provider">إضافة مزوّد</string>
   <string name="setting_provider_page_add_provider_override">إضافة تجاوز للمزوّد</string>
   <string name="setting_provider_page_advanced_settings">إعدادات متقدمة</string>
-  <string name="setting_provider_tool_call_details">إرجاع تفاصيل استدعاء الأداة</string>
-  <string name="setting_provider_tool_call_details_desc">عند الإيقاف، تُعاد نتائج القراءة واستدعاءات الأدوات الفاشلة. عند نجاح الكتابة، تُعاد الوسائط فقط.</string>
   <string name="setting_provider_page_api_base_url">عنوان URL الأساسي لـ API</string>
   <string name="setting_provider_page_api_key">مفتاح API</string>
   <string name="setting_provider_page_api_path">مسار API</string>

@@ -385,6 +385,8 @@ class AgentLoopTest {
                 name = "write",
                 description = "write",
                 resultType = ToolResultType.WRITE,
+                returnDetailsForArguments = { false },
+                hasReturnDetailsOverride = true,
                 execute = { listOf(UIMessagePart.Text("""{"path":"/a.md","size":3}""")) },
             )
         )
@@ -397,9 +399,7 @@ class AgentLoopTest {
             finish()
         }
 
-        val finished = runToEnd(
-            request(tools = tools, guard = ProviderGuard(toolCallDetailsEnabled = false))
-        ).finished()
+        val finished = runToEnd(request(tools = tools)).finished()
 
         val sent = provider.requests[1].messages.flatMap { it.getTools() }.single { it.toolCallId == "call-1" }
         assertFalse(sent.outputText().contains("secret body"))

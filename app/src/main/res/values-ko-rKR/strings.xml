@@ -877,8 +877,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_provider_page_add_provider">제공업체 추가</string>
   <string name="setting_provider_page_add_provider_override">제공업체 재정의 추가</string>
   <string name="setting_provider_page_advanced_settings">고급 설정</string>
-  <string name="setting_provider_tool_call_details">도구 호출 세부정보 반환</string>
-  <string name="setting_provider_tool_call_details_desc">끄면 읽기 결과와 실패한 도구 호출을 반환합니다. 쓰기 성공 시 호출 인자만 반환합니다.</string>
   <string name="setting_provider_page_api_base_url">API 기본 URL</string>
   <string name="setting_provider_page_api_key">API 키</string>
   <string name="setting_provider_page_api_path">API 경로</string>

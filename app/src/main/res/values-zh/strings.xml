@@ -1362,8 +1362,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_page_add_provider">添加提供商</string>
   <string name="setting_provider_page_add_provider_override">添加提供商重写</string>
   <string name="setting_provider_page_advanced_settings">高级设置</string>
-  <string name="setting_provider_tool_call_details">回传工具调用详情</string>
-  <string name="setting_provider_tool_call_details_desc">关闭后回传读取结果和失败的工具调用；成功的写入只回传调用参数。</string>
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API 路径</string>
@@ -3176,10 +3174,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="tool_runtime_mode_title">状态模式</string>
   <string name="tool_runtime_mode_desc">关闭在所有助手权限模式下都生效；需审批与免审批只在「逐项确认」下生效。</string>
   <string name="tool_runtime_return_details_title">回传调用详情</string>
-  <string name="tool_runtime_return_details_desc">关掉后覆盖提供商设置：只回传失败信息与调用参数，正文不进上下文。</string>
+  <string name="tool_runtime_return_details_desc">关闭后省略成功结果正文，保留失败摘要、参数回执与任务句柄。历史调用参数仍会回放；这是输出预算设置，不是脱敏措施。</string>
   <string name="tool_runtime_return_details_switch">回传调用详情</string>
   <string name="tool_runtime_return_details_off">已关闭：只回传失败信息与参数</string>
-  <string name="tool_runtime_return_details_follow">跟随提供商设置</string>
+  <string name="tool_runtime_return_details_follow">默认：完整回传</string>
   <string name="tool_runtime_rate_limit_title">调用频率限制</string>
   <string name="tool_runtime_rate_limit_desc">两次调用之间至少要隔这么多轮工具调用；提前调用只会拿到一句等待提示，不会真的执行。</string>
   <string name="tool_runtime_rate_limit_value">每 %1$d 轮允许一次</string>

@@ -54,6 +54,22 @@ class ClaudeRequestMessageTest {
     }
 
     @Test
+    fun `execution failures and marked summaries map to native is_error without flagging successes`() {
+        val calls = listOf(
+            UIMessagePart.Tool("failed", "write", "{}", listOf(UIMessagePart.Text("failed")), executionError = true),
+            UIMessagePart.Tool("marked", "write", "{}", me.rerere.ai.ui.toolFailureOutput("denied")),
+            UIMessagePart.Tool("ok", "write", "{}", listOf(UIMessagePart.Text("done"))),
+        )
+        val wire = invokeBuildMessages(listOf(UIMessage(role = MessageRole.ASSISTANT, parts = calls)))
+        val results = wire.flatMap { it.jsonObject["content"]!!.jsonArray }
+            .map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "tool_result" }
+        assertEquals(3, results.size)
+        assertEquals("true", results[0]["is_error"]?.jsonPrimitive?.content)
+        assertEquals("true", results[1]["is_error"]?.jsonPrimitive?.content)
+        assertEquals(null, results[2]["is_error"])
+    }
+
+    @Test
     fun `multi-round tool calls should produce tool_use followed by tool_result`() {
         // Scenario: Multiple rounds of tool calls
         val assistantMessage = UIMessage(

@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.data.ai.tools
 
 import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.InputSchema
@@ -11,7 +10,6 @@ import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.supportsBuiltInSearch
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
@@ -20,6 +18,7 @@ import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.files.FileFolders
+import me.rerere.rikkahub.data.files.ToolOutputStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -30,11 +29,6 @@ import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.workspace.WorkspaceShellStatus
 import java.io.File
 import kotlin.uuid.Uuid
-
-private const val TAG = "ChatToolFactory"
-
-private const val MAX_TOOL_OUTPUT_CHARS = 32 * 1024
-private const val TOOL_OUTPUT_PREVIEW_CHARS = 4 * 1024
 
 // 搜索结果的体积由用户设置的结果数决定，且结果列表 UI 与引用跳转都依赖完整的 JSON 结构，不参与截断
 private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web")
@@ -74,6 +68,7 @@ class ChatToolFactory(
     private val skillManager: SkillManager,
     private val workspaceRepository: WorkspaceRepository,
     private val backgroundShellManager: BackgroundShellManager,
+    private val toolOutputStore: ToolOutputStore,
 ) {
     internal suspend fun createTools(
         settings: Settings,
@@ -147,11 +142,7 @@ class ChatToolFactory(
         }
         // /tool_outputs is only mounted in local Rootfs workspaces with Shell available.
         val readers = workspaceTools.outputReaderWorkspaceIds
-        val truncated = if (readers.isEmpty()) {
-            tools
-        } else {
-            tools.map { withOutputTruncation(it, readers) }
-        }
+        val truncated = tools.map { withOutputTruncation(it, readers, conversationId) }
         val overridden = applyToolOverrides(truncated, settings.toolOverrides)
         // 运行期设置（回传 / 限流 / 结果查询方式）盖在覆写之后：它改的是行为，不是定义文本
         val workspaceNames = workspaceTools.namesByWorkspace.values.flatten().toSet()
@@ -254,47 +245,27 @@ class ChatToolFactory(
         )
     }
 
-    private fun withOutputTruncation(tool: Tool, workspaceIds: List<String>): Tool {
-        if (tool.name in TOOLS_WITHOUT_OUTPUT_TRUNCATION) return tool
-        val execute = tool.execute
-        val executeWithSelector = tool.executeWithResultSelector ?: execute
-        return tool.copy(
-            execute = { truncateOutput(execute(it), workspaceIds) },
-            executeWithResultSelector = { executeWithSelector(it) },
-        )
-    }
-
-    private suspend fun truncateOutput(
-        output: List<UIMessagePart>,
-        workspaceIds: List<String>,
-    ): List<UIMessagePart> {
-        val textParts = output.filterIsInstance<UIMessagePart.Text>()
-        val totalChars = textParts.sumOf { it.text.length }
-        if (totalChars <= MAX_TOOL_OUTPUT_CHARS) return output
-
-        // Shell may have been disabled while the tool was running.
-        val reader = workspaceIds.firstNotNullOfOrNull { workspaceId ->
-            workspaceRepository.getById(workspaceId)?.takeIf {
-                it.capabilities().rootfs && it.isToolEnabled(WORKSPACE_SHELL_TOOL_NAME)
+    private fun withOutputTruncation(tool: Tool, workspaceIds: List<String>, conversationId: Uuid?): Tool =
+        tool.withManagedOutput(
+            store = toolOutputStore,
+            conversationId = conversationId,
+            truncate = tool.name !in TOOLS_WITHOUT_OUTPUT_TRUNCATION,
+        ) { saved, fullText ->
+            val reader = workspaceIds.firstNotNullOfOrNull { workspaceId ->
+                workspaceRepository.getById(workspaceId)?.takeIf {
+                    it.capabilities().rootfs && it.isToolEnabled(WORKSPACE_SHELL_TOOL_NAME)
+                }
             }
-        } ?: return output
-        val fileName = "${Uuid.random()}.txt"
-        Log.i(TAG, "truncateOutput: saving $totalChars chars to $fileName")
-        val fullText = textParts.joinToString("\n") { it.text }
-        val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
-        File(outputDir, fileName).writeText(fullText)
-
-        return withTruncatedToolText(
-            output = output,
-            preview = buildString {
-                appendLine("[Tool output truncated: $totalChars characters total]")
-                appendLine("Full output saved to: /tool_outputs/$fileName")
-                appendLine("Use workspace_shell in workspace ${reader.id} (${reader.name}).")
-                appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
-                appendLine("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
-                appendLine()
-                append(fullText.take(TOOL_OUTPUT_PREVIEW_CHARS))
-            },
-        )
-    }
+            if (reader == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val fileName = "${saved.id}.txt"
+                val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
+                File(outputDir, fileName).writeText(fullText)
+                buildString {
+                    appendLine("Full output saved to: /tool_outputs/$fileName")
+                    appendLine("Use workspace_shell in workspace ${reader.id} (${reader.name}).")
+                    appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
+                    append("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
+                }
+            }
+        }
 }

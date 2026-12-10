@@ -459,19 +459,6 @@ class ProviderGuardTest {
     }
 
     @Test
-    fun `tool call details default to enabled and survive serialization`() {
-        val defaultGuard = Json.decodeFromString(ProviderGuard.serializer(), "{}")
-        assertTrue(defaultGuard.toolCallDetailsEnabled)
-
-        val disabled = ProviderGuard(toolCallDetailsEnabled = false)
-        val restored = Json.decodeFromString(
-            ProviderGuard.serializer(),
-            Json.encodeToString(ProviderGuard.serializer(), disabled),
-        )
-        assertFalse(restored.toolCallDetailsEnabled)
-    }
-
-    @Test
     fun `disabled schedules are ignored`() {
         val guard = ProviderGuard(locks = listOf(schedule().copy(enabled = false)))
         assertFalse(guard.lockState(at("2026-11-14T23:30:00"), zone).isLocked)
