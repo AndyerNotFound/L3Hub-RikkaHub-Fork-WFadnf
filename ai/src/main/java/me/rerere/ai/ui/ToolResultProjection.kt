@@ -40,9 +40,9 @@ private val BULKY_KEYS = setOf(
 /**
  * 把工具结果整理成发给模型的样子，聊天里保存的消息一个字都不动。
  *
- * 调用上带了 `result_selector` 时，只要结果不是失败，就把请求副本换成选中的视图——即使开关打开也一样，
- * 因为模型自己要求只看这一部分。开关打开时其余结果原样返回；关闭时读取类结果照旧回传，写入类成功只回传调用
- * 参数，写入类失败只回传失败信息与错误行——正文（写进去的内容、命令输出）才是要藏起来的部分，失败原因不是。
+ * 单工具关闭回传优先于选择器：只回失败摘要、调用参数或必要的托管任务句柄，不回传选中的正文。
+ * 其余调用带了 `result_selector` 时，成功结果按工具当前允许的查询模式投影；不允许的选择器只回错误状态，
+ * 不退回完整正文。没有选择器的结果仍遵循原有回传分类，失败原因不被选择器过滤。
  */
 fun projectToolResultsForModel(
     messages: List<UIMessage>,
@@ -72,9 +72,10 @@ fun projectToolResultsForModel(
             val resultType = definition
                 ?.let { tool -> runCatching { tool.resultTypeForArguments(toolArgs) }.getOrNull() }
                 ?: knownToolResultType(part.toolName, toolArgs)
-            val projected = if (selector != null && !part.executionError && !hasToolError(part.output)) {
-                // 失败不走成功结果的筛选：模型必须看到工具为什么没成
-                applyResultSelector(part.output, selector)
+            val forceReceipt = overrides && !details
+            val projected = if (!forceReceipt && selector != null && !part.executionError && !hasToolError(part.output)) {
+                // 显式关闭正文时不筛选；失败不筛选；历史调用也按当前模式重新校验。
+                applyResultSelector(part.output, selector, definition?.resultSelectorModes)
             } else {
                 projectToolResultForModel(
                     input = part.input,
@@ -84,7 +85,7 @@ fun projectToolResultsForModel(
                     executionError = part.executionError,
                     // 工具自己把回传关掉时，读取类结果也一起压成回执：
                     // 用户在抽屉里关的是「这个工具的正文别进来」，不是「只关写入类」
-                    forceReceipt = overrides && details == false,
+                    forceReceipt = forceReceipt,
                 )
             }
             if (projected == part.output) part else part.copy(output = projected).also { changed = true }

@@ -14,6 +14,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.resultSelectorOrNull
+import me.rerere.ai.core.resultSelectorPolicyError
 import me.rerere.ai.core.sum
 import me.rerere.ai.core.withoutResultSelector
 import me.rerere.ai.provider.PriceRuleContext
@@ -453,6 +454,12 @@ internal class AgentLoop(
             val definition = findTool(tool.toolName) ?: error("Tool ${tool.toolName} not found")
             val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }
                 .getOrElse { error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}") }
+            val selector = args.resultSelectorOrNull()
+            val selectorError = selector?.let { resultSelectorPolicyError(it, definition.resultSelectorModes) }
+            if (selectorError != null) {
+                // Reject disabled modes before either execution callback can cause side effects.
+                return toolFailureOutput("Invalid result_selector: $selectorError")
+            }
             // 工具只执行一次，看到的参数里没有框架的 result_selector；完整参数留在 tool.input 里供回放
             val toolArguments = args.withoutResultSelector()
             // 限流：间隔没到就不执行，把一句提示当结果交回去，模型自己等下一轮
@@ -462,7 +469,7 @@ internal class AgentLoop(
             if (throttled != null) {
                 listOf(UIMessagePart.Text(throttled))
             } else {
-                val execute = if (args.resultSelectorOrNull() != null) {
+                val execute = if (selector != null) {
                     definition.executeWithResultSelector ?: definition.execute
                 } else {
                     definition.execute

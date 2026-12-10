@@ -10,6 +10,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import me.rerere.ai.core.ResultQueryMode
+import me.rerere.ai.core.resultSelectorPolicyError
 import me.rerere.ai.util.json
 
 private const val MAX_SELECTOR_BYTES = 2 * 1024
@@ -24,12 +26,21 @@ private const val MAX_MATCH_LINES = 100
  *
  * 只改請求副本；會話裡保存的仍是完整結果。選擇器無效、沒有匹配或選中內容超限時，回傳帶 `kind=result_selection`
  * 的狀態物件，絕不退回未篩選的正文。三種模式與上限和 LLL 的 `result_selector` 一致。
+ * [allowedModes] also applies to old history: schema changes alone cannot restrict saved calls.
  */
-fun applyResultSelector(output: List<UIMessagePart>, selector: JsonElement): List<UIMessagePart> =
-    listOf(UIMessagePart.Text(selectResult(output, selector).toString()))
+fun applyResultSelector(
+    output: List<UIMessagePart>,
+    selector: JsonElement,
+    allowedModes: Set<ResultQueryMode>? = null,
+): List<UIMessagePart> = listOf(UIMessagePart.Text(selectResult(output, selector, allowedModes).toString()))
 
-private fun selectResult(output: List<UIMessagePart>, raw: JsonElement): JsonObject {
+private fun selectResult(
+    output: List<UIMessagePart>,
+    raw: JsonElement,
+    allowedModes: Set<ResultQueryMode>?,
+): JsonObject {
     if (raw.toString().toByteArray(Charsets.UTF_8).size > MAX_SELECTOR_BYTES) return invalid("selector_too_large").body
+    resultSelectorPolicyError(raw, allowedModes)?.let { return invalid(it).body }
     val selector = raw as? JsonObject ?: return invalid("selector_must_be_an_object").body
     val parsed = try {
         parseSelector(selector)

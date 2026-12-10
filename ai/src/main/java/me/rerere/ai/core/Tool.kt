@@ -41,7 +41,8 @@ data class Tool(
     /**
      * 允许模型使用的结果查询方式；null 表示不受限（完整的 [RESULT_SELECTOR_SCHEMA]）。
      *
-     * 非空时只声明这几种 mode，模型看不到没开的键；空集合表示这次不注入选择器，结果按默认回传设置走。
+     * 非空时只允许这些查询方式；空集合不注入选择器并禁止使用。执行前与历史投影都须校验，
+     * 不能只依赖 schema。单工具关闭正文回传时，选择器也不能覆盖回传设置。
      */
     @Transient
     val resultSelectorModes: Set<ResultQueryMode>? = null,
