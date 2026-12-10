@@ -82,6 +82,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -124,6 +126,8 @@ import me.rerere.rikkahub.ui.components.richtext.richContentMaterial
 import me.rerere.rikkahub.ui.components.richtext.withAdvancedChatLineHeight
 import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.ComponentEffectBlurRadius
+import me.rerere.rikkahub.ui.components.ui.ScrollFadeCardWindowHeight
+import me.rerere.rikkahub.ui.components.ui.ScrollFadeWindowHeight
 import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.effectSurfaceAlpha
 import me.rerere.rikkahub.ui.components.ui.resolveBubbleStyle
@@ -142,6 +146,7 @@ import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUrl
+import me.rerere.rikkahub.utils.restoreInlineThinkingTags
 import me.rerere.ui.charts.ChartSpec
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.webview.WebViewContentCache
@@ -149,6 +154,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 // 一条消息内部各块（思考卡、正文气泡、附件、引用）之间的垂直间距。
@@ -430,6 +436,7 @@ fun ChatMessage(
                                 parts = message.parts,
                                 annotations = message.annotations,
                                 loading = loading,
+                                reasoningStartedAt = message.createdAt.toInstant(TimeZone.currentSystemDefault()),
                                 model = model,
                                 onToolApproval = onToolApproval,
                                 onToolAnswer = onToolAnswer,
@@ -592,7 +599,7 @@ private fun EarlierStepsToggle(
     }
 }
 
-// 思考链折叠时默认保留的尾部步骤数
+// 思考链折叠时默认保留的尾部步骤数（卡片样式，原版行为：折叠后仍看得见最后几步的标题行）
 private const val COLLAPSED_VISIBLE_STEPS = 2
 
 @Composable
@@ -603,6 +610,8 @@ private fun MessagePartsBlock(
     parts: List<UIMessagePart>,
     annotations: List<UIMessageAnnotation>,
     loading: Boolean,
+    // 这条消息自己的开始时刻：从正文里抽出来的思考要用它当 createdAt，不能每次重组都取当前时间
+    reasoningStartedAt: Instant,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
@@ -671,13 +680,29 @@ private fun MessagePartsBlock(
     }
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
-    // 空白文本块直接丢掉：流式的 TextStart 会先建出一条还没有字的 Text，
-    // 留着它既会白占一段行间距，也会让「正文首字到达」那一刻折叠层的结构翻一次
-    val groupedParts = remember(parts) {
-        parts.groupMessageParts().filterNot { block ->
-            block is MessagePartBlock.ContentBlock &&
-                (block.part as? UIMessagePart.Text)?.text?.isBlank() == true
+    // 先把漏进正文的 <thinking> 收回思维链，再分组：这两步都在显示层做，不动消息数据本身。
+    // 归一化会改变 part 数量与下标，后面的「最后一段正文」「是否正在流式」都要按它算。
+    // 时间戳用这条消息自己的开始时刻：每次重组都换一个会把思考窗口的状态重置掉
+    val renderParts = remember(parts, role, loading, reasoningStartedAt) {
+        if (role == MessageRole.ASSISTANT) {
+            parts.restoreInlineThinkingTags(
+                startedAt = reasoningStartedAt,
+                finishedAt = if (loading) null else reasoningStartedAt,
+            )
+        } else {
+            parts
         }
+    }
+    // 空白文本块直接丢掉：流式的 TextStart 会先建出一条还没有字的 Text，
+    // 留着它既会白占一段行间距，也会让「正文首字到达」那一刻折叠层的结构翻一次。
+    // 丢掉之后夹在中间的那条空白可能把一段思考切成两块卡片，所以要再把相邻的思考块合回去
+    val groupedParts = remember(renderParts) {
+        renderParts.groupMessageParts()
+            .filterNot { block ->
+                block is MessagePartBlock.ContentBlock &&
+                    (block.part as? UIMessagePart.Text)?.text?.isBlank() == true
+            }
+            .mergeAdjacentThinkingBlocks()
     }
     // 最后一段正文之前的内容整体再折叠一层；展开后思考和工具仍按原来的方式折叠
     val lastBodyIndex = groupedParts.indexOfLast { block ->
@@ -723,12 +748,18 @@ private fun MessagePartsBlock(
                     val chainOfThoughtStyle = settings.displaySetting.chainOfThoughtStyle
                     // 整块只有思考、没有工具：折叠态按内容自适应宽度，不撑满整行
                     val isReasoningOnlyBlock = block.steps.all { it is ThinkingStep.ReasoningStep }
-                    // 只有一个步骤时摘要和步骤本身说的是同一件事，直接显示步骤，省得点两次
-                    val isSingleStep = block.steps.size == 1
-                    // 文本样式默认整组收成一行摘要，只露出等待审批的步骤
+                    // 两种样式都只有一层展开：
+                    // - 卡片样式回到原版控制条：步骤多于两步时折叠后仍看得见尾部几步的标题行；
+                    //   步骤本来就不多时把可见数压到 0，折叠后只剩那条「再显示 N 步」——
+                    //   否则单步卡片没有可折叠的地方，一张长思考卡会一直铺满屏幕
+                    // - 文本样式整组收成一行摘要（含单步），展开一次全部露出，生成中则落在那扇 256dp 窗口里
                     val collapsedVisibleCount = when (chainOfThoughtStyle) {
-                        ChainOfThoughtStyle.CARD -> maxOf(COLLAPSED_VISIBLE_STEPS, pendingStepCount)
-                        ChainOfThoughtStyle.TEXT -> if (isSingleStep) 1 else pendingStepCount
+                        ChainOfThoughtStyle.CARD -> maxOf(
+                            if (block.steps.size <= COLLAPSED_VISIBLE_STEPS) 0 else COLLAPSED_VISIBLE_STEPS,
+                            pendingStepCount,
+                        )
+
+                        ChainOfThoughtStyle.TEXT -> pendingStepCount
                     }
                     val chainEffect = settings.displaySetting.effectiveBackgroundEffect
                     val chainStyleSetting = settings.displaySetting
@@ -798,10 +829,21 @@ private fun MessagePartsBlock(
                         },
                         collapsedAdaptiveWidth = isReasoningOnlyBlock,
                         style = chainOfThoughtStyle,
-                        collapsedSummary = if (isSingleStep) {
-                            null
+                        // 生成中整组先落在一扇窗口里（文本 256dp、卡片沿用原版 100dp，上下渐变遮罩）：
+                        // 文本样式点一次放开成全文、再点整组收起；卡片样式点一次直接展开成全文。
+                        // 生成结束后窗口长到全文、遮罩淡掉，再按「自动收起思考」收回一行
+                        windowWhileLoading = loading && settings.displaySetting.showThinkingContent,
+                        windowHeight = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
+                            ScrollFadeWindowHeight
                         } else {
+                            ScrollFadeCardWindowHeight
+                        },
+                        autoExpandWhileLoading = loading && settings.displaySetting.showThinkingContent,
+                        collapseWhenLoadingEnds = settings.displaySetting.autoCloseThinking,
+                        collapsedSummary = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
                             { ThinkingStepsSummary(steps = block.steps, loading = loading) }
+                        } else {
+                            null
                         },
                         cardColors = CardDefaults.cardColors(
                             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -832,7 +874,7 @@ private fun MessagePartsBlock(
                                         collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                         generating = loading,
                                         // 思考后面已经接上正文或工具，就说明这段思考写完了
-                                        streaming = loading && step.reasoning === parts.lastOrNull(),
+                                        streaming = loading && step.reasoning === renderParts.lastOrNull(),
                                     )
                                 }
                             }
@@ -871,7 +913,7 @@ private fun MessagePartsBlock(
                 when (val part = block.part) {
                     is UIMessagePart.Text -> {
                         // 只有正在生成的最后一段文字可能停在没写完的语法上
-                        val streamingText = loading && block.index == parts.lastIndex
+                        val streamingText = loading && block.index == renderParts.lastIndex
                         // 正则替换只取决于正文和助手配置：本帧没有变化的旧消息不必再扫一遍全文
                         val renderedText = if (role == MessageRole.USER) {
                             part.text

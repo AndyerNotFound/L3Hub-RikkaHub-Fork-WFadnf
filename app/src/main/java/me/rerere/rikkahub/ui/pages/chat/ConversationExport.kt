@@ -101,6 +101,7 @@ import me.rerere.rikkahub.ui.components.message.MessagePartBlock
 import me.rerere.rikkahub.ui.components.message.ThinkingStep
 import me.rerere.rikkahub.ui.components.message.ChatMessageServerToolStep
 import me.rerere.rikkahub.ui.components.message.groupMessageParts
+import me.rerere.rikkahub.ui.components.message.mergeAdjacentThinkingBlocks
 import me.rerere.rikkahub.ui.components.message.tools.memoryToolTitle
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
@@ -114,6 +115,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
+import me.rerere.rikkahub.utils.restoreInlineThinkingTags
 import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.ui.charts.ChartCard
 import me.rerere.ui.charts.ChartSpec
@@ -617,7 +619,13 @@ private fun ExportedChatMessage(
 ) {
     // 通知是发给模型的运行时事件，不导出
     val parts = remember(message.parts, options.includeReasoning) {
-        message.parts.filterNot {
+        // 和聊天页一致：先把漏进正文的 <thinking> 收回思维链，再决定导出哪些块
+        val source = if (message.role == MessageRole.ASSISTANT) {
+            message.parts.restoreInlineThinkingTags()
+        } else {
+            message.parts
+        }
+        source.filterNot {
             it is UIMessagePart.Notice || (!options.includeReasoning && it is UIMessagePart.Reasoning)
         }
     }
@@ -632,7 +640,14 @@ private fun ExportedChatMessage(
         model?.displayName?.isNotBlank() == true -> model.displayName
         else -> "AI"
     }
-    val groupedParts = remember(parts) { parts.groupMessageParts() }
+    val groupedParts = remember(parts) {
+        parts.groupMessageParts()
+            .filterNot { block ->
+                block is MessagePartBlock.ContentBlock &&
+                    (block.part as? UIMessagePart.Text)?.text?.isBlank() == true
+            }
+            .mergeAdjacentThinkingBlocks()
+    }
     val messageContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier

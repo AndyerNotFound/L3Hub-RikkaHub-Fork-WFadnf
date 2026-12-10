@@ -2,35 +2,25 @@ package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -41,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
@@ -55,11 +44,11 @@ import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
+import me.rerere.rikkahub.ui.components.ui.LocalChainOfThoughtCollapsed
 import me.rerere.rikkahub.ui.components.ui.stepIconTint
 import me.rerere.rikkahub.ui.components.ui.stepLabelColor
 import me.rerere.rikkahub.ui.components.ui.stepLabelTextStyle
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.theme.fixedMotionSpec
@@ -73,177 +62,44 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.DurationUnit
 
-enum class ReasoningCardState(val expanded: Boolean) {
-    Collapsed(false),
-    Preview(true),
-    Expanded(true),
-}
-
-@Stable
-private class ReasoningState(
-    val scrollState: ScrollState,
-    initialDuration: Duration,
-) {
-    var expandState by mutableStateOf(ReasoningCardState.Collapsed)
-    var duration by mutableStateOf(initialDuration)
-
-    fun onExpandedChange(nextExpanded: Boolean, loading: Boolean) {
-        expandState = if (loading) {
-            if (nextExpanded) ReasoningCardState.Expanded else ReasoningCardState.Preview
-        } else {
-            if (nextExpanded) ReasoningCardState.Expanded else ReasoningCardState.Collapsed
+/**
+ * 一段思考的展示时长。
+ *
+ * [running] 是这段思考此刻确实还在写，由这一轮真实的生成状态推出来，不是从数据字段猜的：
+ * 进程被杀留下的段没有真实任务在跑，就不会自己在界面上一直涨。
+ * 收尾时刻不知道时也返回 0——拿现在减开始会把停机时长一起算进去。
+ */
+@Composable
+private fun rememberReasoningDuration(reasoning: UIMessagePart.Reasoning, running: Boolean): Duration {
+    val startedAt = reasoning.createdAt
+    val finishedAt = reasoning.finishedAt
+    val now by produceState(Clock.System.now(), running) {
+        while (running) {
+            value = Clock.System.now()
+            delay(100)
         }
+    }
+    return when {
+        finishedAt != null -> finishedAt - startedAt
+        running -> now - startedAt
+        else -> ZERO
     }
 }
 
 /**
- * [running] 是这段思考此刻确实还在写，由这一轮真实的生成状态推出来，不是从数据字段猜的。
- * 计时只跟它走：进程被杀留下的段没有真实任务在跑，就不会自己在界面上一直涨。
+ * 一段思考的步骤卡。
+ *
+ * 展开只有一层：内容露不露由外层思考链的展开状态决定（[LocalChainOfThoughtCollapsed]），
+ * 这一行自己不再有第二层收放——卡片样式与文本样式都一样，收起就是整组收起。
+ *
+ * 文本样式生成中的 256dp 可滚窗口由外层 [me.rerere.rikkahub.ui.components.ui.ChainOfThought] 负责，
+ * 窗口罩住的是整组步骤，不是单独这一段。
  */
-@Composable
-private fun rememberReasoningState(
-    reasoning: UIMessagePart.Reasoning,
-    running: Boolean,
-    previewWhileLoading: Boolean,
-): ReasoningState {
-    val settings = LocalSettings.current
-    val loading = reasoning.finishedAt == null
-    val scrollState = rememberScrollState()
-
-    val state = remember(reasoning.createdAt) {
-        ReasoningState(
-            scrollState = scrollState,
-            // 断在半路的段猜不出写了多久：收尾时刻不知道，拿现在减开始会把停机时长也算进来
-            initialDuration = reasoning.finishedAt?.let { it - reasoning.createdAt }
-                ?: if (running) Clock.System.now() - reasoning.createdAt else ZERO
-        )
-    }
-
-    LaunchedEffect(reasoning.reasoning, loading) {
-        if (loading) {
-            // 文本样式没有卡片衬底，生成中不自动展开预览；卡片样式保留 100dp 预览窗口
-            if (!state.expandState.expanded && settings.displaySetting.showThinkingContent && previewWhileLoading)
-                state.expandState = ReasoningCardState.Preview
-            // 每来一个 token 就 animateScrollTo 一次，等于在整段思考输出期间
-            // 反复重启一条滚动动画，主线程上一直有动画在排队。预览卡只是跟着
-            // 最新一行走，直接贴底，不参与动画。
-            scrollState.scrollTo(scrollState.maxValue)
-        } else {
-            if (state.expandState.expanded) {
-                state.expandState = if (settings.displaySetting.autoCloseThinking)
-                    ReasoningCardState.Collapsed
-                else
-                    ReasoningCardState.Expanded
-            }
-        }
-    }
-
-    // 只有确实在写的那一段才计时，周期与工具卡的耗时一致
-    LaunchedEffect(loading, running) {
-        if (loading && running) {
-            while (isActive) {
-                state.duration = (reasoning.finishedAt ?: Clock.System.now()) - reasoning.createdAt
-                delay(100)
-            }
-        }
-    }
-
-    return state
-}
-
-@Composable
-private fun ReasoningContent(
-    reasoning: UIMessagePart.Reasoning,
-    assistant: Assistant?,
-    expandState: ReasoningCardState,
-    scrollState: ScrollState,
-    fadeHeight: Float,
-    loading: Boolean,
-) {
-    // 收起时不能把预览窗口当场换回全文：一翻成 Collapsed，高度上限与滚动就没了，
-    // 子内容会在收起的头一帧先长回整段思考的高度，外面再从那个高度往下收，
-    // 看起来就是一帧硬切。这里让预览几何一直留到下一次真正展开为止，
-    // 收起就是从这 100dp 的窗口本身收回卡片头，模糊才能跟着位移一起走。
-    var previewLayout by remember { mutableStateOf(expandState == ReasoningCardState.Preview) }
-    LaunchedEffect(expandState) {
-        if (expandState != ReasoningCardState.Collapsed) {
-            previewLayout = expandState == ReasoningCardState.Preview
-        }
-    }
-    val isPreview = previewLayout
-    val fontSizeRatio = LocalSettings.current.displaySetting.fontSizeRatio
-    val bodySmall = MaterialTheme.typography.bodySmall
-    val reasoningTextStyle = bodySmall.copy(
-        fontSize = bodySmall.fontSize * fontSizeRatio,
-        lineHeight = bodySmall.lineHeight * fontSizeRatio,
-        fontFamily = LocalTextStyle.current.fontFamily,
-    )
-    val renderedReasoning = remember(reasoning.reasoning, assistant?.regexes) {
-        reasoning.reasoning.replaceRegexes(
-            assistant = assistant,
-            scope = AssistantAffectScope.ASSISTANT,
-            visual = true,
-        )
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 预览高度与全文高度之间切换也走一次模糊，和折叠按钮的手感一致；
-            // 收起本身由外层 MotionExpandCollapse 带模糊，这里不再叠第二层，
-            // 只认「预览 ↔ 全文」这一个几何切换
-            .motionBlurOnToggle(expandState == ReasoningCardState.Expanded)
-            .let { contentModifier ->
-                if (isPreview) {
-                    contentModifier
-                        .graphicsLayer { alpha = 0.99f }
-                        .drawWithCache {
-                            val brush = Brush.verticalGradient(
-                                startY = 0f,
-                                endY = size.height,
-                                colorStops = arrayOf(
-                                    0.0f to Color.Transparent,
-                                    (fadeHeight / size.height) to Color.Black,
-                                    (1 - fadeHeight / size.height) to Color.Black,
-                                    1.0f to Color.Transparent
-                                )
-                            )
-                            onDrawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = brush,
-                                    size = Size(size.width, size.height),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                        }
-                        .heightIn(max = 100.dp)
-                        .verticalScroll(scrollState)
-                } else {
-                    contentModifier
-                }
-            }
-    ) {
-        val reasoningContent = @Composable {
-            MarkdownBlock(
-                content = renderedReasoning,
-                style = reasoningTextStyle,
-                streaming = loading,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        // Markdown 由 BetterText 渲染，要用它自己的选择容器；生成中也可以选择
-        SelectableContent {
-            reasoningContent()
-        }
-    }
-}
-
 @Composable
 fun ChainOfThoughtScope.ChatMessageReasoningStep(
     reasoning: UIMessagePart.Reasoning,
     model: Model?,
     assistant: Assistant?,
-    fadeHeight: Float = 64f,
     collapsedAdaptiveWidth: Boolean = false,
     // 这条消息是否还在生成：生成都结束了思考还没收尾，说明这一步失败了
     generating: Boolean = false,
@@ -255,10 +111,9 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     val failed = loading && !generating && !streaming
     // 只有正在写的那段才画波浪，后面出的正文或工具说明思考已经结束
     val running = loading && streaming
-    // 文本样式没有卡片衬底，生成中不自动展开预览；卡片样式保留 100dp 预览窗口
-    val previewWhileLoading = style == ChainOfThoughtStyle.CARD
-    val state = rememberReasoningState(reasoning, running, previewWhileLoading)
     val settings = LocalSettings.current
+    val chainCollapsed = LocalChainOfThoughtCollapsed.current
+    val duration = rememberReasoningDuration(reasoning, running)
     val summaryEnabled = settings.displaySetting.showThinkingSummary
     // 只解析一段窗口：流式输出时思考内容每帧都在变长，全文扫一遍太贵。
     // 正在写就取最新写完的短句、标题跟着往下滚；否则回到开头那句当摘要——
@@ -280,9 +135,10 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     val labelColor = stepLabelColor()
 
     ControlledChainOfThoughtStep(
-        expanded = state.expandState == ReasoningCardState.Expanded,
-        // 正在写且是卡片样式时收起留 100dp 预览，已经断掉的段要和跑完的一样能整段收起
-        onExpandedChange = { state.onExpandedChange(it, running && previewWhileLoading) },
+        // 内容露不露只跟整组的展开走，所以这一行恒为展开、且自己不可收放
+        expanded = !chainCollapsed,
+        onExpandedChange = {},
+        expandable = false,
         icon = {
             Icon(
                 imageVector = HugeIcons.Idea01,
@@ -321,7 +177,7 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             failed = failed,
             label = {
                 Text(
-                    text = state.duration.toString(DurationUnit.SECONDS, 1),
+                    text = duration.toString(DurationUnit.SECONDS, 1),
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = chatFontFamily),
                     color = if (failed) {
                         MaterialTheme.colorScheme.error
@@ -336,18 +192,46 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             },
         ),
         collapsedAdaptiveWidth = collapsedAdaptiveWidth,
-        contentVisible = state.expandState != ReasoningCardState.Collapsed,
+        contentVisible = !chainCollapsed,
         content = {
             ReasoningContent(
                 reasoning = reasoning,
                 assistant = assistant,
-                expandState = state.expandState,
-                scrollState = state.scrollState,
-                fadeHeight = fadeHeight,
                 loading = loading,
             )
         },
     )
+}
+
+@Composable
+private fun ReasoningContent(
+    reasoning: UIMessagePart.Reasoning,
+    assistant: Assistant?,
+    loading: Boolean,
+) {
+    val fontSizeRatio = LocalSettings.current.displaySetting.fontSizeRatio
+    val bodySmall = MaterialTheme.typography.bodySmall
+    val reasoningTextStyle = bodySmall.copy(
+        fontSize = bodySmall.fontSize * fontSizeRatio,
+        lineHeight = bodySmall.lineHeight * fontSizeRatio,
+        fontFamily = LocalTextStyle.current.fontFamily,
+    )
+    val renderedReasoning = remember(reasoning.reasoning, assistant?.regexes) {
+        reasoning.reasoning.replaceRegexes(
+            assistant = assistant,
+            scope = AssistantAffectScope.ASSISTANT,
+            visual = true,
+        )
+    }
+    // Markdown 由 BetterText 渲染，要用它自己的选择容器；生成中也可以选择
+    SelectableContent {
+        MarkdownBlock(
+            content = renderedReasoning,
+            style = reasoningTextStyle,
+            streaming = loading,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** 标题滚动切换用多长 */

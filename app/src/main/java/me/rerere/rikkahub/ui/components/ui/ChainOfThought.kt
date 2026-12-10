@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,14 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 val LocalChainOfThoughtCollapsed = compositionLocalOf { false }
 
 /**
+ * 整组内容的展开档位。
+ *
+ * [Window] 只出现在文本样式的生成中：整组落在一扇 256dp 的可滚窗口里，
+ * 既不占满整屏，也不是只剩一行摘要。点一次往下走一档，循环往复。
+ */
+private enum class ChainExpandState { Collapsed, Window, Expanded }
+
+/**
  * 以时间线/步骤卡片的形式展示一组思考过程。
  *
  * 适用于承载推理步骤、工具调用步骤，或两者混合的链式内容。组件支持：
@@ -86,6 +95,14 @@ val LocalChainOfThoughtCollapsed = compositionLocalOf { false }
  * @param style 展示样式
  * @param collapsedSummary 仅文本样式使用：提供后顶部改为一行可点击的摘要，折叠时整组只剩这一行
  *   （外加 [collapsedVisibleCount] 指定的尾部步骤，可传 0），点开后列出全部步骤
+ * @param windowWhileLoading 生成中把整组内容放进一扇可滚窗口（上下渐变遮罩），
+ *   高度取 [windowHeight]：文本样式 256dp、卡片样式沿用原版的 100dp 预览。
+ *   窗口只在生成中封顶：生成结束时窗口长到内容本身的高度、遮罩淡掉，之后只剩「全部展开 / 全部收起」
+ * @param windowHeight 窗口封顶高度
+ * @param autoExpandWhileLoading 生成中自动展开一次整组：窗口要露出来才有东西可看。
+ *   展开后用户自己收起仍然有效，直到下一次生成开始
+ * @param collapseWhenLoadingEnds 生成结束时把整组收回一行摘要（「自动收起思考」）。
+ *   只在真的从生成中翻到结束时生效，历史消息进来不会被收一次
  * @param content 每个步骤的具体 UI，由 [ChainOfThoughtScope] 提供步骤构建能力
  */
 @Composable
@@ -100,45 +117,83 @@ fun <T> ChainOfThought(
     collapsedAdaptiveWidth: Boolean = false,
     style: ChainOfThoughtStyle = ChainOfThoughtStyle.CARD,
     collapsedSummary: (@Composable () -> Unit)? = null,
+    windowWhileLoading: Boolean = false,
+    windowHeight: Dp = ScrollFadeWindowHeight,
+    autoExpandWhileLoading: Boolean = false,
+    collapseWhenLoadingEnds: Boolean = false,
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val canCollapse = steps.size > collapsedVisibleCount
-    val allVisible = expanded || !canCollapse
+    var expandState by remember { mutableStateOf(ChainExpandState.Collapsed) }
+    // 生成中才有那扇窗口；生成结束后只剩「全部展开 / 全部收起」两态
+    val windowAvailable = windowWhileLoading
+    // 生成中先露一次窗口：用户随后自己收起不会被反复顶回去；
+    // 生成结束时窗口没了，停在窗口的那一档要么收掉、要么放开成全文
+    var wasLoading by remember { mutableStateOf(autoExpandWhileLoading) }
+    LaunchedEffect(autoExpandWhileLoading, collapseWhenLoadingEnds, windowAvailable) {
+        if (autoExpandWhileLoading) {
+            expandState = ChainExpandState.Window
+        } else if (wasLoading && expandState == ChainExpandState.Window) {
+            expandState = if (collapseWhenLoadingEnds) {
+                ChainExpandState.Collapsed
+            } else {
+                ChainExpandState.Expanded
+            }
+        } else if (!windowAvailable && expandState == ChainExpandState.Window) {
+            // 窗口没了（样式切走或生成结束）就落到最近的一档，别留在一个画不出来的状态里
+            expandState = ChainExpandState.Expanded
+        }
+        wasLoading = autoExpandWhileLoading
+    }
+    // 生成中的窗口也要有开关：只有一步时本来没得折叠，但窗口封着 100dp / 256dp，
+    // 不给一条「展开」就再也看不全了
+    val canCollapse = steps.size > collapsedVisibleCount || windowWhileLoading
+    val allVisible = expandState != ChainExpandState.Collapsed || (!canCollapse && !windowWhileLoading)
     // 折叠时藏起来的是最前面那几步；收起的尾部步骤始终保留。
     val hiddenSteps = if (canCollapse) steps.dropLast(collapsedVisibleCount) else emptyList()
     val visibleSteps = if (canCollapse) steps.takeLast(collapsedVisibleCount) else steps
-    val shouldFillCollapseControlWidth = expanded || !collapsedAdaptiveWidth
+    val shouldFillCollapseControlWidth = allVisible || !collapsedAdaptiveWidth
     val summary = collapsedSummary.takeIf { style == ChainOfThoughtStyle.TEXT }
 
-    val body: @Composable () -> Unit = {
-        // 显示展开/折叠按钮（统一在顶部）
+    // 点一次往下走一档：收起 → 窗口 → 全文 → 收起。
+    // 卡片样式的窗口只是生成中的自动预览，点它直接就展开成全文（原版控制条的手感）
+    val tapOpensWindow = style == ChainOfThoughtStyle.TEXT && windowWhileLoading
+    val advance: () -> Unit = {
+        expandState = when (expandState) {
+            ChainExpandState.Collapsed ->
+                if (tapOpensWindow) ChainExpandState.Window else ChainExpandState.Expanded
+
+            ChainExpandState.Window -> ChainExpandState.Expanded
+            ChainExpandState.Expanded -> ChainExpandState.Collapsed
+        }
+    }
+
+    val header: @Composable () -> Unit = {
+        // 展开/收起控件永远在窗口外面：它是开关，不该跟着内容一起滚
         if (summary != null) {
             ChainOfThoughtSummaryHeader(
-                expanded = expanded,
+                // 窗口那一档也算「露出来了」，箭头跟着转下来
+                expanded = expandState != ChainExpandState.Collapsed,
                 // 所有步骤都已经露在外面（如第一步就在等待审批）时，没有可展开的内容
-                onClick = if (canCollapse) {
-                    { expanded = !expanded }
-                } else {
-                    null
-                },
+                onClick = if (canCollapse) advance else null,
                 summary = summary,
             )
         } else if (canCollapse) {
             ChainOfThoughtCollapseControl(
-                expanded = expanded,
-                hiddenCount = steps.size - collapsedVisibleCount,
+                expanded = allVisible,
+                hiddenCount = (steps.size - collapsedVisibleCount).coerceAtLeast(0),
                 fillMaxWidth = style == ChainOfThoughtStyle.TEXT || shouldFillCollapseControlWidth,
                 iconColumnWidth = style.iconColumnWidth,
-                onClick = { expanded = !expanded },
+                onClick = advance,
             )
         }
+    }
 
+    val stepsColumn: @Composable () -> Unit = {
         val lineColor = MaterialTheme.colorScheme.outlineVariant
         // 每个步骤只绘制自己的连线分段并在节点处留空，
         // 避免使用离屏合成 + BlendMode.Clear（离屏层过大时部分设备会退化，节点区域被清成黑块）。
         CompositionLocalProvider(
-            LocalChainOfThoughtCollapsed provides (canCollapse && !expanded)
+            LocalChainOfThoughtCollapsed provides (canCollapse && expandState == ChainExpandState.Collapsed)
         ) {
             Column {
                 // 折叠掉的步骤整段收放，点「展开/收起」时高度、透明度与模糊一起过渡，
@@ -185,19 +240,39 @@ fun <T> ChainOfThought(
             shape = adaptiveShape(20.dp),
             border = border,
         ) {
-            // 这一层不要再套 animateContentSize：卡片高度由各步骤自己的收放负责，
+            // 这一层不要再套 animateContentSize：卡片高度由窗口与各步骤的收放负责，
             // 外面再跟一层会让两层弹簧互相追，展开时高度在目标附近来回摆
             Column(
                 modifier = Modifier
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                body()
+                header()
+                // 生成中整组也封顶成一扇窗口（原版卡片是 100dp），点一次展开就是全文；
+                // 步骤自己不再有第二层收放
+                ScrollFadeWindow(
+                    open = allVisible || visibleSteps.isNotEmpty(),
+                    windowed = expandState == ChainExpandState.Window,
+                    height = windowHeight,
+                ) {
+                    stepsColumn()
+                }
             }
         }
 
-        // 文本样式没有容器，步骤直接平铺在消息流里；尺寸变化由各处的收放动画负责
+        // 文本样式没有容器，步骤直接平铺在消息流里。
+        // 整组始终在一扇可滚窗口里：生成中封顶 256dp（上下渐变遮罩），点一次放开成全文；
+        // 生成结束时窗口长到全文高度、遮罩淡掉，之后只剩「全部展开 / 全部收起」两态
         ChainOfThoughtStyle.TEXT -> Column(modifier = modifier) {
-            body()
+            header()
+            ScrollFadeWindow(
+                // 折叠时尾部还露着步骤（比如等待审批的工具）就不能把窗口收到零高，
+                // 否则那些按钮会跟着一起消失
+                open = allVisible || visibleSteps.isNotEmpty(),
+                windowed = expandState == ChainExpandState.Window,
+                height = windowHeight,
+            ) {
+                stepsColumn()
+            }
         }
     }
 }
@@ -287,10 +362,11 @@ private fun ChainOfThoughtCollapseControl(
         // 右侧：文字区域（8.dp 间距后开始，和步骤 label 对齐）
         Text(
             modifier = Modifier.padding(start = 8.dp),
-            text = if (expanded) {
-                stringResource(R.string.chain_of_thought_collapse)
-            } else {
-                stringResource(R.string.chain_of_thought_show_more_steps, hiddenCount)
+            text = when {
+                expanded -> stringResource(R.string.chain_of_thought_collapse)
+                // 只有一步、没有藏起来的步骤：这时收着的是那扇窗口，文案说「展开」才对
+                hiddenCount > 0 -> stringResource(R.string.chain_of_thought_show_more_steps, hiddenCount)
+                else -> stringResource(R.string.chat_message_expand_content)
             },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
@@ -385,7 +461,7 @@ interface ChainOfThoughtScope {
     /**
      * 声明一个受控步骤，由外部传入展开状态。
      *
-     * 适合需要与外部状态联动的场景，例如“推理中预览 / 完成后收起”。
+     * 适合需要与外部状态联动的场景，例如「推理中预览 / 完成后收起」。
      *
      * @param expanded 当前是否处于展开状态
      * @param onExpandedChange 展开状态变化回调
@@ -396,6 +472,7 @@ interface ChainOfThoughtScope {
      * @param onClick 自定义点击行为；设置后优先于展开/折叠逻辑
      * @param collapsedAdaptiveWidth 是否在折叠且内容隐藏时使用自适应宽度
      * @param contentVisible 是否展示内容区域，可与 [expanded] 解耦
+     * @param expandable 这一行自己还能不能收放；为 false 时（如内容已交给整组控制）不画箭头、不响应点击
      * @param content 步骤内容；为 `null` 时步骤不可展开
      */
     @Composable
@@ -409,6 +486,7 @@ interface ChainOfThoughtScope {
         onClick: (() -> Unit)? = null,
         collapsedAdaptiveWidth: Boolean = false,
         contentVisible: Boolean = expanded,
+        expandable: Boolean = true,
         content: (@Composable () -> Unit)? = null,
     )
 }
@@ -489,7 +567,11 @@ private class ChainOfThoughtScopeImpl(
         collapsedAdaptiveWidth: Boolean,
         content: @Composable (() -> Unit)?
     ) {
+        // 卡片样式只有一层展开：内容露不露跟着整组的展开状态走，步骤自己不收放。
+        // 文本样式没有卡片衬底，通知这类块仍然可以单独点开（生成中的窗口里也一样）
+        val chainExpanded = !LocalChainOfThoughtCollapsed.current
         var expanded by remember { mutableStateOf(false) }
+        val singleLevel = style == ChainOfThoughtStyle.CARD
         ChainOfThoughtStepContent(
             icon = icon,
             label = label,
@@ -497,9 +579,10 @@ private class ChainOfThoughtScopeImpl(
             progress = progress,
             onClick = onClick,
             collapsedAdaptiveWidth = collapsedAdaptiveWidth,
-            expanded = expanded,
+            expanded = if (singleLevel) chainExpanded else expanded,
             onExpandedChange = { expanded = it },
-            contentVisible = expanded,
+            contentVisible = if (singleLevel) chainExpanded else expanded,
+            expandable = !singleLevel,
             content = content,
         )
     }
@@ -515,6 +598,7 @@ private class ChainOfThoughtScopeImpl(
         onClick: (() -> Unit)?,
         collapsedAdaptiveWidth: Boolean,
         contentVisible: Boolean,
+        expandable: Boolean,
         content: @Composable (() -> Unit)?
     ) {
         ChainOfThoughtStepContent(
@@ -527,6 +611,7 @@ private class ChainOfThoughtScopeImpl(
             expanded = expanded,
             onExpandedChange = onExpandedChange,
             contentVisible = contentVisible,
+            expandable = expandable,
             content = content,
         )
     }
@@ -542,9 +627,11 @@ private class ChainOfThoughtScopeImpl(
         expanded: Boolean,
         onExpandedChange: (Boolean) -> Unit,
         contentVisible: Boolean,
+        expandable: Boolean = true,
         content: @Composable (() -> Unit)?
     ) {
         when (style) {
+            // 卡片样式只有一层：整张卡片收放，步骤自己不再单独收起
             ChainOfThoughtStyle.CARD -> CardStepContent(
                 icon = icon,
                 label = label,
@@ -552,8 +639,6 @@ private class ChainOfThoughtScopeImpl(
                 progress = progress,
                 onClick = onClick,
                 collapsedAdaptiveWidth = collapsedAdaptiveWidth,
-                expanded = expanded,
-                onExpandedChange = onExpandedChange,
                 contentVisible = contentVisible,
                 content = content,
             )
@@ -567,6 +652,7 @@ private class ChainOfThoughtScopeImpl(
                 expanded = expanded,
                 onExpandedChange = onExpandedChange,
                 contentVisible = contentVisible,
+                expandable = expandable,
                 content = content,
             )
         }
@@ -586,6 +672,7 @@ private class ChainOfThoughtScopeImpl(
         expanded: Boolean,
         onExpandedChange: (Boolean) -> Unit,
         contentVisible: Boolean,
+        expandable: Boolean = true,
         content: @Composable (() -> Unit)?
     ) {
         val hasContent = content != null
@@ -602,7 +689,7 @@ private class ChainOfThoughtScopeImpl(
                             Modifier
                                 .clip(MaterialTheme.shapes.small)
                                 .clickable { onClick() }
-                        } else if (hasContent) {
+                        } else if (hasContent && expandable) {
                             Modifier
                                 .clip(MaterialTheme.shapes.small)
                                 .clickable { onExpandedChange(!expanded) }
@@ -649,7 +736,7 @@ private class ChainOfThoughtScopeImpl(
                 progress?.label?.invoke()
 
                 // onClick 打开详情，箭头始终朝右；可展开的步骤随展开状态旋转
-                if (onClick != null || hasContent) {
+                if (onClick != null || (hasContent && expandable)) {
                     RotatingChevron(expanded = onClick == null && expanded)
                 }
             }
@@ -681,7 +768,12 @@ private class ChainOfThoughtScopeImpl(
         }
     }
 
-    /** 卡片样式：步骤之间用竖线串成时间线 */
+    /**
+     * 卡片样式：步骤之间用竖线串成时间线。
+     *
+     * 这里没有步骤级的展开：内容是否露出只由整张卡片的展开状态决定（[contentVisible]），
+     * 行内只保留「打开详情」一种点击（[onClick]，如工具详情），不再有第二层收放。
+     */
     @Composable
     private fun CardStepContent(
         icon: @Composable (() -> Unit)?,
@@ -690,12 +782,9 @@ private class ChainOfThoughtScopeImpl(
         progress: ChainOfThoughtProgress?,
         onClick: (() -> Unit)?,
         collapsedAdaptiveWidth: Boolean,
-        expanded: Boolean,
-        onExpandedChange: (Boolean) -> Unit,
         contentVisible: Boolean,
         content: @Composable (() -> Unit)?
     ) {
-        val hasContent = content != null
         val shouldFillMaxWidth = !collapsedAdaptiveWidth || contentVisible
 
         Column(
@@ -745,10 +834,6 @@ private class ChainOfThoughtScopeImpl(
                             Modifier
                                 .clip(MaterialTheme.shapes.small)
                                 .clickable { onClick() }
-                        } else if (hasContent) {
-                            Modifier
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable { onExpandedChange(!expanded) }
                         } else {
                             Modifier
                         }
@@ -801,17 +886,10 @@ private class ChainOfThoughtScopeImpl(
                     extra()
                 }
 
-                // 指示器：onClick 显示向右箭头，content 显示展开/折叠箭头
+                // 指示器：只有「打开详情」一种，卡片样式的步骤不再有展开/折叠箭头
                 if (onClick != null) {
                     Icon(
                         imageVector = HugeIcons.ArrowRight01,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else if (hasContent) {
-                    Icon(
-                        imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

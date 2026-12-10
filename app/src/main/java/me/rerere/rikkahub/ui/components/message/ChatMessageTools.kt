@@ -66,6 +66,7 @@ import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
 import me.rerere.rikkahub.ui.components.richtext.ZoomableAsyncImage
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
+import me.rerere.rikkahub.ui.components.ui.LocalChainOfThoughtCollapsed
 import kotlinx.serialization.json.JsonNull
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.hugeicons.stroke.AlertCircle
@@ -304,6 +305,8 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             style == ChainOfThoughtStyle.CARD && displaySetting.showToolCallOutput
         )
     }
+    // 卡片样式只有一层：内容露不露跟着整张卡片的展开走，卡片收着时不单独把摘要撑出来
+    val chainCollapsed = LocalChainOfThoughtCollapsed.current
     val isPending = tool.isPending
     val isDenied = tool.approvalState is ToolApprovalState.Denied
     // 执行出错（含被拒绝）时输出是带 error 字段的 JSON，见 AgentLoop 的 errorOutput
@@ -327,9 +330,9 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     val iconFadeSpec = rememberEffectsSpec<Float>()
 
     ControlledChainOfThoughtStep(
-        expanded = expanded,
+        expanded = expanded && !chainCollapsed,
         onExpandedChange = { expanded = it },
-        contentVisible = expanded || alwaysShowContent,
+        contentVisible = alwaysShowContent || (expanded && !chainCollapsed),
         icon = {
             AnimatedContent(
                 targetState = loading,
@@ -537,6 +540,8 @@ private fun ChainOfThoughtScope.AskUserToolStep(
 
     // 等待回答时必须展开，否则看不到问题和输入框
     var expanded by remember { mutableStateOf(style == ChainOfThoughtStyle.CARD || isPending) }
+    // 卡片样式只有一层：卡片收着的时候不单独把问答摘要撑出来
+    val chainCollapsed = LocalChainOfThoughtCollapsed.current
 
     // 图标在「待回答 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
     // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
@@ -545,8 +550,9 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     val iconFadeSpec = rememberEffectsSpec<Float>()
 
     ControlledChainOfThoughtStep(
-        expanded = expanded,
+        expanded = expanded && (!chainCollapsed || isPending),
         onExpandedChange = { expanded = it },
+        contentVisible = isPending || (expanded && !chainCollapsed),
         icon = {
             AnimatedContent(
                 targetState = loading,

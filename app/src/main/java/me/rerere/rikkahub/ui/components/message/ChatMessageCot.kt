@@ -265,8 +265,10 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
                 currentThinkingSteps.add(ThinkingStep.NoticeStep(part))
             }
 
-            // 只承载 thoughtSignature 等元数据的空文本不显示，也不打断思考块
-            is UIMessagePart.Text if part.text.isEmpty() -> Unit
+            // 只承载 thoughtSignature 等元数据的空文本不显示，也不打断思考块。
+            // 判空用 isBlank：流式时先建出来的 Text 里可能已经有一个换行，
+            // 那种块同样不该把一条思考链切成两张卡片
+            is UIMessagePart.Text if part.text.isBlank() -> Unit
 
             else -> {
                 flushThinkingSteps()
@@ -283,4 +285,24 @@ private fun UIMessagePart.Tool.isSuccessfulChartDisplay(): Boolean {
     val outputText = output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
     val result = runCatching { JsonInstant.parseToJsonElement(outputText) }.getOrNull() as? JsonObject
     return (result?.get("success") as? JsonPrimitive)?.booleanOrNull == true
+}
+
+/**
+ * 相邻的思考块合成一块。
+ *
+ * 两段思考之间夹着一条空白文本（流式时先建出来、字还没到的 Text）时，分组会把它们切成两块，
+ * 渲染出来就是两张卡片，中间还多出一段消息间距。合并之后整条思考链始终是一张卡片。
+ */
+fun List<MessagePartBlock>.mergeAdjacentThinkingBlocks(): List<MessagePartBlock> {
+    if (size < 2) return this
+    val merged = ArrayList<MessagePartBlock>(size)
+    for (block in this) {
+        val last = merged.lastOrNull()
+        if (block is MessagePartBlock.ThinkingBlock && last is MessagePartBlock.ThinkingBlock) {
+            merged[merged.lastIndex] = MessagePartBlock.ThinkingBlock(last.steps + block.steps)
+        } else {
+            merged.add(block)
+        }
+    }
+    return merged
 }
