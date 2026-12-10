@@ -3,7 +3,7 @@ package me.rerere.rikkahub.data.ai
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.rikkahub.data.ai.tools.buildTodoPrompt
+import me.rerere.rikkahub.data.ai.tools.local.buildTodoPrompt
 import me.rerere.rikkahub.data.model.Guidance
 import me.rerere.rikkahub.data.model.GuidanceMode
 import me.rerere.rikkahub.data.model.TodoItem
@@ -182,7 +182,7 @@ class GuidanceInjectionTest {
         assertEquals("先别改 app/", (expanded[1].parts.single() as UIMessagePart.Text).text)
         assertTrue(
             expanded.flatMap { it.parts }.none { part ->
-                part is UIMessagePart.Text && part.text.contains("Current task list")
+                part is UIMessagePart.Text && part.text.contains("Current task:")
             }
         )
         assertTrue(

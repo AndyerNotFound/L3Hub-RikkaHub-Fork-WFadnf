@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
 import me.rerere.ai.ui.UIMessage
-import me.rerere.rikkahub.data.ai.tools.TODO_WRITE_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.dao.ConversationDAO

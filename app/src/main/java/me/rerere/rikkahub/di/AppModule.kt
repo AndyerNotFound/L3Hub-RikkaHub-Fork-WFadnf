@@ -71,6 +71,7 @@ val appModule = module {
             subAgentRunner = get(),
             phoneUseManager = get(),
             filesManager = get(),
+            conversationRepository = get(),
         )
     }
 

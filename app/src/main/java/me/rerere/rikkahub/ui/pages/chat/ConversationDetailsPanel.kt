@@ -557,7 +557,6 @@ private fun buildToolTags(
     if (assistant.allWorkspaceIds.isNotEmpty() && usableWorkspace) {
         val permission = stringResource(assistant.executionPermission.workspacePermissionLabelRes())
         tags += stringResource(R.string.chat_page_details_tool_workspace, permission)
-        tags += stringResource(R.string.chat_page_details_tool_todo)
     }
     assistant.localTools.forEach { option ->
         // 派发工具还要有可派发的目标，光勾了开关并不生成 dispatch_sub_agent
@@ -602,6 +601,7 @@ private fun LocalToolOption.displayLabel(): String = stringResource(
         LocalToolOption.ChartDisplay -> R.string.assistant_page_local_tools_chart_display_title
         LocalToolOption.PhoneUse -> R.string.assistant_page_local_tools_phone_use_title
         LocalToolOption.SubAgent -> R.string.assistant_page_local_tools_sub_agent_title
+        LocalToolOption.Todo -> R.string.assistant_page_local_tools_todo_title
     }
 )
 

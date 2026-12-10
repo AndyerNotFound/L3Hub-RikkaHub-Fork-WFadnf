@@ -336,6 +336,15 @@ private fun AssistantLocalToolContent(
                 title = R.string.assistant_page_local_tools_sub_agent_title,
                 description = R.string.assistant_page_local_tools_sub_agent_desc,
             )
+            // 任务清单：只发当前进行中的那一项，关掉后工具和清单提醒都不进请求
+            localToolSwitchItem(
+                checked = LocalToolOption.Todo in assistant.localTools,
+                onCheckedChange = { toggleLocalTool(LocalToolOption.Todo, it) },
+                onLongClick = { openRuntime(LocalToolOption.Todo) },
+                icon = HugeIcons.CheckList,
+                title = R.string.assistant_page_local_tools_todo_title,
+                description = R.string.assistant_page_local_tools_todo_desc,
+            )
             // 派发需要显式开启工具并选择目标。
                 animatedItem(
                     visible = { assistant.localTools.contains(LocalToolOption.SubAgent) },

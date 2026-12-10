@@ -2046,6 +2046,8 @@
   <string name="assistant_page_execution_permission_full">完全權限</string>
   <string name="assistant_page_execution_permission_read_only">只讀權限</string>
   <string name="assistant_page_local_tools_sub_agent_desc">允許 AI 將獨立任務派發給標記為子代理的助手，並等待其返回結果</string>
+  <string name="assistant_page_local_tools_todo_title">任務清單</string>
+  <string name="assistant_page_local_tools_todo_desc">讓 AI 為長任務維護任務清單。它只會看到當前進行中的任務，並按序號更新</string>
   <string name="assistant_page_allowed_sub_agents">允許派發的子代理</string>
   <string name="assistant_page_allowed_sub_agents_summary_none">未授權任何子代理</string>
   <string name="assistant_page_allowed_sub_agents_summary_selected">已選擇 %1$d 個</string>

@@ -3,17 +3,21 @@ package me.rerere.rikkahub.data.ai.tools
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_RESULT
+import me.rerere.rikkahub.data.ai.tools.local.buildTodoPrompt
+import me.rerere.rikkahub.data.ai.tools.local.parseStatus
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TodoToolsTest {
 
     @Test
-    fun `prompt lists every item with a status mark`() {
+    fun `the prompt only tells the model about the task in progress`() {
         val todos = listOf(
             TodoItem("读代码", TodoStatus.COMPLETED),
             TodoItem("改实现", TodoStatus.IN_PROGRESS),
@@ -23,13 +27,23 @@ class TodoToolsTest {
 
         val prompt = buildTodoPrompt(todos)
 
-        assertTrue(prompt.contains("- [x] 读代码"))
-        assertTrue(prompt.contains("- [>] 改实现"))
-        assertTrue(prompt.contains("- [ ] 跑测试"))
-        assertTrue(prompt.contains("- [-] 不做的"))
-        assertTrue(prompt.contains("todo_write"))
-        // [-] 才认得出来是用户取消的，得配一行图例
-        assertTrue(prompt.contains("[-] cancelled by the user"))
+        // 只回传进行中的那一项，序号是它在整张清单里的位置
+        assertEquals("Current task: 2. 改实现", prompt)
+        assertFalse(prompt.contains("读代码"))
+        assertFalse(prompt.contains("跑测试"))
+        assertFalse(prompt.contains("不做的"))
+    }
+
+    @Test
+    fun `a list with nothing in progress yields no prompt`() {
+        assertEquals("", buildTodoPrompt(emptyList()))
+        assertEquals("", buildTodoPrompt(listOf(TodoItem("做完的", TodoStatus.COMPLETED))))
+    }
+
+    @Test
+    fun `the tool result is a fixed acknowledgement`() {
+        // 清单正文不回传，回执固定一句
+        assertEquals("Succeed", TODO_WRITE_RESULT)
     }
 
     @Test

@@ -375,7 +375,6 @@
   <string name="chat_page_details_tool_memory_read_only">Memory · read-only</string>
   <string name="chat_page_details_tool_recent_chats">Recent chats</string>
   <string name="chat_page_details_tool_skill">Skill · %1$s</string>
-  <string name="chat_page_details_tool_todo">Todo list</string>
   <string name="chat_page_details_tool_web_search">Web search</string>
   <string name="chat_page_details_tool_workspace">Workspace · %1$s</string>
   <string name="chat_page_details_tools">Tools</string>
@@ -2404,6 +2403,8 @@
   <string name="assistant_page_sub_agent_desc">Other assistants can dispatch tasks to it via the dispatch_sub_agent tool. Sub-agents run in isolated conversations and do not share the current context</string>
   <string name="assistant_page_local_tools_sub_agent_title">Dispatch sub-agents</string>
   <string name="assistant_page_local_tools_sub_agent_desc">Allow the AI to hand self-contained tasks to assistants marked as sub-agents and wait for their results</string>
+  <string name="assistant_page_local_tools_todo_title">Task list</string>
+  <string name="assistant_page_local_tools_todo_desc">Let the AI keep a task list for long tasks. It only sees the task in progress and updates it with an index</string>
   <string name="assistant_page_allowed_sub_agents">Allowed sub-agents</string>
   <string name="assistant_page_allowed_sub_agents_summary_none">No sub-agents authorized</string>
   <string name="assistant_page_allowed_sub_agents_summary_selected">%1$d selected</string>

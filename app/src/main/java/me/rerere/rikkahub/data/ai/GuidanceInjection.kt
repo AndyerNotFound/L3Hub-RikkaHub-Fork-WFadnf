@@ -6,7 +6,7 @@ import kotlinx.serialization.json.intOrNull
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.rikkahub.data.ai.tools.buildTodoPrompt
+import me.rerere.rikkahub.data.ai.tools.local.buildTodoPrompt
 import me.rerere.rikkahub.data.model.Guidance
 import me.rerere.rikkahub.data.model.TodoItem
 import kotlin.uuid.Uuid
@@ -45,12 +45,13 @@ fun guidanceToolPart(guidance: Guidance, step: Int): UIMessagePart.Tool = UIMess
 
 /** 把当前清单包成工具调用；没有清单时返回 null */
 fun todoReminderToolPart(todos: List<TodoItem>, step: Int): UIMessagePart.Tool? {
-    if (todos.isEmpty()) return null
+    val prompt = buildTodoPrompt(todos)
+    if (prompt.isBlank()) return null
     return UIMessagePart.Tool(
         toolCallId = shortToolCallId(TODO_ID_PREFIX),
         toolName = TODO_REMINDER_TOOL_NAME,
         input = """{"step":$step}""",
-        output = listOf(UIMessagePart.Text(buildTodoPrompt(todos))),
+        output = listOf(UIMessagePart.Text(prompt)),
     )
 }
 

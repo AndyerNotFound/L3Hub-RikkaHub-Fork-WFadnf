@@ -24,4 +24,5 @@ fun LocalToolOption.toolNames(): List<String> = when (this) {
         SUB_AGENT_LIST_TOOL_NAME,
     )
     LocalToolOption.PhoneUse -> listOf(PHONE_USE_TOOL_NAME)
+    LocalToolOption.Todo -> listOf(TODO_WRITE_TOOL_NAME)
 }

@@ -375,7 +375,6 @@
   <string name="chat_page_details_tool_memory_read_only">记忆 · 只读</string>
   <string name="chat_page_details_tool_recent_chats">近期会话</string>
   <string name="chat_page_details_tool_skill">技能 · %1$s</string>
-  <string name="chat_page_details_tool_todo">任务清单</string>
   <string name="chat_page_details_tool_web_search">网络搜索</string>
   <string name="chat_page_details_tool_workspace">工作区 · %1$s</string>
   <string name="chat_page_details_tools">工具</string>
@@ -2404,6 +2403,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_sub_agent_desc">其他助手可通过 dispatch_sub_agent 工具将任务派发给该助手。子代理在独立会话中运行，不共享当前上下文</string>
   <string name="assistant_page_local_tools_sub_agent_title">派发子代理</string>
   <string name="assistant_page_local_tools_sub_agent_desc">允许 AI 将独立任务派发给标记为子代理的助手，并等待其返回结果</string>
+  <string name="assistant_page_local_tools_todo_title">任务清单</string>
+  <string name="assistant_page_local_tools_todo_desc">让 AI 为长任务维护任务清单。它只会看到当前进行中的任务，并按序号更新</string>
   <string name="assistant_page_allowed_sub_agents">允许派发的子代理</string>
   <string name="assistant_page_allowed_sub_agents_summary_none">未授权任何子代理</string>
   <string name="assistant_page_allowed_sub_agents_summary_selected">已选择 %1$d 个</string>

@@ -69,6 +69,7 @@ import me.rerere.rikkahub.data.model.estimateTokens
 import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.hasActiveTodo
+import me.rerere.rikkahub.data.model.todoRemindersOn
 import me.rerere.rikkahub.data.model.withWorkspaceBinding
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -172,8 +173,8 @@ class ChatRequestFactory(
             conversationSystemPrompt = conversation.customSystemPrompt,
             workspaceCwds = workspaceCwds,
             memories = if (assistant.enableMemory) memoryRepository.getFiles(assistant.memoryId) else emptyList(),
-            // 开关关掉、或者清单已经全部完成/取消时，请求尾部也不再贴：没有可执行的项就没什么可提醒的
-            todos = if (assistant.todoReminderEnabled && conversation.todos.hasActiveTodo()) {
+            // 清单提醒关掉、或者清单已经全部完成/取消时，请求尾部也不再贴：没有可执行的项就没什么可提醒的
+            todos = if (assistant.todoRemindersOn() && conversation.todos.hasActiveTodo()) {
                 conversation.todos
             } else {
                 emptyList()
@@ -308,7 +309,7 @@ class ChatRequestFactory(
                     processingStatus = processingStatus,
                     onOcrResults = onOcrResults,
                     onInputError = onInputError,
-                    todoRemindersEnabled = liveAssistant().todoReminderEnabled,
+                    todoRemindersEnabled = liveAssistant().todoRemindersOn(),
                     todos = liveTodos(),
                     livePricing = livePricing,
                 )
@@ -452,7 +453,7 @@ class ChatRequestFactory(
         transformers: List<InputMessageTransformer> = inputTransformers,
         includeTools: Boolean = true,
         // 清单提醒的开关和内容；默认用 turn 的快照，循环里由调用方换成最新值
-        todoRemindersEnabled: Boolean = turn.assistant.todoReminderEnabled,
+        todoRemindersEnabled: Boolean = turn.assistant.todoRemindersOn(),
         todos: List<TodoItem> = turn.todos,
         // 价目表单独按最新设置取：模型身份仍用快照，只换价格
         livePricing: suspend (Model) -> ModelPricing? = { null },

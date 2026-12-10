@@ -101,6 +101,16 @@ data class Assistant(
         get() = workspaceId ?: workspaceIds.firstOrNull()
 }
 
+/**
+ * 这一步要不要把任务清单提醒发给模型。
+ *
+ * 任务清单工具是助手设置里的一个本地工具。工具关掉时提醒也一并发不得：
+ * 模型看得到当前任务却没有工具去更新它，只会照着历史里的旧清单干下去。
+ * [todoReminderEnabled] 管的是「要不要往请求里贴清单」，两者都开才贴。
+ */
+fun Assistant.todoRemindersOn(): Boolean =
+    LocalToolOption.Todo in localTools && todoReminderEnabled
+
 /** 设置和备份共用的旧助手字段迁移规则。 */
 @OptIn(ExperimentalSerializationApi::class)
 private object AssistantSerializer : JsonTransformingSerializer<Assistant>(Assistant.generatedSerializer()) {

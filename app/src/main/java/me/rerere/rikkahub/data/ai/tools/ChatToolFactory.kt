@@ -115,11 +115,6 @@ class ChatToolFactory(
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
             addAll(workspaceTools.tools)
-            // 任务清单是 Coding Agent 的东西：只有绑了工作区才注册，
-            // 纯聊天不该凭空多出一个 todo 工具让模型给自己派活
-            if (conversationId != null && assistant.allWorkspaceIds.isNotEmpty()) {
-                addAll(createTodoTools(conversationRepository, conversationId))
-            }
             if (assistant.enabledSkills.isNotEmpty()) {
                 addAll(
                     createSkillTools(
@@ -214,11 +209,6 @@ class ChatToolFactory(
             ).forEach { add(it.toCatalogEntry(ToolCatalogGroup.CONVERSATION, catalogModel)) }
 
             workspaceTools.forEach { add(it.toCatalogEntry(ToolCatalogGroup.WORKSPACE, catalogModel)) }
-
-            createTodoTools(
-                conversationRepository = conversationRepository,
-                conversationId = catalogConversationId,
-            ).forEach { add(it.toCatalogEntry(ToolCatalogGroup.TODO, catalogModel)) }
 
             add(
                 createSkillToolForCatalog(skillManager.listSkills())

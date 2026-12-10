@@ -962,7 +962,48 @@ UIMessagePart.Tool(
   照着再调一次，拿回一个空结果。
 - 「插入任务清单」按每一步的最新设置判断，不看这一轮开始时的快照：中途关掉，下一个工具间隙就停，
   请求尾部和历史里已经插过的提醒也一起不再发（`includeTodoReminders = false`），关了开关不会还留着旧清单。
+  任务清单工具本身现在是助手「本地工具」里的 `Todo` 开关（默认关闭），两个开关都开才发提醒：工具关掉时
+  模型既拿不到 `todo_write`，也看不到清单——看得到任务却没有工具更新它，只会照着历史里的旧清单干下去。
 - 每次插入都用新的 `toolCallId`：同一条助手消息里出现两个相同 id 的 tool_use，Anthropic 会整条拒掉。
+
+### 任务清单：只回传当前任务，不动前缀缓存
+
+`todo_write` 是助手「本地工具」里的 `Todo` 开关（默认关闭），不再要求助手绑定工作区。
+它只在有会话 id 时注册，清单仍存 conversation 表，上下文压缩不会把它删掉。
+
+一次调用可以混用两种写法，同一批里按顺序生效：
+
+```jsonc
+{"todos": [
+  {"content": "新增一条，追加到末尾，省略 status 就是未开始"},
+  {"index": 2, "status": "completed"}   // 更新已有项只发序号 + 状态
+]}
+```
+
+- 序号是 1 起，取自提醒里那一行；越界的当没这一条，清单满 50 条后新增的丢掉。
+- 同一时刻只留一项进行中，一批里写了多项就保留最后一项；模型把当前项标完成或取消后，
+  下一条未开始的自动接上。模型只看得到当前任务，不替它推进的话它就没有下一项可做。
+- 回执固定一句 `Succeed`。清单正文不回传，模型下一步从提醒里读到当前任务；
+  整张清单再塞回工具结果只是重复，那段历史还会随清单变化而失去缓存。
+- 只改状态时沿用清单原归属（`ChatService.updateTodos(keepOwner = true)`）：这一批没有写下新内容，
+  不该把归属搬到当前这条消息上。有新增时才算模型写下了一份清单。
+- 应用规则在纯函数 `data/model/TodoListUpdate.kt` 里（顺序、上限、单一进行中、自动接续、状态拼写），
+  工具只管解析 JSON 和写回，单测不碰 Android 和 Koin。
+
+清单提醒的正文只有一行，形如 `Current task: 2. 改实现`：
+
+- 只回传正在进行的那一项，未开始、已完成、已取消的都不发——发整张清单只是往上下文里堆模型用不上的行。
+- 有待办却没有一项在进行中时（用户手动删掉了正在做的那一项，或把它退回未开始），
+  报第一条未开始的，让模型知道从哪一项接；这只是提醒里的说法，清单本身不动。
+- 全部完成或取消后提醒为空，两个注入点都不发。
+
+**前缀缓存**：清单不进系统提示词、不进工具定义——那两块在请求最前面，改一个字节整段缓存就作废。
+`TodoStateTransformer` 也不再把它并进最后一条真实 user 消息：那条消息的文本每轮都被改写，
+前缀里凡是包含它的部分全部失去缓存。现在它只作为一条独立的合成 user 消息追加到请求末尾，
+已有消息一个字节都不动，跨轮时前缀完整保留。这条消息只在组装请求时存在，不落库。
+
+同一个请求里只出现一份清单：本轮（最后一条真实 user 消息之后）刚调过 `todo_write` 时不贴
+——这里的清单是快照，和工具结果对不上；末尾已有这一步插入的清单提醒时也不贴，那一份是实时值。
 
 ### 什么时候插
 
@@ -976,6 +1017,7 @@ UIMessagePart.Tool(
   而中间没有跑过新的工具批次，这一批已经在消息里了。
 - 清单只在**文本和上一次注入的不一样**时插；没变就交给请求尾部的 `TodoStateTransformer`（它每一步都会贴），
   `withTodoState` 看到末尾已有清单提醒时也不再另附一份——否则同一个请求里会出现两份不一样的清单。
+  它往请求尾部追加一条独立消息，不改动已有消息（见上一节）。
 
 ### 单轮与多轮
 
@@ -1022,6 +1064,20 @@ app/.../ui/pages/extensions/QuickMessages*.kt    两个 Tab，预设增删改
 
 未验证：这次没有跑 Gradle（Termux 上不编译），第一个真机包要重点看两处——长按手势在有无预设时都能用，
 以及多轮引导在一轮里插入多次后 provider 是否照常接受。
+
+任务清单这次改动同样未编译（工作区无 Android SDK，JDK 17 而项目要 21）。改动文件：
+`data/ai/tools/local/TodoTools.kt`（新，`createTodoTools` 换成 `buildTodoTool`）、`data/model/TodoListUpdate.kt`（新，
+纯函数规则）、`data/model/Assistant.kt`（`todoRemindersOn()`）、`data/ai/tools/local/LocalToolOption*.kt`（`Todo` 开关）、
+`data/ai/tools/local/LocalTools.kt`、`di/AppModule.kt`（注册）、`data/ai/ChatRequestFactory.kt`、`service/ChatService.kt`
+（三处提醒判定）、`data/ai/GuidanceInjection.kt`、`data/ai/transformers/TodoStateTransformer.kt`（不再并入 user 消息）、
+`ui/pages/assistant/detail/AssistantLocalToolPage.kt`（新开关）、`ui/pages/chat/ConversationDetailsPanel.kt`（标签跟随本地工具）、
+三份 `strings.xml`（新标题与说明，删掉无人引用的 `chat_page_details_tool_todo`）、
+`data/repository/ConversationRepository.kt`、`ui/components/message/tools/ToolUI.kt`（import 路径）。
+旧 `data/ai/tools/TodoTools.kt` 删除，`ToolCatalogGroup.TODO` 仍保留但目录里已不产生这一项，清单归入 `LOCAL`。
+验证只有静态核对（新用到的 API 逐个对源码确认签名、旧包符号引用清零、两份穷举 when 补分支、XML 合法性）
+和把纯函数逐字翻译成 JS 跑了 27 条用例。Kotlin 单测本身没编译过，行为验证走 CI：
+`TodoListUpdateTest`（27 条，覆盖顺序、上限、单一进行中、自动接续、状态拼写、提醒正文）、
+`TodoStateTransformerTest`（已有消息不被改动、仅回传进行中项、去重）、`TodoToolsTest`、`GuidanceInjectionTest`。
 
 ## WebUI 原生功能（2026-11-12）
 

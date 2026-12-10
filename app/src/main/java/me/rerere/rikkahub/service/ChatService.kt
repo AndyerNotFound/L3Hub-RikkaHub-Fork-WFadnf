@@ -55,7 +55,7 @@ import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
 import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
-import me.rerere.rikkahub.data.ai.tools.TODO_WRITE_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
 import me.rerere.rikkahub.data.ai.transformers.withOcrResults
 import me.rerere.rikkahub.data.chat.DraftStore
@@ -75,6 +75,7 @@ import me.rerere.rikkahub.data.model.bindConfig
 import me.rerere.rikkahub.data.model.cancelInterruptedTools
 import me.rerere.rikkahub.data.model.deleteMessage
 import me.rerere.rikkahub.data.model.hasActiveTodo
+import me.rerere.rikkahub.data.model.todoRemindersOn
 import me.rerere.rikkahub.data.model.editMessage
 import me.rerere.rikkahub.data.model.fillModelSnapshots
 import me.rerere.rikkahub.data.model.fork
@@ -789,9 +790,8 @@ class ChatService(
 
         val step = current.stepCount ?: 0
 
-        // 清单：开关关掉就整块跳过；间隔没到也跳过。只有「这一批刚写完清单」时不重复贴，
-        // 那条工具结果里已经是同一份，紧接着再补一遍是回声
-        if (assistant.todoReminderEnabled &&
+        // 清单：工具或提醒开关关掉就整块跳过；间隔没到也跳过。只有「这一批刚写完清单」时不重复贴
+        if (assistant.todoRemindersOn() &&
             state.value.todos.hasActiveTodo() &&
             current.todoReminderDue(assistant.todoReminderInterval)
         ) {

@@ -45,6 +45,10 @@ sealed class LocalToolOption {
     @SerialName("phone_use")
     data object PhoneUse : LocalToolOption()
 
+    @Serializable
+    @SerialName("todo")
+    data object Todo : LocalToolOption()
+
     companion object {
         /** 全部本地工具，工具覆写的目录按这份清单枚举。 */
         val all: List<LocalToolOption> = listOf(
@@ -58,6 +62,7 @@ sealed class LocalToolOption {
             ChartDisplay,
             SubAgent,
             PhoneUse,
+            Todo,
         )
     }
 }

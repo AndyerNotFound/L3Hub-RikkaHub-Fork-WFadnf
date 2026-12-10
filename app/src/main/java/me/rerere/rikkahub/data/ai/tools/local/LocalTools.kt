@@ -11,6 +11,7 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.phoneuse.isFloatingChatWindowOn
 import me.rerere.rikkahub.phoneuse.isPhoneUseCheckedInSystem
+import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.tts.provider.TTSManager
 import kotlin.uuid.Uuid
 
@@ -22,6 +23,7 @@ class LocalTools(
     private val subAgentRunner: SubAgentRunner,
     private val phoneUseManager: PhoneUseManager,
     private val filesManager: FilesManager,
+    private val conversationRepository: ConversationRepository,
 ) {
     val javascriptTool by lazy { buildJavascriptTool() }
 
@@ -103,6 +105,9 @@ class LocalTools(
         if (options.contains(LocalToolOption.PhoneUse) && PhoneUseManager.isSupported) {
             tools.add(phoneUseTool)
         }
+        if (options.contains(LocalToolOption.Todo) && conversationId != null) {
+            tools.add(buildTodoTool(conversationRepository, conversationId))
+        }
         return tools
     }
 
@@ -130,6 +135,9 @@ class LocalTools(
         }
         if (SUB_AGENT_LIST_TOOL_NAME !in names) {
             tools.add(buildSubAgentListTool(conversationId, subAgentRunner))
+        }
+        if (TODO_WRITE_TOOL_NAME !in names) {
+            tools.add(buildTodoTool(conversationRepository, conversationId))
         }
         return tools
     }
