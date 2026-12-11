@@ -16,7 +16,8 @@ document.documentElement.dataset.theme=m.matches?'dark':'light';})();
   顶栏外边距          16dp（.chrome-row 的父级 padding）
   控件高度            36dp（--ctl）
   控件内边距          12dp（--ctl-pad）→ 字形 36 - 12×2 = 12dp（--glyph）
-  侧边栏              36dp 正圆，距屏边 16dp
+  左上按钮            36dp 正圆，距屏边 16dp；点按循环 浅色 → 深色 → 跟随系统，
+                      长按 460ms 开侧边栏（侧边栏未接，只给提示）
   标题                36dp 胶囊，横向 padding 12dp，右缘距按钮组 16dp
   右侧组              详情 / 新建 / 更多，各 36×36，间距 4dp
                       外圆角 corner-full（36dp 高的一半 = 18dp），内圆角 4dp
@@ -188,7 +189,11 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 #stage{position:fixed; inset:0; display:grid; place-items:center; padding:24px}
 #device{
   position:relative; display:flex; flex-direction:column;
-  width:min(392px,100%); height:min(852px,100%); overflow:hidden;
+  width:min(392px,100%); height:min(852px,100%);
+  /* clip 不是 hidden 的别名：hidden 仍然是可编程滚动容器，停在屏幕外的 Sheet
+     会把 scrollHeight 撑到 1744，聚焦输入框时浏览器一 scrollIntoView 就把整台
+     机器往上推 420。clip 直接不建滚动容器，老内核退回 hidden，行为与现在一致。 */
+  overflow:hidden; overflow:clip;
   border-radius:28px; background:var(--s0); box-shadow:var(--shadow);
   isolation:isolate;
 }
@@ -245,6 +250,35 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 }
 
 .round{width:var(--ctl)}
+
+/* 左上按钮：三层图标叠在同一格里交叉淡入。
+   点按循环 浅色 → 深色 → 跟随系统；长按开侧边栏（未接）。
+   字形仍是 --glyph 12dp，和顶栏其余控件一个尺度——三个图标只有轮廓差别，
+   所以进场给 40° 的旋转，眼睛才分得清哪一个换成了哪一个。 */
+.mode-i{
+  position:absolute; inset:0;
+  display:grid; place-items:center;
+  opacity:0; transform:scale(.55) rotate(-40deg);
+  transition:opacity 150ms ease, transform 300ms cubic-bezier(.2,0,0,1);
+}
+.mode[data-mode="light"] .mode-i[data-i="light"],
+.mode[data-mode="dark"] .mode-i[data-i="dark"],
+.mode[data-mode="auto"] .mode-i[data-i="auto"]{opacity:1; transform:none}
+
+/* Toast：只给「还没接的东西」一句交代，不冒充 Snackbar——没有动作、不带按钮。
+   反色底，压在顶栏下面一行，1.6s 自己走。 */
+.cp-toast{
+  position:absolute; left:50%; z-index:60;
+  top:calc(env(safe-area-inset-top) + 108px);
+  max-width:calc(100% - 48px);
+  height:36px; padding:0 14px; border-radius:18px;
+  display:flex; align-items:center;
+  background:var(--ink); color:var(--s0);
+  font-size:12.5px; letter-spacing:.2px; white-space:nowrap;
+  opacity:0; transform:translate(-50%,-8px); pointer-events:none;
+  transition:opacity 160ms ease, transform 260ms cubic-bezier(.2,0,0,1);
+}
+.cp-toast.on{opacity:.92; transform:translate(-50%,0)}
 
 /* 标题：跟着文字走，最宽到右侧组前 16dp */
 .title{
@@ -962,9 +996,8 @@ code{
 
   --ib-l:24px; --ib-r:24px; --ib-b:24px; --ib-h:48px;
   --input-h:48px; --model-w:48px; --rgroup-w:48px;
-  --fab:48px; --fab-w:48px; --fab-ico:24px; --row-h:48px;
+  --row-h:0px;
   --d-l:24px; --d-r:24px; --d-clip-b:24px; --d-card-b:48px; --d-h:0px;
-  --q-h:48px; --fm-w:344px; --fm-h:0px;
   --t:384ms; --t-f:512ms;
   --ease:cubic-bezier(.2,0,0,1);
   --ease-out:cubic-bezier(.05,.7,.1,1);
@@ -976,7 +1009,7 @@ html[data-theme="dark"] .cp-root{
 .cp-root.cp-off{visibility:hidden}
 .cp-root.cp-off *{pointer-events:none !important}
 
-/* 输入栏卡片上方：上下文预警 / 队列 / 更多工具。
+/* 输入栏卡片上方：上下文预警 / 队列。
    宽度钉死在收起状态的两条铅垂线上（24），不跟展开后的 8 走。 */
 .cp-above{
   position:absolute; left:24px; right:24px;
@@ -988,24 +1021,17 @@ html[data-theme="dark"] .cp-root{
 .cp-full .cp-above{opacity:0; transform:translateY(20px)}
 .cp-full .cp-above > *{pointer-events:none !important}
 
-.cp-row{
-  display:flex; align-items:flex-end;
-  height:var(--row-h);
-  transition:height var(--t) var(--ease);
-}
-
-/* 队列消息区域：宽度吃掉 FAB 之外的全部横向空间；
-   FAB 收起时这一块同步长过去。 */
+/* 队列消息区域：整行都是它的。没有待发送的消息时高度收成 0，
+   上下文条直接贴到输入栏上面；有条目就长到 48，展开再长到 min(384, 36+42n)。 */
 .cp-qwrap{
-  position:relative; flex:1 1 auto; min-width:0;
-  height:var(--fab); pointer-events:none;
+  position:relative; min-width:0;
+  height:var(--row-h); pointer-events:none;
   transition:height var(--t) var(--ease);
 }
 .cp-qwrap.has{pointer-events:auto}
 
 .cp-queue{
-  position:absolute; left:0; right:0; bottom:0;
-  height:var(--q-h);
+  position:absolute; inset:0;
   border-radius:24px; background:var(--s0);
   box-shadow:var(--shadow-float);
   overflow:hidden; pointer-events:none;
@@ -1102,33 +1128,6 @@ html[data-theme="dark"] .cp-root{
 .cp-qact svg{
   width:15px; height:15px; stroke:currentColor; fill:none;
   stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
-}
-
-/* 更多工具 FAB */
-.cp-fabslot{
-  flex:none; width:var(--fab-w); height:var(--fab);
-  margin-left:8px; pointer-events:auto;
-  transition:width var(--t) var(--ease), height var(--t) var(--ease),
-             margin var(--t) var(--ease);
-}
-.cp-fabslot.gone{pointer-events:none; margin-left:0; height:0}
-.cp-fab{
-  position:relative; width:100%; height:100%;
-  transform-origin:right center;
-  display:grid; place-items:center;
-  border-radius:12px; background:var(--accent); color:var(--on-accent);
-  box-shadow:0 2px 6px rgba(20,22,30,.16);
-  transition:transform var(--t) var(--ease), opacity 200ms ease,
-             border-radius 200ms var(--ease), background-color 240ms ease;
-}
-.cp-fab:hover{background:color-mix(in srgb, var(--accent) 88%, var(--ink))}
-.cp-fab:active{border-radius:16px; transform:scale(.94)}
-.cp-fabslot.gone .cp-fab{transform:scale(.15); opacity:0}
-.cp-fab svg{
-  width:var(--fab-ico); height:var(--fab-ico);
-  stroke:currentColor; fill:none;
-  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
-  transition:width var(--t) var(--ease), height var(--t) var(--ease);
 }
 
 /* 上下文预警：4 内边距 + 12 行高 = 20；进度与文字之间 8。 */
@@ -1492,58 +1491,6 @@ html[data-theme="dark"] .cp-root{
   50%{opacity:1; transform:scale(1.15)}
 }
 
-/* 更多工具菜单：与 FAB 同一个右下角，向左上长开 */
-.cp-fabscrim{
-  position:absolute; inset:0; z-index:33;
-  background:rgba(0,0,0,.06);
-  opacity:0; visibility:hidden; pointer-events:none;
-  transition:opacity 220ms ease, visibility 0s linear var(--t);
-}
-.cp-fabscrim.on{
-  opacity:1; visibility:visible; pointer-events:auto;
-  transition:opacity 220ms ease, visibility 0s;
-}
-.cp-fabmenu{
-  position:absolute; right:24px;
-  bottom:calc(var(--ib-b) + var(--ib-h) + 36px);
-  z-index:34;
-  width:var(--fab); height:var(--fab);
-  border-radius:12px; background:transparent;
-  box-shadow:0 0 0 rgba(0,0,0,0);
-  overflow:hidden;
-  opacity:0; visibility:hidden; pointer-events:none;
-  transition:
-    width var(--t) var(--ease), height var(--t) var(--ease),
-    border-radius var(--t) var(--ease), background 220ms ease,
-    box-shadow 220ms ease,
-    bottom var(--t) var(--ease),
-    opacity 180ms ease, visibility 0s linear var(--t);
-}
-.cp-fabmenu.on{
-  width:calc(100% - 48px); height:var(--fm-h);
-  border-radius:24px; background:var(--s0);
-  box-shadow:var(--shadow-float);
-  opacity:1; visibility:visible; pointer-events:auto;
-  transition:
-    width var(--t) var(--ease), height var(--t) var(--ease),
-    border-radius var(--t) var(--ease), background 180ms ease,
-    box-shadow 220ms ease,
-    bottom var(--t) var(--ease),
-    opacity 180ms ease, visibility 0s;
-}
-.cp-fm-in{
-  position:absolute; right:0; bottom:0;
-  width:var(--fm-w, 344px);
-  max-height:384px; padding:8px;
-  display:flex; flex-direction:column; gap:8px;
-  overflow-y:auto;
-  opacity:0; transform:translateY(10px);
-  transition:opacity 200ms ease, transform 300ms var(--ease);
-}
-.cp-fabmenu.on .cp-fm-in{opacity:1; transform:none; transition-delay:90ms}
-.cp-fabmenu .cp-item{border-radius:16px; background:transparent}
-.cp-fabmenu .cp-item:hover{background:var(--s1)}
-
 /* 抽屉 / 菜单里复用的图标 */
 .cp-svgline{
   stroke:currentColor; fill:none;
@@ -1720,8 +1667,25 @@ html[data-theme="dark"] .cp-root{
 
     <header id="chrome">
       <div class="chrome-row">
-        <button class="cbtn round" id="btn-side" aria-label="侧边栏">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <button class="cbtn round mode" id="btn-side" type="button" data-mode="auto"
+                aria-label="显示模式：跟随系统">
+          <span class="mode-i" data-i="light">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.8"/>
+              <path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.8 5.8l1.8 1.8M16.4 16.4l1.8 1.8M18.2 5.8l-1.8 1.8M7.6 16.4l-1.8 1.8"/>
+            </svg>
+          </span>
+          <span class="mode-i" data-i="dark">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.2 14.4A8.3 8.3 0 0 1 9.6 3.8 8.5 8.5 0 1 0 20.2 14.4Z"/>
+            </svg>
+          </span>
+          <span class="mode-i" data-i="auto">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.2"/>
+              <path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
         </button>
 
         <button class="cbtn title" id="btn-title"><span id="titleText">顶栏 36dp</span><span class="sub">draft</span></button>
@@ -2226,43 +2190,29 @@ BUILD SUCCESSFUL in 41s
     <!-- ================= 输入栏：M3 卡片 ================= -->
     <div id="cpRoot" class="cp-root">
 
-      <!-- 输入栏上方：队列消息 / 更多工具 FAB / 上下文预警 -->
+      <!-- 输入栏上方：队列消息 / 上下文预警 -->
       <div id="cpAbove" class="cp-above">
-        <div id="cpRow" class="cp-row">
-
-          <div id="cpQWrap" class="cp-qwrap">
-            <div id="cpQueue" class="cp-queue" role="button" tabindex="0"
-                 aria-label="消息队列" aria-expanded="false">
-              <div class="cp-q-sum" id="cpQSum">
+        <div id="cpQWrap" class="cp-qwrap">
+          <div id="cpQueue" class="cp-queue" role="button" tabindex="0"
+               aria-label="消息队列" aria-expanded="false">
+            <div class="cp-q-sum" id="cpQSum">
+              <span class="cp-q-kicker">消息队列</span>
+              <span class="cp-q-line">
+                <span class="cp-q-txt" id="cpQCount">待发送的消息 0 条</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+              </span>
+            </div>
+            <div class="cp-q-open" id="cpQOpen">
+              <div class="cp-q-head">
                 <span class="cp-q-kicker">消息队列</span>
-                <span class="cp-q-line">
-                  <span class="cp-q-txt" id="cpQCount">待发送的消息 0 条</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
-                </span>
+                <button class="cp-q-x" id="cpQClose" type="button" aria-label="收起消息队列">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
               </div>
-              <div class="cp-q-open" id="cpQOpen">
-                <div class="cp-q-head">
-                  <span class="cp-q-kicker">消息队列</span>
-                  <button class="cp-q-x" id="cpQClose" type="button" aria-label="收起消息队列">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                  </button>
-                </div>
-                <div class="cp-q-scroll" id="cpQList"></div>
-              </div>
+              <div class="cp-q-scroll" id="cpQList"></div>
             </div>
           </div>
-
-          <div id="cpFabSlot" class="cp-fabslot">
-            <button id="cpFab" class="cp-fab" type="button"
-                    aria-label="更多工具" aria-haspopup="dialog" aria-expanded="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14M5 12h14"/>
-              </svg>
-            </button>
-          </div>
-
         </div>
-
         <div id="cpCtx" class="cp-ctx">
           <div class="cp-ctx-track">
             <i id="cpCtxFill" class="cp-ctx-fill">
@@ -2370,12 +2320,6 @@ BUILD SUCCESSFUL in 41s
         </div>
       </div>
 
-      <!-- 更多工具：浮窗菜单 -->
-      <div id="cpFabScrim" class="cp-fabscrim"></div>
-      <div id="cpFabMenu" class="cp-fabmenu" role="dialog" aria-label="更多工具">
-        <div id="cpFmIn" class="cp-fm-in"></div>
-      </div>
-
       <!-- Sheet A：更多 -->
       <div id="cpSheetA" class="cp-sheet-scrim">
         <div class="cp-sheet" role="dialog" aria-modal="true" aria-labelledby="cpSheetATitle">
@@ -2400,21 +2344,6 @@ BUILD SUCCESSFUL in 41s
               </span>
               <span class="cp-sw" aria-hidden="true"></span>
             </button>
-
-            <button class="cp-setting" id="cpSetFab" type="button" role="switch" aria-checked="false">
-              <span class="cp-setting-main">
-                <span class="cp-setting-t">隐藏更多工具</span>
-                <span class="cp-setting-s">FAB 向右收成 0，队列区域同时长过去</span>
-              </span>
-              <span class="cp-sw" aria-hidden="true"></span>
-            </button>
-
-            <div class="cp-sec">更多工具尺寸</div>
-            <div class="cp-seg" id="cpFabSeg" role="group" aria-label="FAB 尺寸">
-              <button type="button" data-size="48" class="on">小 48</button>
-              <button type="button" data-size="60">中 60</button>
-              <button type="button" data-size="72">大 72</button>
-            </div>
 
             <div class="cp-sec">队列消息</div>
             <div class="cp-inline">
@@ -2448,6 +2377,8 @@ BUILD SUCCESSFUL in 41s
     </div>
 
 
+    <div id="cpToast" class="cp-toast" role="status" aria-live="polite"></div>
+
   </div>
 </div>
 
@@ -2455,17 +2386,74 @@ BUILD SUCCESSFUL in 41s
 (function () {
   'use strict';
 
-  /* ---------- 主题 ---------- */
+  /* ---------- 主题：浅色 / 深色 / 跟随系统 ----------
+     三档最后都落成 html[data-theme]，CSS 一行不用改：
+     显式选择写 dataset.manual，跟随就把这个键删掉，交给 mq。
+     所以跟随的时候系统换主题，mq 的 change 会自己重画，不需要额外分支。 */
   var root = document.documentElement;
   var mq = matchMedia('(prefers-color-scheme: dark)');
+  var MODE_SEQ = ['light', 'dark', 'auto'];
+  var MODE_TXT = { light: '浅色', dark: '深色', auto: '跟随系统' };
+  var mode = 'auto';
 
   function paintTheme() {
     root.dataset.theme = root.dataset.manual || (mq.matches ? 'dark' : 'light');
     var label = document.getElementById('themeName');
-    if (label) label.textContent = root.dataset.theme === 'dark' ? '浅色' : '深色';
+    if (label) label.textContent = MODE_TXT[mode];
   }
   paintTheme();
   mq.addEventListener('change', paintTheme);
+
+  /* ---------- 左上按钮 ----------
+     点按：浅色 → 深色 → 跟随，图标交叉淡入，整页跟着换；
+     长按 460ms：开侧边栏。侧边栏这一屏还没接，先给一句提示，不假装开了。
+     长按之后的那次 click 要吞掉，不然松手会顺手把模式又切一格。 */
+  var sideBtn = document.getElementById('btn-side');
+  var toastEl = document.getElementById('cpToast');
+  var toastTimer = 0;
+  var pressTimer = 0;
+  var longFired = false;
+
+  function toast(msg, ms) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 1600);
+  }
+
+  function setMode(m) {
+    mode = m;
+    sideBtn.dataset.mode = m;
+    if (m === 'auto') delete root.dataset.manual;
+    else root.dataset.manual = m;
+    paintTheme();
+    sideBtn.setAttribute('aria-label', '显示模式：' + MODE_TXT[m] + '（长按打开侧边栏）');
+  }
+  setMode(mode);
+
+  sideBtn.addEventListener('pointerdown', function (e) {
+    if (e.button > 0) return;
+    longFired = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () {
+      pressTimer = 0;
+      longFired = true;
+      toast('侧边栏未接');
+    }, 460);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
+    sideBtn.addEventListener(t, function () {
+      clearTimeout(pressTimer);
+      pressTimer = 0;
+    });
+  });
+  /* 移动端长按会弹系统菜单，别让它抢在提示前面 */
+  sideBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  sideBtn.addEventListener('click', function () {
+    if (longFired) { longFired = false; return; }
+    setMode(MODE_SEQ[(MODE_SEQ.indexOf(mode) + 1) % MODE_SEQ.length]);
+  });
 
   /* ---------- 点按涟漪 ----------
      容器自己负责收角（CSS :active），这里只负责把一颗圆铺在按下的位置。
@@ -3405,18 +3393,14 @@ BUILD SUCCESSFUL in 41s
   var rec = document.getElementById('cpRec');
   var send = document.getElementById('cpSend');
 
-  var above = document.getElementById('cpAbove');
   var ctx = document.getElementById('cpCtx');
   var ctxFill = document.getElementById('cpCtxFill');
   var ctxText = document.getElementById('cpCtxText');
   var qWrap = document.getElementById('cpQWrap');
   var queue = document.getElementById('cpQueue');
   var qCount = document.getElementById('cpQCount');
-  var qOpen = document.getElementById('cpQOpen');
   var qList = document.getElementById('cpQList');
   var qClose = document.getElementById('cpQClose');
-  var fabSlot = document.getElementById('cpFabSlot');
-  var fab = document.getElementById('cpFab');
 
   var scrim = document.getElementById('cpScrim');
   var drawer = document.getElementById('cpDrawer');
@@ -3425,16 +3409,10 @@ BUILD SUCCESSFUL in 41s
   var editTitle = document.getElementById('cpEditTitle');
   var editClose = document.getElementById('cpEditClose');
 
-  var fabScrim = document.getElementById('cpFabScrim');
-  var fabMenu = document.getElementById('cpFabMenu');
-  var fmIn = document.getElementById('cpFmIn');
-
   var sheetA = document.getElementById('cpSheetA');
   var sheetB = document.getElementById('cpSheetB');
   var setRun = document.getElementById('cpSetRun');
   var setAsr = document.getElementById('cpSetAsr');
-  var setFab = document.getElementById('cpSetFab');
-  var fabSeg = document.getElementById('cpFabSeg');
   var thinkSeg = document.getElementById('cpThinkSeg');
   var modelList = document.getElementById('cpModelList');
   var qAdd = document.getElementById('cpQAdd');
@@ -3459,9 +3437,6 @@ BUILD SUCCESSFUL in 41s
     running: false,
     asr: false,
     recording: false,
-    fabHidden: false,
-    fabMenu: false,
-    fabSize: 48,
     qOpen: false,
     queue: [],
     qSeq: 0,
@@ -3611,6 +3586,13 @@ BUILD SUCCESSFUL in 41s
     return n ? n * 48 + (n - 1) * 2 : 0;
   }
 
+  /* 队列那一行多高：没条目就 0，有条目 48，展开到 min(384, 36+42n)。
+     36 = 展开态的头 24 + 上下内边距 4+4 + 一点余量；42 是一行。 */
+  function rowHeight() {
+    if (!S.queue.length) return 0;
+    return S.qOpen ? Math.min(384, 36 + S.queue.length * 42) : 48;
+  }
+
   function modelWidth(rw, margin) {
     var barW = device.clientWidth - margin * 2;
     return Math.round(Math.max(48, barW - rw - 68));
@@ -3687,12 +3669,7 @@ BUILD SUCCESSFUL in 41s
     root.style.setProperty('--rgroup-w', px(rw));
     root.style.setProperty('--model-w', px(mw));
 
-    var hideFab = S.fabHidden || S.drawer || S.edit;
-    root.style.setProperty('--fab', px(S.fabSize));
-    root.style.setProperty('--fab-ico', px(S.fabSize === 48 ? 24 : S.fabSize === 60 ? 32 : 48));
-    root.style.setProperty('--fab-w', px(hideFab ? 0 : S.fabSize));
-    root.style.setProperty('--row-h', px(S.queue.length ? S.fabSize : (hideFab ? 0 : S.fabSize)));
-    fabSlot.classList.toggle('gone', hideFab);
+    root.style.setProperty('--row-h', px(rowHeight()));
 
     var dl, dr, dclipb, dcardb, dh;
 
@@ -3725,13 +3702,9 @@ BUILD SUCCESSFUL in 41s
       root.style.setProperty('--d-card-b', px(dcardb));
       root.style.setProperty('--d-h', px(dh));
     }
-    root.style.setProperty('--fm-w', px(W - 48));
-
     bar.classList.toggle('open', expanded);
     bar.classList.toggle('full', S.full);
     root.classList.toggle('cp-full', S.full);
-
-    if (!S.qOpen) root.style.setProperty('--q-h', px(S.fabSize));
   }
 
   /* -------------------------------------------------------------- 按钮态 */
@@ -4003,7 +3976,7 @@ BUILD SUCCESSFUL in 41s
       queue.setAttribute('aria-expanded', 'false');
       qList.textContent = '';
       text(qCount, '待发送的消息 0 条');
-      root.style.setProperty('--q-h', px(S.fabSize));
+      root.style.setProperty('--row-h', px(0));
       requestLayout();
       return;
     }
@@ -4043,8 +4016,7 @@ BUILD SUCCESSFUL in 41s
     queue.classList.toggle('open', S.qOpen);
     queue.setAttribute('aria-expanded', S.qOpen ? 'true' : 'false');
 
-    var qh = S.qOpen ? Math.min(384, 36 + n * 42) : S.fabSize;
-    root.style.setProperty('--q-h', px(qh));
+    root.style.setProperty('--row-h', px(rowHeight()));
     requestLayout();
   }
 
@@ -4073,7 +4045,6 @@ BUILD SUCCESSFUL in 41s
     syncActions();
     requestLayout(true);
     syncSheet();
-    if (fabMenu.classList.contains('on')) renderFabMenu();
   }
 
   function removeQueue(id, silent) {
@@ -4112,7 +4083,6 @@ BUILD SUCCESSFUL in 41s
         syncActions();
         requestLayout(true);
         syncSheet();
-        if (fabMenu.classList.contains('on')) renderFabMenu();
       }, REDUCE ? 1 : 210);
     } else {
       S.queue = S.queue.filter(function (m) { return m.id !== id; });
@@ -4120,7 +4090,6 @@ BUILD SUCCESSFUL in 41s
       syncActions();
       requestLayout(true);
       syncSheet();
-      if (fabMenu.classList.contains('on')) renderFabMenu();
     }
   }
 
@@ -4133,7 +4102,6 @@ BUILD SUCCESSFUL in 41s
     syncActions();
     requestLayout(true);
     syncSheet();
-    if (fabMenu.classList.contains('on')) renderFabMenu();
   }
 
   /* ---------------------------------------------------------- 会话状态 */
@@ -4341,16 +4309,11 @@ BUILD SUCCESSFUL in 41s
   function syncSheet() {
     setRun.setAttribute('aria-checked', S.running ? 'true' : 'false');
     setAsr.setAttribute('aria-checked', S.asr ? 'true' : 'false');
-    setFab.setAttribute('aria-checked', S.fabHidden ? 'true' : 'false');
-    Array.prototype.forEach.call(fabSeg.children, function (b) {
-      b.classList.toggle('on', +b.dataset.size === S.fabSize);
-    });
     syncModelList();
     syncThinkSeg();
   }
 
   function openSheet(el) {
-    closeFabMenu();
     if (S.edit) closeDrawer(true);
     else if (S.drawer) closeDrawer(false);
     syncSheet();
@@ -4368,108 +4331,6 @@ BUILD SUCCESSFUL in 41s
     el.classList.remove('on');
     if (el === sheetA) { more.classList.remove('on'); more.setAttribute('aria-expanded', 'false'); }
     if (el === sheetB) { model.classList.remove('on'); model.setAttribute('aria-expanded', 'false'); }
-  }
-
-  /* ---------------------------------------------------------- 更多工具 */
-  function fabItems() {
-    return [
-      {
-        icon: 'image', t: '图片', s: '从相册选择',
-        act: function () { closeFabMenu(); input.focus(); }
-      },
-      {
-        icon: 'at', t: '文件引用', s: '输入 @ 打开文件列表',
-        act: function () {
-          closeFabMenu();
-          input.focus();
-          var v = input.value;
-          var at = v.length;
-          input.value = v + (v && !/\s$/.test(v) ? ' ' : '') + '@';
-          prevLen = input.value.length;
-          S.triggerAt = input.value.length - 1;
-          S.triggerChar = '@';
-          openDrawer('type', 'files');
-          input.setSelectionRange(input.value.length, input.value.length);
-          syncActions();
-          requestLayout(true);
-        }
-      },
-      {
-        icon: 'slash', t: '指令', s: '输入 / 打开指令列表',
-        act: function () {
-          closeFabMenu();
-          input.focus();
-          var v = input.value;
-          input.value = v + (v && !/\s$/.test(v) ? ' ' : '') + '/';
-          prevLen = input.value.length;
-          S.triggerAt = input.value.length - 1;
-          S.triggerChar = '/';
-          openDrawer('type', 'commands');
-          input.setSelectionRange(input.value.length, input.value.length);
-          syncActions();
-          requestLayout(true);
-        }
-      },
-      {
-        icon: 'mic', t: '语音输入', s: S.asr ? '已配置 ASR · 录音按钮已显示' : '未配置 ASR',
-        act: function () {
-          S.asr = !S.asr;
-          if (!S.asr) { S.recording = false; clearTimeout(recTimer); }
-          syncActions();
-          syncSheet();
-          renderFabMenu();
-          requestLayout(true);
-        }
-      },
-      {
-        icon: 'queue', t: '排队消息', s: '把当前输入或一条示例放进队列',
-        act: function () {
-          closeFabMenu();
-          addQueue('');
-        }
-      },
-      {
-        icon: 'trash', t: '清空队列', s: S.queue.length ? S.queue.length + ' 条待发送' : '队列是空的',
-        act: function () {
-          clearQueue();
-          renderFabMenu();
-        }
-      }
-    ];
-  }
-
-  function renderFabMenu() {
-    fmIn.textContent = '';
-    fabItems().forEach(function (d) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cp-item hasico';
-      b.innerHTML = '<span class="cp-item-ico">' + icon(d.icon) + '</span>' +
-        '<span class="cp-item-t"></span><span class="cp-item-s"></span>';
-      b.querySelector('.cp-item-t').textContent = d.t;
-      b.querySelector('.cp-item-s').textContent = d.s;
-      b.addEventListener('click', d.act);
-      fmIn.appendChild(b);
-    });
-    var h = Math.min(384, fmIn.scrollHeight);
-    root.style.setProperty('--fm-h', px(h));
-  }
-
-  function openFabMenu() {
-    closeDrawer(false);
-    renderFabMenu();
-    fabMenu.classList.add('on');
-    fabScrim.classList.add('on');
-    fab.setAttribute('aria-expanded', 'true');
-    S.fabMenu = true;
-  }
-
-  function closeFabMenu() {
-    if (!S.fabMenu) return;
-    S.fabMenu = false;
-    fabMenu.classList.remove('on');
-    fabScrim.classList.remove('on');
-    fab.setAttribute('aria-expanded', 'false');
   }
 
   /* -------------------------------------------------------------- 事件 */
@@ -4519,7 +4380,6 @@ BUILD SUCCESSFUL in 41s
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       if (S.drawer || S.edit) { e.stopPropagation(); closeDrawer(true); return; }
-      if (S.fabMenu) { e.stopPropagation(); closeFabMenu(); return; }
       if (S.full) { e.stopPropagation(); setFull(false); return; }
     }
     if (e.key !== 'Enter' || e.isComposing) return;
@@ -4639,23 +4499,6 @@ BUILD SUCCESSFUL in 41s
     closeEdit(true);
   });
 
-  /* FAB / 菜单 */
-  fab.addEventListener('click', function (e) {
-    e.stopPropagation();
-    if (S.fabMenu) { closeFabMenu(); return; }
-    // FAB 在输入栏外，点它会先让 textarea 失焦。这里把收起动作提前到同一帧，
-    // 菜单的 bottom 和输入栏的高度才会一起走，过渡中途不会互相压住。
-    if (S.focus) {
-      S.focus = false;
-      input.blur();
-      bar.classList.remove('open');
-      syncActions();
-      requestLayout(true);
-    }
-    openFabMenu();
-  });
-  fabScrim.addEventListener('click', closeFabMenu);
-
   /* Sheet 开关 / 按钮 */
   sheetA.addEventListener('click', function (e) {
     if (e.target === sheetA) closeSheet(sheetA);
@@ -4681,22 +4524,6 @@ BUILD SUCCESSFUL in 41s
     requestLayout(true);
   });
 
-  setFab.addEventListener('click', function () {
-    S.fabHidden = !S.fabHidden;
-    if (S.fabHidden) closeFabMenu();
-    syncSheet();
-    requestLayout(true);
-  });
-
-  fabSeg.addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-size]');
-    if (!b) return;
-    S.fabSize = +b.dataset.size;
-    closeFabMenu();
-    syncSheet();
-    requestLayout(true);
-  });
-
   thinkSeg.addEventListener('click', function (e) {
     var b = e.target.closest('button[data-think]');
     if (!b) return;
@@ -4711,18 +4538,10 @@ BUILD SUCCESSFUL in 41s
   });
   qClear.addEventListener('click', clearQueue);
 
-  /* 点击别处收起浮层 */
-  document.addEventListener('click', function (e) {
-    if (S.fabMenu && !fabMenu.contains(e.target) && !fab.contains(e.target)) {
-      closeFabMenu();
-    }
-  });
-
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (sheetA.classList.contains('on')) { closeSheet(sheetA); return; }
     if (sheetB.classList.contains('on')) { closeSheet(sheetB); return; }
-    if (S.fabMenu) { closeFabMenu(); return; }
     if (S.drawer || S.edit) { closeDrawer(true); return; }
     if (S.full) { setFull(false); }
   });
@@ -4747,7 +4566,6 @@ BUILD SUCCESSFUL in 41s
       if (off) {
         closeSheet(sheetA);
         closeSheet(sheetB);
-        closeFabMenu();
         closeDrawer(!!S.edit);
         if (S.focus) input.blur();
         S.focus = false;
@@ -4776,7 +4594,6 @@ BUILD SUCCESSFUL in 41s
   syncActions();
   renderQueue();
   renderDrawer('shortcuts', false);
-  renderFabMenu();
   buildModelList();
   syncSheet();
   drawCtx();
