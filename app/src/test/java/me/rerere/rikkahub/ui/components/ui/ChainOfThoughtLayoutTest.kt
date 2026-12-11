@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -35,7 +36,11 @@ class ChainOfThoughtLayoutTest {
     @Test
     fun `card history with visible tail opens without any tap`() {
         host {
-            ChainOfThought(steps = listOf(1, 2, 3), collapsedVisibleCount = 2) {
+            ChainOfThought(
+                modifier = Modifier.testTag("chain"),
+                steps = listOf(1, 2, 3),
+                collapsedVisibleCount = 2,
+            ) {
                 Box(Modifier.height(30.dp).testTag("tail-$it"))
             }
         }
@@ -72,8 +77,7 @@ class ChainOfThoughtLayoutTest {
         compose.onNodeWithTag("body").assertHeightIsEqualTo(320.dp)
         clickHeader()
         compose.waitForIdle()
-        clickHeader()
-        compose.onNodeWithTag("chain").assertHeightIsEqualTo(0.dp)
+        compose.onNodeWithTag("body").assertDoesNotExist()
         clickHeader()
         compose.onNodeWithTag("body").assertHeightIsEqualTo(320.dp)
     }
@@ -151,7 +155,7 @@ class ChainOfThoughtLayoutTest {
 
     private fun host(content: @Composable () -> Unit) {
         compose.setContent {
-            MaterialTheme {
+            MaterialTheme(motionScheme = SnapTestMotionScheme) {
                 LazyColumn(Modifier.size(360.dp, 600.dp)) { item { content() } }
             }
         }

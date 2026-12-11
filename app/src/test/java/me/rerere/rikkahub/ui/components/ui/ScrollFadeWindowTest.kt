@@ -71,24 +71,20 @@ class ScrollFadeWindowTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("window").assertHeightIsEqualTo(cap)
-        compose.mainClock.autoAdvance = false
         compose.runOnIdle { windowed.value = false }
-        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         compose.onNodeWithTag("window").assertHeightIsEqualTo(320.dp)
         compose.runOnIdle { open.value = false }
-        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         compose.onNodeWithTag("window").assertHeightIsEqualTo(0.dp)
         compose.runOnIdle { open.value = true }
-        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         compose.onNodeWithTag("window").assertHeightIsEqualTo(320.dp)
     }
 
     private fun host(content: @Composable () -> Unit) {
         compose.setContent {
-            MaterialTheme {
+            MaterialTheme(motionScheme = SnapTestMotionScheme) {
                 LazyColumn(Modifier.size(360.dp, 600.dp)) {
                     item { Column { content() } }
                 }
