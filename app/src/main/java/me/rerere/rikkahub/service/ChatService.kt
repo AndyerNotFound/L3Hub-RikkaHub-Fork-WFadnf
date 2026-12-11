@@ -45,7 +45,7 @@ import me.rerere.rikkahub.data.ai.TranslationHandler
 import me.rerere.rikkahub.data.ai.guidanceToolPart
 import me.rerere.rikkahub.data.ai.isInjectedTool
 import me.rerere.rikkahub.data.ai.stepsSinceLastGuidance
-import me.rerere.rikkahub.data.ai.stepsSinceLastTodoReminder
+import me.rerere.rikkahub.data.ai.todoReminderDue
 import me.rerere.rikkahub.data.ai.todoReminderToolPart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
@@ -53,7 +53,6 @@ import me.rerere.rikkahub.data.ai.subagent.SubAgentResultStore
 import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
 import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
-import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
 import me.rerere.rikkahub.data.ai.transformers.withOcrResults
 import me.rerere.rikkahub.data.chat.DraftStore
@@ -763,8 +762,8 @@ class ChatService(
      * 这一批要插进本轮的合成工具调用。
      *
      * 通知排在最前，清单居中，引导排在最后——模型最后读到的是用户新给的指令。
-     * 清单每一批都补一份（模型这一批刚写过清单时跳过），不受引导间隔约束；
-     * 它带的是当前进度，不是一次性指令。
+     * 清单按自己的间隔补当前进度，不受引导间隔约束，也不因刚调用 todo_write 而跳过；
+     * 请求组装时还会用最新清单校对提醒，避免插入后用户又改了任务。
      *
      * [current] 为 null 表示这是一轮的第一步，模型还没动过手。这时只放通知，不插引导和清单：
      * 否则回答开头会凭空出现一条工具调用，而引导本来该出现在「跑到一半」的时候。
@@ -788,7 +787,7 @@ class ChatService(
 
         val step = current.stepCount ?: 0
 
-        // 清单：工具或提醒开关关掉就整块跳过；间隔没到也跳过。只有「这一批刚写完清单」时不重复贴
+        // 清单：只按开关、活动项和提醒间隔判断；todo_write 的固定回执不能代替当前任务。
         if (assistant.todoRemindersOn() &&
             state.value.todos.hasActiveTodo() &&
             current.todoReminderDue(assistant.todoReminderInterval)
@@ -804,18 +803,6 @@ class ChatService(
             parts += guidanceToolPart(guidance, step)
         }
         return parts
-    }
-
-    /** 这一批该不该补清单：刚写完清单不补，间隔没到也不补 */
-    private fun UIMessage.todoReminderDue(interval: Int): Boolean {
-        val lastTool = (parts.lastOrNull() as? UIMessagePart.Tool)?.takeIf { it.isExecuted }
-        if (lastTool != null &&
-            lastTool.toolName == TODO_WRITE_TOOL_NAME
-        ) {
-            return false
-        }
-        val sinceLast = stepsSinceLastTodoReminder()
-        return sinceLast == null || sinceLast >= interval.coerceIn(1, 4)
     }
 
     /** 会话空闲时从收件箱开始下一轮：先发用户输入，只剩通知时单独开一轮 */

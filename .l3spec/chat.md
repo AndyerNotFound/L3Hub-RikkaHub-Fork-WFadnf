@@ -240,7 +240,11 @@
   - 当前项已有稳定 ID 时正文为 `Current task: <序号>. <正文> [id=<ID>]`；缺 ID 的旧项不临时生成 ID。
   - `todo_write` 新增必须 `{action:"add", content, status?}`；更新优先 `{id, content?, status?}`、兼容 index，正文不触发新增。
   - 旧版已知 ID 行兼容更新；未知/歧义 ID、无定位旧快照、冲突定位和非法或超容量操作整批拒绝，失败带错误标记，成功才回 `Succeed`。
-  - 已有 ID、纯更新归属和省略字段均保持；工具覆写运行时使用当前 schema 并附加协议约束，不改保存的覆写。此处不改变提醒时机或 UI 操作入口。
+  - 已有 ID、纯更新归属和省略字段均保持；工具覆写运行时使用当前 schema 并附加协议约束，不改保存的覆写或 UI 操作入口。
+  - 每步请求按最新清单提醒；`todo_write` 的 `Succeed` 不代替当前任务，不再触发提醒跳过。
+  - 仅当前助手消息中、同一步且位于工具批次尾部的应用提醒参与去重；历史提醒不抑制最新提醒。
+    同批提醒过时则只在请求副本原位更新，同批重复只留一份，保持「通知 → 清单 → 引导」；否则追加独立合成 user 消息。
+  - 卡片仍按 1–4 步间隔插入；关闭 Todo/提醒开关或全部完成/取消时，本批和历史提醒都不发给模型，会话历史不改。
 - `ask_user` 问答：`BubbleChatQuestion`；标题为第一个问题原文（多问题时「询问 %d 个问题」`chat_message_tool_ask_questions`），`titleSmall` `secondary`；展开后每个问题 `bodySmall` + 选项 `FilterChip`（`labelSmall`）+ 多行输入框（`minLines 1 / maxLines 3`）；底部 `FilledTonalButton`「提交」（`chat_message_tool_submit`，`Tick01` 16dp），已回答的问题显示 `bodySmall` `primary` 文本。
 - 图表：`chart_display` 成功时在正文位置直接渲染 `ChartCard`（不走折叠卡）。
 

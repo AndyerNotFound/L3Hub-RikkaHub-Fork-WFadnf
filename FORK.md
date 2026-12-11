@@ -1008,15 +1008,19 @@ UIMessagePart.Tool(
 - 有待办却没有一项在进行中时（用户手动删掉了正在做的那一项，或把它退回未开始），
   报第一条未开始的，让模型知道从哪一项接；这只是提醒里的说法，清单本身不动。
 - 缺 ID 的旧项保留旧提醒形状，兼容序号更新；读取提醒时不临时分配未落库 ID。
-- 全部完成或取消后提醒为空，两个注入点都不发。
+- 全部完成或取消后提醒为空，两个注入点都不发；请求展开时也不再发送历史清单提醒。
 
 **前缀缓存**：清单不进系统提示词、不进工具定义——那两块在请求最前面，改一个字节整段缓存就作废。
 `TodoStateTransformer` 也不再把它并进最后一条真实 user 消息：那条消息的文本每轮都被改写，
-前缀里凡是包含它的部分全部失去缓存。现在它只作为一条独立的合成 user 消息追加到请求末尾，
-已有消息一个字节都不动，跨轮时前缀完整保留。这条消息只在组装请求时存在，不落库。
+前缀里凡是包含它的部分全部失去缓存。没有本批提醒时，只追加一条独立的合成 user 消息；
+有本批提醒时，只在请求副本中校对那条提醒。真实消息和活动清单的历史提醒不变，不写回会话。
 
-同一个请求里只出现一份清单：本轮（最后一条真实 user 消息之后）刚调过 `todo_write` 时不贴
-——这里的清单是快照，和工具结果对不上；末尾已有这一步插入的清单提醒时也不贴，那一份是实时值。
+**写后提醒与去重（任务 2）**：`todo_write` 成功仍只回 `Succeed`，不能代替当前任务。
+每一步请求用 `liveTodos()` 读取最新清单，不再因本轮调用过 `todo_write` 而跳过提醒。
+只有当前助手消息中、步号等于 `stepCount`、且后面没有模型正文或真实工具的批次尾部提醒才参与去重；
+历史提醒不能挡住最新提醒。同批正文过时就在原位置更新，同批重复提醒只保留一份，通知和引导顺序不变。
+请求期追加的消息带内部 metadata 标记，重复转换会校对或移除自身，不按正文匹配用户消息。
+全部完成/取消或关闭提醒时，本批和历史提醒均不再发给模型；界面与持久化历史保持原样。
 
 ### 什么时候插
 
@@ -1028,9 +1032,13 @@ UIMessagePart.Tool(
   而引导本意是「跑到一半」才出现。
 - 末尾已经是合成调用时整批跳过：上下文超限后这一步会重装，`appendPendingParts` 会被再调一次，
   而中间没有跑过新的工具批次，这一批已经在消息里了。
-- 清单只在**文本和上一次注入的不一样**时插；没变就交给请求尾部的 `TodoStateTransformer`（它每一步都会贴），
-  `withTodoState` 看到末尾已有清单提醒时也不再另附一份——否则同一个请求里会出现两份不一样的清单。
-  它往请求尾部追加一条独立消息，不改动已有消息（见上一节）。
+- 清单卡片按 `todoReminderInterval`（1–4 步）插入；是否刚执行过 `todo_write` 不影响这个判断。
+  间隔未到或尚未插过卡片时，`TodoStateTransformer` 仍保证本次请求有最新当前任务；
+  已有本批提醒就原位校对并去重，否则追加一条请求期消息（见上一节）。
+
+任务 2 回归覆盖 `TodoToolsTest`（用户补 B 后完成 A、后续普通工具仍能接续提醒）、
+`TodoStateTransformerTest`（历史/本批识别、过时刷新、去重、幂等、旧数据）和
+`GuidanceInjectionTest`（写后间隔、展开顺序、开关关闭和无活动项）。这些 Kotlin 用例需由获准 CI 执行。
 
 ### 单轮与多轮
 
@@ -1063,7 +1071,7 @@ app/.../data/ai/GuidanceInjection.kt             新增：合成工具调用、�
 app/.../service/ConversationInbox.kt             引导的加入/取用/切换模式/取消
 app/.../service/ChatService.kt                   takeInjectionParts：通知 + 清单去重 + 引导
 app/.../data/ai/ChatRequestFactory.kt            takePendingParts 传入本轮消息
-app/.../data/ai/transformers/TodoStateTransformer.kt  末尾已有清单提醒时不再重贴
+app/.../data/ai/transformers/TodoStateTransformer.kt  按最新值校对同批提醒，历史提醒不抑制新提醒
 app/.../data/datastore/Settings*.kt              guide_messages 字段与序列化
 app/.../ui/components/ai/GuidancePanel.kt        新增：生效中的引导卡片
 app/.../ui/components/ai/ChatInput.kt            闪电按钮的引导区与长按、引导卡片插在队列上方

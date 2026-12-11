@@ -6,13 +6,19 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.hasToolError
+import me.rerere.rikkahub.data.ai.expandInjectedTools
+import me.rerere.rikkahub.data.ai.todoReminderDue
+import me.rerere.rikkahub.data.ai.todoReminderToolPart
 import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_RESULT
 import me.rerere.rikkahub.data.ai.tools.local.buildTodoPrompt
 import me.rerere.rikkahub.data.ai.tools.local.executeTodoWrite
 import me.rerere.rikkahub.data.ai.tools.local.parseTodoOperations
 import me.rerere.rikkahub.data.ai.tools.local.todoWriteParameters
+import me.rerere.rikkahub.data.ai.transformers.withTodoState
 import me.rerere.rikkahub.data.model.MAX_TODO_ITEMS
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
@@ -292,6 +298,45 @@ class TodoToolsTest {
         assertSucceeded(store.execute("""{"todos":[]}"""))
         assertEquals(original, store.todos)
         assertTrue(store.keepOwnerOnWrites.isEmpty())
+    }
+
+    @Test
+    fun `the request after completing A includes user-added B and its stable identity`() = runTest {
+        val store = Store(listOf(TodoItem("A", TodoStatus.IN_PROGRESS, id = "task-a")))
+        val oldReminder = todoReminderToolPart(store.todos, step = 1)!!
+        // 请求发出后用户补了 B；完成 A 的工具执行必须接住最新清单，而不是轮次开始时的快照。
+        store.todos = store.todos + TodoItem("B", TodoStatus.PENDING, id = "task-b")
+        val arguments = """{"todos":[{"id":"task-a","status":"completed"}]}"""
+        val output = store.execute(arguments)
+        assertSucceeded(output)
+        val write = UIMessagePart.Tool(
+            toolCallId = "write-a", toolName = "todo_write", input = arguments, output = output,
+        )
+        val messages = listOf(
+            UIMessage.user("先做 A"),
+            UIMessage(role = MessageRole.ASSISTANT, parts = listOf(oldReminder, write), stepCount = 2),
+        )
+
+        listOf(1, 4).forEach { interval ->
+            val current = messages.last()
+            // 覆盖服务端本批已插提醒，以及间隔未到、由转换器兜底的两条路径。
+            val batch = if (current.todoReminderDue(interval)) {
+                current.copy(parts = current.parts + todoReminderToolPart(store.todos, step = 2)!!)
+            } else {
+                current
+            }
+            val request = (messages.dropLast(1) + batch).withTodoState(store.todos).expandInjectedTools()
+            assertEquals("Current task: 2. B [id=task-b]", request.last().toText())
+            assertEquals(1, request.count { it.toText() == "Current task: 2. B [id=task-b]" })
+        }
+        assertEquals(listOf("task-a", "task-b"), store.todos.map { it.id })
+        assertEquals(TodoStatus.IN_PROGRESS, store.todos.last().status)
+        // 这一轮后面再执行普通工具，历史 todo_write 也不能让提醒再次断档。
+        val read = UIMessagePart.Tool(
+            toolCallId = "read", toolName = "read", input = "{}", output = listOf(UIMessagePart.Text("ok")),
+        )
+        val later = messages.dropLast(1) + messages.last().copy(parts = messages.last().parts + read, stepCount = 3)
+        assertEquals("Current task: 2. B [id=task-b]", later.withTodoState(store.todos).last().toText())
     }
 
     @Test

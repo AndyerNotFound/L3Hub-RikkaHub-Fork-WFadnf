@@ -501,10 +501,12 @@ class ChatRequestFactory(
         }
         // 收件箱里的通知在请求前拆成独立消息，位置固定，提示词缓存才不会每一步都失效。
         // 合成调用（引导、清单）也在这里换成 user 消息：模型一旦在历史里看到自己调过一个没声明过的工具，
-        // 下一步就会照着再调一次，拿回一个空结果。清单关掉后连历史里已经插过的那几份也不再发
+        // 下一步就会照着再调一次，拿回一个空结果。关闭提醒或全部完成/取消后，历史提醒也不再发。
         val requestMessages = transformedMessages
             .expandNotices()
-            .expandInjectedTools(includeTodoReminders = todoRemindersEnabled)
+            .expandInjectedTools(
+                includeTodoReminders = todoRemindersEnabled && todos.hasActiveTodo(),
+            )
         // 价目表中途改了，这一步之后的入账和消息费用都按新价目算
         val stepModel = turn.model.repriced(livePricing(turn.model))
         val params = TextGenerationParams(

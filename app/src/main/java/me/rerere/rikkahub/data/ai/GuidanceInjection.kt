@@ -108,14 +108,21 @@ fun UIMessage.stepsSinceLastGuidance(): Int? =
 fun UIMessage.stepsSinceLastTodoReminder(): Int? =
     stepsSinceLastInjection { it.isInjectedTool() && it.toolName == TODO_REMINDER_TOOL_NAME }
 
+/** 清单卡片按间隔插入；todo_write 的回执不含当前任务，不能据此跳过提醒。 */
+internal fun UIMessage.todoReminderDue(interval: Int): Boolean {
+    val sinceLast = stepsSinceLastTodoReminder()
+    return sinceLast == null || sinceLast >= interval.coerceIn(1, 4)
+}
+
+/** 注入时记下的步号；缺失或非法的旧参数不能用来证明提醒属于本次请求。 */
+internal fun UIMessagePart.Tool.injectedStep(): Int? =
+    ((inputAsJson() as? JsonObject)?.get("step") as? JsonPrimitive)?.intOrNull
+
 private fun UIMessage.stepsSinceLastInjection(match: (UIMessagePart.Tool) -> Boolean): Int? {
     val injectedAt = parts
         .filterIsInstance<UIMessagePart.Tool>()
         .lastOrNull(match)
-        ?.inputAsJson()
-        // 模型幻觉出来的同名调用参数不是我们写的，取不到步号就当没插过
-        ?.let { element -> (element as? JsonObject)?.get("step") as? JsonPrimitive }
-        ?.intOrNull
+        ?.injectedStep()
         ?: return null
     return ((stepCount ?: 0) - injectedAt).coerceAtLeast(0)
 }
