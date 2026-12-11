@@ -80,6 +80,8 @@ object SavedStateBudget {
     /** 叶子估算之和。便宜、不碰 Parcel，平时只用这一个。 */
     internal fun estimateSize(bundle: Bundle): Int = estimateBundle(bundle, 0)
 
+    // 类型未知，只能走泛型 get；AndroidX 自己也是这么摸 Bundle 的
+    @Suppress("DEPRECATION")
     private fun estimateBundle(bundle: Bundle, depth: Int): Int {
         if (depth > MAX_DEPTH) return 0
         var total = 0
@@ -115,6 +117,7 @@ object SavedStateBudget {
      */
     private fun collectLeaves(root: Bundle): List<Pair<SavedStateLeaf, Pair<Bundle, String>>> {
         val out = mutableListOf<Pair<SavedStateLeaf, Pair<Bundle, String>>>()
+        @Suppress("DEPRECATION")
         fun visit(bundle: Bundle, prefix: String, depth: Int) {
             if (depth > MAX_DEPTH) return
             for (key in bundle.keySet().toList()) {
