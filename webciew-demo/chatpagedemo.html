@@ -324,9 +324,9 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .stream{
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
   /* 底下让出输入栏 + 队列/FAB + 上下文条的高度，最后一条消息才滚得出来。
-     收起态是 88 + 36 + 72 + 8 = 204，再加安全区；展开时消息会被卡片盖住，
-     用户还在打字，不跟着长。 */
-  padding:18px var(--pad) calc(204px + env(safe-area-inset-bottom));
+     收起态合计 24 + 48 + 8 + 20 + 8 + 48 = 156，给到 188 留一点余地，再加安全区；
+     展开时消息会被卡片盖住，用户还在打字，不跟着长。 */
+  padding:18px var(--pad) calc(188px + env(safe-area-inset-bottom));
   display:flex; flex-direction:column; gap:16px;
 }
 
@@ -953,17 +953,17 @@ code{
 /* ============================================================================
    20. 输入栏：Material 3 卡片
    ----------------------------------------------------------------------------
-   收起 24 / 64 / 32 / 2dp 外描边 / 8 内边距；展开 8 / ≤192 / 32。
+   收起 24 / 48 / 24 / 2dp 外描边 / 0 内边距；展开 8 / ≤192 / 32。
    所有几何都写进 CSS 变量，JS 只改目标值，过渡交给 CSS：
    这样 384ms 内被打断时，浏览器会从当前插值形状接着变，而不是重头再来。
    ============================================================================ */
 .cp-root{
   position:absolute; inset:0; z-index:30; pointer-events:none;
 
-  --ib-l:24px; --ib-r:24px; --ib-b:24px; --ib-h:64px;
+  --ib-l:24px; --ib-r:24px; --ib-b:24px; --ib-h:48px;
   --input-h:48px; --model-w:48px; --rgroup-w:48px;
   --fab:48px; --fab-w:48px; --fab-ico:24px; --row-h:48px;
-  --d-l:24px; --d-r:24px; --d-clip-b:24px; --d-card-b:64px; --d-h:0px;
+  --d-l:24px; --d-r:24px; --d-clip-b:24px; --d-card-b:48px; --d-h:0px;
   --q-h:48px; --fm-w:344px; --fm-h:0px;
   --t:384ms; --t-f:512ms;
   --ease:cubic-bezier(.2,0,0,1);
@@ -1297,7 +1297,9 @@ html[data-theme="dark"] .cp-root{
   position:absolute; left:var(--ib-l); right:var(--ib-r);
   bottom:var(--ib-b); height:var(--ib-h);
   z-index:30; pointer-events:auto;
-  background:var(--s0); border-radius:32px;
+  /* 48 高的卡片，圆角取半高 24 才是真药丸；展开时长到 128 以上再交回 32。
+     radius 大于半高时浏览器会按比例缩，视觉上仍是 24，但插值会跳，所以显式给。 */
+  background:var(--s0); border-radius:24px;
   box-shadow:0 0 0 2px var(--outline-v), var(--shadow-float);
   transition:
     left var(--t) var(--ease), right var(--t) var(--ease),
@@ -1307,6 +1309,7 @@ html[data-theme="dark"] .cp-root{
   overflow:hidden;
   isolation:isolate;
 }
+.cp-bar.open{border-radius:32px}
 .cp-bar.full{
   z-index:38;
   box-shadow:0 0 0 2px var(--outline-v), 0 24px 64px rgba(20,22,30,.24);
@@ -1325,9 +1328,9 @@ html[data-theme="dark"] .cp-root{
    位置和尺寸都显式给值，Container transform 才有形可插值。 */
 .cp-input{
   position:absolute; z-index:2;
-  left:calc(8px + 48px + 2px + var(--model-w) + 4px);
-  right:calc(8px + var(--rgroup-w) + 4px);
-  top:8px; height:var(--input-h);
+  left:calc(48px + 2px + var(--model-w) + 4px);
+  right:calc(var(--rgroup-w) + 4px);
+  top:0; height:var(--input-h);
   margin:0; padding:12px 8px;
   border:0; resize:none; outline:none;
   background:transparent; color:var(--ink);
@@ -1347,12 +1350,17 @@ html[data-theme="dark"] .cp-root{
 
 /* 按钮组 */
 .cp-group{
-  position:absolute; bottom:8px; z-index:3;
+  /* 收起时按钮组顶到卡片边（48 高塞不下 8 的内边距），展开再退 8。 */
+  position:absolute; bottom:0; z-index:3;
   display:flex; align-items:center;
+  transition:bottom var(--t) var(--ease);
 }
-.cp-left{left:8px}
-.cp-right{right:8px; width:var(--rgroup-w); justify-content:flex-end;
-  transition:width var(--t) var(--ease)}
+.cp-bar.open .cp-group{bottom:8px}
+.cp-left{left:0; transition:left var(--t) var(--ease)}
+.cp-bar.open .cp-left{left:8px}
+.cp-right{right:0; width:var(--rgroup-w); justify-content:flex-end;
+  transition:width var(--t) var(--ease), right var(--t) var(--ease)}
+.cp-bar.open .cp-right{right:8px}
 .cp-btn{
   position:relative; flex:none;
   width:48px; height:48px; padding:0;
@@ -3664,7 +3672,7 @@ BUILD SUCCESSFUL in 41s
       var th = inputContentH(W - 96);
       h = clamp(80 + th, 128, 192);
     } else {
-      h = 64;
+      h = 48;
     }
 
     var rw = rightGroupW();
@@ -4049,7 +4057,7 @@ BUILD SUCCESSFUL in 41s
     }
     if (!v) {
       var pool = [
-        '先别改结构，只把收起高度改成 64。',
+        '先别改结构，只把收起高度改成 48。',
         '顺便把按钮组的 2dp 间距补上。',
         '跑一遍 392 宽的截图，看看右侧按钮起没起。'
       ];
