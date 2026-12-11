@@ -136,6 +136,10 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric 初始化字体时会通过 ServiceLoader 碰到 Apache SSHD 的
+        // RootedFileSystemProvider；它的 slf4j android 后端会在 JVM 单测里调用
+        // android.util.Log.isLoggable。返回默认值，避免非测试目标的 Android 桩抛错。
+        unitTests.isReturnDefaultValues = true
     }
     sourceSets {
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
