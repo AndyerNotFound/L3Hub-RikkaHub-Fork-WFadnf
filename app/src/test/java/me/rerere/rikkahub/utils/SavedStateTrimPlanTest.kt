@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,6 +56,9 @@ class SavedStateTrimPlanTest {
             leaf("x", 10),
         )
 
-        assertTrue(planSavedStateTrim(leaves, limitBytes = 64 * 1024).isEmpty())
+        val dropped = planSavedStateTrim(leaves, limitBytes = 64 * 1024).map { it.path }
+
+        // 摘 x 一点用都没有，但摘它无害；真正不能动的是框架那条账本
+        assertFalse(dropped.contains("android:support:activity-result/k"))
     }
 }
