@@ -5,8 +5,12 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
+import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_PROTOCOL
+import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.todoWriteParameters
 import me.rerere.rikkahub.data.model.ToolOverride
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolOverridesTest {
@@ -99,5 +103,57 @@ class ToolOverridesTest {
         assertEquals("", result.description)
         assertEquals("", result.systemPrompt(Model(), emptyList()))
         assertEquals(defaultSchema, result.parameters())
+    }
+
+    private fun todoTool() = tool().copy(
+        name = TODO_WRITE_TOOL_NAME,
+        description = TODO_WRITE_PROTOCOL,
+        parameters = ::todoWriteParameters,
+    )
+
+    @Test
+    fun `todo legacy schema cannot replace the running protocol and stored overrides are unchanged`() {
+        val legacy = ToolOverride(
+            name = TODO_WRITE_TOOL_NAME,
+            description = "Pass the full list every time: it replaces the previous one.",
+            instructions = "Always resend the full task list.",
+            parameters = """{"type":"object","properties":{"todos":{"type":"array","items":{"type":"object","required":["content"]}}}}""",
+        )
+        val saved = listOf(legacy)
+
+        val result = applyToolOverrides(listOf(todoTool()), saved).single()
+
+        assertEquals(todoWriteParameters(), result.parameters())
+        assertTrue(result.description.startsWith(legacy.description!!))
+        assertTrue(result.description.endsWith(TODO_WRITE_PROTOCOL))
+        val instructions = result.systemPrompt(Model(), emptyList())
+        assertTrue(instructions.startsWith(legacy.instructions!!))
+        assertTrue(instructions.endsWith(TODO_WRITE_PROTOCOL))
+        assertEquals(listOf(legacy), saved)
+        assertEquals(legacy.parameters, saved.single().parameters)
+    }
+
+    @Test
+    fun `a todo description only override retains the runtime schema and system prompt`() {
+        val result = applyToolOverrides(
+            listOf(todoTool()),
+            listOf(ToolOverride(name = TODO_WRITE_TOOL_NAME, description = "custom wording")),
+        ).single()
+
+        assertEquals("custom wording\n\n$TODO_WRITE_PROTOCOL", result.description)
+        assertEquals(todoWriteParameters(), result.parameters())
+        assertEquals("default instructions", result.systemPrompt(Model(), emptyList()))
+    }
+
+    @Test
+    fun `even blank todo overrides cannot remove the protocol constraints`() {
+        val result = applyToolOverrides(
+            listOf(todoTool()),
+            listOf(ToolOverride(name = TODO_WRITE_TOOL_NAME, description = "", instructions = "", parameters = "{}")),
+        ).single()
+
+        assertTrue(result.description.endsWith(TODO_WRITE_PROTOCOL))
+        assertTrue(result.systemPrompt(Model(), emptyList()).endsWith(TODO_WRITE_PROTOCOL))
+        assertEquals(todoWriteParameters(), result.parameters())
     }
 }

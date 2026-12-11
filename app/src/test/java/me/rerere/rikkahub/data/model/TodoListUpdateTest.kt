@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,6 +13,9 @@ class TodoListUpdateTest {
         TodoItem(content = content, status = status, id = "id-$content")
 
     private fun statuses(todos: List<TodoItem>) = todos.map { it.status }
+
+    private fun add(content: String, status: TodoStatus? = null) =
+        TodoOperation(content = content, status = status, action = TodoOperationAction.ADD)
 
     private fun List<TodoItem>.apply(vararg operations: TodoOperation) =
         applyTodoOperations(operations.toList())
@@ -28,8 +32,8 @@ class TodoListUpdateTest {
     @Test
     fun `new tasks are appended in the given order and default to pending`() {
         val result = sample.apply(
-            TodoOperation(content = "docs"),
-            TodoOperation(content = "release"),
+            add(content = "docs"),
+            add(content = "release"),
         )
 
         assertEquals(listOf("read", "edit", "test", "ship", "docs", "release"), result.todos.map { it.content })
@@ -40,31 +44,30 @@ class TodoListUpdateTest {
 
     @Test
     fun `a new task may be created directly in progress`() {
-        val result = emptyList<TodoItem>().apply(TodoOperation(content = "first", status = TodoStatus.IN_PROGRESS))
+        val result = emptyList<TodoItem>().apply(add(content = "first", status = TodoStatus.IN_PROGRESS))
 
         assertEquals(listOf(TodoStatus.IN_PROGRESS), statuses(result.todos))
         assertEquals("first", result.todos.single().content)
     }
 
     @Test
-    fun `adding beyond the limit is ignored and the rest of the list is untouched`() {
+    fun `adding beyond the limit rejects the batch including earlier updates`() {
         val full = (1..MAX_TODO_ITEMS).map { item("task$it") }
 
-        val result = full.apply(
-            TodoOperation(content = "one more"),
-            TodoOperation(index = 1, status = TodoStatus.COMPLETED),
-        )
+        assertThrows(IllegalArgumentException::class.java) {
+            full.apply(
+                TodoOperation(index = 1, status = TodoStatus.COMPLETED),
+                add(content = "one more"),
+            )
+        }
 
-        // 超出的那条不加，但同一批里的更新照常生效
-        assertEquals(MAX_TODO_ITEMS, result.todos.size)
-        assertEquals(TodoStatus.COMPLETED, result.todos[0].status)
-        assertEquals("task$MAX_TODO_ITEMS", result.todos.last().content)
-        assertFalse(result.addedTasks)
+        assertEquals(MAX_TODO_ITEMS, full.size)
+        assertTrue(full.all { it.status == TodoStatus.PENDING })
     }
 
     @Test
     fun `new task text is cut to the length limit`() {
-        val result = emptyList<TodoItem>().apply(TodoOperation(content = "x".repeat(MAX_TODO_TEXT_CHARS + 50)))
+        val result = emptyList<TodoItem>().apply(add(content = "x".repeat(MAX_TODO_TEXT_CHARS + 50)))
 
         assertEquals(MAX_TODO_TEXT_CHARS, result.todos.single().content.length)
     }
@@ -72,8 +75,8 @@ class TodoListUpdateTest {
     @Test
     fun `each new task gets its own id`() {
         val result = emptyList<TodoItem>().apply(
-            TodoOperation(content = "a"),
-            TodoOperation(content = "b"),
+            add(content = "a"),
+            add(content = "b"),
         )
 
         val ids = result.todos.map { it.id }
@@ -103,10 +106,120 @@ class TodoListUpdateTest {
     }
 
     @Test
-    fun `an index outside the list changes nothing`() {
-        assertEquals(sample, sample.apply(TodoOperation(index = 5, status = TodoStatus.COMPLETED)).todos)
-        assertEquals(sample, sample.apply(TodoOperation(index = 0, status = TodoStatus.COMPLETED)).todos)
-        assertEquals(sample, sample.apply(TodoOperation(index = -1, status = TodoStatus.COMPLETED)).todos)
+    fun `an index outside the list is rejected`() {
+        listOf(5, 0, -1).forEach { index ->
+            assertThrows(IllegalArgumentException::class.java) {
+                sample.apply(TodoOperation(index = index, status = TodoStatus.COMPLETED))
+            }
+        }
+    }
+
+    @Test
+    fun `index updates with content never append or replace existing ids`() {
+        val original = sample.take(3)
+        val operation = TodoOperation(index = 2, content = "edit again", status = TodoStatus.COMPLETED)
+        val first = original.apply(operation)
+        val repeated = first.todos.apply(operation)
+
+        assertEquals(3, repeated.todos.size)
+        assertEquals(original.map { it.id }, repeated.todos.map { it.id })
+        assertEquals("edit again", repeated.todos[1].content)
+        assertEquals(TodoStatus.COMPLETED, repeated.todos[1].status)
+        assertEquals(first.todos, repeated.todos)
+        assertFalse(first.addedTasks)
+        assertFalse(repeated.addedTasks)
+    }
+
+    @Test
+    fun `id updates with content are repeatable and keep omitted status`() {
+        val operation = TodoOperation(id = "id-edit", content = "renamed")
+        val first = sample.apply(operation)
+        val repeated = first.todos.apply(operation)
+
+        assertEquals(sample.size, repeated.todos.size)
+        assertEquals(sample.map { it.id }, repeated.todos.map { it.id })
+        assertEquals(TodoStatus.IN_PROGRESS, repeated.todos[1].status)
+        assertEquals("renamed", repeated.todos[1].content)
+        assertEquals(first.todos, repeated.todos)
+        assertFalse(first.addedTasks)
+    }
+
+    @Test
+    fun `updates with content still work when the list is full`() {
+        val full = (1..MAX_TODO_ITEMS).map { item("task$it") }
+        val result = full.apply(
+            TodoOperation(id = "id-task1", content = "renamed", status = TodoStatus.COMPLETED),
+        )
+
+        assertEquals(MAX_TODO_ITEMS, result.todos.size)
+        assertEquals(full.map { it.id }, result.todos.map { it.id })
+        assertEquals("renamed", result.todos[0].content)
+        assertEquals(TodoStatus.COMPLETED, result.todos[0].status)
+        assertFalse(result.addedTasks)
+    }
+
+    @Test
+    fun `unknown ids and conflicting locators never fall back to an append or index`() {
+        listOf(
+            TodoOperation(id = "unknown", content = "new text"),
+            TodoOperation(id = "unknown", index = 2, status = TodoStatus.COMPLETED),
+            TodoOperation(id = "id-edit", index = 1, content = "new text"),
+        ).forEach { operation ->
+            assertThrows(IllegalArgumentException::class.java) { sample.apply(operation) }
+        }
+        assertEquals("edit", sample[1].content)
+    }
+
+    @Test
+    fun `matching id and index update the same task`() {
+        val result = sample.apply(TodoOperation(id = "id-test", index = 3, status = TodoStatus.COMPLETED))
+
+        assertEquals(TodoStatus.COMPLETED, result.todos[2].status)
+        assertEquals(sample.map { it.id }, result.todos.map { it.id })
+        assertFalse(result.addedTasks)
+    }
+
+    @Test
+    fun `duplicate stored ids are ambiguous and must not be guessed`() {
+        val duplicates = listOf(item("a"), item("b").copy(id = "id-a"))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            duplicates.apply(TodoOperation(id = "id-a", status = TodoStatus.COMPLETED))
+        }
+    }
+
+    @Test
+    fun `legacy content-only rows and ambiguous additions are rejected`() {
+        listOf(
+            TodoOperation(content = "old snapshot"),
+            TodoOperation(content = "text", id = "id-edit", action = TodoOperationAction.ADD),
+            TodoOperation(content = "text", index = 2, action = TodoOperationAction.ADD),
+        ).forEach { operation ->
+            assertThrows(IllegalArgumentException::class.java) { sample.apply(operation) }
+        }
+    }
+
+    @Test
+    fun `missing legacy ids are filled once by a successful update`() {
+        val legacy = listOf(TodoItem("old"), item("keep"), TodoItem("also old", id = " "))
+        val first = legacy.apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED))
+        val repeated = first.todos.apply(TodoOperation(id = first.todos[0].id, status = TodoStatus.COMPLETED))
+
+        assertEquals("id-keep", first.todos[1].id)
+        assertTrue(first.todos.all { !it.id.isNullOrBlank() })
+        assertEquals(3, first.todos.map { it.id }.toSet().size)
+        assertEquals(first.todos, repeated.todos)
+        assertFalse(first.addedTasks)
+        assertEquals(null, legacy[0].id)
+    }
+
+    @Test
+    fun `same text can be added twice when both additions are explicit`() {
+        val result = emptyList<TodoItem>().apply(add("same"), add("same"))
+
+        assertEquals(listOf("same", "same"), result.todos.map { it.content })
+        assertEquals(2, result.todos.map { it.id }.toSet().size)
+        assertTrue(result.addedTasks)
     }
 
     // ---------- 同一时刻只有一项进行中 ----------
@@ -201,7 +314,7 @@ class TodoListUpdateTest {
     fun `adding a task does not start the next pending one`() {
         val list = listOf(item("done", TodoStatus.COMPLETED), item("later"))
 
-        val result = list.apply(TodoOperation(content = "added"))
+        val result = list.apply(add(content = "added"))
 
         assertEquals(
             listOf(TodoStatus.COMPLETED, TodoStatus.PENDING, TodoStatus.PENDING),
@@ -215,7 +328,7 @@ class TodoListUpdateTest {
     fun `updates and additions in one call are applied in order`() {
         val result = sample.apply(
             TodoOperation(index = 2, status = TodoStatus.COMPLETED),
-            TodoOperation(content = "extra"),
+            add(content = "extra"),
             TodoOperation(index = 4, status = TodoStatus.IN_PROGRESS),
         )
 
@@ -238,7 +351,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `the source list is never mutated`() {
-        sample.apply(TodoOperation(index = 2, status = TodoStatus.COMPLETED), TodoOperation(content = "x"))
+        sample.apply(TodoOperation(index = 2, status = TodoStatus.COMPLETED), add(content = "x"))
 
         assertEquals(TodoStatus.IN_PROGRESS, sample[1].status)
         assertEquals(4, sample.size)
@@ -269,14 +382,33 @@ class TodoListUpdateTest {
     // ---------- 清单提醒 ----------
 
     @Test
-    fun `the reminder carries only the running task and its position`() {
-        assertEquals("Current task: 2. edit", sample.currentTaskPrompt())
+    fun `the stable id in the reminder is directly usable by the update protocol`() {
+        val prompt = sample.currentTaskPrompt()
+        val id = Regex("\\[id=([^]]+)]").find(prompt)!!.groupValues[1]
+        val result = sample.apply(TodoOperation(id = id, status = TodoStatus.COMPLETED))
+
+        assertEquals("id-edit", id)
+        assertEquals(TodoStatus.COMPLETED, result.todos[1].status)
+        assertEquals(sample.map { it.id }, result.todos.map { it.id })
+        assertFalse(result.addedTasks)
+    }
+
+    @Test
+    fun `legacy reminders do not generate unpersisted ids`() {
+        val legacy = listOf(TodoItem("old", TodoStatus.IN_PROGRESS))
+        assertEquals("Current task: 1. old", legacy.currentTaskPrompt())
+        assertEquals(null, legacy.single().id)
+    }
+
+    @Test
+    fun `the reminder carries the running task position and stable id`() {
+        assertEquals("Current task: 2. edit [id=id-edit]", sample.currentTaskPrompt())
     }
 
     @Test
     fun `without a running task the first pending one is announced instead`() {
         // 用户手动删掉了正在做的那一项：还有活要干，模型得知道从哪一项接
-        assertEquals("Current task: 1. a", listOf(item("a"), item("b", TodoStatus.COMPLETED)).currentTaskPrompt())
+        assertEquals("Current task: 1. a [id=id-a]", listOf(item("a"), item("b", TodoStatus.COMPLETED)).currentTaskPrompt())
         // 已完成和取消的不算待办，不能当成当前任务发给模型
         assertEquals("", listOf(item("a", TodoStatus.COMPLETED), item("b", TodoStatus.CANCELLED)).currentTaskPrompt())
         assertEquals("", emptyList<TodoItem>().currentTaskPrompt())

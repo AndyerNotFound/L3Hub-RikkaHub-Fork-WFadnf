@@ -237,6 +237,10 @@
 - 运行时通知（`notice`）：`Notification01` 16dp；标题 `notice.title`；展开显示正文 `bodySmall` 等宽字体，`onSurfaceVariant`。
 - 应用注入的引导：`Notification01`，标题「引导」（`guidance_tool_label`），正文 `bodySmall` `onSurfaceVariant`。
 - 任务清单提醒：`Tick01`，标题「任务清单」（`todo_reminder_tool_label`），正文同上。
+  - 当前项已有稳定 ID 时正文为 `Current task: <序号>. <正文> [id=<ID>]`；缺 ID 的旧项不临时生成 ID。
+  - `todo_write` 新增必须 `{action:"add", content, status?}`；更新优先 `{id, content?, status?}`、兼容 index，正文不触发新增。
+  - 旧版已知 ID 行兼容更新；未知/歧义 ID、无定位旧快照、冲突定位和非法或超容量操作整批拒绝，失败带错误标记，成功才回 `Succeed`。
+  - 已有 ID、纯更新归属和省略字段均保持；工具覆写运行时使用当前 schema 并附加协议约束，不改保存的覆写。此处不改变提醒时机或 UI 操作入口。
 - `ask_user` 问答：`BubbleChatQuestion`；标题为第一个问题原文（多问题时「询问 %d 个问题」`chat_message_tool_ask_questions`），`titleSmall` `secondary`；展开后每个问题 `bodySmall` + 选项 `FilterChip`（`labelSmall`）+ 多行输入框（`minLines 1 / maxLines 3`）；底部 `FilledTonalButton`「提交」（`chat_message_tool_submit`，`Tick01` 16dp），已回答的问题显示 `bodySmall` `primary` 文本。
 - 图表：`chart_display` 成功时在正文位置直接渲染 `ChartCard`（不走折叠卡）。
 

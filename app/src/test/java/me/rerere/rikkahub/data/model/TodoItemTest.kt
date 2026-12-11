@@ -164,4 +164,21 @@ class TodoItemTest {
         // 补一次就固定下来了，再改状态不会换 id
         assertEquals(filled, next.setTodoStatusAt(0, TodoStatus.PENDING)[0].id)
     }
+
+    @Test
+    fun `id repair keeps existing ids and distinct tasks with identical text`() {
+        val legacy = listOf(
+            item("same", id = null),
+            item("same", id = ""),
+            item("same", id = "keep"),
+        )
+
+        val repaired = legacy.ensureTodoIds()
+
+        assertEquals(3, repaired.size)
+        assertEquals(3, repaired.map { it.id }.toSet().size)
+        assertTrue(repaired.all { !it.id.isNullOrBlank() })
+        assertEquals("keep", repaired[2].id)
+        assertEquals(repaired, repaired.ensureTodoIds())
+    }
 }

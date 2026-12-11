@@ -39,7 +39,7 @@ class TodoStateTransformerTest {
         assertEquals(MessageRole.USER, result.last().role)
         assertTrue(result.last().isSynthetic)
         val text = result.last().parts.filterIsInstance<UIMessagePart.Text>().joinToString { it.text }
-        assertEquals("Current task: 2. 改实现", text)
+        assertEquals("Current task: 2. 改实现 [id=t2]", text)
     }
 
     @Test
@@ -51,7 +51,7 @@ class TodoStateTransformerTest {
 
         assertEquals(2, result.size)
         assertEquals(listOf(UIMessagePart.Text("hi")), result[0].parts)
-        assertEquals("Current task: 2. 改实现", (result[1].parts.single() as UIMessagePart.Text).text)
+        assertEquals("Current task: 2. 改实现 [id=t2]", (result[1].parts.single() as UIMessagePart.Text).text)
     }
 
     @Test

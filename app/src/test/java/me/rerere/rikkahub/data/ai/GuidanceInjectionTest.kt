@@ -18,7 +18,7 @@ import org.junit.Test
 class GuidanceInjectionTest {
     private val todos = listOf(
         TodoItem(content = "读代码", status = TodoStatus.COMPLETED),
-        TodoItem(content = "改注入点", status = TodoStatus.IN_PROGRESS),
+        TodoItem(content = "改注入点", status = TodoStatus.IN_PROGRESS, id = "task-edit"),
     )
 
     @Test
@@ -60,6 +60,7 @@ class GuidanceInjectionTest {
         assertEquals(TODO_REMINDER_TOOL_NAME, part.toolName)
         assertEquals(buildTodoPrompt(todos), part.todoReminderText())
         assertTrue(part.todoReminderText()!!.contains("改注入点"))
+        assertTrue(part.todoReminderText()!!.contains("[id=task-edit]"))
     }
 
     @Test

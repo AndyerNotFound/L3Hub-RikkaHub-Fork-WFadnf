@@ -713,7 +713,7 @@ data class ConversationPageResult(
  * `{"owner":"<uuid>","items":[...]}`。归属必须落库：压缩会把写下 todo_write 的那条
  * 消息裁进摘要，靠「反查哪个节点调过 todo_write」还原会失效，清单就再也清不掉了。
  */
-private fun encodeTodos(todos: List<TodoItem>, ownerNodeId: Uuid?): String =
+internal fun encodeTodos(todos: List<TodoItem>, ownerNodeId: Uuid?): String =
     if (ownerNodeId == null) {
         JsonInstant.encodeToString(todos)
     } else {
@@ -721,7 +721,7 @@ private fun encodeTodos(todos: List<TodoItem>, ownerNodeId: Uuid?): String =
     }
 
 /** 解析 [encodeTodos] 的两种格式，返回（清单, 归属节点）；归属缺失时为 null，由调用方退回推断 */
-private fun decodeTodos(raw: String): Pair<List<TodoItem>, Uuid?> {
+internal fun decodeTodos(raw: String): Pair<List<TodoItem>, Uuid?> {
     val text = raw.ifBlank { "[]" }
     val isObject = text.trimStart().startsWith("{")
     val owner = if (isObject) {
