@@ -56,7 +56,7 @@ class TodoListUpdateTest {
 
         assertThrows(IllegalArgumentException::class.java) {
             full.apply(
-                TodoOperation(index = 1, status = TodoStatus.COMPLETED),
+                TodoOperation(id = "id-task1", status = TodoStatus.COMPLETED),
                 add(content = "one more"),
             )
         }
@@ -88,7 +88,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `an update only changes the status of the addressed task`() {
-        val result = sample.apply(TodoOperation(index = 3, status = TodoStatus.IN_PROGRESS))
+        val result = sample.apply(TodoOperation(id = "id-test", status = TodoStatus.IN_PROGRESS))
 
         // 新的进行中顶掉原来那一项，这是清单「同一时刻只有一项进行中」的约定
         assertEquals(
@@ -100,24 +100,37 @@ class TodoListUpdateTest {
     }
 
     @Test
-    fun `a task can be marked completed or cancelled by index`() {
-        assertEquals(TodoStatus.COMPLETED, sample.apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED)).todos[0].status)
-        assertEquals(TodoStatus.CANCELLED, sample.apply(TodoOperation(index = 1, status = TodoStatus.CANCELLED)).todos[0].status)
+    fun `a task can be marked completed or cancelled by id`() {
+        assertEquals(TodoStatus.COMPLETED, sample.apply(TodoOperation(id = "id-read", status = TodoStatus.COMPLETED)).todos[0].status)
+        assertEquals(TodoStatus.CANCELLED, sample.apply(TodoOperation(id = "id-read", status = TodoStatus.CANCELLED)).todos[0].status)
     }
 
     @Test
-    fun `an index outside the list is rejected`() {
+    fun `an index check outside the list is rejected even with a valid id`() {
         listOf(5, 0, -1).forEach { index ->
             assertThrows(IllegalArgumentException::class.java) {
-                sample.apply(TodoOperation(index = index, status = TodoStatus.COMPLETED))
+                sample.apply(TodoOperation(id = "id-edit", index = index, status = TodoStatus.COMPLETED))
             }
         }
     }
 
     @Test
-    fun `index updates with content never append or replace existing ids`() {
+    fun `index-only updates are rejected with or without content`() {
+        listOf(
+            TodoOperation(index = 2, status = TodoStatus.COMPLETED),
+            TodoOperation(index = 2, content = "renamed", status = TodoStatus.COMPLETED),
+        ).forEach { operation ->
+            val error = assertThrows(IllegalArgumentException::class.java) { sample.apply(operation) }
+            assertTrue(error.message!!.contains("stable id"))
+        }
+        assertEquals("edit", sample[1].content)
+        assertEquals(TodoStatus.IN_PROGRESS, sample[1].status)
+    }
+
+    @Test
+    fun `id updates with matching index and content never append or replace existing ids`() {
         val original = sample.take(3)
-        val operation = TodoOperation(index = 2, content = "edit again", status = TodoStatus.COMPLETED)
+        val operation = TodoOperation(id = "id-edit", index = 2, content = "edit again", status = TodoStatus.COMPLETED)
         val first = original.apply(operation)
         val repeated = first.todos.apply(operation)
 
@@ -200,11 +213,13 @@ class TodoListUpdateTest {
     }
 
     @Test
-    fun `missing legacy ids are filled once by a successful update`() {
+    fun `legacy ids repaired before an update stay stable`() {
         val legacy = listOf(TodoItem("old"), item("keep"), TodoItem("also old", id = " "))
-        val first = legacy.apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED))
+        val repaired = legacy.ensureTodoIds()
+        val first = repaired.apply(TodoOperation(id = repaired[0].id, status = TodoStatus.COMPLETED))
         val repeated = first.todos.apply(TodoOperation(id = first.todos[0].id, status = TodoStatus.COMPLETED))
 
+        assertEquals(repaired.map { it.id }, first.todos.map { it.id })
         assertEquals("id-keep", first.todos[1].id)
         assertTrue(first.todos.all { !it.id.isNullOrBlank() })
         assertEquals(3, first.todos.map { it.id }.toSet().size)
@@ -227,8 +242,8 @@ class TodoListUpdateTest {
     @Test
     fun `several in_progress tasks keep the last one marked`() {
         val result = sample.apply(
-            TodoOperation(index = 3, status = TodoStatus.IN_PROGRESS),
-            TodoOperation(index = 4, status = TodoStatus.IN_PROGRESS),
+            TodoOperation(id = "id-test", status = TodoStatus.IN_PROGRESS),
+            TodoOperation(id = "id-ship", status = TodoStatus.IN_PROGRESS),
         )
 
         assertEquals(listOf(TodoStatus.COMPLETED, TodoStatus.PENDING, TodoStatus.PENDING, TodoStatus.IN_PROGRESS), statuses(result.todos))
@@ -238,7 +253,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `finishing the running task starts the next pending one`() {
-        val result = sample.apply(TodoOperation(index = 2, status = TodoStatus.COMPLETED))
+        val result = sample.apply(TodoOperation(id = "id-edit", status = TodoStatus.COMPLETED))
 
         assertEquals(
             listOf(TodoStatus.COMPLETED, TodoStatus.COMPLETED, TodoStatus.IN_PROGRESS, TodoStatus.PENDING),
@@ -248,7 +263,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `cancelling the running task also starts the next pending one`() {
-        val result = sample.apply(TodoOperation(index = 2, status = TodoStatus.CANCELLED))
+        val result = sample.apply(TodoOperation(id = "id-edit", status = TodoStatus.CANCELLED))
 
         assertEquals(TodoStatus.CANCELLED, result.todos[1].status)
         assertEquals(TodoStatus.IN_PROGRESS, result.todos[2].status)
@@ -263,7 +278,7 @@ class TodoListUpdateTest {
             item("next"),
         )
 
-        val result = list.apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED))
+        val result = list.apply(TodoOperation(id = "id-edit", status = TodoStatus.COMPLETED))
 
         assertEquals(TodoStatus.COMPLETED, result.todos[1].status)
         assertEquals(TodoStatus.CANCELLED, result.todos[2].status)
@@ -274,7 +289,7 @@ class TodoListUpdateTest {
     @Test
     fun `finishing the last task leaves nothing in progress`() {
         val result = listOf(item("only", TodoStatus.IN_PROGRESS))
-            .apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED))
+            .apply(TodoOperation(id = "id-only", status = TodoStatus.COMPLETED))
 
         assertEquals(listOf(TodoStatus.COMPLETED), statuses(result.todos))
     }
@@ -286,7 +301,7 @@ class TodoListUpdateTest {
             item("dropped", TodoStatus.CANCELLED),
         )
 
-        val result = list.apply(TodoOperation(index = 1, status = TodoStatus.COMPLETED))
+        val result = list.apply(TodoOperation(id = "id-edit", status = TodoStatus.COMPLETED))
 
         assertEquals(listOf(TodoStatus.COMPLETED, TodoStatus.CANCELLED), statuses(result.todos))
     }
@@ -294,7 +309,7 @@ class TodoListUpdateTest {
     @Test
     fun `a running task set back to pending is started again`() {
         // 模型改主意：把正在做的那一项退回未开始。它仍是第一条未开始的，重新成为当前任务
-        val result = sample.apply(TodoOperation(index = 2, status = TodoStatus.PENDING))
+        val result = sample.apply(TodoOperation(id = "id-edit", status = TodoStatus.PENDING))
 
         assertEquals(TodoStatus.IN_PROGRESS, result.todos[1].status)
         assertEquals(TodoStatus.PENDING, result.todos[2].status)
@@ -302,7 +317,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `updating a task that is not the running one does not start another`() {
-        val result = sample.apply(TodoOperation(index = 3, status = TodoStatus.CANCELLED))
+        val result = sample.apply(TodoOperation(id = "id-test", status = TodoStatus.CANCELLED))
 
         // 正在做的没动，别的项不许把进行中抢走
         assertEquals(TodoStatus.IN_PROGRESS, result.todos[1].status)
@@ -327,9 +342,9 @@ class TodoListUpdateTest {
     @Test
     fun `updates and additions in one call are applied in order`() {
         val result = sample.apply(
-            TodoOperation(index = 2, status = TodoStatus.COMPLETED),
+            TodoOperation(id = "id-edit", status = TodoStatus.COMPLETED),
             add(content = "extra"),
-            TodoOperation(index = 4, status = TodoStatus.IN_PROGRESS),
+            TodoOperation(id = "id-ship", status = TodoStatus.IN_PROGRESS),
         )
 
         assertEquals(listOf("read", "edit", "test", "ship", "extra"), result.todos.map { it.content })
@@ -351,7 +366,7 @@ class TodoListUpdateTest {
 
     @Test
     fun `the source list is never mutated`() {
-        sample.apply(TodoOperation(index = 2, status = TodoStatus.COMPLETED), add(content = "x"))
+        sample.apply(TodoOperation(id = "id-edit", status = TodoStatus.COMPLETED), add(content = "x"))
 
         assertEquals(TodoStatus.IN_PROGRESS, sample[1].status)
         assertEquals(4, sample.size)
@@ -427,26 +442,27 @@ class TodoListUpdateTest {
     }
 
     @Test
-    fun `the number in the reminder is the index the model sends back`() {
-        // 提醒里的序号要能原样放进 todo_write 的 index 里
+    fun `the number in the reminder is only a consistency check alongside its id`() {
         val list = listOf(item("a"), item("b", TodoStatus.IN_PROGRESS), item("c"))
-        val shown = Regex("Current task: (\\d+)\\.").find(list.currentTaskPrompt())!!.groupValues[1].toInt()
+        val prompt = list.currentTaskPrompt()
+        val shown = Regex("Current task: (\\d+)\\.").find(prompt)!!.groupValues[1].toInt()
+        val id = Regex("\\[id=([^]]+)]").find(prompt)!!.groupValues[1]
 
-        val result = list.apply(TodoOperation(index = shown, status = TodoStatus.COMPLETED))
+        val result = list.apply(TodoOperation(id = id, index = shown, status = TodoStatus.COMPLETED))
 
         assertEquals(TodoStatus.COMPLETED, result.todos[1].status)
         assertEquals("b", result.todos[1].content)
     }
 
     @Test
-    fun `a task announced without one in progress can be completed by its number`() {
-        // 没有进行中时提醒报的是第一条未开始的；模型照这个序号标完成，它完成后下一条接上
+    fun `a task announced without one in progress can be completed by its id`() {
+        // 没有进行中时提醒报的是第一条未开始的；按 ID 完成后下一条接上
         val list = listOf(item("a"), item("b"), item("c"))
 
-        val shown = Regex("Current task: (\\d+)\\.").find(list.currentTaskPrompt())!!.groupValues[1].toInt()
-        val result = list.apply(TodoOperation(index = shown, status = TodoStatus.COMPLETED))
+        val id = Regex("\\[id=([^]]+)]").find(list.currentTaskPrompt())!!.groupValues[1]
+        val result = list.apply(TodoOperation(id = id, status = TodoStatus.COMPLETED))
 
-        assertEquals(1, shown)
+        assertEquals("id-a", id)
         assertEquals(
             listOf(TodoStatus.COMPLETED, TodoStatus.IN_PROGRESS, TodoStatus.PENDING),
             statuses(result.todos),

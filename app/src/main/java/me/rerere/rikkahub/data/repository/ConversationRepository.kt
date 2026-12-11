@@ -319,7 +319,12 @@ class ConversationRepository(
         }
 
     suspend fun getConversationById(uuid: Uuid): Conversation? {
-        val entity = conversationDAO.getConversationById(uuid.toString())
+        val entity = loadConversationWithTodoIds(
+            read = { conversationDAO.getConversationById(uuid.toString()) },
+            compareAndSetTodos = { expected, updated ->
+                conversationDAO.updateTodosIfCurrent(uuid.toString(), expected, updated) > 0
+            },
+        )
         return if (entity != null) {
             val nodes = loadMessageNodes(entity.id)
             conversationEntityToConversation(entity, nodes)

@@ -237,8 +237,10 @@
 - 运行时通知（`notice`）：`Notification01` 16dp；标题 `notice.title`；展开显示正文 `bodySmall` 等宽字体，`onSurfaceVariant`。
 - 应用注入的引导：`Notification01`，标题「引导」（`guidance_tool_label`），正文 `bodySmall` `onSurfaceVariant`。
 - 任务清单提醒：`Tick01`，标题「任务清单」（`todo_reminder_tool_label`），正文同上。
-  - 当前项已有稳定 ID 时正文为 `Current task: <序号>. <正文> [id=<ID>]`；缺 ID 的旧项不临时生成 ID。
-  - `todo_write` 新增必须 `{action:"add", content, status?}`；更新优先 `{id, content?, status?}`、兼容 index，正文不触发新增。
+  - 当前项正文为 `Current task: <序号>. <正文> [id=<ID>]`；缺 ID 的旧项在完整加载时先补齐并持久化，提醒渲染函数不临时分配 ID。
+  - `todo_write` 新增必须 `{action:"add", content, status?}`；更新必须 `{id, content?, status?}`，正文不触发新增。
+    裸 index 更新明确失败；可选 index 仅校验是否与 ID 指向同一项，过期序号或已删 ID 均整批拒绝，不能改到其他任务。
+  - ID 加载迁移兼容数组与 owner/items 两种格式，清单列条件写冲突时重读，不覆盖期间的删行/清空，不改数据库结构或归属模型。
   - 旧版已知 ID 行兼容更新；未知/歧义 ID、无定位旧快照、冲突定位和非法或超容量操作整批拒绝，失败带错误标记，成功才回 `Succeed`。
   - 已有 ID、纯更新归属和省略字段均保持；工具覆写运行时使用当前 schema 并附加协议约束，不改保存的覆写或 UI 操作入口。
   - 每步请求按最新清单提醒；`todo_write` 的 `Succeed` 不代替当前任务，不再触发提醒跳过。

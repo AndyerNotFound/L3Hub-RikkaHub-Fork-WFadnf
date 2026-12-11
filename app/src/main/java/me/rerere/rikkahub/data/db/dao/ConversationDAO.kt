@@ -165,6 +165,10 @@ interface ConversationDAO {
     @Query("UPDATE conversationentity SET todos = :todos WHERE id = :id")
     suspend fun updateTodos(id: String, todos: String)
 
+    /** 加载旧清单时只在该列未被修改的情况下补 ID，不能用读到的快照盖掉新状态。 */
+    @Query("UPDATE conversationentity SET todos = :todos WHERE id = :id AND todos = :expectedTodos")
+    suspend fun updateTodosIfCurrent(id: String, expectedTodos: String, todos: String): Int
+
     @Query(
         "UPDATE conversationentity SET config = :config, mode_injection_ids = :modeInjectionIds, lorebook_ids = :lorebookIds, workspace_cwd = :workspaceCwd, workspace_cwds = :workspaceCwds WHERE id = :id"
     )

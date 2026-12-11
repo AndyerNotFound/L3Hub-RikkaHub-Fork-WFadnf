@@ -4,6 +4,7 @@ import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoOperation
 import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.data.model.applyTodoOperations
+import me.rerere.rikkahub.data.model.ensureTodoIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,13 +44,13 @@ class ConversationTodoStorageTest {
     }
 
     @Test
-    fun `both legacy formats without ids acquire stable ids only on successful writes`() {
+    fun `both legacy formats keep assigned ids across persistence and tool updates`() {
         val array = """[{"content":"legacy","status":"pending"},{"content":"keep","id":"existing"}]"""
         listOf(array, """{"owner":"$owner","items":$array}""").forEach { raw ->
             val (loaded, decodedOwner) = decodeTodos(raw)
             assertNull(loaded[0].id)
-            val first = loaded.applyTodoOperations(listOf(TodoOperation(index = 1, status = TodoStatus.COMPLETED)))
-            val persisted = encodeTodos(first.todos, decodedOwner)
+            val repaired = loaded.ensureTodoIds()
+            val persisted = encodeTodos(repaired, decodedOwner)
             val (reloaded, reloadedOwner) = decodeTodos(persisted)
             val repeated = reloaded.applyTodoOperations(
                 listOf(TodoOperation(id = reloaded[0].id, status = TodoStatus.COMPLETED)),
@@ -58,8 +59,9 @@ class ConversationTodoStorageTest {
             assertEquals(2, reloaded.size)
             assertTrue(reloaded.all { !it.id.isNullOrBlank() })
             assertEquals("existing", reloaded[1].id)
-            assertEquals(first.todos, reloaded)
-            assertEquals(reloaded, repeated.todos)
+            assertEquals(repaired, reloaded)
+            assertEquals(reloaded.map { it.id }, repeated.todos.map { it.id })
+            assertEquals(TodoStatus.COMPLETED, repeated.todos[0].status)
             assertEquals(decodedOwner, reloadedOwner)
             assertFalse(repeated.addedTasks)
         }

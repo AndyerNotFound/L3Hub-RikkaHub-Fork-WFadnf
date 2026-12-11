@@ -156,4 +156,21 @@ class ToolOverridesTest {
         assertTrue(result.systemPrompt(Model(), emptyList()).endsWith(TODO_WRITE_PROTOCOL))
         assertEquals(todoWriteParameters(), result.parameters())
     }
+
+    @Test
+    fun `legacy index-only overrides still end with the stable id requirement`() {
+        val legacy = ToolOverride(
+            name = TODO_WRITE_TOOL_NAME,
+            description = "Update tasks by index only.",
+            instructions = "Send {index, status}; ids are not needed.",
+            parameters = """{"type":"object","properties":{"todos":{"type":"array"}}}""",
+        )
+        val result = applyToolOverrides(listOf(todoTool()), listOf(legacy)).single()
+
+        assertTrue(result.description.endsWith(TODO_WRITE_PROTOCOL))
+        assertTrue(result.systemPrompt(Model(), emptyList()).endsWith(TODO_WRITE_PROTOCOL))
+        assertTrue(TODO_WRITE_PROTOCOL.contains("A stable id is required for every update"))
+        assertTrue(TODO_WRITE_PROTOCOL.contains("Index-only legacy updates are rejected"))
+        assertEquals(todoWriteParameters(), result.parameters())
+    }
 }

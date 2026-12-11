@@ -22,7 +22,8 @@ internal val TODO_WRITE_PROTOCOL = """
     Create or update the task list of this conversation, shown to the user as a pinned card they can edit.
     Add a task with {action: "add", content, status?}, without id or index. Only explicit add operations create tasks.
     Update an existing task with {id, status?, content?}; use the stable id shown as [id=...] in the current-task reminder.
-    Index (1-based) is accepted for legacy calls. If both id and index are supplied they must identify the same existing task.
+    A stable id is required for every update. Index-only legacy updates are rejected because users can remove tasks.
+    Index (1-based) is display-only; if supplied alongside id it is checked for agreement, never used as a fallback.
     Omit action or use action: "update" for updates. Content on an update changes that task, never appends it.
     Omitted update fields stay unchanged; new tasks default to pending. Never resend a full list to replace it.
     Legacy rows with known ids are updates. Unknown ids, unlocated content-only rows, invalid operations
@@ -52,12 +53,12 @@ internal fun todoWriteParameters(): InputSchema.Obj = InputSchema.Obj(
                     })
                     put("id", buildJsonObject {
                         put("type", "string")
-                        put("description", "Stable id of an existing task. Unknown ids fail, never create tasks")
+                        put("description", "Required stable id for every update. Unknown ids fail, never create tasks")
                     })
                     put("index", buildJsonObject {
                         put("type", "integer")
                         put("minimum", 1)
-                        put("description", "Legacy 1-based task position; prefer id. If id is also given, both must agree")
+                        put("description", "Optional 1-based position check alongside required id; index alone is rejected")
                     })
                     put("content", buildJsonObject {
                         put("type", "string")
@@ -111,8 +112,8 @@ internal fun parseTodoOperations(arguments: JsonElement): List<TodoOperation> {
                 require(id == null && taskIndex == null) { "add must not include id or index" }
                 require(content != null) { "add requires content" }
             } else {
-                require(id != null || taskIndex != null) {
-                    "update requires id or index; unlocated legacy snapshots are rejected, use action=add for new tasks"
+                require(id != null) {
+                    "update requires a stable id; index-only or unlocated legacy snapshots are rejected, use action=add for new tasks"
                 }
                 require(content != null || status != null) { "update requires content or status" }
             }

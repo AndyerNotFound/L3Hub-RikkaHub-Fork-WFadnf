@@ -19,7 +19,7 @@ data class TodoItem(
     val status: TodoStatus = TodoStatus.PENDING,
     /**
      * 稳定标识，供工具和界面手动编辑定位单条。
-     * 老数据里没有这个字段（null），读出来照常显示；todo_write 或手动编辑会补上。
+     * 兼容老数据的 null；仓储完整加载时先补齐并持久化，再供模型使用。
      */
     val id: String? = null,
 )
@@ -48,7 +48,7 @@ fun newTodoId(): String = Uuid.random().toString().take(8)
 
 /**
  * 老清单里的项可能没有 id。
- * 成功写入时补上，已经有 id 的保持原样；生成的短 ID 不能与清单里的其他 ID 碰撞。
+ * 加载迁移或成功写入时补上，已经有 id 的保持原样；生成的短 ID 不能与清单里的其他 ID 碰撞。
  */
 internal fun List<TodoItem>.ensureTodoIds(): List<TodoItem> {
     val usedIds = mapNotNull { it.id?.takeIf(String::isNotBlank) }.toMutableSet()

@@ -6,8 +6,8 @@ enum class TodoOperationAction { ADD, UPDATE }
  * todo_write 的一项操作，已经从 JSON 里取好值。
  *
  * 新增必须明确指定 [TodoOperationAction.ADD]，不能把旧协议的整表提交猜成一批新增。
- * 更新优先用 [id]，兼容 [index]；附带 [content] 仍是更新，省略的字段保持原值。
- * [index] 暂时仅作旧调用的兼容入口，不提供跨请求的版本校验。
+ * 更新必须用稳定 [id]；附带 [content] 仍是更新，省略的字段保持原值。
+ * [index] 只作可选的一致性校验，不能单独定位，避免删行后旧序号落到另一项。
  */
 data class TodoOperation(
     val content: String? = null,
@@ -77,21 +77,20 @@ fun List<TodoItem>.applyTodoOperations(operations: List<TodoOperation>): TodoUpd
     return TodoUpdateResult(todos = advanced.ensureTodoIds(), addedTasks = added)
 }
 
-/** ID 不存在或不唯一都拒绝；同时给序号时必须指向同一项，不做兜底匹配。 */
+/** 必须有唯一且存在的 ID；序号只校验，不定位，也不做兜底匹配。 */
 private fun List<TodoItem>.resolveTodoIndex(operation: TodoOperation): Int {
-    val byId = operation.id?.let { id ->
-        require(id.isNotBlank()) { "id must not be blank" }
-        val matches = indices.filter { this[it].id == id }
-        require(matches.size == 1) { "id must identify exactly one existing task; unknown or ambiguous id" }
-        matches.single()
+    val id = requireNotNull(operation.id) {
+        "update requires a stable id; index-only updates are unsafe after task removal"
     }
-    val byIndex = operation.index?.let { index ->
+    require(id.isNotBlank()) { "id must not be blank" }
+    val matches = indices.filter { this[it].id == id }
+    require(matches.size == 1) { "id must identify exactly one existing task; unknown or ambiguous id" }
+    val byId = matches.single()
+    operation.index?.let { index ->
         require(index in 1..size) { "index does not identify an existing task" }
-        index - 1
+        require(byId == index - 1) { "id and index identify different tasks; retry with the stable id only" }
     }
-    require(byId != null || byIndex != null) { "update requires id or index; additions require action=add" }
-    require(byId == null || byIndex == null || byId == byIndex) { "id and index identify different tasks" }
-    return byId ?: requireNotNull(byIndex)
+    return byId
 }
 
 /**
@@ -156,11 +155,12 @@ internal fun parseTodoStatusOrNull(value: String?): TodoStatus? {
 /**
  * 清单提醒的正文：只有当前正在进行的那一项。
  *
- * 已有稳定 ID 时一并给模型；序号仍保留给展示和旧数据兼容，不在读取提醒时临时分配 ID。
+ * 已有稳定 ID 时一并给模型；序号只用于展示和可选校验，不在读取提醒时临时分配 ID。
+ * 缺 ID 的旧项由仓储在完整加载时先补齐并落库，再供请求使用。
  *
  * 有待办却没有一项在进行中时（用户手动删掉了正在做的那一项，或把它退回未开始），
- * 把第一条未开始的当作当前任务告诉模型：否则它既不知道还有活要干，也拿不到可以下手的序号。
- * 这只是提醒里的说法，清单本身不动，等模型真的按这个序号更新时才落下状态。
+ * 把第一条未开始的当作当前任务告诉模型：否则它既不知道还有活要干，也拿不到可以更新的 ID。
+ * 这只是提醒里的说法，清单本身不动，等模型真的按 ID 更新时才落下状态。
  *
  * 没有进行中也没有未开始的项时返回空串，调用方据此不注入。
  */

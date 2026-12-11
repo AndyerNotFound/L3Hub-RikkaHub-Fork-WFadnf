@@ -22,6 +22,7 @@ import me.rerere.rikkahub.data.ai.transformers.withTodoState
 import me.rerere.rikkahub.data.model.MAX_TODO_ITEMS
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
+import me.rerere.rikkahub.data.model.removeTodoAt
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,10 +134,10 @@ class TodoToolsTest {
     }
 
     @Test
-    fun `index content status is an update even when submitted repeatedly`() = runTest {
+    fun `id index content status is an update even when submitted repeatedly`() = runTest {
         val store = Store(original)
         repeat(3) {
-            assertSucceeded(store.execute("""{"todos":[{"index":2,"content":"renamed","status":"completed"}]}"""))
+            assertSucceeded(store.execute("""{"todos":[{"id":"b","index":2,"content":"renamed","status":"completed"}]}"""))
         }
 
         assertEquals(3, store.todos.size)
@@ -209,6 +210,8 @@ class TodoToolsTest {
             """{"id":"unknown","content":"a","status":"completed"}""",
             """{"id":"unknown","index":1,"status":"completed"}""",
             """{"id":"a","index":2,"status":"completed"}""",
+            """{"index":2,"status":"completed"}""",
+            """{"index":2,"content":"renamed","status":"completed"}""",
             """{"index":4,"status":"completed"}""",
             """{"action":"add","id":"a","content":"a"}""",
             """{"action":"add","index":1,"content":"a"}""",
@@ -282,14 +285,53 @@ class TodoToolsTest {
     }
 
     @Test
-    fun `successful legacy index update persists missing ids once`() = runTest {
+    fun `an unmigrated legacy row cannot be updated by position`() = runTest {
         val store = Store(listOf(TodoItem("legacy")))
-        assertSucceeded(store.execute("""{"todos":[{"index":1,"content":"legacy","status":"completed"}]}"""))
-        val id = store.todos.single().id
-        assertTrue(!id.isNullOrBlank())
-        assertSucceeded(store.execute("""{"todos":[{"id":"$id","status":"completed"}]}"""))
-        assertEquals(id, store.todos.single().id)
-        assertEquals(listOf(true), store.keepOwnerOnWrites)
+        val output = store.execute("""{"todos":[{"index":1,"content":"legacy","status":"completed"}]}""")
+
+        assertTrue(hasToolError(output))
+        assertTrue((output.single() as UIMessagePart.Text).text.contains("stable id"))
+        assertNull(store.todos.single().id)
+        assertEquals(TodoStatus.PENDING, store.todos.single().status)
+        assertTrue(store.keepOwnerOnWrites.isEmpty())
+    }
+
+    @Test
+    fun `a stale position after user removal returns an error and writes nothing`() = runTest {
+        val initial = original.map {
+            it.copy(status = if (it.id == "b") TodoStatus.IN_PROGRESS else TodoStatus.PENDING)
+        }
+        val requestPrompt = buildTodoPrompt(initial)
+        assertEquals("Current task: 2. b [id=b]", requestPrompt)
+
+        listOf(
+            """{"index":2,"status":"completed"}""",
+            """{"index":2,"content":"b","status":"completed"}""",
+            """{"id":"b","index":2,"status":"completed"}""",
+        ).forEach { row ->
+            val store = Store(initial)
+            // 模型已经看到旧提醒，用户此时从 UI 删除前面的 a。
+            store.todos = store.todos.removeTodoAt(0)
+            val afterUserRemoval = store.todos
+            val output = store.execute("""{"todos":[{"id":"c","content":"must roll back"},$row]}""")
+
+            assertTrue(hasToolError(output))
+            assertFalse(output.any { it is UIMessagePart.Text && it.text == TODO_WRITE_RESULT })
+            assertEquals(afterUserRemoval, store.todos)
+            assertEquals(TodoStatus.PENDING, store.todos[1].status)
+            assertTrue(store.keepOwnerOnWrites.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a deleted target cannot fall back to its former position or identical text`() = runTest {
+        val sameText = listOf(TodoItem("same", id = "a"), TodoItem("same", id = "b"))
+        val store = Store(sameText.removeTodoAt(0))
+        val output = store.execute("""{"todos":[{"id":"a","index":1,"content":"same","status":"completed"}]}""")
+
+        assertTrue(hasToolError(output))
+        assertEquals(sameText.drop(1), store.todos)
+        assertTrue(store.keepOwnerOnWrites.isEmpty())
     }
 
     @Test
@@ -361,5 +403,7 @@ class TodoToolsTest {
 
         assertEquals(listOf("todos"), schema.required)
         assertTrue(properties.keys.containsAll(listOf("action", "id", "index", "content", "status")))
+        assertTrue(properties.getValue("id").jsonObject.getValue("description").toString().contains("Required stable id"))
+        assertTrue(properties.getValue("index").jsonObject.getValue("description").toString().contains("index alone is rejected"))
     }
 }
