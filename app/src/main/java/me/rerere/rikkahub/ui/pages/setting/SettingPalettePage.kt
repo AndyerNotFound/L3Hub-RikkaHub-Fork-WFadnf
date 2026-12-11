@@ -111,6 +111,7 @@ import me.rerere.rikkahub.ui.theme.parseHexColor
 import me.rerere.rikkahub.ui.theme.roleColors
 import me.rerere.rikkahub.ui.theme.uiSlotsFrom
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
@@ -1218,7 +1219,8 @@ private fun AppliedSchemeCard(title: String) {
  */
 @Composable
 private fun SeedColorCard(onApply: (PaletteColors, Boolean) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
+    // 色号最多八九位，上限压到 64 就够；粘进来的东西再长也不进 saved state
+    var input by rememberSaveableText(maxChars = 64)
     // 同一个种子，换一种生成路子出来的是另一套气质
     var style by rememberSaveable { mutableStateOf(PaletteStyle.MONO) }
     // 只有能解释的写法才展开：半截色号每敲一位都重算四套配色，手机上会卡。

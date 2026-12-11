@@ -48,6 +48,7 @@ import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -248,9 +249,10 @@ private fun EditQuickMessageDialog(
     var quickMessageTitle by rememberSaveable(initialQuickMessage?.id) {
         mutableStateOf(initialQuickMessage?.title ?: "")
     }
-    var quickMessageContent by rememberSaveable(initialQuickMessage?.id) {
-        mutableStateOf(initialQuickMessage?.content ?: "")
-    }
+    var quickMessageContent by rememberSaveableText(
+        initialQuickMessage?.id,
+        initial = initialQuickMessage?.content ?: "",
+    )
 
     AnimatedAlertDialog(
         onDismissRequest = onDismiss,

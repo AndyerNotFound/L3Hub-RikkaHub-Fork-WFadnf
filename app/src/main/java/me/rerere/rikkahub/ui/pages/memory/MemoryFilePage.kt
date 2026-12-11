@@ -62,11 +62,15 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.utils.toLocalDateTime
+import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.time.Instant
+
+/** 记忆正文的长度上界：48KB 的 UTF-16 装载，正好覆盖 MemoryFile.MAX_BYTES 那一档。 */
+private const val MEMORY_BODY_MAX_CHARS = 48_000
 
 /**
  * 记忆文件的详情页：查看时按「更新时间 / 摘要 / 别名 / 正文」分段展示，编辑时也是这几项各填各的，
@@ -97,7 +101,9 @@ fun MemoryFilePage(memoryId: String, path: String?) {
     var draftAliases by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // 别名输入框里还没加进列表的那个
     var draftAliasInput by rememberSaveable { mutableStateOf("") }
-    var draftBody by rememberSaveable { mutableStateOf("") }
+    // 正文可能顶到 48KB（MemoryFile.MAX_BYTES）。超过这个上限的粘贴稿不进 saved state：
+    // 一篇长文塞进 Bundle 再走 Binder，就是 TransactionTooLargeException（见 SavedStateBudget）。
+    var draftBody by rememberSaveableText(maxChars = MEMORY_BODY_MAX_CHARS)
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val pathConflictMessage = stringResource(R.string.memory_file_page_path_conflict)

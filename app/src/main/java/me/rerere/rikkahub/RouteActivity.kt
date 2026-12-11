@@ -127,6 +127,7 @@ import me.rerere.rikkahub.ui.theme.slideDurationMillis
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
+import me.rerere.rikkahub.utils.SavedStateBudget
 import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import me.rerere.ui.toast.Toaster
@@ -358,6 +359,19 @@ class RouteActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    /**
+     * 整包 saved state 跟着 activityStopped 走 Binder，单笔上限约 1MB。
+     * 撑爆的后果不是「这一页状态没恢复」那么轻：整包作废之外，进程还常被系统收拾，
+     * 切回来是冷启动，草稿、滚动位置、面板标签全丢。
+     *
+     * [super] 里 Compose 的 registry 已经写完，所以这里能看见最终体积；
+     * 超预算就摘掉最大的几条叶子，宁可少恢复一点，也不让整包超限。
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        SavedStateBudget.trim(outState)
     }
 
     override fun onNewIntent(intent: Intent) {

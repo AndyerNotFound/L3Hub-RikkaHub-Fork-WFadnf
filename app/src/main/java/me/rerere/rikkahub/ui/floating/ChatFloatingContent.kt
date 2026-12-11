@@ -45,7 +45,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -120,6 +119,7 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
+import me.rerere.rikkahub.utils.rememberSaveableText
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.uuid.Uuid
@@ -777,7 +777,8 @@ private fun ReplyBar(
     onReplyFocusChanged: (Boolean) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    var text by rememberSaveable(conversationId) { mutableStateOf("") }
+    // 悬浮窗的草稿：换会话就重置，超上限的长文不进 saved state
+    var text by rememberSaveableText(conversationId)
 
     fun send() {
         val content = text.trim()

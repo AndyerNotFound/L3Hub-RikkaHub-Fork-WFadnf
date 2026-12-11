@@ -69,6 +69,7 @@ import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -386,7 +387,7 @@ private fun AddFileDialog(
     onConfirm: (fileName: String, content: String) -> Unit,
 ) {
     var fileName by rememberSaveable { mutableStateOf("") }
-    var content by rememberSaveable { mutableStateOf("") }
+    var content by rememberSaveableText()
     val fileNameError = fileName.isNotBlank() && (fileName.contains('\\'))
 
     AnimatedAlertDialog(

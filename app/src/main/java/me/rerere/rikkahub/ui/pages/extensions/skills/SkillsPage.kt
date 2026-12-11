@@ -76,6 +76,7 @@ import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
@@ -488,7 +489,7 @@ private fun AddSkillDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, content: String) -> Unit,
 ) {
-    var content by rememberSaveable { mutableStateOf("") }
+    var content by rememberSaveableText()
 
     val validation = remember(content) { SkillValidator.validate(content) }
     val name = validation.getOrNull()
