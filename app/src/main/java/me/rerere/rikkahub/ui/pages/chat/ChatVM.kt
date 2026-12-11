@@ -112,6 +112,8 @@ class ChatVM(
             .getGenerationJobStateFlow(_conversationId)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val replyMessageId: StateFlow<Uuid?> = chatService.getReplyMessageIdFlow(_conversationId)
+
     val sessionActivity: StateFlow<SessionActivity?> =
         chatService
             .getActivityFlow(_conversationId)

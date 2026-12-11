@@ -25,6 +25,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 internal data class ChatPageUiState(
     val inputState: ChatInputState,
     val loadingJob: Job?,
+    val replyMessageId: Uuid?,
     val sessionActivity: SessionActivity?,
     val processingStatus: String?,
     val setting: Settings,

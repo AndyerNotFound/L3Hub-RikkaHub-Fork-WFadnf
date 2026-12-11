@@ -183,6 +183,7 @@ fun ChatList(
     onMessageEnterFinished: (Uuid) -> Unit = {},
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
+    replyMessageId: Uuid?,
     // 当前轮次的生成速度，加载图标的颜色按它取
     generationSpeed: GenerationSpeed,
     compressing: Boolean = false,
@@ -262,6 +263,7 @@ fun ChatList(
                 state = state,
                 scrollAnchor = scrollAnchor,
                 loading = loading,
+                replyMessageId = replyMessageId,
                 generationSpeed = generationSpeed,
                 compressing = compressing,
                 processingStatus = processingStatus,
@@ -324,6 +326,7 @@ private fun ChatListNormal(
     state: LazyListState,
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
+    replyMessageId: Uuid?,
     generationSpeed: GenerationSpeed,
     compressing: Boolean,
     processingStatus: String? = null,
@@ -785,10 +788,15 @@ private fun ChatListNormal(
                                                 ?: shownNode.currentMessage.snapshotModel()
                                         },
                                         assistant = assistant,
-                                        // 只有当前这一份挂生成中的状态，退场的那份不跟着转
-                                        loading = loading && !compressing &&
-                                            index == lastMessageIndex &&
-                                            shownMessageId == currentMessageId,
+                                        // Bind generation to the actual reply, not the last list item.
+                                        // Before first output and during branch exit, old replies stay idle.
+                                        loading = isGeneratingReply(
+                                            loading = loading,
+                                            compressing = compressing,
+                                            replyMessageId = replyMessageId,
+                                            shownMessageId = shownMessageId,
+                                            selectedMessageId = currentMessageId,
+                                        ),
                                         allowRegenerate = conversation.config?.bridgeDelegation == null,
                                         onRegenerate = {
                                             onRegenerate(shownNode.currentMessage)

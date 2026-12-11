@@ -94,13 +94,18 @@ fun ScrollFadeWindow(
     val basePx = when {
         fullPx > 0f -> {
             val cappedPx = minOf(windowPx, fullPx)
-            cappedPx + (fullPx - cappedPx) * capProgress
+            cappedPx + (fullPx - cappedPx) * capProgress.coerceIn(0f, 1f)
         }
 
         windowed -> windowPx
         else -> null
     }
-    val capPx = basePx?.times(openProgress) ?: if (open) Float.POSITIVE_INFINITY else 0f
+    // Null 表示这一帧先按自然高度量一次：既不给高度上限，也不挂 verticalScroll。
+    // 把 unbounded 高度交给 scroll 节点正是 Compose 在 LazyColumn 里报的异常。
+    val capPx: Float? = basePx
+        ?.times(openProgress.coerceIn(0f, 1f))
+        ?.takeIf { it.isFinite() }
+        ?: if (open) null else 0f
 
     val atTop by remember { derivedStateOf { scrollState.value <= 0 } }
     val atBottom by remember { derivedStateOf { scrollState.value >= scrollState.maxValue - 1 } }
@@ -182,15 +187,18 @@ fun ScrollFadeWindow(
                     )
                 }
             }
+            // heightIn 必须在 verticalScroll 外侧：scroll 节点校验之前，
+            // 约束就已经被收成有限高度。
             .then(
-                if (capPx.isFinite()) {
+                if (capPx != null) {
                     Modifier.heightIn(max = with(density) { capPx.toDp() })
                 } else {
                     Modifier
                 }
             )
             .clipToBounds()
-            .verticalScroll(scrollState)
+            // capPx 为 null 时这一帧只量自然高度，不能把无限高度交给 verticalScroll。
+            .then(if (capPx != null) Modifier.verticalScroll(scrollState) else Modifier)
     ) {
         Box(
             modifier = Modifier

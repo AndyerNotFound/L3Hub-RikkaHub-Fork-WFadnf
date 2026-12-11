@@ -161,6 +161,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
         derivedStateOf { conversationState.value.messageNodes.size }
     }
     val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
+    val replyMessageId by vm.replyMessageId.collectAsStateWithLifecycle()
     val sessionActivity by vm.sessionActivity.collectAsStateWithLifecycle()
     val processingStatus by vm.processingStatus.collectAsStateWithLifecycle()
     val currentChatModel by vm.currentChatModel.collectAsStateWithLifecycle()
@@ -308,6 +309,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val pageState = ChatPageUiState(
         inputState = inputState,
         loadingJob = loadingJob,
+        replyMessageId = replyMessageId,
         sessionActivity = sessionActivity,
         processingStatus = processingStatus,
         setting = setting,
@@ -1114,6 +1116,7 @@ private fun ChatPageContent(
                         selectionState = selectionState,
                         scrollAnchor = chatScrollAnchor,
                         loading = state.loadingJob != null,
+                        replyMessageId = state.replyMessageId,
                         generationSpeed = generationSpeed,
                         compressing = state.sessionActivity == SessionActivity.Compressing,
                         onCreateNewChat = actions.onCreateNewChat,

@@ -1012,6 +1012,9 @@ class ChatService(
                 }
             }
 
+            // Clear the previous reply before publishing the new job. The lazy job
+            // may wait for foreground setup or cancellation before entering its body.
+            session.replyMessageId.value = null
             session.setJob(job)
         }
     }
