@@ -42,13 +42,28 @@ internal suspend fun cleanRetiredFeatures(context: Context, store: SettingsStore
         paths = pending.backgrounds,
         hasReference = { file ->
             val token = file.name
-            store.hasStoredFileReference(token) || textColumns.any { (table, column) ->
-                sql.query("SELECT EXISTS(SELECT 1 FROM $table WHERE instr($column, ?) > 0)", arrayOf(token)).use {
-                    it.moveToFirst() && it.getInt(0) != 0
+            var referenced = store.hasStoredFileReference(token)
+            if (!referenced) {
+                for ((table, column) in textColumns) {
+                    val hit = sql.query(
+                        "SELECT EXISTS(SELECT 1 FROM $table WHERE instr($column, ?) > 0)",
+                        arrayOf(token),
+                    ).use { it.moveToFirst() && it.getInt(0) != 0 }
+                    if (hit) {
+                        referenced = true
+                        break
+                    }
                 }
-            } || listOf("drafts", FileFolders.CHAT_DRAFTS).any { folder ->
-                draftContains(File(context.filesDir, folder), token)
             }
+            if (!referenced) {
+                for (folder in listOf("drafts", FileFolders.CHAT_DRAFTS)) {
+                    if (draftContains(File(context.filesDir, folder), token)) {
+                        referenced = true
+                        break
+                    }
+                }
+            }
+            referenced
         },
         forgetManagedFile = { relative ->
             sql.execSQL("DELETE FROM managed_files WHERE relative_path = ?", arrayOf(relative))

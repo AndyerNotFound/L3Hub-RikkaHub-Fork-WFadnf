@@ -15,11 +15,14 @@ internal class RetiredFeatureFiles(private val filesDir: File, private val cache
         forgetManagedFile: suspend (String) -> Unit,
     ): Result {
         val resolved = paths.associateWith(::backgroundFile)
-        val unused = resolved.values.filterNotNull().distinct().filterNot { hasReference(it) }.toSet()
+        val unused = mutableSetOf<File>()
+        for (file in resolved.values.filterNotNull().distinct()) {
+            if (!hasReference(file)) unused += file
+        }
         val completed = mutableSetOf<String>()
         var deleted = 0
-        resolved.forEach { (path, file) ->
-            if (file == null || file !in unused) {
+        for ((path, file) in resolved) {
+            if (file == null || !unused.contains(file)) {
                 // External paths and shared files are not ours to delete.
                 completed += path
             } else if (!file.exists() || file.delete()) {
@@ -40,8 +43,9 @@ internal class RetiredFeatureFiles(private val filesDir: File, private val cache
             if (uri.scheme != "file" || !uri.authority.isNullOrEmpty() || uri.query != null || uri.fragment != null) return@runCatching null
             uri.path
         } else raw
-        if (path.isBlank() || '\\' in path || path.split('/').any { it == ".." || it == "." }) return@runCatching null
-        val candidate = if (File(path).isAbsolute) File(path) else File(filesDir, path)
+        val normalized = path ?: return@runCatching null
+        if (normalized.isBlank() || '\\' in normalized || normalized.split('/').any { it == ".." || it == "." }) return@runCatching null
+        val candidate = if (File(normalized).isAbsolute) File(normalized) else File(filesDir, normalized)
         val upload = File(filesDir, FileFolders.UPLOAD)
         if (candidate.parentFile?.absoluteFile != upload.absoluteFile) return@runCatching null
         if (Files.isSymbolicLink(filesDir.toPath()) || Files.isSymbolicLink(upload.toPath()) ||

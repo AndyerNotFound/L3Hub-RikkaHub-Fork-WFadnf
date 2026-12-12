@@ -17,6 +17,8 @@ class RetiredFeatureRemovalTest(unittest.TestCase):
         )
         for source_root in (APP / "ui", ROOT / "ui/src/main/java"):
             for path in source_root.rglob("*.kt"):
+                if path.name == "RetiredNavigationState.kt":
+                    continue
                 self.assertIsNone(forbidden.search(path.read_text()), str(path))
         self.assertNotIn("SettingPreferencesAdvancedAppearance", (APP / "Screen.kt").read_text())
 
@@ -32,6 +34,14 @@ class RetiredFeatureRemovalTest(unittest.TestCase):
         for field in ("themeId", "palette", "blurOpacity", "glassOpacity", "enableBlurEffect", "chatCustomFontPaths"):
             self.assertRegex(settings, rf"\bval\s+{field}\b")
         self.assertNotIn("ADVANCED_APPEARANCE_SETTING", (APP / "data/datastore/SettingsFields.kt").read_text())
+
+    def test_retired_navigation_restore_routes_only_the_removed_screens_to_preferences(self):
+        source = (APP / "ui/navigation/RetiredNavigationState.kt").read_text()
+        for route in ("SettingPreferencesAdvancedAppearance", "SettingPreferencesMessageStyle"):
+            self.assertIn(f"Screen\\${route}", source)
+        self.assertIn("Screen.SettingPreferences::class.java.name", source)
+        self.assertIn("(value.get(\"type\") as? String) in retired", source)
+        self.assertIn("migrateRetiredNavigationState(savedInstanceState)", (APP / "RouteActivity.kt").read_text())
 
     def test_both_restore_paths_migrate_before_decoding(self):
         for name in ("BackupManager.kt", "PendingDelta.kt"):

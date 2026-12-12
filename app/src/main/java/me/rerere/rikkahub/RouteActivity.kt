@@ -1,5 +1,6 @@
 package me.rerere.rikkahub
 
+import me.rerere.rikkahub.ui.navigation.migrateRetiredNavigationState
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -154,6 +155,7 @@ class RouteActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         disableNavigationBarContrast()
+        migrateRetiredNavigationState(savedInstanceState)
         super.onCreate(savedInstanceState)
         if (CrashHandler.hasCrashed(this)) {
             startActivity(Intent(this, SafeModeActivity::class.java))

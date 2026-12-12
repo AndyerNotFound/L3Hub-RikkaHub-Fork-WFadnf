@@ -102,7 +102,7 @@ class RetiredFeatureSettingsTest {
         val migration = PreferenceStoreV6Migration()
         assertTrue(migration.shouldMigrate(preferences))
         val migrated = migration.migrate(preferences)
-        assertEquals(6, migrated[SettingsStore.VERSION])
+        assertEquals(6, migrated[SettingsStore.VERSION] ?: 0)
         assertFalse(PreferenceStoreV6Migration.LEGACY_APPEARANCE in migrated)
         assertEquals("do not touch", migrated[SettingsStore.TITLE_PROMPT])
         assertEquals("malformed unrelated field", migrated[SettingsStore.ASSISTANTS])
@@ -120,7 +120,7 @@ class RetiredFeatureSettingsTest {
             PreferenceStoreV6Migration.LEGACY_APPEARANCE to "malformed",
             SettingsStore.THEME_ID to "kept",
         ))
-        assertEquals(10, migrated[SettingsStore.VERSION])
+        assertEquals(10, migrated[SettingsStore.VERSION] ?: 0)
         assertEquals("kept", migrated[SettingsStore.THEME_ID])
         assertFalse(PreferenceStoreV6Migration.LEGACY_APPEARANCE in migrated)
     }
