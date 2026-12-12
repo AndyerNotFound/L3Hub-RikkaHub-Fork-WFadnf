@@ -168,12 +168,14 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val errors by vm.errors.collectAsStateWithLifecycle()
 
     val folders by vm.folders.collectAsStateWithLifecycle()
+    val ownFolder = remember(conversationFolderId, folders) {
+        folders.firstOrNull { it.id == conversationFolderId }
+    }
     val folderBinding by vm.folderWorkspaceBinding.collectAsStateWithLifecycle()
     // 文件夹绑了工作区时，工作区入口只展示这份绑定，改要去抽屉的文件夹菜单里改。
     // 子代理会话自己没有分组，工作区来自父会话的文件夹，那个文件夹可能属于别的助手、这里查不到名字，
     // 所以空串表示「被文件夹接管，但名字未知」
-    val folderWorkspaceName = remember(conversationFolderId, folders, folderBinding) {
-        val ownFolder = folders.firstOrNull { it.id == conversationFolderId }
+    val folderWorkspaceName = remember(ownFolder, folderBinding) {
         when {
             ownFolder != null && ownFolder.allWorkspaceIds.isNotEmpty() -> ownFolder.name
             folderBinding.isNotEmpty -> ""
@@ -314,6 +316,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         conversationState = conversationState,
         conversationId = conversationId,
         folderId = conversationFolderId,
+        folderName = ownFolder?.name,
         messageCount = conversationMessageCount,
         folderWorkspaceName = folderWorkspaceName,
         navController = navController,
@@ -453,10 +456,10 @@ private fun ChatPageContent(
 ) {
     val scope = rememberCoroutineScope()
     val overlayHazeState = state.chromeHazeState
-    // 顶栏胶囊的文件夹选单：按会话自己的助手取，不看抽屉里当前选中的助手
-    val conversationFolders by state.vm.folders.collectAsStateWithLifecycle()
     val toaster = LocalToaster.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val workspaceRepository: WorkspaceRepository = koinInject()
     // 页面这一层不直接读整份会话：流式输出每个 token 都会换一份 Conversation，
     // 直接读会让输入框、顶栏、背景、抽屉整页跟着重组。下面只派生页面真正关心的字段，
@@ -471,6 +474,9 @@ private fun ChatPageContent(
         derivedStateOf { state.conversationState.value.messageNodes.map { it.id } }
     }
     val todos by remember(state.conversationState) { derivedStateOf { state.conversationState.value.todos } }
+    val conversationAssistantId by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.assistantId }
+    }
 
     // 待回答的 ask_user 调用：抽屉关闭后显示在任务清单卡里，点击重新打开
     val pendingAskUserTools by remember(state.conversationState) {
@@ -673,7 +679,7 @@ private fun ChatPageContent(
     val previewListState = rememberLazyListState()
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    val folderPicker = remember(state.conversationId, state.threePane) { ChatFolderPickerState() }
     // 顶栏「详情」展开状态：面板挂在顶栏下面，展开时把聊天内容整体往下让
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -1004,9 +1010,7 @@ private fun ChatPageContent(
                     TopBar(
                         hazeState = overlayHazeState,
                         settings = state.setting,
-                        assistant = state.assistant,
-                        folderId = state.folderId,
-                        folders = conversationFolders,
+                        folderName = state.folderName,
                         hasMessages = hasMessages,
                         threePane = state.threePane,
                         sidebarOpen = state.sidebarOpen,
@@ -1016,8 +1020,11 @@ private fun ChatPageContent(
                             navigateToChatPage(state.navController)
                         },
                         onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
-                        onSelectFolder = state.vm::updateFolder,
-                        onCreateFolder = { showCreateFolderDialog = true },
+                        onShowFolderPicker = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            folderPicker.open()
+                        },
                         onShowOverview = {
                             selectionState.cancel()
                             previewMode = true
@@ -1377,12 +1384,15 @@ private fun ChatPageContent(
             },
         )
 
-        if (showCreateFolderDialog) {
-            CreateChatFolderDialog(
-                onDismissRequest = { showCreateFolderDialog = false },
-                onCreate = { state.vm.createFolder(it) },
-            )
-        }
+        ChatFolderPickerSheet(
+            state = folderPicker,
+            assistants = state.setting.assistants,
+            currentAssistantId = conversationAssistantId,
+            currentFolderId = state.folderId,
+            foldersOfAssistant = state.vm::foldersOfAssistant,
+            onSelectFolder = state.vm::updateFolder,
+            onCreateFolder = state.vm::createFolder,
+        )
 
         RikkaConfirmDialog(
             show = showDeleteConfirm,

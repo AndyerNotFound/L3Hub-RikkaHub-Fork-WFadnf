@@ -1,0 +1,254 @@
+package me.rerere.rikkahub.ui.pages.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moriafly.salt.ui.sheet.SheetDetent
+import kotlinx.coroutines.flow.Flow
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Folder01
+import me.rerere.hugeicons.stroke.FolderAdd
+import me.rerere.hugeicons.stroke.Tick02
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Folder
+import me.rerere.rikkahub.ui.components.ui.TopTab
+import me.rerere.rikkahub.ui.components.ui.TopTabRow
+import me.rerere.ui.components.SaltModalSheet
+import kotlin.uuid.Uuid
+
+@Stable
+internal class ChatFolderPickerState {
+    var visible by mutableStateOf(false)
+        private set
+    var browsingAssistantId by mutableStateOf<Uuid?>(null)
+    var creatingFor by mutableStateOf<Uuid?>(null)
+
+    fun open() {
+        // 退场动画期间保留原来的 Tab，下次打开才重新跟随会话。
+        browsingAssistantId = null
+        visible = true
+    }
+
+    fun selectedIndex(assistants: List<Assistant>, currentAssistantId: Uuid): Int {
+        val target = browsingAssistantId ?: currentAssistantId
+        val index = assistants.indexOfFirst { it.id == target }
+        if (index >= 0) return index
+        return assistants.indexOfFirst { it.id == currentAssistantId }.coerceAtLeast(0)
+    }
+
+    fun dismiss() {
+        visible = false
+        creatingFor = null
+    }
+
+    fun commit(action: () -> Unit) {
+        if (!visible) return
+        dismiss()
+        action()
+    }
+}
+
+@Composable
+internal fun ChatFolderPickerSheet(
+    state: ChatFolderPickerState,
+    assistants: List<Assistant>,
+    currentAssistantId: Uuid,
+    currentFolderId: Uuid?,
+    foldersOfAssistant: (Uuid) -> Flow<List<Folder>>,
+    onSelectFolder: (Uuid, Uuid?) -> Unit,
+    onCreateFolder: (Uuid, String) -> Unit,
+) {
+    SaltModalSheet(
+        visible = state.visible,
+        onDismissRequest = state::dismiss,
+        title = stringResource(R.string.chat_page_move_to_folder),
+        // 切助手时不随列表长度移动 Tab；小屏由 Salt 限制到安全区内。
+        detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
+        actions = {
+            if (assistants.isNotEmpty()) {
+                TextButton(onClick = {
+                    val index = state.selectedIndex(assistants, currentAssistantId)
+                    state.creatingFor = assistants[index].id
+                }) {
+                    Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.chat_page_create_folder))
+                }
+            }
+        },
+    ) {
+        ChatFolderPickerContent(
+            state = state,
+            assistants = assistants,
+            currentAssistantId = currentAssistantId,
+            currentFolderId = currentFolderId,
+            foldersOfAssistant = foldersOfAssistant,
+            onSelectFolder = onSelectFolder,
+        )
+    }
+
+    state.creatingFor?.let { assistantId ->
+        CreateChatFolderDialog(
+            onDismissRequest = { state.creatingFor = null },
+            onCreate = { name -> state.commit { onCreateFolder(assistantId, name) } },
+        )
+    }
+}
+
+@Composable
+internal fun ChatFolderPickerContent(
+    state: ChatFolderPickerState,
+    assistants: List<Assistant>,
+    currentAssistantId: Uuid,
+    currentFolderId: Uuid?,
+    foldersOfAssistant: (Uuid) -> Flow<List<Folder>>,
+    onSelectFolder: (Uuid, Uuid?) -> Unit,
+) {
+    val selectedIndex = state.selectedIndex(assistants, currentAssistantId)
+    val assistantId = assistants.getOrNull(selectedIndex)?.id
+    if (assistantId == null) {
+        Text(
+            text = stringResource(R.string.chat_page_details_no_assistant),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+
+    TopTabRow(selectedIndex = selectedIndex, contentPadding = PaddingValues(horizontal = 16.dp)) {
+        assistants.forEach { assistant ->
+            key(assistant.id) {
+                TopTab(
+                    selected = assistant.id == assistantId,
+                    onClick = { state.browsingAssistantId = assistant.id },
+                    label = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                    leadingIcon = {},
+                )
+            }
+        }
+    }
+
+    // 新查询返回前不能让上一个助手的文件夹留在新 Tab 下。
+    key(assistantId) {
+        val folderFlow = remember(foldersOfAssistant) { foldersOfAssistant(assistantId) }
+        val folders by folderFlow.collectAsStateWithLifecycle(initialValue = null)
+        ChatFolderPickerList(
+            folders = folders,
+            currentFolderId = currentFolderId,
+            isCurrentAssistant = assistantId == currentAssistantId,
+            onSelectFolder = { folderId -> state.commit { onSelectFolder(assistantId, folderId) } },
+        )
+    }
+}
+
+@Composable
+private fun ChatFolderPickerList(
+    folders: List<Folder>?,
+    currentFolderId: Uuid?,
+    isCurrentAssistant: Boolean,
+    onSelectFolder: (Uuid?) -> Unit,
+) {
+    val folderList = folders.orEmpty()
+    val rowCount = folderList.size + 1
+    val listState = rememberLazyListState()
+    // 只在首批数据到达时定位；文件夹增删或改名不打断用户滚动。
+    LaunchedEffect(folders != null) {
+        if (folders == null) return@LaunchedEffect
+        val index = if (isCurrentAssistant && currentFolderId != null) {
+            folderList.indexOfFirst { it.id == currentFolderId }
+        } else 0
+        // 「未归类」占第 0 行，直接用文件夹下标会在选中项前留一行。
+        listState.scrollToItem(index.coerceAtLeast(0))
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
+        item(key = "unfiled") {
+            ChatFolderOption(
+                title = stringResource(R.string.chat_page_folder_unfiled),
+                selected = isCurrentAssistant && currentFolderId == null,
+                index = 0,
+                count = rowCount,
+                onClick = { onSelectFolder(null) },
+            )
+        }
+        itemsIndexed(folderList, key = { _, folder -> folder.id.toString() }) { index, folder ->
+            ChatFolderOption(
+                title = folder.name,
+                selected = isCurrentAssistant && folder.id == currentFolderId,
+                index = index + 1,
+                count = rowCount,
+                onClick = { onSelectFolder(folder.id) },
+            )
+        }
+        if (folders?.isEmpty() == true) {
+            item(key = "empty") {
+                Text(
+                    text = stringResource(R.string.chat_page_folder_empty),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatFolderOption(
+    title: String,
+    selected: Boolean,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        selected = selected,
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        ),
+        leadingContent = { Icon(HugeIcons.Folder01, contentDescription = null) },
+        trailingContent = if (selected) {
+            { Icon(HugeIcons.Tick02, contentDescription = null) }
+        } else {
+            null
+        },
+    ) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

@@ -1581,15 +1581,29 @@ class ChatService(
     }
 
     /**
-     * 聊天页顶栏改会话文件夹：还没落过库的新会话只改内存，首次落库时一并写入；
-     * 已落库的会话只更新这一列。
+     * 聊天页的文件夹选择可跨助手。内存和数据库都一次更新两项归属；已落库的会话不重写消息，
+     * 没内容的新会话仍留在内存中。目标已失效时保留原归属。
      */
-    suspend fun updateConversationFolder(conversationId: Uuid, folderId: Uuid?) {
-        updateColumn(
-            conversationId = conversationId,
-            transform = { it.copy(folderId = folderId) },
-            persist = { conversationRepo.updateConversationFolderId(conversationId, folderId) },
+    suspend fun updateConversationFolder(
+        conversationId: Uuid,
+        assistantId: Uuid,
+        folderId: Uuid?,
+    ): Boolean = withLoadedSession(conversationId) { session ->
+        val incarnation = session.incarnation
+        if (folderId != null && folderRepository.getFolderById(folderId)?.assistantId != assistantId) {
+            return@withLoadedSession false
+        }
+        val updated = session.updateMetadata(
+            transform = { it.copy(assistantId = assistantId, folderId = folderId) },
+            persist = { conversation ->
+                if (session.existsInDatabase) {
+                    conversationRepo.updateConversationLocation(conversationId, conversation.assistantId, conversation.folderId)
+                }
+            },
+            expectedIncarnation = incarnation,
         )
+        if (updated && !session.existsInDatabase) session.flush()
+        updated
     }
 
     /**
@@ -1632,7 +1646,7 @@ class ChatService(
             conversationId = conversationId,
             // 文件夹属于助手，移动后清除原助手的文件夹归属。
             transform = { it.copy(assistantId = assistantId, folderId = null) },
-            persist = { conversationRepo.updateConversationAssistant(conversationId, it.assistantId) },
+            persist = { conversationRepo.updateConversationLocation(conversationId, it.assistantId, folderId = null) },
         )
     }
 

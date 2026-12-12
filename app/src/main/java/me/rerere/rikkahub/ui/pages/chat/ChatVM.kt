@@ -14,10 +14,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -360,29 +362,45 @@ class ChatVM(
         }
     }
 
-    // 会话所在助手的文件夹，顶栏胶囊的选单用。文件夹属于助手，子代理会话或从别的助手打开的会话
-    // 不能拿抽屉里当前助手的清单
+    // 顶栏显示会话所在助手的文件夹，不看抽屉或选择器当前浏览的是哪个助手。
     val folders: StateFlow<List<Folder>> = conversation
         .map { it.assistantId }
         .distinctUntilChanged()
-        .flatMapLatest { assistantId -> folderRepository.getFoldersOfAssistant(assistantId) }
+        .flatMapLatest { assistantId -> foldersOfAssistant(assistantId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // 顶栏胶囊里改会话文件夹：还没落库的新会话只改内存，首次落库时一并写入；已落库的会话只改这一列
-    fun updateFolder(folderId: Uuid?) {
-        if (conversation.value.folderId == folderId) return
-        viewModelScope.launch {
-            chatService.updateConversationFolder(_conversationId, folderId)
-        }
+    fun foldersOfAssistant(assistantId: Uuid): Flow<List<Folder>> =
+        folderRepository.getFoldersOfAssistant(assistantId)
+
+    fun updateFolder(assistantId: Uuid, folderId: Uuid?) {
+        changeFolderDestination(assistantId) { folderId }
     }
 
-    // 顶栏文件夹选单里新建文件夹，建好直接把当前会话放进去
-    fun createFolder(name: String) {
+    // 在打开新建对话框时选中的助手下创建文件夹，建好直接放入当前会话。
+    fun createFolder(assistantId: Uuid, name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        changeFolderDestination(assistantId) { folderRepository.createFolder(assistantId, trimmed).id }
+    }
+
+    private fun changeFolderDestination(assistantId: Uuid, resolveFolderId: suspend () -> Uuid?) {
         viewModelScope.launch {
-            val folder = folderRepository.createFolder(conversation.value.assistantId, trimmed)
-            chatService.updateConversationFolder(_conversationId, folder.id)
+            try {
+                check(settingsStore.awaitLoaded().assistants.any { it.id == assistantId }) {
+                    context.getString(R.string.chat_page_details_no_assistant)
+                }
+                val folderId = resolveFolderId()
+                val current = conversation.value
+                if (current.assistantId == assistantId && current.folderId == folderId) return@launch
+                check(chatService.updateConversationFolder(_conversationId, assistantId, folderId)) {
+                    context.getString(R.string.error_title_operation)
+                }
+                if (current.assistantId != assistantId) settingsStore.selectAssistant(assistantId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                chatService.addError(e, conversationId = _conversationId)
+            }
         }
     }
 

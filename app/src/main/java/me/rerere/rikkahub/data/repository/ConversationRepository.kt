@@ -574,8 +574,13 @@ class ConversationRepository(
         )
     }
 
-    suspend fun updateConversationAssistant(conversationId: Uuid, assistantId: Uuid) {
-        conversationDAO.updateAssistantId(conversationId.toString(), assistantId.toString())
+    /** 文件夹属于助手，变更归属时在同一条语句里写入两列。 */
+    suspend fun updateConversationLocation(conversationId: Uuid, assistantId: Uuid, folderId: Uuid?) {
+        conversationDAO.updateAssistantAndFolder(
+            id = conversationId.toString(),
+            assistantId = assistantId.toString(),
+            folderId = folderId?.toString().orEmpty(),
+        )
     }
 
     /**

@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -39,33 +38,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Flowchart01
 import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Share04
-import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
-import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.components.ai.ChatCapsule
 import me.rerere.rikkahub.ui.components.ai.ChatCapsuleDivider
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
-import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
@@ -82,9 +76,7 @@ private val TopBarButtonIconSize = 22.5.dp
 internal fun TopBar(
     hazeState: HazeState,
     settings: Settings,
-    assistant: Assistant,
-    folderId: Uuid?,
-    folders: List<Folder>,
+    folderName: String?,
     hasMessages: Boolean,
     threePane: Boolean,
     sidebarOpen: Boolean,
@@ -92,8 +84,7 @@ internal fun TopBar(
     onOpenSidebar: () -> Unit,
     onNewChat: () -> Unit,
     onShowTaskTree: () -> Unit,
-    onSelectFolder: (Uuid?) -> Unit,
-    onCreateFolder: () -> Unit,
+    onShowFolderPicker: () -> Unit,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
@@ -119,10 +110,8 @@ internal fun TopBar(
             if (!threePane) {
                 ChatFolderPill(
                     settings = settings,
-                    folderId = folderId,
-                    folders = folders,
-                    onSelectFolder = onSelectFolder,
-                    onCreateFolder = onCreateFolder,
+                    folderName = folderName,
+                    onClick = onShowFolderPicker,
                     hazeState = hazeState,
                     modifier = Modifier.padding(start = 2.dp),
                 )
@@ -189,8 +178,7 @@ internal fun TopBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 和左侧的会话胶囊共用同一个容器，入口之间同样用一条细线隔开，
-                // 顶栏两头的胶囊才是同一套东西
+                // 与文件夹胶囊共用容器样式，多个操作之间用细线分隔。
                 ChatCapsule(
                     displaySetting = settings.displaySetting,
                     hazeState = hazeState,
@@ -244,153 +232,46 @@ internal fun TopBar(
 }
 
 /**
- * 顶栏的会话文件夹胶囊，点击打开文件夹选单。
+ * 顶栏的会话文件夹胶囊，点击打开文件夹选择抽屉。
  *
- * 整块放在 AppBar 的标题位，
- * 标题位只拿到菜单按钮与右侧按钮之间的剩余宽度，文件夹名过长时按这份宽度截断。
+ * 标题位只拿到菜单与右侧按钮之间的剩余宽度，文件夹名过长时按这份宽度截断。
  */
 @Composable
 private fun ChatFolderPill(
     settings: Settings,
-    folderId: Uuid?,
-    folders: List<Folder>,
-    onSelectFolder: (Uuid?) -> Unit,
-    onCreateFolder: () -> Unit,
+    folderName: String?,
+    onClick: () -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    val folder = folders.firstOrNull { it.id == folderId }
-    var menuExpanded by remember { mutableStateOf(false) }
-
     ChatCapsule(
         displaySetting = settings.displaySetting,
         hazeState = hazeState,
         modifier = modifier.height(TopBarButtonSize),
     ) {
-        Box {
-            Row(
-                modifier = Modifier
-                    .height(TopBarButtonSize)
-                    .clickable { menuExpanded = true }
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    HugeIcons.Folder01,
-                    stringResource(R.string.chat_page_folder_pill),
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = folder?.name ?: stringResource(R.string.chat_page_folder_unfiled),
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            ChatFolderMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                folders = folders,
-                selectedFolderId = folderId,
-                onSelect = { selected ->
-                    menuExpanded = false
-                    onSelectFolder(selected)
-                },
-                onCreateFolder = {
-                    menuExpanded = false
-                    onCreateFolder()
-                },
-            )
-        }
-    }
-}
-
-// 胶囊里的文件夹选单：未归类排在最上面，当前归属打勾
-@Composable
-private fun ChatFolderMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    folders: List<Folder>,
-    selectedFolderId: Uuid?,
-    onSelect: (Uuid?) -> Unit,
-    onCreateFolder: () -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-    ) {
-        Text(
-            text = stringResource(R.string.chat_page_folder_pill),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        FolderMenuItem(
-            label = stringResource(R.string.chat_page_folder_unfiled),
-            selected = selectedFolderId == null,
-            onClick = { onSelect(null) },
-        )
-        folders.forEach { folder ->
-            FolderMenuItem(
-                label = folder.name,
-                selected = folder.id == selectedFolderId,
-                onClick = { onSelect(folder.id) },
-            )
-        }
-        if (folders.isEmpty()) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_page_folder_empty)) },
-                onClick = {},
-                enabled = false,
-            )
-        }
-        HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.chat_page_create_folder)) },
-            leadingIcon = { Icon(HugeIcons.FolderAdd, contentDescription = null) },
-            onClick = onCreateFolder,
-        )
-    }
-}
-
-@Composable
-private fun FolderMenuItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val trailingIcon: (@Composable () -> Unit)? = if (selected) {
-        {
+        Row(
+            modifier = Modifier
+                .height(TopBarButtonSize)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(
-                HugeIcons.Tick01,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                HugeIcons.Folder01,
+                stringResource(R.string.chat_page_folder_pill),
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    } else {
-        null
-    }
-    DropdownMenuItem(
-        text = {
+            Spacer(Modifier.width(4.dp))
             Text(
-                text = label,
+                text = folderName ?: stringResource(R.string.chat_page_folder_unfiled),
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
-        onClick = onClick,
-        leadingIcon = {
-            Icon(
-                HugeIcons.Folder01,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-        },
-        trailingIcon = trailingIcon,
-    )
+        }
+    }
 }
 
 // 顶栏右侧的会话菜单；空对话没有内容可概览、导出或删除，菜单项全部置灰

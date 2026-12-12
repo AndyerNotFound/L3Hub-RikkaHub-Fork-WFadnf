@@ -28,46 +28,45 @@ class ChatTopBarTest(unittest.TestCase):
         source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         title = source.split("title = {", 1)[1].split("navigationIcon =", 1)[0]
         self.assertRegex(title, r"if \(!threePane\)\s*\{\s*ChatFolderPill\(")
-        for argument in (
-            "folderId = folderId,",
-            "folders = folders,",
-            "onSelectFolder = onSelectFolder,",
-            "onCreateFolder = onCreateFolder,",
-        ):
-            self.assertIn(argument, title)
+        self.assertIn("folderName = folderName,", title)
+        self.assertIn("onClick = onShowFolderPicker,", title)
 
     def test_folder_only_capsule_has_no_leftover_separator(self):
         source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         pill = source.split("private fun ChatFolderPill(", 1)[1].split(
-            "private fun ChatFolderMenu(", 1
+            "private fun ChatPageMenu(", 1
         )[0]
         self.assertIn("ChatCapsule(", pill)
         self.assertIn("modifier = modifier.height(TopBarButtonSize),", pill)
         self.assertNotIn("ChatCapsuleDivider()", pill)
         self.assertIn(".padding(horizontal = 8.dp)", pill)
-        self.assertIn(".clickable { menuExpanded = true }", pill)
-        self.assertIn("folder?.name ?: stringResource(R.string.chat_page_folder_unfiled)", pill)
+        self.assertIn(".clickable(role = Role.Button, onClick = onClick)", pill)
+        self.assertIn("folderName ?: stringResource(R.string.chat_page_folder_unfiled)", pill)
         self.assertIn("maxLines = 1,", pill)
         self.assertIn("overflow = TextOverflow.Ellipsis,", pill)
-        self.assertRegex(
-            pill,
-            r"onSelect = \{ selected ->\s*menuExpanded = false\s*onSelectFolder\(selected\)",
-        )
-        self.assertRegex(
-            pill,
-            r"onCreateFolder = \{\s*menuExpanded = false\s*onCreateFolder\(\)",
-        )
+        self.assertNotIn("DropdownMenu", pill)
+        self.assertNotIn("ChatFolderMenu(", source)
 
-    def test_page_keeps_folder_actions_wired(self):
+    def test_folder_actions_are_hosted_in_the_tabbed_sheet(self):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         call = page.split("TopBar(", 1)[1].split("if (quotaProvider", 1)[0]
+        self.assertIn("folderName = state.folderName,", call)
+        self.assertRegex(call, r"onShowFolderPicker = \{[^}]*folderPicker\.open\(\)")
+        picker = page.split("ChatFolderPickerSheet(", 1)[1].split(")", 1)[0]
         for argument in (
-            "folderId = state.folderId,",
-            "folders = conversationFolders,",
+            "state = folderPicker,",
+            "assistants = state.setting.assistants,",
+            "currentAssistantId = conversationAssistantId,",
+            "currentFolderId = state.folderId,",
+            "foldersOfAssistant = state.vm::foldersOfAssistant,",
             "onSelectFolder = state.vm::updateFolder,",
-            "onCreateFolder = { showCreateFolderDialog = true },",
+            "onCreateFolder = state.vm::createFolder,",
         ):
-            self.assertIn(argument, call)
+            self.assertIn(argument, picker)
+        sheet = (CHAT / "ChatFolderPickerSheet.kt").read_text(encoding="utf-8")
+        self.assertIn("SaltModalSheet(", sheet)
+        self.assertIn("TopTabRow(", sheet)
+        self.assertIn("CreateChatFolderDialog(", sheet)
 
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
