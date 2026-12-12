@@ -71,16 +71,20 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.GridCardCorner
+import me.rerere.rikkahub.ui.components.ui.GridCardMinWidth
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
+import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
@@ -219,7 +223,9 @@ fun SettingFilesPage(
                     verticalItemSpacing = 8.dp,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     state = gridState,
-                    columns = StaggeredGridCells.Fixed(2)
+                    columns = if (LocalSettingsCards.current) {
+                        StaggeredGridCells.Adaptive(GridCardMinWidth)
+                    } else StaggeredGridCells.Fixed(2)
                 ) {
                     items(files, key = { it.id }) { file ->
                         FileItem(
@@ -346,9 +352,11 @@ private fun FileItem(
     fileOnDisk: File,
     onDelete: () -> Unit,
 ) {
+    val corner = if (LocalSettingsCards.current) GridCardCorner else FileItemCorner
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(FileItemCorner),
+        shape = RoundedCornerShape(corner),
+        border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column {
@@ -358,7 +366,7 @@ private fun FileItem(
                     .aspectRatio(4f / 3f)
                     .padding(FileItemPreviewInset)
                     // 预览图内缩一圈，圆角跟着减小，和卡片外沿保持同心
-                    .clip(RoundedCornerShape(FileItemCorner - FileItemPreviewInset))
+                    .clip(RoundedCornerShape(corner - FileItemPreviewInset))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
                 if (file.mimeType.startsWith("image/")) {

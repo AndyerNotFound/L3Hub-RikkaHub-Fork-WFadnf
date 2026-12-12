@@ -16,6 +16,27 @@ class Navigator(
         fun openChat(chat: Screen.Chat)
     }
 
+    /** 设置专页也可由快捷入口直达。共用页面则只在设置首页下钻或卡片窗口内换肤。 */
+    internal fun isSettingsSubpage(screen: Screen): Boolean = when (screen) {
+        Screen.SettingPreferences, Screen.SettingPreferencesGeneral, Screen.SettingPreferencesTheme,
+        Screen.SettingPreferencesUI, Screen.SettingPreferencesNotification, Screen.SettingPreferencesNetwork,
+        Screen.SettingPalette, Screen.SettingTheme, Screen.SettingModels, is Screen.ModelEditor,
+        Screen.SettingProvider, is Screen.SettingProviderDetail, Screen.SettingSearch, is Screen.SettingSearchDetail,
+        Screen.SettingSpeech, Screen.SettingMedia, is Screen.SettingMediaProviderDetail,
+        Screen.SettingMcp, is Screen.SettingMcpDetail, Screen.ToolOverrides, Screen.SettingWeb,
+        Screen.SettingFiles, Screen.SettingAbout, Screen.SettingDonate -> true
+
+        Screen.Assistant, is Screen.AssistantDetail, is Screen.AssistantBasic, is Screen.AssistantPrompt,
+        is Screen.AssistantMemory, is Screen.MemoryFile, is Screen.AssistantRequest, is Screen.AssistantHeartbeat,
+        is Screen.AssistantMcp, is Screen.AssistantLocalTool, is Screen.AssistantInjections,
+        Screen.Extensions, Screen.QuickMessages, Screen.Prompts, Screen.Skills, is Screen.SkillDetail,
+        Screen.Workspaces, is Screen.WorkspaceDetail, is Screen.WorkspaceSshEditor,
+        is Screen.WorkspaceFileEditor, Screen.Backup, Screen.Log, Screen.QuickStart, Screen.Debug ->
+            childHost != null || Screen.Setting in backStack
+
+        else -> false
+    }
+
     fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit = {}) {
         val options = NavigateOptionsBuilder().apply(builder)
 

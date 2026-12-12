@@ -105,6 +105,7 @@ import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
@@ -518,7 +519,13 @@ open class RouteActivity : ComponentActivity() {
                                 else -> emptyMap()
                             }
                             NavEntry<NavKey>(screen, metadata = metadata) {
-                                ScreenContent(screen)
+                                // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
+                                val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
+                                if (settingsPage) {
+                                    SettingsSubpageTheme { ScreenContent(screen) }
+                                } else {
+                                    ScreenContent(screen)
+                                }
                             }
                         },
                     )

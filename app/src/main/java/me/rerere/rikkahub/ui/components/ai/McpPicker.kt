@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,8 +47,12 @@ import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.ui.components.ui.GridCardShape
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
+import me.rerere.rikkahub.ui.components.ui.cardGroupGap
+import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
+import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.ui.components.SaltModalSheet
@@ -264,13 +269,15 @@ fun McpPicker(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        verticalArrangement = Arrangement.spacedBy(cardGroupGap()),
     ) {
         itemsIndexed(enabledServers, key = { _, server -> server.id }) { index, server ->
             val status by mcpManager.getStatus(server).collectAsStateWithLifecycle(McpStatus.Idle)
             val checked = server.id in assistant.mcpServers
+            val border = subpageCardBorder()
             SegmentedListItem(
                 checked = checked,
+                modifier = if (border == null) Modifier else Modifier.border(border, GridCardShape),
                 onCheckedChange = {
                     val newServers = assistant.mcpServers.toMutableSet()
                     if (it) newServers.add(server.id) else newServers.remove(server.id)
@@ -281,7 +288,7 @@ fun McpPicker(
                         )
                     )
                 },
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = enabledServers.size),
+                shapes = cardGroupShapes(index = index, count = enabledServers.size),
                 colors = colors,
                 leadingContent = {
                     McpStatusLight(status = status)

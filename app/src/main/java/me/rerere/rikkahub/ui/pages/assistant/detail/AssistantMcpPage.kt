@@ -29,6 +29,7 @@ import me.rerere.rikkahub.ui.components.ai.McpPicker
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -81,9 +82,9 @@ fun AssistantMcpPage(id: String) {
                 end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
                 bottom = innerPadding.calculateBottomPadding() + 16.dp,
             ),
-            // 页面背景比 sheet 深，列表项用更亮的容器色才分得开
             colors = ListItemDefaults.segmentedColors(
-                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
+                else MaterialTheme.colorScheme.surfaceBright,
             ),
             assistant = assistant,
             servers = mcpServerConfigs,

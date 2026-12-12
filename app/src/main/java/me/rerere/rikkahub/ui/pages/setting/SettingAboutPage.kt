@@ -216,46 +216,24 @@ fun SettingAboutPage() {
                 }
 
                 item {
-                    val containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    CardGroup {
-                        item(
-                            onClick = { context.openUrl("https://github.com/re-ovo") },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.Github,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = { Text("re-ovo (RE) · https://github.com/re-ovo") },
-                            headlineContent = { Text(stringResource(R.string.about_page_original_author)) },
-                        )
-                        item(
-                            onClick = { context.openUrl("https://rikka-ai.com") },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.Earth,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = { Text("RikkaHub · https://rikka-ai.com") },
-                            headlineContent = { Text(stringResource(R.string.about_page_original_project)) },
-                        )
-                        item(
-                            onClick = { navController.navigate(Screen.SettingDonate) },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.InLove,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = { Text(stringResource(R.string.about_page_sponsor_desc)) },
-                            headlineContent = { Text(stringResource(R.string.about_page_sponsor)) },
-                        )
-                    }
+                    SettingsLinkGroup(
+                        SettingsLink(
+                            R.string.about_page_original_author,
+                            "re-ovo (RE) · https://github.com/re-ovo",
+                            HugeIcons.Github,
+                        ) { context.openUrl("https://github.com/re-ovo") },
+                        SettingsLink(
+                            R.string.about_page_original_project,
+                            "RikkaHub · https://rikka-ai.com",
+                            HugeIcons.Earth,
+                        ) { context.openUrl("https://rikka-ai.com") },
+                        SettingsLink(
+                            R.string.about_page_sponsor,
+                            stringResource(R.string.about_page_sponsor_desc),
+                            HugeIcons.InLove,
+                        ) { navController.navigate(Screen.SettingDonate) },
+                        section = SettingsSection.Data,
+                    )
                 }
 
                 item {
@@ -268,54 +246,25 @@ fun SettingAboutPage() {
                 }
 
                 item {
-                    val containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    CardGroup {
-                        item(
-                            onClick = { context.openUrl("https://github.com/rikkahub/rikkahub") },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.Earth,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = { Text("https://github.com/rikkahub/rikkahub") },
-                            headlineContent = { Text(stringResource(R.string.about_page_upstream)) },
-                        )
-                        item(
-                            onClick = {
-                                context.openUrl("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf")
-                            },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.Github,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = {
-                                Text("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf")
-                            },
-                            headlineContent = { Text(stringResource(R.string.about_page_github)) },
-                        )
-                        item(
-                            onClick = {
-                                context.openUrl("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf/blob/master/LICENSE")
-                            },
-                            leadingContent = {
-                                CardGroupIcon(
-                                    HugeIcons.File02,
-                                    containerColor = containerColor,
-                                    contentColor = contentColor,
-                                )
-                            },
-                            supportingContent = {
-                                Text("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf/blob/master/LICENSE")
-                            },
-                            headlineContent = { Text(stringResource(R.string.about_page_license)) },
-                        )
-                    }
+                    SettingsLinkGroup(
+                        SettingsLink(
+                            R.string.about_page_upstream,
+                            "https://github.com/rikkahub/rikkahub",
+                            HugeIcons.Earth,
+                        ) { context.openUrl("https://github.com/rikkahub/rikkahub") },
+                        SettingsLink(
+                            R.string.about_page_github,
+                            "https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf",
+                            HugeIcons.Github,
+                        ) { context.openUrl("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf") },
+                        SettingsLink(
+                            R.string.about_page_license,
+                            "https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf/blob/master/LICENSE",
+                            HugeIcons.File02,
+                        ) { context.openUrl("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf/blob/master/LICENSE") },
+                        section = SettingsSection.Models,
+                        shapeOffset = 3,
+                    )
                 }
             }
         }

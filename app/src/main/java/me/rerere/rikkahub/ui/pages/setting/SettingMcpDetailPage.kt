@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -78,6 +79,8 @@ import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.ai.mcp.McpTool
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.Tag
@@ -95,6 +98,7 @@ import me.rerere.rikkahub.ui.style.HorizontalDivider
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.FormItem
@@ -341,6 +345,21 @@ private fun McpBasicSettingsTab(
 }
 
 @Composable
+private fun McpFormItem(
+    label: @Composable () -> Unit,
+    description: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalSettingsCards.current) {
+        CardGroup {
+            formItem(headlineContent = label, supportingContent = description, content = content)
+        }
+    } else {
+        FormItem(label = label, description = description, content = content)
+    }
+}
+
+@Composable
 private fun McpCommonOptionsConfigure(
     config: McpServerConfig,
     update: (McpServerConfig) -> Unit,
@@ -352,10 +371,10 @@ private fun McpCommonOptionsConfigure(
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (LocalSettingsCards.current) GridCardGap else 12.dp)
     ) {
         // 启用/禁用开关
-        FormItem(
+        McpFormItem(
             label = {
                 Text(stringResource(R.string.setting_mcp_page_enable))
             },
@@ -390,10 +409,10 @@ private fun McpCommonOptionsConfigure(
             }
         }
 
-        HorizontalDivider()
+        if (!LocalSettingsCards.current) HorizontalDivider()
 
         // 名称输入框
-        FormItem(
+        McpFormItem(
             label = {
                 Text(stringResource(R.string.setting_mcp_page_name))
             },
@@ -427,10 +446,10 @@ private fun McpCommonOptionsConfigure(
             )
         }
 
-        HorizontalDivider()
+        if (!LocalSettingsCards.current) HorizontalDivider()
 
         // 传输类型选择
-        FormItem(
+        McpFormItem(
             label = {
                 Text(stringResource(R.string.setting_mcp_page_transport_type))
             },
@@ -488,10 +507,10 @@ private fun McpCommonOptionsConfigure(
             }
         }
 
-        HorizontalDivider()
+        if (!LocalSettingsCards.current) HorizontalDivider()
 
         // 服务器地址配置
-        FormItem(
+        McpFormItem(
             label = {
                 Text(stringResource(R.string.setting_mcp_page_server_url))
             },
@@ -530,10 +549,10 @@ private fun McpCommonOptionsConfigure(
             )
         }
 
-        HorizontalDivider()
+        if (!LocalSettingsCards.current) HorizontalDivider()
 
         // 请求头配置
-        FormItem(
+        McpFormItem(
             label = {
                 Text(stringResource(R.string.setting_mcp_page_custom_headers))
             },

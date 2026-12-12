@@ -23,9 +23,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.cardGroupGap
+import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
+import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -478,7 +480,7 @@ private fun AssistantPromptContent(
                 }
                 onUpdate(assistant.copy(regexes = regexes))
             },
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            verticalArrangement = Arrangement.spacedBy(cardGroupGap()),
         ) { index, regex, isDragging ->
             key(regex.id) {
                 ReorderableItem(
@@ -521,7 +523,8 @@ private fun AssistantRegexCard(
     var showDeleteDialog by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = shape,
+        shape = subpageCardShape(shape),
+        border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column(

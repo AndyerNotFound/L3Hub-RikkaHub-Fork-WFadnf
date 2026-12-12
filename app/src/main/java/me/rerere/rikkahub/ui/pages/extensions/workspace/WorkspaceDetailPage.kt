@@ -117,6 +117,8 @@ import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
+import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
+import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.style.Checkbox
@@ -947,7 +949,8 @@ private fun ExportProgressCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = subpageCardShape(RoundedCornerShape(20.dp)),
+        border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column(
@@ -999,8 +1002,7 @@ private fun WorkspaceFileItem(
             }
         }
     }
-    // 原来按首尾/中间算分段圆角，现在统一用 Salt 的大圆角
-    val shape = MaterialTheme.shapes.large
+    val shape = subpageCardShape(MaterialTheme.shapes.large)
     val containerColor by motionColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -1019,6 +1021,7 @@ private fun WorkspaceFileItem(
                 onLongClickLabel = if (entry.isDirectory) null else stringResource(R.string.workspace_detail_select_file),
             ),
         shape = shape,
+        border = subpageCardBorder(),
         color = containerColor,
     ) {
         Row(

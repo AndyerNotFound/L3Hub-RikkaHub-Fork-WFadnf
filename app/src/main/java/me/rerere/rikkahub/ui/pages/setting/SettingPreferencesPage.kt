@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -22,19 +21,16 @@ import me.rerere.hugeicons.stroke.Sun01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
-import org.koin.androidx.compose.koinViewModel
 
 /**
  * 偏好设置：分类入口页。每一类点击后进入对应子页（多级设置）。
  */
 @Composable
-fun SettingPreferencesPage(vm: SettingVM = koinViewModel()) {
+fun SettingPreferencesPage() {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
 
@@ -56,73 +52,37 @@ fun SettingPreferencesPage(vm: SettingVM = koinViewModel()) {
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            // 横向 16dp：CardGroup 自身不带外距
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item("preferences") {
-                CardGroup {
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesGeneral) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.Settings03,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_general)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_general_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesTheme) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.Sun01,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_theme)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_theme_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesUI) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.PaintBoard,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_ui)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_ui_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesNotification) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.Notification01,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_notification)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_notification_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesNetwork) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.CloudServer,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_network)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_network_desc)) },
-                    )
-                }
+                SettingsLinkGroup(
+                    SettingsLink(
+                        R.string.setting_page_preferences_general,
+                        stringResource(R.string.setting_page_preferences_general_desc),
+                        HugeIcons.Settings03,
+                    ) { navController.navigate(Screen.SettingPreferencesGeneral) },
+                    SettingsLink(
+                        R.string.setting_page_preferences_theme,
+                        stringResource(R.string.setting_page_preferences_theme_desc),
+                        HugeIcons.Sun01,
+                    ) { navController.navigate(Screen.SettingPreferencesTheme) },
+                    SettingsLink(
+                        R.string.setting_page_preferences_ui,
+                        stringResource(R.string.setting_page_preferences_ui_desc),
+                        HugeIcons.PaintBoard,
+                    ) { navController.navigate(Screen.SettingPreferencesUI) },
+                    SettingsLink(
+                        R.string.setting_page_preferences_notification,
+                        stringResource(R.string.setting_page_preferences_notification_desc),
+                        HugeIcons.Notification01,
+                    ) { navController.navigate(Screen.SettingPreferencesNotification) },
+                    SettingsLink(
+                        R.string.setting_page_preferences_network,
+                        stringResource(R.string.setting_page_preferences_network_desc),
+                        HugeIcons.CloudServer,
+                    ) { navController.navigate(Screen.SettingPreferencesNetwork) },
+                )
             }
         }
     }

@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,11 @@ import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.skills.SkillMetadata
+import me.rerere.rikkahub.ui.components.ui.GridCardShape
+import me.rerere.rikkahub.ui.components.ui.cardGroupGap
+import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
+import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import me.rerere.rikkahub.ui.style.Switch
 import kotlin.uuid.Uuid
 
@@ -168,10 +173,10 @@ private fun <T> ExtensionList(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        verticalArrangement = Arrangement.spacedBy(cardGroupGap()),
     ) {
         itemsIndexed(items = items, key = itemKey) { index, item ->
-            itemContent(item, ListItemDefaults.segmentedShapes(index = index, count = items.size))
+            itemContent(item, cardGroupShapes(index = index, count = items.size))
         }
         if (onManage != null) {
             item {
@@ -192,8 +197,10 @@ private fun ExtensionListItem(
     // 技能等的描述可能很长，完整内容在管理页看
     descriptionMaxLines: Int = 3,
 ) {
+    val border = subpageCardBorder()
     SegmentedListItem(
         checked = checked,
+        modifier = if (border == null) Modifier else Modifier.border(border, GridCardShape),
         onCheckedChange = onCheckedChange,
         shapes = shapes,
         colors = colors,

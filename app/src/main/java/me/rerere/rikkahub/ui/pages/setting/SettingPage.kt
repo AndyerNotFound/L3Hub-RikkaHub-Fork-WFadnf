@@ -65,7 +65,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
-import me.rerere.rikkahub.ui.components.ui.GridCardMinWidth
+import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.permission.LocalNetworkPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.NotificationPermissionCard
@@ -145,11 +145,11 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         containerColor = barColors.containerColor,
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = if (cards) GridCells.Adaptive(minSize = GridCardMinWidth) else GridCells.Fixed(1),
+            columns = if (cards) SettingsGridColumns else GridCells.Fixed(1),
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (cards) 8.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(GridCardGap),
+            verticalArrangement = Arrangement.spacedBy(if (cards) GridCardGap else 16.dp),
         ) {
             item("profile", span = { GridItemSpan(maxLineSpan) }) {
                 val nickname = settings.displaySetting.userNickname.ifBlank {
@@ -254,7 +254,9 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             settingsSections.forEach { (section, entries) ->
                 if (cards) {
                     item(key = section, span = { GridItemSpan(maxLineSpan) }) {
-                        SettingsSectionHeader(section)
+                        SettingsSectionHeader(section.title) {
+                            if (section == SettingsSection.About) CommunityActions()
+                        }
                     }
                     items(entries, key = { it }) { entry ->
                         SettingsGridCard(

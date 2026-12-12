@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.context.Navigator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,6 +70,32 @@ class NavStackTest {
         Navigator(childStack, host).navigateToChat(selected)
         assertEquals(selected, host.requestedChat)
         assertEquals(listOf(Screen.QuickStart), childStack)
+    }
+
+    @Test
+    fun `shared pages only use the settings layout below settings or in a card window`() {
+        val shared = listOf(Screen.Assistant, Screen.AssistantDetail("id"), Screen.Extensions, Screen.Backup, Screen.Log)
+        shared.forEach { assertFalse(navigator.isSettingsSubpage(it)) }
+        navigator.navigate(Screen.Setting)
+        shared.forEach { assertTrue(navigator.isSettingsSubpage(it)) }
+        navigator.popBackStack()
+        shared.forEach { assertFalse(navigator.isSettingsSubpage(it)) }
+
+        val host = CardHost(Screen.Assistant)
+        val child = Navigator(mutableListOf(host.root), host)
+        assertTrue(child.isSettingsSubpage(host.root))
+        assertTrue(child.isSettingsSubpage(Screen.AssistantMemory("id")))
+        assertFalse(child.isSettingsSubpage(chat))
+    }
+
+    @Test
+    fun `settings shortcuts keep their layout without changing the main screens`() {
+        assertTrue(navigator.isSettingsSubpage(Screen.SettingPreferencesUI))
+        assertTrue(navigator.isSettingsSubpage(Screen.SettingProviderDetail("provider")))
+        assertTrue(navigator.isSettingsSubpage(Screen.ModelEditor("provider")))
+        assertFalse(navigator.isSettingsSubpage(Screen.Setting))
+        assertFalse(navigator.isSettingsSubpage(Screen.Home))
+        assertFalse(navigator.isSettingsSubpage(chat))
     }
 
     private class CardHost(override val root: Screen) : Navigator.ChildHost {

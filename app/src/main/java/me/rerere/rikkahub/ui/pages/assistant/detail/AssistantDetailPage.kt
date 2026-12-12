@@ -56,10 +56,11 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Tag as DataTag
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.pages.setting.SettingsLink
+import me.rerere.rikkahub.ui.pages.setting.SettingsLinkGroup
+import me.rerere.rikkahub.ui.pages.setting.SettingsSection
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
@@ -126,112 +127,62 @@ fun AssistantDetailPage(id: String) {
             }
 
             item {
-                val containerColor = MaterialTheme.colorScheme.primaryContainer
-                val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                CardGroup {
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantBasic(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Settings03,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_basic)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_basic_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Message02,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_prompt)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_prompt_desc)) },
-                    )
-                }
+                SettingsLinkGroup(
+                    SettingsLink(
+                        R.string.assistant_page_tab_basic,
+                        stringResource(R.string.assistant_detail_basic_desc),
+                        HugeIcons.Settings03,
+                    ) { navController.navigate(Screen.AssistantBasic(id)) },
+                    SettingsLink(
+                        R.string.assistant_page_tab_prompt,
+                        stringResource(R.string.assistant_detail_prompt_desc),
+                        HugeIcons.Message02,
+                    ) { navController.navigate(Screen.AssistantPrompt(id)) },
+                )
             }
 
             item {
-                val containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                CardGroup {
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantInjections(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Puzzle,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_extensions)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_extensions_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantMemory(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Brain02,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_memory)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_memory_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantMcp(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.McpServer,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_mcp)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_mcp_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Wrench01,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_local_tools)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_local_tools_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantHeartbeat(id)) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                icon = HugeIcons.Clock01,
-                                containerColor = containerColor,
-                                contentColor = contentColor,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_heartbeat)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_heartbeat_desc)) },
-                    )
-                }
+                SettingsLinkGroup(
+                    SettingsLink(
+                        R.string.assistant_page_tab_extensions,
+                        stringResource(R.string.assistant_detail_extensions_desc),
+                        HugeIcons.Puzzle,
+                    ) { navController.navigate(Screen.AssistantInjections(id)) },
+                    SettingsLink(
+                        R.string.assistant_page_tab_memory,
+                        stringResource(R.string.assistant_detail_memory_desc),
+                        HugeIcons.Brain02,
+                    ) { navController.navigate(Screen.AssistantMemory(id)) },
+                    SettingsLink(
+                        R.string.assistant_page_tab_mcp,
+                        stringResource(R.string.assistant_detail_mcp_desc),
+                        HugeIcons.McpServer,
+                    ) { navController.navigate(Screen.AssistantMcp(id)) },
+                    SettingsLink(
+                        R.string.assistant_page_tab_local_tools,
+                        stringResource(R.string.assistant_detail_local_tools_desc),
+                        HugeIcons.Wrench01,
+                    ) { navController.navigate(Screen.AssistantLocalTool(id)) },
+                    SettingsLink(
+                        R.string.assistant_page_tab_heartbeat,
+                        stringResource(R.string.assistant_detail_heartbeat_desc),
+                        HugeIcons.Clock01,
+                    ) { navController.navigate(Screen.AssistantHeartbeat(id)) },
+                    section = SettingsSection.Models,
+                    shapeOffset = 2,
+                )
             }
 
             item {
-                CardGroup {
-                    item(
-                        onClick = { navController.navigate(Screen.AssistantRequest(id)) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Code) },
-                        headlineContent = { Text(stringResource(R.string.assistant_page_tab_request)) },
-                        supportingContent = { Text(stringResource(R.string.assistant_detail_request_desc)) },
-                    )
-                }
+                SettingsLinkGroup(
+                    SettingsLink(
+                        R.string.assistant_page_tab_request,
+                        stringResource(R.string.assistant_detail_request_desc),
+                        HugeIcons.Code,
+                    ) { navController.navigate(Screen.AssistantRequest(id)) },
+                    section = SettingsSection.Data,
+                    shapeOffset = 7,
+                )
             }
         }
     }
