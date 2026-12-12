@@ -36,6 +36,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -484,7 +485,9 @@ fun CardGroup(
                 val shown = check()
                 val progress by animateFloatAsState(
                     targetValue = if (shown) 1f else 0f,
-                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+                    // 收放是有界遮罩，不允许 spatial spring 越过零点后又弹回露出一帧。
+                    // effects spec 保持无过冲，并继续跟随动画速度和「关闭动效」。
+                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
                     label = "cardGroupReveal",
                 )
                 progresses += progress
@@ -497,17 +500,21 @@ fun CardGroup(
         var shapeIndex = 0
         var rendered = 0
         items.forEachIndexed { index, item ->
-            if (!laidOut[index]) return@forEachIndexed
-            val slot = shapeIndex++
-            val needsGap = rendered++ > 0
-            if (item.animatedVisible == null) {
-                if (needsGap) Spacer(modifier = Modifier.height(gap))
-                CardGroupEntry(item = item, count = visibleCount, index = slot)
-            } else {
-                MaskReveal(progress = progresses[index]) {
-                    Column {
+            key(index) {
+                // 用声明位置而非当前可见名次标识行，收起中间项不会重建后面的控件。
+                if (laidOut[index]) {
+                    val slot = shapeIndex++
+                    val needsGap = rendered++ > 0
+                    if (item.animatedVisible == null) {
                         if (needsGap) Spacer(modifier = Modifier.height(gap))
                         CardGroupEntry(item = item, count = visibleCount, index = slot)
+                    } else {
+                        MaskReveal(progress = progresses[index]) {
+                            Column {
+                                if (needsGap) Spacer(modifier = Modifier.height(gap))
+                                CardGroupEntry(item = item, count = visibleCount, index = slot)
+                            }
+                        }
                     }
                 }
             }

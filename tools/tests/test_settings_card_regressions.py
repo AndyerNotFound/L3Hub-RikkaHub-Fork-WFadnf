@@ -1,0 +1,57 @@
+"""Non-compiling guards for settings card gesture and reveal regressions.
+
+These complement the real touch/measurement tests in app/src/test; they do not
+replace Kotlin compilation, Android lint, or running the Compose tests in CI.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+UI = ROOT / "app/src/main/java/me/rerere/rikkahub/ui"
+TEST_UI = ROOT / "app/src/test/java/me/rerere/rikkahub/ui"
+
+
+class SettingsCardRegressionsTest(unittest.TestCase):
+    def test_transition_snapshot_does_not_own_the_touch_stream(self):
+        source_path = UI / "pages/setting/SettingsCardSource.kt"
+        self.assertTrue(source_path.is_file(), "A drawing-only transition source is required")
+        source = source_path.read_text(encoding="utf-8")
+        self.assertRegex(source, r"override fun dispatchTouchEvent\([^)]*\)\s*=\s*false")
+        self.assertIn("AbstractComposeView", source)
+        self.assertIn("Surface(", source)
+        self.assertIn("onClick = { onClick(source.value) }", source)
+        self.assertIn("transitionName = transitionName", source)
+        self.assertIn("disposeComposition()", source)
+
+    def test_home_grid_preserves_scaffold_and_bottom_insets(self):
+        source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
+        self.assertIn("LazyVerticalGrid(", source)
+        self.assertIn("contentPadding = innerPadding + PaddingValues(", source)
+        self.assertIn("GridItemSpan(maxLineSpan)", source)
+
+    def test_reveal_does_not_use_an_overshooting_spatial_spring(self):
+        source = (UI / "components/ui/CardGroup.kt").read_text(encoding="utf-8")
+        reveal = source.split("val progresses =", 1)[1].split("val laidOut =", 1)[0]
+        self.assertIn("fastEffectsSpec<Float>()", reveal)
+        self.assertNotIn("fastSpatialSpec", reveal)
+
+    def test_revealed_rows_have_stable_composition_identity(self):
+        source = (UI / "components/ui/CardGroup.kt").read_text(encoding="utf-8")
+        render = source.split("var rendered =", 1)[1].split("@Preview", 1)[0]
+        self.assertRegex(render, r"items\.forEachIndexed\s*\{\s*index, item\s*->\s*key\(index\)")
+
+    def test_runtime_tests_cover_touch_and_intermediate_animation_frames(self):
+        grid = (TEST_UI / "pages/setting/SettingsGridScrollTest.kt").read_text(encoding="utf-8")
+        self.assertIn("performTouchInput", grid)
+        self.assertIn("swipe(", grid)
+        self.assertIn("canScrollForward", grid)
+        self.assertIn("transitionName", grid)
+        reveal = (TEST_UI / "components/ui/CardGroupRevealTest.kt").read_text(encoding="utf-8")
+        self.assertIn("MotionScheme.expressive()", reveal)
+        self.assertIn("advanceTimeByFrame()", reveal)
+        self.assertIn("DisposableEffect", reveal)
+        self.assertIn("assertMonotonicHeight", reveal)
+
+
+if __name__ == "__main__":
+    unittest.main()

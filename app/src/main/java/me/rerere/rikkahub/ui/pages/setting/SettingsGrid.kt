@@ -18,13 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -32,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import me.rerere.rikkahub.ui.components.ui.ExpressiveGridCard
 import me.rerere.rikkahub.ui.components.ui.gridIconShape
 import me.rerere.rikkahub.ui.components.ui.settingsCardBorder
@@ -69,8 +65,18 @@ internal fun SettingsGridCard(
     subtitle: String,
     onClick: (View?) -> Unit,
 ) {
-    SettingsCardSource(entry) { source ->
-        SettingsGridCard(entry.section, entry.ordinal, entry.title, icon, subtitle) { onClick(source) }
+    val content: @Composable () -> Unit = {
+        SettingsGridCardContent(entry.section, entry.ordinal, entry.title, icon, subtitle)
+    }
+    if (entry.screen == null) {
+        ExpressiveGridCard(onClick = { onClick(null) }, border = settingsCardBorder(), content = content)
+    } else {
+        SettingsCardSource(
+            transitionName = entry.transitionName,
+            label = "${stringResource(entry.title)}, $subtitle",
+            onClick = onClick,
+            content = content,
+        )
     }
 }
 
@@ -84,6 +90,19 @@ internal fun SettingsGridCard(
     subtitle: String,
     onClick: () -> Unit,
 ) {
+    ExpressiveGridCard(onClick = onClick, border = settingsCardBorder()) {
+        SettingsGridCardContent(section, shapeIndex, title, icon, subtitle)
+    }
+}
+
+@Composable
+private fun SettingsGridCardContent(
+    section: SettingsSection,
+    shapeIndex: Int,
+    @StringRes title: Int,
+    icon: ImageVector,
+    subtitle: String,
+) {
     val (background, foreground) = section.iconColors()
     val titleStyle = MaterialTheme.typography.titleMediumEmphasized
     val labelStyle = MaterialTheme.typography.labelMedium
@@ -91,58 +110,37 @@ internal fun SettingsGridCard(
     val textHeight = with(LocalDensity.current) {
         titleStyle.lineHeight.toDp() * 2 + labelStyle.lineHeight.toDp() * 2 + 4.dp
     }
-    ExpressiveGridCard(onClick = onClick, border = settingsCardBorder()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier.size(72.dp).background(background, gridIconShape(shapeIndex).toShape()),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.size(72.dp).background(background, gridIconShape(shapeIndex).toShape()),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp), tint = foreground)
-            }
-            Spacer(Modifier.height(12.dp))
-            Column(
-                modifier = Modifier.heightIn(min = textHeight),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-            ) {
-                Text(
-                    text = stringResource(title),
-                    style = titleStyle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = subtitle,
-                    style = labelStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp), tint = foreground)
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier.heightIn(min = textHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Text(
+                text = stringResource(title),
+                style = titleStyle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = subtitle,
+                style = labelStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
         }
     }
-}
-
-// Activity 共享元素必须是真实的 View。整张卡作为快照和边界，不能拿页面的 LocalView 代替。
-@Composable
-private fun SettingsCardSource(entry: SettingsEntry, content: @Composable (View?) -> Unit) {
-    if (entry.screen == null) {
-        content(null)
-        return
-    }
-    val currentContent by rememberUpdatedState(content)
-    AndroidView(
-        modifier = Modifier.fillMaxWidth(),
-        factory = { context ->
-            ComposeView(context).apply {
-                transitionName = entry.transitionName
-                setContent { currentContent(this) }
-            }
-        },
-    )
 }
