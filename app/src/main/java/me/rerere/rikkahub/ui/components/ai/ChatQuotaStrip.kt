@@ -255,17 +255,11 @@ fun ChatQuotaStrip(
                 containerColor = containerColor,
                 shape = shape,
             )
-            // 描边画在模糊层之后，否则会被糊掉
-            .then(
-                if (effect == BackgroundEffectType.BLUR) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                }
+            // 与顶栏一致：所有特效档位使用 2dp 内描边，画在模糊层之后。
+            .border(
+                width = 2.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                shape = shape,
             )
             .clickable(onClick = onToggle)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -382,16 +376,11 @@ fun ChatQuotaStripDashboard(
                 containerColor = containerColor,
                 shape = shape,
             )
-            .then(
-                if (effect == BackgroundEffectType.BLUR) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                }
+            // 与顶栏一致：所有特效档位使用 2dp 内描边，画在模糊层之后。
+            .border(
+                width = 2.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                shape = shape,
             ),
         enter = expandVertically(
             expandFrom = Alignment.Top,
