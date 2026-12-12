@@ -99,6 +99,21 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `legacy display settings default to list and changing layout preserves other fields`() {
+        val prefs = mutablePreferencesOf(SettingsStore.DISPLAY_SETTING to """{"userNickname":"L3"}""")
+        val legacy = prefs.toSettings()
+        assertEquals("L3", legacy.displaySetting.userNickname)
+        assertFalse(legacy.displaySetting.settingsCardLayout)
+
+        for (enabled in listOf(true, false)) {
+            val previous = prefs.toSettings()
+            val display = previous.displaySetting.copy(settingsCardLayout = enabled)
+            prefs.putSettings(previous.copy(displaySetting = display), persisted = previous)
+            assertEquals(legacy.displaySetting.copy(settingsCardLayout = enabled), prefs.toSettings().displaySetting)
+        }
+    }
+
+    @Test
     fun `missing keys read as first launch values`() {
         val settings = emptyPreferences().toSettings()
 

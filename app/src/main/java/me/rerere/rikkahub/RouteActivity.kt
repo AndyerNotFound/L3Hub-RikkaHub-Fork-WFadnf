@@ -7,8 +7,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +73,7 @@ import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.AppLockStateStore
@@ -124,7 +127,35 @@ fun conversationIntent(context: Context, conversationId: String): Intent =
         putExtra(EXTRA_CONVERSATION_ID, conversationId)
     }
 
-class RouteActivity : ComponentActivity() {
+open class RouteActivity : ComponentActivity() {
+    private val childHost = this as? Navigator.ChildHost
+
+    // 切换到另一个 RouteActivity 时新窗口先 START，旧窗口再 STOP。最后一个窗口离开才计时上锁。
+    private companion object {
+        var startedRoutes = 0
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startedRoutes++
+    }
+
+    override fun onStop() {
+        startedRoutes--
+        val current = settingsStore.settingsFlow.value
+        if (!current.init && current.appLockEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (startedRoutes == 0 && !appLockState.locked) {
+            if (current.init) {
+                appLockState.markLeft(null)
+            } else if (current.appLockEnabled) {
+                appLockState.markLeft(current.appLockTimeoutMinutes)
+            }
+        }
+        super.onStop()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -153,6 +184,7 @@ class RouteActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
         enableEdgeToEdge()
         disableNavigationBarContrast()
         migrateRetiredNavigationState(savedInstanceState)
@@ -162,8 +194,14 @@ class RouteActivity : ComponentActivity() {
             finish()
             return
         }
-        if (savedInstanceState == null) {
-            handleIntent(intent)
+        if (childHost == null) {
+            setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
+            window.exitTransition = null
+            window.reenterTransition = null
+            if (savedInstanceState == null) handleIntent(intent)
+        } else if (childHost.root == null) {
+            finish()
+            return
         }
         setContent {
             RikkahubTheme {
@@ -238,24 +276,7 @@ class RouteActivity : ComponentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
-                        when (event) {
-                            Lifecycle.Event.ON_STOP -> {
-                                val current = settingsStore.settingsFlow.value
-                                if (!current.init && current.appLockEnabled) {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                }
-                                if (!appLockState.locked) {
-                                    if (current.init) {
-                                        appLockState.markLeft(null)
-                                    } else if (current.appLockEnabled) {
-                                        appLockState.markLeft(current.appLockTimeoutMinutes)
-                                    }
-                                }
-                            }
-
-                            Lifecycle.Event.ON_START -> evaluateLock()
-                            else -> Unit
-                        }
+                        if (event == Lifecycle.Event.ON_START) evaluateLock()
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -393,6 +414,7 @@ class RouteActivity : ComponentActivity() {
         val asr = rememberCustomAsrState()
         val eventBus = koinInject<AppEventBus>()
         LaunchedEffect(tts) {
+            if (childHost != null) return@LaunchedEffect
             eventBus.events.collect { event ->
                 when (event) {
                     is AppEvent.Speak -> tts.speak(event.text)
@@ -406,7 +428,7 @@ class RouteActivity : ComponentActivity() {
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
         // IM 模式开关放在 SharedPreferences 里：启动时 Settings 可能还没读完，栈底要同步决定
-        val startScreen = if (readBooleanPreference(IM_MODE_PREFERENCE, false)) {
+        val startScreen = childHost?.root ?: if (readBooleanPreference(IM_MODE_PREFERENCE, false)) {
             Screen.Home
         } else {
             Screen.Chat(
@@ -422,6 +444,10 @@ class RouteActivity : ComponentActivity() {
         }
 
         val backStack = rememberNavBackStack(startScreen)
+        val navigator = remember(backStack) { Navigator(backStack, childHost) }
+        if (childHost != null) {
+            BackHandler(enabled = backStack.size == 1) { childHost.close() }
+        }
         val imMode by remember(backStack) { derivedStateOf { backStack.firstOrNull() == Screen.Home } }
         // IM 模式宽屏时首页和聊天页并排；返回键先关掉右侧的会话，和手机上从聊天页返回首页一致
         val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
@@ -437,7 +463,7 @@ class RouteActivity : ComponentActivity() {
 
         SharedTransitionLayout {
             CompositionLocalProvider(
-                LocalNavController provides remember(backStack) { Navigator(backStack) },
+                LocalNavController provides navigator,
                 LocalSharedTransitionScope provides this,
                 LocalSettings provides settings,
                 LocalButtonShadow provides settings.displaySetting.buttonShadow,
@@ -445,7 +471,7 @@ class RouteActivity : ComponentActivity() {
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
             ) {
-                TTSController()
+                if (childHost == null) TTSController()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

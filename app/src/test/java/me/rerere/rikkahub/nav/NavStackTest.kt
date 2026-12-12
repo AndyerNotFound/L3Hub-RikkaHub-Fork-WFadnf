@@ -47,6 +47,44 @@ class NavStackTest {
     }
 
     @Test
+    fun `back inside a card pops its nested screen before closing the window`() {
+        val host = CardHost(Screen.SettingPreferences)
+        val childStack = mutableListOf<NavKey>(host.root)
+        val child = Navigator(childStack, host)
+        child.navigate(Screen.SettingPreferencesUI)
+        child.applyImMode(true)
+        child.popBackStack()
+        assertEquals(listOf(host.root), childStack)
+        assertEquals(0, host.closes)
+        child.popBackStack()
+        assertEquals(1, host.closes)
+        assertEquals(listOf(host.root), childStack)
+    }
+
+    @Test
+    fun `quick start returns the requested chat to the main navigator`() {
+        val host = CardHost(Screen.QuickStart)
+        val childStack = mutableListOf<NavKey>(host.root)
+        val selected = Screen.Chat("new", assistantId = "selected")
+        Navigator(childStack, host).navigateToChat(selected)
+        assertEquals(selected, host.requestedChat)
+        assertEquals(listOf(Screen.QuickStart), childStack)
+    }
+
+    private class CardHost(override val root: Screen) : Navigator.ChildHost {
+        var closes = 0
+        var requestedChat: Screen.Chat? = null
+
+        override fun close() {
+            closes++
+        }
+
+        override fun openChat(chat: Screen.Chat) {
+            requestedChat = chat
+        }
+    }
+
+    @Test
     fun `leaving IM from profile restores a chat root and preserves settings`() {
         navigator.clearAndNavigate(Screen.Home)
         navigator.navigate(Screen.Profile)

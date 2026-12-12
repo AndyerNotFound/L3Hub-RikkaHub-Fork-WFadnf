@@ -79,6 +79,13 @@
       android:launchMode="singleTop"
       android:theme="@style/Theme.Rikkahub" />
     <activity
+      android:name=".ui.activity.SettingsCardActivity"
+      android:configChanges="keyboardHidden|orientation|screenSize"
+      android:exported="false"
+      android:importantForAutofill="noExcludeDescendants"
+      android:theme="@style/Theme.Rikkahub"
+      android:windowSoftInputMode="adjustResize" />
+    <activity
       android:name=".RouteActivity"
       android:configChanges="keyboardHidden|orientation|screenSize"
       android:exported="true"

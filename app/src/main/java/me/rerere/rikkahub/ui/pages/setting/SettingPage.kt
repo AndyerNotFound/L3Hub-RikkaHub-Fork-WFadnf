@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,18 +11,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,57 +36,42 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.AiMagic
 import me.rerere.hugeicons.stroke.Alert01
-import me.rerere.hugeicons.stroke.Book01
-import me.rerere.hugeicons.stroke.Book03
-import me.rerere.hugeicons.stroke.Bookshelf01
-import me.rerere.hugeicons.stroke.Brain02
-import me.rerere.hugeicons.stroke.Clapping01
-import me.rerere.hugeicons.stroke.InLove
-import me.rerere.hugeicons.stroke.Database02
-import me.rerere.hugeicons.stroke.GlobalSearch
-import me.rerere.hugeicons.stroke.Image02
-import me.rerere.hugeicons.stroke.ImageUpload
-import me.rerere.hugeicons.stroke.LookTop
-import me.rerere.hugeicons.stroke.McpServer
-import me.rerere.hugeicons.stroke.Megaphone01
 import me.rerere.hugeicons.stroke.Moon02
-import me.rerere.hugeicons.stroke.Package
-import me.rerere.hugeicons.stroke.ServerStack01
-import me.rerere.hugeicons.stroke.Rocket01
-import me.rerere.hugeicons.stroke.Settings03
-import me.rerere.hugeicons.stroke.Share04
 import me.rerere.hugeicons.stroke.SmartPhone01
 import me.rerere.hugeicons.stroke.Sun01
 import me.rerere.hugeicons.stroke.Tiktok
-import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.isNotConfigured
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.ui.activity.rememberSettingsCardLauncher
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
+import me.rerere.rikkahub.ui.components.ui.GridCardMinWidth
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
-import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.permission.LocalNetworkPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.NotificationPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.rememberLocalNetworkPermissionState
 import me.rerere.rikkahub.ui.components.ui.permission.rememberNotificationPermissionState
+import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberColorMode
 import me.rerere.rikkahub.ui.style.IconButton
@@ -108,9 +94,41 @@ import org.koin.compose.koinInject
 fun SettingPage(vm: SettingVM = koinViewModel()) {
     val navController = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val filesManager: FilesManager = koinInject()
     val localNetworkPermission = rememberLocalNetworkPermissionState()
     val notificationPermission = rememberNotificationPermissionState()
+
+    val cards = settings.displaySetting.settingsCardLayout
+    val barColors = if (cards) {
+        TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+    } else {
+        CustomColors.topBarColors
+    }
+    var colorMode by rememberColorMode()
+    var showColorModeDialog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val launchCard = rememberSettingsCardLauncher()
+
+    fun openEntry(entry: SettingsEntry, source: View?) {
+        when (entry) {
+            SettingsEntry.Appearance -> showColorModeDialog = true
+            SettingsEntry.Documentation -> {
+                val language = if (java.util.Locale.getDefault().language == "zh") "zh/" else ""
+                context.openUrl("https://docs.rikka-ai.com/${language}introduction")
+            }
+            SettingsEntry.Share -> {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, context.getString(R.string.setting_page_share_text))
+                }
+                try {
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.setting_page_share)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.setting_page_no_share_app, Toast.LENGTH_SHORT).show()
+                }
+            }
+            else -> if (source != null) launchCard(entry, source) else navController.navigate(requireNotNull(entry.screen))
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -121,18 +139,19 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                 navigationIcon = {
                     BackButton()
                 },
-                colors = CustomColors.topBarColors
+                colors = barColors,
             )
         },
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = barColors.containerColor,
     ) { innerPadding ->
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = if (cards) GridCells.Adaptive(minSize = GridCardMinWidth) else GridCells.Fixed(1),
             modifier = Modifier.fillMaxSize(),
-            // 横向 16dp 对齐上游：CardGroup 自身不带外距，内距由列给
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (cards) 8.dp else 16.dp),
         ) {
-            item("profile") {
+            item("profile", span = { GridItemSpan(maxLineSpan) }) {
                 val nickname = settings.displaySetting.userNickname.ifBlank {
                     stringResource(R.string.user_default_name)
                 }
@@ -208,7 +227,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             if (settings.isNotConfigured()) {
-                item {
+                item("setup", span = { GridItemSpan(maxLineSpan) }) {
                     ProviderConfigWarningCard(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         onClick = { navController.navigate(Screen.QuickStart) }
@@ -217,7 +236,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             if (localNetworkPermission?.allRequiredPermissionsGranted == false) {
-                item("localNetworkPermission") {
+                item("localNetworkPermission", span = { GridItemSpan(maxLineSpan) }) {
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         LocalNetworkPermissionCard(permissionState = localNetworkPermission)
                     }
@@ -225,249 +244,161 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             if (notificationPermission?.allRequiredPermissionsGranted == false) {
-                item("notificationPermission") {
+                item("notificationPermission", span = { GridItemSpan(maxLineSpan) }) {
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NotificationPermissionCard(permissionState = notificationPermission)
                     }
                 }
             }
 
-            item("generalSettings") {
-                var colorMode by rememberColorMode()
-                val containerColor = MaterialTheme.colorScheme.primaryContainer
-                val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                CardGroup(title = { Text(stringResource(R.string.setting_page_general_settings)) }) {
-                    formItem(
-                        leadingContent = { CardGroupIcon(colorMode.icon(), containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_color_mode)) },
-                    ) {
-                        ConnectedChoiceButtons(
-                            options = ColorMode.entries,
-                            selected = colorMode,
-                            onSelect = {
-                                colorMode = it
+            settingsSections.forEach { (section, entries) ->
+                if (cards) {
+                    item(key = section, span = { GridItemSpan(maxLineSpan) }) {
+                        SettingsSectionHeader(section)
+                    }
+                    items(entries, key = { it }) { entry ->
+                        SettingsGridCard(
+                            entry = entry,
+                            icon = entry.icon ?: colorMode.icon(),
+                            subtitle = entry.subtitle(colorMode),
+                            onClick = { source -> openEntry(entry, source) },
+                        )
+                    }
+                } else {
+                    item(key = section) {
+                        SettingsListGroup(
+                            section = section,
+                            entries = entries,
+                            colorMode = colorMode,
+                            onColorModeChange = { mode ->
+                                colorMode = mode
                                 navController.navigate(Screen.Setting) {
-                                    popUpTo(Screen.Setting) {
-                                        inclusive = true
-                                    }
+                                    popUpTo(Screen.Setting) { inclusive = true }
                                 }
                             },
-                        ) { mode, selected ->
-                            ConnectedChoiceLabel(
-                                text = when (mode) {
-                                    ColorMode.SYSTEM -> stringResource(R.string.setting_page_color_mode_system)
-                                    ColorMode.LIGHT -> stringResource(R.string.setting_page_color_mode_light)
-                                    ColorMode.DARK -> stringResource(R.string.setting_page_color_mode_dark)
-                                },
-                                selected = selected,
-                                icon = mode.icon(),
-                            )
-                        }
+                            onClick = { openEntry(it, null) },
+                        )
                     }
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferences) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Settings03, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.Assistant) },
-                        leadingContent = { CardGroupIcon(HugeIcons.LookTop, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_assistant)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_assistant_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.Extensions) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Package, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_extensions)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_extensions_desc)) },
-                    )
                 }
             }
+        }
+    }
 
-            item("modelServices") {
-                val containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                CardGroup(title = { Text(stringResource(R.string.setting_page_model_and_services)) }) {
-                    item(
-                        onClick = { navController.navigate(Screen.SettingModels) },
-                        leadingContent = { CardGroupIcon(HugeIcons.AiMagic, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_default_model)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_default_model_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingProvider) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Brain02, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_providers)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_providers_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingSearch) },
-                        leadingContent = { CardGroupIcon(HugeIcons.GlobalSearch, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_search_service)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_search_service_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingSpeech) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Megaphone01, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_tts_service)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_tts_service_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingMedia) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Image02, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_media)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_media_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingMcp) },
-                        leadingContent = { CardGroupIcon(HugeIcons.McpServer, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_mcp)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_mcp_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.ToolOverrides) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Tools, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_tool_override)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_tool_override_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingWeb) },
-                        leadingContent = { CardGroupIcon(HugeIcons.ServerStack01, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_web_server)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_web_server_desc)) },
-                    )
+    if (showColorModeDialog) {
+        AnimatedAlertDialog(
+            onDismissRequest = { showColorModeDialog = false },
+            title = { Text(stringResource(R.string.setting_page_color_mode)) },
+            text = {
+                ColorModeChoices(colorMode) {
+                    colorMode = it
+                    showColorModeDialog = false
                 }
-            }
+            },
+            confirmButton = {
+                TextButton(onClick = { showColorModeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
 
-            item("dataSettings") {
-                val storageState by produceState(-1 to 0L) {
-                    value = filesManager.countChatFiles()
-                }
-                val containerColor = MaterialTheme.colorScheme.secondaryContainer
-                val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                CardGroup(title = { Text(stringResource(R.string.setting_page_data_settings)) }) {
-                    item(
-                        onClick = { navController.navigate(Screen.Backup) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Database02, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_data_backup)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_data_backup_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingFiles) },
-                        leadingContent = { CardGroupIcon(HugeIcons.ImageUpload, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_chat_storage)) },
-                        supportingContent = {
-                            Text(
-                                if (storageState.first == -1) {
-                                    stringResource(R.string.calculating)
-                                } else {
-                                    stringResource(
-                                        R.string.setting_page_chat_storage_desc,
-                                        storageState.first,
-                                        storageState.second / 1024 / 1024.0
-                                    )
-                                }
-                            )
-                        },
-                    )
-                }
+@Composable
+private fun SettingsListGroup(
+    section: SettingsSection,
+    entries: List<SettingsEntry>,
+    colorMode: ColorMode,
+    onColorModeChange: (ColorMode) -> Unit,
+    onClick: (SettingsEntry) -> Unit,
+) {
+    val (background, foreground) = section.iconColors()
+    CardGroup(title = { Text(stringResource(section.title)) }) {
+        entries.forEach { entry ->
+            val leading: @Composable () -> Unit = {
+                CardGroupIcon(entry.icon ?: colorMode.icon(), containerColor = background, contentColor = foreground)
             }
+            val headline: @Composable () -> Unit = { Text(stringResource(entry.title)) }
+            if (entry == SettingsEntry.Appearance) {
+                formItem(leadingContent = leading, headlineContent = headline) {
+                    ColorModeChoices(colorMode, onColorModeChange)
+                }
+            } else {
+                item(
+                    onClick = { onClick(entry) },
+                    leadingContent = leading,
+                    headlineContent = headline,
+                    supportingContent = { Text(entry.subtitle(colorMode)) },
+                    trailingContent = if (entry == SettingsEntry.About) ({ CommunityActions() }) else null,
+                )
+            }
+        }
+    }
+}
 
-            item("aboutSettings") {
-                val context = LocalContext.current
-                val shareText = stringResource(R.string.setting_page_share_text)
-                val share = stringResource(R.string.setting_page_share)
-                val noShareApp = stringResource(R.string.setting_page_no_share_app)
-                val containerColor = MaterialTheme.colorScheme.primaryContainer
-                val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                CardGroup(title = { Text(stringResource(R.string.setting_page_about)) }) {
-                    item(
-                        onClick = { navController.navigate(Screen.SettingAbout) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Clapping01, containerColor = containerColor, contentColor = contentColor) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_about_desc)) },
-                        trailingContent = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                var showQQGroupSheet by remember { mutableStateOf(false) }
-                                IconButton(
-                                    onClick = { showQQGroupSheet = true }
-                                ) {
-                                    Icon(
-                                        imageVector = TencentQQIcon,
-                                        contentDescription = "QQ",
-                                        tint = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
-                                QQGroupBottomSheet(
-                                    visible = showQQGroupSheet,
-                                    onDismiss = { showQQGroupSheet = false }
-                                )
-                                IconButton(
-                                    onClick = {
-                                        context.openUrl("https://discord.gg/9weBqxe5c4")
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = DiscordIcon,
-                                        contentDescription = "Discord",
-                                        tint = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
-                            }
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_about)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.QuickStart) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Rocket01, containerColor = containerColor, contentColor = contentColor) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_quick_start_desc)) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_quick_start)) },
-                    )
-                    item(
-                        onClick = {
-                            val docUrl = if (java.util.Locale.getDefault().language == "zh") {
-                                "https://docs.rikka-ai.com/zh/introduction"
-                            } else {
-                                "https://docs.rikka-ai.com/introduction"
-                            }
-                            context.openUrl(docUrl)
-                        },
-                        leadingContent = { CardGroupIcon(HugeIcons.Book01, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_documentation)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_documentation_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.Log) },
-                        leadingContent = { CardGroupIcon(HugeIcons.Bookshelf01, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_request_logs)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_request_logs_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingDonate) },
-                        leadingContent = { CardGroupIcon(HugeIcons.InLove, containerColor = containerColor, contentColor = contentColor) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_donate_desc)) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_donate)) },
-                    )
-                    item(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_SEND)
-                            intent.type = "text/plain"
-                            intent.putExtra(Intent.EXTRA_TEXT, shareText)
-                            try {
-                                context.startActivity(Intent.createChooser(intent, share))
-                            } catch (e: ActivityNotFoundException) {
-                                Toast.makeText(context, noShareApp, Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        leadingContent = { CardGroupIcon(HugeIcons.Share04, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text(stringResource(R.string.setting_page_share)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_share_desc)) },
-                    )
-                }
+@Composable
+private fun SettingsEntry.subtitle(colorMode: ColorMode): String = when (this) {
+    SettingsEntry.Appearance -> colorMode.label()
+    SettingsEntry.Files -> {
+        val filesManager: FilesManager = koinInject()
+        val owner = LocalLifecycleOwner.current
+        // 卡片子页返回时首页不会销毁；重新统计，避免仍显示清理前的空间占用。
+        val storage by produceState<Pair<Int, Long>?>(null, owner, filesManager) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                value = filesManager.countChatFiles()
             }
+        }
+        storage?.let { (count, bytes) ->
+            stringResource(R.string.setting_page_chat_storage_desc, count, bytes / 1024 / 1024.0)
+        } ?: stringResource(R.string.calculating)
+    }
+    else -> stringResource(requireNotNull(description))
+}
+
+@Composable
+private fun ColorModeChoices(colorMode: ColorMode, onSelect: (ColorMode) -> Unit) {
+    ConnectedChoiceButtons(options = ColorMode.entries, selected = colorMode, onSelect = onSelect) { mode, selected ->
+        ConnectedChoiceLabel(text = mode.label(), selected = selected, icon = mode.icon())
+    }
+}
+
+@Composable
+private fun ColorMode.label(): String = when (this) {
+    ColorMode.SYSTEM -> stringResource(R.string.setting_page_color_mode_system)
+    ColorMode.LIGHT -> stringResource(R.string.setting_page_color_mode_light)
+    ColorMode.DARK -> stringResource(R.string.setting_page_color_mode_dark)
+}
+
+@Composable
+internal fun CommunityActions() {
+    val context = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        var showQQGroupSheet by remember { mutableStateOf(false) }
+        IconButton(
+            onClick = { showQQGroupSheet = true }
+        ) {
+            Icon(
+                imageVector = TencentQQIcon,
+                contentDescription = "QQ",
+                tint = MaterialTheme.colorScheme.secondary
+            )
+        }
+        QQGroupBottomSheet(
+            visible = showQQGroupSheet,
+            onDismiss = { showQQGroupSheet = false }
+        )
+        IconButton(
+            onClick = {
+                context.openUrl("https://discord.gg/9weBqxe5c4")
+            }
+        ) {
+            Icon(
+                imageVector = DiscordIcon,
+                contentDescription = "Discord",
+                tint = MaterialTheme.colorScheme.secondary
+            )
         }
     }
 }

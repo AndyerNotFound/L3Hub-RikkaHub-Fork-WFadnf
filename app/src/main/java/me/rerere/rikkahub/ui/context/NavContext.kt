@@ -5,7 +5,17 @@ import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
 import kotlin.uuid.Uuid
 
-class Navigator(private val backStack: MutableList<NavKey>) {
+class Navigator(
+    private val backStack: MutableList<NavKey>,
+    private val childHost: ChildHost? = null,
+) {
+    /** 独立窗口只持有自己的下钻栈；聊天和 IM 栈底归主窗口管理。 */
+    interface ChildHost {
+        val root: Screen?
+        fun close()
+        fun openChat(chat: Screen.Chat)
+    }
+
     fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit = {}) {
         val options = NavigateOptionsBuilder().apply(builder)
 
@@ -39,6 +49,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     /** 打开聊天页：经典模式清空整个栈，IM 模式只保留栈底的 Home */
     fun navigateToChat(screen: Screen.Chat) {
+        if (childHost != null) return childHost.openChat(screen)
         if (!isImMode) {
             clearAndNavigate(screen)
             return
@@ -50,7 +61,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
 
     /** 设置里切换 IM 模式时直接改栈底，不用重启 */
     fun applyImMode(enabled: Boolean) {
-        if (enabled == isImMode) return
+        if (childHost != null || enabled == isImMode) return
         if (enabled) {
             backStack.add(0, Screen.Home)
         } else {
@@ -62,7 +73,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     }
 
     fun popBackStack() {
-        if (backStack.size > 1) backStack.removeLastOrNull()
+        if (backStack.size > 1) backStack.removeLastOrNull() else childHost?.close()
     }
 }
 

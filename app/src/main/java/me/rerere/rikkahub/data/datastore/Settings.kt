@@ -500,6 +500,7 @@ data class DisplaySetting(
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
     // 屏幕方向：竖屏 / 横屏 / 自动 / 跟随系统
     val displayMode: DisplayMode = DisplayMode.SYSTEM,
+    val settingsCardLayout: Boolean = false,
 )
 
 @Serializable

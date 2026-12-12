@@ -1,8 +1,5 @@
 package me.rerere.rikkahub.ui.pages.home
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,13 +17,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
@@ -49,22 +43,14 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.ui.components.ui.ExpressiveGridCard
+import me.rerere.rikkahub.ui.components.ui.GridCardMinWidth
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
+import me.rerere.rikkahub.ui.components.ui.gridIconShape
 import me.rerere.rikkahub.utils.plus
 
 // 每个助手按 ID 固定分到一种形状，同一个助手在哪里看到都是同一个形状
-private val AssistantShapes = listOf(
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Clover4Leaf,
-    MaterialShapes.Sunny,
-    MaterialShapes.Cookie7Sided,
-    MaterialShapes.Flower,
-    MaterialShapes.Puffy,
-    MaterialShapes.SoftBurst,
-    MaterialShapes.Gem,
-)
-
-internal fun Assistant.expressiveShape() = AssistantShapes[(id.hashCode() and Int.MAX_VALUE) % AssistantShapes.size]
+internal fun Assistant.expressiveShape() = gridIconShape(id.hashCode())
 
 /** 助手 tab：卡片网格，点一下用这个助手开新会话 */
 @Composable
@@ -88,7 +74,7 @@ fun AssistantsTab(
 
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = 156.dp),
+        columns = GridCells.Adaptive(minSize = GridCardMinWidth),
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,21 +148,7 @@ private fun AssistantCard(
     val model = settings.findModelById(assistant.chatModelId ?: settings.chatModelId)
     val avatarShape = assistant.expressiveShape().toShape()
 
-    // 按下时圆角收紧，松手弹回
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (pressed) 16.dp else 32.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-    )
-
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(corner),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        interactionSource = interactionSource,
-    ) {
+    ExpressiveGridCard(onClick = onClick, modifier = modifier) {
         Box {
             Column(
                 modifier = Modifier
