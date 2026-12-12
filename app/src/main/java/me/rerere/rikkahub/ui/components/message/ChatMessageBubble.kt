@@ -91,10 +91,11 @@ internal fun ChatMessageBubble(
         )
     }
     val effect = displaySetting.effectiveBackgroundEffect
-    val useEffect = hazeState != null && effect != BackgroundEffectType.OFF && !streaming
-    val hazeModifier = if (useEffect && hazeState != null) {
+    val haze = hazeState
+    val useEffect = haze != null && effect != BackgroundEffectType.OFF && !streaming
+    val hazeModifier = if (haze != null && effect != BackgroundEffectType.OFF && !streaming) {
         Modifier.chatInputHaze(
-            hazeState = hazeState,
+            hazeState = haze,
             displaySetting = displaySetting,
             containerColor = color,
             shape = shape,
