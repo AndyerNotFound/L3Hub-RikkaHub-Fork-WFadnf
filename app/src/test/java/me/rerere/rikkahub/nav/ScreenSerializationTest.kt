@@ -19,7 +19,7 @@ import org.junit.Test
  * 这里盯两件容易悄悄变的事——`WebView` 的 `offlineMessagePreview` 在旧记录里缺省为 false
  * （老记录仍然是执行 HTML），以及各路由的序列化名不能随手改（改了等于丢掉整条历史）。
  *
- * 多态序列化只在静态类型是 [Screen] / [DetailDestination] 时写出 `type` 字段，所以下面
+ * 多态序列化只在静态类型是 [Screen] 时写出 `type` 字段，所以下面
  * 一律先赋给接口类型的变量再编码。
  */
 class ScreenSerializationTest {
@@ -115,27 +115,15 @@ class ScreenSerializationTest {
 
         assertEquals("chat-1", decoded.id)
         assertEquals("hi", decoded.text)
+        assertNull(decoded.assistantId)
         assertNull(decoded.nodeId)
         assertTrue(decoded.files.isEmpty())
     }
 
     @Test
-    fun `detail destination wraps a screen and survives serialization`() {
-        val page: DetailDestination = DetailDestination.Page(Screen.SettingPreferencesAdvancedAppearance)
-        val none: DetailDestination = DetailDestination.None
-
-        assertEquals(page, JsonInstant.decodeFromString<DetailDestination>(JsonInstant.encodeToString(page)))
-        assertEquals(none, JsonInstant.decodeFromString<DetailDestination>(JsonInstant.encodeToString(none)))
-    }
-
-    // 右列的空槽位与「装着某一页」在盘上要分得开，否则恢复出来右列会多出或少掉一层
-    @Test
-    fun `detail destination page keeps its screen`() {
-        val page: DetailDestination = DetailDestination.Page(Screen.WebView(contentId = "abc", offlineMessagePreview = true))
-
-        val decoded = JsonInstant.decodeFromString<DetailDestination>(JsonInstant.encodeToString(page))
-
-        assertEquals(page, decoded)
-        assertNotEquals(DetailDestination.None, decoded)
+    fun `IM destinations and chosen assistant survive state restoration`() {
+        listOf<Screen>(Screen.Home, Screen.Profile, Screen.Chat("chat-1", assistantId = "a-1")).forEach { screen ->
+            assertEquals(screen, JsonInstant.decodeFromString<Screen>(screen.encode()))
+        }
     }
 }

@@ -47,4 +47,7 @@ data class ConversationEntity(
     // 旧安全分支的 DB 40/41 已经有这一列。实体必须认下它，Room 才能直接打开这些库。
     @ColumnInfo("is_archived", defaultValue = "0")
     val isArchived: Boolean = false,
+    // 最后一条消息的摘要，保存会话时从消息里算出来，会话列表直接读它，不用加载消息
+    @ColumnInfo("preview", defaultValue = "")
+    val preview: String = "",
 )

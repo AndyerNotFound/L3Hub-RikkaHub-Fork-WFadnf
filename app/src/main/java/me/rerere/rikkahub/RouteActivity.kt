@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalDecomposeApi::class)
-
 package me.rerere.rikkahub
 
 import android.annotation.SuppressLint
@@ -13,45 +11,39 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowDpSize
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -59,15 +51,17 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.gif.AnimatedImageDecoder
@@ -76,13 +70,7 @@ import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
-import com.arkivanov.decompose.DecomposeSettings
-import com.arkivanov.decompose.ExperimentalDecomposeApi
-import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.StackAnimation
-import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.arkivanov.decompose.router.stack.ChildStack
-import com.arkivanov.decompose.retainedComponent
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.AppLockStateStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -96,46 +84,33 @@ import me.rerere.rikkahub.ui.activity.AppLockActivity
 import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
-import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
 import me.rerere.rikkahub.ui.components.ui.TTSController
-import me.rerere.rikkahub.ui.context.AppNavigator
-import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalSharedTransitionScope
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.nav.DetailDestination
-import me.rerere.rikkahub.nav.NavChild
-import me.rerere.rikkahub.nav.RootComponent
+import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.readBooleanPreference
 import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
-import me.rerere.rikkahub.ui.navigation.ScreenContent
 import me.rerere.rikkahub.ui.navigation.RouteAppearance
-import me.rerere.rikkahub.ui.navigation.SettingRailAppearance
-import me.rerere.rikkahub.ui.navigation.NavigationBackHandler
-import me.rerere.rikkahub.ui.navigation.l3HubDetailAnimation
-import me.rerere.rikkahub.ui.navigation.l3HubStackAnimation
-import me.rerere.rikkahub.ui.pages.setting.SettingRail
-import me.rerere.rikkahub.ui.pages.setting.isSettingBoard
-import me.rerere.rikkahub.ui.pages.setting.isSettingSectionPage
+import me.rerere.rikkahub.ui.navigation.ScreenContent
+import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
+import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
-import me.rerere.rikkahub.ui.theme.slideDurationMillis
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
-import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import me.rerere.ui.toast.Toaster
 import me.rerere.ui.toast.rememberToasterState
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
-import kotlin.uuid.Uuid
 
 private const val TAG = "RouteActivity"
 private const val ACTION_TRANSLATE = "me.rerere.rikkahub.action.TRANSLATE"
@@ -158,29 +133,8 @@ class RouteActivity : ComponentActivity() {
     private val settingsStore by inject<SettingsStore>()
     private val appLockState by lazy { AppLockStateStore(this) }
     private val mediaCreationRepository by inject<MediaCreationRepository>()
-    private val rootComponent: RootComponent by lazy {
-        retainedComponent { context ->
-            RootComponent(
-                componentContext = context,
-                initialScreen = startScreen(),
-                // 能当中列分区首屏的页：设置首页与各分区首屏（判据在 SettingRail.kt）
-                isColumnHost = { it.isSettingSectionPage() },
-            )
-        }
-    }
-
-    /** 唯一的导航器：Activity 级入口（通知、分享、快捷方式）与页面共用同一个 */
-    private val navigator: AppNavigator by lazy { AppNavigator(rootComponent) }
-
-    /** 首屏由偏好同步决定；进程死亡后整条栈走 Decompose stateKeeper 恢复 */
-    private fun startScreen(): Screen =
-        Screen.Chat(
-            id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                Uuid.random().toString()
-            } else {
-                readStringPreference("lastConversationId") ?: Uuid.random().toString()
-            }
-        )
+    private var navStack: MutableList<NavKey>? = null
+    private val pendingIntents = ArrayDeque<Intent>()
 
     // Volume key listener registry — last registered handler wins
     internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
@@ -207,8 +161,6 @@ class RouteActivity : ComponentActivity() {
             finish()
             return
         }
-        // 同一 Screen 可能重复入栈（popUpTo 原地重进、会话重开等）
-        DecomposeSettings.update { it.copy(duplicateConfigurationsEnabled = true) }
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
@@ -381,10 +333,15 @@ class RouteActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
+        val backStack = navStack ?: run {
+            // Compose 尚未创建导航栈，待就绪后处理。
+            pendingIntents.addLast(intent)
+            return
+        }
         val destination = when (intent.action) {
             ACTION_TRANSLATE -> Screen.Translator
             ACTION_MEDIA_CREATION -> {
-                openNewMediaCreation()
+                openNewMediaCreation(backStack)
                 null
             }
             Intent.ACTION_SEND -> Screen.ShareHandler(
@@ -395,18 +352,28 @@ class RouteActivity : ComponentActivity() {
                 text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty(),
             )
             else -> mediaCreationDestination(intent)
-                ?: intent.getStringExtra(EXTRA_CONVERSATION_ID)?.let { Screen.Chat(it) }
+                ?: intent.getStringExtra(EXTRA_CONVERSATION_ID)?.let { conversationId ->
+                    val chat = Screen.Chat(conversationId)
+                    val navigator = Navigator(backStack)
+                    // IM 模式下聊天页要紧挨着栈底的 Home，宽屏才能并排显示
+                    if (navigator.isImMode) {
+                        if (navigator.currentChat?.id != conversationId) navigator.navigateToChat(chat)
+                        null
+                    } else {
+                        chat
+                    }
+                }
         }
-        if (destination != null) {
-            navigator.navigate(destination) { launchSingleTop = true }
+        if (destination != null && backStack.lastOrNull() != destination) {
+            backStack.add(destination)
         }
     }
 
     // 快捷方式没有指定会话，打开一个空会话
-    private fun openNewMediaCreation() {
+    private fun openNewMediaCreation(backStack: MutableList<NavKey>) {
         lifecycleScope.launch {
             val destination = Screen.MediaCreation(mediaCreationRepository.newSession().id.toString())
-            navigator.navigate(destination) { launchSingleTop = true }
+            if (backStack.lastOrNull() != destination) backStack.add(destination)
         }
     }
 
@@ -437,12 +404,41 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val backStack by rootComponent.childStack.subscribeAsState()
-        val sideStack by rootComponent.sideStack.subscribeAsState()
-        // Local 的值一直在变，读它的页面会跟着整片重组：Navigator 只造一次
-        CompositionLocalProvider(
-            LocalNavController provides navigator,
-            LocalSettings provides settings,
+        // IM 模式开关放在 SharedPreferences 里：启动时 Settings 可能还没读完，栈底要同步决定
+        val startScreen = if (readBooleanPreference(IM_MODE_PREFERENCE, false)) {
+            Screen.Home
+        } else {
+            Screen.Chat(
+                id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
+                    Uuid.random().toString()
+                } else {
+                    readStringPreference(
+                        "lastConversationId",
+                        Uuid.random().toString()
+                    ) ?: Uuid.random().toString()
+                }
+            )
+        }
+
+        val backStack = rememberNavBackStack(startScreen)
+        val imMode by remember(backStack) { derivedStateOf { backStack.firstOrNull() == Screen.Home } }
+        // IM 模式宽屏时首页和聊天页并排；返回键先关掉右侧的会话，和手机上从聊天页返回首页一致
+        val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
+            backNavigationBehavior = BackNavigationBehavior.PopLatest,
+            directive = homePaneDirective(),
+        )
+        SideEffect {
+            navStack = backStack
+            while (pendingIntents.isNotEmpty()) {
+                handleIntent(pendingIntents.removeFirst())
+            }
+        }
+
+        SharedTransitionLayout {
+            CompositionLocalProvider(
+                LocalNavController provides remember(backStack) { Navigator(backStack) },
+                LocalSharedTransitionScope provides this,
+                LocalSettings provides settings,
                 LocalButtonShadow provides settings.displaySetting.buttonShadow,
                 LocalToaster provides toastState,
                 LocalTTSState provides tts,
@@ -455,159 +451,50 @@ class RouteActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true }
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    // 根栈带预测性返回（ImageToolbox 的 toolboxPredictiveBackAnimation 同款）；
-                    // 右列详情页不接手势，走同一套 fade + slide + scale 的普通返回动画。
-                    // 时长跟着设置里的「动画速度」档位走（见 ui/navigation/StackHost.kt）
-                    val pageAnimMillis = slideDurationMillis()
-                    val rootAnimation: StackAnimation<Screen, NavChild> =
-                        remember(rootComponent, pageAnimMillis) {
-                            l3HubStackAnimation(
-                                backHandler = rootComponent.backHandler,
-                                onBack = rootComponent::pop,
-                                durationMillis = pageAnimMillis,
-                            )
-                        }
-                    val sideAnimation: StackAnimation<DetailDestination, NavChild> =
-                        remember(pageAnimMillis) { l3HubDetailAnimation(pageAnimMillis) }
-                    // 铺开方式：横屏且宽到放得下两列时并排。历史不受影响，转屏只换拆分
-                    // （见 nav/NavProjection.kt），两列的内容由导航引擎按同一条历史重算。
-                    val windowDpSize = currentWindowDpSize()
-                    val landscape = windowDpSize.width > windowDpSize.height
-                    val expanded = landscape && windowDpSize.width >= 600.dp
-                    SideEffect { rootComponent.setColumnsExpanded(expanded) }
-                    val currentScreen = backStack.active.configuration
-                    // 设置板：左列常驻一级选项，中列放分区页
-                    val showSettingRail = expanded && currentScreen.isSettingBoard()
-                    // 右列只在有下钻页时出现；没有详情页时不占宽度，中列直接铺满
-                    val showSideColumn = expanded && sideStack.items.size > 1
-                    // 返回的唯一主人：历史还有上一层就弹一格，横竖屏同一套（见 nav/NavPolicy.kt）
-                    NavigationBackHandler(
-                        component = rootComponent,
-                        depth = rootComponent.depth,
-                        // 右列压在主列之上时这一段手势交给它；右列空着时让预测性返回演主列
-                        ownsBack = sideStack.items.size > 1,
-                    )
-                    // 横屏收起状态栏：顶栏贴到屏幕顶边，竖向空间全给内容
-                    HideStatusBarInLandscape(landscape)
-                    // 左栏用宽度动画进出：离开设置时右栏是平滑变宽，不是整块跳一下
-                    val settingRailWidth by animateDpAsState(
-                        targetValue = if (showSettingRail) 224.dp else 0.dp,
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                        label = "settingRailWidth",
-                    )
-                    // 中列 / 右列的分割比例，拖分隔条改；默认中列窄一点，详情页宽一点
-                    var settingSplit by rememberSaveable { mutableStateOf(0.42f) }
-                    val settingContentWidth = (windowDpSize.width - 224.dp).coerceAtLeast(1.dp)
-                    // 右列展开 / 收起：宽度比例做动画，关闭时这段宽度平滑还给中列。
-                    // 拖动时切回 snap，手柄不能落后于手指
-                    var rightColumnResizing by remember { mutableStateOf(false) }
-                    val rightColumnFraction by animateFloatAsState(
-                        targetValue = if (showSideColumn) 1f - settingSplit else 0f,
-                        animationSpec = if (rightColumnResizing) {
-                            snap()
-                        } else {
-                            MaterialTheme.motionScheme.defaultSpatialSpec()
+                    NavDisplay(
+                        backStack = backStack,
+                        entryDecorators = listOf(
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(),
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                        sceneStrategies = listOf(listDetailStrategy),
+                        // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
+                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        transitionSpec = {
+                            if (backStack.size == 1) fadeIn() togetherWith fadeOut()
+                            else {
+                                slideInHorizontally { it } togetherWith
+                                    slideOutHorizontally { -it / 2 } + scaleOut(targetScale = 0.7f) + fadeOut()
+                            }
                         },
-                        label = "settingRightColumn",
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            // 横屏的挖孔在侧边：整块内容让开它，insets 被消费后子页面里的顶栏
-                            // 不会再各自让一遍（否则三栏里中列会离左栏多出一段刘海宽的空当）
-                            .then(
-                                if (landscape) {
-                                    Modifier.windowInsetsPadding(
-                                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
-                                    )
+                        popTransitionSpec = {
+                            slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn() togetherWith
+                                slideOutHorizontally { it }
+                        },
+                        predictivePopTransitionSpec = {
+                            slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn() togetherWith
+                                slideOutHorizontally { it }
+                        },
+                        entryProvider = { key ->
+                            val screen = key as Screen
+                            val metadata = when (screen) {
+                                Screen.Home -> ListDetailSceneStrategy.listPane(
+                                    detailPlaceholder = { HomeDetailPlaceholder() },
+                                )
+                                is Screen.Chat -> if (imMode) {
+                                    ListDetailSceneStrategy.detailPane()
                                 } else {
-                                    Modifier
-                                },
-                            ),
-                    ) {
-                        if (settingRailWidth > 0.dp) {
-                            Box(
-                                modifier = Modifier
-                                    .width(settingRailWidth)
-                                    .fillMaxHeight()
-                                    .clipToBounds(),
-                            ) {
-                                SettingRailAppearance {
-                                    SettingRail(
-                                        current = currentScreen,
-                                        // 换分区时退到设置首页再入栈，上一分区的下钻页一起收掉
-                                        onNavigate = { target ->
-                                            navigator.navigate(target) {
-                                                popUpTo(Screen.Setting)
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                    )
+                                    NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() } +
+                                        NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() }
                                 }
+                                else -> emptyMap()
                             }
-                        }
-                        // 设置中列不再随右列变宽被压缩：宽度固定成「右列最窄时」的宽度，
-                        // 右列更宽时从右边盖上来，列表不会跟着来回重排
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        ) {
-                            val contentWidth = maxWidth
-                            val minRightFraction = 0.34f
-                            val middleTargetWidth = if (showSideColumn) {
-                                contentWidth * (1f - minRightFraction)
-                            } else {
-                                contentWidth
+                            NavEntry<NavKey>(screen, metadata = metadata) {
+                                RouteAppearance(screen) { ScreenContent(screen) }
                             }
-                            val middleColumnWidth by animateDpAsState(
-                                targetValue = middleTargetWidth,
-                                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                label = "settingMiddleWidth",
-                            )
-                            val rightColumnWidth = (contentWidth * rightColumnFraction)
-                                .coerceIn(1.dp, contentWidth)
-
-                            Children(
-                                stack = backStack,
-                                modifier = Modifier
-                                    .width(middleColumnWidth)
-                                    .fillMaxHeight(),
-                                animation = rootAnimation,
-                            ) { child ->
-                                NavChildContent(child.instance, navigator)
-                            }
-
-                            // 右列：只放主列之后的下钻页，转场引擎与中列同源（见 ui/navigation/StackHost.kt）；
-                            // 宽度超出中列留出的那部分时，从右边盖住中列，而不是把中列压窄
-                            if (rightColumnFraction > 0.001f) {
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .width(rightColumnWidth)
-                                        .fillMaxHeight(),
-                                ) {
-                                    ColumnResizeHandle(
-                                        onDrag = { delta ->
-                                            settingSplit = (settingSplit + delta.value / settingContentWidth.value)
-                                                .coerceIn(0.28f, 0.66f)
-                                        },
-                                        onDragStart = { rightColumnResizing = true },
-                                        onDragEnd = { rightColumnResizing = false },
-                                    )
-                                    Children(
-                                        stack = sideStack,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight(),
-                                        animation = sideAnimation,
-                                    ) { child ->
-                                        NavChildContent(child.instance, navigator)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                        },
+                    )
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",
@@ -620,8 +507,8 @@ class RouteActivity : ComponentActivity() {
                     }
                     AnimatedVisibility(
                         visible = migrationState is MigrationState.Migrating,
-                        enter = fadeIn(rememberEffectsSpec<Float>()),
-                        exit = fadeOut(rememberEffectsSpec<Float>()),
+                        enter = fadeIn(),
+                        exit = fadeOut(),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         val state = migrationState as? MigrationState.Migrating
@@ -650,70 +537,14 @@ class RouteActivity : ComponentActivity() {
                             }
                         }
                     }
-                Toaster(
-                    state = toastState,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
-        }
-    }
-}
-
-/**
- * 栈顶内容渲染：每页拿到自己的 [NavChild] 当 ViewModelStoreOwner
- * （koinViewModel 默认读 LocalViewModelStoreOwner，作用域与 nav3 的
- * ViewModelStore decorator 对齐），路由分发见 `ui/navigation/ScreenPages.kt`。
- */
-@Composable
-private fun NavChildContent(child: NavChild, navigator: Navigator) {
-    val screen = child.screen
-    if (screen == null) {
-        // 右列的空槽位（DetailDestination.None）：右列可见但还没有详情页
-        Box(modifier = Modifier.fillMaxSize())
-    } else {
-        // 页面拿自己那一列的导航器与自己的 ViewModelStore：返回不跨列，store 随栈位置销毁
-        CompositionLocalProvider(
-            LocalNavController provides navigator,
-            LocalViewModelStoreOwner provides child,
-        ) {
-            RouteAppearance(screen) {
-                ScreenContent(screen)
-            }
-        }
-    }
-}
-
-/**
- * 横屏隐藏状态栏，让页面顶栏直接贴到屏幕顶边；回到竖屏再显示出来。
- *
- * 判据用窗口尺寸而不是 Configuration：Activity 的 configChanges 含 orientation，转屏不重建，
- * 只能听测量结果。onResume 再补一次，转屏发生在后台时回来也能对上。
- */
-@Composable
-private fun HideStatusBarInLandscape(landscape: Boolean) {
-    val view = LocalView.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val controller = remember(view) {
-        view.context.getActivity()?.let { WindowCompat.getInsetsController(it.window, view) }
-    }
-    DisposableEffect(controller, lifecycleOwner, landscape) {
-        val applyBars = {
-            val bars = controller
-            if (bars != null) {
-                if (landscape) {
-                    bars.systemBarsBehavior =
-                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    bars.hide(WindowInsetsCompat.Type.statusBars())
-                } else {
-                    bars.show(WindowInsetsCompat.Type.statusBars())
+                    Toaster(
+                        state = toastState,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
                 }
             }
         }
-        applyBars()
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) applyBars()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 }
+
+const val IM_MODE_PREFERENCE = "im_mode"

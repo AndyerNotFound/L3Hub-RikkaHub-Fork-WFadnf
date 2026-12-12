@@ -1,24 +1,23 @@
 package me.rerere.rikkahub
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
-/**
- * 全部导航目的地。
- *
- * 导航目的地清单。引擎换成 Decompose 后不再实现 NavKey，
- * `@Serializable` 的序列化名与 `Screen.serializer()` 的多态序列化照旧，
- * 各处 `import me.rerere.rikkahub.Screen` 不受影响。
- */
 @Serializable
-sealed interface Screen {
+sealed interface Screen : NavKey {
+    @Serializable
+    data object Home : Screen
+
+    @Serializable
+    data object Profile : Screen
+
     @Serializable
     data class Chat(
         val id: String,
         val text: String? = null,
         val files: List<String> = emptyList(),
         val nodeId: String? = null,
-        // 从侧边栏点进来时记下点击项在列表的上半还是下半，转场据此决定从上方还是下方落进来；
-        // 其它入口（新会话、收藏、搜索）留 null，走默认转场
+        val assistantId: String? = null,
     ) : Screen
 
     @Serializable

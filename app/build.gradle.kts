@@ -33,8 +33,8 @@ android {
         manifestPlaceholders["appLabel"] = appLabel ?: "@string/app_name"
         minSdk = 26
         targetSdk = 37
-        versionCode = 404
-        versionName = "L.3.3.4.0"
+        versionCode = 405
+        versionName = "L.3.4.0.0"
         buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -168,6 +168,7 @@ android {
         // SaltUI 的 Sheet / Item 等组件都标着 UnstableSaltUiApi：全站都要用，按 material3 实验 API 同样处理
         compilerOptions.optIn.add("com.moriafly.salt.ui.UnstableSaltUiApi")
         compilerOptions.optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+        compilerOptions.optIn.add("androidx.navigation3.runtime.ExperimentalNavigation3Api")
         compilerOptions.optIn.add("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
         compilerOptions.optIn.add("androidx.compose.animation.ExperimentalAnimationApi")
         compilerOptions.optIn.add("androidx.compose.animation.ExperimentalSharedTransitionApi")
@@ -251,9 +252,10 @@ dependencies {
     implementation(libs.androidx.material3.adaptive)
     implementation(libs.androidx.material3.adaptive.layout)
 
-    // Decompose：页面转场引擎（ImageToolbox 的 Nav 同款，见 ui/navigation/StackHost.kt）
-    implementation(libs.decompose)
-    implementation(libs.decompose.extensions.compose)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.material3.adaptive.navigation3)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)

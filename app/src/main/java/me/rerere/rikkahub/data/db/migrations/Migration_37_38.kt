@@ -24,7 +24,8 @@ val Migration_37_38 = object : Migration(37, 38) {
                     "ON `message_node` (`conversation_id`, `node_index`)"
             )
             db.execSQL("DROP INDEX IF EXISTS `index_message_node_conversation_id`")
-            db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `storage_mounts` TEXT NOT NULL DEFAULT '[]'")
+            // 原版 34/35 的备份已经有这列，挂载设置要原样保留。
+            db.addColumnIfMissing("workspaces", "storage_mounts", "TEXT NOT NULL DEFAULT '[]'")
         } finally {
             DatabaseMigrationTracker.onMigrationEnd()
         }

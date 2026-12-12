@@ -15,6 +15,8 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantPromptPage
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantRequestPage
 import me.rerere.rikkahub.ui.pages.backup.BackupPage
 import me.rerere.rikkahub.ui.pages.chat.ChatPage
+import me.rerere.rikkahub.ui.pages.home.HomePage
+import me.rerere.rikkahub.ui.pages.home.ProfilePage
 import me.rerere.rikkahub.ui.pages.debug.DebugPage
 import me.rerere.rikkahub.ui.pages.extensions.ExtensionsPage
 import me.rerere.rikkahub.ui.pages.extensions.PromptPage
@@ -70,18 +72,21 @@ import me.rerere.workspace.WorkspaceStorageArea
 import kotlin.uuid.Uuid
 
 /**
- * 路由 → 页面的分发清单（原 `RouteActivity.appNavEntries()` 的 entry DSL 摊平成 when）。
+ * 路由 → 页面的分发清单。
  * 页面转场统一由 `ui/navigation/StackHost.kt` 的 fade + slide + scale 承担，
  * 这里不再有页面级容器变换包装。
  */
 @Composable
 fun ScreenContent(screen: Screen) {
     when (screen) {
+        Screen.Home -> HomePage()
+        Screen.Profile -> ProfilePage()
         is Screen.Chat -> ChatPage(
             id = Uuid.parse(screen.id),
             text = screen.text,
             files = screen.files.map { it.toUri() },
             nodeId = screen.nodeId?.let { Uuid.parse(it) },
+            assistantId = screen.assistantId?.let { Uuid.parse(it) },
         )
 
         is Screen.ShareHandler -> {

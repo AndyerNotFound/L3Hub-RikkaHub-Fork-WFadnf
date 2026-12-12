@@ -20,13 +20,14 @@ import me.rerere.rikkahub.data.db.migrations.Migration_40_41
 import me.rerere.rikkahub.data.db.migrations.Migration_41_42
 import me.rerere.rikkahub.data.db.migrations.Migration_42_43
 import me.rerere.rikkahub.data.db.migrations.Migration_43_44
+import me.rerere.rikkahub.data.db.migrations.Migration_44_45
 import me.rerere.rikkahub.data.db.migrations.Migration_6_7
 import me.rerere.rikkahub.data.sync.SyncTombstones
 import java.io.File
 
 /** Shared schema, migrations and extensions for the app and staged backup validation. */
 internal object AppDatabaseFactory {
-    fun create(context: Context, name: String = SQLiteConfiguration.DATABASE_NAME): AppDatabase =
+    internal fun builder(context: Context, name: String): RoomDatabase.Builder<AppDatabase> =
         Room.databaseBuilder(context, AppDatabase::class.java, name)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .addMigrations(
@@ -46,7 +47,11 @@ internal object AppDatabaseFactory {
                 Migration_41_42,
                 Migration_42_43,
                 Migration_43_44,
+                Migration_44_45,
             )
+
+    fun create(context: Context, name: String = SQLiteConfiguration.DATABASE_NAME): AppDatabase =
+        builder(context, name)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     // 旧版本搜索用 jieba 分词，会把词典解压到这里（约 14MB），现在不再需要

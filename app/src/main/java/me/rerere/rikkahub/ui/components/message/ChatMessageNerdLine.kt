@@ -4,6 +4,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +32,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
-import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toJavaLocalDateTime
@@ -79,6 +74,7 @@ import me.rerere.rikkahub.data.model.TokenBucket
 import me.rerere.rikkahub.data.model.TokenDestination
 import me.rerere.rikkahub.data.model.buildTokenBreakdown
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.ui.components.SaltModalSheet
 import me.rerere.rikkahub.utils.formatCost
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.rikkahub.utils.toDp
@@ -139,8 +135,14 @@ fun ChatMessageNerdLine(
             message.estimatedCost(settings, binaryUnits)
         }
     }
-    val tooltipState = rememberTooltipState(isPersistent = true)
-    val scope = rememberCoroutineScope()
+    var showUsage by remember(message.id) { mutableStateOf(false) }
+    SaltModalSheet(
+        visible = showUsage,
+        onDismissRequest = { showUsage = false },
+        title = stringResource(R.string.chat_message_usage_title),
+    ) {
+        UsageDetails(stats, contextLength, cost)
+    }
 
     // 生成结束拿到 usage 的一刻，这一行和加载图标的退场同时发生：
     // 数字带模糊渐显、行高从上往下展开；重新生成清掉 usage 时反向收起
@@ -148,91 +150,78 @@ fun ChatMessageNerdLine(
         visibleState = visibility,
         modifier = modifier,
     ) {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = {
-                    RichTooltip(
-                        title = { Text(stringResource(R.string.chat_message_usage_title)) },
-                    ) {
-                        UsageDetails(stats, contextLength, cost)
+        // 等宽数字：流式生成时数值逐位变长，同一行里的其他项不会跟着左右挪
+        val statsTextStyle = MaterialTheme.typography.labelSmall.copy(
+            color = color,
+            fontFeatureSettings = "tnum",
+        )
+        // 统计行固定两行，某一行暂时没有内容（费用要到生成结束才有）也占住行高，
+        // 否则整块统计会在生成过程中反复长高、塌陷
+        val lineHeight = statsTextStyle.lineHeight
+            .takeOrElse { statsTextStyle.fontSize * 1.4f }
+            .toDp()
+        ProvideTextStyle(statsTextStyle) {
+            CompositionLocalProvider(LocalContentColor provides color) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showUsage = true }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                ) {
+                    StatsLine(minHeight = lineHeight) {
+                        if (stats.steps > 1) {
+                            StatsItem(
+                                icon = { StatsIcon(HugeIcons.Repeat, stringResource(R.string.chat_message_usage_step_count)) },
+                                content = { StatsText(stringResource(R.string.chat_message_usage_steps, stats.steps)) },
+                            )
+                        }
+                        if (cost.total > 0) {
+                            StatsItem(
+                                icon = { StatsIcon(HugeIcons.MoneyBag02, stringResource(R.string.chat_message_usage_cost)) },
+                                content = { StatsText(cost.total.formatCost()) },
+                            )
+                        }
                     }
-                },
-                state = tooltipState,
-                enableUserInput = false,
-            ) {
-                // 等宽数字：流式生成时数值逐位变长，同一行里的其他项不会跟着左右挪
-                val statsTextStyle = MaterialTheme.typography.labelSmall.copy(
-                    color = color,
-                    fontFeatureSettings = "tnum",
-                )
-                // 统计行固定两行，某一行暂时没有内容（费用要到生成结束才有）也占住行高，
-                // 否则整块统计会在生成过程中反复长高、塌陷
-                val lineHeight = statsTextStyle.lineHeight
-                    .takeOrElse { statsTextStyle.fontSize * 1.4f }
-                    .toDp()
-                ProvideTextStyle(statsTextStyle) {
-                    CompositionLocalProvider(LocalContentColor provides color) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { scope.launch { tooltipState.show() } }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                        ) {
-                            StatsLine(minHeight = lineHeight) {
-                                if (stats.steps > 1) {
-                                    StatsItem(
-                                        icon = { StatsIcon(HugeIcons.Repeat, stringResource(R.string.chat_message_usage_step_count)) },
-                                        content = { StatsText(stringResource(R.string.chat_message_usage_steps, stats.steps)) },
+                    StatsLine(minHeight = lineHeight) {
+                        StatsItem(
+                            icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_context)) },
+                            content = {
+                                StatsText(
+                                    stringResource(
+                                        R.string.chat_message_usage_context_short,
+                                        stats.contextTokens.formatNumber(binaryUnits),
                                     )
-                                }
-                                if (cost.total > 0) {
-                                    StatsItem(
-                                        icon = { StatsIcon(HugeIcons.MoneyBag02, stringResource(R.string.chat_message_usage_cost)) },
-                                        content = { StatsText(cost.total.formatCost()) },
-                                    )
-                                }
-                            }
-                            StatsLine(minHeight = lineHeight) {
-                                StatsItem(
-                                    icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_context)) },
-                                    content = {
-                                        StatsText(
-                                            stringResource(
-                                                R.string.chat_message_usage_context_short,
-                                                stats.contextTokens.formatNumber(binaryUnits),
-                                            )
-                                        )
-                                        val cached = stats.lastUsage.cachedTokens
-                                        if (cached > 0) {
-                                            StatsText(
-                                                stringResource(
-                                                    R.string.chat_message_usage_cached_short,
-                                                    cached.formatNumber(binaryUnits),
-                                                )
-                                            )
-                                        }
-                                    },
                                 )
-                                if (stats.steps > 1) {
-                                    StatsItem(
-                                        icon = { StatsIcon(HugeIcons.ChartColumn, stringResource(R.string.chat_message_usage_total)) },
-                                        content = {
-                                            StatsText(
-                                                stringResource(
-                                                    R.string.chat_message_usage_total_tokens,
-                                                    (stats.total.promptTokens + stats.total.completionTokens)
-                                                        .formatNumber(binaryUnits),
-                                                )
-                                            )
-                                        },
+                                val cached = stats.lastUsage.cachedTokens
+                                if (cached > 0) {
+                                    StatsText(
+                                        stringResource(
+                                            R.string.chat_message_usage_cached_short,
+                                            cached.formatNumber(binaryUnits),
+                                        )
                                     )
                                 }
-                            }
+                            },
+                        )
+                        if (stats.steps > 1) {
+                            StatsItem(
+                                icon = { StatsIcon(HugeIcons.ChartColumn, stringResource(R.string.chat_message_usage_total)) },
+                                content = {
+                                    StatsText(
+                                        stringResource(
+                                            R.string.chat_message_usage_total_tokens,
+                                            (stats.total.promptTokens + stats.total.completionTokens)
+                                                .formatNumber(binaryUnits),
+                                        )
+                                    )
+                                },
+                            )
                         }
                     }
                 }
             }
+        }
     }
 }
 
@@ -240,7 +229,7 @@ fun ChatMessageNerdLine(
 private fun UsageDetails(stats: NerdStats, contextLength: Int?, cost: UsageCost) {
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
         val total = stats.total
         ContextUsageBar(

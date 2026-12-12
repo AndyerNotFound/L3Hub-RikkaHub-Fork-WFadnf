@@ -137,13 +137,14 @@ import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
+fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, assistantId: Uuid? = null) {
     val vm: ChatVM = koinViewModel(
         parameters = {
-            parametersOf(id.toString())
+            parametersOf(id.toString(), assistantId?.toString())
         }
     )
     val navController = LocalNavController.current
+    val imMode = navController.isImMode
     val scope = rememberCoroutineScope()
 
     val setting by vm.settings.collectAsStateWithLifecycle()
@@ -213,7 +214,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     // 正在关的时候再发一次 close 只会空转，所以那一下直接把剩下的动画落地，
     // 返回键不至于按下去什么也不发生，也不会漏到导航把页面退掉
     BackHandler(
-        enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
+        enabled = !imMode && (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open),
     ) {
         if (drawerState.targetValue == DrawerValue.Closed) {
             scope.launch { drawerState.snapTo(DrawerValue.Closed) }
@@ -244,7 +245,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
 
     val windowDpSize = currentWindowDpSize()
     // 横屏三栏：宽度够同时放下聊天区和左右两列才启用（见 ChatSidePanel.kt）
-    val threePaneLayout = windowDpSize.width > windowDpSize.height && windowDpSize.width >= 600.dp
+    val threePaneLayout = !imMode && windowDpSize.width > windowDpSize.height && windowDpSize.width >= 600.dp
     // 左栏在横屏里是一列，不是抽屉：默认展开，顶栏的菜单按钮负责收合
     var sidebarOpen by rememberSaveable { mutableStateOf(true) }
     // 横屏三栏的列宽：拖分隔条改，关掉页面重进还在
@@ -347,7 +348,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
             scrim = !threePaneLayout,
             animateGradient = loadingJob == null && sessionActivity == null,
         )
-        if (threePaneLayout) {
+        if (imMode) {
+            ChatPageContent(
+                state = pageState,
+                actions = pageActions.copy(onOpenSidebar = navController::popBackStack),
+            )
+        } else if (threePaneLayout) {
             val baseDensity = LocalDensity.current
             // 横屏三栏：整块缩到 75%。三列并排后每列都只剩竖屏的三分之一宽，
             // 字号、行高、控件一起缩，信息量才塞得回去
@@ -1016,6 +1022,7 @@ private fun ChatPageContent(
                         hasMessages = hasMessages,
                         threePane = state.threePane,
                         sidebarOpen = state.sidebarOpen,
+                        imMode = state.navController.isImMode,
                         onOpenSidebar = actions.onOpenSidebar,
                         onNewChat = {
                             navigateToChatPage(state.navController)
@@ -1398,7 +1405,7 @@ private fun ChatPageContent(
                 showDeleteConfirm = false
                 scope.launch {
                     state.vm.deleteConversation(state.conversationState.value).join()
-                    navigateToChatPage(state.navController)
+                    if (state.navController.isImMode) state.navController.popBackStack() else navigateToChatPage(state.navController)
                 }
             },
             onDismiss = { showDeleteConfirm = false },

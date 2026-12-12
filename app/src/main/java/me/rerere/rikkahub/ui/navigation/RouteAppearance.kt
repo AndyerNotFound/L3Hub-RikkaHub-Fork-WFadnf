@@ -19,7 +19,6 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.AdvancedAppearanceSetting
 import me.rerere.rikkahub.data.datastore.BackgroundSurfaceStyle
 import me.rerere.rikkahub.data.datastore.isFullscreenPreviewBackgroundActive
-import me.rerere.rikkahub.data.datastore.isGlobalBackgroundVisible
 import me.rerere.rikkahub.data.datastore.isPageBackgroundActive
 import me.rerere.rikkahub.ui.components.ui.AppearanceMaterial
 import me.rerere.rikkahub.ui.components.ui.LocalAdvancedPageMaterial
@@ -52,17 +51,6 @@ internal fun RouteAppearance(screen: Screen, content: @Composable () -> Unit) {
         useImage = usesBackdrop,
         useMica = appearance.enableAdvancedAppearance && !preview && appearance.pageSurfaceStyle == BackgroundSurfaceStyle.MICA,
         material = appearance.pageMaterial().takeIf { appearance.enableAdvancedAppearance },
-        content = content,
-    )
-}
-
-@Composable
-internal fun SettingRailAppearance(content: @Composable () -> Unit) {
-    val settings = LocalSettings.current
-    val appearance = settings.advancedAppearanceSetting
-    RouteBackdrop(
-        appearance = appearance,
-        useImage = settings.isGlobalBackgroundVisible() && appearance.enableNavigationGlass && !appearance.navigationSurfaceStyle.opaqueMaterial,
         content = content,
     )
 }

@@ -52,6 +52,7 @@ import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
+import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.hugeicons.stroke.PencilEdit01
@@ -97,6 +98,7 @@ internal fun TopBar(
     hasMessages: Boolean,
     threePane: Boolean,
     sidebarOpen: Boolean,
+    imMode: Boolean,
     onOpenSidebar: () -> Unit,
     onNewChat: () -> Unit,
     onShowTaskTree: () -> Unit,
@@ -224,8 +226,8 @@ internal fun TopBar(
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
-                                HugeIcons.Menu03,
-                                "Messages",
+                                if (imMode) HugeIcons.ArrowLeft01 else HugeIcons.Menu03,
+                                stringResource(if (imMode) R.string.back else R.string.chat_page_open_conversation_list),
                                 modifier = Modifier.size(TopBarButtonIconSize),
                                 // 左栏展开时按钮提亮，和详情按钮同一套反馈
                                 tint = if (threePane && sidebarOpen) {
@@ -283,7 +285,7 @@ internal fun TopBar(
                     }
 
                     IconButton(onClick = { onNewChat() }, modifier = Modifier.size(TopBarButtonSize)) {
-                        Icon(HugeIcons.PencilEdit01, "New Message", modifier = Modifier.size(TopBarButtonIconSize))
+                        Icon(HugeIcons.PencilEdit01, stringResource(R.string.chat_page_new_conversation), modifier = Modifier.size(TopBarButtonIconSize))
                     }
 
                     ChatCapsuleDivider()

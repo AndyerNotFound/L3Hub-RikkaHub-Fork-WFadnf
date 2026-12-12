@@ -1,57 +1,68 @@
 package me.rerere.rikkahub.ui.context
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.nav.NavStack
-import me.rerere.rikkahub.nav.RootComponent
+import kotlin.uuid.Uuid
 
-/**
- * 导航入口（页面只认这一层）。
- *
- * 只有一条历史，所以只有一种入口：navigate 往历史尾部加一页，pop 弹一格。这一页最后落在
- * 哪一列由铺开方式决定（见 [me.rerere.rikkahub.nav.NavProjection]），调用方不需要先想想
- * 自己站在第几栏。
- * 拆成接口是为了让导出图之类的离线上下文也能塞一个空实现。
- */
-interface Navigator {
-    fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit = {})
-    fun clearAndNavigate(screen: Screen)
-    fun popBackStack()
-}
-
-/**
- * 唯一的导航器。所有栈操作都落在同一条历史上：
- *
- * - 普通前进：尾部加一页（[NavStack.push]，[NavigateOptionsBuilder.launchSingleTop] 时压掉重复）
- * - 换分区 / 原地重进：先退到目标再入栈（[NavStack.popUpTo]）
- * - 清空重建：整条历史换成一页
- */
-class AppNavigator(private val component: RootComponent) : Navigator {
-
-    override fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit) {
+class Navigator(private val backStack: MutableList<NavKey>) {
+    fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit = {}) {
         val options = NavigateOptionsBuilder().apply(builder)
-        component.navigate { current ->
-            val target = options.popUpToScreen
-            if (target != null) {
-                NavStack.popUpTo(
-                    stack = current,
-                    target = target,
-                    inclusive = options.popUpToInclusive,
-                    screen = screen,
-                    singleTop = options.launchSingleTop,
-                )
-            } else {
-                NavStack.push(current, screen, options.launchSingleTop)
+
+        options.popUpToScreen?.let { target ->
+            val targetIndex = backStack.indexOfLast { it == target }
+            if (targetIndex != -1) {
+                val removeFromIndex = if (options.popUpToInclusive) targetIndex else targetIndex + 1
+                repeat(backStack.size - removeFromIndex) {
+                    backStack.removeLastOrNull()
+                }
+            }
+        }
+
+        if (options.launchSingleTop && backStack.lastOrNull() == screen) {
+            return
+        }
+
+        backStack.add(screen)
+    }
+
+    fun clearAndNavigate(screen: Screen) {
+        backStack.clear()
+        backStack.add(screen)
+    }
+
+    /** IM 模式下 [Screen.Home] 固定在栈底，聊天页压在它上面；经典模式下聊天页本身就是栈底 */
+    val isImMode: Boolean get() = backStack.firstOrNull() == Screen.Home
+
+    /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
+    val currentChat: Screen.Chat? get() = backStack.lastOrNull() as? Screen.Chat
+
+    /** 打开聊天页：经典模式清空整个栈，IM 模式只保留栈底的 Home */
+    fun navigateToChat(screen: Screen.Chat) {
+        if (!isImMode) {
+            clearAndNavigate(screen)
+            return
+        }
+        // 不 clear 再加回 Home，避免 Home 的 entry 被当成出栈而丢掉状态
+        while (backStack.size > 1) backStack.removeLastOrNull()
+        backStack.add(screen)
+    }
+
+    /** 设置里切换 IM 模式时直接改栈底，不用重启 */
+    fun applyImMode(enabled: Boolean) {
+        if (enabled == isImMode) return
+        if (enabled) {
+            backStack.add(0, Screen.Home)
+        } else {
+            backStack.removeAt(0)
+            if (backStack.firstOrNull() !is Screen.Chat) {
+                backStack.add(0, Screen.Chat(id = Uuid.random().toString()))
             }
         }
     }
 
-    override fun clearAndNavigate(screen: Screen) {
-        component.navigate { NavStack.replaceAll(screen) }
-    }
-
-    override fun popBackStack() {
-        component.pop()
+    fun popBackStack() {
+        if (backStack.size > 1) backStack.removeLastOrNull()
     }
 }
 
