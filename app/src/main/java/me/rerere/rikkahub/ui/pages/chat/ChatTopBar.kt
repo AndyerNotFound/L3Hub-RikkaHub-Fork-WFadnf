@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlin.uuid.Uuid
-import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Delete01
@@ -66,7 +65,6 @@ import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.components.ai.ChatCapsule
 import me.rerere.rikkahub.ui.components.ai.ChatCapsuleDivider
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
-import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TopAppBar
@@ -85,7 +83,6 @@ internal fun TopBar(
     hazeState: HazeState,
     settings: Settings,
     assistant: Assistant,
-    chatModel: Model?,
     folderId: Uuid?,
     folders: List<Folder>,
     hasMessages: Boolean,
@@ -95,7 +92,6 @@ internal fun TopBar(
     onOpenSidebar: () -> Unit,
     onNewChat: () -> Unit,
     onShowTaskTree: () -> Unit,
-    onShowModelPicker: () -> Unit,
     onSelectFolder: (Uuid?) -> Unit,
     onCreateFolder: () -> Unit,
     onShowOverview: () -> Unit,
@@ -117,18 +113,16 @@ internal fun TopBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         title = {
-            // 横屏三栏的顶栏只留菜单、新建和会话菜单：模型、详情、任务树都在右栏的标签页里。
+            // 横屏三栏的顶栏只留菜单、新建和会话菜单：文件夹在左栏管理，详情和任务树在右栏标签页里。
             // 胶囊放在标题位：这里只拿到菜单与右侧按钮之间的剩余宽度，文件夹名超长时按这份宽度截断，
             // 放在导航位则会顶到右边的按钮上
-            if (!threePane && chatModel != null) {
-                ChatModelFolderPill(
+            if (!threePane) {
+                ChatFolderPill(
                     settings = settings,
-                    model = chatModel,
                     folderId = folderId,
                     folders = folders,
                     onSelectFolder = onSelectFolder,
                     onCreateFolder = onCreateFolder,
-                    onShowModelPicker = onShowModelPicker,
                     hazeState = hazeState,
                     modifier = Modifier.padding(start = 2.dp),
                 )
@@ -250,22 +244,18 @@ internal fun TopBar(
 }
 
 /**
- * 顶栏的会话胶囊：左半边是会话文件夹，右边是当前模型。
+ * 顶栏的会话文件夹胶囊，点击打开文件夹选单。
  *
- * 两部分各点各的：文件夹打开选单，模型打开模型选择面板。整块放在 AppBar 的标题位，
+ * 整块放在 AppBar 的标题位，
  * 标题位只拿到菜单按钮与右侧按钮之间的剩余宽度，文件夹名过长时按这份宽度截断。
- * 供应商图标让位给文件名：标题位在手机上一共一百多 dp，两个图标加名字放不下，
- * 供应商在模型选择面板里仍然看得到。
  */
 @Composable
-private fun ChatModelFolderPill(
+private fun ChatFolderPill(
     settings: Settings,
-    model: Model,
     folderId: Uuid?,
     folders: List<Folder>,
     onSelectFolder: (Uuid?) -> Unit,
     onCreateFolder: () -> Unit,
-    onShowModelPicker: () -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
@@ -282,7 +272,7 @@ private fun ChatModelFolderPill(
                 modifier = Modifier
                     .height(TopBarButtonSize)
                     .clickable { menuExpanded = true }
-                    .padding(start = 8.dp, end = 6.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -314,18 +304,6 @@ private fun ChatModelFolderPill(
                     onCreateFolder()
                 },
             )
-        }
-
-        ChatCapsuleDivider()
-
-        Row(
-            modifier = Modifier
-                .height(TopBarButtonSize)
-                .clickable(onClick = onShowModelPicker)
-                .padding(start = 6.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AutoAIIcon(name = model.modelId, color = Color.Transparent)
         }
     }
 }

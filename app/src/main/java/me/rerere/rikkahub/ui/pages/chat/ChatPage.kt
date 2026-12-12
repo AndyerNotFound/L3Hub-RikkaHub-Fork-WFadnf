@@ -1005,7 +1005,6 @@ private fun ChatPageContent(
                         hazeState = overlayHazeState,
                         settings = state.setting,
                         assistant = state.assistant,
-                        chatModel = state.currentChatModel,
                         folderId = state.folderId,
                         folders = conversationFolders,
                         hasMessages = hasMessages,
@@ -1017,7 +1016,6 @@ private fun ChatPageContent(
                             navigateToChatPage(state.navController)
                         },
                         onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
-                        onShowModelPicker = { openPane(ChatSidePane.ModelPicker) },
                         onSelectFolder = state.vm::updateFolder,
                         onCreateFolder = { showCreateFolderDialog = true },
                         onShowOverview = {
