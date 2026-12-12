@@ -217,6 +217,7 @@ fun ChatList(
     emptyHero: (@Composable () -> Unit)? = null,
     // 滚到最底部后继续上拉、松手时回调；不传就不启用这个手势
     onCreateNewChat: (() -> Unit)? = null,
+    onShowConversationUsage: (() -> Unit)? = null,
 ) {
     // 概览页按手势进度平移：聊天页向左滑出，概览页从右侧跟进。
     // 顶栏按钮切换时进度动画到目标；手指拖动时由 previewSwipeGesture 直接驱动。
@@ -290,6 +291,7 @@ fun ChatList(
                 onConversationSystemPromptChange = onConversationSystemPromptChange,
                 emptyHero = emptyHero,
                 onCreateNewChat = onCreateNewChat,
+                onShowConversationUsage = onShowConversationUsage,
                 selectionState = selectionState,
                 enteringMessageIds = enteringMessageIds,
                 onMessageEnterFinished = onMessageEnterFinished,
@@ -356,6 +358,7 @@ private fun ChatListNormal(
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     emptyHero: (@Composable () -> Unit)? = null,
     onCreateNewChat: (() -> Unit)? = null,
+    onShowConversationUsage: (() -> Unit)?,
 ) {
     val conversation = conversationState.value
     val scope = rememberCoroutineScope()
@@ -835,6 +838,7 @@ private fun ChatListNormal(
                                         onToolApproval = onToolApproval,
                                         onToolAnswer = onToolAnswer,
                                         onOpenAskUserSheet = onOpenAskUserSheet,
+                                        onShowConversationUsage = onShowConversationUsage,
                                         hazeState = bubbleHazeState,
                                         conversationId = conversationId,
                                         lastMessage = index == lastMessageIndex,

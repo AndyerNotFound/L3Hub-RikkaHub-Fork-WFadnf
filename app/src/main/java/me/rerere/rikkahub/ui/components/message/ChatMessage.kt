@@ -185,6 +185,7 @@ fun ChatMessage(
     hazeState: HazeState? = null,
     conversationId: Uuid? = null,
     allowRegenerate: Boolean = true,
+    onShowConversationUsage: (() -> Unit)? = null,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -505,7 +506,10 @@ fun ChatMessage(
         }
 
         ProvideTextStyle(textStyle) {
-            ChatMessageNerdLine(message = message)
+            ChatMessageNerdLine(
+                message = message,
+                onShowConversationUsage = onShowConversationUsage,
+            )
         }
 
     }

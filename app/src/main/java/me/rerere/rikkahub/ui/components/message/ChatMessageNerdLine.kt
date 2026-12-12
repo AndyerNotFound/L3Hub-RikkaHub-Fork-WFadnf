@@ -95,6 +95,7 @@ fun ChatMessageNerdLine(
     message: UIMessage,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+    onShowConversationUsage: (() -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     val usage = message.usage
@@ -136,12 +137,15 @@ fun ChatMessageNerdLine(
         }
     }
     var showUsage by remember(message.id) { mutableStateOf(false) }
-    SaltModalSheet(
-        visible = showUsage,
-        onDismissRequest = { showUsage = false },
-        title = stringResource(R.string.chat_message_usage_title),
-    ) {
-        UsageDetails(stats, contextLength, cost)
+    // 会话内统计行复用页面级看板；预览等未提供页面回调的场景仍查看本条消息明细。
+    if (onShowConversationUsage == null) {
+        SaltModalSheet(
+            visible = showUsage,
+            onDismissRequest = { showUsage = false },
+            title = stringResource(R.string.chat_message_usage_title),
+        ) {
+            UsageDetails(stats, contextLength, cost)
+        }
     }
 
     // 生成结束拿到 usage 的一刻，这一行和加载图标的退场同时发生：
@@ -166,7 +170,13 @@ fun ChatMessageNerdLine(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { showUsage = true }
+                        .clickable {
+                            if (onShowConversationUsage != null) {
+                                onShowConversationUsage()
+                            } else {
+                                showUsage = true
+                            }
+                        }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
                     StatsLine(minHeight = lineHeight) {

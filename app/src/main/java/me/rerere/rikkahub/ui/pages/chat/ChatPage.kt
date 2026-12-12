@@ -744,6 +744,9 @@ private fun ChatPageContent(
         }
     }
 
+    // 消息统计行与上下文进度条共用同一个会话用量入口。
+    val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
+
     // 收掉右栏当前的标签页
     fun closePane() {
         if (!state.threePane) return
@@ -893,7 +896,7 @@ private fun ChatPageContent(
                 }
             },
             injectedLorebookCount = lorebookInjectionCount,
-            onShowUsage = { openPane(ChatSidePane.Usage) },
+            onShowUsage = onShowConversationUsage,
             hazeState = state.chromeHazeState,
             completionProviders = completionProviders,
             onCancelClick = {
@@ -1173,6 +1176,7 @@ private fun ChatPageContent(
                             state.vm.handleToolAnswer(toolCallId, answer)
                         },
                         onOpenAskUserSheet = openAskUserSheet,
+                        onShowConversationUsage = onShowConversationUsage,
                         onToggleFavorite = { node ->
                             state.vm.toggleMessageFavorite(node)
                         },
