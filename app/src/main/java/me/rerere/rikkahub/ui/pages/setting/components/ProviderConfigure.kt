@@ -109,6 +109,9 @@ fun ProviderConfigure(
     // 账号操作会立即落盘，先保存配置页的名称、启用状态等草稿。
     onCommit: (provider: ProviderSetting) -> Unit = onEdit,
 ) {
+    val toaster = LocalToaster.current
+    val responseApiWarning = stringResource(R.string.setting_provider_page_response_api_warning)
+
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
@@ -120,14 +123,20 @@ fun ProviderConfigure(
             val typeSwitchable = if (allowTypeSwitch) provider as? ProviderSetting.ApiKey else null
             if (typeSwitchable != null) {
                 formItem {
-                    typeSwitchable?.let { current ->
-                        ConnectedChoiceButtons(
-                            options = ProviderSetting.Types,
-                            selected = current::class,
-                            onSelect = { onEdit(current.convertTo(it)) },
-                        ) { type, selected ->
-                            ConnectedChoiceLabel(text = type.simpleName ?: "", selected = selected)
-                        }
+                    ConnectedChoiceButtons(
+                        options = ProviderEditorType.entries,
+                        selected = typeSwitchable.editorType,
+                        onSelect = { type ->
+                            val converted = typeSwitchable.withEditorType(type)
+                            onEdit(converted)
+                            if (type == ProviderEditorType.RESPONSE &&
+                                converted.baseUrl.toHttpUrlOrNull()?.host != OPENAI_OFFICIAL_HOST
+                            ) {
+                                toaster.show(message = responseApiWarning, type = ToastType.Warning)
+                            }
+                        },
+                    ) { type, selected ->
+                        ConnectedChoiceLabel(text = type.displayName, selected = selected)
                     }
                 }
             }
@@ -477,9 +486,6 @@ private fun ProviderConfigureOpenAI(
     provider: ProviderSetting.OpenAI,
     onEdit: (provider: ProviderSetting) -> Unit
 ) {
-    val toaster = LocalToaster.current
-    val responseAPIWarning = stringResource(R.string.setting_provider_page_response_api_warning)
-
     CardGroup {
         nameItem(provider, onEdit)
         apiKeyItem(provider.id, provider.apiKey, provider.disabledApiKeys, provider.apiKeyLabels) { apiKey, disabledKeys, labels ->
@@ -511,16 +517,6 @@ private fun ProviderConfigureOpenAI(
     }
 
     CardGroup {
-        switchItem(
-            checked = provider.useResponseApi,
-            onCheckedChange = {
-                onEdit(provider.copy(useResponseApi = it))
-                if (it && provider.baseUrl.toHttpUrlOrNull()?.host != "api.openai.com") {
-                    toaster.show(message = responseAPIWarning, type = ToastType.Warning)
-                }
-            },
-            headlineContent = { Text(stringResource(R.string.setting_provider_page_response_api)) },
-        )
         switchItem(
             checked = provider.includeHistoryReasoning,
             onCheckedChange = { onEdit(provider.copy(includeHistoryReasoning = it)) },
