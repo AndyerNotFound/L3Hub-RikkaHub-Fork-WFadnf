@@ -96,7 +96,6 @@ import me.rerere.rikkahub.ui.hooks.readBooleanPreference
 import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
-import me.rerere.rikkahub.ui.navigation.RouteAppearance
 import me.rerere.rikkahub.ui.navigation.ScreenContent
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
@@ -491,7 +490,7 @@ class RouteActivity : ComponentActivity() {
                                 else -> emptyMap()
                             }
                             NavEntry<NavKey>(screen, metadata = metadata) {
-                                RouteAppearance(screen) { ScreenContent(screen) }
+                                ScreenContent(screen)
                             }
                         },
                     )

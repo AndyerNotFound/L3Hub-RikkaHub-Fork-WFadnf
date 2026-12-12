@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlin.math.abs
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -93,13 +95,11 @@ import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.service.QueuedMessage
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
-import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
+import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.components.message.LocalConversationStatusInSidePanel
 import me.rerere.rikkahub.ui.components.message.TodoReminderUi
 import me.rerere.rikkahub.ui.components.ui.KeepScreenOn
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
-import me.rerere.rikkahub.ui.components.ui.composerMaterial
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionManager
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionRecordAudio
 import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
@@ -116,13 +116,11 @@ import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
-import kotlin.math.abs
-import kotlin.uuid.Uuid
 
 @Composable
 fun ChatInput(
@@ -197,11 +195,6 @@ fun ChatInput(
 ) {
     val toaster = LocalToaster.current
     val containerColor = LocalUiSlots.current.inputBar
-    // 输入卡片的材质：null = 高级外观关着（或没选材质也没强制玻璃），继续走原来的 chatInputHaze。
-    // composerMaterial 内部已经过了 enableAdvancedAppearance；设置里没选材质时沿用旧特效，
-    // 只有 applyToComposer 把玻璃档打开时才强制 liquid（和上游 chatComposerMaterial 一致）。
-    val composerStyle = settings.advancedAppearanceSetting.composerMaterial(settings.displaySetting)
-
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
@@ -588,41 +581,20 @@ fun ChatInput(
                                 }
                                 .then(revealFloatingBarModifier)
                                 .clip(containerShape)
-                                .then(
-                                    if (composerStyle != null) {
-                                        Modifier.advancedMaterial(
-                                            shape = containerShape,
-                                            base = containerColor,
-                                            material = composerStyle,
-                                            hazeState = hazeState,
-                                            // 输入框里是要打的字，着色不能薄到认不出边界
-                                            readableFloor = .35f,
-                                        )
-                                    } else {
-                                        Modifier.chatInputHaze(
-                                            hazeState = hazeState,
-                                            displaySetting = settings.displaySetting,
-                                            containerColor = containerColor,
-                                            shape = containerShape,
-                                        )
-                                    }
+                                .chatInputHaze(
+                                    hazeState = hazeState,
+                                    displaySetting = settings.displaySetting,
+                                    containerColor = containerColor,
+                                    shape = containerShape,
                                 ),
                             shape = containerShape,
                             tonalElevation = 0.dp,
-                            // 玻璃档由材质层自己画渐变描边，这里再画一道平线就成了双线；
-                            // 其余情况保持原来那道 1dp 描边
-                            border = if (composerStyle == null || composerStyle.needsFlatOutline()) {
-                                BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            } else {
-                                null
-                            },
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            ),
                             // 着色由材质层统一叠在模糊之上，这里保持透明，避免叠成两倍浓度
-                            color = if (composerStyle != null) {
-                                Color.Transparent
-                            } else if (settings.displaySetting.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
+                            color = if (settings.displaySetting.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
                                 containerColor
                             } else {
                                 Color.Transparent
@@ -910,7 +882,6 @@ fun ChatInput(
                                 hazeState = hazeState,
                                 displaySetting = settings.displaySetting,
                                 // 聊天坞总闸关着时是 null，悬浮栏继续走 chatInputHaze 的老路径
-                                material = settings.chatDockMaterial(),
                             )
                         }
                     }

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.datastore
 
+import kotlin.uuid.Uuid
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -30,7 +31,6 @@ import me.rerere.rikkahub.ui.theme.PresetThemes
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchServiceOptions
 import me.rerere.tts.provider.TTSProviderSetting
-import kotlin.uuid.Uuid
 
 @Serializable
 data class Settings(
@@ -43,7 +43,6 @@ data class Settings(
     val palette: PaletteSetting = PaletteSetting(),
     val developerMode: Boolean = false,
     val displaySetting: DisplaySetting = DisplaySetting(),
-    val advancedAppearanceSetting: AdvancedAppearanceSetting = AdvancedAppearanceSetting(),
     val networkSetting: NetworkSetting = NetworkSetting(),
     val favoriteModels: List<Uuid> = emptyList(),
     val chatModelId: Uuid = Uuid.random(),
@@ -473,12 +472,6 @@ data class DisplaySetting(
     val swipeToConversationMap: Boolean = true,
     val enableLatexRendering: Boolean = true,
     val enableQuoteHighlight: Boolean = false,
-    val showTopBarBackground: Boolean = false,
-    val enableTopBarBlur: Boolean = true,
-    val topBarBlurRadius: Float = 20f,
-    val topBarSurfaceOpacity: Float = .65f,
-    val inputBlurRadius: Float = 12f,
-    val inputSurfaceOpacity: Float = .55f,
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,
     val inputLayoutStyle: InputLayoutStyle = InputLayoutStyle.DOUBLE,
@@ -492,13 +485,6 @@ data class DisplaySetting(
     val blurOpacity: Float = 0.45f,
     // 玻璃底（设置项/选项卡/按钮/顶栏图标）的透明度，0 = 全透明，1 = 原实色
     val glassOpacity: Float = 0.35f,
-    // 消息样式：气泡背景三档（默认 / 毛玻璃 / 实色），参数按明暗与角色分别覆盖
-    val chatMessageBackgroundStyle: ChatMessageBackgroundStyle = ChatMessageBackgroundStyle.DEFAULT,
-    val userChatBubbleStyleOverrides: ChatBubbleStyleOverrides = ChatBubbleStyleOverrides(),
-    val assistantChatBubbleStyleOverrides: ChatBubbleStyleOverrides = ChatBubbleStyleOverrides(),
-    val thinkingToolCardStyleOverrides: ChatBubbleStyleOverrides = ChatBubbleStyleOverrides(),
-    // 思考链卡片是否单独套一套消息样式（默认跟助手气泡走同一套）
-    val customizeThinkingToolCards: Boolean = false,
     // 新对话界面中央的自定义标语
     val emptyChatSlogan: String = "",
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,

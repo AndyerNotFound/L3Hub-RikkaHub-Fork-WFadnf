@@ -6,12 +6,10 @@ import androidx.compose.material3.FloatingToolbarColors
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import me.rerere.rikkahub.ui.navigation.appearancePageContainerColor
 
 data class ExtendColors(
     val red1: Color,
@@ -178,7 +176,7 @@ object CustomColors {
     val topBarColors: TopAppBarColors
         @Composable get() {
             // These colors are also read by legacy Scaffold call sites for their page container.
-            val base = appearancePageContainerColor(LocalUiSlots.current.topBar)
+            val base = LocalUiSlots.current.topBar
             return TopAppBarDefaults.topAppBarColors(containerColor = base, scrolledContainerColor = base)
         }
 

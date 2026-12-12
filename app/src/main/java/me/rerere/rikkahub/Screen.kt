@@ -107,12 +107,6 @@ sealed interface Screen : NavKey {
     data object SettingPreferencesGeneral : Screen
 
     @Serializable
-    data object SettingPreferencesAdvancedAppearance : Screen
-
-    @Serializable
-    data object SettingPreferencesMessageStyle : Screen
-
-    @Serializable
     data object SettingPreferencesUI : Screen
 
     @Serializable

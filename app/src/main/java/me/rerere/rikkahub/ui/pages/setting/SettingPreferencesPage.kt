@@ -14,7 +14,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.CloudServer
 import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.hugeicons.stroke.PaintBoard
@@ -26,7 +25,6 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.navigation.appearancePageContainerColor
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
@@ -54,7 +52,7 @@ fun SettingPreferencesPage(vm: SettingVM = koinViewModel()) {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = appearancePageContainerColor(CustomColors.topBarColors.containerColor)
+        containerColor = CustomColors.topBarColors.containerColor
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -101,18 +99,6 @@ fun SettingPreferencesPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = { Text(stringResource(R.string.setting_page_preferences_ui_desc)) },
                     )
                     item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesAdvancedAppearance) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.PaintBoard,
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.aa_title)) },
-                        supportingContent = { Text(stringResource(R.string.aa_description)) },
-                    )
-                    item(
                         onClick = { navController.navigate(Screen.SettingPreferencesNotification) },
                         leadingContent = {
                             CardGroupIcon(
@@ -135,18 +121,6 @@ fun SettingPreferencesPage(vm: SettingVM = koinViewModel()) {
                         },
                         headlineContent = { Text(stringResource(R.string.setting_page_preferences_network)) },
                         supportingContent = { Text(stringResource(R.string.setting_page_preferences_network_desc)) },
-                    )
-                    item(
-                        onClick = { navController.navigate(Screen.SettingPreferencesMessageStyle) },
-                        leadingContent = {
-                            CardGroupIcon(
-                                HugeIcons.BubbleChat,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_page_preferences_message_style)) },
-                        supportingContent = { Text(stringResource(R.string.setting_page_preferences_message_style_desc)) },
                     )
                 }
             }

@@ -17,30 +17,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.OfflinePreviewTheme
 import me.rerere.rikkahub.ui.components.richtext.buildOfflinePreviewHtml
-import me.rerere.rikkahub.ui.navigation.LocalRouteBackdropVisible
-import me.rerere.rikkahub.ui.navigation.appearancePageContainerColor
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.toCssHex
 import me.rerere.ui.webview.WebViewContentCache
-import java.io.ByteArrayInputStream
 
 @Composable
 internal fun OfflineMessagePreviewPage(contentId: String) {
     val cacheDir = LocalContext.current.cacheDir
     val scheme = MaterialTheme.colorScheme
     val dark = LocalDarkMode.current
-    val backdrop = LocalRouteBackdropVisible.current
-    val truncated = stringResource(R.string.aa_preview_truncated)
-    val missing = stringResource(R.string.aa_preview_missing)
+    val truncated = stringResource(R.string.message_preview_truncated)
+    val missing = stringResource(R.string.message_preview_missing)
     val theme = OfflinePreviewTheme(
-        background = if (backdrop) "transparent" else scheme.background.toCssHex(),
+        background = scheme.background.toCssHex(),
         onBackground = scheme.onBackground.toCssHex(),
         surface = scheme.surfaceContainer.toCssHex(),
         onSurfaceVariant = scheme.onSurfaceVariant.toCssHex(),
@@ -59,9 +56,9 @@ internal fun OfflineMessagePreviewPage(contentId: String) {
         }
     }
     Scaffold(
-        containerColor = appearancePageContainerColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.aa_message_preview)) }, navigationIcon = { BackButton() })
+            TopAppBar(title = { Text(stringResource(R.string.message_preview_title)) }, navigationIcon = { BackButton() })
         },
     ) { padding ->
         if (html != null) {

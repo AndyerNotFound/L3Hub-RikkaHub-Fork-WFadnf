@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.CheckList
@@ -61,7 +62,6 @@ import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Tooltip
 import org.koin.androidx.compose.koinViewModel
-import kotlin.uuid.Uuid
 
 @Composable
 fun HistoryPage(vm: HistoryVM = koinViewModel()) {
@@ -88,7 +88,7 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
     }
 
     Scaffold(
-        containerColor = me.rerere.rikkahub.ui.navigation.appearancePageContainerColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {

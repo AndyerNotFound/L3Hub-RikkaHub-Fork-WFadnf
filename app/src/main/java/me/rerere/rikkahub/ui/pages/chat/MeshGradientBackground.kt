@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,11 +21,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import me.rerere.rikkahub.data.datastore.GradientRendererMode
-import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import me.rerere.rikkahub.ui.theme.LocalDarkMode
 
 private const val TWO_PI = 2f * PI.toFloat()
 
@@ -72,13 +70,6 @@ private data class MeshBlob(
 
 internal data class MeshLight(val center: Offset, val radius: Float, val color: Color)
 
-internal fun effectiveMeshRenderer(mode: GradientRendererMode?, sdk: Int): GradientRendererMode =
-    when {
-        sdk < 33 -> GradientRendererMode.KOTLIN
-        mode == GradientRendererMode.AUTO || mode == GradientRendererMode.AGSL -> GradientRendererMode.AGSL
-        else -> GradientRendererMode.KOTLIN
-    }
-
 private fun MeshBlob.color(huePhase: Float): Color = Color.hsv(
     hue = hue + hueSwing * sin(huePhase + hueOffset),
     saturation = saturation,
@@ -102,13 +93,8 @@ fun MeshGradientBackground(
     // 帧时钟是否推进。这一层同时是输入框、顶栏和气泡的模糊源：
     // 相位一变，源就失效，所有模糊都要重算一遍。生成期间整段停下来省掉的就是这份开销
     animate: Boolean = true,
-    renderer: GradientRendererMode? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val path = effectiveMeshRenderer(renderer, Build.VERSION.SDK_INT)
-    val shader = remember(path) {
-        if (Build.VERSION.SDK_INT >= 33 && path == GradientRendererMode.AGSL) createMeshShaderOrNull() else null
-    }
     var phases by remember { mutableStateOf(MeshPhases()) }
 
     // 窗口不在前台时连帧时钟一起停掉。
@@ -227,12 +213,10 @@ fun MeshGradientBackground(
                 radius = r * 0.26f,
                 color = blobs[3].color(hue),
             )
-            if (shader?.draw(this, first, second, third, fourth) != true) {
-                drawBlob(first)
-                drawBlob(second)
-                drawBlob(third)
-                drawBlob(fourth)
-            }
+            drawBlob(first)
+            drawBlob(second)
+            drawBlob(third)
+            drawBlob(fourth)
         }
 
         content()

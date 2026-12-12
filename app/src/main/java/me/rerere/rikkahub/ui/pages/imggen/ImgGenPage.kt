@@ -69,6 +69,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
+import java.io.File
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -110,8 +112,6 @@ import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import java.io.File
-import kotlin.uuid.Uuid
 
 @Composable
 fun ImageGenPage(
@@ -138,7 +138,7 @@ fun ImageGenPage(
     }
 
     Scaffold(
-        containerColor = me.rerere.rikkahub.ui.navigation.appearancePageContainerColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {

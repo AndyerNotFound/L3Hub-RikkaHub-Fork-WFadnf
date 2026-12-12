@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.pages.share.handler
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +41,7 @@ fun ShareHandlerPage(text: String, image: String?) {
     val scope = rememberCoroutineScope()
     val navController = LocalNavController.current
     Scaffold(
-        containerColor = me.rerere.rikkahub.ui.navigation.appearancePageContainerColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {

@@ -26,7 +26,7 @@ internal fun Modifier.chatInputHaze(
     shape: Shape,
     // 留空时按档位取滑杆：模糊读 blurOpacity，玻璃读 glassOpacity
     alpha: Float? = null,
-    // 消息样式可单独调模糊半径；默认跟全局特效一致
+    // 默认跟全局特效一致
     blurRadius: Dp = ComponentEffectBlurRadius,
 ): Modifier = effectSurface(
     shape = shape,

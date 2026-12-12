@@ -8,7 +8,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.RadioButtonDefaults
@@ -43,24 +41,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import me.rerere.rikkahub.ui.components.ui.LocalAdvancedPageMaterial
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.glassSwitchColors
-import me.rerere.rikkahub.ui.components.ui.topBarBackdropMaterial
-import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.theme.LocalUiSlots
-import me.rerere.ui.components.LocalSeparateWindow
-import me.rerere.ui.components.LocalSeparateWindowColors
 import me.rerere.ui.components.SeparateWindowContent
 
 /**
@@ -250,9 +238,9 @@ fun Card(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.material3.Card(
-        modifier = modifier.pageCardMaterial(shape, colors.containerColor),
+        modifier = modifier,
         shape = shape,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         elevation = elevation,
         border = border,
         content = content,
@@ -273,10 +261,10 @@ fun Card(
 ) {
     androidx.compose.material3.Card(
         onClick = onClick,
-        modifier = modifier.pageCardMaterial(shape, colors.containerColor, enabled),
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
-        colors = colors.withPageMaterial(enabled),
+        colors = colors,
         elevation = elevation,
         border = border,
         interactionSource = interactionSource,
@@ -294,9 +282,9 @@ fun OutlinedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.material3.OutlinedCard(
-        modifier = modifier.pageCardMaterial(shape, colors.containerColor),
+        modifier = modifier,
         shape = shape,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         elevation = elevation,
         border = border,
         content = content,
@@ -317,10 +305,10 @@ fun OutlinedCard(
 ) {
     androidx.compose.material3.OutlinedCard(
         onClick = onClick,
-        modifier = modifier.pageCardMaterial(shape, colors.containerColor, enabled),
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
-        colors = colors.withPageMaterial(enabled),
+        colors = colors,
         elevation = elevation,
         border = border,
         interactionSource = interactionSource,
@@ -337,44 +325,13 @@ fun ElevatedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.material3.ElevatedCard(
-        modifier = modifier.pageCardMaterial(shape, colors.containerColor),
+        modifier = modifier,
         shape = shape,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         elevation = elevation,
         content = content,
     )
 }
-
-@Composable
-private fun usePageCardMaterial(color: Color, enabled: Boolean) =
-    enabled && color.isSpecified && color.alpha > 0f && !LocalSeparateWindow.current &&
-        LocalAdvancedPageMaterial.current != null
-
-@Composable
-private fun Modifier.pageCardMaterial(shape: Shape, color: Color, enabled: Boolean = true): Modifier {
-    if (!usePageCardMaterial(color, enabled)) return this
-    val material = LocalAdvancedPageMaterial.current ?: return this
-    return advancedMaterial(shape, color, material, readableFloor = .18f)
-}
-
-@Composable
-private fun CardColors.withPageMaterial(enabled: Boolean = true): CardColors =
-    if (usePageCardMaterial(containerColor, enabled)) copy(containerColor = Color.Transparent) else this
-
-@Composable
-private fun Modifier.settingsTopBarMaterial(base: Color): Modifier {
-    if (LocalAdvancedPageMaterial.current == null || LocalSeparateWindow.current) return this
-    val settings = LocalSettings.current
-    val material = settings.advancedAppearanceSetting.topBarBackdropMaterial(settings.displaySetting) ?: return this
-    val color = if (base.isSpecified && base.alpha > 0f) base else LocalUiSlots.current.topBar
-    return advancedMaterial(RectangleShape, color, material, readableFloor = .35f)
-}
-
-@Composable
-private fun TopAppBarColors.withPageMaterial(): TopAppBarColors =
-    if (LocalAdvancedPageMaterial.current != null && !LocalSeparateWindow.current) {
-        copy(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
-    } else this
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -390,12 +347,12 @@ fun TopAppBar(
 ) {
     androidx.compose.material3.TopAppBar(
         title = title,
-        modifier = modifier.settingsTopBarMaterial(colors.containerColor),
+        modifier = modifier,
         navigationIcon = navigationIcon,
         actions = actions,
         expandedHeight = expandedHeight,
         windowInsets = windowInsets,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         scrollBehavior = scrollBehavior,
     )
 }
@@ -413,11 +370,11 @@ fun LargeFlexibleTopAppBar(
 ) {
     androidx.compose.material3.LargeFlexibleTopAppBar(
         title = title,
-        modifier = modifier.settingsTopBarMaterial(colors.containerColor),
+        modifier = modifier,
         navigationIcon = navigationIcon,
         actions = actions,
         windowInsets = windowInsets,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         scrollBehavior = scrollBehavior,
     )
 }
@@ -437,11 +394,11 @@ fun LargeFlexibleTopAppBar(
     androidx.compose.material3.LargeFlexibleTopAppBar(
         title = title,
         subtitle = subtitle,
-        modifier = modifier.settingsTopBarMaterial(colors.containerColor),
+        modifier = modifier,
         navigationIcon = navigationIcon,
         actions = actions,
         windowInsets = windowInsets,
-        colors = colors.withPageMaterial(),
+        colors = colors,
         scrollBehavior = scrollBehavior,
     )
 }
@@ -456,7 +413,7 @@ fun DropdownMenu(
     properties: PopupProperties = PopupProperties(focusable = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val overlay = LocalSeparateWindowColors.current
+
     androidx.compose.material3.DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -464,9 +421,9 @@ fun DropdownMenu(
         offset = offset,
         scrollState = scrollState,
         properties = properties,
-        containerColor = overlay?.menu ?: MenuDefaults.containerColor,
-        tonalElevation = if (overlay != null) 0.dp else MenuDefaults.TonalElevation,
-        border = overlay?.menuBorder,
+        containerColor = MenuDefaults.containerColor,
+        tonalElevation = MenuDefaults.TonalElevation,
+
     ) {
         SeparateWindowContent { content() }
     }

@@ -28,17 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import dev.chrisbanes.haze.HazeState
 import me.rerere.ai.core.MessageRole
-import me.rerere.rikkahub.data.datastore.AdvancedAppearanceSetting
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
-import me.rerere.rikkahub.data.datastore.BackgroundSurfaceStyle
-import me.rerere.rikkahub.data.datastore.ChatBubbleStyle
-import me.rerere.rikkahub.data.datastore.ChatMessageBackgroundStyle
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
-import me.rerere.rikkahub.ui.components.ui.AppearanceMaterial
 import me.rerere.rikkahub.ui.components.ui.ComponentEffectBlurRadius
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
-import me.rerere.rikkahub.ui.components.ui.resolveBubbleStyle
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.motionStretchHeight
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
@@ -49,16 +42,6 @@ private val BubblePressedCorner = 12.dp
 
 // 同组相邻气泡接缝处的圆角：上一条的下圆角与下一条的上圆角都收成这个值，两条气泡看着是连着的
 private val BubbleJoinedCorner = 8.dp
-
-internal fun AdvancedAppearanceSetting.messageBubbleMaterial(opacity: Float, streaming: Boolean): AppearanceMaterial? {
-    if (!enableAdvancedAppearance) return null
-    val material = when (chatBubbleStyle) {
-        ChatBubbleStyle.FROSTED -> AppearanceMaterial(BackgroundSurfaceStyle.FROSTED, .46f + opacity * .36f, 18f)
-        ChatBubbleStyle.OUTLINED -> AppearanceMaterial(BackgroundSurfaceStyle.TRANSLUCENT, .16f + opacity * .12f)
-        ChatBubbleStyle.LIQUID_GLASS -> AppearanceMaterial(BackgroundSurfaceStyle.LIQUID_GLASS, .62f + opacity * .24f, 24f)
-    }
-    return material.copy(effects = enableBubblePerformanceEffects && !streaming)
-}
 
 /**
  * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧。
@@ -87,24 +70,7 @@ internal fun ChatMessageBubble(
     val pressProgress by animatePressProgress(interactionSource)
     val fullWidth = LocalFullWidthComponents.current
     val displaySetting = LocalSettings.current.displaySetting
-    val appearance = LocalSettings.current.advancedAppearanceSetting
-    val material = appearance.messageBubbleMaterial(displaySetting.bubbleOpacity, streaming)
-    // 消息样式开启时（frosted / solid）用解析结果覆盖气泡参数；默认档保持现状
-    val resolvedStyle = if (
-        displaySetting.chatMessageBackgroundStyle != ChatMessageBackgroundStyle.DEFAULT
-    ) {
-        resolveBubbleStyle(
-            colorScheme = MaterialTheme.colorScheme,
-            style = displaySetting.chatMessageBackgroundStyle,
-            overrides = when (role) {
-                MessageRole.USER -> displaySetting.userChatBubbleStyleOverrides
-                else -> displaySetting.assistantChatBubbleStyleOverrides
-            },
-        )
-    } else {
-        null
-    }
-    val radius = resolvedStyle?.radius ?: adaptiveCornerRadius(displaySetting.uiCornerRadius.dp)
+    val radius = adaptiveCornerRadius(displaySetting.uiCornerRadius.dp)
     val corner = lerp(radius, minOf(radius, BubblePressedCorner), pressProgress)
     val tail = minOf(BubbleTailCorner, radius * 0.25f)
     // 接缝那一侧不能再留小尾巴，否则两条气泡之间会露一个豁口
@@ -125,36 +91,19 @@ internal fun ChatMessageBubble(
         )
     }
     val effect = displaySetting.effectiveBackgroundEffect
-    val useEffect = material == null && hazeState != null && effect != BackgroundEffectType.OFF && !streaming
+    val useEffect = hazeState != null && effect != BackgroundEffectType.OFF && !streaming
     val hazeModifier = if (useEffect && hazeState != null) {
         Modifier.chatInputHaze(
             hazeState = hazeState,
             displaySetting = displaySetting,
-            containerColor = resolvedStyle?.background ?: color,
+            containerColor = color,
             shape = shape,
-            blurRadius = resolvedStyle?.blurRadius ?: ComponentEffectBlurRadius,
+            blurRadius = ComponentEffectBlurRadius,
         )
     } else {
         Modifier
     }
-    val scheme = MaterialTheme.colorScheme
-    val advancedSurface = if (material != null) {
-        Modifier.advancedMaterial(shape, resolvedStyle?.background ?: color, material, hazeState)
-            .then(when (appearance.chatBubbleStyle) {
-                ChatBubbleStyle.FROSTED -> Modifier.border(.75.dp, scheme.outlineVariant.copy(alpha = .4f), shape)
-                ChatBubbleStyle.OUTLINED -> Modifier.border(
-                    1.dp,
-                    (if (role == MessageRole.USER) scheme.primary else scheme.outline).copy(alpha = .62f),
-                    shape,
-                )
-                ChatBubbleStyle.LIQUID_GLASS -> Modifier
-            })
-    } else null
-    val contentColor = resolvedStyle?.text ?: when {
-        material == null -> contentColorFor(color)
-        role == MessageRole.USER && appearance.chatBubbleStyle != ChatBubbleStyle.OUTLINED -> scheme.onPrimaryContainer
-        else -> scheme.onSurface
-    }
+    val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
             // 全宽模式下气泡不再按内容收缩，左右边缘对齐父容器
@@ -163,13 +112,12 @@ internal fun ChatMessageBubble(
             .clipDrawing(shape)
             .then(hazeModifier)
             // 特效开启时着色层由 chatInputHaze 叠在模糊之上，这里不再铺第二层
-            .then(advancedSurface ?: if (useEffect) Modifier else Modifier.background(resolvedStyle?.background ?: color))
+            .then(if (useEffect) Modifier else Modifier.background(color))
             .then(
-                if (material == null && (resolvedStyle != null || (useEffect && effect == BackgroundEffectType.BLUR))) {
+                if (useEffect && effect == BackgroundEffectType.BLUR) {
                     Modifier.border(
-                        width = resolvedStyle?.borderWidth ?: 1.dp,
-                        color = resolvedStyle?.border
-                            ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         shape = shape,
                     )
                 } else {

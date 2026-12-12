@@ -156,7 +156,7 @@ fun AnimatedAlertDialog(
     properties: DialogProperties = DialogProperties(),
 ) {
     val motion = rememberDialogMotion(onDismissRequest)
-    val tint = LocalSeparateWindowColors.current?.dialog
+
     CompositionLocalProvider(LocalDialogDismiss provides motion.dismissThen, LocalSeparateWindow provides true) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = motion.requestDismiss,
@@ -168,8 +168,8 @@ fun AnimatedAlertDialog(
             icon = icon,
             title = title,
             text = text,
-            containerColor = tint ?: AlertDialogDefaults.containerColor,
-            tonalElevation = if (tint == null) AlertDialogDefaults.TonalElevation else 0.dp,
+            containerColor = AlertDialogDefaults.containerColor,
+            tonalElevation = AlertDialogDefaults.TonalElevation,
             properties = properties,
         )
     }

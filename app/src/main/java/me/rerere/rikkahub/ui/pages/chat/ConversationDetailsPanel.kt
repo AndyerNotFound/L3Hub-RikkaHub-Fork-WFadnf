@@ -62,9 +62,7 @@ import me.rerere.rikkahub.data.model.InjectionPosition
 import me.rerere.rikkahub.ui.components.ai.label
 import me.rerere.rikkahub.ui.components.ai.workspacePermissionLabelRes
 import me.rerere.rikkahub.ui.components.ui.JsonTree
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.glassSurface
-import me.rerere.rikkahub.ui.components.ui.overlayMaterial
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
@@ -151,12 +149,10 @@ internal fun ConversationDetailsPanel(
         contextTokens?.formatNumber(binaryUnits) ?: "—"
     }
     val previewInjections = (previewState as? RequestPreviewUiState.Ready)?.preview?.injections
-    val material = settings.advancedAppearanceSetting.takeIf { it.enableAdvancedAppearance && !embedded }?.overlayMaterial()
     val scheme = MaterialTheme.colorScheme
     val base = scheme.surfaceContainerLow
     val panel = when {
         embedded -> Modifier
-        material != null -> Modifier.advancedMaterial(DetailsPanelShape, base, material, hazeState, readableFloor = .62f)
         else -> Modifier.glassSurface(DetailsPanelShape, base, hazeState, minAlpha = .88f)
     }
 
@@ -167,7 +163,7 @@ internal fun ConversationDetailsPanel(
             modifier.fillMaxWidth().padding(horizontal = 12.dp).then(panel)
         },
         shape = if (embedded) RectangleShape else DetailsPanelShape,
-        color = if (embedded || material != null || settings.displaySetting.enableBlurEffect) {
+        color = if (embedded || settings.displaySetting.enableBlurEffect) {
             Color.Transparent
         } else base,
         contentColor = scheme.onSurface,

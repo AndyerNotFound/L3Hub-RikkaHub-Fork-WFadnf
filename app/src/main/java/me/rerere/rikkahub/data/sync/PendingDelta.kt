@@ -3,6 +3,13 @@ package me.rerere.rikkahub.data.sync
 import android.content.Context
 import android.util.Log
 import com.l3hub.syncproto.BundleFormat
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.UUID
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -12,15 +19,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.datastore.migration.RetiredFeatureSettings
+import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
 import me.rerere.rikkahub.utils.AppLanguage
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.util.UUID
-import java.util.zip.ZipFile
 
 private const val TAG = "PendingDelta"
 
@@ -273,14 +275,16 @@ object PendingDelta {
     }
 
     private suspend fun restoreSettings(context: Context, json: Json, raw: String, mode: RestoreMode) {
-        val settings = json.decodeFromString<Settings>(raw)
-        val element = json.parseToJsonElement(raw).jsonObject
+        val migrated = BackupPaths.rewrite(SettingsJsonMigrator.migrate(raw), context.filesDir)
+        val settings = json.decodeFromString<Settings>(migrated)
+        val element = json.parseToJsonElement(migrated).jsonObject
         val launchCount = element["launchCount"]?.jsonPrimitive?.intOrNull ?: 0
         SettingsStore.restoreBeforeInitialization(
             context = context,
             settings = settings,
             launchCount = launchCount,
             merge = mode == RestoreMode.MERGE,
+            cleanup = RetiredFeatureSettings.cleanupOf(element),
         )
         if (mode == RestoreMode.OVERWRITE) {
             element["appLanguageTag"]?.jsonPrimitive?.contentOrNull

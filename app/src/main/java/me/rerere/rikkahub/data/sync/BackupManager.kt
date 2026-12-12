@@ -3,6 +3,17 @@ package me.rerere.rikkahub.data.sync
 import android.content.Context
 import android.util.Log
 import com.l3hub.syncproto.BundleFormat
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -20,6 +31,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.datastore.migration.RetiredFeatureSettings
 import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
@@ -27,17 +39,6 @@ import me.rerere.rikkahub.data.db.SQLiteConfiguration
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.MediaCreationFiles
 import me.rerere.rikkahub.utils.AppLanguage
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.security.MessageDigest
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.UUID
-import java.util.zip.Deflater
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 /** 一份准备好的备份层：[payload] 是待追加的 zip，[layer] 是写进 `.l3b` 的头部 */
 data class BundlePayload(val payload: File, val layer: BundleFormat.Layer)
@@ -432,14 +433,17 @@ class BackupManager(
             val settings = json.decodeFromString<Settings>(rewritten)
             require(!settings.init) { "Backup contains uninitialized settings" }
             // Persist the migrated value once, including generated IDs, for restart/retry consistency.
-            PendingRestore.writeDurably(
-                settingsFile,
-                json.encodeSettings(
-                    settings = settings,
-                    launchCount = json.launchCountOf(rewritten),
-                    appLanguageTag = json.appLanguageTagOf(rewritten).orEmpty(),
-                )
+            val encoded = json.encodeSettings(
+                settings = settings,
+                launchCount = json.launchCountOf(rewritten),
+                appLanguageTag = json.appLanguageTagOf(rewritten).orEmpty(),
             )
+            val cleanup = RetiredFeatureSettings.cleanupOf(json.parseToJsonElement(rewritten).jsonObject)
+            val stagedSettings = RetiredFeatureSettings.forRestore(RetiredFeatureSettings.Result(
+                settings = json.parseToJsonElement(encoded).jsonObject,
+                cleanup = cleanup,
+            ))
+            PendingRestore.writeDurably(settingsFile, json.encodeToString(stagedSettings))
         }
         // 只记下备份里确实存在的类别：恢复时按这份清单决定动不动当前数据
         restore.publish(staging, RestoreOptions(items = staged, mode = options.mode))
@@ -606,12 +610,15 @@ class BackupManager(
 
         /** Must finish before Koin, Room, SettingsStore or any background consumers are initialized. */
         suspend fun applyPendingRestore(context: Context, json: Json): Boolean = withContext(Dispatchers.IO) {
-            pendingRestore(context).apply { settingsJson, mode ->
+            pendingRestore(context).apply { raw, mode ->
+                // A payload can have been staged by an older APK before this update.
+                val settingsJson = BackupPaths.rewrite(SettingsJsonMigrator.migrate(raw), context.filesDir)
                 SettingsStore.restoreBeforeInitialization(
                     context = context,
                     settings = json.decodeFromString<Settings>(settingsJson),
                     launchCount = json.launchCountOf(settingsJson),
                     merge = mode == RestoreMode.MERGE,
+                    cleanup = RetiredFeatureSettings.cleanupOf(json.parseToJsonElement(settingsJson).jsonObject),
                 )
                 // 合并模式下语言属于「保留当前」的单值设置，只有整份覆盖才跟着备份走
                 if (mode == RestoreMode.OVERWRITE) {

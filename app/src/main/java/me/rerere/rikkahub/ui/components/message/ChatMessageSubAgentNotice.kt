@@ -56,7 +56,6 @@ import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.LocalDialogDismiss
-import me.rerere.ui.components.LocalSeparateWindowColors
 import me.rerere.ui.components.SeparateWindowContent
 
 /**
@@ -261,7 +260,7 @@ private fun NoticeActionMenu(
         ),
     ) {
         SeparateWindowContent {
-            val overlay = LocalSeparateWindowColors.current
+
             // 外面这层留白给阴影，避免被 Popup 窗口边界裁掉。
             Box(modifier = Modifier.padding(NoticeMenuMargin)) {
                 Surface(
@@ -278,10 +277,10 @@ private fun NoticeActionMenu(
                             transformOrigin = TransformOrigin(0f, originY)
                         },
                     shape = MaterialTheme.shapes.large,
-                    color = overlay?.menu ?: MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = if (overlay == null) 3.dp else 0.dp,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 3.dp,
                     shadowElevation = 8.dp,
-                    border = overlay?.menuBorder,
+
                 ) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
                         onEdit?.let { action ->

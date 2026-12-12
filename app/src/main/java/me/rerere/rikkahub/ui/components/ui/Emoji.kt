@@ -54,7 +54,6 @@ import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
-import me.rerere.ui.components.LocalSeparateWindowColors
 import me.rerere.ui.components.SeparateWindowContent
 import org.koin.compose.koinInject
 
@@ -266,16 +265,16 @@ private fun EmojiModifierPicker(
         )
     ) {
         SeparateWindowContent {
-            val overlay = LocalSeparateWindowColors.current
+
             Surface(
                 modifier = Modifier
                     .wrapContentSize()
                     .padding(16.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = overlay?.menu ?: MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
-                tonalElevation = if (overlay == null) 8.dp else 0.dp,
-                border = overlay?.menuBorder,
+                tonalElevation = 8.dp,
+
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

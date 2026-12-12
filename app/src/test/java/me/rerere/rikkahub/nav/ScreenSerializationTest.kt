@@ -90,10 +90,6 @@ class ScreenSerializationTest {
     fun `screen serial names stay stable`() {
         assertEquals("me.rerere.rikkahub.Screen.WebView", Screen.WebView().typeName())
         assertEquals("me.rerere.rikkahub.Screen.Chat", Screen.Chat(id = "c").typeName())
-        assertEquals(
-            "me.rerere.rikkahub.Screen.SettingPreferencesAdvancedAppearance",
-            Screen.SettingPreferencesAdvancedAppearance.typeName(),
-        )
         assertEquals("me.rerere.rikkahub.Screen.Setting", Screen.Setting.typeName())
     }
 

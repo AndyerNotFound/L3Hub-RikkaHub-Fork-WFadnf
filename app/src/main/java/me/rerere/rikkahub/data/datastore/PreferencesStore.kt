@@ -15,6 +15,9 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV1Migration
@@ -39,10 +43,10 @@ import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV2Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV3Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV4Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV5Migration
+import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV6Migration
+import me.rerere.rikkahub.data.datastore.migration.RetiredFeatureSettings
 import me.rerere.rikkahub.data.model.Assistant
-import java.io.File
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.uuid.Uuid
+import me.rerere.rikkahub.utils.JsonInstant
 
 private const val TAG = "PreferencesStore"
 
@@ -79,6 +83,7 @@ private fun createSettingsDataStore(context: Context): DataStore<Preferences> {
             PreferenceStoreV3Migration(),
             PreferenceStoreV4Migration(),
             PreferenceStoreV5Migration(),
+            PreferenceStoreV6Migration(),
         ),
         produceFile = { file },
     )
@@ -106,7 +111,6 @@ class SettingsStore internal constructor(
         val CUSTOM_THEMES = stringPreferencesKey("custom_themes")
         val PALETTE = stringPreferencesKey("palette")
         val DISPLAY_SETTING = stringPreferencesKey("display_setting")
-        val ADVANCED_APPEARANCE_SETTING = stringPreferencesKey("advanced_appearance_setting")
         val NETWORK_SETTING = stringPreferencesKey("network_setting")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 
@@ -223,10 +227,18 @@ class SettingsStore internal constructor(
             settings: Settings,
             launchCount: Int,
             merge: Boolean = false,
+            cleanup: RetiredFeatureSettings.Cleanup = RetiredFeatureSettings.Cleanup(),
         ) {
             require(!settings.init) { "Cannot restore uninitialized settings" }
             // 启动次数和设置在同一次写入里落盘
             context.settingsStore.edit { preferences ->
+                val previous = preferences[PreferenceStoreV6Migration.CLEANUP]?.let {
+                    val recorded = JsonInstant.parseToJsonElement(it)
+                    RetiredFeatureSettings.cleanupOf(JsonObject(mapOf(RetiredFeatureSettings.CLEANUP_KEY to recorded)))
+                } ?: RetiredFeatureSettings.Cleanup()
+                val pending = previous + cleanup
+                if (!pending.isEmpty) preferences[PreferenceStoreV6Migration.CLEANUP] =
+                    JsonInstant.encodeToString(pending.toJson())
                 if (merge) {
                     preferences.putSettings(preferences.toSettings().mergedWith(settings).normalized())
                 } else {
@@ -361,6 +373,39 @@ class SettingsStore internal constructor(
 
     suspend fun setLaunchCount(count: Int) {
         dataStore.edit { preferences -> preferences[LAUNCH_COUNT] = count }
+    }
+
+    /** Include unknown preference strings conservatively; cleanup bookkeeping is not a live reference. */
+    internal suspend fun hasStoredFileReference(token: String): Boolean =
+        preferencesFlow.first().asMap().any { (key, value) ->
+            key != PreferenceStoreV6Migration.CLEANUP && when (value) {
+                is String -> value.contains(token)
+                is Set<*> -> value.any { it is String && it.contains(token) }
+                else -> false
+            }
+        } || JsonInstant.encodeToString(state.value).contains(token)
+
+    /** Cleanup evidence is separate from Settings, so it never appears in backups or the UI. */
+    internal suspend fun retiredFeatureCleanup(): RetiredFeatureSettings.Cleanup {
+        val raw = preferencesFlow.first()[PreferenceStoreV6Migration.CLEANUP] ?: return RetiredFeatureSettings.Cleanup()
+        return RetiredFeatureSettings.cleanupOf(JsonObject(mapOf(
+            RetiredFeatureSettings.CLEANUP_KEY to JsonInstant.parseToJsonElement(raw),
+        )))
+    }
+
+    internal suspend fun finishRetiredFeatureCleanup(completed: RetiredFeatureSettings.Cleanup) {
+        dataStore.edit { preferences ->
+            val raw = preferences[PreferenceStoreV6Migration.CLEANUP] ?: return@edit
+            val pending = RetiredFeatureSettings.cleanupOf(JsonObject(mapOf(
+                RetiredFeatureSettings.CLEANUP_KEY to JsonInstant.parseToJsonElement(raw),
+            )))
+            val remaining = RetiredFeatureSettings.Cleanup(
+                backgrounds = pending.backgrounds - completed.backgrounds,
+                models = pending.models - completed.models,
+            )
+            if (remaining.isEmpty) preferences.remove(PreferenceStoreV6Migration.CLEANUP)
+            else preferences[PreferenceStoreV6Migration.CLEANUP] = JsonInstant.encodeToString(remaining.toJson())
+        }
     }
 
     /** 切换当前选中的助手。 */

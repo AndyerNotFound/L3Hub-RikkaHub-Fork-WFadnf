@@ -1,9 +1,9 @@
 package me.rerere.rikkahub.ui.components.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,13 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,16 +37,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import me.rerere.rikkahub.ui.shape.withInterpolatableCorners
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalUiSlots
-import kotlin.math.roundToInt
 
 private val CardGroupCorner = 20.dp
 private val CardGroupInnerCorner = 4.dp
@@ -311,16 +310,13 @@ private fun CardGroupFormItem(
     count: Int,
     index: Int,
 ) {
-    val material = LocalAdvancedPageMaterial.current
     val shape = cardGroupItemShape(index, count)
     val colors = CustomColors.listItemColors
     Surface(
-        modifier = item.modifier.fillMaxWidth().then(if (material != null) {
-            Modifier.advancedMaterial(shape, colors.containerColor, material)
-        } else Modifier),
+        modifier = item.modifier.fillMaxWidth(),
         shape = shape,
-        color = if (material != null) Color.Transparent else colors.containerColor,
-        contentColor = if (material != null) MaterialTheme.colorScheme.onSurface else androidx.compose.material3.contentColorFor(colors.containerColor),
+        color = colors.containerColor,
+        contentColor = androidx.compose.material3.contentColorFor(colors.containerColor),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -400,20 +396,16 @@ private fun CardGroupListItem(
         baseShapes.withInterpolatableCorners(prototype)
     }
     val interactionSource = remember { MutableInteractionSource() }
-    // Explicit row colors (selection, warnings) remain owned by the caller.
-    val material = LocalAdvancedPageMaterial.current.takeIf { item.colors == null }
     val colors = item.colors ?: CustomColors.listItemColors
 
     SegmentedListItem(
         shapes = shapes,
-        modifier = item.modifier.fillMaxWidth().then(if (material != null) {
-            Modifier.advancedMaterial(shapes.shape, colors.containerColor, material)
-        } else Modifier),
+        modifier = item.modifier.fillMaxWidth(),
         overlineContent = item.overlineContent,
         supportingContent = item.supportingContent,
         leadingContent = item.leadingContent,
         trailingContent = item.trailingContent,
-        colors = if (material != null) colors.copy(containerColor = Color.Transparent) else colors,
+        colors = colors,
         onClick = item.onClick ?: {},
         onLongClick = item.onLongClick,
         interactionSource = interactionSource,

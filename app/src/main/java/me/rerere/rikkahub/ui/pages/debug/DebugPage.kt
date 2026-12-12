@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.random.Random
+import kotlin.random.nextInt
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import me.rerere.common.android.Logging
 import me.rerere.hugeicons.HugeIcons
@@ -61,9 +64,6 @@ import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
-import kotlin.random.Random
-import kotlin.random.nextInt
-import kotlin.uuid.Uuid
 
 private enum class DebugTab(
     override val icon: ImageVector,
@@ -81,7 +81,7 @@ private enum class DebugTab(
 @Composable
 fun DebugPage(vm: DebugVM = koinViewModel()) {
     Scaffold(
-        containerColor = me.rerere.rikkahub.ui.navigation.appearancePageContainerColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {

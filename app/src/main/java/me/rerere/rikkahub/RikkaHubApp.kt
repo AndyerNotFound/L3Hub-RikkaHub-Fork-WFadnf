@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
-import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.tooling.ComposeStackTraceMode
 import androidx.core.app.NotificationChannelCompat
@@ -29,14 +28,15 @@ import me.rerere.common.android.appTempFolder
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatWorker
+import me.rerere.rikkahub.data.chat.DraftStore
 import me.rerere.rikkahub.data.datastore.LogPreferences
 import me.rerere.rikkahub.data.datastore.SettingsStore
-import me.rerere.rikkahub.data.chat.DraftStore
-import me.rerere.rikkahub.data.files.collectToolOutputGarbage
-import me.rerere.rikkahub.data.files.ToolOutputStore
+import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.files.ChatDraftStore
-import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.files.ToolOutputStore
+import me.rerere.rikkahub.data.files.cleanRetiredFeatures
+import me.rerere.rikkahub.data.files.collectToolOutputGarbage
 import me.rerere.rikkahub.data.remote.ModelsDevUpdater
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -61,7 +61,6 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
 import org.koin.core.context.startKoin
-import java.io.File
 
 private const val TAG = "RikkaHubApp"
 
@@ -133,6 +132,8 @@ class RikkaHubApp : Application() {
 
         // check workspace integrity (mark workspaces with missing files as broken after backup restore)
         checkWorkspaceIntegrity()
+
+        cleanupRetiredFeatures()
 
         // sync upload files to DB
         syncManagedFiles()
@@ -260,6 +261,14 @@ class RikkaHubApp : Application() {
             if (dir.exists()) {
                 dir.deleteRecursively()
             }
+        }
+    }
+
+    private fun cleanupRetiredFeatures() {
+        get<AppScope>().launch(Dispatchers.IO) {
+            runCatching {
+                cleanRetiredFeatures(this@RikkaHubApp, get<SettingsStore>(), get<AppDatabase>())
+            }.onFailure { Log.w(TAG, "Retired feature cleanup deferred; existing files retained", it) }
         }
     }
 

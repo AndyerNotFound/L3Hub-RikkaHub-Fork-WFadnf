@@ -4,6 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,7 +22,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV6Migration
+import me.rerere.rikkahub.data.datastore.migration.RetiredFeatureSettings
 import me.rerere.rikkahub.data.model.Lorebook
+import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,9 +35,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.Timeout
-import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.uuid.Uuid
 
 class SettingsStoreTest {
     @get:Rule
@@ -240,6 +243,28 @@ class SettingsStoreTest {
         assertEquals(DEFAULT_PROVIDERS.map { it.id }, settings.providers.map { it.id })
         assertEquals(emptyList<Uuid>(), settings.favoriteModels)
         assertEquals(0, settings.searchServiceSelected)
+    }
+
+    @Test
+    fun `cleanup evidence is not a live file reference and completing it preserves other pending work`() = runBlocking {
+        val opened = open()
+        val store = opened.store
+        store.awaitLoaded()
+        val pending = RetiredFeatureSettings.Cleanup(
+            backgrounds = setOf("upload/old.png", "upload/other.png"),
+            models = setOf("removed-model"),
+        )
+        opened.disk.edit { it[PreferenceStoreV6Migration.CLEANUP] = JsonInstant.encodeToString(pending.toJson()) }
+        assertFalse(store.hasStoredFileReference("old.png"))
+        store.update { it.copy(titlePrompt = "a real reference to old.png") }
+        assertTrue(store.hasStoredFileReference("old.png"))
+        store.finishRetiredFeatureCleanup(RetiredFeatureSettings.Cleanup(backgrounds = setOf("upload/old.png")))
+        assertEquals(setOf("upload/other.png"), store.retiredFeatureCleanup().backgrounds)
+        assertEquals(setOf("removed-model"), store.retiredFeatureCleanup().models)
+        assertFalse(JsonInstant.encodeToString(store.settingsFlow.value).contains("_retiredFeatureCleanup"))
+        store.finishRetiredFeatureCleanup(store.retiredFeatureCleanup())
+        assertFalse(PreferenceStoreV6Migration.CLEANUP in opened.disk.data.first())
+        assertEquals("a real reference to old.png", store.settingsFlow.value.titlePrompt)
     }
 
     @Test

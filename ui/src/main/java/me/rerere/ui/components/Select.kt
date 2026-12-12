@@ -53,7 +53,7 @@ fun <T> Select(
     trailing: @Composable () -> Unit = {}
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val overlay = LocalSeparateWindowColors.current
+
 
     ExposedDropdownMenuBox(
         modifier = modifier,
@@ -90,9 +90,9 @@ fun <T> Select(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = overlay?.menu ?: MenuDefaults.containerColor,
-            tonalElevation = if (overlay == null) MenuDefaults.TonalElevation else 0.dp,
-            border = overlay?.menuBorder,
+            containerColor = MenuDefaults.containerColor,
+            tonalElevation = MenuDefaults.TonalElevation,
+
         ) {
             SeparateWindowContent {
                 options.fastForEach { option ->
@@ -135,7 +135,7 @@ fun <T> SelectTextField(
     var expanded by remember { mutableStateOf(false) }
     var anchorWidth by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val overlay = LocalSeparateWindowColors.current
+
 
     Box(modifier = modifier) {
         OutlinedTextField(
@@ -175,9 +175,9 @@ fun <T> SelectTextField(
             modifier = Modifier
                 .width(with(density) { anchorWidth.toDp() })
                 .heightIn(max = 240.dp),
-            containerColor = overlay?.menu ?: MenuDefaults.containerColor,
-            tonalElevation = if (overlay == null) MenuDefaults.TonalElevation else 0.dp,
-            border = overlay?.menuBorder,
+            containerColor = MenuDefaults.containerColor,
+            tonalElevation = MenuDefaults.TonalElevation,
+
         ) {
             SeparateWindowContent {
                 options.fastForEach { option ->

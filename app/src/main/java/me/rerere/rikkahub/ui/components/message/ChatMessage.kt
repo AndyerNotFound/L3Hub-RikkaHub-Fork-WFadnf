@@ -78,6 +78,12 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
+import java.io.File
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,33 +110,25 @@ import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
-import me.rerere.rikkahub.data.datastore.ChatMessageBackgroundStyle
+import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantAffectScope
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.replaceRegexes
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
-import me.rerere.rikkahub.ui.components.richtext.LocalChatMarkdownLayout
 import me.rerere.rikkahub.ui.components.richtext.MAX_OFFLINE_PREVIEW_CHARS
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.MarkdownRenderMode
 import me.rerere.rikkahub.ui.components.richtext.RichChartCard
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
-import me.rerere.rikkahub.ui.components.richtext.advancedChatParagraphGap
-import me.rerere.rikkahub.ui.components.richtext.outline
-import me.rerere.rikkahub.ui.components.richtext.richContentMaterial
-import me.rerere.rikkahub.ui.components.richtext.withAdvancedChatLineHeight
 import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.ComponentEffectBlurRadius
 import me.rerere.rikkahub.ui.components.ui.ScrollFadeCardWindowHeight
 import me.rerere.rikkahub.ui.components.ui.ScrollFadeWindowHeight
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.effectSurfaceAlpha
-import me.rerere.rikkahub.ui.components.ui.resolveBubbleStyle
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -150,12 +148,6 @@ import me.rerere.rikkahub.utils.restoreInlineThinkingTags
 import me.rerere.ui.charts.ChartSpec
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.webview.WebViewContentCache
-import java.io.File
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
 
 // 一条消息内部各块（思考卡、正文气泡、附件、引用）之间的垂直间距。
 // 这些块直接作为父 Column 的子项发射，缺了它卡片和气泡会像素级贴死。
@@ -273,7 +265,7 @@ fun ChatMessage(
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                toaster.show(context.getString(R.string.aa_preview_failed), type = me.rerere.ui.toast.ToastType.Error)
+                toaster.show(context.getString(R.string.message_preview_failed), type = me.rerere.ui.toast.ToastType.Error)
             }
         }
     }
@@ -388,7 +380,6 @@ fun ChatMessage(
         CompositionLocalProvider(
             LocalTextStyle provides textStyle,
             LocalWorkspaceId provides assistant?.primaryWorkspaceId?.toString(),
-            LocalChatMarkdownLayout provides true,
         ) {
             Box(
                 modifier = Modifier
@@ -762,26 +753,8 @@ private fun MessagePartsBlock(
                         ChainOfThoughtStyle.TEXT -> pendingStepCount
                     }
                     val chainEffect = settings.displaySetting.effectiveBackgroundEffect
-                    val chainStyleSetting = settings.displaySetting
-                    // 思考链卡片单独套消息样式时用解析结果，否则跟现状走
-                    val chainResolved = if (
-                        chainStyleSetting.chatMessageBackgroundStyle !=
-                            ChatMessageBackgroundStyle.DEFAULT &&
-                            chainStyleSetting.customizeThinkingToolCards
-                    ) {
-                        resolveBubbleStyle(
-                            colorScheme = MaterialTheme.colorScheme,
-                            style = chainStyleSetting.chatMessageBackgroundStyle,
-                            overrides = chainStyleSetting.thinkingToolCardStyleOverrides,
-                        )
-                    } else {
-                        null
-                    }
-                    val chainShape = chainResolved?.let { adaptiveShape(it.radius) }
-                        ?: adaptiveShape(20.dp)
-                    val chainBaseColor =
-                        chainResolved?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh
-                    val richMaterial = settings.advancedAppearanceSetting.richContentMaterial(loading)
+                    val chainShape = adaptiveShape(20.dp)
+                    val chainBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     // 有源时着色交给 chatInputHaze；没有源时自己留一层半透明底，避免整块透明。
                     // 生成中步骤还在往这只卡片里加，尺寸每来一段就变一次，模糊要跟着重新采样，
                     // 这一段退回半透明底色，停止输出后恢复
@@ -795,8 +768,6 @@ private fun MessagePartsBlock(
                             .then(
                                 if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
                                     Modifier
-                                } else if (richMaterial != null) {
-                                    Modifier.advancedMaterial(chainShape, chainBaseColor, richMaterial, hazeState)
                                 } else if (chainHasEffect) {
                                     Modifier
                                         .clip(chainShape)
@@ -805,8 +776,7 @@ private fun MessagePartsBlock(
                                             displaySetting = settings.displaySetting,
                                             containerColor = chainBaseColor,
                                             shape = chainShape,
-                                            blurRadius = chainResolved?.blurRadius
-                                                ?: ComponentEffectBlurRadius,
+                                            blurRadius = ComponentEffectBlurRadius,
                                         )
                                 } else {
                                     Modifier
@@ -816,13 +786,10 @@ private fun MessagePartsBlock(
                         collapsedVisibleCount = collapsedVisibleCount,
                         border = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
                             null
-                        } else if (richMaterial != null) {
-                            settings.advancedAppearanceSetting.richContentStyle.outline()
-                        } else if (chainResolved != null || chainEffect == BackgroundEffectType.BLUR) {
+                        } else if (chainEffect == BackgroundEffectType.BLUR) {
                             BorderStroke(
-                                width = chainResolved?.borderWidth ?: 1.dp,
-                                color = chainResolved?.border
-                                    ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                         } else {
                             null
@@ -847,12 +814,8 @@ private fun MessagePartsBlock(
                         },
                         cardColors = CardDefaults.cardColors(
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            containerColor = if (richMaterial != null || chainHasEffect) {
+                            containerColor = if (chainHasEffect) {
                                 Color.Transparent
-                            } else if (chainResolved != null) {
-                                // 消息样式开启时用解析结果的透明度（frosted 0.66 / solid 1.0），
-                                // 不再叠乘全局滑杆
-                                chainResolved.background
                             } else {
                                 chainBaseColor.copy(
                                     alpha = if (chainEffect == BackgroundEffectType.OFF) {
@@ -956,7 +919,7 @@ private fun MessagePartsBlock(
                                         val paragraphs = remember(renderedText, splitByParagraph) {
                                             splitMarkdownParagraphs(renderedText).ifEmpty { listOf(renderedText) }
                                         }
-                                        Column(verticalArrangement = Arrangement.spacedBy(advancedChatParagraphGap(4.dp))) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             paragraphs.fastForEachIndexed { index, paragraph ->
                                                 key(index) {
                                                     ChatMessageBubble(
@@ -998,7 +961,7 @@ private fun MessagePartsBlock(
                                             // 生成中退回静态底色，避免每个 token 重采样模糊背景
                                             streaming = true,
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(advancedChatParagraphGap(4.dp))) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 paragraphs.fastForEachIndexed { index, paragraph ->
                                                     key(paragraph) {
                                                         MarkdownBlock(
@@ -1032,7 +995,7 @@ private fun MessagePartsBlock(
                                         val paragraphs = remember(renderedText) {
                                             splitMarkdownParagraphs(renderedText).ifEmpty { listOf(renderedText) }
                                         }
-                                        Column(verticalArrangement = Arrangement.spacedBy(advancedChatParagraphGap(4.dp))) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             paragraphs.fastForEachIndexed { index, paragraph ->
                                                 key(paragraph) {
                                                     MarkdownBlock(
@@ -1164,7 +1127,7 @@ private fun CollapsibleUserMessageText(
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
-    val style = LocalTextStyle.current.withAdvancedChatLineHeight()
+    val style = LocalTextStyle.current
     val markdownPaddingPx = with(LocalDensity.current) { 8.dp.roundToPx() }
     // 行高从实际排版量出来：fontSizeRatio、自定义字体、未指定 lineHeight 时都能对上，
     // 不能再拿 LocalTextStyle 的 lineHeight 猜，猜小了会把三行的话也算成需要折叠

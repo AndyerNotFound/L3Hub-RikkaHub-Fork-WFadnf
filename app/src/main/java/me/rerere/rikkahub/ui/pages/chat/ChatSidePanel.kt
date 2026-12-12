@@ -59,9 +59,7 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.glassSurface
-import me.rerere.rikkahub.ui.components.ui.navigationMaterial
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.theme.appButtonShadow
@@ -112,22 +110,17 @@ internal fun ChatSidePanelColumn(
     val settings = LocalSettings.current
     val scheme = MaterialTheme.colorScheme
     val containerColor = scheme.surfaceContainerLow
-    val material = settings.advancedAppearanceSetting.takeIf { it.enableAdvancedAppearance }?.navigationMaterial()
     // 选中的标签被关掉、或恢复出来的选中项已经不在标签里时，退到第一个，别让内容区空着
     val active = selected?.takeIf { it in panes } ?: panes.firstOrNull()
 
-    val panel = if (material == null) {
-        Modifier.glassSurface(shape, containerColor, hazeState, minAlpha = .5f)
-    } else {
-        Modifier.advancedMaterial(shape, containerColor, material, hazeState, readableFloor = .45f)
-    }
+    val panel = Modifier.glassSurface(shape, containerColor, hazeState, minAlpha = .5f)
     Surface(
         modifier = modifier
             .fillMaxHeight()
             .appButtonShadow(shape, 6.dp)
             .then(panel),
         shape = shape,
-        color = if (material != null || settings.displaySetting.enableBlurEffect) {
+        color = if (settings.displaySetting.enableBlurEffect) {
             Color.Transparent
         } else {
             containerColor

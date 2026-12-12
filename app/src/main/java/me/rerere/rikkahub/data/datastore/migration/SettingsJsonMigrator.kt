@@ -76,7 +76,9 @@ object SettingsJsonMigrator {
                 root["providers"] = JsonArray(providers.map(::migrateProviderQuotaQuery))
             }
 
-            JsonInstant.encodeToString(JsonObject(root))
+            // V6: retire advanced appearance/message style and local inference providers.
+            val retired = RetiredFeatureSettings.clean(JsonObject(root))
+            JsonInstant.encodeToString(RetiredFeatureSettings.forRestore(retired))
         }.onFailure {
             Log.e(TAG, "migrate: Failed to migrate settings JSON, using original", it)
         }.getOrDefault(settingsJson)

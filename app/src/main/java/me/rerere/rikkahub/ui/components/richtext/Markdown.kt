@@ -5,9 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,25 +47,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Copy01
-import me.rerere.hugeicons.stroke.Download04
-import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.normalizedChatParagraphSpacingRatio
-import me.rerere.rikkahub.data.datastore.normalizedChatTextLineHeightRatio
-import me.rerere.rikkahub.data.repository.WorkspaceRepository
-import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.context.LocalWorkspaceId
-import me.rerere.rikkahub.ui.modifier.onClick
-import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.bettertext.markdown.InlineDecoration
 import me.rerere.bettertext.markdown.MarkdownBlock
 import me.rerere.bettertext.markdown.MarkdownComponents
@@ -79,9 +65,17 @@ import me.rerere.bettertext.text.ComposableInline
 import me.rerere.bettertext.text.DrawnInline
 import me.rerere.bettertext.text.InlineAlign
 import me.rerere.bettertext.text.InlineMetrics
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Copy01
+import me.rerere.hugeicons.stroke.Download04
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalWorkspaceId
+import me.rerere.rikkahub.ui.modifier.onClick
+import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
-import kotlin.time.Clock
 
 @Preview(showBackground = true)
 @Composable
@@ -134,23 +128,6 @@ private fun MarkdownPreview() {
     }
 }
 
-internal val LocalChatMarkdownLayout = compositionLocalOf { false }
-
-@Composable
-internal fun TextStyle.withAdvancedChatLineHeight(): TextStyle {
-    val appearance = LocalSettings.current.advancedAppearanceSetting
-    if (!appearance.enableAdvancedAppearance || !fontSize.isSp) return this
-    return copy(lineHeight = fontSize * appearance.normalizedChatTextLineHeightRatio())
-}
-
-@Composable
-internal fun advancedChatParagraphGap(fallback: Dp): Dp {
-    val appearance = LocalSettings.current.advancedAppearanceSetting
-    val size = LocalTextStyle.current.fontSize
-    if (!appearance.enableAdvancedAppearance || !size.isSp) return fallback
-    return with(LocalDensity.current) { size.toDp() } * appearance.normalizedChatParagraphSpacingRatio()
-}
-
 /**
  * 应用内使用的 Markdown：在通用的 [Markdown] 组件上接入代码高亮、图片预览、LaTeX 渲染、
  * 表格工具栏和搜索引用角标这些和应用相关的能力。
@@ -168,17 +145,13 @@ fun MarkdownBlock(
 ) {
     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
     val enableQuoteHighlight = LocalSettings.current.displaySetting.enableQuoteHighlight
-    val chatLayout = LocalChatMarkdownLayout.current || renderMode == MarkdownRenderMode.USER_MESSAGE
-    val appearance = LocalSettings.current.advancedAppearanceSetting
-    val textStyle = if (chatLayout) LocalTextStyle.current.merge(style).withAdvancedChatLineHeight() else style
+    val textStyle = style
     val fontSize = LocalTextStyle.current.merge(textStyle).fontSize
     val density = LocalDensity.current
     val quoteColor = MaterialTheme.colorScheme.tertiary
     val defaultTheme = MaterialMarkdownDefaults.theme(textStyle)
     val spacing = if (fontSize.isSp) {
-        with(density) { fontSize.toDp() } * if (chatLayout && appearance.enableAdvancedAppearance) {
-            appearance.normalizedChatParagraphSpacingRatio()
-        } else 1f
+        with(density) { fontSize.toDp() }
     } else defaultTheme.blockSpacing
     val theme = remember(defaultTheme, spacing, enableQuoteHighlight, quoteColor) {
         defaultTheme.copy(
@@ -227,8 +200,7 @@ fun MarkdownBlock(
             // 禁用 LaTeX 渲染时不注册公式组件，公式以等宽字体显示源码
             mathBlock = if (enableLatexRendering) {
                 { formula ->
-                    MathBlock(latex = formula, modifier = Modifier.fillMaxWidth()
-                        .richContentFrame(streaming = currentStreaming, withLegacyFrame = false))
+                    MathBlock(latex = formula, modifier = Modifier.fillMaxWidth())
                 }
             } else {
                 null
@@ -406,7 +378,7 @@ private fun TableCard(table: MarkdownBlock.Table, streaming: Boolean) {
     }
 
     Column(
-        modifier = Modifier.richContentFrame(streaming),
+        modifier = Modifier.richContentFrame(),
     ) {
         Row(
             modifier = Modifier

@@ -52,6 +52,7 @@ import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
@@ -76,18 +77,16 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
 import me.rerere.rikkahub.utils.removeBracketedContent
 import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.rikkahub.utils.toMessageTimeString
-import me.rerere.ui.components.LocalSeparateWindowColors
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.SeparateWindowContent
-import java.util.Locale
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
@@ -346,7 +345,7 @@ private fun ChatMessageActionList(
     val actions = buildList {
         add(MessageSheetAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
         if (hasTextContent) {
-            add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.aa_message_preview), onClick = onWebViewPreview))
+            add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.message_preview_title), onClick = onWebViewPreview))
         }
         add(MessageSheetAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
         add(MessageSheetAction(HugeIcons.Share04, stringResource(R.string.share), onClick = onShare))
@@ -577,16 +576,16 @@ internal fun UserMessageActionsMenu(
                 },
         ) {
             SeparateWindowContent {
-                val overlay = LocalSeparateWindowColors.current
+
                 Surface(
                     modifier = Modifier
                         .width(menuWidth)
                         .heightIn(max = maxHeight),
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = overlay?.menu ?: MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = overlay?.menuBorder,
-                    tonalElevation = if (overlay == null) 3.dp else 0.dp,
+
+                    tonalElevation = 3.dp,
                     shadowElevation = 8.dp,
                 ) {
                     ChatMessageActionList(

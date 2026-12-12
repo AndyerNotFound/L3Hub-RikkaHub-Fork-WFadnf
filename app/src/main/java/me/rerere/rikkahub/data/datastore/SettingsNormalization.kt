@@ -125,8 +125,6 @@ private fun Settings.withValuesInRange(): Settings = copy(
     subAgentMaxParallel = subAgentMaxParallel.coerceIn(1, 4),
     toolMaxParallel = toolMaxParallel.coerceIn(1, 12),
     subAgentMaxDepth = subAgentMaxDepth.coerceIn(1, 8),
-    advancedAppearanceSetting = advancedAppearanceSetting.normalized(),
-    displaySetting = displaySetting.normalizedAppearanceInputs(),
 )
 
 // 自动预填未设的 MAX，保留已保存的值

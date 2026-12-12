@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,10 +18,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ContainedLoadingIndicator
-import me.rerere.rikkahub.ui.style.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.OutlinedTextField
@@ -31,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -63,16 +60,13 @@ import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Search01
-import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Sorting01
-import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.rikkahub.BuildConfig
@@ -89,13 +83,10 @@ import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.ui.components.ai.AssistantPicker
 import me.rerere.rikkahub.ui.components.ai.WorkspaceSelectSheet
 import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
-import me.rerere.rikkahub.ui.components.ui.Greeting
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.UpdateCard
-import me.rerere.rikkahub.ui.components.ui.advancedMaterial
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.components.ui.glassSurface
-import me.rerere.rikkahub.ui.components.ui.navigationMaterial
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
@@ -105,17 +96,15 @@ import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceBoolean
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.modifier.onClick
+import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.utils.navigateToChatPage
-import me.rerere.rikkahub.utils.toDp
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.Tooltip
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import kotlin.uuid.Uuid
 
 // 抽屉宽度：原来是写死的 300dp，按比例放大后还要跟屏幕宽度取小，免得窄屏上撑出屏幕
 private val DRAWER_WIDTH_BASE = 300.dp
@@ -315,40 +304,20 @@ fun ChatDrawerContent(
 
     // 左栏不要圆角：横屏它是常驻的一列，竖屏滑出来也是一整块边，圆角会让它浮在页面上的卡片
     val drawerShape = RectangleShape
-    // 高级外观开启后，抽屉底板改由 advancedMaterial 画：材质、着色、模糊半径和性能开关
-    // 全部来自 navigationMaterial()，和导航栏其余部分共用同一份参数。
-    // 关掉高级外观时这里是 null，下面继续走原来的 glassSurface，旧路径不动。
-    val drawerMaterial = LocalSettings.current.advancedAppearanceSetting
-        .takeIf { it.enableAdvancedAppearance }
-        ?.navigationMaterial()
     // 底板自己就是一块玻璃：取背景层，不取会话列表，抽屉滑出来时列表内容不会跟着糊成一团
     ModalDrawerSheet(
         modifier = Modifier
             .width(drawerWidth)
-            .then(
-                if (drawerMaterial != null) {
-                    Modifier.advancedMaterial(
-                        shape = drawerShape,
-                        base = MaterialTheme.colorScheme.surfaceContainerLow,
-                        material = drawerMaterial,
-                        hazeState = hazeState,
-                        // 抽屉压在会话列表上，着色不能掉到 0.65 以下：再低正文会透上来
-                        readableFloor = .65f,
-                    )
-                } else {
-                    Modifier.glassSurface(
-                        shape = drawerShape,
-                        baseColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        hazeState = hazeState,
-                        // 抽屉压在会话列表上，取值不掉到 0.65 以下：再低正文会透上来。
-                        // 下限之内仍然跟着「玻璃透明度」变化。
-                        minAlpha = 0.65f,
-                    )
-                }
+            .glassSurface(
+                shape = drawerShape,
+                baseColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                hazeState = hazeState,
+                // 下限之内仍然跟着「玻璃透明度」变化，避免列表透上来。
+                minAlpha = 0.65f,
             ),
         drawerShape = drawerShape,
         // 着色由材质层统一铺，这里保持透明；没有源时它会退化成半透明色
-        drawerContainerColor = if (drawerMaterial != null || LocalSettings.current.displaySetting.enableBlurEffect) {
+        drawerContainerColor = if (LocalSettings.current.displaySetting.enableBlurEffect) {
             Color.Transparent
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow

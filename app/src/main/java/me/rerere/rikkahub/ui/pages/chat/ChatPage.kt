@@ -31,9 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowDpSize
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,6 +83,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -91,7 +92,6 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.GuidanceMode
 import me.rerere.rikkahub.data.model.TodoItem
-import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.data.model.lastContextTokens
@@ -108,17 +108,15 @@ import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.components.ai.rememberChatQuotaStripData
 import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
-import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
-import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
+import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
 import me.rerere.rikkahub.ui.components.message.LocalConversationStatusInSidePanel
+import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
 import me.rerere.rikkahub.ui.components.message.tools.LocalToolDetailHost
 import me.rerere.rikkahub.ui.components.message.tools.ToolDetailHostState
 import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
-import me.rerere.rikkahub.ui.components.ui.LocalAdvancedAppearanceBusy
-import me.rerere.rikkahub.ui.components.ui.LocalGlassHazeState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
@@ -184,7 +182,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     }
     // 竖屏的侧边栏：Material 的模态抽屉，开关、边缘手势与手势仲裁都交给 DrawerState
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val advanced = setting.advancedAppearanceSetting.enableAdvancedAppearance
     val backgroundHazeState = rememberHazeState()
     val chromeHazeState = rememberHazeState()
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
@@ -337,17 +334,8 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
 
     CompositionLocalProvider(
         LocalToolDetailHost provides toolDetailHost,
-        LocalGlassHazeState provides backgroundHazeState.takeIf { advanced },
-        LocalAdvancedAppearanceBusy provides chatAppearanceBusy(advanced, chatListState, loadingJob != null || sessionActivity != null),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-        if (advanced) AssistantBackground(
-            setting = setting,
-            assistant = assistant,
-            modifier = Modifier.hazeSource(backgroundHazeState).hazeSource(chromeHazeState),
-            scrim = !threePaneLayout,
-            animateGradient = loadingJob == null && sessionActivity == null,
-        )
         if (imMode) {
             ChatPageContent(
                 state = pageState,
@@ -464,8 +452,7 @@ private fun ChatPageContent(
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
-    val advanced = state.setting.advancedAppearanceSetting.enableAdvancedAppearance
-    val overlayHazeState = if (advanced) state.backgroundHazeState else state.chromeHazeState
+    val overlayHazeState = state.chromeHazeState
     // 顶栏胶囊的文件夹选单：按会话自己的助手取，不看抽屉里当前选中的助手
     val conversationFolders by state.vm.folders.collectAsStateWithLifecycle()
     val toaster = LocalToaster.current
@@ -985,11 +972,10 @@ private fun ChatPageContent(
 
     Surface(
         color = Color.Transparent,
-        contentColor = if (advanced) MaterialTheme.colorScheme.onBackground else contentColorFor(LocalUiSlots.current.pageBackground),
+        contentColor = contentColorFor(LocalUiSlots.current.pageBackground),
         modifier = Modifier.fillMaxSize()
     ) {
-        // The advanced root background spans the three panes. Keep the legacy background inside this surface.
-        if (!advanced) AssistantBackground(
+        AssistantBackground(
             setting = state.setting,
             modifier = Modifier.hazeSource(state.backgroundHazeState).hazeSource(state.chromeHazeState),
             scrim = !state.threePane,
