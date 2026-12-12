@@ -40,6 +40,7 @@ private fun capsuleShape(): RoundedCornerShape =
  *
  * 圆角取 50%，容器多高就圆出多大的药丸；高度由调用方通过 [modifier] 给。
  * 关闭背景特效时容器自己铺实色，开着时着色交给 chatInputHaze。
+ * [border] 默认只在模糊档绘制 1dp 内描边；调用方可覆盖，不改变容器尺寸。
  * 里面的入口各自点击，段与段之间用 [ChatCapsuleDivider] 隔开。
  */
 @Composable
@@ -47,6 +48,13 @@ internal fun ChatCapsule(
     displaySetting: DisplaySetting,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    border: BorderStroke? = if (
+        displaySetting.effectiveBackgroundEffect == BackgroundEffectType.BLUR
+    ) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    } else {
+        null
+    },
     content: @Composable RowScope.() -> Unit,
 ) {
     val effect = displaySetting.effectiveBackgroundEffect
@@ -66,11 +74,8 @@ internal fun ChatCapsule(
             )
             // 描边画在模糊层之后，否则会被糊掉
             .then(
-                if (effect == BackgroundEffectType.BLUR) {
-                    Modifier.border(
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        shape,
-                    )
+                if (border != null) {
+                    Modifier.border(border, shape)
                 } else {
                     Modifier
                 }

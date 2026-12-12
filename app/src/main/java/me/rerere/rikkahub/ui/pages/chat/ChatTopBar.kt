@@ -95,11 +95,11 @@ internal fun TopBar(
     // 着色交给 chatInputHaze，按当前档位读滑杆；按钮自己只在关闭特效时铺实色
     fun effectColor(base: Color): Color =
         if (effect == BackgroundEffectType.OFF) base else Color.Transparent
-    val effectBorder = if (effect == BackgroundEffectType.BLUR) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    } else {
-        null
-    }
+    // 三组顶栏控件在所有特效档位都保留 2dp 内描边，不占用额外布局空间。
+    val topBarBorder = BorderStroke(
+        2.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    )
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -113,6 +113,7 @@ internal fun TopBar(
                     folderName = folderName,
                     onClick = onShowFolderPicker,
                     hazeState = hazeState,
+                    border = topBarBorder,
                     modifier = Modifier.padding(start = 2.dp),
                 )
             }
@@ -145,13 +146,7 @@ internal fun TopBar(
                                 shape = navShape,
                             )
                             // 描边画在模糊层之后，否则会被糊掉
-                            .then(
-                                if (effectBorder != null) {
-                                    Modifier.border(effectBorder, navShape)
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            .border(topBarBorder, navShape),
                         shape = navShape,
                         color = Color.Transparent,
                     ) {
@@ -183,6 +178,7 @@ internal fun TopBar(
                     displaySetting = settings.displaySetting,
                     hazeState = hazeState,
                     modifier = Modifier.height(TopBarButtonSize),
+                    border = topBarBorder,
                 ) {
                     // 详情和任务树在横屏是右栏的标签页，顶栏不再重复两个入口
                     if (!threePane) {
@@ -242,18 +238,20 @@ private fun ChatFolderPill(
     folderName: String?,
     onClick: () -> Unit,
     hazeState: HazeState,
+    border: BorderStroke,
     modifier: Modifier = Modifier,
 ) {
     ChatCapsule(
         displaySetting = settings.displaySetting,
         hazeState = hazeState,
         modifier = modifier.height(TopBarButtonSize),
+        border = border,
     ) {
         Row(
             modifier = Modifier
                 .height(TopBarButtonSize)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

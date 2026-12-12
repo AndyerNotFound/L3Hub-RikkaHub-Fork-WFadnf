@@ -39,13 +39,85 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("ChatCapsule(", pill)
         self.assertIn("modifier = modifier.height(TopBarButtonSize),", pill)
         self.assertNotIn("ChatCapsuleDivider()", pill)
-        self.assertIn(".padding(horizontal = 8.dp)", pill)
+        self.assertIn(".padding(horizontal = 12.dp)", pill)
+        self.assertLess(
+            pill.index(".clickable(role = Role.Button, onClick = onClick)"),
+            pill.index(".padding(horizontal = 12.dp)"),
+        )
         self.assertIn(".clickable(role = Role.Button, onClick = onClick)", pill)
         self.assertIn("folderName ?: stringResource(R.string.chat_page_folder_unfiled)", pill)
         self.assertIn("maxLines = 1,", pill)
         self.assertIn("overflow = TextOverflow.Ellipsis,", pill)
         self.assertNotIn("DropdownMenu", pill)
         self.assertNotIn("ChatFolderMenu(", source)
+
+    def test_all_top_bar_controls_share_an_always_on_two_dp_border(self):
+        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
+        setup = source.split("internal fun TopBar(", 1)[1].split("TopAppBar(", 1)[0]
+        self.assertRegex(
+            setup,
+            r"val topBarBorder = BorderStroke\(\s*2\.dp,\s*"
+            r"MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.5f\),?\s*\)",
+        )
+        self.assertNotRegex(setup, r"if \(effect == BackgroundEffectType\.BLUR\)")
+
+        title = source.split("title = {", 1)[1].split("navigationIcon =", 1)[0]
+        self.assertIn("border = topBarBorder,", title)
+        navigation = source.split("navigationIcon = {", 1)[1].split("actions =", 1)[0]
+        self.assertIn(".border(topBarBorder, navShape)", navigation)
+        self.assertLess(
+            navigation.index(".chatInputHaze("),
+            navigation.index(".border(topBarBorder, navShape)"),
+        )
+        actions = source.split("actions = {", 1)[1].split("private fun ChatFolderPill(", 1)[0]
+        self.assertIn("ChatCapsule(", actions)
+        self.assertIn("border = topBarBorder,", actions)
+        pill = source.split("private fun ChatFolderPill(", 1)[1].split(
+            "private fun ChatPageMenu(", 1
+        )[0]
+        self.assertIn("border: BorderStroke,", pill)
+        self.assertIn("border = border,", pill)
+
+    def test_top_bar_borders_keep_existing_bounds_and_shapes(self):
+        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
+        self.assertIn("private val TopBarButtonSize = 45.dp", source)
+        self.assertIn("private val TopBarButtonIconSize = 22.5.dp", source)
+        navigation = source.split("navigationIcon = {", 1)[1].split("actions =", 1)[0]
+        self.assertIn("LocalFullWidthComponents.current -> RoundedCornerShape(0.dp)", navigation)
+        self.assertIn("else -> CircleShape", navigation)
+        self.assertIn(".size(TopBarButtonSize)", navigation)
+        self.assertIn(".border(topBarBorder, navShape)", navigation)
+        self.assertIn("adaptiveHorizontalPaddingValue(12.dp)", navigation)
+        actions = source.split("actions = {", 1)[1].split("private fun ChatFolderPill(", 1)[0]
+        self.assertIn("modifier = Modifier.height(TopBarButtonSize),", actions)
+        self.assertIn("adaptiveHorizontalPaddingValue(8.dp)", actions)
+
+    def test_capsule_border_override_preserves_floating_bar_defaults(self):
+        capsule = (UI / "components/ai/ChatCapsule.kt").read_text(encoding="utf-8")
+        parameters = capsule.split("internal fun ChatCapsule(", 1)[1].split(
+            "content: @Composable", 1
+        )[0]
+        self.assertRegex(
+            parameters,
+            r"border: BorderStroke\? = if \(\s*"
+            r"displaySetting\.effectiveBackgroundEffect == BackgroundEffectType\.BLUR\s*"
+            r"\) \{\s*BorderStroke\(1\.dp, "
+            r"MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.5f\)\)\s*"
+            r"\} else \{\s*null\s*\}",
+        )
+        modifier = capsule.split("modifier = modifier", 1)[1].split("verticalAlignment =", 1)[0]
+        self.assertRegex(
+            modifier,
+            r"if \(border != null\) \{\s*Modifier\.border\(border, shape\)",
+        )
+        self.assertLess(modifier.index(".chatInputHaze("), modifier.index("Modifier.border("))
+        self.assertNotRegex(modifier, r"\.(?:padding|size|height|width)\(")
+        self.assertIn("RoundedCornerShape(0.dp)", capsule)
+        self.assertIn("RoundedCornerShape(50)", capsule)
+
+        floating = (UI / "components/ai/ChatFloatingBar.kt").read_text(encoding="utf-8")
+        call = floating.split("ChatCapsule(", 1)[1].split("items.forEachIndexed", 1)[0]
+        self.assertNotIn("border =", call)
 
     def test_folder_actions_are_hosted_in_the_tabbed_sheet(self):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
