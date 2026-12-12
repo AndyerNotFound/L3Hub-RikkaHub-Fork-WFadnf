@@ -896,7 +896,6 @@
 | 本机不编译 | Termux 上不跑 Gradle；验证走 CI 单测与云端 runner，本机只做静态检查与文档 |
 | Debug 按 release 编译 | `debug` 变体 `isDebuggable = false`，包名与 debug 签名不变，仍可覆盖安装；安装时 ART 做 AOT，启动与滚动快于调试构建，体积由 57MB 降到 42MB |
 | R8 | `optimization { enable = true }` 默认注释掉：R8 在这台机器上单步要 8 分钟，改一行再出包太慢；最终版或 CI 再开 |
-| 文件预算 | `tools/file-budget.txt` 记录超过 800 行的文件上限，`tools/check-file-budget.sh` 在 CI 里只许降不许升；聊天页等大文件先拆再加 |
 | 国际化 | `tools/i18n`（Bun）增删与翻译字符串；页面级 key 带页面前缀 |
 | 单元测试 | 导航、聊天发送判定、数字草稿、模型草稿、MAX 预设、自动压缩触发、命令策略、引导、设置字段等纯逻辑均有 JVM 用例 |
 
