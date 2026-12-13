@@ -9,13 +9,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -36,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -51,7 +57,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Edit03
+import me.rerere.hugeicons.stroke.Image01
+import me.rerere.hugeicons.stroke.Link01
+import me.rerere.hugeicons.stroke.Undo
+import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Avatar
@@ -66,6 +77,34 @@ import me.rerere.ui.crop.NormalizedCrop
 import org.koin.compose.koinInject
 import java.security.MessageDigest
 import kotlin.math.abs
+
+@Composable
+private fun RowScope.AvatarActionButton(label: Int, icon: ImageVector?, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            } else {
+                Text("\u263A", fontSize = 22.sp, lineHeight = 24.sp)
+            }
+            Text(
+                text = stringResource(label),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+            )
+        }
+    }
+}
 
 @Composable
 fun TextAvatar(
@@ -196,76 +235,48 @@ fun UIAvatar(
         }
     }
 
-    if (showPickOption) {
-        AnimatedAlertDialog(
-            onDismissRequest = {
-                showPickOption = false
-            },
-            title = {
-                Text(text = stringResource(id = R.string.avatar_change_avatar))
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            showPickOption = false
-                            imagePickerLauncher.launch("image/*")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = stringResource(id = R.string.avatar_pick_image))
-                    }
-                    Button(
-                        onClick = {
-                            showPickOption = false
-                            videoPickerLauncher.launch("video/*")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = stringResource(id = R.string.avatar_pick_video))
-                    }
-                    Button(
-                        onClick = {
-                            showPickOption = false
-                            showEmojiPicker = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = stringResource(id = R.string.avatar_pick_emoji))
-                    }
-                    Button(
-                        onClick = {
-                            showPickOption = false
-                            urlInput = ""
-                            showUrlInput = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = stringResource(id = R.string.avatar_input_url))
-                    }
-                    Button(
-                        onClick = {
-                            showPickOption = false
-                            onUpdate?.invoke(Avatar.Dummy)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = stringResource(id = R.string.avatar_reset))
-                    }
+    SaltModalSheet(
+        visible = showPickOption,
+        onDismissRequest = { showPickOption = false },
+        title = stringResource(R.string.avatar_change_avatar),
+        closeButton = false,
+    ) {
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AvatarActionButton(R.string.avatar_pick_image, HugeIcons.Image01) {
+                    showPickOption = false
+                    imagePickerLauncher.launch("image/*")
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPickOption = false
-                    }
-                ) {
-                    Text(stringResource(id = R.string.avatar_cancel))
+                AvatarActionButton(R.string.avatar_pick_video, HugeIcons.Video01) {
+                    showPickOption = false
+                    videoPickerLauncher.launch("video/*")
+                }
+                AvatarActionButton(R.string.avatar_pick_emoji, null) {
+                    showPickOption = false
+                    showEmojiPicker = true
                 }
             }
-        )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AvatarActionButton(R.string.avatar_input_url, HugeIcons.Link01) {
+                    showPickOption = false
+                    urlInput = ""
+                    showUrlInput = true
+                }
+                AvatarActionButton(R.string.avatar_reset, HugeIcons.Undo) {
+                    showPickOption = false
+                    onUpdate?.invoke(Avatar.Dummy)
+                }
+                AvatarActionButton(R.string.avatar_cancel, HugeIcons.Cancel01) {
+                    showPickOption = false
+                }
+            }
+        }
     }
 
     SaltModalSheet(

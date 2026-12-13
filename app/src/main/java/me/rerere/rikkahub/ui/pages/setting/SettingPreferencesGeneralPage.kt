@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +55,7 @@ import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.NumberSlider
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
+import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -66,6 +70,7 @@ import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.hasDeviceCredential
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 
@@ -98,67 +103,80 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            var showNicknameDialog by remember { mutableStateOf(false) }
-            var nicknameDraft by remember(displaySetting.userNickname) {
-                mutableStateOf(displaySetting.userNickname)
+            var editing by remember { mutableStateOf(false) }
+            var nickname by remember { mutableStateOf("") }
+            var avatar by remember { mutableStateOf(displaySetting.userAvatar) }
+            val defaultName = stringResource(R.string.user_default_name)
+            val name = displaySetting.userNickname.ifBlank { defaultName }
+            val openEditor = {
+                nickname = displaySetting.userNickname
+                avatar = displaySetting.userAvatar
+                editing = true
             }
             CardGroup {
                 item(
-                    onClick = {
-                        nicknameDraft = displaySetting.userNickname
-                        showNicknameDialog = true
-                    },
+                    onClick = openEditor,
                     leadingContent = {
                         UIAvatar(
-                            name = displaySetting.userNickname.ifBlank {
-                                stringResource(R.string.user_default_name)
-                            },
+                            name = name,
                             value = displaySetting.userAvatar,
                             avatarSize = 40.dp,
-                            onUpdate = { avatar ->
-                                updateDisplaySetting(displaySetting.copy(userAvatar = avatar))
-                            },
+                            onClick = openEditor,
                         )
                     },
-                    headlineContent = {
-                        Text(
-                            text = displaySetting.userNickname.ifBlank {
-                                stringResource(R.string.user_default_name)
-                            }
-                        )
-                    },
-                    supportingContent = { Text(text = stringResource(R.string.setting_page_profile_desc)) },
+                    headlineContent = { Text(text = name, maxLines = 2) },
+                    supportingContent = { Text(stringResource(R.string.setting_page_profile)) },
                 )
             }
-            if (showNicknameDialog) {
-                AnimatedAlertDialog(
-                    onDismissRequest = { showNicknameDialog = false },
-                    title = { Text(stringResource(R.string.chat_page_edit_nickname)) },
-                    text = {
-                        OutlinedTextField(
-                            value = nicknameDraft,
-                            onValueChange = { nicknameDraft = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text(stringResource(R.string.chat_page_nickname_placeholder)) },
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                updateDisplaySetting(displaySetting.copy(userNickname = nicknameDraft.trim()))
-                                showNicknameDialog = false
-                            }
-                        ) {
-                            Text(stringResource(R.string.chat_page_save))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showNicknameDialog = false }) {
+            SaltModalSheet(
+                visible = editing,
+                onDismissRequest = { editing = false },
+                title = stringResource(R.string.setting_page_profile),
+            ) {
+                val focus = LocalFocusManager.current
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    UIAvatar(
+                        name = nickname.trim().ifBlank { defaultName },
+                        value = avatar,
+                        avatarSize = 88.dp,
+                        onClick = { focus.clearFocus() },
+                        onUpdate = { avatar = it },
+                    )
+                    OutlinedTextField(
+                        value = nickname,
+                        onValueChange = { nickname = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.placeholder_nickname)) },
+                        minLines = 2,
+                        maxLines = 5,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { editing = false }) {
                             Text(stringResource(R.string.chat_page_cancel))
                         }
-                    },
-                )
+                        Button(onClick = {
+                            updateDisplaySetting(
+                                displaySetting.copy(userNickname = nickname.trim(), userAvatar = avatar)
+                            )
+                            editing = false
+                        }) {
+                            Text(stringResource(R.string.chat_page_save))
+                        }
+                    }
+                }
             }
 
             var languageTag by remember { mutableStateOf(AppLanguage.currentTag(context)) }
