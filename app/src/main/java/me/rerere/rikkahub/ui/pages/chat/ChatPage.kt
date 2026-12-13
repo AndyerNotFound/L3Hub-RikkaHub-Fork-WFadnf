@@ -1450,10 +1450,14 @@ private fun ChatPageContent(
 
         // 以下弹窗会修改会话或输入草稿。上面的用量、任务树和导出仍可查看。
         if (!canWrite) return@Surface
-        renameTitle?.let { title ->
-            RenameConversationDialog(
-                initialTitle = title,
-                onSave = state.vm::updateTitle,
+        ConversationDetailsTopSheet(
+            visible = renameTitle != null,
+            onDismiss = { renameTitle = null },
+            wrapContentHeight = true,
+        ) {
+            RenameConversationForm(
+                initialTitle = renameTitle.orEmpty(),
+                onSave = { title -> if (renameTitle != null) state.vm.updateTitle(title) },
                 onDismiss = { renameTitle = null },
             )
         }

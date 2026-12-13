@@ -28,7 +28,7 @@ import kotlin.uuid.Uuid
 internal fun avatarDestination(role: MessageRole, assistantId: Uuid?, enabled: Boolean): Screen? {
     if (!enabled) return null
     return when (role) {
-        MessageRole.USER -> Screen.Setting
+        MessageRole.USER -> Screen.Profile
         MessageRole.ASSISTANT -> assistantId?.let { Screen.AssistantDetail(id = it.toString()) }
         else -> null
     }

@@ -17,8 +17,9 @@ class ChatAvatarDestinationTest {
     }
 
     @Test
-    fun userOpensAppSettingsWithoutAnAssistant() {
-        assertEquals(Screen.Setting, avatarDestination(MessageRole.USER, null, true))
+    fun userOpensProfileShortcutsRegardlessOfAssistant() {
+        assertEquals(Screen.Profile, avatarDestination(MessageRole.USER, null, true))
+        assertEquals(Screen.Profile, avatarDestination(MessageRole.USER, id, true))
     }
 
     @Test

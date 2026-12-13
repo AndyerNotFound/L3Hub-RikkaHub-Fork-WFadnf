@@ -47,6 +47,7 @@ internal fun shouldDismissDetails(dragDp: Float, velocityDp: Float): Boolean =
 internal fun ConversationDetailsTopSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
+    wrapContentHeight: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val transition = remember { MutableTransitionState(false) }
@@ -75,13 +76,14 @@ internal fun ConversationDetailsTopSheet(
                     exit = slideOutVertically(slide) { -it },
                 ) {
                     Surface(
-                        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.75f)
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (wrapContentHeight) Modifier else Modifier.fillMaxHeight(0.75f))
                             .graphicsLayer { translationY = offset },
                         shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Column(Modifier.safeDrawingPadding()) {
-                            Box(Modifier.weight(1f)) { content() }
+                            Box(Modifier.weight(1f, fill = !wrapContentHeight)) { content() }
                             // 仅拖柄接管竖向手势，正文可以独立滚动。
                             Box(
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
