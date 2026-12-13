@@ -15,10 +15,8 @@ import androidx.compose.ui.unit.Dp
 // 让内容自己变透明而不是盖一层背景色，背景图和动态渐变背景才不会被盖住。
 //
 // 这条渐隐靠离屏图层做 DstIn 遮罩：整块列表先录进一张离线纹理，再按渐变扣掉 alpha。
-// 静止时没有失效，绘制整体被跳过；流式输出每来一个 token 都会失效，于是每帧都要
-// 重新录制一整屏内容再做一次遮罩，是生成期间最贵的固定开销之一，[enabled] 关掉它。
-internal fun Modifier.topFadingEdge(height: Dp, enabled: Boolean = true): Modifier {
-    if (!enabled) return this
+// 流式生成期间同样保留渐隐，避免开始或停止生成时顶部遮罩突变。
+internal fun Modifier.topFadingEdge(height: Dp): Modifier {
     return this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
