@@ -915,7 +915,7 @@
   <string name="setting_display_page_show_updates_title">Show Updates</string>
   <string name="setting_display_page_show_user_avatar_desc">Whether to display user avatar in chat messages</string>
   <string name="setting_display_page_settings_cards_title">Settings cards</string>
-  <string name="setting_display_page_settings_cards_desc">Group options into cards on the main settings page and its subpages</string>
+  <string name="setting_display_page_settings_cards_desc">Show options in a grouped grid on the main settings page</string>
   <string name="setting_display_page_show_user_avatar_title">Show User Avatar</string>
   <string name="setting_display_page_skip_crop_image_desc">Skip crop interface after importing images or taking photos</string>
   <string name="setting_display_page_skip_crop_image_title">Skip Image Editing</string>

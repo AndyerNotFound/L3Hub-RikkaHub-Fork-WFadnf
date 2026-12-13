@@ -36,6 +36,17 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("window.sharedElementReturnTransition = transform(entering = false)", source)
         self.assertIn("finishAfterTransition()", source)
 
+    def test_homepage_card_preference_does_not_restyle_settings_subpages(self):
+        source = (UI / "theme/SettingsCards.kt").read_text(encoding="utf-8")
+        self.assertIn("LocalSettingsCards provides false", source)
+        self.assertNotIn("settingsCardLayout", source)
+        self.assertNotIn("LocalUiSlots", source)
+
+        settings = (ROOT / "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingsLinks.kt")
+        links = settings.read_text(encoding="utf-8")
+        self.assertIn("if (LocalSettingsCards.current)", links)
+        self.assertIn("CardGroup(title =", links)
+
     def test_home_grid_preserves_scaffold_and_bottom_insets(self):
         source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
         self.assertIn("LazyVerticalGrid(", source)

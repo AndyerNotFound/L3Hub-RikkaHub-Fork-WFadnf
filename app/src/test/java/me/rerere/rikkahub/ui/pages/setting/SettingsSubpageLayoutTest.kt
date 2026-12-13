@@ -7,10 +7,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.R
@@ -38,7 +40,6 @@ class SettingsSubpageLayoutTest {
 
     private val stack = mutableListOf<NavKey>(Screen.SettingPreferences)
     private val navigator = Navigator(stack)
-    private val width = mutableStateOf(360.dp)
     private val cards = mutableStateOf(true)
 
     private fun host() {
@@ -50,7 +51,7 @@ class SettingsSubpageLayoutTest {
                     LocalNavController provides navigator,
                     LocalSettings provides settings.copy(displaySetting = display),
                 ) {
-                    Box(Modifier.width(width.value)) {
+                    Box(Modifier.width(360.dp)) {
                         SettingsSubpageTheme { SettingPreferencesPage() }
                     }
                 }
@@ -61,19 +62,27 @@ class SettingsSubpageLayoutTest {
     private fun entry(title: Int) = compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(title))
 
     @Test
-    fun `preferences fit two columns then stack on a narrow window without stretching the last card`() {
+    fun `changing homepage card layout leaves the preferences subpage as the original list`() {
         host()
-        fun node(title: Int) = entry(title).fetchSemanticsNode()
-        val general = R.string.setting_page_preferences_general
-        val theme = R.string.setting_page_preferences_theme
-        val network = R.string.setting_page_preferences_network
-        assertEquals(node(general).positionInRoot.y, node(theme).positionInRoot.y, 1f)
-        assertEquals(node(general).size.width, node(network).size.width)
-        assertTrue(node(network).positionInRoot.y > node(theme).positionInRoot.y)
-        val halfWidth = node(general).size.width
-        compose.runOnIdle { width.value = 320.dp }
-        assertTrue(node(general).size.width > halfWidth)
-        assertTrue(node(theme).positionInRoot.y > node(general).positionInRoot.y)
+        val originalLayout = preferenceLinkLayout()
+        assertTrue(originalLayout.zipWithNext().all { (first, second) -> second.first.y > first.first.y })
+        assertTrue(originalLayout.all { it.first.x == originalLayout.first().first.x })
+
+        compose.runOnIdle { cards.value = false }
+        assertEquals(originalLayout, preferenceLinkLayout())
+        compose.runOnIdle { cards.value = true }
+        assertEquals(originalLayout, preferenceLinkLayout())
+    }
+
+    private fun preferenceLinkLayout(): List<Pair<Offset, IntSize>> = listOf(
+        R.string.setting_page_preferences_general,
+        R.string.setting_page_preferences_theme,
+        R.string.setting_page_preferences_ui,
+        R.string.setting_page_preferences_notification,
+        R.string.setting_page_preferences_network,
+    ).map { title ->
+        val node = entry(title).fetchSemanticsNode()
+        node.positionInRoot to node.size
     }
 
     @Test
