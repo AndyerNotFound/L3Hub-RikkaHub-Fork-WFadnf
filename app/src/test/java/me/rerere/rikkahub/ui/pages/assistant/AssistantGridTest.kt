@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
@@ -45,7 +46,6 @@ class AssistantGridTest {
     private val first = Assistant(name = "Alpha", tags = listOf(tag))
     private val second = Assistant(name = "Beta")
     private val third = Assistant(name = "Gamma", tags = listOf(tag))
-    private val cards = mutableStateOf(true)
     private val query = mutableStateOf("")
     private val selected = mutableStateOf(emptySet<Uuid>())
     private val width = mutableStateOf(360.dp)
@@ -64,9 +64,8 @@ class AssistantGridTest {
                     LocalDensity provides Density(1f, fontScale),
                     LocalAnimationsEnabled provides false,
                 ) {
-                    AssistantGrid(
+                    AssistantManagementList(
                         assistants = assistants,
-                        cardLayout = cards.value,
                         searchQuery = query.value,
                         selectedTagIds = selected.value,
                         onMove = { _, _ -> error("Unexpected reorder") },
@@ -77,7 +76,6 @@ class AssistantGridTest {
                             tags = labels,
                             memoryCount = 12,
                             canDelete = assistants.size > 1,
-                            cardLayout = cards.value,
                             onEdit = { edits += assistant.id },
                             onCopy = { copies += assistant.id },
                             onDelete = { deletions += assistant.id },
@@ -94,14 +92,11 @@ class AssistantGridTest {
     private fun label(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     @Test
-    fun `grid adapts to pane width and disabling cards restores the full width list`() {
+    fun `management stays a single full width column on both narrow and wide panes`() {
         host()
-        assertEquals(bounds(first).top, bounds(second).top, 0f)
-        assertTrue(bounds(third).top > bounds(second).bottom)
+        assertEquals(328f, bounds(first).width, 0f)
+        assertTrue(bounds(second).top > bounds(first).bottom)
         compose.runOnIdle { width.value = 456.dp }
-        assertEquals(136f, bounds(first).width, 0f)
-        assertEquals(bounds(first).top, bounds(third).top, 0f)
-        compose.runOnIdle { cards.value = false }
         assertEquals(424f, bounds(first).width, 0f)
         assertTrue(bounds(second).top > bounds(first).bottom)
         assertTrue(bounds(third).top > bounds(second).bottom)
@@ -143,13 +138,26 @@ class AssistantGridTest {
         val labels = listOf("Long tag ".repeat(8), "Second", "Third", "Fourth")
         width.value = 312.dp
         host(listOf(first.copy(name = name, enableMemory = true)), labels, fontScale = 1.5f)
-        for (cardLayout in listOf(true, false)) {
-            compose.runOnIdle { cards.value = cardLayout }
-            compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed()
-            compose.onNodeWithText(labels.first(), useUnmergedTree = true).assertIsDisplayed()
-            compose.onNodeWithText("+2", useUnmergedTree = true).assertIsDisplayed()
-            compose.onNodeWithContentDescription(label(R.string.more_options)).assertIsDisplayed()
-        }
+        compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(labels.first(), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("+2", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.more_options)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `filtered moves only refill visible slots using current assistant data`() {
+        val edited = third.copy(name = "Edited")
+        val fourth = Assistant(name = "Delta")
+        val current = Settings(assistants = listOf(first, second, edited, fourth))
+        val visible = setOf(first.id, third.id, fourth.id)
+        val moved = current.moveAssistant(first.id, fourth.id, visible)
+        assertEquals(listOf(edited, second, fourth, first), moved.assistants)
+        assertEquals(current, moved.moveAssistant(first.id, third.id, visible))
+        assertSame(current, current.moveAssistant(first.id, second.id, visible))
+        val removed = current.copy(assistants = listOf(first, second, fourth))
+        assertSame(removed, removed.moveAssistant(third.id, first.id, visible))
+        assertSame(removed, removed.moveAssistant(first.id, third.id, visible))
+        assertEquals(listOf(second, edited, first, fourth), current.moveAssistant(first.id, third.id).assistants)
     }
 
     @Test

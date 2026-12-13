@@ -27,9 +27,7 @@ class AssistantVM(
 
     fun moveAssistant(from: Uuid, to: Uuid) {
         viewModelScope.launch {
-            settingsStore.update { current ->
-                current.copy(assistants = current.assistants.moveById(from, to) { it.id })
-            }
+            settingsStore.update { it.moveAssistant(from, to) }
         }
     }
 
@@ -95,13 +93,4 @@ class AssistantVM(
     }
 
     fun getMemories(assistant: Assistant) = memoryRepository.getFilesFlow(assistant.memoryId)
-}
-
-/** 在最新快照内解析拖拽两端，保留期间的编辑；已移除的项不能靠过期下标复活。 */
-internal inline fun <T> List<T>.moveById(from: Uuid, to: Uuid, id: (T) -> Uuid): List<T> {
-    if (from == to) return this
-    val source = indexOfFirst { id(it) == from }
-    val target = indexOfFirst { id(it) == to }
-    if (source < 0 || target < 0) return this
-    return toMutableList().apply { add(target, removeAt(source)) }
 }

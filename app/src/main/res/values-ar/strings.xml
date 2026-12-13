@@ -837,7 +837,7 @@
   <string name="setting_display_page_show_updates_title">إظهار التحديثات</string>
   <string name="setting_display_page_show_user_avatar_desc">تحديد ما إذا كان سيتم عرض صورة المستخدم الرمزية في رسائل الدردشة</string>
   <string name="setting_display_page_settings_cards_title">تخطيط البطاقات</string>
-  <string name="setting_display_page_settings_cards_desc">عرض صفحة الإعدادات الرئيسية وقائمة المساعدين على شكل شبكة من البطاقات</string>
+  <string name="setting_display_page_settings_cards_desc">عرض الصفحة الرئيسية للإعدادات وعلامة تبويب «المساعدون» في الصفحة الرئيسية للمراسلة الفورية على شكل شبكة من البطاقات</string>
   <string name="setting_display_page_show_user_avatar_title">إظهار صورة المستخدم الرمزية</string>
   <string name="setting_display_page_skip_crop_image_desc">تخطي واجهة الاقتصاص بعد استيراد الصور أو التقاطها</string>
   <string name="setting_display_page_skip_crop_image_title">تخطي تعديل الصور</string>
@@ -2701,6 +2701,7 @@
   <string name="setting_display_page_swipe_to_conversation_map_desc">اسحب لليسار في صفحة الدردشة لفتح خريطة المحادثة. أوقف التفعيل لتجنب فتحها عن غير قصد أثناء تمرير الصيغ أو التعليمات البرمجية</string>
   <string name="home_page_tab_conversations">المحادثات</string>
   <string name="home_page_tab_assistants">المساعدون</string>
+  <string name="home_page_edit_assistant">تعديل المساعد «%1$s»</string>
   <string name="home_page_replying">جارٍ الرد…</string>
   <string name="home_page_empty_hint">اضغط على الزر أسفل اليمين لبدء محادثتك الأولى</string>
   <string name="home_page_detail_placeholder">اختر محادثة للبدء</string>

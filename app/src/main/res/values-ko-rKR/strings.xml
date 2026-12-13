@@ -688,7 +688,7 @@
   <string name="setting_display_page_show_updates_title">업데이트 표시</string>
   <string name="setting_display_page_show_user_avatar_desc">채팅 메시지에 사용자 아바타를 표시할지 여부</string>
   <string name="setting_display_page_settings_cards_title">카드 레이아웃</string>
-  <string name="setting_display_page_settings_cards_desc">설정 첫 화면과 어시스턴트 목록을 카드 그리드로 표시합니다</string>
+  <string name="setting_display_page_settings_cards_desc">설정 첫 화면과 IM 홈의 어시스턴트 탭에 카드 그리드 사용</string>
   <string name="setting_display_page_show_user_avatar_title">사용자 아바타 표시</string>
   <string name="setting_display_page_skip_crop_image_desc">이미지를 가져오거나 사진을 찍은 후 자르기 화면 건너뛰기</string>
   <string name="setting_display_page_skip_crop_image_title">이미지 편집 건너뛰기</string>
@@ -2703,6 +2703,7 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_display_page_swipe_to_conversation_map_desc">채팅 페이지에서 왼쪽으로 스와이프하면 대화 맵이 열립니다. 수식이나 코드를 스크롤할 때 실수로 열리지 않게 하려면 끄세요</string>
   <string name="home_page_tab_conversations">채팅</string>
   <string name="home_page_tab_assistants">어시스턴트</string>
+  <string name="home_page_edit_assistant">%1$s 편집</string>
   <string name="home_page_replying">답변 중…</string>
   <string name="home_page_empty_hint">첫 채팅을 시작하려면 오른쪽 하단의 버튼을 탭하세요</string>
   <string name="home_page_detail_placeholder">시작할 채팅을 선택하세요</string>

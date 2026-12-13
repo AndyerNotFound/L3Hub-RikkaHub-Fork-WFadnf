@@ -694,7 +694,7 @@
   <string name="setting_display_page_show_updates_title">Updates anzeigen</string>
   <string name="setting_display_page_show_user_avatar_desc">Ob dein Avatar in Chat-Nachrichten angezeigt wird</string>
   <string name="setting_display_page_settings_cards_title">Kartenansicht</string>
-  <string name="setting_display_page_settings_cards_desc">Die Einstellungsübersicht und die Assistentenliste als Kartenraster anzeigen</string>
+  <string name="setting_display_page_settings_cards_desc">Die Einstellungsübersicht und den Tab „Assistenten“ auf der IM-Startseite als Kartenraster anzeigen</string>
   <string name="setting_display_page_show_user_avatar_title">Benutzeravatar anzeigen</string>
   <string name="setting_display_page_skip_crop_image_desc">Überspringe die Zuschneideoberfläche nach dem Importieren oder Aufnehmen von Bildern</string>
   <string name="setting_display_page_skip_crop_image_title">Bildbearbeitung überspringen</string>
@@ -2701,6 +2701,7 @@
   <string name="setting_display_page_swipe_to_conversation_map_desc">Wische auf der Chat-Seite nach links, um die Konversationskarte zu öffnen. Deaktiviere dies, um zu vermeiden, dass sie beim Scrollen durch Formeln oder Code versehentlich geöffnet wird</string>
   <string name="home_page_tab_conversations">Chats</string>
   <string name="home_page_tab_assistants">Assistenten</string>
+  <string name="home_page_edit_assistant">%1$s bearbeiten</string>
   <string name="home_page_replying">Antwortet…</string>
   <string name="home_page_empty_hint">Tippe unten rechts auf die Schaltfläche, um deinen ersten Chat zu starten</string>
   <string name="home_page_detail_placeholder">Wähle einen Chat aus, um zu beginnen</string>

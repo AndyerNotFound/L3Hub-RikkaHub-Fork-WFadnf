@@ -906,7 +906,7 @@
   <string name="setting_display_page_show_updates_title">显示更新</string>
   <string name="setting_display_page_show_user_avatar_desc">是否在聊天消息中显示用户头像</string>
   <string name="setting_display_page_settings_cards_title">卡片布局</string>
-  <string name="setting_display_page_settings_cards_desc">在设置首页和助手列表中使用卡片网格</string>
+  <string name="setting_display_page_settings_cards_desc">在设置首页和 IM 首页的「助手」标签页使用卡片网格</string>
   <string name="setting_display_page_show_user_avatar_title">显示用户头像</string>
   <string name="setting_display_page_skip_crop_image_desc">导入图片或拍照后跳过裁剪界面</string>
   <string name="setting_display_page_skip_crop_image_title">跳过图片编辑</string>
@@ -3181,6 +3181,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_swipe_to_conversation_map_desc">在聊天页向左滑动打开对话地图。关闭后可避免滑动公式或代码时误触</string>
   <string name="home_page_tab_conversations">会话</string>
   <string name="home_page_tab_assistants">助手</string>
+  <string name="home_page_edit_assistant">编辑助手「%1$s」</string>
   <string name="home_page_replying">正在回复…</string>
   <string name="home_page_empty_hint">点右下角的按钮，开始第一段对话</string>
   <string name="home_page_detail_placeholder">选择一个会话开始聊天</string>

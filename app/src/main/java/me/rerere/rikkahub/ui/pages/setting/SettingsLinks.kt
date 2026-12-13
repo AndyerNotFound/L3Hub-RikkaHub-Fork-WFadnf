@@ -21,7 +21,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 
-// 首页与助手管理页共用。两侧各留 16dp、列间留 8dp，312dp 起两列、456dp 起三列。
+// 设置首页两侧各留 16dp、列间留 8dp，312dp 起两列、456dp 起三列。
 internal val SettingsGridColumns = GridCells.Adaptive(136.dp)
 
 internal class SettingsLink(

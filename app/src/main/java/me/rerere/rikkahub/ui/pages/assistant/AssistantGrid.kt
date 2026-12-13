@@ -3,6 +3,8 @@ package me.rerere.rikkahub.ui.pages.assistant
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -13,18 +15,16 @@ import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
-import me.rerere.rikkahub.ui.pages.setting.SettingsGridColumns
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ScrollMoveMode
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import kotlin.uuid.Uuid
 
-/** 两种布局共用滚动位置、筛选规则和插入式排序。 */
+/** 管理页始终用单列，搜索或筛选标签时维持原有的禁用排序行为。 */
 @Composable
-internal fun AssistantGrid(
+internal fun AssistantManagementList(
     assistants: List<Assistant>,
-    cardLayout: Boolean,
     searchQuery: String,
     selectedTagIds: Set<Uuid>,
     onMove: (Uuid, Uuid) -> Unit,
@@ -38,30 +38,58 @@ internal fun AssistantGrid(
                 (selectedTagIds.isEmpty() || assistant.tags.any { it in selectedTagIds })
         }
     }
-    val state = rememberLazyGridState()
+    AssistantGrid(
+        assistants = visible,
+        columns = GridCells.Fixed(1),
+        state = rememberLazyGridState(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        onMove = onMove,
+        modifier = modifier,
+        reorderEnabled = !filtering,
+        content = content,
+    )
+}
+
+/** IM 和管理页共用稳定的助手 ID，标题、筛选栏等非助手项不参与拖排。 */
+@Composable
+internal fun AssistantGrid(
+    assistants: List<Assistant>,
+    columns: GridCells,
+    state: LazyGridState,
+    contentPadding: PaddingValues,
+    onMove: (Uuid, Uuid) -> Unit,
+    modifier: Modifier = Modifier,
+    reorderEnabled: Boolean = true,
+    header: LazyGridScope.() -> Unit = {},
+    content: @Composable (Assistant, Modifier) -> Unit,
+) {
+    val canReorder = reorderEnabled && assistants.size > 1
     val reorder = rememberReorderableLazyGridState(
         lazyGridState = state,
+        scrollThresholdPadding = contentPadding,
         scrollMoveMode = ScrollMoveMode.INSERT,
     ) { from, to ->
-        // 手势中途也可能切换筛选，不能拿局部下标写回完整列表。
-        if (!filtering) onMove(from.key as Uuid, to.key as Uuid)
+        val source = from.key as? Uuid
+        val target = to.key as? Uuid
+        if (canReorder && source != null && target != null) onMove(source, target)
     }
     LazyVerticalGrid(
-        columns = if (cardLayout) SettingsGridColumns else GridCells.Fixed(1),
+        columns = columns,
         state = state,
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(GridCardGap),
         verticalArrangement = Arrangement.spacedBy(GridCardGap),
     ) {
-        items(visible, key = { it.id }) { assistant ->
+        header()
+        items(assistants, key = { it.id }) { assistant ->
             ReorderableItem(
                 state = reorder,
                 key = assistant.id,
-                enabled = !filtering,
+                enabled = canReorder,
                 animateItemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier,
             ) { dragging ->
-                content(assistant, longPressReorder(dragging, enabled = !filtering))
+                content(assistant, longPressReorder(dragging, enabled = canReorder))
             }
         }
     }

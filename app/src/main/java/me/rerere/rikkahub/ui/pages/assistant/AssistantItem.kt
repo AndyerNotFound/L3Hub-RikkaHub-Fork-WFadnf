@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
@@ -28,23 +26,19 @@ import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.AvatarContent
-import me.rerere.rikkahub.ui.components.ui.ExpressiveGridCard
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
-import me.rerere.rikkahub.ui.components.ui.settingsCardBorder
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.theme.CustomColors
 
-/** 助手列表和首页卡片布局共用同一开关；卡片视图仍复用同一组详情与次级操作。 */
 @Composable
 internal fun AssistantItem(
     assistant: Assistant,
     tags: List<String>,
     memoryCount: Int,
     canDelete: Boolean,
-    cardLayout: Boolean,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
@@ -68,69 +62,35 @@ internal fun AssistantItem(
         ),
     )
 
-    if (cardLayout) {
-        ExpressiveGridCard(
-            onClick = onEdit,
-            modifier = modifier.fillMaxWidth(),
-            border = settingsCardBorder(),
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onEdit,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = CustomColors.listItemColors.containerColor,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            AssistantAvatar(assistant, assistantName)
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 168.dp)
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AssistantAvatar(assistant, assistantName)
-                    ItemActionMenu(actions)
-                }
                 Text(
                     text = assistantName,
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
                 )
-                AssistantLabels(tags, memoryCount.takeIf { assistant.enableMemory }, centered = true)
+                AssistantLabels(tags, memoryCount.takeIf { assistant.enableMemory })
             }
-        }
-    } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            onClick = onEdit,
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = CustomColors.listItemColors.containerColor,
-            ),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AssistantAvatar(assistant, assistantName)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = assistantName,
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    AssistantLabels(tags, memoryCount.takeIf { assistant.enableMemory }, centered = false)
-                }
-                ItemActionMenu(actions)
-            }
+            ItemActionMenu(actions)
         }
     }
 }
@@ -149,15 +109,11 @@ private fun AssistantAvatar(assistant: Assistant, name: String) {
 }
 
 @Composable
-private fun AssistantLabels(tags: List<String>, memoryCount: Int?, centered: Boolean) {
+private fun AssistantLabels(tags: List<String>, memoryCount: Int?) {
     if (memoryCount == null && tags.isEmpty()) return
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (centered) {
-            Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-        } else {
-            Arrangement.spacedBy(8.dp)
-        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (memoryCount != null) {

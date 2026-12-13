@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -97,12 +96,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
     var cloneTarget by remember { mutableStateOf<Assistant?>(null) }
     var cloneWithMemories by remember { mutableStateOf(false) }
 
-    val cardLayout = settings.displaySetting.settingsCardLayout
-    val barColors = if (cardLayout) {
-        TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-    } else {
-        CustomColors.topBarColors
-    }
+    val barColors = CustomColors.topBarColors
     val tagNames = remember(settings.assistantTags) { settings.assistantTags.associate { it.id to it.name } }
     // 详情页可能移除最后一个使用该标签的助手，返回时不要留下无法取消的筛选。
     LaunchedEffect(tagNames, settings.init) {
@@ -179,9 +173,8 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 }
             )
 
-            AssistantGrid(
+            AssistantManagementList(
                 assistants = settings.assistants,
-                cardLayout = cardLayout,
                 searchQuery = searchQuery,
                 selectedTagIds = selectedTagIds,
                 onMove = vm::moveAssistant,
@@ -195,7 +188,6 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                     tags = assistant.tags.mapNotNull(tagNames::get),
                     memoryCount = memories.size,
                     canDelete = settings.assistants.size > 1,
-                    cardLayout = cardLayout,
                     onEdit = {
                         navController.navigate(Screen.AssistantDetail(id = assistant.id.toString())) {
                             launchSingleTop = true
@@ -211,11 +203,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                         }
                     },
                     onDelete = { deleteTarget = assistant },
-                    modifier = if (cardLayout) {
-                        dragModifier.assistantCardBounds(assistant.id.toString())
-                    } else {
-                        dragModifier
-                    },
+                    modifier = dragModifier,
                 )
             }
         }

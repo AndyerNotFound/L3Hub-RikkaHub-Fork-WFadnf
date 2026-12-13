@@ -33,7 +33,7 @@ sealed interface Screen : NavKey {
     data object Assistant : Screen
 
     @Serializable
-    data class AssistantDetail(val id: String) : Screen
+    data class AssistantDetail(val id: String, val fromHomeCard: Boolean = false) : Screen
 
     @Serializable
     data class AssistantBasic(val id: String) : Screen

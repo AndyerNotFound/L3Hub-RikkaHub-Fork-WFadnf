@@ -101,7 +101,6 @@ import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.ScreenContent
-import me.rerere.rikkahub.ui.pages.assistant.AssistantCardSourceMetadata
 import me.rerere.rikkahub.ui.pages.assistant.rememberAssistantDetailTransitions
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
@@ -514,12 +513,7 @@ open class RouteActivity : ComponentActivity() {
                         entryProvider = { key ->
                             val screen = key as Screen
                             val metadata = when (screen) {
-                                Screen.Assistant -> if (settings.displaySetting.settingsCardLayout) {
-                                    AssistantCardSourceMetadata
-                                } else {
-                                    emptyMap()
-                                }
-                                is Screen.AssistantDetail -> assistantTransitions
+                                is Screen.AssistantDetail -> if (screen.fromHomeCard) assistantTransitions else emptyMap()
                                 Screen.Home -> ListDetailSceneStrategy.listPane(
                                     detailPlaceholder = { HomeDetailPlaceholder() },
                                 )

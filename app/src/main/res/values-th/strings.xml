@@ -793,7 +793,7 @@
   <string name="setting_display_page_show_updates_title">แสดงการอัปเดต</string>
   <string name="setting_display_page_show_user_avatar_desc">แสดงอวตารผู้ใช้ในข้อความแชทหรือไม่</string>
   <string name="setting_display_page_settings_cards_title">เค้าโครงแบบการ์ด</string>
-  <string name="setting_display_page_settings_cards_desc">แสดงหน้าหลักของการตั้งค่าและรายชื่อผู้ช่วยเป็นตารางการ์ด</string>
+  <string name="setting_display_page_settings_cards_desc">แสดงหน้าหลักของการตั้งค่าและแท็บผู้ช่วยในหน้าหลักของโหมด IM เป็นตารางการ์ด</string>
   <string name="setting_display_page_show_user_avatar_title">แสดงอวตารผู้ใช้</string>
   <string name="setting_display_page_skip_crop_image_desc">ข้ามหน้าจอการครอปหลังจากนำเข้าภาพหรือถ่ายภาพ</string>
   <string name="setting_display_page_skip_crop_image_title">ข้ามการแก้ไขรูปภาพ</string>
@@ -1948,6 +1948,7 @@
   <string name="setting_display_page_swipe_to_conversation_map_desc">ปัดซ้ายบนหน้าแชทเพื่อเปิดแผนผังบทสนทนา ปิดเพื่อหลีกเลี่ยงการเปิดโดยไม่ตั้งใจขณะเลื่อนสูตรหรือโค้ด</string>
   <string name="home_page_tab_conversations">แชท</string>
   <string name="home_page_tab_assistants">ผู้ช่วย</string>
+  <string name="home_page_edit_assistant">แก้ไขผู้ช่วย %1$s</string>
   <string name="home_page_replying">กำลังตอบกลับ…</string>
   <string name="home_page_empty_hint">แตะปุ่มที่มุมขวาล่างเพื่อเริ่มแชทครั้งแรกของคุณ</string>
   <string name="home_page_detail_placeholder">เลือกแชทเพื่อเริ่มต้น</string>

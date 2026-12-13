@@ -9,7 +9,7 @@ internal val LocalSettingsCards = compositionLocalOf { false }
 
 @Composable
 internal fun SettingsSubpageTheme(content: @Composable () -> Unit) {
-    // 首页和助手管理页自行选择布局，不把开关传给详情页或其他子页。
+    // 设置首页和 IM 助手页各自选择布局，管理页及其他子页保持原样。
     CompositionLocalProvider(
         LocalSettingsCards provides false,
         content = content,

@@ -742,7 +742,7 @@
   <string name="setting_display_page_show_updates_title">顯示更新</string>
   <string name="setting_display_page_show_user_avatar_desc">是否在聊天消息中顯示用戶頭像</string>
   <string name="setting_display_page_settings_cards_title">卡片佈局</string>
-  <string name="setting_display_page_settings_cards_desc">在設定首頁和助手清單中使用卡片網格</string>
+  <string name="setting_display_page_settings_cards_desc">在設定首頁和 IM 首頁的「助理」分頁使用卡片網格</string>
   <string name="setting_display_page_show_user_avatar_title">顯示用戶頭像</string>
   <string name="setting_display_page_skip_crop_image_desc">匯入圖片或拍照後跳過裁剪介面</string>
   <string name="setting_display_page_skip_crop_image_title">跳過圖片編輯</string>
@@ -2833,6 +2833,7 @@
   <string name="setting_display_page_swipe_to_conversation_map_desc">在聊天頁面向左滑動即可開啟對話地圖。關閉此功能可避免在捲動公式或程式碼時不小心開啟</string>
   <string name="home_page_tab_conversations">聊天</string>
   <string name="home_page_tab_assistants">助理</string>
+  <string name="home_page_edit_assistant">編輯助理「%1$s」</string>
   <string name="home_page_replying">回覆中…</string>
   <string name="home_page_empty_hint">輕觸右下角的按鈕，開始你的第一次對話</string>
   <string name="home_page_detail_placeholder">選擇對話以開始</string>

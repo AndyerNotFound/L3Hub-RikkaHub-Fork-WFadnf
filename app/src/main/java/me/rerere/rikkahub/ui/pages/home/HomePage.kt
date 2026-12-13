@@ -97,7 +97,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 SectionHeader(
                     title = stringResource(tab.labelRes),
                     actions = {
-                        // 新建、排序、删除助手都在原来的助手管理页
+                        // 新建、复制和删除保留在助手管理页
                         if (tab == HomeTab.Assistants) {
                             IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
                                 Icon(HugeIcons.UserSettings01, stringResource(R.string.assistant_page_title))
@@ -139,9 +139,10 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         onStartChat = { assistant ->
                             navigateToChatPage(navController, assistantId = assistant.id)
                         },
-                        onEdit = { assistant ->
-                            navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
+                        onEdit = { assistant, fromHomeCard ->
+                            navController.navigate(Screen.AssistantDetail(assistant.id.toString(), fromHomeCard))
                         },
+                        onMove = vm::moveAssistant,
                     )
                 }
             }

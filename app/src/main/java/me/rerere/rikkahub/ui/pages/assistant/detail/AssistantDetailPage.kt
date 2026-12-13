@@ -58,7 +58,6 @@ import me.rerere.rikkahub.data.model.Tag as DataTag
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.assistant.assistantCardBounds
 import me.rerere.rikkahub.ui.pages.setting.SettingsLink
 import me.rerere.rikkahub.ui.pages.setting.SettingsLinkGroup
@@ -72,7 +71,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun AssistantDetailPage(id: String) {
+fun AssistantDetailPage(id: String, fromHomeCard: Boolean) {
     val vm: AssistantDetailVM = koinViewModel(
         parameters = {
             parametersOf(id)
@@ -87,11 +86,7 @@ fun AssistantDetailPage(id: String) {
     val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
 
-    val containerModifier = if (LocalSettings.current.displaySetting.settingsCardLayout) {
-        Modifier.assistantCardBounds(id)
-    } else {
-        Modifier
-    }
+    val containerModifier = if (fromHomeCard) Modifier.assistantCardBounds(id) else Modifier
     Scaffold(
         topBar = {
             TopAppBar(

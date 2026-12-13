@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.LocalSettingsCards
@@ -53,10 +54,13 @@ internal fun subpageCardBorder(): BorderStroke? = if (LocalSettingsCards.current
 internal fun subpageCardShape(original: Shape): Shape = if (LocalSettingsCards.current) GridCardShape else original
 
 @Composable
-internal fun pressedGridCardShape(interactionSource: MutableInteractionSource): RoundedCornerShape {
+internal fun pressedGridCardShape(
+    interactionSource: MutableInteractionSource,
+    restingCorner: Dp = GridCardCorner,
+): RoundedCornerShape {
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) GridCardPressedCorner else GridCardCorner,
+        targetValue = if (pressed) GridCardPressedCorner else restingCorner,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     )
     return RoundedCornerShape(corner.coerceAtLeast(0.dp))
@@ -80,7 +84,7 @@ internal fun SettingsItemSurface(
     content: @Composable () -> Unit,
 ) {
     if (LocalSettingsCards.current) {
-        ExpressiveGridCard(onClick, modifier, settingsCardBorder(), content)
+        ExpressiveGridCard(onClick, modifier, settingsCardBorder(), content = content)
     } else {
         Surface(onClick = onClick, modifier = modifier, shape = listShape, color = listColor, content = content)
     }
@@ -92,6 +96,7 @@ internal fun ExpressiveGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     border: BorderStroke? = null,
+    restingCorner: Dp = GridCardCorner,
     content: @Composable () -> Unit,
 ) {
     // 按下时圆角收紧，松手弹回
@@ -100,7 +105,7 @@ internal fun ExpressiveGridCard(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = pressedGridCardShape(interactionSource),
+        shape = pressedGridCardShape(interactionSource, restingCorner),
         border = border,
         color = MaterialTheme.colorScheme.surfaceContainer,
         interactionSource = interactionSource,

@@ -47,29 +47,47 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
-    def test_assistant_cards_share_home_columns_without_changing_other_subpages(self):
-        grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
-        self.assertIn("if (cardLayout) SettingsGridColumns else GridCells.Fixed(1)", grid)
-        self.assertIn("ScrollMoveMode.INSERT", grid)
-        self.assertIn("if (!filtering) onMove(", grid)
-        self.assertIn("longPressReorder(dragging, enabled = !filtering)", grid)
+    def test_card_preference_applies_to_im_assistants_not_management(self):
+        tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
+        settings = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
+        for source in (tab, settings):
+            self.assertIn("settings.displaySetting.settingsCardLayout", source)
+            self.assertIn("GridCells.Fixed(1)", source)
+        self.assertIn("GridCells.Adaptive(", tab)
+        self.assertIn("GridItemSpan(maxLineSpan)", tab)
         page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
-        self.assertIn("settings.displaySetting.settingsCardLayout", page)
+        self.assertIn("AssistantManagementList(", page)
         self.assertIn("canDelete = settings.assistants.size > 1", page)
+        self.assertNotIn("settingsCardLayout", page)
+        self.assertNotIn("assistantCardBounds(", page)
         self.assertNotIn("LocalSettingsCards provides", page)
         self.assertNotIn(".animateItem()", page)
 
-    def test_assistant_transform_pairs_only_the_card_with_its_detail(self):
+    def test_assistant_reordering_uses_ids_and_excludes_the_filter_header(self):
+        grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
+        self.assertIn("columns = GridCells.Fixed(1)", grid)
+        self.assertIn("reorderEnabled = !filtering", grid)
+        self.assertIn("ScrollMoveMode.INSERT", grid)
+        self.assertIn("longPressReorder(dragging, enabled = canReorder)", grid)
+        self.assertIn("from.key as? Uuid", grid)
+        self.assertIn("to.key as? Uuid", grid)
+        self.assertNotIn("from.index", grid)
+        self.assertNotIn("to.index", grid)
+        tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
+        self.assertIn("onMove(from, to, visibleIds)", tab)
+
+    def test_assistant_transform_pairs_only_the_im_card_with_its_detail(self):
         assistant = UI / "pages/assistant"
-        source = (assistant / "AssistantPage.kt").read_text(encoding="utf-8")
+        source = (UI / "pages/home/HomeAssistantItem.kt").read_text(encoding="utf-8")
         detail = (assistant / "detail/AssistantDetailPage.kt").read_text(encoding="utf-8")
         transition = (assistant / "AssistantCardTransition.kt").read_text(encoding="utf-8")
+        activity = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
         self.assertIn("assistantCardBounds(assistant.id.toString())", source)
-        self.assertIn("assistantCardBounds(id)", detail)
+        self.assertIn("if (fromHomeCard) Modifier.assistantCardBounds(id)", detail)
+        self.assertNotIn("settingsCardLayout", detail)
+        self.assertIn("if (screen.fromHomeCard) assistantTransitions else emptyMap()", activity)
         self.assertIn("if (!LocalAnimationsEnabled.current) return this", transition)
         self.assertIn('rememberSharedContentState("assistant.card.$id")', transition)
-        self.assertIn("initialState.metadata[CardSource]", transition)
-        self.assertIn("targetState.metadata[CardSource]", transition)
         self.assertIn("NavDisplay.predictivePopTransitionSpec", transition)
 
     def test_home_grid_preserves_scaffold_and_bottom_insets(self):

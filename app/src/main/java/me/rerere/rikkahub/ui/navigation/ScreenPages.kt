@@ -98,7 +98,7 @@ fun ScreenContent(screen: Screen) {
         Screen.Favorite -> { FavoritePage() }
         Screen.Assistant -> { AssistantPage() }
 
-        is Screen.AssistantDetail -> { AssistantDetailPage(screen.id) }
+        is Screen.AssistantDetail -> { AssistantDetailPage(screen.id, screen.fromHomeCard) }
         is Screen.AssistantBasic -> { AssistantBasicPage(screen.id) }
         is Screen.AssistantPrompt -> { AssistantPromptPage(screen.id) }
         is Screen.AssistantMemory -> { AssistantMemoryPage(screen.id) }

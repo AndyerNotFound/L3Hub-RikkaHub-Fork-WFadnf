@@ -17,6 +17,7 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
+import me.rerere.rikkahub.ui.pages.assistant.moveAssistant
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.conversationDateLabel
 import me.rerere.rikkahub.ui.pages.chat.withConversationHeaders
@@ -24,7 +25,7 @@ import kotlin.uuid.Uuid
 
 class HomeVM(
     private val context: Application,
-    settingsStore: SettingsStore,
+    private val settingsStore: SettingsStore,
     conversationRepo: ConversationRepository,
     private val chatService: ChatService,
 ) : ViewModel() {
@@ -43,6 +44,12 @@ class HomeVM(
     val generatingIds: StateFlow<Set<Uuid>> = chatService.getConversationJobs()
         .map { it.keys }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    fun moveAssistant(from: Uuid, to: Uuid, visibleIds: Set<Uuid>?) {
+        viewModelScope.launch {
+            settingsStore.update { it.moveAssistant(from, to, visibleIds) }
+        }
+    }
 
     fun togglePinned(conversation: Conversation) {
         viewModelScope.launch { chatService.toggleConversationPinned(conversation.id) }
