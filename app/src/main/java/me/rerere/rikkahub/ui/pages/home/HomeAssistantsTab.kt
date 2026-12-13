@@ -93,8 +93,11 @@ fun AssistantsTab(
 }
 
 /** 按标签筛选助手，[tagIds] 为空时不筛选 */
-internal fun List<Assistant>.filterByTags(tagIds: List<String>): List<Assistant> =
-    if (tagIds.isEmpty()) this else filter { assistant -> assistant.tags.any { it.toString() in tagIds } }
+internal fun List<Assistant>.filterByTags(tagIds: List<String>): List<Assistant> {
+    if (tagIds.isEmpty()) return this
+    val selected = tagIds.map { Uuid.parseOrNull(it) ?: return emptyList() }
+    return filter { it.tags.containsAll(selected) }
+}
 
 /** 助手标签筛选条：可多选，选中时按钮从胶囊变成圆角方形 */
 @Composable

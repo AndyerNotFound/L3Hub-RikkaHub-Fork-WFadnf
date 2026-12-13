@@ -419,7 +419,7 @@ private fun AssistantPickerSheet(
     var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
     val filteredAssistants = remember(settings.assistants, selectedTagIds) {
         if (selectedTagIds.isEmpty()) settings.assistants
-        else settings.assistants.filter { it.tags.any { id -> id in selectedTagIds } }
+        else settings.assistants.filter { it.tags.containsAll(selectedTagIds) }
     }
 
     SaltModalSheet(

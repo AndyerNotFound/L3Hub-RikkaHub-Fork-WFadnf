@@ -35,7 +35,7 @@ internal fun AssistantManagementList(
     val visible = remember(assistants, selectedTagIds, searchQuery) {
         if (!filtering) assistants else assistants.filter { assistant ->
             (searchQuery.isBlank() || assistant.name.contains(searchQuery, ignoreCase = true)) &&
-                (selectedTagIds.isEmpty() || assistant.tags.any { it in selectedTagIds })
+                assistant.tags.containsAll(selectedTagIds)
         }
     }
     AssistantGrid(

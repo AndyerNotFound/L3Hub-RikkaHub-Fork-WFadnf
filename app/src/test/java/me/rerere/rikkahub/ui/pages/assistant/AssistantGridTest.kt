@@ -92,6 +92,24 @@ class AssistantGridTest {
     private fun label(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     @Test
+    fun `adding a tag narrows results and removing it restores them`() {
+        val other = Uuid.random()
+        host(listOf(first, second.copy(tags = listOf(other)), third.copy(tags = listOf(tag, other))))
+        compose.runOnIdle { selected.value = setOf(tag, other) }
+        item(first).assertDoesNotExist()
+        item(second).assertDoesNotExist()
+        item(third).assertIsDisplayed()
+
+        compose.runOnIdle { selected.value = setOf(other) }
+        item(first).assertDoesNotExist()
+        item(second).assertIsDisplayed()
+        item(third).assertIsDisplayed()
+
+        compose.runOnIdle { selected.value = emptySet() }
+        item(first).assertIsDisplayed()
+    }
+
+    @Test
     fun `management stays a single full width column on both narrow and wide panes`() {
         host()
         assertEquals(328f, bounds(first).width, 0f)
