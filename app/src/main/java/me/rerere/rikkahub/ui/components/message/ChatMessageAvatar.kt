@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -16,11 +17,22 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.isEmptyUIMessage
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
+import kotlin.uuid.Uuid
+
+internal fun avatarDestination(role: MessageRole, assistantId: Uuid?, enabled: Boolean): Screen? {
+    if (!enabled) return null
+    return when (role) {
+        MessageRole.USER -> Screen.Setting
+        MessageRole.ASSISTANT -> assistantId?.let { Screen.AssistantDetail(id = it.toString()) }
+        else -> null
+    }
+}
 
 @Composable
 fun ChatMessageUserAvatar(
@@ -28,6 +40,7 @@ fun ChatMessageUserAvatar(
     avatar: Avatar,
     nickname: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     if (message.role == MessageRole.USER && !message.parts.isEmptyUIMessage() && settings.displaySetting.showUserAvatar) {
@@ -45,6 +58,7 @@ fun ChatMessageUserAvatar(
                 name = nickname,
                 modifier = Modifier.size(28.dp),
                 value = avatar,
+                onClick = onClick,
                 loading = false,
             )
         }
@@ -58,6 +72,7 @@ fun ChatMessageAssistantAvatar(
     model: Model?,
     assistant: Assistant?,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     val showIcon = settings.displaySetting.showModelIcon
@@ -74,6 +89,7 @@ fun ChatMessageAssistantAvatar(
                         name = assistant.name,
                         modifier = Modifier.size(28.dp),
                         value = assistant.avatar,
+                        onClick = onClick,
                         loading = loading,
                     )
                 }
@@ -94,7 +110,12 @@ fun ChatMessageAssistantAvatar(
                 if (showIcon) {
                     AutoAIIcon(
                         name = model.modelId,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(28.dp).then(
+                            if (onClick == null) Modifier else Modifier.clickable(
+                                onClickLabel = stringResource(R.string.assistant_page_title),
+                                onClick = onClick,
+                            ),
+                        ),
                         loading = loading
                     )
                 }

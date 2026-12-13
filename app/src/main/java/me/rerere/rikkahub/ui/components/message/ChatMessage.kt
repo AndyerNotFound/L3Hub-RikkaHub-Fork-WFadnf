@@ -187,6 +187,7 @@ fun ChatMessage(
     allowRegenerate: Boolean = true,
     onShowConversationUsage: (() -> Unit)? = null,
     selected: Boolean = false,
+    avatarNavigationEnabled: Boolean = false,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -325,6 +326,10 @@ fun ChatMessage(
         // 想让每条消息都显示头像，把 joinedToPrevious 从这个判断里去掉即可。
         val showMessageHeader = !message.parts.isEmptyUIMessage() && !joinedToPrevious
         if (showMessageHeader) {
+            val destination = avatarDestination(message.role, assistant?.id, avatarNavigationEnabled)
+            val onAvatarClick: (() -> Unit)? = destination?.let { screen ->
+                { navController.navigate(screen) }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth(),
@@ -333,6 +338,7 @@ fun ChatMessage(
             ) {
                 ChatMessageAssistantAvatar(
                     message = message,
+                    onClick = onAvatarClick,
                     model = model,
                     assistant = assistant,
                     loading = loading,
@@ -340,6 +346,7 @@ fun ChatMessage(
                 )
                 ChatMessageUserAvatar(
                     message = message,
+                    onClick = onAvatarClick,
                     avatar = settings.userAvatar,
                     nickname = settings.userNickname,
                     modifier = Modifier.weight(1f)
