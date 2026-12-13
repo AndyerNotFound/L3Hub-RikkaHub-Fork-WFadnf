@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -325,14 +326,11 @@ private fun PreviewSearchBar(
 }
 
 @Composable
-private fun PreviewRoundCard(
-    round: PreviewRound,
-    query: String,
-    assistant: Assistant?,
-    model: Model?,
+internal fun ConversationMapCard(
     isCurrent: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -345,62 +343,77 @@ private fun PreviewRoundCard(
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // 用户消息：一行
-            val user = round.user
-            if (user != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (round.userText.isNotEmpty()) {
-                            HighlightedSnippet(
-                                text = round.userText,
-                                query = query,
-                                maxLines = 1,
-                                style = MaterialTheme.typography.titleSmallEmphasized,
-                                color = colors.onSurface,
-                            )
-                        } else {
-                            PreviewAttachmentSummary(parts = user.parts)
-                        }
-                    }
-                    if (round.favorite) {
-                        Icon(
-                            imageVector = HugeIcons.FavouriteCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = colors.primary,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun PreviewRoundCard(
+    round: PreviewRound,
+    query: String,
+    assistant: Assistant?,
+    model: Model?,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    ConversationMapCard(isCurrent, onClick, modifier) {
+        // 用户消息：一行
+        val user = round.user
+        if (user != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (round.userText.isNotEmpty()) {
+                        HighlightedSnippet(
+                            text = round.userText,
+                            query = query,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = colors.onSurface,
                         )
+                    } else {
+                        PreviewAttachmentSummary(parts = user.parts)
                     }
-                    Text(
-                        text = remember(user.createdAt) {
-                            user.createdAt.toJavaLocalDateTime().toPreviewTimeString()
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
+                }
+                if (round.favorite) {
+                    Icon(
+                        imageVector = HugeIcons.FavouriteCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = colors.primary,
                     )
                 }
+                Text(
+                    text = remember(user.createdAt) {
+                        user.createdAt.toJavaLocalDateTime().toPreviewTimeString()
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
+        }
 
-            // 助手回复：两行，前面带模型图标区分角色
-            if (round.reply != null && (round.replyText.isNotEmpty() || round.replyParts.hasAttachmentSummary())) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PreviewReplyAvatar(assistant = assistant, model = model)
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (round.replyText.isNotEmpty()) {
-                            HighlightedSnippet(
-                                text = round.replyText,
-                                query = query,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                            )
-                        } else {
-                            PreviewAttachmentSummary(parts = round.replyParts)
-                        }
+        // 助手回复：两行，前面带模型图标区分角色
+        if (round.reply != null && (round.replyText.isNotEmpty() || round.replyParts.hasAttachmentSummary())) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PreviewReplyAvatar(assistant = assistant, model = model)
+                Box(modifier = Modifier.weight(1f)) {
+                    if (round.replyText.isNotEmpty()) {
+                        HighlightedSnippet(
+                            text = round.replyText,
+                            query = query,
+                            maxLines = 2,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    } else {
+                        PreviewAttachmentSummary(parts = round.replyParts)
                     }
                 }
             }

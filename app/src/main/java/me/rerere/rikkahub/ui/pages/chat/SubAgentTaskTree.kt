@@ -1,22 +1,17 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,16 +23,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -60,25 +59,13 @@ import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_WAITING
 import me.rerere.rikkahub.data.ai.subagent.isSubAgentInProgress
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
+import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import org.koin.compose.koinInject
-import kotlin.uuid.Uuid
-
-private data class TaskNode(
-    val conversation: Conversation,
-    val children: List<TaskNode>,
-)
-
-/** 扁平成左栏用的一列，depth 决定缩进 */
-private data class FlatAgent(
-    val node: TaskNode,
-    val depth: Int,
-)
 
 private const val MAX_SUB_AGENT_DEPTH = 8
 
@@ -92,18 +79,17 @@ internal fun SubAgentTaskTree(
     showTitle: Boolean = true,
 ) {
     val repository: ConversationRepository = koinInject()
-    var previewId by remember { mutableStateOf<Uuid?>(null) }
+    var previewId by remember(conversationId) { mutableStateOf<Uuid?>(null) }
     val chatService: ChatService = koinInject()
     val settingsStore: SettingsStore = koinInject()
     val settings by settingsStore.settingsFlow.collectAsState()
     val assistantNames = remember(settings.assistants) {
         settings.assistants.associate { it.id to it.name }
     }
-    var tree by remember { mutableStateOf<TaskNode?>(null) }
-    // 主会话还在生成时随时可能派发新的子代理；它停了我们才有理由停轮询
-    val generating by chatService.getGenerationJobStateFlow(conversationId).collectAsState(initial = null)
-
-    LaunchedEffect(conversationId, settings.subAgentMaxDepth) {
+    var tree by remember(conversationId) { mutableStateOf<TaskNode?>(null) }
+    val jobs = remember(conversationId) { chatService.getGenerationJobStateFlow(conversationId) }
+    val generating by jobs.collectAsState(initial = null)
+    LaunchedEffect(conversationId, settings.subAgentMaxDepth, generating) {
         var attempts = 0
         while (true) {
             val loaded = runCatching {
@@ -112,10 +98,11 @@ internal fun SubAgentTaskTree(
                     chatService = chatService,
                     id = conversationId,
                     maxDepth = settings.subAgentMaxDepth.coerceIn(1, MAX_SUB_AGENT_DEPTH),
+                    previous = tree,
                 )
-            }.getOrNull()
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+            attempts = if (loaded == null) attempts + 1 else 0
             if (loaded != null) tree = loaded
-            attempts++
             // 读失败先重试两次，别让一次异常把空态钉死
             if (loaded == null && attempts >= 3) break
             // 没有 running 的子代理、主会话也没在生成：树不会再变，别再每秒重读
@@ -123,25 +110,8 @@ internal fun SubAgentTaskTree(
             delay(1000)
         }
     }
-
-    val flat = remember(tree) { tree?.let(::flattenTree).orEmpty() }
-    var selectedId by remember(conversationId) { mutableStateOf(conversationId) }
-    val selected = flat.firstOrNull { it.node.conversation.id == selectedId } ?: flat.firstOrNull()
-    // 工具明细只为选中的会话加载：树里存的是不带消息的摘要
-    val selectedConversationId = selected?.node?.conversation?.id
-    var detail by remember(selectedConversationId) { mutableStateOf<Conversation?>(null) }
-    LaunchedEffect(selectedConversationId) {
-        val id = selectedConversationId ?: return@LaunchedEffect
-        while (true) {
-            val loaded = runCatching { chatService.getConversation(id) }.getOrNull()
-            detail = loaded
-            // 主会话的 subAgentState 恒为 null，生成期间要靠 generating 继续刷新工具明细
-            val stillRunning = loaded?.subAgentState.isSubAgentInProgress() == true ||
-                (id == conversationId && generating != null)
-            if (!stillRunning) break
-            delay(1000)
-        }
-    }
+    var collapsed by remember(conversationId) { mutableStateOf(emptySet<Uuid>()) }
+    val rows = remember(tree, collapsed) { tree?.rows(collapsed).orEmpty() }
     Column(modifier = modifier) {
         if (showTitle) {
             Text(
@@ -151,7 +121,7 @@ internal fun SubAgentTaskTree(
             )
         }
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            if (flat.isEmpty()) {
+            if (rows.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -165,37 +135,31 @@ internal fun SubAgentTaskTree(
                     )
                 }
             } else {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .width(140.dp)
-                            .fillMaxHeight(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(flat, key = { it.node.conversation.id }) { item ->
-                            AgentRow(
-                                item = item,
-                                assistantName = assistantNames[item.node.conversation.assistantId].orEmpty(),
-                                selected = item.node.conversation.id == selected?.node?.conversation?.id,
-                                onClick = { selectedId = item.node.conversation.id },
-                            )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    items(rows, key = { it.key }) { row ->
+                        val agent = row.agent
+                        val conversation = agent.conversation
+                        val id = conversation.id
+                        Box(Modifier.treeBranch(row.continues)) {
+                            if (row.tool != null) {
+                                ToolDetailRow(row.tool)
+                            } else {
+                                AgentCard(
+                                    agent = agent,
+                                    name = assistantNames[conversation.assistantId].orEmpty(),
+                                    depth = row.continues.size,
+                                    expanded = id !in collapsed,
+                                    generating = id == conversationId && generating != null,
+                                    onToggle = {
+                                        collapsed = if (id in collapsed) collapsed - id else collapsed + id
+                                    },
+                                    onOpen = { previewId = id },
+                                )
+                            }
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    )
-                    if (selected != null) {
-                        AgentDetail(
-                            item = selected,
-                            conversation = detail ?: selected.node.conversation,
-                            assistantName = assistantNames[selected.node.conversation.assistantId].orEmpty(),
-                            onOpen = { previewId = it },
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                 }
             }
@@ -213,193 +177,131 @@ internal fun SubAgentTaskTree(
     }
 }
 
-private fun flattenTree(
-    node: TaskNode,
-    depth: Int = 0,
-): List<FlatAgent> = listOf(FlatAgent(node, depth)) + node.children.flatMap { child ->
-    flattenTree(child, depth + 1)
-}
-
 private suspend fun loadTree(
     repository: ConversationRepository,
     chatService: ChatService,
     id: Uuid,
     maxDepth: Int,
     depth: Int = 0,
-    // 上层已经取到的摘要，避免每个子会话再查一次
+    previous: TaskNode? = null,
     summary: Conversation? = null,
 ): TaskNode? = withContext(Dispatchers.IO) {
-    // 摘要不读消息：树每秒刷新时不再为每个子会话 loadMessageNodes。
-    // 根会话优先用内存里的那份（当前聊天页就是它），保证标题/状态最新。
-    val conversation = (summary ?: if (depth == 0) {
-        chatService.getConversation(id) ?: repository.getConversationSummary(id)
-    } else {
-        repository.getConversationSummary(id)
-    })?.copy(messageNodes = emptyList()) ?: return@withContext null
+    val cached = previous?.takeIf {
+        summary != null && !summary.subAgentState.isSubAgentInProgress() && it.conversation == summary
+    }
+    val detail = if (cached == null) {
+        try {
+            chatService.getConversation(id)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // 单个会话的消息损坏时仍展示其摘要和其他分支。
+            null
+        }
+    } else null
+    val conversation = summary ?: detail?.copy(messageNodes = emptyList())
+        ?: repository.getConversationSummary(id) ?: return@withContext null
+    val tools = cached?.tools ?: detail?.currentMessages.orEmpty().flatMap { message ->
+        message.parts.filterIsInstance<UIMessagePart.Tool>()
+    }
     val children = if (depth >= maxDepth) {
         emptyList()
     } else {
+        val previousChildren = previous?.children.orEmpty().associateBy { it.conversation.id }
         repository.getChildConversationSummaries(id).mapNotNull { child ->
-            loadTree(repository, chatService, child.id, maxDepth, depth + 1, summary = child)
+            loadTree(repository, chatService, child.id, maxDepth, depth + 1, previousChildren[child.id], child)
         }
     }
-    TaskNode(conversation = conversation, children = children)
+    TaskNode(conversation, children, tools)
 }
 
 /** 树里还有没有在跑的任务，决定要不要继续轮询 */
 private fun TaskNode.hasRunning(): Boolean =
     conversation.subAgentState.isSubAgentInProgress() || children.any { it.hasRunning() }
 
-/** 左栏：代理关系，一层缩进一级 */
 @Composable
-private fun AgentRow(
-    item: FlatAgent,
-    assistantName: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val conversation = item.node.conversation
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = (8 + item.depth * 10).dp,
-                end = 6.dp,
-                top = 6.dp,
-                bottom = 6.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .background(stateColor(conversation.subAgentState), CircleShape),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = assistantName.ifBlank { conversation.title }.ifBlank { "?" },
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+private fun Modifier.treeBranch(path: List<Boolean>): Modifier {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    val step = 14.dp
+    return fillMaxWidth().drawBehind {
+        fun x(level: Float): Float {
+            val offset = level * step.toPx()
+            return if (layoutDirection == LayoutDirection.Rtl) size.width - offset else offset
+        }
+        val stroke = 1.5.dp.toPx()
+        val joint = 34.dp.toPx().coerceAtMost(size.height / 2)
+        path.forEachIndexed { level, continues ->
+            val left = x(level + 0.5f)
+            if (continues) drawLine(color, Offset(left, 0f), Offset(left, size.height), stroke)
+            if (level == path.lastIndex) {
+                if (!continues) drawLine(color, Offset(left, 0f), Offset(left, joint), stroke)
+                drawLine(color, Offset(left, joint), Offset(x(level + 1f), joint), stroke)
             }
+        }
+    }.padding(start = step * path.size, top = 8.dp)
+}
+
+@Composable
+private fun AgentCard(
+    agent: TaskNode,
+    name: String,
+    depth: Int,
+    expanded: Boolean,
+    generating: Boolean,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    val conversation = agent.conversation
+    val state = if (generating) SUB_AGENT_STATE_RUNNING else conversation.subAgentState
+    ConversationMapCard(isCurrent = state.isSubAgentInProgress(), onClick = onToggle) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
-                text = conversation.title.ifBlank { conversation.subAgentTask.orEmpty() },
-                style = MaterialTheme.typography.labelSmall,
+                text = name.ifBlank { "?" },
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            StateBadge(state)
+            Icon(
+                imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                contentDescription = stringResource(
+                    if (expanded) R.string.task_tree_collapse else R.string.task_tree_expand
+                ),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        if (conversation.title.isNotBlank()) {
+            Text(
+                text = conversation.title,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-/** 右栏：选中的代理的本体信息、任务和工具，工具新的在上 */
-@Composable
-private fun AgentDetail(
-    item: FlatAgent,
-    conversation: Conversation,
-    assistantName: String,
-    onOpen: (Uuid) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tools = remember(conversation.currentMessages) {
-        conversation.currentMessages.flatMap { message ->
-            message.parts.filterIsInstance<UIMessagePart.Tool>()
-        }
-    }
-    val isSubAgent = conversation.parentConversationId != null
-
-    LazyColumn(
-        modifier = modifier.fillMaxHeight(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = assistantName.ifBlank { "?" },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = stringResource(R.string.task_tree_generation, item.depth + 1),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-                    StateBadge(state = conversation.subAgentState)
-                }
-                Text(
-                    text = conversation.title.ifBlank { conversation.subAgentTask.orEmpty() },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isSubAgent) {
-                    Text(
-                        text = stringResource(R.string.task_tree_open),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable { onOpen(conversation.id) }
-                            .padding(vertical = 4.dp),
-                    )
-                }
+        SectionTitle(
+            stringResource(R.string.task_tree_generation, depth + 1) + " · " +
+                stringResource(R.string.task_tree_tools) + " · " + agent.tools.size
+        )
+        if (expanded) {
+            conversation.subAgentTask?.takeIf { it.isNotBlank() }?.let { task ->
+                SectionTitle(stringResource(R.string.task_tree_task))
+                CodeBlock(text = task, maxLines = 4)
             }
-        }
-
-        val task = conversation.subAgentTask
-        if (!task.isNullOrBlank()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionTitle(stringResource(R.string.task_tree_task))
-                    CodeBlock(text = task, maxLines = 10)
-                }
-            }
-        }
-
-        // 选中哪个会话就看哪个会话的清单：主会话和子代理各自有一份
-        if (conversation.todos.isNotEmpty()) {
-            item {
-                // 卡片自己带「任务 x/y」标题，这里不再叠一层
+            if (conversation.todos.isNotEmpty()) {
                 ConversationTodoCard(todos = conversation.todos, initiallyExpanded = true)
             }
-        }
-
-        item {
-            SectionTitle(
-                stringResource(R.string.task_tree_tools) + " · " + tools.size
-            )
-        }
-
-        if (tools.isEmpty()) {
-            item {
+            if (conversation.parentConversationId != null) {
                 Text(
-                    text = stringResource(R.string.task_tree_no_tools),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(R.string.task_tree_open),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(onClick = onOpen).padding(vertical = 8.dp),
                 )
-            }
-        } else {
-            items(
-                items = tools.reversed(),
-                key = { tool -> tool.toolCallId.ifBlank { tool.hashCode().toString() } },
-            ) { tool ->
-                ToolDetailRow(tool = tool)
             }
         }
     }
@@ -416,53 +318,45 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun ToolDetailRow(tool: UIMessagePart.Tool) {
-    var open by remember(tool.toolCallId) { mutableStateOf(false) }
-    val input = remember(tool.input) { formatToolInput(tool.input) }
-    val output = remember(tool.output) { formatToolOutput(tool.output) }
+    var open by rememberSaveable(tool.toolCallId) { mutableStateOf(false) }
     val running = !tool.isExecuted
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Surface(
-            onClick = { open = !open },
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
+    ConversationMapCard(isCurrent = running, onClick = { open = !open }) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = HugeIcons.Tools,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
-                Text(
-                    text = tool.toolName,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(
-                        if (running) R.string.task_tree_state_running else R.string.task_tree_state_completed
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                )
-                Icon(
-                    imageVector = if (open) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                    contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = MaterialTheme.colorScheme.outline,
-                )
-            }
+            Icon(
+                imageVector = HugeIcons.Tools,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.secondary,
+            )
+            Text(
+                text = tool.toolName,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(
+                    if (running) R.string.task_tree_state_running else R.string.task_tree_state_completed
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            )
+            Icon(
+                imageVector = if (open) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = MaterialTheme.colorScheme.outline,
+            )
         }
         if (open) {
+            val input = remember(tool.input) { formatToolInput(tool.input) }
+            val output = remember(tool.output) { formatToolOutput(tool.output) }
             Column(
                 modifier = Modifier.padding(start = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -528,16 +422,6 @@ private fun CodeBlock(text: String, maxLines: Int, emphasized: Boolean = false) 
             }
         }
     }
-}
-
-@Composable
-private fun stateColor(state: String?): Color = when (state) {
-    SUB_AGENT_STATE_RUNNING -> MaterialTheme.colorScheme.primary
-    SUB_AGENT_STATE_QUEUED -> MaterialTheme.colorScheme.secondary
-    SUB_AGENT_STATE_WAITING -> MaterialTheme.colorScheme.tertiary
-    SUB_AGENT_STATE_COMPLETED -> MaterialTheme.colorScheme.tertiary
-    SUB_AGENT_STATE_FAILED -> MaterialTheme.colorScheme.error
-    else -> MaterialTheme.colorScheme.outline
 }
 
 @Composable
