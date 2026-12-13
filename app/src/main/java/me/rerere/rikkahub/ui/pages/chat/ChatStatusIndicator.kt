@@ -16,13 +16,19 @@ import androidx.compose.ui.unit.dp
 import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert02
+import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Undo
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.theme.extendColors
 
-internal enum class ChatStatus { Running, Done, Failed, Archived }
+internal enum class ChatStatus { Running, Done, Failed, Archived, Awaiting }
+
+@Composable
+internal fun noticeBlue() = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+    Color(0xFF1565C0)
+} else Color(0xFF90CAF9)
 
 // 错误卡片也会显示全局错误，状态灯只认当前会话、本轮开始以后的错误。
 internal fun chatStatus(
@@ -46,6 +52,9 @@ internal fun ChatStatusIndicator(status: ChatStatus, modifier: Modifier = Modifi
     val colors = MaterialTheme.extendColors
     val iconSize = modifier.size(16.dp)
     when (status) {
+        ChatStatus.Awaiting -> Icon(
+            HugeIcons.Notification01, stringResource(R.string.approval_notices), iconSize, noticeBlue(),
+        )
         ChatStatus.Running -> {
             val label = stringResource(R.string.conversation_list_generating)
             CircularProgressIndicator(

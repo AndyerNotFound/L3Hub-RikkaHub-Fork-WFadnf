@@ -299,6 +299,8 @@ class ChatVM(
 
     fun clearAllErrors() = chatService.clearVisibleErrors(_conversationId)
 
+    internal val approvals get() = chatService.approvals
+
     val messageQueue = chatService.getInboxFlow(_conversationId)
 
     fun removeQueuedMessage(id: Uuid) = chatService.removeInboxItem(_conversationId, id)

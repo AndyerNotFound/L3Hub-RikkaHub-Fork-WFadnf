@@ -8,7 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.material3.Badge
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -165,6 +165,8 @@ internal fun TopBar(
     sidebarOpen: Boolean,
     imMode: Boolean,
     onOpenSidebar: () -> Unit,
+    noticeCount: Int,
+    onShowNotices: () -> Unit,
     onNewChat: () -> Unit,
     onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
@@ -209,6 +211,8 @@ internal fun TopBar(
                 ) {
                     TopBarConnectedIconButton(
                         onClick = onOpenSidebar,
+                        onLongClick = onShowNotices,
+                        noticeCount = noticeCount,
                         position = TopBarButtonPosition.Leading,
                         settings = settings,
                         hazeState = hazeState,
@@ -310,7 +314,7 @@ private fun ChatTitlePill(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChatStatusIndicator(status)
+        AnimatedContent(targetState = status, label = "ChatStatus") { ChatStatusIndicator(it) }
         Spacer(Modifier.width(4.dp))
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
@@ -344,23 +348,33 @@ private fun TopBarConnectedIconButton(
     settings: Settings,
     hazeState: HazeState,
     border: BorderStroke,
+    onLongClick: (() -> Unit)? = null,
+    noticeCount: Int = 0,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shape = rememberTopBarButtonShape(position, interactionSource)
 
-    Box(
-        modifier = Modifier
-            .size(TopBarButtonSize)
-            .topBarButtonDecoration(settings, hazeState, shape, border)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) { content() }
+    Box(Modifier.size(TopBarButtonSize)) {
+        Box(
+            modifier = Modifier.matchParentSize()
+                .topBarButtonDecoration(settings, hazeState, shape, border)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    role = Role.Button,
+                    onLongClickLabel = if (onLongClick != null) stringResource(R.string.approval_notices) else null,
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+        if (noticeCount > 0) {
+            Badge(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp)) {
+                Text(if (noticeCount > 99) "99+" else noticeCount.toString())
+            }
+        }
+    }
 }
 
 // 顶栏右侧的会话菜单；空对话没有内容可概览、导出或删除，仍可查看详情

@@ -1,0 +1,8 @@
+<resources>
+    <string name="approval_notices">Waiting for you</string>
+    <string name="approval_clear">Clear all</string>
+    <string name="approval_empty">No notifications</string>
+    <string name="approval_question">Waiting for your answer</string>
+    <string name="approval_tool">Approve tool: %1$s</string>
+    <string name="approval_dismiss">Dismiss notification</string>
+</resources>

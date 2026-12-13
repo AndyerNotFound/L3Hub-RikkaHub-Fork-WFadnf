@@ -716,6 +716,9 @@ private fun ChatPageContent(
     var renameTitle by rememberSaveable(state.conversationId.toString(), archived) { mutableStateOf<String?>(null) }
     val folderPicker = remember(state.conversationId, state.threePane, archived) { ChatFolderPickerState() }
     var showDetails by rememberSaveable { mutableStateOf(false) }
+    val pending by state.vm.approvals.pending.collectAsStateWithLifecycle()
+    val notices = remember(pending) { pending.filterNot { it.dismissed } }
+    var showApprovals by remember { mutableStateOf(false) }
     val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }
     // 悬浮栏「终端」：绑了多个可用工作区时先选一个
@@ -1062,7 +1065,14 @@ private fun ChatPageContent(
                     hazeState = overlayHazeState,
                     settings = state.setting,
                     conversationTitle = conversationTitle,
-                    status = state.status,
+                    status = if (!archived && pending.any { it.conversationId == state.conversationId }) {
+                        ChatStatus.Awaiting
+                    } else state.status,
+                    noticeCount = notices.size,
+                    onShowNotices = {
+                        focusManager.clearFocus(force = true)
+                        showApprovals = true
+                    },
                     hasMessages = hasMessages,
                     threePane = state.threePane,
                     sidebarOpen = state.sidebarOpen,
@@ -1282,6 +1292,24 @@ private fun ChatPageContent(
                 }
             }
         }
+
+        ApprovalOverlay(
+            notices = notices,
+            currentId = state.conversationId,
+            expanded = showApprovals,
+            onClose = { showApprovals = false },
+            onDismiss = state.vm.approvals::dismiss,
+            onOpen = { notice ->
+                showApprovals = false
+                if (notice.conversationId == state.conversationId) {
+                    currentView = ChatPageView.Messages
+                    val index = state.conversationState.value.messageNodes.indexOfFirst { it.id == notice.nodeId }
+                    if (index >= 0) state.chatListState.requestScrollToItem(index)
+                } else {
+                    navigateToChatPage(state.navController, notice.conversationId, nodeId = notice.nodeId)
+                }
+            },
+        )
 
         if (!state.threePane) {
             ConversationDetailsTopSheet(

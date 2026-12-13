@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.service
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,8 @@ class ConversationSessionManager(
 ) {
     private val lock = Any()
     private val sessions = MutableStateFlow<Map<Uuid, ConversationSession>>(emptyMap())
+    internal val approvals = ApprovalNotices()
+    private val observers = mutableMapOf<Uuid, Job>()
 
     fun get(conversationId: Uuid): ConversationSession? = sessions.value[conversationId]
 
@@ -45,6 +48,15 @@ class ConversationSessionManager(
         )
         // Publish the actual registry, so collectors never observe a version before insertion.
         sessions.value = sessions.value + (conversationId to session)
+        observers[conversationId] = scope.launch(Dispatchers.Default) {
+            session.state.collect { chat ->
+                if (synchronized(session) { session.isInitialized }) {
+                    synchronized(lock) {
+                        if (get(conversationId) === session && session.state.value === chat) approvals.refresh(chat)
+                    }
+                }
+            }
+        }
         session
     }
 
@@ -76,6 +88,8 @@ class ConversationSessionManager(
     internal fun removeIfIdle(session: ConversationSession) {
         val removed = synchronized(lock) {
             if (get(session.id) !== session || session.isInUse) return
+            observers.remove(session.id)?.cancel()
+            if (session.isInitialized) approvals.refresh(session.state.value)
             sessions.value = sessions.value - session.id
             session
         }
@@ -86,6 +100,8 @@ class ConversationSessionManager(
 
     fun cleanup() {
         val removed = synchronized(lock) {
+            observers.values.forEach { it.cancel() }
+            observers.clear()
             snapshot().also { sessions.value = emptyMap() }
         }
         removed.forEach { it.cleanup() }

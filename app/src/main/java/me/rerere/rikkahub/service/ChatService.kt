@@ -377,6 +377,8 @@ class ChatService(
     fun getGenerationStartedAtFlow(conversationId: Uuid): StateFlow<Long?> =
         sessionManager.getGenerationStartedAtFlow(conversationId)
 
+    internal val approvals get() = sessionManager.approvals
+
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
 
     /** 任务槽里的任务在做什么，槽空着时是 null */

@@ -1,0 +1,8 @@
+<resources>
+    <string name="approval_notices">待确认通知</string>
+    <string name="approval_clear">清空通知</string>
+    <string name="approval_empty">暂无通知</string>
+    <string name="approval_question">有问题等待你回答</string>
+    <string name="approval_tool">工具请求待确认：%1$s</string>
+    <string name="approval_dismiss">关闭通知</string>
+</resources>
