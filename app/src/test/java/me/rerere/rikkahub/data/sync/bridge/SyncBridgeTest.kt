@@ -35,7 +35,7 @@ class SyncBridgeTest {
     }
 
     @Test
-    fun `peer packages are the release, canary and nightly builds`() {
+    fun `migration keeps legacy canary and nightly packages alongside the shared release package`() {
         assertEquals(
             listOf(
                 "com.rikkahub.l3hub.wfadnf",

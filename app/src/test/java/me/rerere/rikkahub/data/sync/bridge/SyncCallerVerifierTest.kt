@@ -10,7 +10,7 @@ import org.junit.Test
  * `getPackageInfo(GET_SIGNING_CERTIFICATES)` 都要真实 PackageManager。
  *
  * 这里钉住的是格式归一：`keytool -list -v` 输出的带冒号小写指纹，必须能和
- * `MessageDigest` 算出的无分隔十六进制对上，否则 Nightly 会被自己人挡在门外。
+ * `MessageDigest` 算出的无分隔十六进制对上，否则旧 Nightly 和本地 debug 无法迁移。
  */
 class SyncCallerVerifierTest {
     @Test
@@ -35,7 +35,7 @@ class SyncCallerVerifierTest {
         val trusted = SyncCallerVerifier.trustedFingerprintsForTest
         assertEquals(1, trusted.size)
         // 仓库里的 keystore/l3hub-debug.jks 换成别的时候，这条会先失败，
-        // 而不是等到 Nightly 同步不上才发现
+        // 而不是等到旧 Nightly 同步不上才发现
         assertTrue(
             trusted.contains("AA157D3D399CFDB3CCFFB9F7EB6B9B1198501D3503140C5DD78CFF95B94A7076"),
         )

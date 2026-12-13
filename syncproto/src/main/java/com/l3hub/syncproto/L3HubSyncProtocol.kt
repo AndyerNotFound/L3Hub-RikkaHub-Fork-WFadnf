@@ -4,17 +4,17 @@ package com.l3hub.syncproto
  * L3Hub 各构建之间、以及数据中心与 L3Hub 之间的进程间协议。
  *
  * 协议走 ContentProvider：每个构建暴露 `<包名>.sync`，方法与参数键名都定义在这里。
- * 正式版、Canary、Nightly 的签名密钥不同，signature 级权限会把要同步的一方挡在外面，
- * 因此接收端按 UID 反查包名做校验；允许的调用方是各构建加数据中心（[DATA_CENTER_PACKAGE]）。
+ * 旧 Nightly 和本地 debug 用调试签名，无法共用 signature 级权限。接收端按 UID 校验包名
+ * 和签名；允许的调用方是各构建加数据中心（[DATA_CENTER_PACKAGE]）。
  *
  * 协议 2 起有增量（清单 / 增量包）与整份归档两条路；协议只增不改，新增的方法对旧构建
  * 表现为「调用失败」，调用方据此降级。
  */
 object L3HubSyncProtocol {
-    /** 正式版包名；Canary 与 Nightly 在它后面加后缀 */
+    /** 所有发布通道共用的包名 */
     const val BASE_PACKAGE = "com.rikkahub.l3hub.wfadnf"
 
-    /** 参与互相同步的构建；顺序即界面上的展示顺序 */
+    /** 同步兼容列表，非发布通道：保留旧 Canary、旧 Nightly / 本地 debug，供迁移数据。 */
     val BUILD_PACKAGES = listOf(
         BASE_PACKAGE,
         "$BASE_PACKAGE.canary",

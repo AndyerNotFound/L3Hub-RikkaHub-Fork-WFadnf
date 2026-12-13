@@ -54,8 +54,8 @@ private const val TAG = "VersionSyncProvider"
  * 两条路都由接收侧在下次启动、Room 打开之前落地——[PendingRestore] 与 [PendingDelta] 都必须在
  * Koin 与 Room 之前安装，运行中的进程换不掉数据库。
  *
- * 鉴权见 [SyncCallerVerifier]：UID 反查包名之后还要过签名。正式版、Canary 与数据中心共用同一把
- * release key，Nightly 用仓库里的 debug key，两条路都能认出来；只比包名挡不住改包名的空壳。
+ * 鉴权见 [SyncCallerVerifier]：UID 反查包名之后还要过签名。发布包、旧 Canary 与数据中心
+ * 共用 release 签名；旧 Nightly 和本地 debug 使用调试签名。
  * provider 默认跑在本应用的主进程里，被调用时会连带走一遍 RikkaHubApp.onCreate（Web 服务等），
  * 这是 ContentProvider 的固有行为。
  */

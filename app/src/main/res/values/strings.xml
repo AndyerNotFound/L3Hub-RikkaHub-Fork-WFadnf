@@ -3080,9 +3080,9 @@
   <string name="backup_page_version_sync">Version Sync</string>
   <string name="backup_page_version_sync_peer_title">Other version</string>
   <string name="backup_page_version_sync_absent">No other version installed</string>
-  <string name="backup_page_version_sync_absent_desc">Release and preview builds use different package names and can be installed together. Install the other build to sync between them.</string>
-  <string name="backup_page_version_sync_release">Release build</string>
-  <string name="backup_page_version_sync_preview">Preview build</string>
+  <string name="backup_page_version_sync_absent_desc">Stable, Canary and Nightly share data. No sync is needed when switching channels. Use this feature to transfer data from a separate legacy or local debug build.</string>
+  <string name="backup_page_version_sync_release">L3Hub release build</string>
+  <string name="backup_page_version_sync_preview">Separate test build</string>
   <string name="backup_page_version_sync_unsupported">That build did not answer: it may predate version sync or have been force-stopped. Update both builds, then open that app once.</string>
   <string name="backup_page_version_sync_peer_pending">A restore is pending there; restart that app first</string>
   <string name="backup_page_version_sync_peer_detail">%1$s · database v%2$d</string>

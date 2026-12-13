@@ -171,7 +171,7 @@ jobs:
           {
             echo "## L3Hub 数据中心 ${version}"
             echo
-            echo '用于在本机各 L3Hub 构建之间迁移数据：列出已安装的正式版、Canary、Nightly 与更改过包名的分支，'
+            echo '用于在本机各 L3Hub 构建之间迁移数据：列出发布包、旧独立测试包、本地调试包与更改过包名的分支，'
             echo '经 ContentProvider 读取其数据库结构与快照，按目标端结构换算后完成投递。'
             echo
             echo '### 本版更新'

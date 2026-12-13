@@ -1,7 +1,8 @@
 # 数据中心（com.l3hub.database.wfadnf）
 
-独立应用，用来在本机各 L3Hub 构建之间搬运数据：正式版、Canary、Nightly，以及任何沿用同一套
-同步协议、只是改了包名的分支。它不依赖备份文件，全部经 ContentProvider 走 IPC。
+独立应用，用来在本机的 L3Hub 发布包、旧独立测试包、本地调试包及沿用相同同步协议的其他包名分支
+之间搬运数据。正式版、Canary、Nightly 共用包名，只会显示当前安装的一个版本；切换通道无需迁移。
+数据中心不依赖备份文件，全部经 ContentProvider 走 IPC。
 
 ## 为什么单独做一个应用
 
@@ -86,9 +87,9 @@ schema 文件——fork 的 migrations 各自演进，导出文件未必和线�
 
 ## 调用方信任
 
-各构建的 provider 由 UID 反查包名，允许的调用方是三个构建加数据中心
-（`SyncBridge.TRUSTED_CALLERS`）。签名密钥不同，signature 级权限会把要同步的一方挡在外面，
-所以只能按包名判断；包名全设备唯一，伪造只能靠改包名，那会撞掉安装。
+各构建的 provider 由 UID 反查包名，对照 `SyncBridge.TRUSTED_CALLERS` 校验并检查签名。
+发布通道共用正式包名和签名；为迁移旧数据，列表仍包含旧 Canary（`.canary`）、旧 Nightly
+及本地 debug（`.debug`）。数据中心是单独的受信任调用方。
 
 尚未更新的 L3Hub 构建会抛 `SecurityException`，数据中心在列表里显示「需要更新到包含数据中心的版本」。
 

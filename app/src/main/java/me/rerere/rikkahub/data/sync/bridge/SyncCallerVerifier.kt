@@ -17,17 +17,15 @@ private const val TAG = "SyncCallerVerifier"
  * applicationId——装上之后它就是 `com.rikkahub.l3hub.wfadnf.debug`，包名检查完全通过，
  * 于是能导出整库（含 DataStore 里的明文 Key）或覆写数据。
  *
- * 所以包名之后还要过签名：正式版、Canary 与数据中心共用 Secrets 里的同一把 release key，
- * 直接 `checkSignatures` 即可；Nightly 用仓库里的 `keystore/l3hub-debug.jks`，签名不同，
- * 用证书指纹白名单兜底。改包名的空壳两个都过不了。
+ * 所以包名之后还要过签名：发布包、旧 Canary 与数据中心同签名，用 `checkSignatures` 校验；
+ * 旧 Nightly 和本地 debug 签名不同，用证书指纹白名单兜底。
  */
 internal object SyncCallerVerifier {
     /**
      * 仓库内 `keystore/l3hub-debug.jks`（alias `androiddebugkey`）的证书 SHA-256。
      *
      * 这份 keystore 是提交进仓库的固定调试密钥，指纹对所有人一致，不构成秘密；
-     * 它的作用是让 Nightly 能在 release key 之外被单独认出来。换 keystore 时必须同步这里，
-     * 否则 Nightly 与正式版之间的同步会直接失败（[isSignedByUs] 两个分支都不成立）。
+     * 迁移旧 Nightly 和本地 debug 的数据仍需识别该签名，换 keystore 时要保留兼容。
      */
     private const val DEBUG_CERT_SHA256 =
         "AA:15:7D:3D:39:9C:FD:B3:CC:FF:B9:F7:EB:6B:9B:11:98:50:1D:35:03:14:0C:5D:D7:8C:FF:95:B9:4A:70:76"
@@ -62,7 +60,7 @@ internal object SyncCallerVerifier {
         }.getOrDefault(emptyList())
 
     /**
-     * 同签名直接放行（正式版 / Canary / 数据中心），否则比对证书指纹（Nightly）。
+     * 同签名直接放行，否则比对证书指纹（旧 Nightly / 本地 debug）。
      *
      * `checkSignatures` 从 API 26 就有，不必依赖 API 28 的 `hasSigningCertificate`；
      * 指纹一律自己算，两条路径的口径就能保持一致。

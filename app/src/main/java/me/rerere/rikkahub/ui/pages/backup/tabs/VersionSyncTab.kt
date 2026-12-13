@@ -65,7 +65,7 @@ fun VersionSyncTab(
     var working by remember { mutableStateOf<Working?>(null) }
     var pendingDirection by remember { mutableStateOf<SyncDirection?>(null) }
 
-    // 正式版与预览版只会装着一个对端；两个都没装或都装不上时这里是 null
+    // 切换发布通道无需同步；这里只显示检测到的第一个独立安装的对端。
     val peer = peers.firstOrNull()
     val busy = working != null
     val ready = peer != null && peer.supported && !peer.pendingRestore && !busy

@@ -550,7 +550,7 @@ class VersionSyncClient(
     }
 
     private fun probe(packageName: String): Peer {
-        // 测试通道（Canary / Nightly）在 UI 上都按预览版标注
+        // 只有旧独立测试包和本地 debug 有后缀；当前发布通道共用基础包名。
         val isPreview = packageName.endsWith(".canary") || packageName.endsWith(".debug")
         val info = runCatching { context.packageManager.getPackageInfo(packageName, 0) }.getOrNull()
             ?: return Peer(packageName = packageName, isPreview = isPreview, installed = false)

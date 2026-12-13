@@ -6,12 +6,10 @@ import me.rerere.rikkahub.data.sync.RestoreItem
 import me.rerere.rikkahub.data.sync.RestoreMode
 
 /**
- * 正式版（com.rikkahub.l3hub.wfadnf）、Canary（.canary）与 Nightly（.debug）之间的进程间协议。
+ * 发布包、旧独立包（.canary / .debug）与本地 debug 之间的进程间协议。
  *
- * 这几个包名可以同时装在一台设备上；但它们的签名密钥不同（正式版与 Canary 用 Secrets 里的
- * l3hub-release.jks，Nightly 用仓库里的 l3hub-debug.jks），所以 signature 级权限恰好会把要同步的
- * 那一方挡在外面，sharedUserId 同样受签名约束。剩下的办法是按 UID 反查包名：包名全设备唯一，
- * 同 UID 的包还必须全部落在 [TRUSTED_CALLERS] 里，才允许调用。
+ * 新的发布通道直接覆盖安装，不走跨包同步。迁移旧 Nightly 仍需兼容调试签名；
+ * 同 UID 的包必须全部落在 [TRUSTED_CALLERS] 里并通过 [SyncCallerVerifier] 的签名校验。
  *
  * 协议 2 起支持增量：先换清单，再按会话的 update_at 水位与文件的 (路径, 大小) 差异取数据，
  * 只有对端仍是协议 1 的老包时才退回整份归档。两条路最终都落到同一套安装流程：归档走

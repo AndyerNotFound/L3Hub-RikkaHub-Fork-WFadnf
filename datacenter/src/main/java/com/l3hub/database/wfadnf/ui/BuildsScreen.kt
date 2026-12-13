@@ -60,7 +60,7 @@ fun BuildsScreen(
                         if (state.scanning) {
                             "正在扫描本机安装的 L3Hub 构建…"
                         } else {
-                            "扫描会找正式版、Canary、Nightly，以及沿用同一套同步协议、改过包名的分支。"
+                            "扫描会查找 L3Hub、旧独立测试包、本地调试包和使用相同同步协议的分支。"
                         },
                     )
                 }

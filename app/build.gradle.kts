@@ -12,11 +12,8 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
-// 同一个变体出独立包名的构建：Canary 用 -PappIdSuffix=.canary。
-// 只改 applicationId（Manifest 里的 applicationId 占位符会跟着变），变体名与产物目录都不动，
-// 因此 CI 仍是 assembleGithubRelease。
-val appIdSuffix = providers.gradleProperty("appIdSuffix").orNull?.takeIf { it.isNotBlank() }
-// 桌面上要能分清测试通道：-PappLabel="L3Hub Canary"。默认仍走 @string/app_name。
+// 发布通道共用 applicationId 和 release 签名，只用桌面名区分（例如 -PappLabel="L3Hub Canary"）。
+// 仅供开发的 debug 构建仍用独立包名和签名。
 val appLabel = providers.gradleProperty("appLabel").orNull?.takeIf { it.isNotBlank() }
 
 android {
@@ -28,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rikkahub.l3hub.wfadnf" + appIdSuffix.orEmpty()
+        applicationId = "com.rikkahub.l3hub.wfadnf"
         // 默认沿用各语言的 @string/app_name；测试通道由 CI 传字面量覆盖
         manifestPlaceholders["appLabel"] = appLabel ?: "@string/app_name"
         minSdk = 26

@@ -37,7 +37,7 @@
 | `namespace` | `me.rerere.rikkahub` | 保留，数百个文件的 import 不必改动 |
 | `applicationId` | `com.rikkahub.l3hub.wfadnf` | 与上游不同，系统视为独立应用 |
 | Debug 变体 | `com.rikkahub.l3hub.wfadnf.debug` | `applicationIdSuffix` 自带 |
-| Canary | `com.rikkahub.l3hub.wfadnf.canary` | 由 `-PappIdSuffix=.canary` 注入 |
+| 测试通道 | `com.rikkahub.l3hub.wfadnf` | 与正式版共用包名和签名，直接覆盖安装 |
 | 桌面名 | `L3Hub` / `L3Hub Canary` / `L3Hub Nightly` / `L3Hub Preview` | 由 `-PappLabel` 注入 |
 
 - 不同 `applicationId` 加独立签名，才能与原版并排安装；同一 `applicationId` 换签名会报
@@ -784,7 +784,7 @@
 | --- | --- |
 | 入口 | 设置 → 数据备份 → 版本同步 |
 | provider | 每个构建导出 `<applicationId>.sync`（`exported=true`），方法走 `ContentProvider.call`，不塞 Binder 事务；中转文件经 `openFile` 只读取走 |
-| 信任 | 正式版 / Canary / Nightly 签名密钥不同，signature 级权限反而挡人，改为按 UID 反查包名，且同 UID 的包必须全在可信清单内；数据中心也在清单里 |
+| 信任 | 为兼容旧 Nightly 和本地 debug 的调试签名，按 UID 反查包名并校验签名；同 UID 的包必须全在可信清单内，数据中心也在清单里 |
 | 清单 | 先换清单：会话只给 `id` 与 `update_at`，墓碑单独一段，文件只给相对路径与字节数；超过 400 个待补文件就请对端整份目录打过来 |
 | 水位 | 每端各记“上次成功同步到对方哪个时刻”，拉取用对方写入时间、推送用自己写入时间，取开始同步那一刻；存独立 SharedPreferences，不随设置导入导出 |
 | 删除墓碑 | `sync_tombstone(kind, target_id, deleted_at)` 表达“对方删了什么”，保留 180 天；表不进 Room 实体，每次开库 `IF NOT EXISTS` 建，避免为它把数据库版本推到 39 |
@@ -799,7 +799,7 @@
 | 项 | 说明 |
 | --- | --- |
 | 形态 | 独立应用 `com.l3hub.database.wfadnf`（`:datacenter` 模块），单独的桌面图标，与 L3Hub 一并构建 |
-| 用途 | 在本机各构建（正式版 / Canary / Nightly / 改过包名的分支）之间搬运数据，不依赖备份文件，全部经 ContentProvider 走 IPC |
+| 用途 | 在本机各构建（发布包 / 旧独立包 / 本地 debug / 改过包名的分支）之间搬运数据，不依赖备份文件，全部经 ContentProvider 走 IPC |
 | 结构上报 | 每个构建报运行中的 `sqlite_master`；数据中心把结构与数据分开处理，结构由目标自报、数据按目标结构重建，于是跨版本、跨分支都能投递 |
 | 页面 | 构建、快照、数据库、同步四页 |
 | 构建发现 | 已知包名照旧列出（未装显示“未安装”）；未知包必须真答上 `ping` 且自报包名一致才收进列表；历史遗留的既非已知构建又无快照的记录在加载索引时清掉，有快照的保留 |
@@ -851,14 +851,15 @@
 
 ### 10.1 渠道
 
-| 通道 | tag | 变体 | 包名 | Release |
-| --- | --- | --- | --- | --- |
-| 正式版 | `v3.3.0.2`、`v3.3.0` | `githubRelease` | `com.rikkahub.l3hub.wfadnf` | 正式 Release，自动成为 latest |
-| Canary | `Canary-Build` | `githubRelease` + `-PappIdSuffix=.canary` | `com.rikkahub.l3hub.wfadnf.canary` | Pre-release，滚动覆盖同一 Release |
-| Nightly | `Nightly-Build` | `githubDebug` | `com.rikkahub.l3hub.wfadnf.debug` | Pre-release，每夜自动 |
-| 旧预览 | `v3.3.0-preview.102` | `githubDebug` | `com.rikkahub.l3hub.wfadnf.debug` | Pre-release，仅历史兼容 |
+| 通道 | tag | Release |
+| --- | --- | --- |
+| 正式版 | `v3.3.0.2`、`v3.3.0` | 正式 Release |
+| Canary | `Canary-Build` | 预发布，同一 Release 追加文件 |
+| Nightly | `Nightly-Build` | 预发布，每夜替换文件 |
+| 旧预览 | `v3.3.0-preview.102` | 预发布，仅历史兼容 |
 
-三个包名互相独立，正式版、Canary、Nightly 可同装在一台手机上，数据互不影响。
+各发布通道统一使用 `githubRelease`、包名 `com.rikkahub.l3hub.wfadnf` 和正式签名，共用数据，不能并排安装。
+切换前先备份。旧 `.canary` / `.debug` 包的数据仍需通过备份或版本同步迁移。
 
 ### 10.2 出包与产物
 
@@ -867,18 +868,19 @@
 | 正式版产物 | `L3Hub-<tag>-arm64-v8a.apk`，单包含全部功能，附 `.sha256` |
 | 产物形态 | 每个通道只产出一个 APK，不再区分含不含 LiteRT 的两个版本 |
 | 测试通道 | Canary / Nightly / 旧预览各出单包，功能与正式版一致 |
-| 轮询通道资产 | 滚动 tag 的 Release 每次删掉本次未产出的旧资产，下载列表不留上一版的包 |
+| Canary-Build | `L3Hub-v<版本>.canary-<运行序号>.<尝试次数>-arm64-v8a.apk` 和同名 `.sha256`，重跑也只追加，不清理历史资产 |
+| Nightly-Build | `L3Hub-Nightly-Build-arm64-v8a.apk` 和同名 `.sha256`，滚动替换 |
 | 发布说明 | 按“上一个 tag..本 tag”的提交生成；正式版取区间时排除预发布 tag，预发布反过来不排除；`ci:` / `test:` / `build:` 开头或作用域为这三者的提交不进入说明；超过 60 条截断；Canary / Nightly 用说明末尾的 `<!-- canary:from=… head=… -->` 记起点 |
 
 ### 10.3 版本号与签名
 
 | 项 | 说明 |
 | --- | --- |
-| 版本号 | `versionCode` 每次递增，`versionName` 形如 `L.3.3.0.4`，与 tag 对齐；三段 tag 要求 `L.<tag 去 v>.NNN`，四段 tag 直接用 `L.<tag 去 v>` |
-| 递增校验 | `versionCode` 必须大于上一个正式版 tag，否则覆盖安装时系统会当成没更新；滚动通道的 tag 不带版本号，不核对前缀 |
+| 版本号 | `versionName` 形如 `L.3.3.0.4`，与版本 tag 对齐；滚动 tag 不带版本号，不核对前缀 |
+| 递增校验 | 正式版的 `versionCode` 必须大于上一正式版；预发布不得低于最新正式版，允许同码覆盖 |
 | 正式版密钥 | 走 repository secrets 四项：keystore base64、store 口令、alias、key 口令；流程还原到 `$RUNNER_TEMP` 并写入 `local.properties` |
 | 指纹校验 | Release 变体的签名证书 SHA-256 与 `build-apk.yml` 中写死的值比对，不符即失败，避免 secret 被换后一路绿灯发出去 |
-| 调试包密钥 | Nightly 与旧预览用仓库里公开的 `keystore/l3hub-debug.jks`，无保密价值，流程跳过密钥还原 |
+| 调试包密钥 | 仅本地或无 tag 的手动 debug 构建使用调试签名，不参与发版 |
 | 密钥备份 | release key 丢失后无法再发出能覆盖安装的更新，需单独备份 |
 
 ### 10.4 CI
@@ -886,7 +888,7 @@
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | `ci.yml` | push 到任意分支 | JVM 单测；`Web UI typecheck` job 跑 `pnpm run typecheck` |
-| `build-apk.yml` | `v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动 | 校验 tag 与版本号、装 web-ui、按渠道选变体与包名、出包、核对签名、建 Release |
+| `build-apk.yml` | `v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动 | 校验 tag 与版本号、装 web-ui、出包、核对包名与签名、建 Release |
 | `build-datacenter.yml` | `DB-v*.*.*` tag 或手动 | 出数据中心 APK，核对 `versionName`，附 `libsimple.so` |
 | NDK 缓存 | — | `:terminal` 与 `:workspace` 的 CMake 需要 NDK 28.2.13676358（约 700MB），两个工作流都缓存；不缓存时现下，曾出现下载包损坏导致整轮失败 |
 

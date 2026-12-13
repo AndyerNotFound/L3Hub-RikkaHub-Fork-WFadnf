@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 变体由 VARIANT 决定：release 出正式版 / Canary 包，debug 出 Nightly / 预览包（默认）。
-# 测试通道的包名后缀与桌面名由调用方用 -PappIdSuffix / -PappLabel 传进来，本脚本原样透传。
+# 所有发布通道都传 VARIANT=release；仅本地开发或无 tag 的手动构建默认用 debug。
+# 测试通道通过 -PappLabel 指定桌面名，不更改包名和签名。
 # 两个变体都开了 R8，这里跳过 lint vital：本机整跑 580 秒都没过，且它只是发布前的静态检查，不影响 APK。
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1191,24 +1191,28 @@ debug 里 dex 有 38 个、release 压缩后只剩 2 个，差的就是 R8。上
 ## 发版：交给 GitHub Actions
 
 本机不跑 Gradle（Termux 上编译会把机器拖死），出包和发版都放在 runner 上。
-四条通道共用 `build-apk.yml`，按 tag 形态与事件分流：
+四条发布通道共用 `build-apk.yml`、`githubRelease` 变体、包名 `com.rikkahub.l3hub.wfadnf`
+和正式签名。桌面名通过 `-PappLabel` 区分，覆盖安装会保留应用数据并更新桌面名。
 
-| 通道 | tag | 变体 | 包名 | Release |
-|---|---|---|---|---|
-| 正式版 | `v3.2.31`、`v3.3.0.2` | `githubRelease` | `com.rikkahub.l3hub.wfadnf` | 正式 Release（非 prerelease，自动成为 latest） |
-| Canary | `Canary-Build` | `githubRelease` + `-PappIdSuffix=.canary` | `com.rikkahub.l3hub.wfadnf.canary` | Pre-release |
-| Nightly | `Nightly-Build` | `githubDebug` | `com.rikkahub.l3hub.wfadnf.debug` | Pre-release，每夜自动更新 |
-| 旧预览 | `v3.2.31-preview.102` | `githubDebug` | `com.rikkahub.l3hub.wfadnf.debug` | Pre-release |
+| 通道 | tag | 桌面名 | Release |
+|---|---|---|---|
+| 正式版 | `v3.2.31`、`v3.3.0.2` | `L3Hub` | 正式 Release |
+| Canary | `Canary-Build` | `L3Hub Canary` | 预发布，追加资产 |
+| Nightly | `Nightly-Build` | `L3Hub Nightly` | 预发布，每夜替换资产 |
+| 旧预览 | `v3.2.31-preview.102` | `L3Hub Preview` | 预发布 |
 
 日常只需要前三条；带版本号的 `-canary.N` / `-preview.N` 形态保留作历史兼容，不再主动使用。
-三个包名互相独立，正式版、Canary、Nightly 可以同装在一台手机上，数据互不影响。
-Canary 与正式版用 Secrets 里的 release key，Nightly 与旧预览用仓库里的 `keystore/l3hub-debug.jks`。
-桌面名分别显示 `L3Hub`、`L3Hub Canary`、`L3Hub Nightly`，由 `-PappLabel` 注入。
+通道之间不能并排安装。切换前请先备份；目标包的 `versionCode` 低于已安装版本时，Android 会拒绝降级。
+即使同码也不能保证旧版本能读取新版本升级过的数据库。
+
+**旧包迁移**：旧 Canary（`.canary`）和旧 Nightly / 预览（`.debug`）仍是独立应用。
+新包覆盖的是 Stable，不会自动合并旧包数据。从旧包导出备份，在新包导入，或用「版本同步」迁移；
+确认数据完整再卸载旧包。本地开发和无 tag 的手动 debug 构建仍保留 `.debug`，不参与发布。
 
 步骤：
 
-1. 改 `app/build.gradle.kts` 的 `versionCode` / `versionName`（每次各 +1，例如 354 / `L.3.2.31.176`），
-   连同改动一起提交
+1. 发正式版时更新 `app/build.gradle.kts` 的 `versionCode` / `versionName`，连同改动一起提交。
+   同一版本的滚动测试包不必逐次改版本号。
 2. 推 tag：
 
    ```bash
@@ -1226,21 +1230,20 @@ Canary 与正式版用 Secrets 里的 release key，Nightly 与旧预览用仓�
    HEAD 出的包挂到 tag 上；`gh release create` 带 `--verify-tag`，tag 不存在直接报错，
    不会现造一个。
 3. `build-apk.yml` 自动跑：checkout（含子模块）→ 核对 tag 与版本号 → pnpm 装 web-ui →
-   `tools/build-apk.sh`（按 `VARIANT` 选 `:app:assembleGithubRelease` / `:app:assembleGithubDebug`，
-   跳过 lint vital）→ 重命名产物 → 建 Release
+   `tools/build-apk.sh`（发布一律走 `:app:assembleGithubRelease`）→ 重命名产物 →
+   校验实际包名、`versionCode` 与签名指纹 → 发布 APK 和同名 `.sha256`
 
 正式版 tag 允许两种形态：三段 `vX.Y.Z` 与四段 `vX.Y.Z.W`（同一条线上再补一版，前三段不动）。
-版本号核对只对正式版严格：三段 tag 的 `versionName` 必须形如 `L.<tag 去掉 v>.NNN`，四段 tag 则直接用
-`L.<tag 去掉 v>` 与 tag 对齐；`versionCode` 必须大于上一个正式版 tag 的值，否则覆盖安装时系统会当成没更新。测试通道都是独立包名，
-versionCode 与正式版撞车不影响谁覆盖谁，只核对 `versionName`；固定 tag 的 Canary / Nightly
-不带版本号，连前缀也不核对。tag 解析不到（没推上去、浅克隆没拿到）会直接红。
+带版本号的 tag 要与 `versionName`（`L.<去掉 v 的版本号>` 或再加 `.NNN`）对齐。
+正式版 `versionCode` 必须大于上一个正式版；预发布的 `versionCode` 不得低于最新正式版，允许同码覆盖。
+`Canary-Build` / `Nightly-Build` 不含版本号，不做 tag 前缀匹配，但仍要校验 `versionCode`。
+tag 解析不到（没推上去、浅克隆没拿到）会直接失败。
 
 正式版出一个包，arm64-v8a，R8 已开：
 
 - `L3Hub-<tag>-arm64-v8a.apk`：正式版安装包，含全部功能
 
 各通道（正式版 / Canary / Nightly / 旧预览）都只产出一个 APK，不再区分含不含 LiteRT 的两个版本。
-变体名仍是 `githubRelease` / `githubDebug`，工作流对每个通道只编一遍。
 
 Release notes 由流程按「上一个 tag..本 tag」的提交自己生成——本仓库不走 PR，GitHub 自带的
 `--generate-notes` 只会给一行 Full Changelog。正式版取区间时用 `git describe --tags
@@ -1251,10 +1254,8 @@ Release notes 由流程按「上一个 tag..本 tag」的提交自己生成—�
 
 ### Canary：固定 tag `Canary-Build`
 
-不随版本号走的测试通道：固定 tag `Canary-Build` 始终指向最新一次 Canary 构建，Release 也
-固定是同一个，重复推送只覆盖资产、刷新说明。它用 `githubRelease` 变体，并通过
-`-PappIdSuffix=.canary` 把包名改成 `com.rikkahub.l3hub.wfadnf.canary`，与正式版是独立应用，
-可同装，数据互不影响。
+固定 tag `Canary-Build` 滚动指向要发的提交，重复使用同一个预发布页。新构建只追加文件，
+不清理旧资产（含原来的固定文件名），也不替换同名文件。上传成功才刷新说明，附本次下载链接。
 
 出包只需把 tag 挪到要发的提交：
 
@@ -1262,17 +1263,17 @@ Release notes 由流程按「上一个 tag..本 tag」的提交自己生成—�
 git tag -f Canary-Build && git push -f origin Canary-Build
 ```
 
-Canary 产物固定叫 `L3Hub-Canary-Build-arm64-v8a.apk`，
-每次构建还会删掉 release 上这次没产出的旧资产，下载列表里不会留着上一版的包。
+文件名为 `L3Hub-v<版本>.canary-<运行序号>.<尝试次数>-arm64-v8a.apk`，另附同名 `.sha256`。
+例如 `L.3.4.0.1` 的工作流第 123 次运行重跑一次，产物为 `L3Hub-v3.4.0.1.canary-123.2-arm64-v8a.apk`。
+`GITHUB_RUN_NUMBER` 与 `GITHUB_RUN_ATTEMPT` 只用于命名，不影响 Android 版本号。
+
 Release 说明的改动区间从上一版说明末尾 `<!-- canary:from=… head=… -->` 记下的那次构建算起，
 两次滚动构建之间只列真正新增的提交；同一提交重跑时沿用那次算出的起点，说明不会退化成空。
 升级前的老说明没有这行记录，才退回按 `Canary-Build` 之前最近的一个 tag 取区间。
 
 ### Nightly：固定 tag `Nightly-Build`
 
-Nightly 用 `githubDebug` 变体，包名由 debug buildType 的 `applicationIdSuffix` 定为
-`com.rikkahub.l3hub.wfadnf.debug`，签名用仓库里公开的调试证书。它与正式版是独立应用，
-可以同装；也与本地日常构建的 debug 包同包名同签名，CI 出的夜包能直接覆盖安装。
+定时和手动发布的 Nightly 都能覆盖正式版，不再覆盖本地 debug 包。
 
 - 触发：`schedule` 每天 19:00 UTC（北京时间次日 03:00）；也可以手动推 `Nightly-Build` tag
 - 出包：资产固定叫 `L3Hub-Nightly-Build-arm64-v8a.apk`，
@@ -1301,17 +1302,15 @@ Nightly 用 `githubDebug` 变体，包名由 debug buildType 的 `applicationIdS
 release 变体的签名证书对不上就红，免得 secret 被换成别的 key 之后一路绿灯发出去。换密钥要同步改这一行。
 
 密钥丢了就再也发不出能覆盖安装的更新：本机备份在 `~/keystore-backup/`（jks + 口令），务必另外存一份。
-Canary 走的是同一把 release key，包名不同，装上去是独立应用；Verify APK 仍核对指纹。
-Nightly 与旧预览不走这套：它们用仓库里公开的 `keystore/l3hub-debug.jks`，泄露了也无所谓，
-所以 `build-apk.yml` 的还原密钥那步对 debug 变体是直接跳过的（早先那个 `ANDROID_DEBUG_KEYSTORE`
-secret 没人读，已经从流程里去掉，仓库设置里可以一并删掉）。
+Canary、Nightly 与兼容的预览 tag 也必须通过相同的正式签名校验。只有无 tag 的 debug 构建
+跳过正式签名还原；填写发布 tag 后显式选择 debug 会报错。
 
 几点：
 
 - `ci.yml` 只跑单测、只跟分支；tag 触发的构建由 `build-apk.yml` 负责，同一份代码不重复跑
 - `:terminal` / `:workspace` 带 CMake，配置阶段需要 NDK 28.2.13676358（约 700MB）。两个 workflow 都缓存了这个目录；
   不缓存的话每次现下，下坏过一次（`Error reading Zip content from a SeekableByteChannel`），整轮直接红
-- 同一个 tag 重跑不会失败：release 已存在时覆盖资产、刷新说明，prerelease 标记也跟着 tag 走
+- 重跑时 `Canary-Build` 追加资产，其余 tag 替换资产；发布成功后刷新说明和预发布标记
 - 只想要个包不发版：`workflow_dispatch` 触发 `build-apk.yml`，tag 留空，产物在 run 的 artifact 里；
   也可以在 inputs 的 `variant` 里手动指定出哪个变体
 - 正式版是 R8 全量混淆出来的，`proguard-rules.pro` 覆盖不到的反射装配（sshd、Koin、serialization 之类）
@@ -1347,7 +1346,7 @@ git rebase upstream/master
 ## 数据中心（独立应用）
 
 `com.l3hub.database.wfadnf`，在 `:datacenter` 模块里，与 L3Hub 一并构建。作用是列出本机各构建
-（正式版 / Canary / Nightly / 改过包名的分支），经 ContentProvider 读它们的库结构与整库快照，
+（发布包 / 旧独立测试包 / 本地 debug / 改过包名的分支），经 ContentProvider 读它们的库结构与整库快照，
 跨数据库版本时按目标结构换算后再投递。协议常量在 `:syncproto`，两边共用；provider 的可信调用方
 名单加上了数据中心。设计与边界见 `docs/data-center.md`。
 

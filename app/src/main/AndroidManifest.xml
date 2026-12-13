@@ -170,9 +170,8 @@
     </service>
 
     <!--
-      正式版、Canary 与 Nightly 互传数据，数据中心也经这里读结构、拉快照、投递转换后的库。
-      调用方由 provider 按 UID 反查包名校验：几个通道的签名密钥不同，signature 级权限恰好会把
-      要同步的那一方挡在外面，详见 SyncBridge。
+      发布通道共用包名；保留与旧独立包及本地 debug 的同步，数据中心也经这里读写快照。
+      旧 Nightly 使用调试签名，provider 按 UID 校验包名和签名，详见 SyncBridge。
     -->
     <provider
       android:name=".service.VersionSyncProvider"
