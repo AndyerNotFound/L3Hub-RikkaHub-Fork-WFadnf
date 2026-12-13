@@ -54,10 +54,12 @@ class SheetSharedAxisXTest {
         compose.mainClock.autoAdvance = false
 
         moveTo(1)
-        assertTrue(left(0) < origin)
-        assertTrue(left(0) >= origin - 30f)
-        assertTrue(left(1) > origin)
-        assertTrue(left(1) <= origin + 30f)
+        val outgoing = left(0)
+        val incoming = left(1)
+        assertTrue("Outgoing must move left: origin=$origin, actual=$outgoing", outgoing < origin)
+        assertTrue(outgoing >= origin - 30f)
+        assertTrue("Incoming must enter from right: origin=$origin, actual=$incoming", incoming > origin)
+        assertTrue(incoming <= origin + 30f)
         assertEquals(viewport, bounds("viewport"))
         assertEquals(navigation, bounds("navigation"))
         settle()
@@ -81,8 +83,10 @@ class SheetSharedAxisXTest {
         val origin = left(0)
         compose.mainClock.autoAdvance = false
         moveTo(1)
-        assertTrue(left(0) > origin)
-        assertTrue(left(1) < origin)
+        val outgoing = left(0)
+        val incoming = left(1)
+        assertTrue("RTL outgoing must move right: origin=$origin, actual=$outgoing", outgoing > origin)
+        assertTrue("RTL incoming must enter from left: origin=$origin, actual=$incoming", incoming < origin)
         settle()
         moveTo(0)
         assertTrue(left(1) < origin)
@@ -184,7 +188,9 @@ class SheetSharedAxisXTest {
 
     private fun moveTo(index: Int) {
         compose.runOnIdle { page.intValue = index }
-        advanceFrames(3)
+        // AnimatedContent's deferred slide starts after composition and measurement.
+        // Sample a non-zero IntOffset while still before even the fastest 180ms exit.
+        advanceFrames(6)
     }
 
     // Android's draw/layout work is not driven solely by MainTestClock. Flush it

@@ -135,6 +135,8 @@ class AskUserSheetMotionTest(unittest.TestCase):
         motion = (TEST_UI / "components/ui/SheetSharedAxisXTest.kt").read_text(encoding="utf-8")
         self.assertEqual(2, motion.count("advanceFrames(15)"))
         self.assertIn("private fun settle() = advanceFrames(63)", motion)
+        move = motion.split("private fun moveTo(index: Int)", 1)[1].split("\n    private fun ", 1)[0]
+        self.assertIn("advanceFrames(6)", move)
 
     def test_focus_regression_requires_initial_focus_and_no_focused_outgoing_descendants(self):
         sheet = (TEST_UI / "components/message/AskUserSheetTest.kt").read_text(encoding="utf-8")
