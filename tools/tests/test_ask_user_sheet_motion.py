@@ -112,11 +112,37 @@ class AskUserSheetMotionTest(unittest.TestCase):
             self.assertIn(required, motion)
         sheet = (TEST_UI / "components/message/AskUserSheetTest.kt").read_text(encoding="utf-8")
         for required in (
-            "performTextInput", "performScrollTo", "assertIsNotFocused", "assertIsNotEnabled",
+            "performTextInput", "performScrollTo", "assertIsFocused", "isNotFocusable",
+            "assertIsNotEnabled", "hasAnyAncestor(outgoingEditor)", "assertCountEquals(0)",
             "ask_user_question_skip", "ask_user_question_unskip", "ask_user_question_submit",
             '"new-call"', "closeSheet()",
         ):
             self.assertIn(required, sheet)
+
+    def test_manual_animation_frames_flush_android_layout_without_auto_advancing(self):
+        for relative in (
+            "components/ui/SheetSharedAxisXTest.kt",
+            "components/message/AskUserSheetTest.kt",
+        ):
+            with self.subTest(path=relative):
+                text = (TEST_UI / relative).read_text(encoding="utf-8")
+                helper = text.split("private fun advanceFrames(count: Int)", 1)[1]
+                helper = helper.split("\n    private fun ", 1)[0]
+                self.assertIn("repeat(count)", helper)
+                self.assertLess(helper.index("advanceTimeByFrame()"), helper.index("waitForIdle()"))
+                self.assertNotIn("autoAdvance = true", helper)
+                self.assertNotIn("advanceTimeBy(", text)
+        motion = (TEST_UI / "components/ui/SheetSharedAxisXTest.kt").read_text(encoding="utf-8")
+        self.assertEqual(2, motion.count("advanceFrames(15)"))
+        self.assertIn("private fun settle() = advanceFrames(63)", motion)
+
+    def test_focus_regression_requires_initial_focus_and_no_focused_outgoing_descendants(self):
+        sheet = (TEST_UI / "components/message/AskUserSheetTest.kt").read_text(encoding="utf-8")
+        test = sheet.split("fun `outgoing editor loses focus", 1)[1].split("\n    @Test", 1)[0]
+        self.assertLess(test.index("assertIsFocused()"), test.index("autoAdvance = false"))
+        self.assertIn(".assert(isNotFocusable())", test)
+        self.assertIn("(outgoingEditor or hasAnyAncestor(outgoingEditor)) and isFocused()", test)
+        self.assertIn(".assertCountEquals(0)", test)
 
     def test_changed_kotlin_has_no_duplicate_imports_or_trailing_whitespace(self):
         paths = [

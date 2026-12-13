@@ -4,15 +4,20 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isNotFocusable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -112,18 +117,25 @@ class AskUserSheetTest {
     fun `outgoing editor loses focus and is disabled while rapid navigation keeps draft ownership`() {
         host()
         editor().performTextInput("first draft")
+        editor().assertIsFocused()
         val navigation = navigationBounds()
         compose.mainClock.autoAdvance = false
         button(R.string.ask_user_question_next).performClick()
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
-        compose.onNode(hasText("first draft") and isNotEnabled(), useUnmergedTree = true)
+        advanceFrames(3)
+        val outgoingEditor = hasText("first draft") and isNotEnabled()
+        // A disabled text field removes Focused entirely; it cannot report false.
+        compose.onNode(outgoingEditor, useUnmergedTree = true)
             .assertIsNotEnabled()
-            .assertIsNotFocused()
+            .assert(isNotFocusable())
+        compose.onAllNodes(
+            (outgoingEditor or hasAnyAncestor(outgoingEditor)) and isFocused(),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
         assertEquals(navigation, navigationBounds())
         button(R.string.ask_user_question_next).performClick()
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        advanceFrames(3)
         button(R.string.ask_user_question_previous).performClick()
-        compose.mainClock.advanceTimeBy(1000)
+        advanceFrames(63)
         compose.mainClock.autoAdvance = true
         editor().performTextInput("second draft")
         button(R.string.ask_user_question_previous).performClick()
@@ -191,6 +203,13 @@ class AskUserSheetTest {
 
     private fun answers() = Json.parseToJsonElement(requireNotNull(submitted).second)
         .jsonObject["answers"]!!.jsonArray
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+    }
 
     private fun closeSheet() {
         compose.mainClock.autoAdvance = true

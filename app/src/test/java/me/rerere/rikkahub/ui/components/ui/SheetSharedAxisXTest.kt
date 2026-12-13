@@ -133,7 +133,7 @@ class SheetSharedAxisXTest {
         host(speed = AnimationSpeed.FAST)
         compose.mainClock.autoAdvance = false
         moveTo(1)
-        compose.mainClock.advanceTimeBy(240)
+        advanceFrames(15)
         compose.onNodeWithTag("page0").assertDoesNotExist()
         assertEquals(bounds("viewport").left.value, left(1), 0.5f)
         compose.mainClock.autoAdvance = true
@@ -144,7 +144,7 @@ class SheetSharedAxisXTest {
         host(speed = AnimationSpeed.GENTLE)
         compose.mainClock.autoAdvance = false
         moveTo(1)
-        compose.mainClock.advanceTimeBy(240)
+        advanceFrames(15)
         compose.onNodeWithTag("page0").assertExists()
         settle()
         compose.onNodeWithTag("page0").assertDoesNotExist()
@@ -184,10 +184,20 @@ class SheetSharedAxisXTest {
 
     private fun moveTo(index: Int) {
         compose.runOnIdle { page.intValue = index }
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        advanceFrames(3)
     }
 
-    private fun settle() = compose.mainClock.advanceTimeBy(1000)
+    // Android's draw/layout work is not driven solely by MainTestClock. Flush it
+    // after each frame so AnimatedContent can measure and start its child animations.
+    // autoAdvance stays false: waiting here must not finish an animation for us.
+    private fun advanceFrames(count: Int) {
+        repeat(count) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+    }
+
+    private fun settle() = advanceFrames(63)
 
     private fun host(
         direction: LayoutDirection = LayoutDirection.Ltr,
