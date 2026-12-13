@@ -131,7 +131,6 @@ import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.plus
-import me.rerere.ui.components.ListSelectableItem
 import me.rerere.ui.components.Tooltip
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -437,6 +436,11 @@ private fun ChatListNormal(
 
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
     val selectedItems = selectionState.selectedItems
+    val selectionProgress = animateFloatAsState(
+        targetValue = if (selectionState.selecting) 1f else 0f,
+        animationSpec = rememberSlideSpec<Float>(),
+        label = "chatSelectionSlide",
+    )
     var showExportSheet by remember { mutableStateOf(false) }
 
     // 自动跟随键盘滚动
@@ -637,7 +641,7 @@ private fun ChatListNormal(
         // 全宽组件：左右不再留白，气泡/卡片的边缘直接对齐屏幕；
         // 刘海和侧边系统栏的安全区照样让出来
         val listContentPadding = PaddingValues(
-            horizontal = adaptiveHorizontalPaddingValue(16.dp) + fullWidthHorizontalInset(),
+            horizontal = adaptiveHorizontalPaddingValue(ChatMessageMargin) + fullWidthHorizontalInset(),
             vertical = 16.dp,
         ) + PaddingValues(
             top = innerPadding.calculateTopPadding(),
@@ -742,8 +746,10 @@ private fun ChatListNormal(
                         if (itemGap > 0.dp) {
                             Spacer(Modifier.height(itemGap))
                         }
-                        ListSelectableItem(
-                            key = node.id,
+                        ChatSelectableMessage(
+                            progress = selectionProgress,
+                            endAligned = groupRole == MessageRole.USER,
+                            checked = node.id in selectedItems,
                             // 加在消息本身（不含加载行）上，量出锚点高度
                             modifier = if (node.id == scrollAnchor.nodeId) {
                                 Modifier.chatAnchorMessage(scrollAnchor)
@@ -757,7 +763,6 @@ private fun ChatListNormal(
                                     selectedItems.remove(node.id)
                                 }
                             },
-                            selectedKeys = selectedItems,
                             enabled = selectionState.selecting,
                         ) {
                             val currentMessageId = node.currentMessage.id
