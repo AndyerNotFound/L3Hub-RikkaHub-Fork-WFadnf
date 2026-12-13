@@ -4,16 +4,17 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,10 +58,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
-import me.rerere.rikkahub.ui.components.ai.ChatCapsule
-import me.rerere.rikkahub.ui.components.ai.ChatCapsuleDivider
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
-import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.modifier.rememberShapeByInteraction
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
@@ -67,9 +67,88 @@ import me.rerere.rikkahub.ui.theme.appButtonShadow
 import me.rerere.ui.components.SeparateWindowContent
 
 // 顶栏按钮统一尺寸：45dp 的按钮配 22.5dp 的图标（原来是 40dp/20dp，等比放大 12.5%），
-// 按钮和图标保持 2:1，圆角、间距关系都不变。
+// 按钮和图标保持 2:1；分段圆角、间距由下面的联结按钮参数统一控制。
 private val TopBarButtonSize = 45.dp
 private val TopBarButtonIconSize = 22.5.dp
+internal val TopBarConnectedButtonSpacing = 2.dp
+internal val TopBarConnectedButtonInnerCorner = 4.dp
+private val TopBarTitleSlotStartSpacing = 4.dp
+
+internal enum class TopBarButtonPosition {
+    Leading,
+    Middle,
+    Trailing,
+}
+
+/**
+ * Creates a connected-button segment. Neighboring corners stay at 4dp; the exposed end is
+ * pill-shaped at rest and tightens to 4dp while pressed. Full-width mode has square outer edges at rest.
+ */
+internal fun topBarButtonShape(
+    position: TopBarButtonPosition,
+    fullWidth: Boolean,
+    pressed: Boolean,
+): RoundedCornerShape {
+    val outerCorner = when {
+        pressed -> TopBarConnectedButtonInnerCorner
+        fullWidth -> 0.dp
+        else -> TopBarButtonSize / 2
+    }
+    val startCorner = if (position == TopBarButtonPosition.Leading) {
+        outerCorner
+    } else {
+        TopBarConnectedButtonInnerCorner
+    }
+    val endCorner = if (position == TopBarButtonPosition.Trailing) {
+        outerCorner
+    } else {
+        TopBarConnectedButtonInnerCorner
+    }
+    return RoundedCornerShape(
+        topStart = startCorner,
+        topEnd = endCorner,
+        bottomEnd = endCorner,
+        bottomStart = startCorner,
+    )
+}
+
+@Composable
+private fun rememberTopBarButtonShape(
+    position: TopBarButtonPosition,
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+): Shape {
+    val fullWidth = LocalFullWidthComponents.current
+    return rememberShapeByInteraction(
+        shape = topBarButtonShape(position, fullWidth, pressed = false),
+        pressedShape = topBarButtonShape(position, fullWidth, pressed = true),
+        interactionSource = interactionSource,
+        enabled = enabled,
+    )
+}
+
+@Composable
+private fun Modifier.topBarButtonDecoration(
+    settings: Settings,
+    hazeState: HazeState,
+    shape: Shape,
+    border: BorderStroke,
+): Modifier {
+    val effect = settings.displaySetting.effectiveBackgroundEffect
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    return this
+        .appButtonShadow(shape, 2.dp)
+        .clip(shape)
+        .background(if (effect == BackgroundEffectType.OFF) containerColor else Color.Transparent)
+        .chatInputHaze(
+            hazeState = hazeState,
+            displaySetting = settings.displaySetting,
+            containerColor = containerColor,
+            shape = shape,
+        )
+        // 描边放在模糊层之后，避免被模糊效果盖住
+        .border(border, shape)
+}
 
 @Composable
 internal fun TopBar(
@@ -92,11 +171,7 @@ internal fun TopBar(
     detailsExpanded: Boolean,
     onToggleDetails: () -> Unit,
 ) {
-    val effect = settings.displaySetting.effectiveBackgroundEffect
-    // 着色交给 chatInputHaze，按当前档位读滑杆；按钮自己只在关闭特效时铺实色
-    fun effectColor(base: Color): Color =
-        if (effect == BackgroundEffectType.OFF) base else Color.Transparent
-    // 三组顶栏控件在所有特效档位都保留 2dp 内描边，不占用额外布局空间。
+    // 分段顶栏按钮在所有特效档位都保留 2dp 内描边，不占用额外布局空间。
     val topBarBorder = BorderStroke(
         2.dp,
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -105,9 +180,9 @@ internal fun TopBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         title = {
-            // 横屏三栏的顶栏只留菜单、新建和会话菜单：文件夹在左栏管理，详情和任务树在右栏标签页里。
-            // 胶囊放在标题位：这里只拿到菜单与右侧按钮之间的剩余宽度，文件夹名超长时按这份宽度截断，
-            // 放在导航位则会顶到右边的按钮上
+            // 横屏三栏的顶栏只留菜单、新建和会话菜单：文件夹在左栏管理，
+            // 详情和任务树在右栏标签页里。胶囊放在标题位，文件夹名按剩余宽度截断，
+            // 放在导航位则会顶到右边的按钮上。
             if (!threePane) {
                 ChatFolderPill(
                     settings = settings,
@@ -117,7 +192,10 @@ internal fun TopBar(
                     onLongClick = onShowFolderPicker,
                     hazeState = hazeState,
                     border = topBarBorder,
-                    modifier = Modifier.padding(start = 2.dp),
+                    // M3 标题槽默认从导航图标后留 4dp；抵消其中 2dp，实测按钮间距为 2dp。
+                    modifier = Modifier.offset(
+                        x = TopBarConnectedButtonSpacing - TopBarTitleSlotStartSpacing,
+                    ),
                 )
             }
         },
@@ -129,34 +207,27 @@ internal fun TopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val navShape = when {
-                        LocalFullWidthComponents.current -> RoundedCornerShape(0.dp)
-                        else -> CircleShape
-                    }
-                    val navColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    val navInteractionSource = remember { MutableInteractionSource() }
+                    val navShape = rememberTopBarButtonShape(
+                        position = TopBarButtonPosition.Leading,
+                        interactionSource = navInteractionSource,
+                    )
                     // 横屏三栏里这是左栏的开合，竖屏还是把抽屉拉出来
                     Surface(
                         onClick = onOpenSidebar,
                         modifier = Modifier
                             .size(TopBarButtonSize)
-                            .appButtonShadow(navShape, 2.dp)
-                            .clip(navShape)
-                            .background(effectColor(navColor))
-                            .chatInputHaze(
-                                hazeState = hazeState,
-                                displaySetting = settings.displaySetting,
-                                containerColor = navColor,
-                                shape = navShape,
-                            )
-                            // 描边画在模糊层之后，否则会被糊掉
-                            .border(topBarBorder, navShape),
+                            .topBarButtonDecoration(settings, hazeState, navShape, topBarBorder),
                         shape = navShape,
                         color = Color.Transparent,
+                        interactionSource = navInteractionSource,
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 if (imMode) HugeIcons.ArrowLeft01 else HugeIcons.Menu03,
-                                stringResource(if (imMode) R.string.back else R.string.chat_page_open_conversation_list),
+                                stringResource(
+                                    if (imMode) R.string.back else R.string.chat_page_open_conversation_list,
+                                ),
                                 modifier = Modifier.size(TopBarButtonIconSize),
                                 // 左栏展开时按钮提亮，和详情按钮同一套反馈
                                 tint = if (threePane && sidebarOpen) {
@@ -171,21 +242,21 @@ internal fun TopBar(
             }
         },
         actions = {
-            Row(
-                modifier = Modifier.padding(end = adaptiveHorizontalPaddingValue(8.dp)),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // 与文件夹胶囊共用容器样式，多个操作之间用细线分隔。
-                ChatCapsule(
-                    displaySetting = settings.displaySetting,
-                    hazeState = hazeState,
-                    modifier = Modifier.height(TopBarButtonSize),
-                    border = topBarBorder,
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Row(
+                    modifier = Modifier.padding(end = adaptiveHorizontalPaddingValue(8.dp)),
+                    horizontalArrangement = Arrangement.spacedBy(TopBarConnectedButtonSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // 详情和任务树在横屏是右栏的标签页，顶栏不再重复两个入口
+                    // 详情和任务树在横屏是右栏的标签页，顶栏不再重复两个入口。
                     if (!threePane) {
-                        IconButton(onClick = onToggleDetails, modifier = Modifier.size(TopBarButtonSize)) {
+                        TopBarConnectedIconButton(
+                            onClick = onToggleDetails,
+                            position = TopBarButtonPosition.Leading,
+                            settings = settings,
+                            hazeState = hazeState,
+                            border = topBarBorder,
+                        ) {
                             Icon(
                                 HugeIcons.Layers01,
                                 stringResource(R.string.chat_page_details_button),
@@ -199,30 +270,47 @@ internal fun TopBar(
                             )
                         }
 
-                        ChatCapsuleDivider()
-
-                        IconButton(onClick = onShowTaskTree, modifier = Modifier.size(TopBarButtonSize)) {
+                        TopBarConnectedIconButton(
+                            onClick = onShowTaskTree,
+                            position = TopBarButtonPosition.Middle,
+                            settings = settings,
+                            hazeState = hazeState,
+                            border = topBarBorder,
+                        ) {
                             Icon(
                                 HugeIcons.Flowchart01,
                                 stringResource(R.string.chat_task_tree_button),
                                 modifier = Modifier.size(TopBarButtonIconSize),
                             )
                         }
-
-                        ChatCapsuleDivider()
                     }
 
-                    IconButton(onClick = { onNewChat() }, modifier = Modifier.size(TopBarButtonSize)) {
-                        Icon(HugeIcons.PencilEdit01, stringResource(R.string.chat_page_new_conversation), modifier = Modifier.size(TopBarButtonIconSize))
+                    TopBarConnectedIconButton(
+                        onClick = onNewChat,
+                        position = if (threePane) {
+                            TopBarButtonPosition.Leading
+                        } else {
+                            TopBarButtonPosition.Middle
+                        },
+                        settings = settings,
+                        hazeState = hazeState,
+                        border = topBarBorder,
+                    ) {
+                        Icon(
+                            HugeIcons.PencilEdit01,
+                            stringResource(R.string.chat_page_new_conversation),
+                            modifier = Modifier.size(TopBarButtonIconSize),
+                        )
                     }
-
-                    ChatCapsuleDivider()
 
                     ChatPageMenu(
                         enabled = hasMessages,
                         onShowOverview = onShowOverview,
                         onExport = onExport,
                         onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
+                        settings = settings,
+                        hazeState = hazeState,
+                        border = topBarBorder,
                     )
                 }
             }
@@ -246,35 +334,65 @@ private fun ChatFolderPill(
     border: BorderStroke,
     modifier: Modifier = Modifier,
 ) {
-    ChatCapsule(
-        displaySetting = settings.displaySetting,
-        hazeState = hazeState,
-        modifier = modifier.height(TopBarButtonSize),
-        border = border,
-    ) {
-        Row(
-            modifier = Modifier
-                .height(TopBarButtonSize)
-                .combinedClickable(
-                    enabled = status != ChatStatus.Archived,
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.chat_page_edit_title),
-                    onLongClickLabel = stringResource(R.string.chat_page_folder_pill),
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChatStatusIndicator(status)
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = folderName ?: stringResource(R.string.chat_page_folder_unfiled),
-                modifier = Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val interactionSource = remember { MutableInteractionSource() }
+    val enabled = status != ChatStatus.Archived
+    val shape = rememberTopBarButtonShape(
+        position = TopBarButtonPosition.Trailing,
+        interactionSource = interactionSource,
+        enabled = enabled,
+    )
+
+    Row(
+        modifier = modifier
+            .height(TopBarButtonSize)
+            .topBarButtonDecoration(settings, hazeState, shape, border)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.chat_page_edit_title),
+                onLongClickLabel = stringResource(R.string.chat_page_folder_pill),
+                onClick = onClick,
+                onLongClick = onLongClick,
             )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChatStatusIndicator(status)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = folderName ?: stringResource(R.string.chat_page_folder_unfiled),
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TopBarConnectedIconButton(
+    onClick: () -> Unit,
+    position: TopBarButtonPosition,
+    settings: Settings,
+    hazeState: HazeState,
+    border: BorderStroke,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberTopBarButtonShape(position, interactionSource)
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .size(TopBarButtonSize)
+            .topBarButtonDecoration(settings, hazeState, shape, border),
+        shape = shape,
+        color = Color.Transparent,
+        interactionSource = interactionSource,
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            content()
         }
     }
 }
@@ -286,6 +404,9 @@ private fun ChatPageMenu(
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: (() -> Unit)?,
+    settings: Settings,
+    hazeState: HazeState,
+    border: BorderStroke,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -317,7 +438,13 @@ private fun ChatPageMenu(
     }
 
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(TopBarButtonSize)) {
+        TopBarConnectedIconButton(
+            onClick = { expanded = true },
+            position = TopBarButtonPosition.Trailing,
+            settings = settings,
+            hazeState = hazeState,
+            border = border,
+        ) {
             Icon(
                 HugeIcons.MoreVertical,
                 stringResource(R.string.more_options),
