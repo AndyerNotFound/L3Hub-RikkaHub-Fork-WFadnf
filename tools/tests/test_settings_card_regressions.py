@@ -47,6 +47,31 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
+    def test_assistant_cards_share_home_columns_without_changing_other_subpages(self):
+        grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
+        self.assertIn("if (cardLayout) SettingsGridColumns else GridCells.Fixed(1)", grid)
+        self.assertIn("ScrollMoveMode.INSERT", grid)
+        self.assertIn("if (!filtering) onMove(", grid)
+        self.assertIn("longPressReorder(dragging, enabled = !filtering)", grid)
+        page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
+        self.assertIn("settings.displaySetting.settingsCardLayout", page)
+        self.assertIn("canDelete = settings.assistants.size > 1", page)
+        self.assertNotIn("LocalSettingsCards provides", page)
+        self.assertNotIn(".animateItem()", page)
+
+    def test_assistant_transform_pairs_only_the_card_with_its_detail(self):
+        assistant = UI / "pages/assistant"
+        source = (assistant / "AssistantPage.kt").read_text(encoding="utf-8")
+        detail = (assistant / "detail/AssistantDetailPage.kt").read_text(encoding="utf-8")
+        transition = (assistant / "AssistantCardTransition.kt").read_text(encoding="utf-8")
+        self.assertIn("assistantCardBounds(assistant.id.toString())", source)
+        self.assertIn("assistantCardBounds(id)", detail)
+        self.assertIn("if (!LocalAnimationsEnabled.current) return this", transition)
+        self.assertIn('rememberSharedContentState("assistant.card.$id")', transition)
+        self.assertIn("initialState.metadata[CardSource]", transition)
+        self.assertIn("targetState.metadata[CardSource]", transition)
+        self.assertIn("NavDisplay.predictivePopTransitionSpec", transition)
+
     def test_home_grid_preserves_scaffold_and_bottom_insets(self):
         source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
         self.assertIn("LazyVerticalGrid(", source)

@@ -101,6 +101,8 @@ import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.ScreenContent
+import me.rerere.rikkahub.ui.pages.assistant.AssistantCardSourceMetadata
+import me.rerere.rikkahub.ui.pages.assistant.rememberAssistantDetailTransitions
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
@@ -465,6 +467,7 @@ open class RouteActivity : ComponentActivity() {
             }
         }
 
+        val assistantTransitions = rememberAssistantDetailTransitions()
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides navigator,
@@ -484,6 +487,7 @@ open class RouteActivity : ComponentActivity() {
                 ) {
                     NavDisplay(
                         backStack = backStack,
+                        sharedTransitionScope = this@SharedTransitionLayout,
                         entryDecorators = listOf(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
@@ -510,6 +514,12 @@ open class RouteActivity : ComponentActivity() {
                         entryProvider = { key ->
                             val screen = key as Screen
                             val metadata = when (screen) {
+                                Screen.Assistant -> if (settings.displaySetting.settingsCardLayout) {
+                                    AssistantCardSourceMetadata
+                                } else {
+                                    emptyMap()
+                                }
+                                is Screen.AssistantDetail -> assistantTransitions
                                 Screen.Home -> ListDetailSceneStrategy.listPane(
                                     detailPlaceholder = { HomeDetailPlaceholder() },
                                 )

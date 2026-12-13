@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.assistant
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,18 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -35,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,28 +39,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Copy01
-import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.ItemAction
-import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
-import me.rerere.rikkahub.ui.components.ui.Tag
-import me.rerere.rikkahub.ui.components.ui.TagType
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.glassFilterChipColors
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
@@ -71,9 +59,9 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.EditState
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantImporter
-import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.Checkbox
 import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -82,6 +70,11 @@ import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.uuid.Uuid
+
+private val TagSelectionSaver = listSaver<Set<Uuid>, String>(
+    save = { ids -> ids.map { it.toString() } },
+    restore = { ids -> ids.mapTo(mutableSetOf()) { Uuid.parse(it) } },
+)
 
 @Composable
 fun AssistantPage(vm: AssistantVM = koinViewModel()) {
@@ -93,24 +86,27 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     // 搜索关键词状态
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     // 标签过滤状态
-    var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
+    var selectedTagIds by rememberSaveable(stateSaver = TagSelectionSaver) {
+        mutableStateOf(emptySet<Uuid>())
+    }
     // 待删除的助手
     var deleteTarget by remember { mutableStateOf<Assistant?>(null) }
     // 待复制的助手(仅在有独立记忆时需要询问是否一并复制)
     var cloneTarget by remember { mutableStateOf<Assistant?>(null) }
     var cloneWithMemories by remember { mutableStateOf(false) }
 
-    // 根据搜索关键词和选中的标签过滤助手
-    val filteredAssistants = remember(settings.assistants, selectedTagIds, searchQuery) {
-        settings.assistants.filter { assistant ->
-            val matchesSearch = searchQuery.isBlank() ||
-                assistant.name.contains(searchQuery, ignoreCase = true)
-            val matchesTags = selectedTagIds.isEmpty() ||
-                assistant.tags.any { tagId -> tagId in selectedTagIds }
-            matchesSearch && matchesTags
-        }
+    val cardLayout = settings.displaySetting.settingsCardLayout
+    val barColors = if (cardLayout) {
+        TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+    } else {
+        CustomColors.topBarColors
+    }
+    val tagNames = remember(settings.assistantTags) { settings.assistantTags.associate { it.id to it.name } }
+    // 详情页可能移除最后一个使用该标签的助手，返回时不要留下无法取消的筛选。
+    LaunchedEffect(tagNames, settings.init) {
+        if (!settings.init) selectedTagIds = selectedTagIds.intersect(tagNames.keys)
     }
 
     Scaffold(
@@ -131,11 +127,11 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
+                colors = barColors,
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = barColors.containerColor,
     ) {
         Column(
             modifier = Modifier
@@ -145,17 +141,6 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 .consumeWindowInsets(it),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val lazyListState = rememberLazyListState()
-            val isFiltering = selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
-            val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-                if (!isFiltering) {
-                    val newAssistants = settings.assistants.toMutableList().apply {
-                        add(to.index, removeAt(from.index))
-                    }
-                    vm.updateSettings { it.copy(assistants = newAssistants) }
-                }
-            }
-
             // 搜索框
             TextField(
                 value = searchQuery,
@@ -194,48 +179,44 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 }
             )
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                state = lazyListState,
-            ) {
-                items(filteredAssistants, key = { assistant -> assistant.id }) { assistant ->
-                    ReorderableItem(
-                        state = reorderableState,
-                        key = assistant.id,
-                    ) { isDragging ->
-                        val memories by vm.getMemories(assistant).collectAsStateWithLifecycle(
-                            initialValue = emptyList(),
-                        )
-                        AssistantItem(
-                            assistant = assistant,
-                            settings = settings,
-                            memories = memories,
-                            onEdit = {
-                                navController.navigate(Screen.AssistantDetail(id = assistant.id.toString()))
-                            },
-                            onCopy = {
-                                // 全局记忆是共享的, 复制后的助手本来就能读到, 无需询问
-                                if (!assistant.useGlobalMemory && memories.isNotEmpty()) {
-                                    cloneWithMemories = false
-                                    cloneTarget = assistant
-                                } else {
-                                    vm.copyAssistant(assistant)
-                                }
-                            },
-                            onDelete = {
-                                deleteTarget = assistant
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateItem()
-                                .then(longPressReorder(isDragging, enabled = !isFiltering))
-                        )
-                    }
-                }
+            AssistantGrid(
+                assistants = settings.assistants,
+                cardLayout = cardLayout,
+                searchQuery = searchQuery,
+                selectedTagIds = selectedTagIds,
+                onMove = vm::moveAssistant,
+                modifier = Modifier.fillMaxSize().imePadding(),
+            ) { assistant, dragModifier ->
+                val memories by remember(vm, assistant.memoryId) {
+                    vm.getMemories(assistant)
+                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                AssistantItem(
+                    assistant = assistant,
+                    tags = assistant.tags.mapNotNull(tagNames::get),
+                    memoryCount = memories.size,
+                    canDelete = settings.assistants.size > 1,
+                    cardLayout = cardLayout,
+                    onEdit = {
+                        navController.navigate(Screen.AssistantDetail(id = assistant.id.toString())) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onCopy = {
+                        // 全局记忆是共享的，复制后的助手本来就能读到，无需询问。
+                        if (!assistant.useGlobalMemory && memories.isNotEmpty()) {
+                            cloneWithMemories = false
+                            cloneTarget = assistant
+                        } else {
+                            vm.copyAssistant(assistant)
+                        }
+                    },
+                    onDelete = { deleteTarget = assistant },
+                    modifier = if (cardLayout) {
+                        dragModifier.assistantCardBounds(assistant.id.toString())
+                    } else {
+                        dragModifier
+                    },
+                )
             }
         }
     }
@@ -294,10 +275,7 @@ private fun AssistantTagsFilterRow(
     if (settings.assistantTags.isNotEmpty()) {
         val tagsListState = rememberLazyListState()
         val tagsReorderableState = rememberReorderableLazyListState(tagsListState) { from, to ->
-            val newTags = settings.assistantTags.toMutableList().apply {
-                add(to.index, removeAt(from.index))
-            }
-            vm.updateSettings { it.copy(assistantTags = newTags) }
+            vm.moveTag(from.key as Uuid, to.key as Uuid)
         }
 
         LazyRow(
@@ -415,106 +393,6 @@ private fun AssistantCreationSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AssistantItem(
-    assistant: Assistant,
-    settings: Settings,
-    modifier: Modifier = Modifier,
-    memories: List<MemoryFile>,
-    onEdit: () -> Unit,
-    onCopy: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onEdit,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            UIAvatar(
-                name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                value = assistant.avatar,
-                // 头像的 sharedElement 交给整卡的容器变换，两层一起上会互相打架
-                modifier = Modifier.size(48.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-
-                Text(
-                    text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (assistant.enableMemory) {
-                        Tag(type = TagType.SUCCESS) {
-                            Text(stringResource(R.string.assistant_page_memory_count, memories.size))
-                        }
-                    }
-
-                    if (assistant.tags.isNotEmpty()) {
-                        assistant.tags.take(2).fastForEach { tagId ->
-                            val tag = settings.assistantTags.find { it.id == tagId }
-                                ?: return@fastForEach
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                            ) {
-                                Text(
-                                    text = tag.name,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                        if (assistant.tags.size > 2) {
-                            Text(
-                                text = "+${assistant.tags.size - 2}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            ItemActionMenu(
-                actions = listOf(
-                    ItemAction(
-                        text = stringResource(R.string.assistant_page_clone),
-                        icon = HugeIcons.Copy01,
-                        onClick = onCopy,
-                    ),
-                    ItemAction(
-                        text = stringResource(R.string.assistant_page_delete),
-                        icon = HugeIcons.Delete01,
-                        destructive = true,
-                        enabled = settings.assistants.size > 1,
-                        onClick = onDelete,
-                    ),
-                )
-            )
         }
     }
 }

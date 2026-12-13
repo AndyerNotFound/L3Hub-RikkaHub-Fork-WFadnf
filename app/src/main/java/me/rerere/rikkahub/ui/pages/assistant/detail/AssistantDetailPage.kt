@@ -58,6 +58,8 @@ import me.rerere.rikkahub.data.model.Tag as DataTag
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.pages.assistant.assistantCardBounds
 import me.rerere.rikkahub.ui.pages.setting.SettingsLink
 import me.rerere.rikkahub.ui.pages.setting.SettingsLinkGroup
 import me.rerere.rikkahub.ui.pages.setting.SettingsSection
@@ -85,6 +87,11 @@ fun AssistantDetailPage(id: String) {
     val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
 
+    val containerModifier = if (LocalSettings.current.displaySetting.settingsCardLayout) {
+        Modifier.assistantCardBounds(id)
+    } else {
+        Modifier
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -108,7 +115,7 @@ fun AssistantDetailPage(id: String) {
                 colors = CustomColors.topBarColors
             )
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = containerModifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.topBarColors.containerColor
     ) { innerPadding ->
         LazyColumn(

@@ -110,7 +110,6 @@ fun UIAvatar(
     onClick: (() -> Unit)? = null
 ) {
     val filesManager: FilesManager = koinInject()
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var showPickOption by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
@@ -172,70 +171,7 @@ fun UIAvatar(
             tonalElevation = 4.dp,
             color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
-            BoxWithConstraints(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                when (value) {
-                    is Avatar.Image -> {
-                        if (value.crop != null) {
-                            CroppedImage(
-                                model = value.url,
-                                crop = value.crop,
-                                modifier = Modifier.fillMaxSize(),
-                                // 头像通常只有几十 dp，按实际像素解码就够；4K 动图按原尺寸解会白吃内存
-                                requestSize = with(density) { maxWidth.roundToPx() }
-                                    .coerceIn(96, 1024),
-                            )
-                        } else {
-                            AsyncImage(
-                                model = value.url,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                    }
-
-                    is Avatar.Video -> {
-                        // 列表里几十个小头像各挂一个解码器会非常耗电：够大的头像才真正播放，
-                        // 其余位置显示一帧封面
-                        if (videoPlayback || maxWidth >= 72.dp) {
-                            VideoSurface(
-                                model = value.url,
-                                modifier = Modifier.fillMaxSize(),
-                                maxVideoSize = 512,
-                            )
-                        } else {
-                            VideoThumbnail(
-                                model = value.url,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-
-                    is Avatar.Emoji -> {
-                        Text(
-                            text = value.content,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 15.sp,
-                                // 大头像里表情跟着放大，小头像保持原来的 30sp 上限
-                                maxFontSize = maxOf(30f, maxWidth.value * 0.45f).sp,
-                            ),
-                            lineHeight = 0.8.em,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(5.dp)
-                        )
-                    }
-
-                    is Avatar.Dummy -> {
-                        ProceduralAvatar(
-                            name = name,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-            }
+            AvatarContent(name, value, videoPlayback)
         }
 
         // Show edit icon when editable
@@ -390,6 +326,76 @@ fun UIAvatar(
                 }
             }
         )
+    }
+}
+
+/** 仅绘制头像。只读列表不需要图片选择器，也不能让头像截走整行的点击或长按。 */
+@Composable
+internal fun AvatarContent(name: String, value: Avatar, videoPlayback: Boolean = false) {
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when (value) {
+            is Avatar.Image -> {
+                if (value.crop != null) {
+                    CroppedImage(
+                        model = value.url,
+                        crop = value.crop,
+                        modifier = Modifier.fillMaxSize(),
+                        // 头像通常只有几十 dp，按实际像素解码就够；4K 动图按原尺寸解会白吃内存
+                        requestSize = with(density) { maxWidth.roundToPx() }
+                            .coerceIn(96, 1024),
+                    )
+                } else {
+                    AsyncImage(
+                        model = value.url,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+
+            is Avatar.Video -> {
+                // 列表里几十个小头像各挂一个解码器会非常耗电：够大的头像才真正播放，
+                // 其余位置显示一帧封面
+                if (videoPlayback || maxWidth >= 72.dp) {
+                    VideoSurface(
+                        model = value.url,
+                        modifier = Modifier.fillMaxSize(),
+                        maxVideoSize = 512,
+                    )
+                } else {
+                    VideoThumbnail(
+                        model = value.url,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            is Avatar.Emoji -> {
+                Text(
+                    text = value.content,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 15.sp,
+                        // 大头像里表情跟着放大，小头像保持原来的 30sp 上限
+                        maxFontSize = maxOf(30f, maxWidth.value * 0.45f).sp,
+                    ),
+                    lineHeight = 0.8.em,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(5.dp)
+                )
+            }
+
+            is Avatar.Dummy -> {
+                ProceduralAvatar(
+                    name = name,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
     }
 }
 

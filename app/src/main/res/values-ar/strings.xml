@@ -836,8 +836,8 @@
   <string name="setting_display_page_show_updates_desc">ما إذا كان سيتم عرض إشعارات تحديث التطبيق</string>
   <string name="setting_display_page_show_updates_title">إظهار التحديثات</string>
   <string name="setting_display_page_show_user_avatar_desc">تحديد ما إذا كان سيتم عرض صورة المستخدم الرمزية في رسائل الدردشة</string>
-  <string name="setting_display_page_settings_cards_title">بطاقات الإعدادات</string>
-  <string name="setting_display_page_settings_cards_desc">عرض الخيارات في صفحة الإعدادات الرئيسية على شكل بطاقات مجمّعة</string>
+  <string name="setting_display_page_settings_cards_title">تخطيط البطاقات</string>
+  <string name="setting_display_page_settings_cards_desc">عرض صفحة الإعدادات الرئيسية وقائمة المساعدين على شكل شبكة من البطاقات</string>
   <string name="setting_display_page_show_user_avatar_title">إظهار صورة المستخدم الرمزية</string>
   <string name="setting_display_page_skip_crop_image_desc">تخطي واجهة الاقتصاص بعد استيراد الصور أو التقاطها</string>
   <string name="setting_display_page_skip_crop_image_title">تخطي تعديل الصور</string>
