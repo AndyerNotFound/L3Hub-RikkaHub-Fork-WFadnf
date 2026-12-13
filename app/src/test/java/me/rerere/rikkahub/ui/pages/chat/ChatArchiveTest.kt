@@ -39,7 +39,7 @@ class ChatArchiveTest {
                     TopBar(
                         hazeState = rememberHazeState(),
                         settings = settings,
-                        conversationTitle = "Archived conversation",
+                        conversationTitle = if (status.value == ChatStatus.Archived) "Achieve" else "Work",
                         noticeCount = 0,
                         onShowNotices = {},
                         status = status.value,

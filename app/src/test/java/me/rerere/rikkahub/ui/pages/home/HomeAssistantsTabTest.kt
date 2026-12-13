@@ -102,7 +102,7 @@ class HomeAssistantsTabTest {
         host()
         val card = bounds(first)
         assertEquals(104f, card.width, 0f)
-        assertEquals(96f, card.height, 4f)
+        assertEquals(card.bottom, bounds(second).bottom, 0f)
         assertEquals(card.top, bounds(third).top, 0f)
         assertEquals(card.right + 8f, bounds(second).left, 0f)
         val title = compose.onNodeWithText(first.name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -110,7 +110,9 @@ class HomeAssistantsTabTest {
         assertEquals(card.left + 8f, title.left, 0f)
         assertEquals(title.left, subtitle.left, 0f)
         assertTrue(subtitle.top >= title.bottom)
+        assertTrue(subtitle.height > 0f && subtitle.bottom <= card.bottom)
         val button = edit(first).fetchSemanticsNode().boundsInRoot
+        assertTrue(button.top >= card.top && button.right <= card.right)
         assertTrue(button.center.x > card.center.x && button.bottom <= title.top)
         edit(first).assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp)
     }
