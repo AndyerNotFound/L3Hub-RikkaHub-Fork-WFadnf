@@ -474,7 +474,7 @@ data class DisplaySetting(
     val enableQuoteHighlight: Boolean = false,
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,
-    val inputLayoutStyle: InputLayoutStyle = InputLayoutStyle.DOUBLE,
+    val inputLayoutStyle: InputLayoutStyle = InputLayoutStyle.SINGLE,
     val showToolCallOutput: Boolean = true,
     val uiCornerRadius: Int = 24,
     // 输入框卡片的内边距，和圆角一起决定内部元素是否和外框同心

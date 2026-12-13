@@ -11,6 +11,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -199,8 +205,8 @@ fun ChatInput(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    // 全宽模式下输入框也和屏幕两边齐平，圆角收成直角
-    val containerShape = adaptiveShape(settings.displaySetting.uiCornerRadius.dp)
+    val singleLine = settings.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
+    val containerShape = if (singleLine) RoundedCornerShape(32.dp) else adaptiveShape(settings.displaySetting.uiCornerRadius.dp)
     // 内层圆角按固定的 8dp 内缩算，左右内边距怎么调都不会影响上下观感
     val innerShape = adaptiveShape((settings.displaySetting.uiCornerRadius - 8).coerceAtLeast(2).dp)
     var isEditingReasoning by remember { mutableStateOf(false) }
@@ -219,11 +225,9 @@ fun ChatInput(
     // 单行输入框的展开状态提到卡片外面：空会话里要给卡片预留展开后的高度，
     // 底栏总高度在收放时保持不变，英雄卡和页面其余部分就不用跟着每帧重新量一遍
     val density = LocalDensity.current
-    val singleLine = settings.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
     var fieldFocused by remember { mutableStateOf(false) }
-    var oneLineHeightPx by remember { mutableIntStateOf(0) }
     val hasContent by remember(state) {
-        derivedStateOf { state.textContent.text.isNotEmpty() }
+        derivedStateOf { state.textContent.text.isNotEmpty() || state.messageContent.isNotEmpty() }
     }
     // 唤起输入法（或框里已经有内容）时从一行展开成两行
     val expanded = singleLine && (fieldFocused || hasContent)
@@ -232,20 +236,7 @@ fun ChatInput(
         animationSpec = rememberFixedSpec(380, ChatInputExpandEasing),
         label = "chatInputExpand",
     )
-    // 按钮行固定 48dp：点击区域留够，行高定了上下留白才能算准
-    val actionRowHeight = 48.dp
-    val oneLineHeight = with(density) { oneLineHeightPx.toDp() }
-        .takeIf { it > 0.dp } ?: 56.dp
-    // 收起时按钮跟单行文字居中对齐；两种状态共用同一个下边距，
-    // 所以容器向上长高时按钮的屏幕坐标保持不变
-    val actionRowInset = ((oneLineHeight - actionRowHeight) / 2f)
-        .coerceAtLeast(0.dp)
-    // 展开后卡片比收起时高出的部分，全部来自文字下边距
-    val expansionHeight = if (singleLine) {
-        actionRowInset + actionRowHeight + 4.dp
-    } else {
-        0.dp
-    }
+    val expansionHeight = 48.dp
     // 收起时的卡片高度：只在完全收起时记录，给空会话预留展开后的卡片槽位
     var collapsedCardHeightPx by remember { mutableIntStateOf(0) }
     // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
@@ -348,6 +339,9 @@ fun ChatInput(
     // 键盘动画期间 inset 每帧都在变；这里连带「是否可见」也不读进组合，
     // 只在收起来的那一下交还焦点，输入区不跟着键盘动画重组
     val imeInsets = WindowInsets.ime
+    val imeVisible by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val margin by animateDpAsState(if (expanded && imeVisible) 8.dp else 24.dp, label = "composerMargin")
+    val outline = MaterialTheme.colorScheme.outlineVariant
     LaunchedEffect(imeInsets, density) {
         snapshotFlow { imeInsets.getBottom(density) > 0 }
             .filter { !it }
@@ -442,15 +436,15 @@ fun ChatInput(
                     },
                 )
                 // 全宽模式下输入框贴到屏幕左右边，键盘 inset 与导航栏 inset 仍然保留
-                .adaptiveHorizontalPadding(8.dp)
-                .padding(bottom = 8.dp + liftedBy)
+                .then(if (singleLine) Modifier.padding(horizontal = margin) else Modifier.adaptiveHorizontalPadding(8.dp))
+                .padding(bottom = (if (singleLine) margin else 8.dp) + liftedBy)
                 // 内容贴底对齐：输入框向上长高时按钮的屏幕位置不动。
                 // 空会话里输入区是顶部钉住、向下生长的，槽位已经是定值，容器高度不该再跟着
                 // 每一次测量走一段动画：animateContentSize 会把槽位里 1px 的抖动抹成一段
                 // 300ms 的高矮动画，底栏高度逐帧变，英雄卡和输入区抬升量就跟着逐帧重排。
                 // 贴底以后才需要这段平滑：清单、消息队列、编辑提示条进出都靠它。
                 .then(
-                    if (pinContentToTop) Modifier
+                    if (pinContentToTop || singleLine) Modifier
                     else Modifier.motionContentSize(alignment = Alignment.BottomStart)
                 )
                 // 进入/退出编辑时带上模糊：提示条收放和输入区变高变矮是一段动画，
@@ -573,6 +567,54 @@ fun ChatInput(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val rowSlideSpec = rememberSlideSpec<IntOffset>()
+                        val rowScaleSpec = rememberSlideSpec<Float>()
+                        val rowFadeSpec = rememberEffectsSpec<Float>()
+                        val rowEnter: EnterTransition =
+                            slideInVertically(rowSlideSpec) { it / 2 } +
+                                fadeIn(rowFadeSpec) +
+                                scaleIn(rowScaleSpec, initialScale = 0.96f)
+                        val rowExit: ExitTransition =
+                            slideOutVertically(rowSlideSpec) { it / 2 } +
+                                fadeOut(rowFadeSpec) +
+                                scaleOut(rowScaleSpec, targetScale = 0.96f)
+                        AnimatedVisibility(
+                            visible = voiceState.phase != VoicePhase.Off,
+                            enter = rowEnter,
+                            exit = rowExit,
+                        ) {
+                            Column {
+                                VoiceModeRow(
+                                    state = voiceState,
+                                    onStop = onStopVoiceMode,
+                                    onRetry = { onStartVoiceMode?.invoke() },
+                                )
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = state.messageContent.isNotEmpty(),
+                            enter = rowEnter,
+                            exit = rowExit,
+                        ) {
+                            MediaFileInputRow(state = state)
+                        }
+                        // 必须在 TextInputRow 外面：单行布局的按钮以 TextInputRow 整体高度居中，
+                        // 提示条排在 TextField 之前会把按钮顶到输入框上部
+                        AnimatedVisibility(
+                            visible = state.isEditing(),
+                            enter = rowEnter,
+                            exit = rowExit,
+                        ) {
+                            EditingBanner(
+                                state = state,
+                                shape = innerShape,
+                                onEditReasoning = { isEditingReasoning = true },
+                            )
+                        }
+
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -582,6 +624,14 @@ fun ChatInput(
                                     cardHeightPx = size.height
                                 }
                                 .then(revealFloatingBarModifier)
+                                .then(if (singleLine) Modifier.drawBehind {
+                                    val half = 1.dp.toPx()
+                                    drawRoundRect(
+                                        color = outline, topLeft = Offset(-half, -half),
+                                        size = Size(size.width + 2 * half, size.height + 2 * half),
+                                        cornerRadius = CornerRadius(33.dp.toPx()), style = Stroke(2 * half),
+                                    )
+                                } else Modifier)
                                 .clip(containerShape)
                                 .chatInputHaze(
                                     hazeState = hazeState,
@@ -591,7 +641,7 @@ fun ChatInput(
                                 ),
                             shape = containerShape,
                             tonalElevation = 0.dp,
-                            border = BorderStroke(
+                            border = if (singleLine) null else BorderStroke(
                                 1.dp,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             ),
@@ -603,63 +653,12 @@ fun ChatInput(
                             },
                         ) {
                             Column(
-                                modifier = Modifier.padding(
+                                modifier = if (singleLine) Modifier.padding(8.dp) else Modifier.padding(
                                     horizontal = settings.displaySetting.inputPadding.dp,
                                     vertical = 4.dp,
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                // 内容行（语音 / 附件 / 编辑横幅）的出现与收起：
-                                // 旧的向下滑走、新的从下方滑入，fade+scale 一起收，ImageToolbox 同款曲线，
-                                // 进出同参同档；卡片整体高度由外层 motionContentSize 负责，这里只做行内动效
-                                val rowSlideSpec = rememberSlideSpec<IntOffset>()
-                                val rowScaleSpec = rememberSlideSpec<Float>()
-                                val rowFadeSpec = rememberEffectsSpec<Float>()
-                                val rowEnter: EnterTransition =
-                                    slideInVertically(rowSlideSpec) { it / 2 } +
-                                        fadeIn(rowFadeSpec) +
-                                        scaleIn(rowScaleSpec, initialScale = 0.96f)
-                                val rowExit: ExitTransition =
-                                    slideOutVertically(rowSlideSpec) { it / 2 } +
-                                        fadeOut(rowFadeSpec) +
-                                        scaleOut(rowScaleSpec, targetScale = 0.96f)
-                                AnimatedVisibility(
-                                    visible = voiceState.phase != VoicePhase.Off,
-                                    enter = rowEnter,
-                                    exit = rowExit,
-                                ) {
-                                    Column {
-                                        VoiceModeRow(
-                                            state = voiceState,
-                                            onStop = onStopVoiceMode,
-                                            onRetry = { onStartVoiceMode?.invoke() },
-                                        )
-                                        androidx.compose.material3.HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        )
-                                    }
-                                }
-                                AnimatedVisibility(
-                                    visible = state.messageContent.isNotEmpty(),
-                                    enter = rowEnter,
-                                    exit = rowExit,
-                                ) {
-                                    MediaFileInputRow(state = state)
-                                }
-                                // 必须在 TextInputRow 外面：单行布局的按钮以 TextInputRow 整体高度居中，
-                                // 提示条排在 TextField 之前会把按钮顶到输入框上部
-                                AnimatedVisibility(
-                                    visible = state.isEditing(),
-                                    enter = rowEnter,
-                                    exit = rowExit,
-                                ) {
-                                    EditingBanner(
-                                        state = state,
-                                        shape = innerShape,
-                                        onEditReasoning = { isEditingReasoning = true },
-                                    )
-                                }
-
                                 val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
                                     settings.getQuickMessagesOfAssistant(assistant)
                                 }
@@ -667,30 +666,27 @@ fun ChatInput(
                                 if (loading || asrState.isRecording) {
                                     KeepScreenOn()
                                 }
-                                val asrButton: @Composable () -> Unit = {
-                                    if (!voiceState.isActive && (asrState.isAvailable || asrState.isRecording)) {
-                                        AsrButton(
-                                            state = asrState,
-                                            onClick = {
-                                                when (asrState.status) {
-                                                    ASRStatus.Listening -> asr.stop()
-                                                    ASRStatus.Idle, ASRStatus.Error -> {
-                                                        if (!asrPermission.allRequiredPermissionsGranted) {
-                                                            asrPermission.requestPermissions()
-                                                        } else {
-                                                            asrBaseText = state.textContent.text.toString()
-                                                            asr.start { transcript ->
-                                                                val spacer =
-                                                                    if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
-                                                                state.setMessageText(asrBaseText + spacer + transcript)
-                                                            }
-                                                        }
-                                                    }
-                                                    ASRStatus.Connecting, ASRStatus.Stopping -> {}
+                                val toggleMic: () -> Unit = {
+                                    when (asrState.status) {
+                                        ASRStatus.Listening -> asr.stop()
+                                        ASRStatus.Idle, ASRStatus.Error -> {
+                                            if (!asrPermission.allRequiredPermissionsGranted) {
+                                                asrPermission.requestPermissions()
+                                            } else {
+                                                asrBaseText = state.textContent.text.toString()
+                                                asr.start { transcript ->
+                                                    val spacer =
+                                                        if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
+                                                    state.setMessageText(asrBaseText + spacer + transcript)
                                                 }
                                             }
-                                        )
+                                        }
+                                        ASRStatus.Connecting, ASRStatus.Stopping -> {}
                                     }
+                                }
+                                val mic = !voiceState.isActive && (asrState.isAvailable || asrState.isRecording)
+                                val asrButton: @Composable () -> Unit = {
+                                    if (mic) AsrButton(state = asrState, onClick = toggleMic)
                                 }
                                 val interjectButton: @Composable () -> Unit = {
                                     if (loading && settings.enableMessageQueue && !state.isEmpty()) {
@@ -733,7 +729,6 @@ fun ChatInput(
                                     // 文字带升到上一行，下一行的按钮组留在原地不动
                                     // 卡片左右内边距变大时，把输入框自己的内缩减回去，
                                     // 文字可用宽度保持不变，行数就不会因为拖滑块而变
-                                    val inputInsetFix = (settings.displaySetting.inputPadding - 8).coerceAtLeast(0)
                                     val collapsedPlaceholder = stringResource(R.string.chat_input_placeholder)
                                     val modelName = chatModel?.displayName
                                     val expandedPlaceholder = if (modelName != null) {
@@ -741,32 +736,32 @@ fun ChatInput(
                                     } else {
                                         collapsedPlaceholder
                                     }
-                                    val leadingActions: @Composable () -> Unit = {
-                                        ActionIconButton(onClick = onMoreClick) {
-                                            Icon(
-                                                imageVector = HugeIcons.Add01,
-                                                contentDescription = stringResource(R.string.more_options),
+                                    val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
+                                    ComposerRow(
+                                        actions = ComposerActions(loading, !state.isEmpty(), visibleQueue.items.any { it is QueuedMessage }),
+                                        progress = expandProgress,
+                                        mic = mic,
+                                        recording = asrState.isRecording,
+                                        toggleMic = toggleMic,
+                                        cancel = onCancelClick,
+                                        send = { sendMessage() },
+                                        holdSend = { sendMessageWithoutAnswer() },
+                                        interject = onInterjectClick,
+                                        resume = onResumeMessageQueue,
+                                        more = onMoreClick,
+                                        selectModel = {
+                                            if (reasoningSupported) showReasoningPicker = true else modelListState.open()
+                                        },
+                                        model = { unit ->
+                                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, unit)
+                                        },
+                                        quick = { width, last ->
+                                            QuickMessageButton(
+                                                quickMessages, guideMessages, state, onAddGuidance,
+                                                onSendAsGuidance, width, last,
                                             )
-                                        }
-                                        // 一直显示：长按它是把输入框内容当引导发出去的入口，
-                                        // 没有预设时也得能按，否则这个手势就藏起来了
-                                        QuickMessageButton(
-                                            quickMessages = quickMessages,
-                                            guideMessages = guideMessages,
-                                            state = state,
-                                            onAddGuidance = onAddGuidance,
-                                            onSendAsGuidance = onSendAsGuidance,
-                                        )
-                                    }
-                                    // 模型与思考强度都收进左侧胶囊，右侧只留输入相关按钮
-                                    val reasoningSupported =
-                                        chatModel?.abilities?.contains(ModelAbility.REASONING) == true
-                                    val trailingActions: @Composable () -> Unit = {
-                                        asrButton()
-                                        interjectButton()
-                                        sendButton()
-                                    }
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        },
+                                    ) { start, end ->
                                         TextInputRow(
                                             state = state,
                                             assistant = assistant,
@@ -779,9 +774,10 @@ fun ChatInput(
                                             onAddGuidance = onAddGuidance,
                                             onSendAsGuidance = onSendAsGuidance,
                                             singleLineExpansion = SingleLineExpansion(
+                                                expanded = expanded,
                                                 progress = expandProgress,
-                                                collapsedStart = (70 - inputInsetFix).dp,
-                                                collapsedEnd = (112 - inputInsetFix).dp,
+                                                collapsedStart = start,
+                                                collapsedEnd = end,
                                                 bottom = expansionHeight,
                                             ),
                                             placeholder = {
@@ -797,37 +793,7 @@ fun ChatInput(
                                                 fieldFocused = focused
                                                 inputFocused = focused
                                             },
-                                            onMeasure = { _, oneLine -> oneLineHeightPx = oneLine },
                                         )
-                                        Row(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomStart)
-                                                .fillMaxWidth()
-                                                .padding(bottom = actionRowInset)
-                                                .height(actionRowHeight),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            leadingActions()
-                                            ChatInputModelPill(
-                                                model = chatModel,
-                                                reasoningLevel = assistant.reasoningLevel
-                                                    .takeIf { reasoningSupported },
-                                                useL3HubReasoningStyle = settings.displaySetting.useL3HubReasoningStyle,
-                                                visible = expanded,
-                                                onClick = {
-                                                    // 能思考的模型点开强度面板（面板首行就是模型选择），
-                                                    // 不能思考的直接落到模型列表
-                                                    if (reasoningSupported) {
-                                                        showReasoningPicker = true
-                                                    } else {
-                                                        modelListState.open()
-                                                    }
-                                                },
-                                            )
-                                            Spacer(Modifier.weight(1f))
-                                            trailingActions()
-                                        }
                                     }
                                 } else {
                                     TextInputRow(

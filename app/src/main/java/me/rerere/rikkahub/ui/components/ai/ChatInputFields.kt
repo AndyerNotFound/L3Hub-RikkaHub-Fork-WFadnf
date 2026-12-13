@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.animateDpAsState
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -89,6 +91,7 @@ import me.rerere.ui.components.AnimatedBasicAlertDialog
 import org.koin.compose.koinInject
 
 internal data class SingleLineExpansion(
+    val expanded: Boolean,
     val progress: State<Float>,
     val collapsedStart: Dp,
     val collapsedEnd: Dp,
@@ -227,6 +230,20 @@ internal fun TextInputRow(
             )
         }
 
+        var lines by remember(state) { mutableIntStateOf(1) }
+        var sampled by remember(state) { mutableIntStateOf(1) }
+        if (singleLineExpansion != null) {
+            LaunchedEffect(state) {
+                androidx.compose.runtime.snapshotFlow { lines }.conflate().collect { count ->
+                    sampled = count
+                    kotlinx.coroutines.delay(384)
+                }
+            }
+        }
+        val textHeight by animateDpAsState(
+            with(density) { (lineHeightPx * sampled).toDp() + 16.dp }.coerceIn(48.dp, 128.dp),
+            label = "composerLines",
+        )
         val fieldContentPadding = singleLineExpansion?.let { expansion ->
             val progress = expansion.progress.value
             PaddingValues(
@@ -245,10 +262,20 @@ internal fun TextInputRow(
         }
         TextField(
             state = state.textContent,
+            onTextLayout = { result ->
+                if (singleLineExpansion?.expanded == true) {
+                    result()?.lineCount?.let { lines = it.coerceIn(1, 5) }
+                } else if (lines != 1) lines = 1
+            },
+            contentPadding = if (singleLineExpansion == null) TextFieldDefaults.contentPaddingWithoutLabel()
+                else PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(fieldContentPadding)
-                .heightIn(max = maxFieldHeight)
+                .then(
+                    if (singleLineExpansion == null) Modifier.heightIn(max = maxFieldHeight)
+                    else Modifier.height(lerp(48.dp, textHeight, singleLineExpansion.progress.value))
+                )
                 .testTag("chat_input")
                 .onSizeChanged { size ->
                     fieldHeight = size.height
@@ -424,32 +451,29 @@ internal fun QuickMessageButton(
     state: ChatInputState,
     onAddGuidance: (QuickMessage) -> Unit,
     onSendAsGuidance: () -> Unit,
+    joinedWidth: Dp? = null,
+    last: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
     Box {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .testTag("chat_quick_message_button")
-                .combinedClickable(
-                    onClick = { expanded = !expanded },
-                    // 长按：输入框里的内容不进这一轮的消息，直接作为引导插进正在跑的工具间隙。
-                    // 输入框是空的时候退回成展开选单，别让长按变成什么都没发生
-                    onLongClick = {
-                        // 判的是文字而不是 isEmpty：只有附件时引导没有内容可取，退回成展开选单
-                        if (state.textContent.text.isBlank()) {
-                            expanded = !expanded
-                        } else {
-                            expanded = false
-                            onSendAsGuidance()
-                        }
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(HugeIcons.Zap, null, modifier = Modifier.size(18.dp))
+        val click = { expanded = !expanded }
+        val hold = {
+            if (state.textContent.text.isBlank()) click() else {
+                expanded = false
+                onSendAsGuidance()
+            }
+        }
+        val tag = Modifier.testTag("chat_quick_message_button")
+        if (joinedWidth != null) {
+            JoinedAction(joinedWidth, true, last, click, tag, hold) {
+                Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages))
+            }
+        } else {
+            Box(
+                tag.size(30.dp).clip(CircleShape).combinedClickable(onClick = click, onLongClick = hold),
+                contentAlignment = Alignment.Center,
+            ) { Icon(HugeIcons.Zap, null, Modifier.size(18.dp)) }
         }
         DropdownMenu(
             expanded = expanded,
