@@ -3,11 +3,8 @@ package me.rerere.rikkahub.data.ai.tools
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
-import me.rerere.ai.core.ResultQueryMode
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.UIMessage
@@ -46,12 +43,9 @@ class BackgroundShellToolRuntimeTest {
         command = "echo output", logPath = "/tmp/task.log", startedAt = 0,
     )
 
-    private fun args(taskId: String = "task-1", workspace: String? = null, selector: Boolean = false) = buildJsonObject {
+    private fun args(taskId: String = "task-1", workspace: String? = null) = buildJsonObject {
         put("task_id", taskId)
         if (workspace != null) put("workspace", workspace)
-        if (selector) put("result_selector", buildJsonObject {
-            put("mode", "line_range"); put("start_line", 1); put("end_line", 1)
-        })
     }
 
     private fun runtime(
@@ -201,38 +195,6 @@ class BackgroundShellToolRuntimeTest {
         assertNull(tool.returnDetailsForArguments(args()))
         assertEquals(body, project(tool).text())
         assertFalse(project(tool, output = listOf(UIMessagePart.Text(body))).text().contains(body))
-    }
-
-    @Test
-    fun `return off for the actual task workspace beats result selection`() {
-        val tool = runtime(listOf(target("A", true), target("B", false)))
-        val projected = project(tool, args(selector = true))
-        assertFalse(projected.text().contains(body))
-        assertFalse(projected.text().contains("result_selection"))
-    }
-
-    @Test
-    fun `return on for the actual workspace permits selection even when default workspace is off`() {
-        val tool = runtime(listOf(target("A", false), target("B", true)))
-        val saved = listOf(UIMessagePart.Text("wanted\nprivate tail").withBackgroundTaskIdentity(task()))
-        val view = json.parseToJsonElement(project(tool, args(selector = true), saved).text()).jsonObject
-        assertEquals("selected", view["status"]?.jsonPrimitive?.content)
-        assertEquals("1: wanted\n", view["content"]?.jsonPrimitive?.content)
-        assertFalse(view.toString().contains("private tail"))
-    }
-
-    @Test
-    fun `unavailable background workspaces do not affect the published query modes`() {
-        val supported = target("B", true).copy(toolRuntime = mapOf(
-            WORKSPACE_SHELL_TOOL_NAME to ToolRuntimeSetting(resultModes = setOf(ResultQueryMode.LINE_RANGE)),
-        ))
-        val unsupported = target("A", false).copy(supportsBackgroundShell = false, toolRuntime = mapOf(
-            WORKSPACE_SHELL_TOOL_NAME to ToolRuntimeSetting(resultModes = setOf(ResultQueryMode.REGEX_MATCH)),
-        ))
-        val tool = runtime(listOf(unsupported, supported))
-        assertEquals(setOf(ResultQueryMode.LINE_RANGE), tool.resultSelectorModes)
-        assertEquals(body, project(tool).text())
-        assertFalse(project(tool, output = output(task("A"))).text().contains(body))
     }
 
     @Test

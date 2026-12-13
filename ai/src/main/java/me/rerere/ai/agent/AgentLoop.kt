@@ -13,16 +13,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import me.rerere.ai.core.MessageRole
-import me.rerere.ai.core.resultSelectorOrNull
-import me.rerere.ai.core.resultSelectorPolicyError
 import me.rerere.ai.core.sum
-import me.rerere.ai.core.withoutResultSelector
 import me.rerere.ai.provider.PriceRuleContext
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.UsageCost
 import me.rerere.ai.provider.estimateCost
 import me.rerere.ai.ui.InvalidToolCallIdentityException
-import me.rerere.ai.ui.ToolSelectionCache
 import me.rerere.ai.ui.StreamChunkHandler
 import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.ToolApprovalState
@@ -74,7 +70,6 @@ internal class AgentLoop(
     private var message: UIMessage?
 
     // 工具调用轮次：一批工具算一轮，限流按它数；同一次运行内递增
-    private val selectionCache = ToolSelectionCache()
     private var currentRound = 0
     // 每个工具上次真正执行的轮次；限流用，被拒绝的调用不刷新它。
     // 同一批里的工具是并行执行的，用并发安全的表免得写坏 HashMap
@@ -133,9 +128,8 @@ internal class AgentLoop(
     }
 
     // 审批回调可能是工具作者写的任意代码，抛异常时按需要审批处理，不能让它中断整轮生成
-    // 审批看的是工具自己的参数：框架的 result_selector 描述的是结果视图，先去掉
     private fun requiresApproval(part: UIMessagePart.Tool): Boolean = runCatching {
-        findTool(part.toolName)?.needsApproval?.invoke(part.inputAsJson().withoutResultSelector()) == true
+        findTool(part.toolName)?.needsApproval?.invoke(part.inputAsJson()) == true
     }.getOrDefault(true)
 
     private suspend fun generateStep(): Boolean {
@@ -145,7 +139,6 @@ internal class AgentLoop(
         val modelMessages = projectToolResultsForModel(
             messages = step.messages,
             tools = request.tools + request.executorOnlyTools,
-            selectionCache = selectionCache,
             includeDetails = true,
         )
         val params = step.params.copy(tools = request.tools)
@@ -326,7 +319,7 @@ internal class AgentLoop(
                 val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }.getOrNull()
                 val waits = try {
                     args != null && definition?.waitsForExternalResultForArguments
-                        ?.invoke(args.withoutResultSelector()) == true
+                        ?.invoke(args) == true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -488,27 +481,14 @@ internal class AgentLoop(
             val definition = findTool(tool.toolName) ?: error("Tool ${tool.toolName} not found")
             val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }
                 .getOrElse { error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}") }
-            val selector = args.resultSelectorOrNull()
-            val selectorError = selector?.let { resultSelectorPolicyError(it, definition.resultSelectorModes) }
-            if (selectorError != null) {
-                // Reject disabled modes before either execution callback can cause side effects.
-                return toolFailureOutput("Invalid result_selector: $selectorError")
-            }
-            // 工具只执行一次，看到的参数里没有框架的 result_selector；完整参数留在 tool.input 里供回放
-            val toolArguments = args.withoutResultSelector()
             // 限流：间隔没到就不执行，把一句提示当结果交回去，模型自己等下一轮
             // 回调失败由下方统一隔离；不能吞掉取消后仍然进入有副作用的执行入口。
-            val waitRounds = definition.minRoundsForArguments(toolArguments)
+            val waitRounds = definition.minRoundsForArguments(args)
             val throttled = if (waitRounds > 1) throttleMessage(tool.toolName, waitRounds) else null
             if (throttled != null) {
                 listOf(UIMessagePart.Text(throttled))
             } else {
-                val execute = if (selector != null) {
-                    definition.executeWithResultSelector ?: definition.execute
-                } else {
-                    definition.execute
-                }
-                execute(toolArguments).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
+                definition.execute(args).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
                     .also { lastRunRound[tool.toolName] = currentRound }
             }
         } catch (e: CancellationException) {

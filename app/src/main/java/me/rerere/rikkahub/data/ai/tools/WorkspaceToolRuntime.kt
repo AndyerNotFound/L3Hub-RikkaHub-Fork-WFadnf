@@ -11,7 +11,7 @@ import me.rerere.rikkahub.data.model.runtimeSetting
  * 把工作区里存的运行期设置盖到工具定义上。
  *
  * 一个工具可能同时挂在多个工作区上，而定义只有一份，所以两件事分开做：
- * - 结果查询方式与限流是「定义级」的：多个工作区的值取并集 / 最严格的那一档（见 [mergedForSharedTool]）；
+ * - 限流是「定义级」的：多个工作区的值取最严格的那一档（见 [mergedForSharedTool]）；
  * - 回传是「调用级」的：调用真正落到哪个工作区，就按那个工作区的设置算，因此按参数求值。
  *
  * 设置按工具自己的名字查，不按 [WorkspaceToolTargets.toolName]：`workspace_shell_output` 与
@@ -26,8 +26,6 @@ internal fun Tool.withWorkspaceRuntime(targets: WorkspaceToolTargets): Tool {
     return copy(
         returnDetailsForArguments = { args -> returnDetailsFor(targets, toolName, args) },
         hasReturnDetailsOverride = anyReturnOverride,
-        // null 表示没人碰过查询方式；空集合表示明确全不选，这次不注入选择器
-        resultSelectorModes = merged.resultModes,
         minRoundsForArguments = { args -> minRoundsFor(targets, toolName, args) },
     )
 }

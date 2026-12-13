@@ -12,7 +12,6 @@ import kotlin.uuid.Uuid
 private const val MAX_OUTPUT_CHARS = 32 * 1024
 private const val PREVIEW_CHARS = 4 * 1024
 
-/** Both execution paths retain the same original; model selectors read the archive, never the preview. */
 internal fun Tool.withManagedOutput(
     store: ToolOutputStore,
     conversationId: Uuid?,
@@ -20,7 +19,6 @@ internal fun Tool.withManagedOutput(
     shellCopy: suspend (ToolOutputStore.Saved, String) -> String? = { _, _ -> null },
 ): Tool {
     val ordinary = execute
-    val selected = executeWithResultSelector ?: ordinary
     suspend fun retain(output: List<UIMessagePart>): List<UIMessagePart> {
         val texts = output.filterIsInstance<UIMessagePart.Text>()
         val size = texts.sumOf { it.text.length.toLong() }
@@ -59,8 +57,5 @@ internal fun Tool.withManagedOutput(
         }
     return copy(
         execute = { retainCompleted(ordinary(it)) },
-        executeWithResultSelector = { retainCompleted(selected(it)) },
-        projectSelectedResult = store::select,
-        selectedResultInputBytes = store::selectionInputBytes,
     )
 }

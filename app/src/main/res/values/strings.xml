@@ -3186,14 +3186,8 @@
   <string name="tool_runtime_rate_limit_desc">At least this many tool rounds must pass between two calls. The model gets a wait hint instead of a result.</string>
   <string name="tool_runtime_rate_limit_value">Once every %1$d round(s)</string>
   <string name="tool_runtime_rate_limit_hint">When called too early, %2$s replies: Please wait N more round(s) before using this tool.</string>
-  <string name="tool_runtime_result_modes_title">Result query modes</string>
-  <string name="tool_runtime_result_modes_desc">Leaving all unchecked follows the default return setting (failures only). Checking any mode narrows the tool definition so the model only sees those modes.</string>
-  <string name="tool_runtime_mode_line_range">Line range</string>
-  <string name="tool_runtime_mode_field_match">Field match</string>
-  <string name="tool_runtime_mode_regex_match">Regex match</string>
   <string name="tool_runtime_long_press_hint">Long press a tool to open its settings</string>
   <string name="tool_runtime_badge_no_details">No details</string>
-  <string name="tool_runtime_badge_modes">%1$d modes</string>
   <string name="tool_runtime_entry">Settings</string>
   <string name="setting_display_page_chain_of_thought_style_title">Thinking &amp; tool steps style</string>
   <string name="setting_display_page_chain_of_thought_style_card">Card</string>

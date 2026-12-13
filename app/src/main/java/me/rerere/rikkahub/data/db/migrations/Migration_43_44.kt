@@ -5,7 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 
 /**
- * workspaces 新增每个工具的运行期设置（回传 / 限流 / 结果查询方式）。
+ * workspaces 新增每个工具的运行期设置（回传 / 限流）。
  *
  * 默认 `{}`：升级后所有工具都按原来的行为走，不会因为多了这一列就悄悄关掉回传或加上限流。
  */

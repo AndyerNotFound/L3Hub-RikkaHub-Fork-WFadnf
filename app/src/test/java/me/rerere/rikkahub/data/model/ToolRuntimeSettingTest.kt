@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.data.model
 
-import me.rerere.ai.core.ResultQueryMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +13,6 @@ class ToolRuntimeSettingTest {
         assertTrue(default.isDefault)
         assertNull(default.returnDetails)
         assertEquals(ToolRuntimeSetting.MIN_ROUNDS, default.minRounds)
-        assertNull(default.resultModes)
         assertEquals("{}", encodeToolRuntimeSettings(mapOf("workspace_shell" to default)))
     }
 
@@ -22,15 +20,11 @@ class ToolRuntimeSettingTest {
     fun `any field deviating from the default makes the entry persist`() {
         val off = ToolRuntimeSetting(returnDetails = false)
         val limited = ToolRuntimeSetting(minRounds = 3)
-        val modes = ToolRuntimeSetting(resultModes = setOf(ResultQueryMode.LINE_RANGE))
-        // 全不选也是一次明确的选择，要落盘，不能当成没配过
-        val noneSelected = ToolRuntimeSetting(resultModes = emptySet())
-        listOf(off, limited, modes, noneSelected).forEach { assertFalse(it.isDefault) }
+        listOf(off, limited).forEach { assertFalse(it.isDefault) }
 
         val stored = mapOf(
             "workspace_shell" to limited,
-            "workspace_grep" to modes,
-            "workspace_glob" to noneSelected,
+            "workspace_read_file" to off,
         )
         assertEquals(stored, decodeToolRuntimeSettings(encodeToolRuntimeSettings(stored)))
     }
@@ -56,7 +50,7 @@ class ToolRuntimeSettingTest {
             {
               "workspace_shell": {"minRounds": 4, "returnDetails": false},
               "workspace_grep": 7,
-              "workspace_git": {"minRounds": 2, "resultModes": ["line_range", "unknown_mode"]}
+              "workspace_git": {"minRounds": 2, "unknownField": true}
             }
             """.trimIndent(),
         )
@@ -64,8 +58,7 @@ class ToolRuntimeSettingTest {
         assertEquals(4, decoded.getValue("workspace_shell").minRounds)
         assertEquals(false, decoded.getValue("workspace_shell").returnDetails)
         assertFalse(decoded.containsKey("workspace_grep"))
-        // 认不出的查询方式被忽略，认得的那一条照旧生效
-        assertEquals(setOf(ResultQueryMode.LINE_RANGE), decoded.getValue("workspace_git").resultModes)
+        assertEquals(2, decoded.getValue("workspace_git").minRounds)
     }
 
     @Test
@@ -74,21 +67,15 @@ class ToolRuntimeSettingTest {
             ToolRuntimeSetting(
                 returnDetails = null,
                 minRounds = 2,
-                resultModes = setOf(ResultQueryMode.LINE_RANGE),
             ),
             ToolRuntimeSetting(
                 returnDetails = false,
                 minRounds = 5,
-                resultModes = setOf(ResultQueryMode.REGEX_MATCH),
             ),
         ).mergedForSharedTool()
 
         assertEquals(false, merged.returnDetails)
         assertEquals(5, merged.minRounds)
-        assertEquals(
-            setOf(ResultQueryMode.LINE_RANGE, ResultQueryMode.REGEX_MATCH),
-            merged.resultModes,
-        )
     }
 
     @Test
@@ -104,21 +91,6 @@ class ToolRuntimeSettingTest {
                 .mergedForSharedTool().returnDetails,
         )
         assertEquals(ToolRuntimeSetting.DEFAULT, emptyList<ToolRuntimeSetting>().mergedForSharedTool())
-    }
-
-    @Test
-    fun `merging never invents a mode selection`() {
-        // 都没碰过查询方式：合并结果仍是「没碰过」，工具定义保持完整
-        assertNull(
-            listOf(ToolRuntimeSetting(minRounds = 2), ToolRuntimeSetting(minRounds = 3))
-                .mergedForSharedTool().resultModes,
-        )
-        // 只有一个工作区明确全不选时，结果就是全不选
-        assertEquals(
-            emptySet<ResultQueryMode>(),
-            listOf(ToolRuntimeSetting(resultModes = emptySet()), ToolRuntimeSetting())
-                .mergedForSharedTool().resultModes,
-        )
     }
 
     @Test

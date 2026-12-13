@@ -6,7 +6,6 @@ import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
 import me.rerere.ai.core.ReasoningLevel
-import me.rerere.ai.core.ResultQueryMode
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
@@ -235,7 +234,6 @@ private val SAMPLE = Settings(
         "workspace_read_file" to ToolRuntimeSetting(
             returnDetails = false,
             minRounds = 3,
-            resultModes = setOf(ResultQueryMode.LINE_RANGE),
         )
     ),
     webDavConfig = WebDavConfig(url = "https://dav.example.com"),

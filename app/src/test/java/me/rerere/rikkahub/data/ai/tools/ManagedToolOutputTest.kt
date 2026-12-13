@@ -32,37 +32,32 @@ class ManagedToolOutputTest {
     private fun text(parts: List<UIMessagePart>) = parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
 
     @Test
-    fun `normal and selector execution both retain originals and a restarted tool projects the same view`() = runBlocking {
+    fun `large output stays a preview after rebuilding the tool`() = runBlocking {
         val root = temporary.newFolder()
         val owner = Uuid.random()
         var ordinary = 0
-        var selected = 0
         val base = Tool(
             name = "read", description = "read", resultType = ToolResultType.READ,
             execute = { ordinary++; listOf(UIMessagePart.Text(body)) },
-            executeWithResultSelector = { selected++; listOf(UIMessagePart.Text(body)) },
         )
         val tool = base.withManagedOutput(ToolOutputStore(root), owner)
-        val results = listOf(tool.execute(args), checkNotNull(tool.executeWithResultSelector)(args))
+        val result = tool.execute(args)
         assertEquals(1, ordinary)
-        assertEquals(1, selected)
-        for (result in results) {
-            assertFalse(text(result).contains("original tail"))
-            assertEquals(1, result.toolOutputAttachmentIds().size)
-            val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(UIMessagePart.Tool(
-                "call", "read", """{"result_selector":{"mode":"line_range","start_line":2,"end_line":2}}""", result,
-            )))
-            val restarted = base.withManagedOutput(ToolOutputStore(root), owner)
-            val before = projectToolResultsForModel(listOf(message), listOf(tool), true)
-            val after = projectToolResultsForModel(listOf(message), listOf(restarted), true)
-            assertEquals(before, after)
-            assertTrue(text(after.single().getTools().single().output).contains("original tail"))
-            assertEquals(message.getTools().single().input, after.single().getTools().single().input)
-        }
+        assertFalse(text(result).contains("original tail"))
+        assertEquals(1, result.toolOutputAttachmentIds().size)
+        val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(UIMessagePart.Tool(
+            "call", "read", args.toString(), result,
+        )))
+        val restarted = base.withManagedOutput(ToolOutputStore(root), owner)
+        val before = projectToolResultsForModel(listOf(message), listOf(tool), true)
+        val after = projectToolResultsForModel(listOf(message), listOf(restarted), true)
+        assertEquals(before, after)
+        assertEquals(result, after.single().getTools().single().output)
+        assertEquals(message.getTools().single().input, after.single().getTools().single().input)
     }
 
     @Test
-    fun `failed shell status and output-close policy survive archival and do not run the selector`() = runBlocking {
+    fun `failed shell status and output-close policy survive archival`() = runBlocking {
         val base = Tool(
             name = "shell", description = "shell", resultType = ToolResultType.WRITE,
             execute = { listOf(UIMessagePart.Text(body).withToolExecutionStatus(ToolExecutionStatus(exitCode = 8, stderr = "denied"))) },
@@ -72,13 +67,12 @@ class ManagedToolOutputTest {
         val output = tool.execute(args)
         assertTrue(hasToolError(output))
         val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(UIMessagePart.Tool(
-            "call", tool.name, """{"result_selector":{"mode":"line_range","start_line":2,"end_line":2}}""", output,
+            "call", tool.name, args.toString(), output,
         )))
         val projected = projectToolResultsForModel(listOf(message), listOf(tool), true).single().getTools().single()
         assertTrue(hasToolError(projected.output))
         assertTrue(text(projected.output).contains("8"))
         assertFalse(text(projected.output).contains("original tail"))
-        assertFalse(text(projected.output).contains("result_selection"))
     }
 
     @Test

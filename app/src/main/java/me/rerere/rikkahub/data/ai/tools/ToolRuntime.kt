@@ -16,8 +16,6 @@ internal fun Tool.withGlobalRuntime(runtime: Map<String, ToolRuntimeSetting>): T
     return copy(
         returnDetailsForArguments = { setting.returnDetails },
         hasReturnDetailsOverride = setting.returnDetails != null,
-        // null 表示没人碰过查询方式；空集合表示明确全不选，这次不注入选择器
-        resultSelectorModes = setting.resultModes,
         minRoundsForArguments = { setting.minRounds },
     )
 }

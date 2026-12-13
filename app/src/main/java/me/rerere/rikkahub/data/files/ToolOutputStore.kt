@@ -1,20 +1,12 @@
 package me.rerere.rikkahub.data.files
 
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import me.rerere.ai.core.ResultQueryMode
-import me.rerere.ai.ui.MAX_SELECTOR_INPUT_BYTES
 import me.rerere.ai.ui.TOOL_OUTPUT_ATTACHMENT_METADATA
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.ai.ui.applyResultSelector
-import me.rerere.ai.ui.boundedJsonShape
-import me.rerere.ai.ui.resultSelectionFailure
-import me.rerere.ai.ui.utf8SizeWithin
 import me.rerere.rikkahub.utils.JsonInstant as json
 import java.io.File
 import java.io.FileOutputStream
@@ -59,62 +51,6 @@ class ToolOutputStore(private val directory: File, private val shellDirectory: F
                 })
             }
         }
-    }
-
-    /** Charge the archive, never the short preview, against the per-request selection budget. */
-    fun selectionInputBytes(preview: List<UIMessagePart>): Int {
-        val refs = preview.mapNotNull { it.metadata?.get(TOOL_OUTPUT_ATTACHMENT_METADATA) }.distinct()
-        if (refs.isNotEmpty()) {
-            val ref = refs.singleOrNull() as? JsonObject ?: return -1
-            return (ref["bytes"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 0..MAX_SELECTOR_INPUT_BYTES } ?: -1
-        }
-        var bytes = 0
-        for (part in preview) {
-            if (part is UIMessagePart.Text) {
-                bytes += part.text.utf8SizeWithin(MAX_SELECTOR_INPUT_BYTES - bytes) ?: return -1
-            }
-        }
-        return bytes
-    }
-
-    /** Resolve a bounded selection from the immutable full result; never trust paths from message text. */
-    @Synchronized
-    fun select(preview: List<UIMessagePart>, selector: JsonElement, modes: Set<ResultQueryMode>?): List<UIMessagePart> {
-        val references = preview.mapNotNull { it.metadata?.get(TOOL_OUTPUT_ATTACHMENT_METADATA) }.distinct()
-        if (references.isEmpty()) return applyResultSelector(preview, selector, modes)
-        val reference = references.singleOrNull() as? JsonObject
-            ?: return resultSelectionFailure("tool_output_reference_invalid")
-        val conversationId = (reference["conversation_id"] as? JsonPrimitive)?.content
-            ?.takeIf(UUID::matches) ?: return resultSelectionFailure("tool_output_reference_invalid")
-        val id = (reference["id"] as? JsonPrimitive)?.content
-            ?.takeIf(UUID::matches) ?: return resultSelectionFailure("tool_output_reference_invalid")
-        val size = (reference["bytes"] as? JsonPrimitive)?.intOrNull
-            ?: return resultSelectionFailure("tool_output_reference_invalid")
-        if (size < 0 || size > MAX_SELECTOR_INPUT_BYTES) return resultSelectionFailure("selector_input_too_large")
-        val file = File(ownerDirectory(conversationId), "$id.json")
-        if (!file.isFile) return resultSelectionFailure("tool_output_missing")
-        if (file.length() != size.toLong()) return resultSelectionFailure("tool_output_corrupt")
-        if (file.canonicalFile != file.absoluteFile) return resultSelectionFailure("tool_output_reference_invalid")
-        val bytes = runCatching { file.inputStream().use { stream ->
-            val buffer = ByteArray(size)
-            var offset = 0
-            while (offset < size) {
-                val read = stream.read(buffer, offset, size - offset)
-                if (read < 0) break
-                offset += read
-            }
-            if (offset != size || stream.read() != -1) null else buffer
-        } }.getOrNull()
-            ?: return resultSelectionFailure("tool_output_unreadable")
-        val expectedHash = (reference["sha256"] as? JsonPrimitive)?.content
-        if (bytes.size != size || expectedHash == null || digest(bytes) != expectedHash) {
-            return resultSelectionFailure("tool_output_corrupt")
-        }
-        val encoded = bytes.toString(Charsets.UTF_8)
-        if (!boundedJsonShape(encoded)) return resultSelectionFailure("selector_input_structure_too_large")
-        val original = runCatching { json.decodeFromString(PARTS, encoded) }.getOrNull()
-            ?: return resultSelectionFailure("tool_output_corrupt")
-        return applyResultSelector(original, selector, modes)
     }
 
     /** Exact archive names only; a process never collects a result it just produced. */

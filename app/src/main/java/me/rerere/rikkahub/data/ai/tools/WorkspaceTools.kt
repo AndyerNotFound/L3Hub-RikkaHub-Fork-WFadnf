@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
@@ -46,7 +45,7 @@ internal data class WorkspaceTarget(
     val isLocalRootfs: Boolean = false,
     val executionPermission: ExecutionPermission = ExecutionPermission.APPROVAL,
     val pathMaskEnabled: Boolean = false,
-    /** 每个工具的运行期设置（回传 / 限流 / 结果查询方式） */
+    /** 每个工具的运行期设置（回传 / 限流） */
     val toolRuntime: Map<String, ToolRuntimeSetting> = emptyMap(),
 ) {
     val layout: WorkspaceLayout get() = checkNotNull(readyLayout) { "Workspace '$name' is not ready." }

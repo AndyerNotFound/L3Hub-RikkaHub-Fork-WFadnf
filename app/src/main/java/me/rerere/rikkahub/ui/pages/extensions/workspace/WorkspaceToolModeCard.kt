@@ -102,8 +102,6 @@ private fun WorkspaceToolModeIndicator(mode: WorkspaceToolMode, setting: ToolRun
     val badge = buildList {
         if (setting.returnDetails == false) add(stringResource(R.string.tool_runtime_badge_no_details))
         if (setting.minRounds > ToolRuntimeSetting.MIN_ROUNDS) add("1/${setting.minRounds}")
-        val modes = setting.resultModes.orEmpty()
-        if (modes.isNotEmpty()) add(stringResource(R.string.tool_runtime_badge_modes, modes.size))
     }
     Column(
         modifier = Modifier.widthIn(max = 120.dp),

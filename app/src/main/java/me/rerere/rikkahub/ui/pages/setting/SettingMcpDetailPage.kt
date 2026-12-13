@@ -863,7 +863,7 @@ private fun McpToolCard(
                         }
                     }
                 }
-                // 运行设置：回传、限流、结果查询方式，和工作区工具共用同一个抽屉
+                // 运行设置：回传、限流，和工作区工具共用同一个抽屉
                 OutlinedButton(
                     onClick = { showRuntime = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -906,10 +906,6 @@ private fun runtimeBadge(setting: ToolRuntimeSetting): String? {
     val parts = buildList {
         if (setting.returnDetails == false) add(stringResource(R.string.tool_runtime_badge_no_details))
         if (setting.minRounds > ToolRuntimeSetting.MIN_ROUNDS) add("1/${setting.minRounds}")
-        val modes = setting.resultModes.orEmpty()
-        if (modes.isNotEmpty()) {
-            add(stringResource(R.string.tool_runtime_badge_modes, modes.size))
-        }
     }
     return if (parts.isEmpty()) null else parts.joinToString(" · ")
 }

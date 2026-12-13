@@ -5,25 +5,21 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.MessageRole
-import me.rerere.ai.core.RESULT_SELECTOR_KEY
-import me.rerere.ai.core.ResultQueryMode
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
-import me.rerere.ai.core.modelParameters
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.projectToolResultsForModel
 import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 运行期设置盖到工具定义之后的行为：回传覆盖与查询方式收窄。
+ * 运行期设置盖到工具定义之后的行为：回传覆盖与调用频率。
  *
- * 这里直接测投影与 schema，不跑 agent 循环——循环那边的限流另有 ToolThrottleTest。
+ * 这里直接测投影与调用频率，不跑 agent 循环——循环那边的限流另有 ToolThrottleTest。
  */
 class ToolRuntimeApplicationTest {
     private fun readTool() = Tool(
@@ -42,8 +38,7 @@ class ToolRuntimeApplicationTest {
     private fun setting(
         returnDetails: Boolean? = null,
         minRounds: Int = 1,
-        modes: Set<ResultQueryMode>? = null,
-    ) = ToolRuntimeSetting(returnDetails = returnDetails, minRounds = minRounds, resultModes = modes)
+    ) = ToolRuntimeSetting(returnDetails = returnDetails, minRounds = minRounds)
 
     private fun executedRead(input: String, body: String) = UIMessage(
         role = MessageRole.ASSISTANT,
@@ -100,7 +95,6 @@ class ToolRuntimeApplicationTest {
     fun `a tool without an override still follows the provider switch`() {
         val tool = readTool().withGlobalRuntime(mapOf("other" to setting(returnDetails = false)))
         assertFalse(tool.hasReturnDetailsOverride)
-        assertNull(tool.resultSelectorModes)
         assertEquals(1, tool.minRoundsForArguments(buildJsonObject { put("path", "/a") }))
 
         // 开关打开时读取类结果原样回传
@@ -110,42 +104,6 @@ class ToolRuntimeApplicationTest {
             includeDetails = true,
         ).single().getTools().single().outputText()
         assertEquals("body text", output)
-    }
-
-    @Test
-    fun `a global setting narrows the selector modes`() {
-        val tool = readTool().withGlobalRuntime(
-            mapOf("read" to setting(modes = setOf(ResultQueryMode.LINE_RANGE)))
-        )
-
-        val selector = (tool.modelParameters() as InputSchema.Obj)
-            .properties.getValue(RESULT_SELECTOR_KEY).toString()
-
-        assertTrue(selector.contains("line_range"))
-        assertFalse(selector.contains("json_pointer"))
-        assertFalse(selector.contains("regex"))
-    }
-
-    @Test
-    fun `an empty mode set drops the selector`() {
-        // 全不选是一次明确的选择：这次不注入选择器，结果按默认回传设定走
-        val tool = readTool().withGlobalRuntime(
-            mapOf("read" to setting(returnDetails = false, modes = emptySet()))
-        )
-
-        val schema = tool.modelParameters() as InputSchema.Obj
-
-        assertFalse(schema.properties.containsKey(RESULT_SELECTOR_KEY))
-        assertEquals(setOf("path"), schema.properties.keys)
-    }
-
-    @Test
-    fun `a tool nobody configured keeps the full selector`() {
-        val tool = readTool().withGlobalRuntime(emptyMap())
-
-        val schema = tool.modelParameters() as InputSchema.Obj
-
-        assertTrue(schema.properties.containsKey(RESULT_SELECTOR_KEY))
     }
 
     @Test

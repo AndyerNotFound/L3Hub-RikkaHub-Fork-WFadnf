@@ -97,7 +97,7 @@ data class Settings(
     val mcpServers: List<McpServerConfig> = emptyList(),
     // 用户手写的工具覆写，按工具名全局生效；覆写后不再跟随应用与 MCP 的自动更新
     val toolOverrides: List<ToolOverride> = emptyList(),
-    // 工具运行期设置：回传、限流、结果查询方式，按工具名全局生效（工作区工具另有按工作区的设置）
+    // 工具运行期设置：回传、限流，按工具名全局生效（工作区工具另有按工作区的设置）
     val toolRuntime: Map<String, ToolRuntimeSetting> = emptyMap(),
     val webDavConfig: WebDavConfig = WebDavConfig(),
     val s3Config: S3Config = S3Config(),

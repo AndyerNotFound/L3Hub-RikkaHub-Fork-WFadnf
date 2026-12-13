@@ -12,17 +12,13 @@ import org.junit.Test
 class ToolResultReturnPolicyTest {
     private val output = listOf(UIMessagePart.Text("private result body"))
 
-    private fun message(body: List<UIMessagePart> = output, selector: Boolean = true) = UIMessage(
+    private fun message(body: List<UIMessagePart> = output) = UIMessage(
         role = MessageRole.ASSISTANT,
         parts = listOf(
             UIMessagePart.Tool(
                 toolCallId = "call",
                 toolName = "background",
-                input = if (selector) {
-                    """{"task_id":"task-1","result_selector":{"mode":"line_range","start_line":1,"end_line":1}}"""
-                } else {
-                    """{"task_id":"task-1"}"""
-                },
+                input = """{"task_id":"task-1"}""",
                 output = body,
             ),
         ),
@@ -42,7 +38,7 @@ class ToolResultReturnPolicyTest {
 
     @Test
     fun `result-aware return off is detected even without the argument override flag`() {
-        val original = message(selector = false)
+        val original = message()
         var seenKeys: Set<String>? = null
         var seenOutput: List<UIMessagePart>? = null
         val tool = tool().copy(returnDetailsForResult = { args, result ->
@@ -54,7 +50,6 @@ class ToolResultReturnPolicyTest {
         assertEquals(setOf("task_id"), seenKeys)
         assertEquals(output, seenOutput)
         assertFalse(projected.text().contains("private result body"))
-        assertFalse(projected.text().contains("result_selection"))
         assertEquals(output, original.getTools().single().output)
         assertEquals(original.getTools().single().input, projected.input)
     }
@@ -75,7 +70,7 @@ class ToolResultReturnPolicyTest {
 
     @Test
     fun `a null result policy decision follows the request default not the argument callback`() {
-        val original = message(selector = false)
+        val original = message()
         var argumentCalls = 0
         val tool = tool().copy(
             hasReturnDetailsOverride = true,

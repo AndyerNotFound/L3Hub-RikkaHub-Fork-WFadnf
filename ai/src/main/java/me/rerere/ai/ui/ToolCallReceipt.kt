@@ -4,7 +4,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import me.rerere.ai.core.RESULT_SELECTOR_KEY
 import me.rerere.ai.util.json
 
 private val BODY_KEYS = setOf(
@@ -22,7 +21,7 @@ private val KNOWN_WRITERS = setOf(
 
 /** Never return raw invalid/oversized input as a receipt. Output remains valid JSON within a UTF-8 budget. */
 fun writeCallReceipt(input: String, toolName: String? = null): String {
-    if (input.utf8SizeWithin(MAX_SELECTOR_INPUT_BYTES) == null || !boundedJsonShape(input, 32, 20_000)) {
+    if (input.utf8SizeWithin(MAX_RECEIPT_INPUT_BYTES) == null || !boundedJsonShape(input, 32, 20_000)) {
         return """{"receipt":"arguments omitted: input budget exceeded"}"""
     }
     val params = runCatching { json.parseToJsonElement(input.ifBlank { "{}" }) as? JsonObject }.getOrNull()
@@ -43,7 +42,7 @@ fun writeCallReceipt(input: String, toolName: String? = null): String {
         }
     }
     val filtered = params.filterKeys {
-        it != RESULT_SELECTOR_KEY && (toolName !in KNOWN_WRITERS || it in WORKSPACE_RECEIPT_KEYS)
+        toolName !in KNOWN_WRITERS || it in WORKSPACE_RECEIPT_KEYS
     }
     val kept = linkedMapOf<String, JsonElement>()
     for ((key, value) in filtered) {

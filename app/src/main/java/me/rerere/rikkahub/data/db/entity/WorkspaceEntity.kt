@@ -71,7 +71,7 @@ data class WorkspaceEntity(
     val commandInterceptEnabled: Boolean = false,
     @ColumnInfo("command_intercept_rules", defaultValue = "")
     val commandInterceptRules: String = "",
-    // 每个工具的运行期设置（回传 / 限流 / 结果查询方式），键是工具名，值是 ToolRuntimeSetting 的 JSON。
+    // 每个工具的运行期设置（回传 / 限流），键是工具名，值是 ToolRuntimeSetting 的 JSON。
     // 空表表示全部按默认行为走，旧工作区升级后不会改变任何工具的行为
     @ColumnInfo("tool_runtime", defaultValue = "{}")
     val toolRuntime: String = "{}",

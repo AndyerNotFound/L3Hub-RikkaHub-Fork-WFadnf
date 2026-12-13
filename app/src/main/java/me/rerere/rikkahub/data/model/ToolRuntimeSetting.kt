@@ -2,22 +2,18 @@ package me.rerere.rikkahub.data.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
-import me.rerere.ai.core.ResultQueryMode
 import me.rerere.rikkahub.utils.JsonInstant
 
 /**
- * 单个工具的运行期设置：回传、调用频率、结果查询方式。
+ * 单个工具的运行期设置：回传、调用频率。
  *
- * 三个字段各自独立，缺省值就是「什么都不改」：
+ * 两个字段各自独立，缺省值就是「什么都不改」：
  * - [returnDetails] 为 null 时默认完整回传；false 时只回传失败信息与调用参数；
  * - [minRounds] 为 1 时不限流，N 表示同一个工具每 N 轮才允许调一次；
- * - [resultModes] 为 null 表示没碰过、工具定义保持完整；空集合表示「全不选」，不注入结果选择器；
- *   非空时收窄工具定义里的 `mode` 枚举。
  *
  * 工作区工具按「工具 × 工作区」各存一份，其余工具（本地、MCP、子代理）按工具名存一份。
  */
@@ -25,11 +21,10 @@ import me.rerere.rikkahub.utils.JsonInstant
 data class ToolRuntimeSetting(
     val returnDetails: Boolean? = null,
     val minRounds: Int = MIN_ROUNDS,
-    val resultModes: Set<ResultQueryMode>? = null,
 ) {
     /** 什么都没设：序列化时可以整条丢掉，读回来也不会改变行为。 */
     val isDefault: Boolean
-        get() = returnDetails == null && minRounds == MIN_ROUNDS && resultModes == null
+        get() = returnDetails == null && minRounds == MIN_ROUNDS
 
     /** 写库前收回合法范围，滑杆以外的地方改到也不会留下越界值。 */
     fun normalized(): ToolRuntimeSetting = copy(minRounds = minRounds.coerceIn(MIN_ROUNDS, MAX_ROUNDS))
@@ -63,7 +58,6 @@ internal fun decodeToolRuntimeSettings(raw: String): Map<String, ToolRuntimeSett
     }.toMap()
 }
 
-/** 逐字段宽松读取：认不出的查询方式直接忽略，其余字段照常生效。 */
 internal fun decodeToolRuntimeSetting(element: JsonObject): ToolRuntimeSetting {
     val returnDetails = (element["returnDetails"] as? JsonPrimitive)
         ?.takeIf { !it.isString }
@@ -72,13 +66,9 @@ internal fun decodeToolRuntimeSetting(element: JsonObject): ToolRuntimeSetting {
         ?.takeIf { !it.isString }
         ?.intOrNull
         ?: ToolRuntimeSetting.MIN_ROUNDS
-    val modes = (element["resultModes"] as? JsonArray)
-        ?.mapNotNull { value -> ResultQueryMode.fromName((value as? JsonPrimitive)?.content) }
-        ?.toSet()
     return ToolRuntimeSetting(
         returnDetails = returnDetails,
         minRounds = minRounds,
-        resultModes = modes,
     ).normalized()
 }
 
@@ -92,13 +82,11 @@ internal fun encodeToolRuntimeSettings(settings: Map<String, ToolRuntimeSetting>
  * 多个工作区共用一个工具定义时合并各自的设置。
  *
  * 回传只要有一个工作区要求关掉就关掉——它是「别把正文塞进上下文」的保守开关；
- * 查询方式取并集（没碰过的那些工作区不参与），全都取并集后仍是空表示明确全不选；
  * 限流取最严格的那一档。
  */
 internal fun Iterable<ToolRuntimeSetting>.mergedForSharedTool(): ToolRuntimeSetting {
     val all = toList()
     if (all.isEmpty()) return ToolRuntimeSetting.DEFAULT
-    val modes = all.mapNotNull { it.resultModes }
     return ToolRuntimeSetting(
         returnDetails = when {
             all.any { it.returnDetails == false } -> false
@@ -106,7 +94,6 @@ internal fun Iterable<ToolRuntimeSetting>.mergedForSharedTool(): ToolRuntimeSett
             else -> null
         },
         minRounds = all.maxOf { it.minRounds },
-        resultModes = if (modes.isEmpty()) null else modes.flatten().toSet(),
     ).normalized()
 }
 

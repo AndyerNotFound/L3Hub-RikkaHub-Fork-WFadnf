@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.moriafly.salt.ui.sheet.SheetDetent
-import me.rerere.ai.core.ResultQueryMode
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
@@ -32,12 +31,12 @@ data class ToolRuntimeChoice(
 )
 
 /**
- * 单个工具的运行设置抽屉：状态模式、回传、调用频率、结果查询方式。
+ * 单个工具的运行设置抽屉：状态模式、回传、调用频率。
  *
  * 高度吃满整屏（[SheetDetent.Large]），Salt 自己按 `contentInsets` 的顶部安全区让开状态栏，
  * 所以内容不需要再补 statusBarsPadding。改动即时上报，调用方负责落库。
  *
- * 状态模式只有工作区工具才有（[mode] 为 null 时整段不出现）；其余三项对本地、MCP、子代理工具同样适用。
+ * 状态模式只有工作区工具才有（[mode] 为 null 时整段不出现）；其余两项对本地、MCP、子代理工具同样适用。
  */
 @OptIn(UnstableSaltUiApi::class)
 @Composable
@@ -147,26 +146,6 @@ fun ToolRuntimeSheet(
                     }
                 }
             }
-
-            Section(
-                title = stringResource(R.string.tool_runtime_result_modes_title),
-                description = stringResource(R.string.tool_runtime_result_modes_desc),
-            ) {
-                ConnectedMultiChoiceButtons(
-                    options = ResultQueryMode.displayOrder,
-                    selected = setting.resultModes.orEmpty(),
-                    onToggle = { option, checked ->
-                        val current = setting.resultModes.orEmpty()
-                        onSettingChange(
-                            setting.copy(
-                                resultModes = if (checked) current + option else current - option
-                            )
-                        )
-                    },
-                ) { option, selected ->
-                    ConnectedChoiceLabel(text = option.label(), selected = selected)
-                }
-            }
         }
     }
 }
@@ -215,14 +194,5 @@ private fun WorkspaceToolMode.label(): String = stringResource(
         WorkspaceToolMode.DISABLED -> R.string.workspace_detail_tool_mode_disabled
         WorkspaceToolMode.APPROVAL -> R.string.workspace_detail_tool_mode_approval
         WorkspaceToolMode.AUTO -> R.string.workspace_detail_tool_mode_auto
-    }
-)
-
-@Composable
-private fun ResultQueryMode.label(): String = stringResource(
-    when (this) {
-        ResultQueryMode.LINE_RANGE -> R.string.tool_runtime_mode_line_range
-        ResultQueryMode.FIELD_MATCH -> R.string.tool_runtime_mode_field_match
-        ResultQueryMode.REGEX_MATCH -> R.string.tool_runtime_mode_regex_match
     }
 )

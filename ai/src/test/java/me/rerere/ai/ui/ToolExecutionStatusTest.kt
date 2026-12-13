@@ -93,7 +93,7 @@ class ToolExecutionStatusTest {
     }
 
     @Test
-    fun `a long failed command cannot be filtered as a successful selector result`() {
+    fun `a long failed command retains failure status during projection`() {
         val part = UIMessagePart.Text(buildJsonObject {
             put("exitCode", 2)
             put("stdout", "not a successful slice".repeat(3_000))
@@ -106,14 +106,13 @@ class ToolExecutionStatusTest {
         val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(
             UIMessagePart.Tool(
                 toolCallId = "call", toolName = tool.name,
-                input = """{"command":"write","result_selector":{"mode":"json_pointer","pointer":"/stdout"}}""",
+                input = """{"command":"write"}""",
                 output = listOf(part),
             )
         ))
         val projected = projectToolResultsForModel(listOf(message), listOf(tool), includeDetails = true)
             .single().getTools().single().output
         assertTrue(projected.outputText().startsWith("Command exited with code 2"))
-        assertFalse(projected.outputText().contains("result_selection"))
         assertFalse(projected.outputText().contains("not a successful slice"))
         assertEquals(listOf(part), message.getTools().single().output)
     }

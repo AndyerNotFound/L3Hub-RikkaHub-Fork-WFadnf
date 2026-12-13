@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.ToolRuntimeSetting
-import me.rerere.rikkahub.data.model.mergedForSharedTool
 import me.rerere.rikkahub.service.BackgroundShellTask
 import kotlin.uuid.Uuid
 
@@ -31,7 +30,6 @@ internal fun Tool.withBackgroundShellRuntime(
 ): Tool {
     val toolName = name
     val enabled = targets.filter { it.supportsBackgroundShell && it.allowsTool(WORKSPACE_SHELL_TOOL_NAME) }
-    val merged = enabled.map { it.runtimeFor(toolName) }.mergedForSharedTool()
 
     fun taskTarget(args: JsonElement): WorkspaceTarget? {
         val id = args.backgroundTaskId() ?: return null
@@ -54,7 +52,6 @@ internal fun Tool.withBackgroundShellRuntime(
         hasReturnDetailsOverride = true,
         returnDetailsForArguments = { args -> returnDetails(taskTarget(args)) },
         returnDetailsForResult = { args, output -> returnDetails(resultTarget(args, output)) },
-        resultSelectorModes = merged.resultModes,
         minRoundsForArguments = { args -> taskTarget(args)?.runtimeFor(toolName)?.minRounds ?: ToolRuntimeSetting.MIN_ROUNDS },
     )
 }

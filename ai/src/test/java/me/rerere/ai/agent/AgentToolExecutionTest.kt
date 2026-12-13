@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
@@ -279,19 +278,6 @@ class AgentToolExecutionTest {
         assertEquals(AgentFinishReason.Completed, finished.reason)
         assertTrue(finished.message.tool("data").executionCompleted)
         assertFalse(finished.message.tool("data").executionError)
-    }
-
-    @Test
-    fun `scheduling classifier never receives framework result selector arguments`() = runTest {
-        var classified = false
-        val tool = Tool("wait", "wait", execute = { output("done") }, waitsForExternalResultForArguments = { args ->
-            classified = true
-            assertFalse((args as JsonObject).containsKey("result_selector"))
-            true
-        })
-        val message = assistant(call("wait").copy(input = """{"result_selector":{"mode":"line_range","start_line":1,"end_line":1}}"""))
-        runAgent(request(listOf(tool), message = message), hooks).toList()
-        assertTrue(classified)
     }
 
     @Test

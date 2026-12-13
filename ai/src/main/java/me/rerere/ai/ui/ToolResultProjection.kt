@@ -6,11 +6,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import me.rerere.ai.core.RESULT_SELECTOR_KEY
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolResultType
-import me.rerere.ai.core.resultSelectorOrNull
-import me.rerere.ai.core.withoutResultSelector
 import me.rerere.ai.util.json
 
 private const val TOOL_ERROR_METADATA = "tool_error"
@@ -40,18 +37,14 @@ private val BULKY_KEYS = setOf(
 /**
  * 把工具结果整理成发给模型的样子，聊天里保存的消息一个字都不动。
  *
- * 单工具关闭回传优先于选择器：只回失败摘要、调用参数或必要的托管任务句柄，不回传选中的正文。
- * 其余调用带了 `result_selector` 时，成功结果按工具当前允许的查询模式投影；不允许的选择器只回错误状态，
- * 不退回完整正文。没有选择器的结果仍遵循原有回传分类，失败原因不被选择器过滤。
+ * 单工具关闭回传时只回失败摘要、调用参数或必要的托管任务句柄。
  */
 fun projectToolResultsForModel(
     messages: List<UIMessage>,
     tools: List<Tool>,
     includeDetails: Boolean,
-    selectionCache: ToolSelectionCache? = null,
 ): List<UIMessage> {
     val definitions = tools.associateBy { it.name }
-    val selectionBudget = ToolSelectionRequestBudget()
     return messages.map { message ->
         var changed = false
         val parts = message.parts.map { part ->
@@ -59,64 +52,36 @@ fun projectToolResultsForModel(
             val definition = definitions[part.toolName]
             val resultPolicy = definition?.returnDetailsForResult
             val overrides = definition?.hasReturnDetailsOverride == true || resultPolicy != null
-            // 开关打开、工具也没单独要求改回传、又没带选择器时结果原样发出，
+            // 开关打开、工具也没单独要求改回传时结果原样发出，
             // 连参数都不必解析：写入类的大参数不该在这一层反复解析
-            if (includeDetails && !overrides && RESULT_SELECTOR_KEY !in part.input) return@map part
+            if (includeDetails && !overrides) return@map part
             val args = part.inputAsJson()
-            val toolArgs = args.withoutResultSelector()
-            val selector = args.resultSelectorOrNull()
             // 单个工具可以把回传关掉，覆盖提供商的开关；失败结果照旧只回摘要
             val details = if (resultPolicy != null) {
                 // Result identity wins over arguments. A broken resolver must not expose another target's body.
-                runCatching { resultPolicy(toolArgs, part.output) }.getOrElse { false }
+                runCatching { resultPolicy(args, part.output) }.getOrElse { false }
                     ?: includeDetails
             } else if (overrides) {
-                runCatching { definition?.returnDetailsForArguments?.invoke(toolArgs) }.getOrNull()
+                runCatching { definition?.returnDetailsForArguments?.invoke(args) }.getOrNull()
                     ?: includeDetails
             } else {
                 includeDetails
             }
             val resultType = definition
-                ?.let { tool -> runCatching { tool.resultTypeForArguments(toolArgs) }.getOrNull() }
-                ?: knownToolResultType(part.toolName, toolArgs)
+                ?.let { tool -> runCatching { tool.resultTypeForArguments(args) }.getOrNull() }
+                ?: knownToolResultType(part.toolName, args)
             val forceReceipt = overrides && !details
-            val projected = if (!forceReceipt && selector != null && !part.executionError && !hasToolError(part.output)) {
-                // 显式关闭正文时不筛选；失败不筛选；历史调用也按当前模式重新校验。
-                val resolver = definition?.projectSelectedResult
-                val sourceSize = definition?.selectedResultInputBytes
-                // Charge real input on EVERY round, outside the cache. Cache warmth must never change a prefix.
-                val reserved = if (sourceSize == null) selectionBudget.reserveInput(part.output) else {
-                    selectionBudget.reserveInputBytes(runCatching { sourceSize(part.output) }.getOrDefault(-1))
-                }
-                if (!reserved) {
-                    resultSelectionFailure("selector_request_input_budget_exceeded")
-                } else {
-                    val select = {
-                        if (resolver == null && part.output.any { it.metadata?.containsKey(TOOL_OUTPUT_ATTACHMENT_METADATA) == true }) {
-                            resultSelectionFailure("tool_output_resolver_unavailable")
-                        } else {
-                            resolver?.invoke(part.output, selector, definition?.resultSelectorModes)
-                                ?: applyResultSelector(part.output, selector, definition?.resultSelectorModes)
-                        }
-                    }
-                    val selected = selectionCache?.select(part.output, selector, definition?.resultSelectorModes, resolver, select)
-                        ?: select()
-                    if (selectionBudget.reserveOutput(selected)) selected
-                    else resultSelectionFailure("selector_request_output_budget_exceeded")
-                }
-            } else {
-                projectToolResultForModel(
-                    input = part.input,
-                    output = part.output,
-                    resultType = resultType,
-                    includeDetails = details,
-                    executionError = part.executionError,
-                    // 工具自己把回传关掉时，读取类结果也一起压成回执：
-                    // 用户在抽屉里关的是「这个工具的正文别进来」，不是「只关写入类」
-                    forceReceipt = forceReceipt,
-                    toolName = part.toolName,
-                )
-            }
+            val projected = projectToolResultForModel(
+                input = part.input,
+                output = part.output,
+                resultType = resultType,
+                includeDetails = details,
+                executionError = part.executionError,
+                // 工具自己把回传关掉时，读取类结果也一起压成回执：
+                // 用户在抽屉里关的是「这个工具的正文别进来」，不是「只关写入类」
+                forceReceipt = forceReceipt,
+                toolName = part.toolName,
+            )
             if (projected == part.output) part else part.copy(output = projected).also { changed = true }
         }
         if (changed) message.copy(parts = parts) else message

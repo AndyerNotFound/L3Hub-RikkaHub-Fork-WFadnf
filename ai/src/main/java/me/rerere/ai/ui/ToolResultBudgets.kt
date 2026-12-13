@@ -4,9 +4,7 @@ package me.rerere.ai.ui
 const val TOOL_OUTPUT_ATTACHMENT_METADATA = "tool_output_attachment"
 
 /** Budgets concern model views, never the persisted original tool result. */
-const val MAX_SELECTOR_INPUT_BYTES = 2 * 1024 * 1024
-const val MAX_SELECTOR_REQUEST_INPUT_BYTES = 8 * 1024 * 1024
-const val MAX_SELECTOR_REQUEST_OUTPUT_BYTES = 64 * 1024
+const val MAX_RECEIPT_INPUT_BYTES = 2 * 1024 * 1024
 const val MAX_TOOL_RECEIPT_BYTES = 4 * 1024
 
 /** Count UTF-8 without allocating a second copy of an unbounded string. Returns null on overflow. */

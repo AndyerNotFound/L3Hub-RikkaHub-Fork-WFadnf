@@ -22,9 +22,6 @@ data class Tool(
     // 执行结果分类独立于并发调度
     val resultType: ToolResultType = if (isReadOnly) ToolResultType.READ else ToolResultType.WRITE,
     val resultTypeForArguments: (JsonElement) -> ToolResultType = { resultType },
-    // 带 result_selector 的调用可选择保留工具原始输出，供模型请求视图筛选；只在本地执行，不序列化。
-    @Transient
-    val executeWithResultSelector: (suspend (JsonElement) -> List<UIMessagePart>)? = null,
     /**
      * 这次调用的结果要不要完整回传。
      *
@@ -38,14 +35,6 @@ data class Tool(
     /** 有没有装 [returnDetailsForArguments]；false 时投影可以跳过参数解析走快路径。 */
     @Transient
     val hasReturnDetailsOverride: Boolean = false,
-    /**
-     * 允许模型使用的结果查询方式；null 表示不受限（完整的 [RESULT_SELECTOR_SCHEMA]）。
-     *
-     * 非空时只允许这些查询方式；空集合不注入选择器并禁止使用。执行前与历史投影都须校验，
-     * 不能只依赖 schema。单工具关闭正文回传时，选择器也不能覆盖回传设置。
-     */
-    @Transient
-    val resultSelectorModes: Set<ResultQueryMode>? = null,
     /**
      * 两次调用之间至少间隔多少「工具调用轮次」，1 表示不限制。
      *
@@ -74,12 +63,6 @@ data class Tool(
      */
     @Transient
     val returnDetailsForResult: ((JsonElement, List<UIMessagePart>) -> Boolean?)? = null,
-    /** Resolve a bounded selected view from managed original output; only called after return policy checks. */
-    @Transient
-    val projectSelectedResult: ((List<UIMessagePart>, JsonElement, Set<ResultQueryMode>?) -> List<UIMessagePart>)? = null,
-    /** Size of the real source (not its preview), charged on cache hits too. Negative means invalid/oversized. */
-    @Transient
-    val selectedResultInputBytes: ((List<UIMessagePart>) -> Int)? = null,
 )
 
 @Serializable

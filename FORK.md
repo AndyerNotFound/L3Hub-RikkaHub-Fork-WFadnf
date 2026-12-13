@@ -37,7 +37,7 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 
 ## 单个工具的运行设置（长按抽屉，fork 新增）
 
-工作区工具、本地工具、MCP 工具都能单独调三项：回传、调用频率、结果查询方式。
+工作区工具、本地工具、MCP 工具都能单独调两项：回传、调用频率。
 
 | 项 | 说明 |
 |---|---|
@@ -45,15 +45,13 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 | 状态模式 | 只有工作区工具有，等同点击整行的三态；抽屉里直接选目标值 |
 | 回传开关 | 关掉后只回传失败信息与调用参数，读取类结果也一起压成回执，失败原因照旧保留 |
 | 调用频率 | 滑块 1..12 轮，`1` 不限流；轮次按「一批工具调用」计，提前调用不执行，回一句 `Please wait N more round(s) before using this tool (<name>).` |
-| 结果查询模式 | 行号（坐标）/ 字段匹配 / 正则匹配多选；勾选后收窄工具定义里 `result_selector.mode` 的枚举并裁掉没开的键，全不选则不注入选择器 |
 | 存储 | 工作区工具存 `workspaces.tool_runtime`（Room 43 → 44）；本地 / MCP / 子代理工具存 `Settings.toolRuntime`，按工具名生效 |
-| 多工作区 | 查询方式取并集、限流取最严格的一档；回传按调用实际落到的工作区求值 |
+| 多工作区 | 限流取最严格的一档；回传按调用实际落到的工作区求值 |
 
 改动文件：
 
 ```
-ai/.../core/Tool.kt                              returnDetailsForArguments / resultSelectorModes / minRoundsForArguments
-ai/.../core/ResultSelector.kt                    ResultQueryMode、resultSelectorSchema 收窄
+ai/.../core/Tool.kt                              returnDetailsForArguments / minRoundsForArguments
 ai/.../ui/ToolResultProjection.kt                按工具覆盖回传（forceReceipt）
 ai/.../agent/AgentLoop.kt                        轮次计数与限流提示
 app/.../data/model/ToolRuntimeSetting.kt         设置模型与 JSON 编解码
@@ -1939,7 +1937,7 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   `nav3Material` / `lifecycleViewmodelNav3` 三个版本键与对应库条目都不再需要，删掉；
   `haze` 跟随上游升到 2.2.0（Glass 换成连续 16dp 圆角、新增 `rimHighlight` / `edgeOutline`，
   本仓的 `SaltGlassStyles` 只显式写形状与着色，不受影响）。`decompose` / `capsule` /
-  `squircle-shape` / `saltui` / `re2j` 保留。
+  `squircle-shape` / `saltui` 保留。
 - **`datacenter/build.gradle.kts`**：`compileSdk` 同步升到 37.2。这个模块用同一份 Compose BOM，
   停在 37.0 会在 `checkReleaseAarMetadata` 阶段直接失败。
 - **README 三份**：保持本仓在 `245a68408` 里删掉赞助商表格的决定，不把上游的赞助商行加回来。

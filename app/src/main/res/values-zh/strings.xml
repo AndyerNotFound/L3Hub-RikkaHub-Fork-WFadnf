@@ -3172,14 +3172,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="tool_runtime_rate_limit_desc">两次调用之间至少要隔这么多轮工具调用；提前调用只会拿到一句等待提示，不会真的执行。</string>
   <string name="tool_runtime_rate_limit_value">每 %1$d 轮允许一次</string>
   <string name="tool_runtime_rate_limit_hint">提前调用时 %2$s 回一句：Please wait N more round(s) before using this tool.</string>
-  <string name="tool_runtime_result_modes_title">结果查询模式</string>
-  <string name="tool_runtime_result_modes_desc">全不选时遵循默认回传设定（仅回传错误信息）；勾选后收窄工具定义，模型只看得到勾过的那几种。</string>
-  <string name="tool_runtime_mode_line_range">行号（坐标）</string>
-  <string name="tool_runtime_mode_field_match">字段匹配</string>
-  <string name="tool_runtime_mode_regex_match">正则匹配</string>
   <string name="tool_runtime_long_press_hint">长按工具可打开设置</string>
   <string name="tool_runtime_badge_no_details">不细</string>
-  <string name="tool_runtime_badge_modes">%1$d 种查询</string>
   <string name="tool_runtime_entry">运行设置</string>
   <string name="setting_display_page_chain_of_thought_style_title">思考与工具步骤样式</string>
   <string name="setting_display_page_chain_of_thought_style_card">卡片</string>

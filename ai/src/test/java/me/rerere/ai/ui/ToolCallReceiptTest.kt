@@ -35,7 +35,7 @@ class ToolCallReceiptTest {
     @Test
     fun `invalid oversized or excessively deep input never falls back to raw arguments`() {
         val deep = "[".repeat(100) + "\"secret\"" + "]".repeat(100)
-        for (input in listOf("secret invalid input", deep, "x".repeat(MAX_SELECTOR_INPUT_BYTES + 1))) {
+        for (input in listOf("secret invalid input", deep, "x".repeat(MAX_RECEIPT_INPUT_BYTES + 1))) {
             val receipt = writeCallReceipt(input)
             assertFalse(receipt.contains("secret"))
             assertTrue(receipt.toByteArray(Charsets.UTF_8).size <= MAX_TOOL_RECEIPT_BYTES)

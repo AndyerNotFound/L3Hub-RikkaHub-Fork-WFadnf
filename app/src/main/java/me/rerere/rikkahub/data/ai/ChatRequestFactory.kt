@@ -568,10 +568,6 @@ private fun buildSystemPrompt(
             appendLine()
             append(tool.systemPrompt(turn.model, messages))
         }
-        toolResultSelectorInstruction(tools)?.let { instruction ->
-            appendLine()
-            append(instruction)
-        }
     }
 }
 
