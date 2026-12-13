@@ -39,7 +39,9 @@ class ChatArchiveTest {
                     TopBar(
                         hazeState = rememberHazeState(),
                         settings = settings,
-                        folderName = if (status.value == ChatStatus.Archived) "Achieve" else "Work",
+                        conversationTitle = "Archived conversation",
+                        noticeCount = 0,
+                        onShowNotices = {},
                         status = status.value,
                         hasMessages = true,
                         threePane = false,
@@ -47,13 +49,11 @@ class ChatArchiveTest {
                         imMode = true,
                         onOpenSidebar = {},
                         onNewChat = {},
-                        onShowTaskTree = {},
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onShowOverview = {},
                         onExport = {},
                         onDelete = {},
-                        detailsExpanded = false,
                         onToggleDetails = {},
                     )
                 }
