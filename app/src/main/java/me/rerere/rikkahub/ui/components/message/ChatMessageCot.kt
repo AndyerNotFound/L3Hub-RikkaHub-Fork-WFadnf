@@ -14,12 +14,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.serialization.json.JsonObject
@@ -30,6 +33,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIContext
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
 import me.rerere.rikkahub.ui.modifier.shimmer
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.extractThinkingTitle
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
@@ -60,6 +64,17 @@ sealed interface ThinkingStep {
     ) : ThinkingStep
 }
 
+internal fun summaryPhase(index: Int, step: ThinkingStep?): String = when (step) {
+    is ThinkingStep.ReasoningStep ->
+        "reasoning:$index:${step.reasoning.createdAt}:${step.reasoning.reasoning.extractThinkingTitle()}"
+    is ThinkingStep.ToolStep -> "tool:$index:${step.tool.toolCallId}"
+    is ThinkingStep.ServerToolStep -> "server_tool:$index:${step.tool.toolCallId}"
+    else -> "finished:$index"
+}
+
+private const val SUMMARY_ROLL_MS = 240
+private data class SummaryContent(val active: ThinkingStep?, val steps: List<ThinkingStep>)
+
 /**
  * 文本样式下思考链折叠后的一行摘要。
  *
@@ -74,28 +89,26 @@ fun ThinkingStepsSummary(
     modifier: Modifier = Modifier,
 ) {
     val activeStep = steps.lastOrNull()?.takeIf { loading && it.isRunning() }
-    // 只在阶段变化时（换了思考标题、换了工具、进入汇总）播放切换动画；
-    // 同一阶段内的更新（计时、流式参数）直接刷新，不触发动画
+    // 同一阶段只更新文字。切换时旧状态留给退场行，避免两行同时读到新摘要。
+    val frame = key(summaryPhase(steps.lastIndex, activeStep)) {
+        rememberUpdatedState(SummaryContent(activeStep, steps))
+    }
+    val sizeSpec = rememberFixedSpec<IntSize>(SUMMARY_ROLL_MS)
+    val slideSpec = rememberFixedSpec<androidx.compose.ui.unit.IntOffset>(SUMMARY_ROLL_MS)
+    val fadeSpec = rememberFixedSpec<Float>(SUMMARY_ROLL_MS)
     AnimatedContent(
-        targetState = activeStep,
-        contentKey = { step ->
-            when (step) {
-                is ThinkingStep.ReasoningStep ->
-                    "reasoning:${step.reasoning.createdAt}:${step.reasoning.reasoning.extractThinkingTitle()}"
-
-                is ThinkingStep.ToolStep -> "tool:${step.tool.toolCallId}"
-                is ThinkingStep.ServerToolStep -> "server_tool:${step.tool.toolCallId}"
-                else -> "finished"
-            }
-        },
+        targetState = frame,
+        contentAlignment = Alignment.CenterStart,
         transitionSpec = {
-            (slideInVertically { height -> height } + fadeIn())
-                .togetherWith(slideOutVertically { height -> -height } + fadeOut())
-                .using(SizeTransform(clip = true))
+            (slideInVertically(slideSpec) { it } + fadeIn(fadeSpec))
+                .togetherWith(slideOutVertically(slideSpec) { -it } + fadeOut(fadeSpec))
+                .using(SizeTransform(clip = true) { _, _ -> sizeSpec })
         },
         modifier = modifier,
-    ) { step ->
-        when (step) {
+        label = "ThinkingSummaryRoll",
+    ) { snapshot ->
+        val content = snapshot.value
+        when (val step = content.active) {
             is ThinkingStep.ReasoningStep -> ActiveReasoningSummary(reasoning = step.reasoning)
 
             is ThinkingStep.ToolStep -> {
@@ -113,7 +126,7 @@ fun ThinkingStepsSummary(
                 loading = true,
             )
 
-            else -> SummaryText(text = finishedSummary(steps), loading = false)
+            else -> SummaryText(text = finishedSummary(content.steps), loading = false)
         }
     }
 }
