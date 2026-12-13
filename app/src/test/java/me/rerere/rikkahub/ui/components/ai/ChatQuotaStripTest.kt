@@ -1,10 +1,13 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -64,7 +67,7 @@ class ChatQuotaStripTest {
         summary().assertIsDisplayed()
         update(balance.copy(quotaRefreshId = 2), 2_800)
         summary().assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(500)
+        advanceBy(500)
         summary().assertDoesNotExist()
         update(balance.copy(quotaRefreshId = 3))
         summary().assertIsDisplayed()
@@ -76,15 +79,15 @@ class ChatQuotaStripTest {
         val section = RuntimeEnvironment.getApplication().getString(R.string.chat_quota_bar_quota)
         update(balance, 2_500)
         summary().performClick()
-        compose.mainClock.advanceTimeBy(4_000)
+        advanceBy(4_000)
         compose.onNodeWithText(section).assertIsDisplayed()
         update(balance.copy(quotaRefreshId = 2), 4_000)
         compose.onNodeWithText(section).assertIsDisplayed()
         summary().performClick()
-        compose.mainClock.advanceTimeBy(2_800)
+        advanceBy(2_800)
         compose.onNodeWithText(section).assertDoesNotExist()
         summary().assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(500)
+        advanceBy(500)
         summary().assertDoesNotExist()
     }
 
@@ -95,16 +98,16 @@ class ChatQuotaStripTest {
         val first = ProviderGateStatus(null, null, rpmUsed = 1, tpmUsed = 0, windows = emptyList())
         update(ChatQuotaStripData(status = first.forChatQuota(guard)))
         summary().assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(5_000)
+        advanceBy(5_000)
         update(ChatQuotaStripData(status = first.copy(tpmUsed = 100).forChatQuota(guard)))
         summary().assertDoesNotExist()
         update(ChatQuotaStripData(status = first.copy(rpmUsed = 2).forChatQuota(guard)))
         summary().assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(5_000)
+        advanceBy(5_000)
         val lock = ProviderLockState(lockedUntil = Instant.fromEpochMilliseconds(2_000_000_000_000L))
         update(data.value.copy(lockState = lock))
         summary().assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(5_000)
+        advanceBy(5_000)
         update(data.value.copy(lockState = lock.copy()))
         summary().assertDoesNotExist()
     }
@@ -114,12 +117,12 @@ class ChatQuotaStripTest {
         host()
         update(balance)
         summary().performClick()
-        compose.mainClock.advanceTimeBy(200)
+        advanceBy(200)
         compose.runOnIdle { obscured.value = true }
-        compose.mainClock.advanceTimeBy(4_000)
+        advanceBy(4_000)
         summary().assertDoesNotExist()
         compose.runOnIdle { obscured.value = false }
-        compose.mainClock.advanceTimeBy(200)
+        advanceBy(200)
         summary().assertIsDisplayed()
     }
 
@@ -127,7 +130,18 @@ class ChatQuotaStripTest {
 
     private fun update(value: ChatQuotaStripData, elapsed: Long = 200) {
         compose.runOnIdle { data.value = value }
-        compose.mainClock.advanceTimeBy(elapsed)
+        advanceBy(elapsed)
+    }
+
+    // The refresh effect shows the card on a subsequent composition. Give Android a
+    // layout/draw pass between frames without adding time to the 3 s preview window.
+    private fun advanceBy(millis: Long) {
+        val clock = compose.mainClock
+        val deadline = clock.currentTime + millis
+        while (clock.currentTime < deadline) {
+            clock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
     }
 
     private fun host(channel: ProviderSetting = provider) {
@@ -137,16 +151,19 @@ class ChatQuotaStripTest {
                 LocalMotionBlur provides MotionBlurSetting(enabled = false),
             ) {
                 MaterialTheme(motionScheme = SnapTestMotionScheme) {
-                    ChatQuotaStrip(
-                        provider = channel,
-                        expanded = expanded.value,
-                        onToggle = { expanded.value = !expanded.value },
-                        obscured = obscured.value,
-                        running = false,
-                        displaySetting = DisplaySetting(showQuotaBar = true),
-                        hazeState = rememberHazeState(),
-                        data = data.value,
-                    )
+                    // Like ChatPage, keep a measured host even when the overlay is absent.
+                    Box(Modifier.fillMaxSize()) {
+                        ChatQuotaStrip(
+                            provider = channel,
+                            expanded = expanded.value,
+                            onToggle = { expanded.value = !expanded.value },
+                            obscured = obscured.value,
+                            running = false,
+                            displaySetting = DisplaySetting(showQuotaBar = true),
+                            hazeState = rememberHazeState(),
+                            data = data.value,
+                        )
+                    }
                 }
             }
         }
