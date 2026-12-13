@@ -3,13 +3,13 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,7 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -47,7 +47,6 @@ import dev.chrisbanes.haze.HazeState
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Flowchart01
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Menu03
@@ -154,7 +153,7 @@ private fun Modifier.topBarButtonDecoration(
 internal fun TopBar(
     hazeState: HazeState,
     settings: Settings,
-    folderName: String?,
+    conversationTitle: String,
     status: ChatStatus,
     hasMessages: Boolean,
     threePane: Boolean,
@@ -162,31 +161,27 @@ internal fun TopBar(
     imMode: Boolean,
     onOpenSidebar: () -> Unit,
     onNewChat: () -> Unit,
-    onShowTaskTree: () -> Unit,
     onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
-    detailsExpanded: Boolean,
     onToggleDetails: () -> Unit,
 ) {
-    // 分段顶栏按钮在所有特效档位都保留 2dp 内描边，不占用额外布局空间。
+    // 分段顶栏按钮在所有特效档位都保留 1dp 内描边，不占用额外布局空间。
     val topBarBorder = BorderStroke(
-        2.dp,
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
     )
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         title = {
-            // 横屏三栏的顶栏只留菜单、新建和会话菜单：文件夹在左栏管理，
-            // 详情和任务树在右栏标签页里。胶囊放在标题位，文件夹名按剩余宽度截断，
-            // 放在导航位则会顶到右边的按钮上。
+            // 三栏模式的会话在左栏管理。
             if (!threePane) {
-                ChatFolderPill(
+                ChatTitlePill(
                     settings = settings,
-                    folderName = folderName,
+                    conversationTitle = conversationTitle,
                     status = status,
                     onClick = onRename,
                     onLongClick = onShowFolderPicker,
@@ -207,36 +202,26 @@ internal fun TopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val navInteractionSource = remember { MutableInteractionSource() }
-                    val navShape = rememberTopBarButtonShape(
-                        position = TopBarButtonPosition.Leading,
-                        interactionSource = navInteractionSource,
-                    )
-                    // 横屏三栏里这是左栏的开合，竖屏还是把抽屉拉出来
-                    Surface(
+                    TopBarConnectedIconButton(
                         onClick = onOpenSidebar,
-                        modifier = Modifier
-                            .size(TopBarButtonSize)
-                            .topBarButtonDecoration(settings, hazeState, navShape, topBarBorder),
-                        shape = navShape,
-                        color = Color.Transparent,
-                        interactionSource = navInteractionSource,
+                        position = TopBarButtonPosition.Leading,
+                        settings = settings,
+                        hazeState = hazeState,
+                        border = topBarBorder,
                     ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (imMode) HugeIcons.ArrowLeft01 else HugeIcons.Menu03,
-                                stringResource(
-                                    if (imMode) R.string.back else R.string.chat_page_open_conversation_list,
-                                ),
-                                modifier = Modifier.size(TopBarButtonIconSize),
-                                // 左栏展开时按钮提亮，和详情按钮同一套反馈
-                                tint = if (threePane && sidebarOpen) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    LocalContentColor.current
-                                },
-                            )
-                        }
+                        Icon(
+                            if (imMode) HugeIcons.ArrowLeft01 else HugeIcons.Menu03,
+                            stringResource(
+                                if (imMode) R.string.back else R.string.chat_page_open_conversation_list,
+                            ),
+                            modifier = Modifier.size(TopBarButtonIconSize),
+                            // 左栏展开时按钮提亮
+                            tint = if (threePane && sidebarOpen) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                LocalContentColor.current
+                            },
+                        )
                     }
                 }
             }
@@ -249,49 +234,9 @@ internal fun TopBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 详情和任务树在横屏是右栏的标签页，顶栏不再重复两个入口。
-                    if (!threePane) {
-                        TopBarConnectedIconButton(
-                            onClick = onToggleDetails,
-                            position = TopBarButtonPosition.Leading,
-                            settings = settings,
-                            hazeState = hazeState,
-                            border = topBarBorder,
-                        ) {
-                            Icon(
-                                HugeIcons.Layers01,
-                                stringResource(R.string.chat_page_details_button),
-                                modifier = Modifier.size(TopBarButtonIconSize),
-                                // 展开时按钮跟着提亮，顶栏一眼能看出详情面板是开着的
-                                tint = if (detailsExpanded) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    LocalContentColor.current
-                                },
-                            )
-                        }
-
-                        TopBarConnectedIconButton(
-                            onClick = onShowTaskTree,
-                            position = TopBarButtonPosition.Middle,
-                            settings = settings,
-                            hazeState = hazeState,
-                            border = topBarBorder,
-                        ) {
-                            Icon(
-                                HugeIcons.Flowchart01,
-                                stringResource(R.string.chat_task_tree_button),
-                                modifier = Modifier.size(TopBarButtonIconSize),
-                            )
-                        }
-                    }
-
                     TopBarConnectedIconButton(
                         onClick = onNewChat,
-                        position = if (threePane) {
-                            TopBarButtonPosition.Leading
-                        } else {
-                            TopBarButtonPosition.Middle
-                        },
+                        position = TopBarButtonPosition.Leading,
                         settings = settings,
                         hazeState = hazeState,
                         border = topBarBorder,
@@ -305,6 +250,7 @@ internal fun TopBar(
 
                     ChatPageMenu(
                         enabled = hasMessages,
+                        onToggleDetails = onToggleDetails.takeUnless { threePane },
                         onShowOverview = onShowOverview,
                         onExport = onExport,
                         onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
@@ -319,14 +265,14 @@ internal fun TopBar(
 }
 
 /**
- * 顶栏的会话文件夹胶囊，点按编辑标题，长按打开文件夹选择抽屉。
+ * 顶栏的会话标题胶囊，点按编辑标题，长按打开文件夹选择抽屉。
  *
- * 标题位只拿到菜单与右侧按钮之间的剩余宽度，文件夹名过长时按这份宽度截断。
+ * 标题位只拿到菜单与右侧按钮之间的剩余宽度，标题过长时按这份宽度截断。
  */
 @Composable
-private fun ChatFolderPill(
+private fun ChatTitlePill(
     settings: Settings,
-    folderName: String?,
+    conversationTitle: String,
     status: ChatStatus,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -348,6 +294,7 @@ private fun ChatFolderPill(
             .topBarButtonDecoration(settings, hazeState, shape, border)
             .combinedClickable(
                 interactionSource = interactionSource,
+                indication = ripple(),
                 enabled = enabled,
                 role = Role.Button,
                 onClickLabel = stringResource(R.string.chat_page_edit_title),
@@ -361,7 +308,7 @@ private fun ChatFolderPill(
         ChatStatusIndicator(status)
         Spacer(Modifier.width(4.dp))
         Text(
-            text = folderName ?: stringResource(R.string.chat_page_folder_unfiled),
+            text = conversationTitle.ifBlank { stringResource(R.string.chat_page_new_message) },
             modifier = Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
@@ -382,25 +329,25 @@ private fun TopBarConnectedIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val shape = rememberTopBarButtonShape(position, interactionSource)
 
-    Surface(
-        onClick = onClick,
+    Box(
         modifier = Modifier
             .size(TopBarButtonSize)
-            .topBarButtonDecoration(settings, hazeState, shape, border),
-        shape = shape,
-        color = Color.Transparent,
-        interactionSource = interactionSource,
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            content()
-        }
-    }
+            .topBarButtonDecoration(settings, hazeState, shape, border)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
-// 顶栏右侧的会话菜单；空对话没有内容可概览、导出或删除，菜单项全部置灰
+// 顶栏右侧的会话菜单；空对话没有内容可概览、导出或删除，仍可查看详情
 @Composable
 private fun ChatPageMenu(
     enabled: Boolean,
+    onToggleDetails: (() -> Unit)?,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -416,6 +363,7 @@ private fun ChatPageMenu(
         icon: ImageVector,
         index: Int,
         count: Int,
+        itemEnabled: Boolean = enabled,
         destructive: Boolean = false,
         onClick: () -> Unit,
     ) {
@@ -427,7 +375,7 @@ private fun ChatPageMenu(
             },
             shape = MenuDefaults.itemShape(index = index, count = count).shape,
             leadingIcon = { Icon(icon, contentDescription = null) },
-            enabled = enabled,
+            enabled = itemEnabled,
             colors = if (destructive) {
                 val errorColor = MaterialTheme.colorScheme.error
                 MenuDefaults.itemColors(textColor = errorColor, leadingIconColor = errorColor)
@@ -463,18 +411,29 @@ private fun ChatPageMenu(
                     containerColor = color,
 
                 ) {
+                    val count = if (onToggleDetails == null) 2 else 3
+                    if (onToggleDetails != null) {
+                        MenuItem(
+                            text = stringResource(R.string.chat_page_details_button),
+                            icon = HugeIcons.Layers01,
+                            index = 0,
+                            count = count,
+                            itemEnabled = true,
+                            onClick = onToggleDetails,
+                        )
+                    }
                     MenuItem(
                         text = stringResource(R.string.chat_page_conversation_map),
                         icon = HugeIcons.LeftToRightListBullet,
-                        index = 0,
-                        count = 2,
+                        index = count - 2,
+                        count = count,
                         onClick = onShowOverview,
                     )
                     MenuItem(
                         text = stringResource(R.string.export_title),
                         icon = HugeIcons.Share04,
-                        index = 1,
-                        count = 2,
+                        index = count - 1,
+                        count = count,
                         onClick = onExport,
                     )
                 }

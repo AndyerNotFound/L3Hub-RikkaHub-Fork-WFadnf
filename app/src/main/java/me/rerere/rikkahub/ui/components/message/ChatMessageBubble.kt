@@ -124,8 +124,8 @@ internal fun ChatMessageBubble(
             .then(if (useEffect) Modifier else Modifier.background(fallbackColor))
             // 内描边不占布局空间；放在特效层之后，关闭特效和流式时也保持清晰轮廓。
             .border(
-                width = 2.dp,
-                color = borderColor,
+                width = 1.dp,
+                color = borderColor.copy(alpha = 0.64f),
                 shape = shape,
             )
             .then(

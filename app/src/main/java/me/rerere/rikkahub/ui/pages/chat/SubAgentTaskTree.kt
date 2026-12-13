@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,14 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -69,7 +66,6 @@ import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstantPretty
-import me.rerere.ui.components.SaltModalSheet
 import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
 
@@ -86,37 +82,7 @@ private data class FlatAgent(
 
 private const val MAX_SUB_AGENT_DEPTH = 8
 
-// 拆出 SubAgentTaskTree 之后标题行也算在它的高度里了，弹层这边补回来，
-// 竖屏的总高和改造前一致（标题 titleMedium + 上下各 8dp）
-private val TaskTreeTitleHeight = 40.dp
-
-@Composable
-fun SubAgentTaskSheet(
-    visible: Boolean,
-    conversationId: Uuid,
-    onDismiss: () -> Unit,
-    onOpenConversation: (Uuid) -> Unit,
-    // 底板玻璃的取样源；没有源时退回实色底，见 canGlassPane
-    hazeState: HazeState? = null,
-) {
-    // 高度第一帧就定死：树是异步读出来的，晚到的高度变化会让 sheet 重新测量、位置再跳一次
-    val bodyHeight = minOf(560.dp, LocalConfiguration.current.screenHeightDp.dp * 0.75f)
-
-    SaltModalSheet(
-        visible = visible,
-        onDismissRequest = onDismiss,
-    ) {
-        SubAgentTaskTree(
-            conversationId = conversationId,
-            onOpenConversation = onOpenConversation,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(bodyHeight + TaskTreeTitleHeight),
-        )
-    }
-}
-
-/** 任务树本体：不含外层 sheet，横屏时整块放进右侧栏 */
+/** 竖屏全屏展示，横屏复用右侧栏标题。 */
 @Composable
 internal fun SubAgentTaskTree(
     conversationId: Uuid,

@@ -32,7 +32,6 @@ internal data class ChatPageUiState(
     val conversationState: State<Conversation>,
     val conversationId: Uuid,
     val folderId: Uuid?,
-    val folderName: String?,
     val status: ChatStatus,
     val messageCount: Int,
     val folderWorkspaceName: String?,

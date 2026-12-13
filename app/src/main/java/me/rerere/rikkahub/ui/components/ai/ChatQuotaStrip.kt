@@ -127,10 +127,10 @@ internal fun ChatQuotaStrip(
                     containerColor = containerColor,
                     shape = shape,
                 )
-                // 与顶栏一致：所有特效档位使用 2dp 内描边，画在模糊层之后。
+                // 与顶栏一致：所有特效档位使用 1dp 内描边，画在模糊层之后。
                 .border(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
                     shape = shape,
                 ),
         ) {

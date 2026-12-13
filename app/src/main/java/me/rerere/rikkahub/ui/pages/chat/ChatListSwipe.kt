@@ -23,6 +23,18 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+internal enum class ChatPageView {
+    Messages, Map, TaskTree;
+
+    fun back(): ChatPageView = when (this) {
+        TaskTree -> Map
+        Map, Messages -> Messages
+    }
+
+    fun forLayout(threePane: Boolean): ChatPageView =
+        if (threePane && this == TaskTree) Map else this
+}
+
 private val PreviewSwipeSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f)
 
 /**
@@ -53,7 +65,7 @@ internal fun Modifier.previewSwipeGesture(
     canEnterPreview: () -> Boolean,
     isPreviewMode: () -> Boolean,
     onPreviewModeChange: (Boolean) -> Unit,
-): Modifier = pointerInput(layoutDirection) {
+): Modifier = pointerInput(layoutDirection, progress) {
     // 手指往左（LTR）是进入概览的方向
     val sign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
     val flingThreshold = 400.dp.toPx()

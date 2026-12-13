@@ -359,8 +359,8 @@ private fun BoxScope.StatusBadge(icon: ImageVector, containerColor: Color, conte
         modifier = Modifier
             .align(Alignment.TopEnd)
             .size(20.dp)
-            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-            .padding(2.dp)
+            .border(1.dp, MaterialTheme.colorScheme.surface.copy(alpha = 0.64f), CircleShape)
+            .padding(1.dp)
             .clip(CircleShape)
             .background(containerColor),
         contentAlignment = Alignment.Center,

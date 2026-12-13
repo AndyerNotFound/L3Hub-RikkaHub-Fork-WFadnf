@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +43,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -61,6 +63,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -324,7 +328,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         conversationState = conversationState,
         conversationId = conversationId,
         folderId = conversationFolderId,
-        folderName = if (archived) stringResource(R.string.chat_archive_folder) else ownFolder?.name,
         status = chatStatus(
             conversationId = conversationId,
             archived = archived,
@@ -485,6 +488,9 @@ private fun ChatPageContent(
     // conversationId / folderId / messageCount 由 ChatPage 算一次传进来，不在这里再挂一份。
     // 本轮生成速度：消息列表下方的加载图标与输入区上方的表盘共用这一份采样
     val generationSpeed = rememberGenerationSpeed(state.conversationState, state.loadingJob != null)
+    val conversationTitle by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.title }
+    }
     val hasMessages by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.messageNodes.isNotEmpty() }
     }
@@ -693,7 +699,18 @@ private fun ChatPageContent(
         onBeforeSend = { chatScrollAnchor.anchorNextUserMessage(state.conversationState.value.messageNodes) },
     )
 
-    var previewMode by rememberSaveable { mutableStateOf(false) }
+    var currentView by rememberSaveable(state.conversationId.toString()) {
+        mutableStateOf(ChatPageView.Messages)
+    }
+    val view = currentView.forLayout(state.threePane)
+    LaunchedEffect(state.threePane) {
+        currentView = currentView.forLayout(state.threePane)
+    }
+    val treeOpen = view == ChatPageView.TaskTree
+    val treeProgress = key(state.conversationId, state.threePane) { rememberPreviewSwipeProgress(treeOpen) }
+    val treeVisible by remember(treeProgress) { derivedStateOf { treeProgress.value > 0f } }
+    val direction = LocalLayoutDirection.current
+    val directionSign = if (direction == LayoutDirection.Rtl) -1f else 1f
     val previewListState = rememberLazyListState()
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -704,7 +721,6 @@ private fun ChatPageContent(
     var showFilesSheet by remember { mutableStateOf(false) }
     // 悬浮栏「终端」：绑了多个可用工作区时先选一个
     var showTerminalPicker by remember { mutableStateOf(false) }
-    var showTaskTree by remember { mutableStateOf(false) }
     var showUsageSheet by remember { mutableStateOf(false) }
     val chatModelListState = rememberModelListState(
         modelId = state.assistant.chatModelId,
@@ -776,7 +792,7 @@ private fun ChatPageContent(
             // 工作区文件只在横屏右栏里出现；竖屏从输入框的附件 / 工作区入口进
             ChatSidePane.Workspace -> Unit
             ChatSidePane.Terminal -> Unit
-            ChatSidePane.TaskTree -> showTaskTree = true
+            ChatSidePane.TaskTree -> currentView = ChatPageView.TaskTree
             ChatSidePane.ModelPicker -> chatModelListState.open()
             ChatSidePane.BackgroundTasks -> showBackgroundTasks = true
             // 清单与引导在竖屏还是输入区上方那张卡片
@@ -871,9 +887,8 @@ private fun ChatPageContent(
 
     TTSAutoPlay(vm = state.vm, setting = state.setting)
 
-    // 概览页按返回键先回聊天页，不再直接退出会话
-    BackHandler(previewMode) {
-        previewMode = false
+    BackHandler(view != ChatPageView.Messages) {
+        currentView = view.back()
     }
 
     @Composable
@@ -1029,21 +1044,38 @@ private fun ChatPageContent(
             LocalConversationStatusInSidePanel provides state.threePane,
         ) {
         Row(modifier = Modifier.fillMaxSize()) {
-        // 横屏中列按定宽排，余量留给右栏；竖屏没有右栏，中列必须吃满整宽
+        // 列表先处理聊天与地图之间的手势，外层只接管地图与任务树之间的翻页。
+        val canOpenTree by rememberUpdatedState(
+            view == ChatPageView.Map && !detailsOverlayVisible && !(quotaProvider != null && quotaExpanded),
+        )
+        val inTree by rememberUpdatedState(treeOpen)
+        val columnModifier = if (state.chatWidth != null) {
+            Modifier.width(state.chatWidth).fillMaxHeight()
+        } else {
+            Modifier.fillMaxSize()
+        }
         Box(
-            modifier = if (state.chatWidth != null) {
-                Modifier.width(state.chatWidth).fillMaxHeight()
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = if (state.threePane) columnModifier else columnModifier.clipToBounds().previewSwipeGesture(
+                progress = treeProgress,
+                scope = scope,
+                layoutDirection = direction,
+                canEnterPreview = { canOpenTree },
+                isPreviewMode = { inTree },
+                onPreviewModeChange = { open ->
+                    if (open) focusManager.clearFocus(force = true)
+                    currentView = if (open) ChatPageView.TaskTree else ChatPageView.Map
+                },
+            ),
         ) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                translationX = -treeProgress.value * size.width * directionSign
+            },
             topBar = {
                 TopBar(
                     hazeState = overlayHazeState,
                     settings = state.setting,
-                    folderName = state.folderName,
+                    conversationTitle = conversationTitle,
                     status = state.status,
                     hasMessages = hasMessages,
                     threePane = state.threePane,
@@ -1053,7 +1085,6 @@ private fun ChatPageContent(
                     onNewChat = {
                         navigateToChatPage(state.navController)
                     },
-                    onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
                     onRename = {
                         focusManager.clearFocus(force = true)
                         renameTitle = state.conversationState.value.title
@@ -1065,17 +1096,16 @@ private fun ChatPageContent(
                     },
                     onShowOverview = {
                         selectionState.cancel()
-                        previewMode = true
+                        currentView = ChatPageView.Map
                     },
                     onExport = {
                         // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                        previewMode = false
+                        currentView = ChatPageView.Messages
                         selectionState.start(state.conversationState.value.messageNodes.map { it.id })
                     },
                     onDelete = { showDeleteConfirm = true },
                     // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
                     // 这个提亮只在竖屏（顶栏底下展开）时看得见
-                    detailsExpanded = showDetails,
                     onToggleDetails = { toggleDetailsPane() },
                 )
             },
@@ -1151,8 +1181,10 @@ private fun ChatPageContent(
                         compressing = state.sessionActivity == SessionActivity.Compressing,
                         onCreateNewChat = actions.onCreateNewChat,
                         processingStatus = state.processingStatus,
-                        previewMode = previewMode,
-                        onPreviewModeChange = { previewMode = it },
+                        previewMode = view != ChatPageView.Messages,
+                        onPreviewModeChange = {
+                            currentView = if (it) ChatPageView.Map else ChatPageView.Messages
+                        },
                         settings = state.setting,
                         bubbleHazeState = state.backgroundHazeState,
                         contentSource = state.chromeHazeState,
@@ -1196,7 +1228,7 @@ private fun ChatPageContent(
                             state.vm.clearTranslationField(message.id)
                         },
                         onJumpToMessage = { index ->
-                            previewMode = false
+                            currentView = ChatPageView.Messages
                             scope.launch {
                                 // 预览页滑出、主列表重新挂载都在这一帧，等下一次测量再定位，
                                 // 现在算距离用的是预览页那份还没挂上的布局
@@ -1302,6 +1334,22 @@ private fun ChatPageContent(
             }
         }
 
+        if (treeVisible) {
+            Surface(
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    translationX = (1f - treeProgress.value) * size.width * directionSign
+                },
+            ) {
+                SubAgentTaskTree(
+                    conversationId = state.conversationId,
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    onOpenConversation = { id ->
+                        currentView = ChatPageView.Messages
+                        navigateToChatPage(state.navController, chatId = id)
+                    },
+                )
+            }
+        }
         }
         // 横屏三栏：右栏是标签页式的看板，聊天区不再被弹层盖住
         if (state.threePane) {
@@ -1404,17 +1452,6 @@ private fun ChatPageContent(
                 )
             }
         }
-
-        SubAgentTaskSheet(
-            visible = showTaskTree && !state.threePane,
-            conversationId = state.conversationId,
-            hazeState = state.backgroundHazeState,
-            onDismiss = { showTaskTree = false },
-            onOpenConversation = { id ->
-                showTaskTree = false
-                navigateToChatPage(state.navController, chatId = id)
-            },
-        )
 
         // 以下弹窗会修改会话或输入草稿。上面的用量、任务树和导出仍可查看。
         if (!canWrite) return@Surface
