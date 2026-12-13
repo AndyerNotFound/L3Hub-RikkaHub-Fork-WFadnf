@@ -199,6 +199,9 @@ open class RouteActivity : ComponentActivity() {
             setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
             window.exitTransition = null
             window.reenterTransition = null
+            // 缩回由子页的 Material 动画负责；首页卡片不再跑默认 Move 或切到 GhostView。
+            window.sharedElementReenterTransition = null
+            window.sharedElementsUseOverlay = false
             if (savedInstanceState == null) handleIntent(intent)
         } else if (childHost.root == null) {
             finish()

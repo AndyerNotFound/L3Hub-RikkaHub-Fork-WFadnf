@@ -1,4 +1,4 @@
-"""Non-compiling guards for settings card gesture and reveal regressions.
+"""Non-compiling guards for settings card gesture, reveal, and transition regressions.
 
 These complement the real touch/measurement tests in app/src/test; they do not
 replace Kotlin compilation, Android lint, or running the Compose tests in CI.
@@ -22,6 +22,19 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("onClick = { onClick(source.value) }", source)
         self.assertIn("transitionName = transitionName", source)
         self.assertIn("disposeComposition()", source)
+
+    def test_source_window_does_not_reanimate_the_returning_card(self):
+        source = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
+        main_window = source.split("if (childHost == null) {", 1)[1].split("} else if (childHost.root == null)", 1)[0]
+        self.assertIn("window.sharedElementReenterTransition = null", main_window)
+        self.assertIn("window.sharedElementsUseOverlay = false", main_window)
+
+    def test_child_window_keeps_the_material_container_transforms(self):
+        source = (UI / "activity/SettingsCardActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())", source)
+        self.assertIn("window.sharedElementEnterTransition = transform(entering = true)", source)
+        self.assertIn("window.sharedElementReturnTransition = transform(entering = false)", source)
+        self.assertIn("finishAfterTransition()", source)
 
     def test_home_grid_preserves_scaffold_and_bottom_insets(self):
         source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
