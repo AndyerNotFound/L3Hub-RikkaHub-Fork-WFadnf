@@ -186,6 +186,7 @@ fun ChatMessage(
     conversationId: Uuid? = null,
     allowRegenerate: Boolean = true,
     onShowConversationUsage: (() -> Unit)? = null,
+    selected: Boolean = false,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -437,6 +438,7 @@ fun ChatMessage(
                                 onUserMessageLongClick = onUserMessageLongClick,
                                 userMessageMenu = userMessageMenu,
                                 hazeState = hazeState,
+                                selected = selected,
                                 joinedToPrevious = joinedToPrevious,
                                 joinedToNext = joinedToNext,
                             )
@@ -616,6 +618,7 @@ private fun MessagePartsBlock(
     hazeState: HazeState? = null,
     joinedToPrevious: Boolean = false,
     joinedToNext: Boolean = false,
+    selected: Boolean = false,
 ) {
     val context = LocalContext.current
     // 消息输出HapticFeedback
@@ -668,6 +671,7 @@ private fun MessagePartsBlock(
             menu = userMessageMenu,
             onClickCitation = handleClickCitation,
             hazeState = hazeState,
+            selected = selected,
             joinedToPrevious = joinedToPrevious,
             joinedToNext = joinedToNext,
         )
@@ -899,6 +903,7 @@ private fun MessagePartsBlock(
                                     role = role,
                                     color = LocalUiSlots.current.userBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
                                     hazeState = hazeState,
+                                    selected = selected,
                                     joinedToPrevious = joinedToPrevious,
                                     joinedToNext = joinedToNext,
                                     onClick = { onUserMessageClick?.invoke() },
@@ -930,6 +935,7 @@ private fun MessagePartsBlock(
                                                         role = role,
                                                         color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
                                                         hazeState = hazeState,
+                                                        selected = selected,
                                                         // 回归原版节奏：气泡高度随内容平滑伸缩（档位化的 animateContentSize），
                                                         // 流式追加与生成结束的高度变化不再硬跳
                                                         modifier = Modifier.motionContentSize(),
@@ -958,6 +964,7 @@ private fun MessagePartsBlock(
                                             role = role,
                                             color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
                                             hazeState = hazeState,
+                                            selected = selected,
                                             // 气泡高度随内容平滑伸缩，段落数增长时不是硬跳
                                             modifier = Modifier.motionContentSize(),
                                             joinedToPrevious = joinedToPrevious,
@@ -983,6 +990,7 @@ private fun MessagePartsBlock(
                                             role = role,
                                             color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
                                             hazeState = hazeState,
+                                            selected = selected,
                                             modifier = Modifier.motionContentSize(),
                                             joinedToPrevious = joinedToPrevious,
                                             joinedToNext = joinedToNext,
@@ -1259,6 +1267,7 @@ private fun UserMessageContent(
     hazeState: HazeState?,
     joinedToPrevious: Boolean = false,
     joinedToNext: Boolean = false,
+    selected: Boolean = false,
 ) {
     val settings = LocalSettings.current.displaySetting
     val attachments = remember(parts) {
@@ -1273,6 +1282,7 @@ private fun UserMessageContent(
         role = MessageRole.USER,
         color = LocalUiSlots.current.userBubble.copy(alpha = settings.bubbleOpacity),
         hazeState = hazeState,
+        selected = selected,
         joinedToPrevious = joinedToPrevious,
         joinedToNext = joinedToNext,
         onClick = { onClick?.invoke() },

@@ -783,6 +783,8 @@ private fun ChatListNormal(
                                 ) {
                                     ChatMessage(
                                         node = shownNode,
+                                        // 确认导出后集合仍保留；退出多选就应立即恢复角色描边。
+                                        selected = selectionState.selecting && node.id in selectedItems,
                                         // 每帧重新 snapshotModel 会造出一个新对象，ChatMessage 就没法跳过
                                         model = remember(shownNode) {
                                             shownNode.currentMessage.modelId?.let(modelById::get)

@@ -64,6 +64,7 @@ internal fun ChatMessageBubble(
     popup: (@Composable () -> Unit)? = null,
     joinedToPrevious: Boolean = false,
     joinedToNext: Boolean = false,
+    selected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -93,7 +94,7 @@ internal fun ChatMessageBubble(
     val effect = displaySetting.effectiveBackgroundEffect
     val haze = hazeState
     val useEffect = haze != null && effect != BackgroundEffectType.OFF && !streaming
-    val hazeModifier = if (haze != null && effect != BackgroundEffectType.OFF && !streaming) {
+    val hazeModifier = if (useEffect) {
         Modifier.chatInputHaze(
             hazeState = haze,
             displaySetting = displaySetting,
@@ -104,6 +105,13 @@ internal fun ChatMessageBubble(
     } else {
         Modifier
     }
+    // 无采样源或流式输出时仍跟随当前档位的透明度，避免开着特效却忽然切回实色。
+    val fallbackColor = chatMessageBubbleTint(color, displaySetting)
+    val borderColor = chatMessageBubbleBorderColor(
+        role = role,
+        selected = selected,
+        colorScheme = MaterialTheme.colorScheme,
+    )
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
@@ -113,17 +121,12 @@ internal fun ChatMessageBubble(
             .clipDrawing(shape)
             .then(hazeModifier)
             // 特效开启时着色层由 chatInputHaze 叠在模糊之上，这里不再铺第二层
-            .then(if (useEffect) Modifier else Modifier.background(color))
-            .then(
-                if (useEffect && effect == BackgroundEffectType.BLUR) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
+            .then(if (useEffect) Modifier else Modifier.background(fallbackColor))
+            // 内描边不占布局空间；放在特效层之后，关闭特效和流式时也保持清晰轮廓。
+            .border(
+                width = 2.dp,
+                color = borderColor,
+                shape = shape,
             )
             .then(
                 // 长按（用户消息的操作菜单）和点击（编辑）共用同一个交互源，

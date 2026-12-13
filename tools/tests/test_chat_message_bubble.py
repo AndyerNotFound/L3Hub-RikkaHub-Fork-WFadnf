@@ -1,0 +1,119 @@
+"""Non-compiling guards for message bubble borders, effects and selection.
+
+These source checks complement, but do not replace, Kotlin compilation and
+Compose rendering tests in the approved toolchain.
+"""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+UI = ROOT / "app/src/main/java/me/rerere/rikkahub/ui"
+MESSAGE = UI / "components/message"
+
+
+def call_arguments(source: str, name: str) -> list[str]:
+    """Read balanced call arguments, including nested Modifier expressions."""
+    calls = []
+    for match in re.finditer(rf"\b{re.escape(name)}\(", source):
+        start = match.end()
+        depth = 1
+        end = start
+        while depth and end < len(source):
+            if source[end] == "(":
+                depth += 1
+            elif source[end] == ")":
+                depth -= 1
+            end += 1
+        if depth:
+            raise AssertionError(f"Unbalanced {name} call")
+        calls.append(source[start:end - 1])
+    return calls
+
+
+class ChatMessageBubbleTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bubble = (MESSAGE / "ChatMessageBubble.kt").read_text(encoding="utf-8")
+        cls.message = (MESSAGE / "ChatMessage.kt").read_text(encoding="utf-8")
+        cls.chat_list = (UI / "pages/chat/ChatList.kt").read_text(encoding="utf-8")
+
+    def test_two_dp_border_is_unconditional_and_uses_the_same_shape(self):
+        modifier = self.bubble.split("modifier = modifier", 1)[1].split(
+            "CompositionLocalProvider(", 1
+        )[0]
+        self.assertRegex(
+            modifier,
+            r"\.border\(\s*width = 2\.dp,\s*color = borderColor,\s*shape = shape,\s*\)",
+        )
+        self.assertNotIn("Modifier.border(", modifier)
+        self.assertNotIn("effect == BackgroundEffectType.BLUR", modifier)
+        self.assertLess(modifier.index(".then(hazeModifier)"), modifier.index(".border("))
+        self.assertLess(modifier.index(".border("), modifier.index(".combinedClickable("))
+        self.assertIn(".padding(horizontal = 10.dp, vertical = 10.dp)", modifier)
+        self.assertIn("if (fullWidth) Modifier.fillMaxWidth() else Modifier", modifier)
+        self.assertIn(".clipDrawing(shape)", modifier)
+        self.assertIn(".motionStretchHeight()", modifier)
+        self.assertIn("popup?.invoke()", self.bubble)
+
+    def test_border_color_is_resolved_from_current_role_selection_and_theme(self):
+        self.assertRegex(
+            self.bubble,
+            r"val borderColor = chatMessageBubbleBorderColor\(\s*role = role,\s*"
+            r"selected = selected,\s*colorScheme = MaterialTheme.colorScheme,\s*\)",
+        )
+        self.assertNotRegex(self.bubble, r"remember[^\n]*chatMessageBubbleBorderColor")
+        style = (MESSAGE / "ChatMessageBubbleStyle.kt").read_text(encoding="utf-8")
+        border = style.split("fun chatMessageBubbleBorderColor(", 1)[1].split(
+            "\n}\n", 1
+        )[0]
+        self.assertIn("selected -> colorScheme.tertiary", border)
+        self.assertIn("role == MessageRole.USER -> colorScheme.primary", border)
+        self.assertIn("else -> colorScheme.outlineVariant", border)
+        self.assertLess(border.index("selected ->"), border.index("role == MessageRole.USER ->"))
+
+    def test_selection_is_gated_by_multi_select_not_retained_export_ids(self):
+        calls = call_arguments(self.chat_list, "ChatMessage")
+        self.assertEqual(1, len(calls))
+        self.assertIn("selected = selectionState.selecting && node.id in selectedItems,", calls[0])
+        selection = (UI / "pages/chat/ChatSelection.kt").read_text(encoding="utf-8")
+        confirm = selection.split("fun confirm()", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("selecting = false", confirm)
+        self.assertNotIn("selectedItems.clear()", confirm)
+
+    def test_selected_state_reaches_every_bubble_including_attachments_and_paragraphs(self):
+        for name, count in (("MessagePartsBlock", 2), ("UserMessageContent", 2), ("ChatMessageBubble", 5)):
+            calls = call_arguments(self.message, name)
+            self.assertEqual(count, len(calls), name)
+            for call in calls:
+                if "selected: Boolean = false," in call:
+                    continue
+                self.assertIn("selected = selected,", call, name)
+        parameters = self.bubble.split("internal fun ChatMessageBubble(", 1)[1].split(
+            "content: @Composable", 1
+        )[0]
+        self.assertIn("selected: Boolean = false,", parameters)
+        parameters = self.message.split("fun ChatMessage(", 1)[1].split(") {", 1)[0]
+        self.assertIn("selected: Boolean = false,", parameters)
+        self.assertIn("if (settings.displaySetting.showAssistantBubble)", self.message)
+
+    def test_global_effect_is_shared_and_streaming_keeps_the_sampling_guard(self):
+        setup = self.bubble.split("val effect =", 1)[1].split("val contentColor", 1)[0]
+        self.assertIn("displaySetting.effectiveBackgroundEffect", setup)
+        self.assertIn("haze != null && effect != BackgroundEffectType.OFF && !streaming", setup)
+        self.assertRegex(setup, r"val hazeModifier = if \(useEffect\)")
+        haze = call_arguments(setup, "chatInputHaze")[0]
+        for argument in (
+            "hazeState = haze,", "displaySetting = displaySetting,",
+            "containerColor = color,", "shape = shape,", "blurRadius = ComponentEffectBlurRadius,",
+        ):
+            self.assertIn(argument, haze)
+        self.assertIn("val fallbackColor = chatMessageBubbleTint(color, displaySetting)", setup)
+        self.assertIn("if (useEffect) Modifier else Modifier.background(fallbackColor)", self.bubble)
+        self.assertNotIn("hazeSource(", self.bubble)
+        style = (MESSAGE / "ChatMessageBubbleStyle.kt").read_text(encoding="utf-8")
+        self.assertIn("color.alpha * displaySetting.effectSurfaceAlpha", style)
+
+
+if __name__ == "__main__":
+    unittest.main()
