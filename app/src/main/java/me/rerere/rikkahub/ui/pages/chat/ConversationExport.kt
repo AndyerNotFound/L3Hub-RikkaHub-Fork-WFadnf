@@ -574,7 +574,7 @@ private fun ExportedChatImage(
                         }
                         Image(
                             painter = painterResource(R.drawable.l3hub_icon),
-                            contentDescription = "L3Hub",
+                            contentDescription = "LWA",
                             modifier = Modifier.size(60.dp)
                         )
                     }

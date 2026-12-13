@@ -46,7 +46,7 @@ internal object SyncCallerVerifier {
         val packages = callerPackages(context)
         // 同 UID 的包必须全部在允许列表里：只要有一个不在，说明这个 UID 下混进了别的东西
         if (packages.isEmpty() || packages.any { it !in SyncBridge.TRUSTED_CALLERS }) {
-            throw SecurityException("Version sync is limited to L3Hub builds")
+            throw SecurityException("Version sync is limited to LWA builds")
         }
         if (packages.any { !isSignedByUs(context, it) }) {
             Log.w(TAG, "Rejected caller with an untrusted signature: $packages")

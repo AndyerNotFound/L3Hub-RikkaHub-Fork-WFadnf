@@ -1192,14 +1192,14 @@ debug 里 dex 有 38 个、release 压缩后只剩 2 个，差的就是 R8。上
 
 本机不跑 Gradle（Termux 上编译会把机器拖死），出包和发版都放在 runner 上。
 四条发布通道共用 `build-apk.yml`、`githubRelease` 变体、包名 `com.rikkahub.l3hub.wfadnf`
-和正式签名。桌面名通过 `-PappLabel` 区分，覆盖安装会保留应用数据并更新桌面名。
+和正式签名。各通道桌面名统一为 LWA（LLL Agent Made By WetherFlar AndyerNotFound）。
 
 | 通道 | tag | 桌面名 | Release |
 |---|---|---|---|
-| 正式版 | `v3.2.31`、`v3.3.0.2` | `L3Hub` | 正式 Release |
-| Canary | `Canary-Build` | `L3Hub Canary` | 预发布，追加资产 |
-| Nightly | `Nightly-Build` | `L3Hub Nightly` | 预发布，每夜替换资产 |
-| 旧预览 | `v3.2.31-preview.102` | `L3Hub Preview` | 预发布 |
+| 正式版 | `v3.2.31`、`v3.3.0.2` | `LWA` | 正式 Release |
+| Canary | `Canary-Build` | `LWA` | 预发布，追加资产 |
+| Nightly | `Nightly-Build` | `LWA` | 预发布，每夜替换资产 |
+| 旧预览 | `v3.2.31-preview.102` | `LWA` | 预发布 |
 
 日常只需要前三条；带版本号的 `-canary.N` / `-preview.N` 形态保留作历史兼容，不再主动使用。
 通道之间不能并排安装。切换前请先备份；目标包的 `versionCode` 低于已安装版本时，Android 会拒绝降级。
@@ -1231,7 +1231,7 @@ debug 里 dex 有 38 个、release 压缩后只剩 2 个，差的就是 R8。上
    不会现造一个。
 3. `build-apk.yml` 自动跑：checkout（含子模块）→ 核对 tag 与版本号 → pnpm 装 web-ui →
    `tools/build-apk.sh`（发布一律走 `:app:assembleGithubRelease`）→ 重命名产物 →
-   校验实际包名、`versionCode` 与签名指纹 → 发布 APK 和同名 `.sha256`
+   校验实际包名、`versionCode` 与签名指纹 → 只发布 APK，文件 SHA-256 写入 Release 说明
 
 正式版 tag 允许两种形态：三段 `vX.Y.Z` 与四段 `vX.Y.Z.W`（同一条线上再补一版，前三段不动）。
 带版本号的 tag 要与 `versionName`（`L.<去掉 v 的版本号>` 或再加 `.NNN`）对齐。
@@ -1241,7 +1241,7 @@ tag 解析不到（没推上去、浅克隆没拿到）会直接失败。
 
 正式版出一个包，arm64-v8a，R8 已开：
 
-- `L3Hub-<tag>-arm64-v8a.apk`：正式版安装包，含全部功能
+- `LWA-<tag>-arm64-v8a.apk`：正式版安装包，含全部功能
 
 各通道（正式版 / Canary / Nightly / 旧预览）都只产出一个 APK，不再区分含不含 LiteRT 的两个版本。
 
@@ -1263,8 +1263,8 @@ Release notes 由流程按「上一个 tag..本 tag」的提交自己生成—�
 git tag -f Canary-Build && git push -f origin Canary-Build
 ```
 
-文件名为 `L3Hub-v<版本>.canary-<运行序号>.<尝试次数>-arm64-v8a.apk`，另附同名 `.sha256`。
-例如 `L.3.4.0.1` 的工作流第 123 次运行重跑一次，产物为 `L3Hub-v3.4.0.1.canary-123.2-arm64-v8a.apk`。
+文件名为 `LWA-v<版本>.canary-<运行序号>.<尝试次数>-arm64-v8a.apk`。
+例如 `L.3.4.0.1` 的工作流第 123 次运行重跑一次，产物为 `LWA-v3.4.0.1.canary-123.2-arm64-v8a.apk`。
 `GITHUB_RUN_NUMBER` 与 `GITHUB_RUN_ATTEMPT` 只用于命名，不影响 Android 版本号。
 
 Release 说明的改动区间从上一版说明末尾 `<!-- canary:from=… head=… -->` 记下的那次构建算起，
@@ -1276,7 +1276,7 @@ Release 说明的改动区间从上一版说明末尾 `<!-- canary:from=… head
 定时和手动发布的 Nightly 都能覆盖正式版，不再覆盖本地 debug 包。
 
 - 触发：`schedule` 每天 19:00 UTC（北京时间次日 03:00）；也可以手动推 `Nightly-Build` tag
-- 出包：资产固定叫 `L3Hub-Nightly-Build-arm64-v8a.apk`，
+- 出包：资产固定叫 `LWA-Nightly-Build-arm64-v8a.apk`，
   每夜覆盖同名资产
 - tag：构建成功后流程把远端 `Nightly-Build` 强推到当夜提交（`GITHUB_TOKEN` 推的 tag 不会
   再触发一轮 workflow），release 页面的源码快照与下一夜的改动区间都靠它

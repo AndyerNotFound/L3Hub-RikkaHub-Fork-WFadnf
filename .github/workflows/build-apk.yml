@@ -113,13 +113,6 @@ jobs:
             exit 1
           fi
 
-          app_label=""
-          case "$channel" in
-            canary) app_label="L3Hub Canary" ;;
-            nightly) app_label="L3Hub Nightly" ;;
-            preview) app_label="L3Hub Preview" ;;
-          esac
-
           # 正式版与测试通道都只产出一个 APK，本地推理不依赖额外运行时，无第二个版本
           {
             echo "CHANNEL=$channel"
@@ -127,7 +120,6 @@ jobs:
             echo "TAG=$tag"
             echo "IS_PRERELEASE=$is_pre"
             echo "ROLLING=$rolling"
-            echo "APP_LABEL=$app_label"
           } >> "$GITHUB_ENV"
           echo "渠道=$channel 变体=$variant tag=${tag:-（无，仅产出 artifact）} prerelease=$is_pre"
 
@@ -225,13 +217,13 @@ jobs:
               exit 1
             fi
             label="v${APP_VERSION#L.}.canary-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            artifact="L3Hub-${label}-arm64-v8a"
+            artifact="LWA-${label}-arm64-v8a"
           else
             label=${TAG:-$APP_VERSION}
-            artifact="L3Hub-${VARIANT}"
+            artifact="LWA-${VARIANT}"
             if [ -n "$TAG" ]; then artifact+="-${TAG}"; fi
           fi
-          echo "APK_NAME=L3Hub-${label}-arm64-v8a.apk" >> "$GITHUB_ENV"
+          echo "APK_NAME=LWA-${label}-arm64-v8a.apk" >> "$GITHUB_ENV"
           echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
 
       # 所有发布包都恢复正式签名；仅无 tag 的 debug 构建跳过。
@@ -333,11 +325,7 @@ jobs:
           # 写入 ~/.gradle/gradle.properties 以覆盖仓库值，本机的 3g 配置不受影响。
           printf '%s\n' 'org.gradle.jvmargs=-Xmx10g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 'kotlin.daemon.jvmargs=-Xmx6g' > ~/.gradle/gradle.properties
           chmod +x gradlew tools/build-apk.sh
-          app_args=()
-          if [ -n "${APP_LABEL:-}" ]; then
-            app_args+=("-PappLabel=${APP_LABEL}")
-          fi
-          ./tools/build-apk.sh "${app_args[@]}"
+          ./tools/build-apk.sh
 
           shopt -s nullglob
           apks=(app/build/outputs/apk/github/"$VARIANT"/*.apk)
@@ -404,16 +392,14 @@ jobs:
         run: |
           set -euo pipefail
           echo "产物：$APK_NAME"
-          # 校验文件只记录文件名，下载到任意目录后都能运行 sha256sum -c。
-          (cd dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
+          digest=$(sha256sum "dist/$APK_NAME")
+          echo "APK_SHA256=${digest%% *}" >> "$GITHUB_ENV"
           ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.assets.outputs.artifact }}
-          path: |
-            dist/${{ env.APK_NAME }}
-            dist/${{ env.APK_NAME }}.sha256
+          path: dist/${{ env.APK_NAME }}
           if-no-files-found: error
 
       # Nightly 的 tag 每次须指向当夜的提交：release 页面的源码快照与下次构建的改动区间
@@ -502,7 +488,7 @@ jobs:
             echo "## 安装说明"
             echo
             download="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
-            printf '**本次下载**：[%s](%s) · [SHA-256](%s.sha256)\n' "$APK_NAME" "$download" "$download"
+            printf '**本次下载**：[%s](%s)\n' "$APK_NAME" "$download"
             echo
             printf '包名 %s，版本 %s（versionCode %s），架构 arm64-v8a。\n' "$APK_PACKAGE" "$APP_VERSION" "$APP_VERSION_CODE"
             echo
@@ -512,7 +498,7 @@ jobs:
             case "$CHANNEL" in
               canary|nightly|preview)
                 echo
-                echo "本版本为 ${APP_LABEL} 预发布，稳定性不作保证。"
+                echo "本版本为 LWA ${CHANNEL} 预发布，稳定性不作保证。"
                 if [ "$TAG" = Canary-Build ]; then
                   echo '此页保留历史构建，请使用上方本次下载链接。'
                 elif [ "$CHANNEL" = nightly ]; then
@@ -538,9 +524,10 @@ jobs:
           if [ "$CHANNEL" = "stable" ] && [ -f "$curated_notes" ]; then
             cp "$curated_notes" RELEASE_NOTES.md
           fi
+          printf '\nAPK SHA-256（%s）：`%s`\n' "$APK_NAME" "$APK_SHA256" >> RELEASE_NOTES.md
           cat RELEASE_NOTES.md
 
-          assets=("dist/$APK_NAME" "dist/$APK_NAME.sha256")
+          assets=("dist/$APK_NAME")
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "$TAG" = Canary-Build ]; then
               # 只追加，不清理历史文件。意外重名时让上传失败，保留原文件和原说明。

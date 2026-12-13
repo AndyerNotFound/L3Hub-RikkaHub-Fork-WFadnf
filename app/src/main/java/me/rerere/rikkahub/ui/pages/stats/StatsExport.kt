@@ -24,7 +24,7 @@ private const val MIME_PNG = "image/png"
 private const val MIME_PDF = "application/pdf"
 
 suspend fun exportStatsImage(context: Context, bitmap: Bitmap): String {
-    val name = "L3Hub-stats-${timestamp()}.png"
+    val name = "LWA-stats-${timestamp()}.png"
     return saveExport(
         context = context,
         displayName = name,
@@ -37,7 +37,7 @@ suspend fun exportStatsImage(context: Context, bitmap: Bitmap): String {
 }
 
 suspend fun exportStatsPdf(context: Context, bitmap: Bitmap): String {
-    val name = "L3Hub-stats-${timestamp()}.pdf"
+    val name = "LWA-stats-${timestamp()}.pdf"
     return saveExport(
         context = context,
         displayName = name,

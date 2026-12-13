@@ -1,5 +1,6 @@
 """Exercise the APK workflow in a throwaway Git repo, without Gradle or GitHub."""
 from pathlib import Path
+import hashlib
 import re
 import subprocess
 import tempfile
@@ -34,7 +35,8 @@ gh() {
       esac ;;
     create|upload)
       if [[ $2 == create ]]; then mkdir published; fi
-      for file in "$4" "$5"; do
+      for file in "${@:4}"; do
+        [[ $file == --* ]] && break
         [[ ! -e published/${file##*/} || " $* " == *' --clobber '* ]] || return 3
         cp "$file" published/
       done
@@ -91,13 +93,15 @@ class ApkReleaseTest(unittest.TestCase):
         self.assertIn(f'applicationId = "{PACKAGE}"\n', gradle)
         self.assertIn('applicationIdSuffix = ".debug"', gradle)
         self.assertNotIn("appIdSuffix", WORKFLOW + gradle)
-        for tag, label in [("v3.4.0.1", ""), ("Canary-Build", "L3Hub Canary"),
-                           ("Nightly-Build", "L3Hub Nightly"), ("v3.4.0-preview.1", "L3Hub Preview"),
-                           ("v3.4.0-canary.1", "L3Hub Canary")]:
+        self.assertNotIn('appLabel', WORKFLOW + gradle)
+        for path in (ROOT / 'app/src').glob('*/res/values*/strings.xml'):
+            for label in re.findall(r'<string name="app_name">(.*?)</string>', path.read_text()):
+                self.assertEqual(label, 'LWA', path)
+        for tag in ['v3.4.0.1', 'Canary-Build', 'Nightly-Build', 'v3.4.0-preview.1', 'v3.4.0-canary.1']:
             with self.subTest(tag=tag):
                 self.step("Resolve build parameters", GITHUB_EVENT_NAME="push",
                           REF_NAME=tag, INPUT_VARIANT="")
-                self.assertEqual((self.env["VARIANT"], self.env["APP_LABEL"]), ("release", label))
+                self.assertEqual(self.env["VARIANT"], "release")
                 self.step("Resolve build parameters", GITHUB_EVENT_NAME="workflow_dispatch",
                           INPUT_TAG=tag, INPUT_VARIANT="debug", fail=True)
         self.step("Resolve build parameters", INPUT_TAG="", INPUT_VARIANT="auto")
@@ -151,7 +155,7 @@ class ApkReleaseTest(unittest.TestCase):
                 self.step("Resolve build parameters", GITHUB_EVENT_NAME="workflow_dispatch",
                           INPUT_TAG=tag, INPUT_VARIANT="auto")
                 self.step("Name APK", APP_VERSION="L.3.4.0.1")
-                self.assertEqual(self.env["APK_NAME"], f"L3Hub-{tag or 'L.3.4.0.1'}-arm64-v8a.apk")
+                self.assertEqual(self.env["APK_NAME"], f"LWA-{tag or 'L.3.4.0.1'}-arm64-v8a.apk")
 
     def publish(self, run: int, attempt: int, *, fail: bool = False) -> str:
         self.step("Name APK", GITHUB_RUN_NUMBER=str(run), GITHUB_RUN_ATTEMPT=str(attempt))
@@ -160,8 +164,9 @@ class ApkReleaseTest(unittest.TestCase):
         self.step("Collect APK")
         self.step("Publish release", fail=fail)
         if not fail:
-            subprocess.run(["sha256sum", "-c", apk + ".sha256"], cwd=self.repo / "published",
-                           check=True, capture_output=True)
+            digest = hashlib.sha256((self.repo / 'published' / apk).read_bytes()).hexdigest()
+            self.assertIn(f'APK SHA-256（{apk}）：`{digest}`', (self.repo / 'notes').read_text())
+            self.assertNotIn('.sha256', WORKFLOW)
             self.assertIn(f'/releases/download/{self.env["TAG"]}/{apk}', (self.repo / "notes").read_text())
         return apk
 
@@ -174,7 +179,7 @@ class ApkReleaseTest(unittest.TestCase):
         legacy = published / "L3Hub-Canary-Build-arm64-v8a.apk"
         legacy.write_bytes(b"legacy")
         retry = self.publish(123, 2)
-        self.assertEqual(retry, "L3Hub-v3.4.0.1.canary-123.2-arm64-v8a.apk")
+        self.assertEqual(retry, "LWA-v3.4.0.1.canary-123.2-arm64-v8a.apk")
         self.assertIn("artifact=" + retry.removesuffix(".apk"), (self.repo / "out").read_text())
         self.commit(407)
         self.git("tag", "-f", "Canary-Build")
@@ -185,17 +190,15 @@ class ApkReleaseTest(unittest.TestCase):
         self.publish(123, 1, fail=True)
         self.assertEqual((self.repo / "notes").read_text(), notes)
         self.assertEqual(legacy.read_bytes(), b"legacy")
-        self.assertEqual({p.name for p in published.iterdir()}, {legacy.name} | {
-            apk + suffix for apk in (first, retry, latest) for suffix in ("", ".sha256")
-        })
+        self.assertEqual({p.name for p in published.iterdir()}, {legacy.name, first, retry, latest})
         self.assertNotRegex((self.repo / "calls").read_text(), r"--clobber|delete-asset")
 
-    def test_scheduled_nightly_still_replaces_one_pair(self) -> None:
+    def test_scheduled_nightly_still_replaces_one_apk(self) -> None:
         self.step("Resolve build parameters", GITHUB_EVENT_NAME="schedule")
         self.assertEqual((self.env["TAG"], self.env["VARIANT"]), ("Nightly-Build", "release"))
         self.step("Check version against tag")
         name = self.publish(123, 1)
-        self.assertEqual(name, "L3Hub-Nightly-Build-arm64-v8a.apk")
+        self.assertEqual(name, "LWA-Nightly-Build-arm64-v8a.apk")
         self.assertEqual(self.publish(124, 1), name)
         self.assertEqual((self.repo / "published" / name).read_bytes(), b"124.1")
         self.assertIn("<!-- nightly:from=", (self.repo / "notes").read_text())

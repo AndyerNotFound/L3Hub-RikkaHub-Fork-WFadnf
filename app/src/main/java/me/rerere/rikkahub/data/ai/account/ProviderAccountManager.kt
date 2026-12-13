@@ -240,7 +240,7 @@ class ProviderAccountManager(
                 }
                 val callback = session.awaitCallback(AUTHORIZATION_TIMEOUT)
                 if (callback == null) {
-                    session.respondPage(deepSeekPage(title = "授权超时", message = "请回到 L3Hub 重新登录。"))
+                    session.respondPage(deepSeekPage(title = "授权超时", message = "请回到 LWA 重新登录。"))
                     error("Authorization timed out")
                 }
                 Log.i(TAG, "DeepSeek sign-in: callback received, error=${callback.error}")
@@ -267,7 +267,7 @@ class ProviderAccountManager(
                 if (completion != null) {
                     session.respondRedirect(completion)
                 } else {
-                    session.respondPage(deepSeekPage(title = "授权完成", message = "可以关闭此页面回到 L3Hub。"))
+                    session.respondPage(deepSeekPage(title = "授权完成", message = "可以关闭此页面回到 LWA。"))
                 }
                 // 兑换时平台会带上用户资料，没带就单独查一次；查不到不影响登录，取消照常抛
                 val user = result.user ?: try {

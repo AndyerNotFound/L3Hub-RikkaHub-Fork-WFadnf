@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 所有发布通道都传 VARIANT=release；仅本地开发或无 tag 的手动构建默认用 debug。
-# 测试通道通过 -PappLabel 指定桌面名，不更改包名和签名。
+# 各发布通道共用 LWA 桌面名、包名和签名。
 # 两个变体都开了 R8，这里跳过 lint vital：本机整跑 580 秒都没过，且它只是发布前的静态检查，不影响 APK。
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -12,10 +12,6 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
-// 发布通道共用 applicationId 和 release 签名，只用桌面名区分（例如 -PappLabel="L3Hub Canary"）。
-// 仅供开发的 debug 构建仍用独立包名和签名。
-val appLabel = providers.gradleProperty("appLabel").orNull?.takeIf { it.isNotBlank() }
-
 android {
     namespace = "me.rerere.rikkahub"
     compileSdk {
@@ -26,8 +22,6 @@ android {
 
     defaultConfig {
         applicationId = "com.rikkahub.l3hub.wfadnf"
-        // 默认沿用各语言的 @string/app_name；测试通道由 CI 传字面量覆盖
-        manifestPlaceholders["appLabel"] = appLabel ?: "@string/app_name"
         minSdk = 26
         targetSdk = 37
         versionCode = 407

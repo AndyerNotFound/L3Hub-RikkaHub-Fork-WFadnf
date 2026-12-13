@@ -88,7 +88,7 @@ internal class SshShellCommand(
             if (execCommand != null) {
                 runBlocking { session.execute(SshCommandParser.parse(execCommand)) }
             } else {
-                terminal.println("L3Hub SSH — type 'help' for commands, 'exit' to close")
+                terminal.println("LWA SSH — type 'help' for commands, 'exit' to close")
                 val reader = inputStream?.bufferedReader(Charsets.UTF_8) ?: return
                 while (running) {
                     terminal.print("> ")

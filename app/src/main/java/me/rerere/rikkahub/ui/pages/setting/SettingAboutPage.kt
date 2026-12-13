@@ -167,7 +167,7 @@ fun SettingAboutPage() {
                         )
 
                         Text(
-                            text = "L3Hub",
+                            text = "LWA",
                             style = MaterialTheme.typography.headlineLargeEmphasized.copy(
                                 fontWeight = FontWeight.Black,
                             ),

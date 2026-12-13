@@ -699,7 +699,7 @@ class KelivoExporter(
 
     private fun appVersion(): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "L3Hub"
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "LWA"
 
     companion object {
         /** Kelivo BackupScope 的全部 15 个分类名；官方备份包全部置 true */
