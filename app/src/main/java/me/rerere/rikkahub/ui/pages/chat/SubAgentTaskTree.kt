@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.uuid.Uuid
@@ -120,7 +124,7 @@ internal fun SubAgentTaskTree(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
             if (rows.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -135,15 +139,19 @@ internal fun SubAgentTaskTree(
                     )
                 }
             } else {
+                val depth = remember(rows) { rows.visibleDepth() }
+                val extent = TreeIndent * depth
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize()
+                        .horizontalScroll(rememberScrollState())
+                        .width(maxWidth + extent),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     items(rows, key = { it.key }) { row ->
                         val agent = row.agent
                         val conversation = agent.conversation
                         val id = conversation.id
-                        Box(Modifier.treeBranch(row.continues)) {
+                        Box(Modifier.treeBranch(row.continues, extent)) {
                             if (row.tool != null) {
                                 ToolDetailRow(row.tool)
                             } else {
@@ -219,10 +227,12 @@ private suspend fun loadTree(
 private fun TaskNode.hasRunning(): Boolean =
     conversation.subAgentState.isSubAgentInProgress() || children.any { it.hasRunning() }
 
+private val TreeIndent = 14.dp
+
 @Composable
-private fun Modifier.treeBranch(path: List<Boolean>): Modifier {
+private fun Modifier.treeBranch(path: List<Boolean>, extent: Dp): Modifier {
     val color = MaterialTheme.colorScheme.outlineVariant
-    val step = 14.dp
+    val step = TreeIndent
     return fillMaxWidth().drawBehind {
         fun x(level: Float): Float {
             val offset = level * step.toPx()
@@ -238,7 +248,7 @@ private fun Modifier.treeBranch(path: List<Boolean>): Modifier {
                 drawLine(color, Offset(left, joint), Offset(x(level + 1f), joint), stroke)
             }
         }
-    }.padding(start = step * path.size, top = 8.dp)
+    }.padding(start = step * path.size, end = extent - step * path.size, top = 8.dp)
 }
 
 @Composable

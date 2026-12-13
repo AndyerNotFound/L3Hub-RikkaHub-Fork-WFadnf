@@ -34,3 +34,5 @@ internal fun TaskNode.rows(collapsed: Set<Uuid>): List<TaskTreeRow> = buildList 
     }
     visit(this@rows, emptyList())
 }
+
+internal fun List<TaskTreeRow>.visibleDepth(): Int = maxOfOrNull { it.continues.size } ?: 0

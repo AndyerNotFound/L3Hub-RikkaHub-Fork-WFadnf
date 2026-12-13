@@ -1034,7 +1034,7 @@ private fun ChatPageContent(
         val canOpenTree by rememberUpdatedState(
             view == ChatPageView.Map && !detailsOverlayVisible && !quotaModal,
         )
-        val inTree by rememberUpdatedState(treeOpen)
+        // 任务树内横滑只滚动树，返回地图交给系统返回。
         val columnModifier = if (state.chatWidth != null) {
             Modifier.width(state.chatWidth).fillMaxHeight()
         } else {
@@ -1046,10 +1046,10 @@ private fun ChatPageContent(
                 scope = scope,
                 layoutDirection = direction,
                 canEnterPreview = { canOpenTree },
-                isPreviewMode = { inTree },
+                isPreviewMode = { false },
                 onPreviewModeChange = { open ->
-                    if (open) focusManager.clearFocus(force = true)
-                    currentView = if (open) ChatPageView.TaskTree else ChatPageView.Map
+                    focusManager.clearFocus(force = true)
+                    currentView = ChatPageView.TaskTree
                 },
             ),
         ) {

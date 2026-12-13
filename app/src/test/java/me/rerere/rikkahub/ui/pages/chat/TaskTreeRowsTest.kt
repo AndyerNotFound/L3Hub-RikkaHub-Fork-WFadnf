@@ -37,4 +37,13 @@ class TaskTreeRowsTest {
         assertEquals(listOf(false), rows.last().continues)
         assertEquals(root, root.rows(setOf(root.conversation.id)).single().agent)
     }
+
+    @Test
+    fun horizontalExtentTracksVisibleToolDepth() {
+        val child = node(emptyList(), "read")
+        val root = node(listOf(child))
+        assertEquals(2, root.rows(emptySet()).visibleDepth())
+        assertEquals(1, root.rows(setOf(child.conversation.id)).visibleDepth())
+        assertEquals(0, root.rows(setOf(root.conversation.id)).visibleDepth())
+    }
 }
