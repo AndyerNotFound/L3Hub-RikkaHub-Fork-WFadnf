@@ -47,16 +47,17 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, unit:
             AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(24.dp))
         }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val compact = maxWidth < 72.dp
+            val availableWidth = maxWidth
+            val compact = availableWidth < 72.dp
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (reasoning != null && maxWidth >= 24.dp) {
+                if (reasoning != null && availableWidth >= 24.dp) {
                     if (compact) {
                         Icon(reasoning.icon(), reasoning.badgeText(), Modifier.size(16.dp))
                     } else {
                         Text(reasoning.badgeText(), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
-                if (!compact || (reasoning == null && maxWidth >= 36.dp)) {
+                if (!compact || (reasoning == null && availableWidth >= 36.dp)) {
                     Text(
                         model?.displayName ?: stringResource(R.string.model_list_select_model),
                         Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,

@@ -71,7 +71,7 @@ class ChatArchiveTest(unittest.TestCase):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         self.assertRegex(page, r"bottomBar = \{\s*if \(canWrite\) \{")
         self.assertIn("state.vm.conversationReady && !archived", page)
-        self.assertLess(page.index("SubAgentTaskSheet("), page.index("if (!canWrite) return@Surface"))
+        self.assertLess(page.index("SubAgentTaskTree("), page.index("if (!canWrite) return@Surface"))
         self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
         messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
         for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",

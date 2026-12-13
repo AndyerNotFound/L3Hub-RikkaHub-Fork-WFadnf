@@ -38,13 +38,13 @@ class ChatMessageBubbleTest(unittest.TestCase):
         cls.message = (MESSAGE / "ChatMessage.kt").read_text(encoding="utf-8")
         cls.chat_list = (UI / "pages/chat/ChatList.kt").read_text(encoding="utf-8")
 
-    def test_two_dp_border_is_unconditional_and_uses_the_same_shape(self):
+    def test_one_dp_border_is_unconditional_and_uses_the_same_shape(self):
         modifier = self.bubble.split("modifier = modifier", 1)[1].split(
             "CompositionLocalProvider(", 1
         )[0]
         self.assertRegex(
             modifier,
-            r"\.border\(\s*width = 2\.dp,\s*color = borderColor,\s*shape = shape,\s*\)",
+            r"\.border\(\s*width = 1\.dp,\s*color = borderColor\.copy\(alpha = 0\.64f\),\s*shape = shape,\s*\)",
         )
         self.assertNotIn("Modifier.border(", modifier)
         self.assertNotIn("effect == BackgroundEffectType.BLUR", modifier)
@@ -82,7 +82,9 @@ class ChatMessageBubbleTest(unittest.TestCase):
         self.assertNotIn("selectedItems.clear()", confirm)
 
     def test_selected_state_reaches_every_bubble_including_attachments_and_paragraphs(self):
-        for name, count in (("MessagePartsBlock", 2), ("UserMessageContent", 2), ("ChatMessageBubble", 5)):
+        user = self.message.split("fun UserMessageContent(", 1)[1].split("\n}", 1)[0]
+        self.assertLess(user.index("ChatMessageBubble("), user.index("UserAttachmentTiles("))
+        for name, count in (("MessagePartsBlock", 2), ("UserMessageContent", 2), ("ChatMessageBubble", 4)):
             calls = call_arguments(self.message, name)
             self.assertEqual(count, len(calls), name)
             for call in calls:

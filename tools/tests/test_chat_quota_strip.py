@@ -1,4 +1,4 @@
-"""Non-compiling layout and refresh guards. Timing is tested in ChatQuotaStripTest.kt."""
+"""Guards for generation-scoped quota display and polling."""
 from pathlib import Path
 import unittest
 
@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "app/src/main/java/me/rerere/rikkahub/ui"
 AI = UI / "components/ai"
 QUOTA_BORDER = (
-    r"\.border\(\s*width = 2\.dp,\s*"
-    r"color = MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.5f\),\s*"
+    r"\.border\(\s*width = 1\.dp,\s*"
+    r"color = MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.64f\),\s*"
     r"shape = shape,\s*\)"
 )
 
@@ -28,7 +28,10 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertEqual(1, page.count("ChatQuotaStrip("))
         self.assertIn("key(quotaProvider.id)", content)
         self.assertIn("Modifier.align(Alignment.TopCenter).padding(innerPadding)", content)
-        self.assertIn("if (detailsOverlayVisible || (quotaProvider != null && quotaExpanded))", content)
+        self.assertIn("val quotaModal = generating && quotaProvider != null && quotaExpanded", page)
+        self.assertIn("if (quotaModal)", content)
+        self.assertIn("running = generating,", content)
+        self.assertIn("BackHandler { quotaExpanded = false }", content)
         self.assertIn("obscured = detailsOverlayVisible,", content)
         self.assertNotIn("ChatQuotaStripDashboard", page)
 
@@ -53,7 +56,7 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn("modifier = modifier.clipToBounds()", self.card)
         self.assertIn("enter = slideInVertically(slideSpec) { -it } + fadeIn(effectsSpec)", self.card)
         self.assertIn("exit = slideOutVertically(slideSpec) { -it } + fadeOut(effectsSpec)", self.card)
-        self.assertIn("visible = visible && !obscured", self.card)
+        self.assertIn("visible = running && !obscured", self.card)
 
     def test_summary_keeps_spacing_and_clickable_content(self):
         self.assertIn("start = adaptiveHorizontalPaddingValue(12.dp),", self.card)
@@ -75,17 +78,15 @@ class ChatQuotaStripTest(unittest.TestCase):
         for argument in ("status = data.status", "lockState = data.lockState", "quotaResult = data.quota"):
             self.assertIn(argument, self.card)
 
-    def test_refresh_notifications_are_independent_of_amount_and_visibility(self):
+    def test_polling_is_independent_of_expansion_and_does_not_trigger_preview(self):
         state = (AI / "ChatQuotaState.kt").read_text(encoding="utf-8")
-        query = (AI / "ProviderQuotaText.kt").read_text(encoding="utf-8")
         self.assertLess(self.card.index("rememberChatQuotaStripData("), self.card.index("MotionExpandCollapse("))
         self.assertEqual(1, state.count("rememberProviderQuota("))
         self.assertIn("guard.quotaRefreshSeconds * 1_000L", state)
-        self.assertIn("onRefreshed = { quotaRefreshId++ }", state)
-        self.assertRegex(query, r"value = result\s+notifyRefresh\(\)")
+        self.assertNotIn("quotaRefreshId", state)
         self.assertIn("if (guard.hasRateLimit || hasLocks)", state)
         self.assertIn("STATUS_REFRESH_MILLIS = 5_000L", state)
-        self.assertIn("QUOTA_PREVIEW_MILLIS = 3_000L", state)
+        self.assertNotIn("QUOTA_PREVIEW_MILLIS", state)
 
 
 if __name__ == "__main__":
