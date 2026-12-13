@@ -5,7 +5,6 @@ import android.content.Intent
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,13 +18,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -66,7 +62,6 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.permission.LocalNetworkPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.NotificationPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.rememberLocalNetworkPermissionState
@@ -151,81 +146,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(GridCardGap),
             verticalArrangement = Arrangement.spacedBy(if (cards) GridCardGap else 16.dp),
         ) {
-            item("profile", span = { GridItemSpan(maxLineSpan) }) {
-                val nickname = settings.displaySetting.userNickname.ifBlank {
-                    stringResource(R.string.user_default_name)
-                }
-                var showNicknameDialog by remember { mutableStateOf(false) }
-                var nicknameDraft by remember(settings.displaySetting.userNickname) {
-                    mutableStateOf(settings.displaySetting.userNickname)
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    UIAvatar(
-                        name = nickname,
-                        value = settings.displaySetting.userAvatar,
-                        avatarSize = 88.dp,
-                        onUpdate = { avatar ->
-                            vm.updateSettings {
-                                it.copy(displaySetting = it.displaySetting.copy(userAvatar = avatar))
-                            }
-                        },
-                    )
-                    Text(
-                        text = nickname,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable {
-                                nicknameDraft = settings.displaySetting.userNickname
-                                showNicknameDialog = true
-                            }
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                    )
-                }
-                if (showNicknameDialog) {
-                    AnimatedAlertDialog(
-                        onDismissRequest = { showNicknameDialog = false },
-                        title = { Text(stringResource(R.string.chat_page_edit_nickname)) },
-                        text = {
-                            OutlinedTextField(
-                                value = nicknameDraft,
-                                onValueChange = { nicknameDraft = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                placeholder = { Text(stringResource(R.string.chat_page_nickname_placeholder)) },
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    vm.updateSettings {
-                                        it.copy(
-                                            displaySetting = it.displaySetting.copy(
-                                                userNickname = nicknameDraft.trim()
-                                            )
-                                        )
-                                    }
-                                    showNicknameDialog = false
-                                }
-                            ) {
-                                Text(stringResource(R.string.chat_page_save))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showNicknameDialog = false }) {
-                                Text(stringResource(R.string.chat_page_cancel))
-                            }
-                        },
-                    )
-                }
-            }
-
             if (settings.isNotConfigured()) {
                 item("setup", span = { GridItemSpan(maxLineSpan) }) {
                     ProviderConfigWarningCard(
