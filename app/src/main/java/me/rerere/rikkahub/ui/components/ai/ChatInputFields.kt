@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateDpAsState
-import kotlinx.coroutines.flow.conflate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -89,6 +89,9 @@ import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.ui.components.AnimatedBasicAlertDialog
 import org.koin.compose.koinInject
+
+internal fun composerTextHeight(lineHeight: Dp, lines: Int, limit: Dp): Dp =
+    (lineHeight * lines.coerceIn(1, 5) + 16.dp).coerceIn(48.dp, limit)
 
 internal data class SingleLineExpansion(
     val expanded: Boolean,
@@ -231,17 +234,10 @@ internal fun TextInputRow(
         }
 
         var lines by remember(state) { mutableIntStateOf(1) }
-        var sampled by remember(state) { mutableIntStateOf(1) }
-        if (singleLineExpansion != null) {
-            LaunchedEffect(state) {
-                androidx.compose.runtime.snapshotFlow { lines }.conflate().collect { count ->
-                    sampled = count
-                    kotlinx.coroutines.delay(384)
-                }
-            }
-        }
+        val heightLimit = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 96.dp else 128.dp
         val textHeight by animateDpAsState(
-            with(density) { (lineHeightPx * sampled).toDp() + 16.dp }.coerceIn(48.dp, 128.dp),
+            composerTextHeight(with(density) { lineHeightPx.toDp() }, lines, heightLimit),
+            animationSpec = spring(dampingRatio = 1f, stiffness = 1200f),
             label = "composerLines",
         )
         val fieldContentPadding = singleLineExpansion?.let { expansion ->
@@ -263,9 +259,8 @@ internal fun TextInputRow(
         TextField(
             state = state.textContent,
             onTextLayout = { result ->
-                if (singleLineExpansion?.expanded == true) {
-                    result()?.lineCount?.let { lines = it.coerceIn(1, 5) }
-                } else if (lines != 1) lines = 1
+                val count = if (singleLineExpansion?.expanded == true) result()?.lineCount else 1
+                if (count != null) lines = count.coerceIn(1, 5)
             },
             contentPadding = if (singleLineExpansion == null) TextFieldDefaults.contentPaddingWithoutLabel()
                 else PaddingValues(horizontal = 6.dp, vertical = 8.dp),
@@ -274,7 +269,7 @@ internal fun TextInputRow(
                 .padding(fieldContentPadding)
                 .then(
                     if (singleLineExpansion == null) Modifier.heightIn(max = maxFieldHeight)
-                    else Modifier.height(lerp(48.dp, textHeight, singleLineExpansion.progress.value))
+                    else Modifier.height(lerp(48.dp, textHeight.coerceIn(48.dp, heightLimit), singleLineExpansion.progress.value))
                 )
                 .testTag("chat_input")
                 .onSizeChanged { size ->

@@ -2,6 +2,8 @@ package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.Dp
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
@@ -35,8 +37,6 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 /**
  * 单行输入框从一行展开到两行用的曲线。
  *
- * 和设计稿一致：起手快、收尾慢，文字带上移和胶囊滑入共用同一条节奏，
- * 只是靠 delay 错峰。
  */
 internal val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
@@ -46,14 +46,25 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, unit:
         Box(Modifier.width(unit), contentAlignment = Alignment.Center) {
             AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(24.dp))
         }
-        if (reasoning != null) {
-            Text(reasoning.badgeText(), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val compact = maxWidth < 72.dp
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (reasoning != null && maxWidth >= 24.dp) {
+                    if (compact) {
+                        Icon(reasoning.icon(), reasoning.badgeText(), Modifier.size(16.dp))
+                    } else {
+                        Text(reasoning.badgeText(), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+                if (!compact || (reasoning == null && maxWidth >= 36.dp)) {
+                    Text(
+                        model?.displayName ?: stringResource(R.string.model_list_select_model),
+                        Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        Text(
-            model?.displayName ?: stringResource(R.string.model_list_select_model),
-            Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
-            style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

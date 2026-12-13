@@ -11,7 +11,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.imeAnimationSource
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
@@ -129,6 +131,7 @@ import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatInput(
     state: ChatInputState,
@@ -233,7 +236,7 @@ fun ChatInput(
     val expanded = singleLine && (fieldFocused || hasContent)
     val expandProgress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = rememberFixedSpec(380, ChatInputExpandEasing),
+        animationSpec = rememberFixedSpec(if (expanded) 280 else 240, ChatInputExpandEasing),
         label = "chatInputExpand",
     )
     val expansionHeight = 48.dp
@@ -339,8 +342,15 @@ fun ChatInput(
     // 键盘动画期间 inset 每帧都在变；这里连带「是否可见」也不读进组合，
     // 只在收起来的那一下交还焦点，输入区不跟着键盘动画重组
     val imeInsets = WindowInsets.ime
-    val imeVisible by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
-    val margin by animateDpAsState(if (expanded && imeVisible) 8.dp else 24.dp, label = "composerMargin")
+    val imeStart = WindowInsets.imeAnimationSource
+    val imeEnd = WindowInsets.imeAnimationTarget
+    val imeProgress by remember(imeInsets, imeStart, imeEnd, density) {
+        derivedStateOf {
+            val peak = maxOf(imeStart.getBottom(density), imeEnd.getBottom(density), 1)
+            (imeInsets.getBottom(density).toFloat() / peak).coerceIn(0f, 1f)
+        }
+    }
+    val margin = 24.dp - 16.dp * minOf(imeProgress, expandProgress.value)
     val outline = MaterialTheme.colorScheme.outlineVariant
     LaunchedEffect(imeInsets, density) {
         snapshotFlow { imeInsets.getBottom(density) > 0 }
@@ -625,11 +635,11 @@ fun ChatInput(
                                 }
                                 .then(revealFloatingBarModifier)
                                 .then(if (singleLine) Modifier.drawBehind {
-                                    val half = 1.dp.toPx()
+                                    val half = 0.75.dp.toPx()
                                     drawRoundRect(
                                         color = outline, topLeft = Offset(-half, -half),
                                         size = Size(size.width + 2 * half, size.height + 2 * half),
-                                        cornerRadius = CornerRadius(33.dp.toPx()), style = Stroke(2 * half),
+                                        cornerRadius = CornerRadius(32.dp.toPx() + half), style = Stroke(2 * half),
                                     )
                                 } else Modifier)
                                 .clip(containerShape)

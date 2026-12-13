@@ -4,6 +4,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -50,16 +52,16 @@ internal fun JoinedAction(
 ) {
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
-    val start by androidx.compose.animation.core.animateDpAsState(if (first || down) 24.dp else 4.dp, tween(110))
-    val end by androidx.compose.animation.core.animateDpAsState(if (last || down) 24.dp else 4.dp, tween(110))
+    val start by androidx.compose.animation.core.animateDpAsState(if (first || down) 24.dp else 4.dp, tween(if (down) 90 else 180))
+    val end by androidx.compose.animation.core.animateDpAsState(if (last || down) 24.dp else 4.dp, tween(if (down) 90 else 180))
     val colors = MaterialTheme.colorScheme
     val (bg, fg) = when {
         stop -> colors.error to colors.onError
         primary || toggled == true -> colors.primary to colors.onPrimary
         else -> colors.surfaceContainerHigh to colors.onSurface
     }
-    val background by animateColorAsState(bg)
-    val foreground by animateColorAsState(fg)
+    val background by animateColorAsState(bg, tween(160))
+    val foreground by animateColorAsState(fg, tween(160))
     Box(
         modifier.width(width).height(48.dp)
             .clip(RoundedCornerShape(start, end, end, start))
@@ -77,7 +79,7 @@ internal fun JoinedAction(
 
 @Composable
 private fun reveal(visible: Boolean): Float {
-    val fraction by animateFloatAsState(if (visible) 1f else 0f, tween(320, easing = ChatInputExpandEasing))
+    val fraction by animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 220 else 180, easing = ChatInputExpandEasing))
     return fraction
 }
 
@@ -111,11 +113,15 @@ internal fun ComposerRow(
         val recordingSlot = reveal(mic)
         val interrupt = reveal(actions.interject)
         val extras = sending + recordingSlot + interrupt
-        val unit = minOf(48.dp, ((maxWidth + 2.dp) / (3f + extras) - 2.dp).coerceAtLeast(0.dp))
+        val rowWidth = maxOf(maxWidth, 48.dp * (3f + extras) + 2.dp * (2f + extras))
+        val unit = 48.dp
         val right = unit + (unit + 2.dp) * extras
         val spare = (maxWidth - unit * 2 - right - 4.dp).coerceAtLeast(0.dp)
         field(unit * 2 + 4.dp, right + 2.dp)
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+        val overflow = if (rowWidth > maxWidth) {
+            Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
+        } else Modifier
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth)) {
             JoinedAction(unit, true, false, { sheet = "Sheet A" }, hold = more) {
                 Icon(HugeIcons.Add01, stringResource(R.string.more_options))
             }
@@ -148,7 +154,7 @@ internal fun ComposerRow(
                     enabled = actions.send, primary = true, stop = actions.running,
                 ) {
                     AnimatedContent(actions.running, transitionSpec = {
-                        slideInVertically { it } togetherWith slideOutVertically { -it }
+                        slideInVertically(tween(180)) { it } togetherWith slideOutVertically(tween(180)) { -it }
                     }) { stopping ->
                         Icon(
                             if (stopping) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
