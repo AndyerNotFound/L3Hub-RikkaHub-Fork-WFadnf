@@ -1,10 +1,10 @@
 package me.rerere.rikkahub.ui.pages.home
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,37 +14,52 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import me.rerere.hugeicons.HugeIcons
@@ -75,7 +90,9 @@ private val ToolbarClearance = 96.dp
 fun HomePage(vm: HomeVM = koinViewModel()) {
     val navController = LocalNavController.current
     val settings = LocalSettings.current
-    var tab by rememberSaveable { mutableStateOf(HomeTab.Conversations) }
+    val pager = rememberPagerState { HomeTab.entries.size }
+    val tab = HomeTab.entries[pager.currentPage]
+    val scope = rememberCoroutineScope()
     var showAssistantPicker by rememberSaveable { mutableStateOf(false) }
     val generatingIds by vm.generatingIds.collectAsStateWithLifecycle()
     // 宽屏并排时高亮右侧正在显示的会话
@@ -110,14 +127,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             val contentPadding = innerPadding + PaddingValues(bottom = ToolbarClearance)
-            val enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            val exitSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = { fadeIn(enterSpec) togetherWith fadeOut(exitSpec) },
-                label = "home_tab",
-            ) { current ->
-                when (current) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                when (HomeTab.entries[page]) {
                     HomeTab.Conversations -> ConversationsTab(
                         conversations = vm.conversations.collectAsLazyPagingItems(),
                         generatingIds = generatingIds,
@@ -148,9 +159,11 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             }
 
             HomeToolbar(
-                selected = tab,
+                pager = pager,
                 generatingCount = generatingIds.size,
-                onSelect = { tab = it },
+                onSelect = { item ->
+                    scope.launch { pager.animateScrollToPage(item.ordinal) }
+                },
                 // 会话不按助手区分，新建前先选助手；只有一个助手时不用选
                 onNewChat = {
                     val only = settings.assistants.singleOrNull()
@@ -248,7 +261,7 @@ private fun SectionHeader(
 // 悬浮工具栏：只放 tab 图标，选中的图标底下是圆形高亮；新会话 FAB 挨在右边
 @Composable
 private fun HomeToolbar(
-    selected: HomeTab,
+    pager: PagerState,
     generatingCount: Int,
     onSelect: (HomeTab) -> Unit,
     onNewChat: () -> Unit,
@@ -265,8 +278,11 @@ private fun HomeToolbar(
             fabContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         floatingActionButton = {
-            FloatingToolbarDefaults.StandardFloatingActionButton(
+            val source = remember { MutableInteractionSource() }
+            FloatingActionButton(
                 onClick = onNewChat,
+                interactionSource = source,
+                shape = pressShape(source),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
@@ -274,28 +290,73 @@ private fun HomeToolbar(
             }
         },
     ) {
-        HomeTab.entries.forEach { item ->
-            IconToggleButton(
-                checked = item == selected,
-                onCheckedChange = { onSelect(item) },
-                shapes = IconButtonDefaults.toggleableShapes(shape = CircleShape, checkedShape = CircleShape),
-                colors = IconButtonDefaults.iconToggleButtonColors(
-                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                modifier = Modifier.size(48.dp),
-            ) {
-                // 有会话正在回复时，会话图标上显示个数，相当于 IM 的未读角标
-                BadgedBox(
-                    badge = {
-                        if (item == HomeTab.Conversations && generatingCount > 0) {
-                            Badge { Text(generatingCount.toString()) }
-                        }
-                    },
+        HomeTabStrip(pager, generatingCount, onSelect)
+    }
+}
+
+private val TabSize = 48.dp
+
+@Composable
+private fun HomeTabStrip(pager: PagerState, generatingCount: Int, onSelect: (HomeTab) -> Unit) {
+    val sources = remember { HomeTab.entries.map { MutableInteractionSource() } }
+    val shape = pressShape(*sources.toTypedArray())
+    val colors = MaterialTheme.colorScheme
+    Box {
+        Spacer(
+            Modifier.size(TabSize)
+                .offset { IntOffset((TabSize.roundToPx() * pager.tabPosition).roundToInt(), 0) }
+                .background(colors.primaryContainer, shape),
+        )
+        Row(Modifier.selectableGroup()) {
+            HomeTab.entries.forEach { item ->
+                val source = sources[item.ordinal]
+                Box(
+                    modifier = Modifier.size(TabSize).clip(pressShape(source)).selectable(
+                        selected = pager.currentPage == item.ordinal,
+                        interactionSource = source,
+                        indication = ripple(),
+                        role = Role.Tab,
+                        onClick = { onSelect(item) },
+                    ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(item.icon, contentDescription = stringResource(item.labelRes))
+                    BadgedBox(
+                        badge = {
+                            if (item == HomeTab.Conversations && generatingCount > 0) {
+                                Badge { Text(generatingCount.toString()) }
+                            }
+                        },
+                    ) {
+                        val weight = 1f - abs(pager.tabPosition - item.ordinal).coerceIn(0f, 1f)
+                        Icon(
+                            item.icon,
+                            contentDescription = stringResource(item.labelRes),
+                            tint = lerp(colors.onSurfaceVariant, colors.onPrimaryContainer, weight),
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+private val PagerState.tabPosition: Float
+    get() = homeTabPosition(currentPage, currentPageOffsetFraction)
+
+// 跨过中点时页码和偏移量同时变化，合起来才是连续的位置。
+internal fun homeTabPosition(page: Int, offset: Float): Float =
+    (page + offset).coerceIn(0f, HomeTab.entries.lastIndex.toFloat())
+
+@Composable
+private fun pressShape(vararg sources: MutableInteractionSource): RoundedCornerShape {
+    var pressed = false
+    for (source in sources) {
+        pressed = pressed or source.collectIsPressedAsState().value
+    }
+    val radius by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 28.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "home_button_corner",
+    )
+    return RoundedCornerShape(radius)
 }
