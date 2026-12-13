@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,15 +57,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,7 +126,6 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.Tooltip
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.uuid.Uuid
 
@@ -389,8 +384,14 @@ private fun ChatListNormal(
 ) {
     val conversation = conversationState.value
     val scope = rememberCoroutineScope()
-    val loadingState by rememberUpdatedState(loading)
-    // 加载图标的颜色跟着本轮生成速度走；采样挂在页面层，输入区的表盘共用同一份
+    val follow = remember(state, conversation.id, loading, scrollAnchor, scrollAnchor.scrollRequest) {
+        ChatFollowLock(loading && scrollAnchor.followReply &&
+            (scrollAnchor.scrollPending || !state.canScrollForward))
+    }
+    if (loading) {
+        FollowStreamingReply(state, scrollAnchor, follow)
+    }
+    val currentFollow by rememberUpdatedState(follow)
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
@@ -410,7 +411,13 @@ private fun ChatListNormal(
                 }
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
                     displaySetting.volumeKeyScrollRatio
-                scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
+                scope.launch {
+                    val lock = currentFollow
+                    scrollAnchor.pinned = false
+                    lock.input(false)
+                    state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount)
+                    lock.input(!isVolumeUp && !state.canScrollForward)
+                }
                 true
             } else false
         }
@@ -420,34 +427,7 @@ private fun ChatListNormal(
         }
     }
 
-    fun List<LazyListItemInfo>.isAtBottom(): Boolean {
-        // 还没布局出任何 item（新会话第一条消息刚进来）也算在底部
-        val lastItem = lastOrNull() ?: return true
-        val inputBarHeight = with(density) { innerPadding.calculateBottomPadding().toPx() }
-        val lastPos = lastItem.offset + lastItem.size
-        val inputPos = (state.layoutInfo.viewportEndOffset - inputBarHeight.roundToInt())
-        return lastPos <= inputPos - 8
-    }
-
-    // 生成中列表每帧都在贴底补位，这是程序驱动的滚动，不是用户在看内容移动。
-    // 滚动模糊本来就是给手指滚动用的：再给每一帧补位糊一层整屏 RenderEffect，
-    // 等于生成期间整块正文一直挂在离屏层里，120Hz 下很难跟上。
-    // 用户自己往回翻（不贴底）时照常保留模糊。
-    val followScrollBlurPaused by remember(
-        state,
-        loading,
-        innerPadding,
-        density,
-        scrollAnchor.nodeId,
-    ) {
-        derivedStateOf {
-            if (!loading || scrollAnchor.nodeId != null) {
-                false
-            } else {
-                !state.isScrollInProgress && state.layoutInfo.visibleItemsInfo.isAtBottom()
-            }
-        }
-    }
+    val followScrollBlurPaused = loading && follow.locked
 
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
     val selectedItems = selectionState.selectedItems
@@ -508,7 +488,7 @@ private fun ChatListNormal(
     val createNewChat = rememberUpdatedState(onCreateNewChat)
     // 松手没拉满时，让进度条顺着原路退回去，而不是凭空消失
     val createPullSettleSpec = remember { tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing) }
-    val createPullConnection = remember(state, createPullMax) {
+    val createPullConnection = remember(state, createPullMax, scrollAnchor) {
         object : NestedScrollConnection {
             private var settleJob: Job? = null
 
@@ -542,6 +522,10 @@ private fun ChatListNormal(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput) {
                     return Offset.Zero
+                }
+                if (available.y != 0f) {
+                    scrollAnchor.pinned = false
+                    currentFollow.input(available.y < 0f && !state.canScrollForward)
                 }
                 // 手指往反方向走（往下）：先把已经拉开的那段按位移收回去，列表先不动。
                 // 收完了才轮到列表往下滚，所以进度条是一点点退回去的，不会一碰就清零。
@@ -581,6 +565,9 @@ private fun ChatListNormal(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
+                if (source == NestedScrollSource.UserInput && consumed.y < 0f && !state.canScrollForward) {
+                    currentFollow.input(true)
+                }
                 if (createNewChat.value == null || source != NestedScrollSource.UserInput) {
                     return Offset.Zero
                 }
@@ -626,32 +613,6 @@ private fun ChatListNormal(
         modifier = Modifier
             .fillMaxSize(),
     ) {
-        // 新消息追加：用短动画滚过去，不要一瞬间闪现。
-        // 用户自己发的消息由 ChatPage 在发送后滚动，这里只认助手新开的那条，
-        // 否则同一次发送会排出两条动画，滚到位以后再补一小段。
-        // 流式 token 的小步增长不算追加，仍走下面那条每帧跟随。
-        var lastNodeCount by remember(conversation.id) {
-            mutableIntStateOf(conversation.messageNodes.size)
-        }
-        LaunchedEffect(conversation.messageNodes.size) {
-            val grew = conversation.messageNodes.size > lastNodeCount
-            lastNodeCount = conversation.messageNodes.size
-            if (!grew || !loadingState || state.isScrollInProgress) return@LaunchedEffect
-            // 置顶模式（有锚点）时不跟到底部，回复在锚点下面展开
-            if (scrollAnchor.nodeId != null) return@LaunchedEffect
-            if (conversation.messageNodes.lastOrNull()?.role != MessageRole.ASSISTANT) return@LaunchedEffect
-            if (!state.layoutInfo.visibleItemsInfo.isAtBottom()) return@LaunchedEffect
-            // 等新 item 完成布局再算目标，否则拿到的还是追加前的位置
-            withFrameNanos { }
-            state.animateScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-            // 动画期间内容还在长的话，收尾再追一次，
-            // 免得动画一停就把增长的那一截交给每帧跟随去瞬跳
-            withFrameNanos { }
-            if (state.canScrollForward) {
-                state.animateScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-            }
-        }
-
         // 顶部留白放进 contentPadding，让消息可以滚动到透明标题栏下面
         // 全宽组件：左右不再留白，气泡/卡片的边缘直接对齐屏幕；
         // 刘海和侧边系统栏的安全区照样让出来
@@ -662,35 +623,6 @@ private fun ChatListNormal(
             top = innerPadding.calculateTopPadding(),
             bottom = 32.dp + innerPadding.calculateBottomPadding(),
         )
-
-        // 自动滚动到底部：只补最后一项到视口底部之间差的那一段。
-        // 原来每次都 requestScrollToItem 一把贴底，内容每长一截就跳一次，流式输出看着是一格一格地窜；
-        // 按缺口逐帧补，每帧只挪内容真正长出来的那几像素，位移才连得起来，滚动模糊也才有东西可跟。
-        if (scrollAnchor.nodeId == null) {
-            // 滚到底时最后一项的底边停在 contentPadding 的上沿，这里取同一份额度
-            val bottomPadding = with(LocalDensity.current) {
-                listContentPadding.calculateBottomPadding().toPx().roundToInt()
-            }
-            LaunchedEffect(state, bottomPadding) {
-                snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
-                    if (state.isScrollInProgress || !loadingState) return@collect
-                    // 用户往回翻过就不再跟随，和跳转按钮用的是同一条「在底部」判定
-                    if (!visibleItemsInfo.isAtBottom()) return@collect
-                    val lastItem = visibleItemsInfo.lastOrNull() ?: return@collect
-                    // 滚到底时最后一项的底边正好停在 contentPadding 的上沿
-                    val gap = lastItem.offset + lastItem.size -
-                        (state.layoutInfo.viewportEndOffset - bottomPadding)
-                    // 两个方向都要补：内容变长要贴底，缩短（卡片收放、折叠收起）时多出来的
-                    // 位移也得退回去。只补正的话每次回摆都留下一点误差，看起来就是内容一路
-                    // 往上爬、底边离输入框越来越远
-                    if (gap > 1) {
-                        state.scrollBy(gap.toFloat())
-                    } else if (gap < -1 && state.canScrollBackward) {
-                        state.scrollBy(gap.toFloat())
-                    }
-                }
-            }
-        }
 
         // 判断最近是否滚动：滚动中就标记；键一变（开始或停止滚动）就重来，1500ms 后撤掉
         LaunchedEffect(state.isScrollInProgress) {
