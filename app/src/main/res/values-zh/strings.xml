@@ -1820,6 +1820,15 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_page_test_non_streaming">非流式</string>
   <string name="setting_provider_page_test_streaming">流式</string>
   <string name="setting_provider_page_test_tool_call">工具调用</string>
+  <string name="provider_test_vision">图像识别</string>
+  <string name="provider_test_all">全部测试</string>
+  <string name="provider_test_input">输入 Token</string>
+  <string name="provider_test_output">输出 Token</string>
+  <string name="provider_test_interval">平均词间延迟</string>
+  <string name="provider_test_pass">通过</string>
+  <string name="provider_test_fail">失败</string>
+  <string name="provider_test_empty">响应为空</string>
+  <string name="provider_test_mismatch">预期左红右蓝，实际回答：%s</string>
   <string name="setting_provider_page_test_tool_called">已调用: %1$s  参数: %2$s</string>
   <string name="setting_provider_page_test_tool_not_called">未调用工具，响应：%s</string>
   <string name="workspace_terminal_close_confirm_title">关闭终端 %1$d？</string>

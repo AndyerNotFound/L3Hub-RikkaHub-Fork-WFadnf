@@ -78,7 +78,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
-import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestDialog
+import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderGuardSettings
 import me.rerere.rikkahub.ui.pages.setting.components.SettingProviderQuotaQuery
 import me.rerere.rikkahub.ui.style.IconButton
@@ -243,7 +243,7 @@ private fun SettingProviderConfigPage(
 ) {
     var internalProvider by remember(provider) { mutableStateOf(provider) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showTestDialog by remember { mutableStateOf(false) }
+    var showTestSheet by remember { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(true) }
 
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -536,7 +536,7 @@ private fun SettingProviderConfigPage(
                 expanded = expanded,
                 colors = CustomColors.floatingToolbarColors,
                 leadingContent = {
-                    IconButton(onClick = { showTestDialog = true }) {
+                    IconButton(onClick = { showTestSheet = true }) {
                         Icon(HugeIcons.Connect, null)
                     }
 
@@ -575,13 +575,12 @@ private fun SettingProviderConfigPage(
         }
     }
 
-    // 工具栏在键盘弹出时会被移出 composition，dialog 不能挂在它下面
-    if (showTestDialog) {
-        ProviderConnectionTestDialog(
-            internalProvider = internalProvider,
-            onDismissRequest = { showTestDialog = false },
-        )
-    }
+    // 工具栏在键盘弹出时会被移出 composition，测试面板不能挂在它下面
+    ProviderConnectionTestSheet(
+        visible = showTestSheet,
+        internalProvider = internalProvider,
+        onDismissRequest = { showTestSheet = false },
+    )
 
     // Delete confirmation dialog
     if (showDeleteDialog) {

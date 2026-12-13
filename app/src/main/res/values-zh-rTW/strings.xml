@@ -1390,6 +1390,15 @@
   <string name="setting_provider_page_test_non_streaming">非串流</string>
   <string name="setting_provider_page_test_streaming">串流</string>
   <string name="setting_provider_page_test_tool_call">工具呼叫</string>
+  <string name="provider_test_vision">圖像辨識</string>
+  <string name="provider_test_all">全部測試</string>
+  <string name="provider_test_input">輸入 Token</string>
+  <string name="provider_test_output">輸出 Token</string>
+  <string name="provider_test_interval">平均詞間延遲</string>
+  <string name="provider_test_pass">通過</string>
+  <string name="provider_test_fail">失敗</string>
+  <string name="provider_test_empty">回應為空</string>
+  <string name="provider_test_mismatch">預期左紅右藍，實際回答：%s</string>
   <string name="setting_provider_page_test_tool_called">已調用：%1$s  參數：%2$s</string>
   <string name="setting_provider_page_test_tool_not_called">工具未被呼叫，回應：%s</string>
   <string name="workspace_terminal_close_confirm_title">關閉終端機 %1$d？</string>

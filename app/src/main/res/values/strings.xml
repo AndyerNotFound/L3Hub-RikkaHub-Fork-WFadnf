@@ -1834,6 +1834,15 @@
   <string name="setting_provider_page_test_non_streaming">Non-streaming</string>
   <string name="setting_provider_page_test_streaming">Streaming</string>
   <string name="setting_provider_page_test_tool_call">Tool Call</string>
+  <string name="provider_test_vision">Image recognition</string>
+  <string name="provider_test_all">Test all</string>
+  <string name="provider_test_input">Input tokens</string>
+  <string name="provider_test_output">Output tokens</string>
+  <string name="provider_test_interval">Avg. interval</string>
+  <string name="provider_test_pass">Passed</string>
+  <string name="provider_test_fail">Failed</string>
+  <string name="provider_test_empty">Empty response</string>
+  <string name="provider_test_mismatch">Expected red then blue. Response: %s</string>
   <string name="setting_provider_page_test_tool_called">Called: %1$s  Args: %2$s</string>
   <string name="setting_provider_page_test_tool_not_called">Tool not called, response: %s</string>
   <string name="chat_generation_network_retrying">%1$s. Retrying (%2$d/%3$d)…</string>

@@ -7,15 +7,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,293 +31,186 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.sheet.SheetDetent
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import me.rerere.ai.core.ReasoningLevel
-import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.provider.TextGenerationParams
-import me.rerere.ai.ui.StreamChunk
-import me.rerere.ai.ui.UIMessage
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
-import me.rerere.rikkahub.ui.style.TextButton
+import me.rerere.rikkahub.ui.components.ai.ReasoningButton
 import me.rerere.rikkahub.ui.theme.extendColors
-import me.rerere.rikkahub.utils.UiState
-import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.compose.koinInject
 
-// 只有 dialog 本身，开关由调用方持有：入口按钮所在的悬浮工具栏会在键盘弹出时移出 composition，
-// 如果 dialog 挂在按钮下面，点模型搜索框弹出键盘就会把 dialog 连同 sheet 一起销毁
 @Composable
-fun ProviderConnectionTestDialog(
+fun ProviderConnectionTestSheet(
+    visible: Boolean,
     internalProvider: ProviderSetting,
     onDismissRequest: () -> Unit,
 ) {
-    val providerManager = koinInject<ProviderManager>()
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-
     var model by remember(internalProvider) {
         mutableStateOf(internalProvider.models.firstOrNull { it.type == ModelType.CHAT })
     }
-    var nonStreamingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
-    var streamingState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
-    var toolsState: UiState<String> by remember { mutableStateOf(UiState.Idle) }
-    var streamingText by remember { mutableStateOf("") }
-
-    fun resetStates() {
-        nonStreamingState = UiState.Idle
-        streamingState = UiState.Idle
-        toolsState = UiState.Idle
-        streamingText = ""
-    }
-
-    AnimatedAlertDialog(
+    var level by remember(internalProvider) { mutableStateOf(ReasoningLevel.AUTO) }
+    SaltModalSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        title = {
-            Text(stringResource(R.string.setting_provider_page_test_connection))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ModelSelector(
-                    modelId = model?.id,
-                    providers = listOf(internalProvider),
-                    type = ModelType.CHAT,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    model = it
-                }
+        title = stringResource(R.string.setting_provider_page_test_connection),
+        detents = listOf(SheetDetent.Large),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ModelSelector(
+                modelId = model?.id,
+                providers = listOf(internalProvider),
+                type = ModelType.CHAT,
+                modifier = Modifier.weight(1f),
+            ) { model = it }
+            ReasoningButton(
+                reasoningLevel = level,
+                onUpdateReasoningLevel = { level = it },
+                useL3HubStyle = true,
+            )
+        }
+        // Salt retains its content while hidden. Dispose the request scope on dismissal as well.
+        key(visible, internalProvider, model, level) {
+            val manager = koinInject<ProviderManager>()
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            val jobs = remember { mutableStateMapOf<ProviderTest, Job>() }
+            val results = remember { mutableStateMapOf<ProviderTest, ProbeResult>() }
+            var preview by remember { mutableStateOf("") }
 
-                TestResultItem(
-                    label = stringResource(R.string.setting_provider_page_test_non_streaming),
-                    state = nonStreamingState,
-                    resultText = (nonStreamingState as? UiState.Success)?.data ?: ""
-                )
-
-                TestResultItem(
-                    label = stringResource(R.string.setting_provider_page_test_streaming),
-                    state = streamingState,
-                    resultText = streamingText
-                )
-
-                TestResultItem(
-                    label = stringResource(R.string.setting_provider_page_test_tool_call),
-                    state = toolsState,
-                    resultText = (toolsState as? UiState.Success)?.data ?: ""
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val testModel = model ?: return@TextButton
-                    // 和聊天一致：模型设置了提供商重写时用重写后的配置（API Key、Base URL 等）发请求
-                    val providerSetting = testModel.findProvider(listOf(internalProvider)) ?: internalProvider
-                    val provider = providerManager.getProviderByType(providerSetting)
-                    resetStates()
-                    scope.launch {
-                        launch {
-                            runCatching {
-                                nonStreamingState = UiState.Loading
-                                val result = provider.generateText(
-                                    providerSetting = providerSetting,
-                                    messages = listOf(
-                                        UIMessage.system("You are a helpful assistant"),
-                                        UIMessage.user("hello"),
-                                    ),
-                                    params = TextGenerationParams(
-                                        model = testModel,
-                                        customHeaders = testModel.customHeaders,
-                                        customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
-                                    )
-                                )
-                                val text = result.message.parts
-                                    .filterIsInstance<UIMessagePart.Text>()
-                                    .joinToString("") { it.text }
-                                nonStreamingState = UiState.Success(text)
-                            }.onFailure { nonStreamingState = UiState.Error(it) }
+            fun start(test: ProviderTest) {
+                val selected = model ?: return
+                if (!visible || test in jobs) return
+                results.remove(test)
+                if (test == ProviderTest.STREAM) preview = ""
+                val job = scope.launch(start = CoroutineStart.LAZY) {
+                    try {
+                        val result = runProviderTest(context, manager, internalProvider, selected, level, test) {
+                            ensureActive()
+                            preview = it
                         }
-                        launch {
-                            runCatching {
-                                streamingState = UiState.Loading
-                                val flow = provider.streamText(
-                                    providerSetting = providerSetting,
-                                    messages = listOf(
-                                        UIMessage.system("You are a helpful assistant"),
-                                        UIMessage.user("hello"),
-                                    ),
-                                    params = TextGenerationParams(
-                                        model = testModel,
-                                        customHeaders = testModel.customHeaders,
-                                        customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
-                                    )
-                                )
-                                flow.collect { chunk ->
-                                    if (chunk is StreamChunk.TextDelta) {
-                                        streamingText += chunk.text
-                                    }
-                                }
-                                streamingState = UiState.Success("")
-                            }.onFailure { streamingState = UiState.Error(it) }
-                        }
-                        launch {
-                            runCatching {
-                                toolsState = UiState.Loading
-                                val testTool = Tool(
-                                    name = "get_current_time",
-                                    description = "Get the current date and time.",
-                                    execute = { emptyList() }
-                                )
-                                val result = provider.generateText(
-                                    providerSetting = providerSetting,
-                                    messages = listOf(
-                                        UIMessage.system("You are a helpful assistant"),
-                                        UIMessage.user("Use the get_current_time tool."),
-                                    ),
-                                    params = TextGenerationParams(
-                                        model = testModel,
-                                        tools = listOf(testTool),
-                                        customHeaders = testModel.customHeaders,
-                                        customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
-                                    )
-                                )
-                                val message = result.message
-                                val toolCall = message.parts
-                                    .filterIsInstance<UIMessagePart.Tool>()
-                                    .firstOrNull()
-                                val resultText = if (toolCall != null) {
-                                    context.getString(
-                                        R.string.setting_provider_page_test_tool_called,
-                                        toolCall.toolName,
-                                        toolCall.input
-                                    )
-                                } else {
-                                    val text = message.parts
-                                        .filterIsInstance<UIMessagePart.Text>()
-                                        .joinToString("") { it.text }
-                                    context.getString(
-                                        R.string.setting_provider_page_test_tool_not_called,
-                                        text
-                                    )
-                                }
-                                toolsState = UiState.Success(resultText)
-                            }.onFailure { toolsState = UiState.Error(it) }
-                        }
+                        ensureActive()
+                        results[test] = result
+                    } finally {
+                        jobs.remove(test)
                     }
                 }
-            ) {
-                Text(stringResource(R.string.setting_provider_page_test))
+                jobs[test] = job
+                job.start()
             }
-        }
-    )
-}
 
-@Composable
-private fun TestResultItem(
-    label: String,
-    state: UiState<String>,
-    resultText: String
-) {
-    var showErrorSheet by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.width(120.dp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        when (state) {
-            is UiState.Idle -> Text(
-                text = "—",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            is UiState.Loading -> LinearWavyProgressIndicator(modifier = Modifier.weight(1f))
-            is UiState.Success -> Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "✓",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.extendColors.green6
-                )
-                if (resultText.isNotBlank()) {
-                    Text(
-                        text = resultText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                ProviderTest.entries.forEach { test ->
+                    HorizontalDivider()
+                    val running = test in jobs
+                    TestRow(
+                        label = stringResource(test.label),
+                        enabled = model != null && visible,
+                        running = running,
+                        result = results[test],
+                        preview = if (running && test == ProviderTest.STREAM) preview else "",
+                        onClick = { jobs[test]?.cancel() ?: start(test) },
                     )
                 }
             }
-            is UiState.Error -> Text(
-                text = state.error.message ?: "Error",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.extendColors.red6,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { showErrorSheet = true }
-            )
-        }
-    }
-
-    val errorState = state as? UiState.Error
-    // 收起动画期间 state 已经不是错误态，用最后一份报错把退场演完
-    var shownError by remember { mutableStateOf(errorState?.error) }
-    LaunchedEffect(errorState) { if (errorState != null) shownError = errorState.error }
-    shownError?.let { error ->
-        val stackTrace = remember(error) { error.stackTraceToString() }
-        SaltModalSheet(
-            visible = showErrorSheet && errorState != null,
-            onDismissRequest = { showErrorSheet = false },
-            title = stringResource(R.string.error_title_operation),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.8f)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Button(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                enabled = model != null && visible,
+                onClick = {
+                    if (jobs.isEmpty()) ProviderTest.entries.forEach { start(it) }
+                    else jobs.values.toList().forEach { it.cancel() }
+                },
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = error.message ?: "Error",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.extendColors.red6
-                )
-                Text(
-                    text = stackTrace,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(stringResource(if (jobs.isEmpty()) R.string.provider_test_all else R.string.cancel))
             }
         }
+    }
+}
+
+@Composable
+private fun TestRow(
+    label: String,
+    enabled: Boolean,
+    running: Boolean,
+    result: ProbeResult?,
+    preview: String,
+    onClick: () -> Unit,
+) {
+    val error = result?.error
+    val metrics = result?.metrics
+    var details by remember(error) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (running) {
+                LinearWavyProgressIndicator(Modifier.weight(0.5f))
+            } else if (result != null) {
+                Text(
+                    stringResource(if (error == null) R.string.provider_test_pass else R.string.provider_test_fail),
+                    color = if (error == null) MaterialTheme.extendColors.green6 else colors.error,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = if (error != null) Modifier.clickable { details = true } else Modifier,
+                )
+            }
+            TextButton(onClick = onClick, enabled = enabled) {
+                Text(stringResource(if (running) R.string.cancel else R.string.setting_provider_page_test))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Metric("TTFT", metrics?.ttft?.let { "$it ms" }, Modifier.weight(1f))
+            Metric("TPS", metrics?.tps?.let { "%.1f".format(it) }, Modifier.weight(1f))
+            Metric("Latency", metrics?.latency?.let { "$it ms" }, Modifier.weight(1f))
+        }
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Metric(stringResource(R.string.provider_test_input), metrics?.input?.toString(), Modifier.weight(1f))
+            Metric(stringResource(R.string.provider_test_output), metrics?.output?.toString(), Modifier.weight(1f))
+            Metric(
+                stringResource(R.string.provider_test_interval),
+                metrics?.interval?.let { "%.1f ms".format(it) },
+                Modifier.weight(1f),
+            )
+        }
+        val text = result?.text ?: preview
+        if (text.isNotBlank()) {
+            Text(
+                text,
+                modifier = Modifier.fillMaxWidth().clickable { details = true }.padding(top = 6.dp),
+                color = if (error != null) colors.error else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (result != null) {
+            SaltModalSheet(visible = details, onDismissRequest = { details = false }, title = label) {
+                SelectionContainer {
+                    Text(
+                        remember(result) { error?.stackTraceToString() ?: result.text },
+                        Modifier.fillMaxWidth().fillMaxHeight(0.8f).verticalScroll(rememberScrollState()).padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Metric(label: String, value: String?, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value ?: "—", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
     }
 }
