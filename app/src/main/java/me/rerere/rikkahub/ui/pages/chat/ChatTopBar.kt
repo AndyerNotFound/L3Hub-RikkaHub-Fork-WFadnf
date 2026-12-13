@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -307,13 +312,28 @@ private fun ChatTitlePill(
     ) {
         ChatStatusIndicator(status)
         Spacer(Modifier.width(4.dp))
-        Text(
-            text = conversationTitle.ifBlank { stringResource(R.string.chat_page_new_message) },
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = conversationTitle.ifBlank { stringResource(R.string.chat_page_new_message) },
             modifier = Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            contentAlignment = Alignment.CenterStart,
+            transitionSpec = {
+                val enter = slideInVertically(motion.defaultEffectsSpec()) { it }
+                val exit = slideOutVertically(motion.defaultEffectsSpec()) { -it }
+                // 标题槽逐帧撑开外层按钮，文字按各自的目标宽度排版。
+                (enter togetherWith exit).using(
+                    SizeTransform(clip = true) { _, _ -> motion.defaultEffectsSpec() },
+                )
+            },
+            label = "ChatTitle",
+        ) { title ->
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
