@@ -83,7 +83,6 @@ private fun reveal(visible: Boolean): Float {
     return fraction
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ComposerRow(
     actions: ComposerActions,
@@ -102,12 +101,6 @@ internal fun ComposerRow(
     quick: @Composable (Dp, Boolean) -> Unit,
     field: @Composable (Dp, Dp) -> Unit,
 ) {
-    var sheet by remember { mutableStateOf<String?>(null) }
-    sheet?.let { name ->
-        ModalBottomSheet(onDismissRequest = { sheet = null }) {
-            Text(name, Modifier.padding(24.dp))
-        }
-    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val sending = reveal(actions.send)
         val recordingSlot = reveal(mic)
@@ -122,11 +115,11 @@ internal fun ComposerRow(
             Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
         } else Modifier
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth)) {
-            JoinedAction(unit, true, false, { sheet = "Sheet A" }, hold = more) {
+            JoinedAction(unit, true, false, click = more) {
                 Icon(HugeIcons.Add01, stringResource(R.string.more_options))
             }
             Spacer(Modifier.width(2.dp))
-            JoinedAction(unit + spare * progress.value, false, true, { sheet = "Sheet B" }, hold = selectModel) {
+            JoinedAction(unit + spare * progress.value, false, true, click = selectModel) {
                 model(unit)
             }
             Spacer(Modifier.weight(1f))

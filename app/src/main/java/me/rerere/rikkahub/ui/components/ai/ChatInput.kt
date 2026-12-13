@@ -759,9 +759,7 @@ fun ChatInput(
                                         interject = onInterjectClick,
                                         resume = onResumeMessageQueue,
                                         more = onMoreClick,
-                                        selectModel = {
-                                            if (reasoningSupported) showReasoningPicker = true else modelListState.open()
-                                        },
+                                        selectModel = { showReasoningPicker = true },
                                         model = { unit ->
                                             ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, unit)
                                         },
