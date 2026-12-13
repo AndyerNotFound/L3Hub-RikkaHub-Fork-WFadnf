@@ -20,7 +20,7 @@ class ChatTopBarTest(unittest.TestCase):
             r"ModelSelectorButton|ChatInputModelPill|ModelListContent)\b",
         )
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
-        call = page.split("TopBar(", 1)[1].split("if (quotaProvider", 1)[0]
+        call = page.split("TopBar(", 1)[1].split("bottomBar = {", 1)[0]
         self.assertNotIn("chatModel =", call)
         self.assertNotIn("onShowModelPicker =", call)
 
@@ -121,7 +121,7 @@ class ChatTopBarTest(unittest.TestCase):
 
     def test_folder_actions_are_hosted_in_the_tabbed_sheet(self):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
-        call = page.split("TopBar(", 1)[1].split("if (quotaProvider", 1)[0]
+        call = page.split("TopBar(", 1)[1].split("bottomBar = {", 1)[0]
         self.assertIn("folderName = state.folderName,", call)
         self.assertRegex(call, r"onShowFolderPicker = \{[^}]*folderPicker\.open\(\)")
         picker = page.split("ChatFolderPickerSheet(", 1)[1].split(")", 1)[0]

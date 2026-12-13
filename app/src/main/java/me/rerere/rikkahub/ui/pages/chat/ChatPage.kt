@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -101,11 +102,10 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
-import me.rerere.rikkahub.ui.components.ai.ChatQuotaStripDashboard
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
+import me.rerere.rikkahub.ui.components.ai.hasChatQuota
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
-import me.rerere.rikkahub.ui.components.ai.rememberChatQuotaStripData
 import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
@@ -616,15 +616,14 @@ private fun ChatPageContent(
     // 模型可以关掉强制拦截，此时只在发送时提醒一次
     val contextLimitBlocksSend = contextLimitReached && state.currentChatModel?.enforceMaxContext != false
     val contextLimitMessage = stringResource(R.string.chat_page_context_limit_reached)
-    // 顶栏限额条看的是当前模型所在的渠道，切换模型后跟着换
-    val currentProvider = remember(state.currentChatModel, state.setting.providers) {
-        state.currentChatModel?.findProvider(state.setting.providers)
+    val quotaProvider = if (state.setting.displaySetting.showQuotaBar) {
+        remember(state.currentChatModel, state.setting.providers) {
+            state.currentChatModel?.findProvider(state.setting.providers)?.takeIf { it.hasChatQuota }
+        }
+    } else {
+        null
     }
-    // 限额看板：折叠条留在顶栏，展开的看板叠在内容层上，展开时不改顶栏的布局高度。
-    // 轮询只跑一份，折叠条的摘要和看板读同一份数据
-    val quotaProvider = currentProvider.takeIf { state.setting.displaySetting.showQuotaBar }
-    val quotaData = quotaProvider?.let { rememberChatQuotaStripData(it) }
-    var quotaExpanded by rememberSaveable(currentProvider?.id?.toString()) { mutableStateOf(false) }
+    var quotaExpanded by rememberSaveable(quotaProvider?.id?.toString()) { mutableStateOf(false) }
 
     // Usage 看板里的最近一次请求速度
     val usageTokenSpeed = remember(lastUsageMessage) { lastUsageMessage?.usageTokenSpeed() }
@@ -681,8 +680,8 @@ private fun ChatPageContent(
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val folderPicker = remember(state.conversationId, state.threePane) { ChatFolderPickerState() }
-    // 顶栏「详情」展开状态：面板挂在顶栏下面，展开时把聊天内容整体往下让
     var showDetails by rememberSaveable { mutableStateOf(false) }
+    val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }
     // 悬浮栏「终端」：绑了多个可用工作区时先选一个
     var showTerminalPicker by remember { mutableStateOf(false) }
@@ -702,7 +701,7 @@ private fun ChatPageContent(
 
     // 会话详情展开时才解析一次请求快照：工具、系统提示词和本轮注入都按当前配置重新算
     val detailsPanelVisible =
-        (showDetails && !state.threePane) || (state.threePane && paneTabs.selected == ChatSidePane.Details)
+        detailsOverlayVisible || (state.threePane && paneTabs.selected == ChatSidePane.Details)
     val requestPreviewState by produceState<RequestPreviewUiState>(
         RequestPreviewUiState.Idle,
         detailsPanelVisible,
@@ -1007,51 +1006,39 @@ private fun ChatPageContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                Column {
-                    TopBar(
-                        hazeState = overlayHazeState,
-                        settings = state.setting,
-                        folderName = state.folderName,
-                        hasMessages = hasMessages,
-                        threePane = state.threePane,
-                        sidebarOpen = state.sidebarOpen,
-                        imMode = state.navController.isImMode,
-                        onOpenSidebar = actions.onOpenSidebar,
-                        onNewChat = {
-                            navigateToChatPage(state.navController)
-                        },
-                        onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
-                        onShowFolderPicker = {
-                            focusManager.clearFocus(force = true)
-                            keyboardController?.hide()
-                            folderPicker.open()
-                        },
-                        onShowOverview = {
-                            selectionState.cancel()
-                            previewMode = true
-                        },
-                        onExport = {
-                            // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                            previewMode = false
-                            selectionState.start(state.conversationState.value.messageNodes.map { it.id })
-                        },
-                        onDelete = { showDeleteConfirm = true },
-                        // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
-                        // 这个提亮只在竖屏（顶栏底下展开）时看得见
-                        detailsExpanded = showDetails,
-                        onToggleDetails = { toggleDetailsPane() },
-                    )
-                    if (quotaProvider != null && quotaData != null) {
-                        ChatQuotaStrip(
-                            provider = quotaProvider,
-                            data = quotaData,
-                            expanded = quotaExpanded,
-                            onToggle = { quotaExpanded = !quotaExpanded },
-                            displaySetting = state.setting.displaySetting,
-                            hazeState = overlayHazeState,
-                        )
-                    }
-                }
+                TopBar(
+                    hazeState = overlayHazeState,
+                    settings = state.setting,
+                    folderName = state.folderName,
+                    hasMessages = hasMessages,
+                    threePane = state.threePane,
+                    sidebarOpen = state.sidebarOpen,
+                    imMode = state.navController.isImMode,
+                    onOpenSidebar = actions.onOpenSidebar,
+                    onNewChat = {
+                        navigateToChatPage(state.navController)
+                    },
+                    onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
+                    onShowFolderPicker = {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        folderPicker.open()
+                    },
+                    onShowOverview = {
+                        selectionState.cancel()
+                        previewMode = true
+                    },
+                    onExport = {
+                        // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
+                        previewMode = false
+                        selectionState.start(state.conversationState.value.messageNodes.map { it.id })
+                    },
+                    onDelete = { showDeleteConfirm = true },
+                    // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
+                    // 这个提亮只在竖屏（顶栏底下展开）时看得见
+                    detailsExpanded = showDetails,
+                    onToggleDetails = { toggleDetailsPane() },
+                )
             },
             bottomBar = {
                 // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
@@ -1211,21 +1198,24 @@ private fun ChatPageContent(
                 // 叠层浮层的外侧点击：展开状态下点空白处收起，和点标题栏的开关等价。
                 // 这一层盖住聊天内容，所以展开期间列表不跟着滚动——浮层是模态的，
                 // 否则一下点按会一半落给浮层、一半落给后面的列表。
-                if ((showDetails && !state.threePane) || quotaExpanded) {
+                if (detailsOverlayVisible || (quotaProvider != null && quotaExpanded)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(showDetails, quotaExpanded) {
+                            .pointerInput(detailsOverlayVisible, quotaExpanded) {
                                 detectTapGestures {
-                                    if (quotaExpanded) quotaExpanded = false
-                                    if (showDetails && !state.threePane) showDetails = false
+                                    if (detailsOverlayVisible) {
+                                        showDetails = false
+                                    } else {
+                                        quotaExpanded = false
+                                    }
                                 }
                             }
                     )
                 }
                 // 详情浮层盖在聊天内容上方：不占 Scaffold 的布局，展开和收起都不会推挤聊天区。
                 MotionExpandCollapse(
-                    visible = showDetails && !state.threePane,
+                    visible = detailsOverlayVisible,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = innerPadding.calculateTopPadding())
@@ -1253,21 +1243,20 @@ private fun ChatPageContent(
                         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                     )
                 }
-                // 限额看板也走叠层：展开只动这一层的高度，顶栏与内容层的可用高度不变。
-                // 之前挂在顶栏里，展开动画每帧改一次顶栏高度，空会话页的英雄卡与输入栏
-                // 要跟着逐帧重排，看起来整页在重建
-                if (quotaProvider != null && quotaData != null) {
-                    ChatQuotaStripDashboard(
-                        provider = quotaProvider,
-                        data = quotaData,
-                        expanded = quotaExpanded,
-                        running = state.loadingJob != null,
-                        displaySetting = state.setting.displaySetting,
-                        hazeState = overlayHazeState,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = innerPadding.calculateTopPadding()),
-                    )
+                // 摘要和详情都叠在消息上，切换渠道时连同轮询、计时和动画一起重置。
+                if (quotaProvider != null) {
+                    key(quotaProvider.id) {
+                        ChatQuotaStrip(
+                            provider = quotaProvider,
+                            expanded = quotaExpanded,
+                            onToggle = { quotaExpanded = !quotaExpanded },
+                            obscured = detailsOverlayVisible,
+                            running = state.loadingJob != null,
+                            displaySetting = state.setting.displaySetting,
+                            hazeState = overlayHazeState,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(innerPadding),
+                        )
+                    }
                 }
             }
         }

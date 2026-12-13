@@ -3006,7 +3006,7 @@
   <string name="chat_message_usage_total_tokens">Total %1$s</string>
   <string name="setting_provider_page_price_rule_context_empty">Set a threshold above 0; the rule does not apply while it is 0.</string>
   <string name="setting_display_page_quota_bar_title">Limit display</string>
-  <string name="setting_display_page_quota_bar_desc">Show a collapsible bar under the top bar with the current provider\'s rate limits and quota; tap it to expand the dashboard</string>
+  <string name="setting_display_page_quota_bar_desc">Show the quota dashboard for 3 seconds when the balance refreshes or local limits change. Tap to keep it expanded.</string>
   <string name="chat_quota_bar_rate_limits">Rate limits</string>
   <string name="chat_quota_bar_quota">Quota</string>
   <string name="chat_quota_bar_balance">Balance</string>

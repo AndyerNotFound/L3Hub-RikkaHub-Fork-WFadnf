@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +34,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.utils.SimpleCache
 import me.rerere.rikkahub.utils.toDp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import org.koin.compose.koinInject
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -45,13 +47,16 @@ private val cache = SimpleCache.builder<String, ProviderQuota>()
  * 查询提供商的额度，结果缓存 2 分钟，失败不缓存。返回 null 表示还在查询。
  *
  * 调用前先用 [supportsQuota] 判断有没有额度可查。
+ * [onRefreshed] 通知一次结果发布，即使余额相同、Compose 合并了赋值也能收到。
  */
 @Composable
 fun rememberProviderQuota(
     providerSetting: ProviderSetting,
     refreshIntervalMillis: Long = 0,
+    onRefreshed: () -> Unit = {},
 ): Result<ProviderQuota>? {
     val providerManager = koinInject<ProviderManager>()
+    val notifyRefresh by rememberUpdatedState(onRefreshed)
     // 查询配置或登录的账号变了要重新查
     val cacheKey = "${providerSetting.id}," + when (providerSetting) {
         is ProviderSetting.ApiKey -> providerSetting.quotaQuery.hashCode()
@@ -68,7 +73,11 @@ fun rememberProviderQuota(
         val cached = cache.getIfPresent(cacheKey)
         if (cached != null) {
             value = Result.success(cached)
-            if (refreshIntervalMillis <= 0) return@produceState
+            // 开启轮询时马上会有一次查询，缓存只用于占位，不重复提示。
+            if (refreshIntervalMillis <= 0) {
+                notifyRefresh()
+                return@produceState
+            }
         }
         var first = true
         while (true) {
@@ -77,9 +86,13 @@ fun rememberProviderQuota(
                     providerManager.getProviderByType(providerSetting).getQuota(providerSetting)
                         ?: error("Quota is not available")
                 }
+                ensureActive()
                 result.onSuccess { cache.put(cacheKey, it) }
                 // 定时刷新失败时保留上一次的余额，不要闪成错误
-                if (first || result.isSuccess) value = result
+                if (first || result.isSuccess) {
+                    value = result
+                    notifyRefresh()
+                }
                 first = false
             }
             if (refreshIntervalMillis <= 0) break
