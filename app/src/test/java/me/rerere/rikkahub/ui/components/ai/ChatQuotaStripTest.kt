@@ -44,9 +44,10 @@ class ChatQuotaStripTest {
 
     private val provider = ProviderSetting.OpenAI(name = "Test provider", quotaQuery = QuotaQuery(enabled = true))
     private val data = mutableStateOf(ChatQuotaStripData(), neverEqualPolicy())
+    private val running = mutableStateOf(true)
     private val expanded = mutableStateOf(false)
     private val obscured = mutableStateOf(false)
-    private val balance = ChatQuotaStripData(quota = Result.success(ProviderQuota.Balance("42")), quotaRefreshId = 1)
+    private val balance = ChatQuotaStripData(quota = Result.success(ProviderQuota.Balance("42")))
 
     @Test
     fun `unconfigured providers and disabled lock schedules do not host an empty card`() {
@@ -60,55 +61,42 @@ class ChatQuotaStripTest {
     }
 
     @Test
-    fun `identical balance refresh restarts the timeout and can wake the hidden card`() {
+    fun `idle refreshes stay hidden and generation keeps the summary visible`() {
+        running.value = false
         host()
+        update(balance)
         summary().assertDoesNotExist()
-        update(balance, 2_000)
+        compose.runOnIdle { running.value = true }
+        advanceBy(5_000)
         summary().assertIsDisplayed()
-        update(balance.copy(quotaRefreshId = 2), 2_800)
-        summary().assertIsDisplayed()
-        advanceBy(500)
-        summary().assertDoesNotExist()
-        update(balance.copy(quotaRefreshId = 3))
+        update(balance, 4_000)
         summary().assertIsDisplayed()
     }
 
     @Test
-    fun `expansion survives refresh and collapse starts a full preview`() {
+    fun `stopping generation hides even an expanded dashboard`() {
         host()
+        update(balance)
         val section = RuntimeEnvironment.getApplication().getString(R.string.chat_quota_bar_quota)
-        update(balance, 2_500)
         summary().performClick()
-        advanceBy(4_000)
+        update(balance, 4_000)
         compose.onNodeWithText(section).assertIsDisplayed()
-        update(balance.copy(quotaRefreshId = 2), 4_000)
-        compose.onNodeWithText(section).assertIsDisplayed()
-        summary().performClick()
-        advanceBy(2_800)
+        compose.runOnIdle { running.value = false }
+        advanceBy(200)
         compose.onNodeWithText(section).assertDoesNotExist()
-        summary().assertIsDisplayed()
-        advanceBy(500)
         summary().assertDoesNotExist()
     }
 
     @Test
-    fun `only changes to configured local usage or lock state cause another preview`() {
+    fun `local usage and lock changes cannot wake an idle dashboard`() {
+        running.value = false
         val guard = ProviderGuard(rpmLimit = 10, locks = listOf(ProviderLockSchedule()))
         host(provider.copy(guard = guard, quotaQuery = QuotaQuery(enabled = false)))
         val first = ProviderGateStatus(null, null, rpmUsed = 1, tpmUsed = 0, windows = emptyList())
         update(ChatQuotaStripData(status = first.forChatQuota(guard)))
-        summary().assertIsDisplayed()
-        advanceBy(5_000)
-        update(ChatQuotaStripData(status = first.copy(tpmUsed = 100).forChatQuota(guard)))
         summary().assertDoesNotExist()
-        update(ChatQuotaStripData(status = first.copy(rpmUsed = 2).forChatQuota(guard)))
-        summary().assertIsDisplayed()
-        advanceBy(5_000)
         val lock = ProviderLockState(lockedUntil = Instant.fromEpochMilliseconds(2_000_000_000_000L))
         update(data.value.copy(lockState = lock))
-        summary().assertIsDisplayed()
-        advanceBy(5_000)
-        update(data.value.copy(lockState = lock.copy()))
         summary().assertDoesNotExist()
     }
 
@@ -133,8 +121,6 @@ class ChatQuotaStripTest {
         advanceBy(elapsed)
     }
 
-    // The refresh effect shows the card on a subsequent composition. Give Android a
-    // layout/draw pass between frames without adding time to the 3 s preview window.
     private fun advanceBy(millis: Long) {
         val clock = compose.mainClock
         val deadline = clock.currentTime + millis
@@ -158,7 +144,7 @@ class ChatQuotaStripTest {
                             expanded = expanded.value,
                             onToggle = { expanded.value = !expanded.value },
                             obscured = obscured.value,
-                            running = false,
+                            running = running.value,
                             displaySetting = DisplaySetting(showQuotaBar = true),
                             hazeState = rememberHazeState(),
                             data = data.value,

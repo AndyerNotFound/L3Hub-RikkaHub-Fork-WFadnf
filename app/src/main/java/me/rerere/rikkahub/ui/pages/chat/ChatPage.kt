@@ -7,10 +7,6 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,7 +120,6 @@ import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
@@ -647,7 +642,11 @@ private fun ChatPageContent(
     } else {
         null
     }
-    var quotaExpanded by rememberSaveable(quotaProvider?.id?.toString()) { mutableStateOf(false) }
+    val generating = state.loadingJob != null
+    var quotaExpanded by remember(state.conversationId, quotaProvider?.id, state.loadingJob) {
+        mutableStateOf(false)
+    }
+    val quotaModal = generating && quotaProvider != null && quotaExpanded
 
     // Usage 看板里的最近一次请求速度
     val usageTokenSpeed = remember(lastUsageMessage) { lastUsageMessage?.usageTokenSpeed() }
@@ -807,19 +806,6 @@ private fun ChatPageContent(
     fun closePane() {
         if (!state.threePane) return
         paneTabs.closeSelected()
-    }
-
-    // 顶栏「详情」：横屏是右栏的标签页，竖屏还是顶栏底下那块的展开
-    fun toggleDetailsPane() {
-        if (state.threePane) {
-            if (paneTabs.selectedName == ChatSidePane.Details.name) {
-                paneTabs.close(ChatSidePane.Details)
-            } else {
-                paneTabs.open(ChatSidePane.Details)
-            }
-        } else {
-            showDetails = !showDetails
-        }
     }
 
     fun dismissFiles() {
@@ -1046,7 +1032,7 @@ private fun ChatPageContent(
         Row(modifier = Modifier.fillMaxSize()) {
         // 列表先处理聊天与地图之间的手势，外层只接管地图与任务树之间的翻页。
         val canOpenTree by rememberUpdatedState(
-            view == ChatPageView.Map && !detailsOverlayVisible && !(quotaProvider != null && quotaExpanded),
+            view == ChatPageView.Map && !detailsOverlayVisible && !quotaModal,
         )
         val inTree by rememberUpdatedState(treeOpen)
         val columnModifier = if (state.chatWidth != null) {
@@ -1106,7 +1092,11 @@ private fun ChatPageContent(
                     onDelete = { showDeleteConfirm = true },
                     // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
                     // 这个提亮只在竖屏（顶栏底下展开）时看得见
-                    onToggleDetails = { toggleDetailsPane() },
+                    onToggleDetails = {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        openPane(ChatSidePane.Details)
+                    },
                 )
             },
             bottomBar = {
@@ -1268,63 +1258,23 @@ private fun ChatPageContent(
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
                 }
-                // 叠层浮层的外侧点击：展开状态下点空白处收起，和点标题栏的开关等价。
-                // 这一层盖住聊天内容，所以展开期间列表不跟着滚动——浮层是模态的，
-                // 否则一下点按会一半落给浮层、一半落给后面的列表。
-                if (detailsOverlayVisible || (quotaProvider != null && quotaExpanded)) {
+                if (quotaModal) {
+                    BackHandler { quotaExpanded = false }
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(detailsOverlayVisible, quotaExpanded) {
-                                detectTapGestures {
-                                    if (detailsOverlayVisible) {
-                                        showDetails = false
-                                    } else {
-                                        quotaExpanded = false
-                                    }
-                                }
-                            }
+                        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                            detectTapGestures { quotaExpanded = false }
+                        },
                     )
                 }
-                // 详情浮层盖在聊天内容上方：不占 Scaffold 的布局，展开和收起都不会推挤聊天区。
-                MotionExpandCollapse(
-                    visible = detailsOverlayVisible,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .fillMaxWidth(),
-                    enter = expandVertically(
-                        expandFrom = Alignment.Top,
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                    exit = shrinkVertically(
-                        shrinkTowards = Alignment.Top,
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                ) {
-                    ConversationDetailsPanel(
-                        assistant = state.assistant,
-                        model = state.currentChatModel,
-                        settings = state.setting,
-                        workspaces = workspaces,
-                        folderWorkspaceName = state.folderWorkspaceName,
-                        contextTokens = contextTokens,
-                        messageCount = state.messageCount,
-                        previewState = requestPreviewState,
-                        hazeState = overlayHazeState,
-                        onCollapse = { showDetails = false },
-                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                    )
-                }
-                // 摘要和详情都叠在消息上，切换渠道时连同轮询、计时和动画一起重置。
+                // 摘要和详情都叠在消息上，切换渠道时重置轮询和动画。
                 if (quotaProvider != null) {
                     key(quotaProvider.id) {
                         ChatQuotaStrip(
                             provider = quotaProvider,
                             expanded = quotaExpanded,
-                            onToggle = { quotaExpanded = !quotaExpanded },
+                            onToggle = { if (generating) quotaExpanded = !quotaExpanded },
                             obscured = detailsOverlayVisible,
-                            running = state.loadingJob != null,
+                            running = generating,
                             displaySetting = state.setting.displaySetting,
                             hazeState = overlayHazeState,
                             modifier = Modifier.align(Alignment.TopCenter).padding(innerPadding),
@@ -1334,6 +1284,24 @@ private fun ChatPageContent(
             }
         }
 
+        if (!state.threePane) {
+            ConversationDetailsTopSheet(
+                visible = detailsOverlayVisible,
+                onDismiss = { showDetails = false },
+            ) {
+                ConversationDetailsPanel(
+                    assistant = state.assistant,
+                    model = state.currentChatModel,
+                    settings = state.setting,
+                    workspaces = workspaces,
+                    folderWorkspaceName = state.folderWorkspaceName,
+                    contextTokens = contextTokens,
+                    messageCount = state.messageCount,
+                    previewState = requestPreviewState,
+                    onCollapse = { showDetails = false },
+                )
+            }
+        }
         if (treeVisible) {
             Surface(
                 modifier = Modifier.fillMaxSize().graphicsLayer {

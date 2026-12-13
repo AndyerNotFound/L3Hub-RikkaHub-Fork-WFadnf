@@ -180,11 +180,7 @@ internal fun ChatSidePanes(
                 contextTokens = contextTokens,
                 messageCount = messageCount,
                 previewState = requestPreviewState,
-                hazeState = hazeState,
-                onCollapse = onClosePane,
-                embedded = true,
-                // 标签条已经有标题，内容里不再重复一行
-                showHeader = false,
+                onCollapse = null, // 右栏标签已有标题和关闭按钮
             )
 
             ChatSidePane.TaskTree -> SubAgentTaskTree(

@@ -31,21 +31,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.ArrowUp01
-import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.CloudServer
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.rikkahub.R
@@ -62,7 +57,6 @@ import me.rerere.rikkahub.data.model.InjectionPosition
 import me.rerere.rikkahub.ui.components.ai.label
 import me.rerere.rikkahub.ui.components.ai.workspacePermissionLabelRes
 import me.rerere.rikkahub.ui.components.ui.JsonTree
-import me.rerere.rikkahub.ui.components.ui.glassSurface
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
@@ -72,8 +66,6 @@ import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.workspace.WorkspaceShellStatus
 
-private val DetailsPanelShape = RoundedCornerShape(22.dp)
-private const val DetailsPanelHeightFraction = 0.75f
 private val DetailsLabelWidth = 52.dp
 
 /** 会话详情里新加的三块内容：工具定义、工具说明、当前提示词；由 ChatPage 按需加载 */
@@ -85,7 +77,7 @@ internal sealed interface RequestPreviewUiState {
 }
 
 /**
- * 顶栏下方展开的会话详情：当前会话固定下来的模型与推理等级、
+ * 顶部面板和横屏右栏共用的会话详情：当前会话固定下来的模型与推理等级、
  * 实际注册进这次会话的工具（本地工具、记忆、搜索、工作区、技能、MCP），以及绑定的工作区。
  *
  * 这里只做展示，改动仍走各自原来的入口。
@@ -100,17 +92,8 @@ internal fun ConversationDetailsPanel(
     contextTokens: Int?,
     messageCount: Int,
     previewState: RequestPreviewUiState,
-    hazeState: HazeState,
-    onCollapse: () -> Unit,
-    modifier: Modifier = Modifier,
-    // 嵌在横屏右侧栏里时不再套一层底板：外面已经有玻璃底和关法，
-    // 这里只把内容铺满，标题行的收起图标换成关闭
-    embedded: Boolean = false,
-    // 右栏的标签条已经写着标题，内容里不再重复一行（关闭也在标签上的 ×）
-    showHeader: Boolean = true,
+    onCollapse: (() -> Unit)?,
 ) {
-    // 竖屏浮层固定占全屏高度的 75%，内容在面板内部滚动，不再挤压聊天区
-    val panelHeight = LocalConfiguration.current.screenHeightDp.dp * DetailsPanelHeightFraction
     val binaryUnits = settings.displaySetting.binaryUnits
     val boundWorkspaces = boundWorkspacesOf(workspaces, assistant)
     // 只剩真正会注册工具的服务器：全部工具被关掉的服务器在 McpManager 里不会产出任何工具
@@ -149,143 +132,123 @@ internal fun ConversationDetailsPanel(
         contextTokens?.formatNumber(binaryUnits) ?: "—"
     }
     val previewInjections = (previewState as? RequestPreviewUiState.Ready)?.preview?.injections
-    val scheme = MaterialTheme.colorScheme
-    val base = scheme.surfaceContainerLow
-    val panel = when {
-        embedded -> Modifier
-        else -> Modifier.glassSurface(DetailsPanelShape, base, hazeState, minAlpha = .88f)
-    }
-
-    Surface(
-        modifier = if (embedded) {
-            modifier.fillMaxSize()
-        } else {
-            modifier.fillMaxWidth().padding(horizontal = 12.dp).then(panel)
-        },
-        shape = if (embedded) RectangleShape else DetailsPanelShape,
-        color = if (embedded || settings.displaySetting.enableBlurEffect) {
-            Color.Transparent
-        } else base,
-        contentColor = scheme.onSurface,
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = (if (embedded) Modifier.fillMaxSize() else Modifier.height(panelHeight))
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (showHeader) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.chat_page_details_title),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                        )
-                        if (provider != null) {
-                            Text(
-                                text = provider.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    IconButton(onClick = onCollapse, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = if (embedded) HugeIcons.Cancel01 else HugeIcons.ArrowUp01,
-                            contentDescription = stringResource(
-                                if (embedded) R.string.close else R.string.chat_page_details_collapse,
-                            ),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            DetailsSection(
-                title = stringResource(R.string.chat_page_details_session),
-                // 面板有标题行时用一条分割线把标题和内容分开；嵌在右栏时顶部直接开始，不画
-                showDivider = showHeader,
+        if (onCollapse != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                DetailLine(
-                    label = stringResource(R.string.chat_page_details_assistant),
-                    value = assistant.name.ifBlank { stringResource(R.string.chat_page_details_no_assistant) },
-                )
-                DetailLine(label = stringResource(R.string.chat_page_details_model), value = modelName)
-                DetailLine(
-                    label = stringResource(R.string.chat_page_details_reasoning),
-                    value = assistant.reasoningLevel.label(),
-                )
-                DetailLine(
-                    label = stringResource(R.string.chat_page_details_context),
-                    value = contextText,
-                )
-                DetailLine(
-                    label = stringResource(R.string.chat_page_details_messages),
-                    value = stringResource(R.string.chat_page_message_count, messageCount),
-                )
-            }
-
-            DetailsSection(
-                title = stringResource(R.string.chat_page_details_workspaces),
-                trailing = boundWorkspaces.size.takeIf { it > 0 }?.toString(),
-            ) {
-                if (boundWorkspaces.isEmpty()) {
-                    PlaceholderText(stringResource(R.string.chat_page_details_no_workspace))
-                } else {
-                    boundWorkspaces.forEach { workspace ->
-                        WorkspaceLine(workspace = workspace)
-                    }
-                }
-                if (folderWorkspaceName != null) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (folderWorkspaceName.isBlank()) {
-                            stringResource(R.string.chat_page_details_workspace_folder_unknown)
-                        } else {
-                            stringResource(R.string.chat_page_details_workspace_folder, folderWorkspaceName)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.chat_page_details_title),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                    )
+                    if (provider != null) {
+                        Text(
+                            text = provider.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                IconButton(onClick = onCollapse, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = HugeIcons.ArrowUp01,
+                        contentDescription = stringResource(
+                            R.string.chat_page_details_collapse,
+                        ),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
+        }
 
-            DetailsSection(title = stringResource(R.string.chat_page_details_tools)) {
-                if (toolTags.isEmpty()) {
-                    PlaceholderText(stringResource(R.string.chat_page_details_no_tools))
-                } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        toolTags.forEach { tag -> ToolTag(tag) }
-                    }
+        DetailsSection(
+            title = stringResource(R.string.chat_page_details_session),
+            // 面板有标题行时用一条分割线把标题和内容分开；嵌在右栏时顶部直接开始，不画
+            showDivider = onCollapse != null,
+        ) {
+            DetailLine(
+                label = stringResource(R.string.chat_page_details_assistant),
+                value = assistant.name.ifBlank { stringResource(R.string.chat_page_details_no_assistant) },
+            )
+            DetailLine(label = stringResource(R.string.chat_page_details_model), value = modelName)
+            DetailLine(
+                label = stringResource(R.string.chat_page_details_reasoning),
+                value = assistant.reasoningLevel.label(),
+            )
+            DetailLine(
+                label = stringResource(R.string.chat_page_details_context),
+                value = contextText,
+            )
+            DetailLine(
+                label = stringResource(R.string.chat_page_details_messages),
+                value = stringResource(R.string.chat_page_message_count, messageCount),
+            )
+        }
+
+        DetailsSection(
+            title = stringResource(R.string.chat_page_details_workspaces),
+            trailing = boundWorkspaces.size.takeIf { it > 0 }?.toString(),
+        ) {
+            if (boundWorkspaces.isEmpty()) {
+                PlaceholderText(stringResource(R.string.chat_page_details_no_workspace))
+            } else {
+                boundWorkspaces.forEach { workspace ->
+                    WorkspaceLine(workspace = workspace)
                 }
             }
-
-            RequestPreviewSections(previewState)
-
-            if (previewInjections != null &&
-                (previewInjections.isNotEmpty() ||
-                    assistant.modeInjectionIds.isNotEmpty() ||
-                    assistant.lorebookIds.isNotEmpty())
-            ) {
-                DetailsSection(
-                    title = stringResource(R.string.chat_page_details_injection),
-                    trailing = previewInjections.size.takeIf { it > 0 }?.toString(),
-                ) {
-                    if (previewInjections.isEmpty()) {
-                        PlaceholderText(stringResource(R.string.chat_page_details_injection_empty))
+            if (folderWorkspaceName != null) {
+                Text(
+                    text = if (folderWorkspaceName.isBlank()) {
+                        stringResource(R.string.chat_page_details_workspace_folder_unknown)
                     } else {
-                        previewInjections.forEach { injection ->
-                            key(injection.name, injection.position, injection.content) {
-                                InjectionRow(injection)
-                            }
+                        stringResource(R.string.chat_page_details_workspace_folder, folderWorkspaceName)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        DetailsSection(title = stringResource(R.string.chat_page_details_tools)) {
+            if (toolTags.isEmpty()) {
+                PlaceholderText(stringResource(R.string.chat_page_details_no_tools))
+            } else {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    toolTags.forEach { tag -> ToolTag(tag) }
+                }
+            }
+        }
+
+        RequestPreviewSections(previewState)
+
+        if (previewInjections != null &&
+            (previewInjections.isNotEmpty() ||
+                assistant.modeInjectionIds.isNotEmpty() ||
+                assistant.lorebookIds.isNotEmpty())
+        ) {
+            DetailsSection(
+                title = stringResource(R.string.chat_page_details_injection),
+                trailing = previewInjections.size.takeIf { it > 0 }?.toString(),
+            ) {
+                if (previewInjections.isEmpty()) {
+                    PlaceholderText(stringResource(R.string.chat_page_details_injection_empty))
+                } else {
+                    previewInjections.forEach { injection ->
+                        key(injection.name, injection.position, injection.content) {
+                            InjectionRow(injection)
                         }
                     }
                 }

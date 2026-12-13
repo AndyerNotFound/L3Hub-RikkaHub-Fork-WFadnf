@@ -3005,7 +3005,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_message_usage_total_tokens">总计 %1$s</string>
   <string name="setting_provider_page_price_rule_context_empty">阈值需大于 0，否则规则不会生效。</string>
   <string name="setting_display_page_quota_bar_title">限额显示</string>
-  <string name="setting_display_page_quota_bar_desc">余额刷新或本地限额状态变化时，浮出看板 3 秒，点击展开后保持显示</string>
+  <string name="setting_display_page_quota_bar_desc">生成回复时显示限额，点按展开详情，生成结束后自动隐藏</string>
   <string name="chat_quota_bar_rate_limits">限流</string>
   <string name="chat_quota_bar_quota">限额</string>
   <string name="chat_quota_bar_balance">余额</string>

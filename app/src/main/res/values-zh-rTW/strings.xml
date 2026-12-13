@@ -2683,7 +2683,7 @@
   <string name="chat_message_usage_total_tokens">總計 %1$s</string>
   <string name="setting_provider_page_price_rule_context_empty">閾值需大於 0，否則規則不會生效。</string>
   <string name="setting_display_page_quota_bar_title">限額顯示</string>
-  <string name="setting_display_page_quota_bar_desc">餘額重新整理或本機限額狀態變更時，浮出看板 3 秒，點擊展開後保持顯示</string>
+  <string name="setting_display_page_quota_bar_desc">產生回覆時顯示限額，點按展開詳情，產生結束後自動隱藏</string>
   <string name="chat_quota_bar_rate_limits">限流</string>
   <string name="chat_quota_bar_quota">限額</string>
   <string name="chat_quota_bar_balance">餘額</string>

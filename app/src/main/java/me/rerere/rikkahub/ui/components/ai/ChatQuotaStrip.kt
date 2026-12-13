@@ -93,11 +93,10 @@ internal fun ChatQuotaStrip(
     modifier: Modifier = Modifier,
     data: ChatQuotaStripData = rememberChatQuotaStripData(provider),
 ) {
-    val visible = rememberChatQuotaVisible(data, expanded)
     val slideSpec = rememberSlideSpec<IntOffset>()
     val effectsSpec = rememberEffectsSpec<Float>()
     MotionExpandCollapse(
-        visible = visible && !obscured,
+        visible = running && !obscured,
         // 裁切在 Scaffold 的内容边界内，不让卡片滑过透明顶栏。
         modifier = modifier.clipToBounds(),
         enter = slideInVertically(slideSpec) { -it } + fadeIn(effectsSpec),
