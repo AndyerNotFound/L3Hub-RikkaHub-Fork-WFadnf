@@ -82,8 +82,15 @@ class ChatScrollAnchorState(val followReply: Boolean = false) {
     }
 
     internal fun onMessagesChanged(nodes: List<MessageNode>) {
-        if (!waitingForNewUserMessage) return
-        val lastUser = nodes.lastOrNull { it.isAnchorable() } ?: return
+        if (followReply && !waitingForNewUserMessage) return
+        val lastUser = nodes.lastOrNull { it.isAnchorable() }
+        // 恢复会话或删除末轮时只保留滚动范围，不主动移动列表。
+        if (!followReply && nodeId != lastUser?.id && !scrollPending) {
+            pinned = false
+            nodeId = lastUser?.id
+            anchorMessageHeight = 0
+        }
+        if (!waitingForNewUserMessage || lastUser == null) return
         if (lastUser.id != lastUserNodeIdBeforeSend) {
             waitingForNewUserMessage = false
             anchorTo(lastUser.id)
@@ -127,9 +134,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     nodes: List<MessageNode>,
     bottomKey: Any,
 ): IntState {
-    val minHeight = remember { mutableIntStateOf(0) }
+    val minHeight = remember(this) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
-    val anchorIndex by remember {
+    val anchorIndex by remember(this) {
         derivedStateOf { nodeId?.let { id -> currentNodes.indexOfFirst { it.id == id } } ?: -1 }
     }
     val lastNodeIndex by remember { derivedStateOf { currentNodes.lastIndex } }
@@ -138,16 +145,16 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     // 锚点 item 停在顶部时的滚动偏移：消息超过露出高度的部分滚到上面去
     fun anchorOffset() = (anchorMessageHeight - currentPeekPx).coerceAtLeast(0)
 
-    LaunchedEffect(nodes) { onMessagesChanged(nodes) }
+    LaunchedEffect(this, nodes) { onMessagesChanged(nodes) }
 
     // 用户自己滚动（拖动、跳转按钮、音量键）后就不再把锚点按回顶部
-    LaunchedEffect(listState) {
+    LaunchedEffect(this, listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
             if (scrolling && !selfScrolling) pinned = false
         }
     }
 
-    LaunchedEffect(scrollRequest) {
+    LaunchedEffect(this, scrollRequest) {
         if (scrollRequest == 0) return@LaunchedEffect
         try {
             // 等新消息排进列表、空白按新锚点算好，不然内容不够长滚不到顶
@@ -178,7 +185,7 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
         }
     }
 
-    LaunchedEffect(listState) {
+    LaunchedEffect(this, listState) {
         snapshotFlow { AnchorLayout(listState.layoutInfo, anchorIndex, lastNodeIndex, anchorOffset()) }.collect { layout ->
             val (info, index, lastIndex, offset) = layout
             if (index < 0 || lastIndex < index) {

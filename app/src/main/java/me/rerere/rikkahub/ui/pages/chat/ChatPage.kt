@@ -1167,7 +1167,6 @@ private fun ChatPageContent(
                         scrollAnchor = chatScrollAnchor,
                         loading = state.loadingJob != null,
                         replyMessageId = state.replyMessageId,
-                        generationSpeed = generationSpeed,
                         compressing = state.sessionActivity == SessionActivity.Compressing,
                         onCreateNewChat = actions.onCreateNewChat,
                         processingStatus = state.processingStatus,

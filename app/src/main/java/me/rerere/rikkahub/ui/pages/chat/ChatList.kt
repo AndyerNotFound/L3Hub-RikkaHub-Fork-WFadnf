@@ -111,8 +111,6 @@ import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
-import me.rerere.rikkahub.ui.components.ai.GenerationSpeed
-import me.rerere.rikkahub.ui.components.ai.tokenSpeedRatioColor
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
@@ -144,6 +142,26 @@ private const val ScrollBottomKey = "ScrollBottomKey"
 // 现在改成 0，交给每个 item 按分组情况自己加，这样同组和跨组才能用不同的间距。
 private val MESSAGE_GAP_JOINED = 2.dp
 private val MESSAGE_GAP_ROLE_CHANGE = 16.dp
+
+@Composable
+private fun ReplyLoadingRow(loading: Boolean, processingStatus: String?) {
+    MotionExpandCollapse(visible = loading, maxBlurRadius = 6.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = MESSAGE_GAP_ROLE_CHANGE, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
+            MotionExpandCollapse(visible = processingStatus != null, maxBlurRadius = 4.dp) {
+                Text(
+                    text = processingStatus ?: "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
 /**
  * 气泡分组用的角色：只有普通的气泡消息才参与分组。
@@ -185,7 +203,6 @@ fun ChatList(
     loading: Boolean,
     replyMessageId: Uuid?,
     // 当前轮次的生成速度，加载图标的颜色按它取
-    generationSpeed: GenerationSpeed,
     compressing: Boolean = false,
     processingStatus: String? = null,
     previewMode: Boolean,
@@ -271,7 +288,6 @@ fun ChatList(
                 scrollAnchor = scrollAnchor,
                 loading = loading,
                 replyMessageId = replyMessageId,
-                generationSpeed = generationSpeed,
                 compressing = compressing,
                 processingStatus = processingStatus,
                 settings = settings,
@@ -341,7 +357,6 @@ private fun ChatListNormal(
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     replyMessageId: Uuid?,
-    generationSpeed: GenerationSpeed,
     compressing: Boolean,
     processingStatus: String? = null,
     settings: Settings,
@@ -865,6 +880,10 @@ private fun ChatListNormal(
                                 }
                             }
                         }
+                        // 加载行计入内容高度，置顶所需的空白只补在它下方。
+                        if (index == lastMessageIndex) {
+                            ReplyLoadingRow(loading, processingStatus)
+                        }
                     }
                 }
             }
@@ -894,48 +913,9 @@ private fun ChatListNormal(
                 }
             }
 
-            // 压缩时也用这一行，processingStatus 显示的是压缩中。
-            // item 常驻、只收放内容：开始时图标带模糊渐显并把行高撑开；
-            // 结束时行高跟着动画收回，列表贴着底部会把多出来的这段一点点退回去，
-            // 正文是滑回原位，不会在图标消失的那一帧整体瞬移。
-            item(LoadingIndicatorKey) {
-                // 采样是 100ms 一次的台阶，颜色的变化交给动画补齐，档位之间看起来是连续的；
-                // 档位与配色跟上下文预警里的速度圆点共用一套，只是这里按本轮峰值归一化
-                val speedRatio by animateFloatAsState(
-                    targetValue = generationSpeed.peakRatio,
-                    animationSpec = rememberSpatialSpec(),
-                    label = "loadingIndicatorSpeed",
-                )
-                MotionExpandCollapse(
-                    visible = loading,
-                    maxBlurRadius = 6.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(
-                            start = 8.dp,
-                            end = 8.dp,
-                            bottom = 8.dp,
-                            top = MESSAGE_GAP_ROLE_CHANGE,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // 停住或极慢是灰，中等冰蓝，摸到本轮最高速转红
-                        ContainedLoadingIndicator(
-                            modifier = Modifier.size(28.dp),
-                            indicatorColor = tokenSpeedRatioColor(speedRatio),
-                        )
-                        MotionExpandCollapse(
-                            visible = processingStatus != null,
-                            maxBlurRadius = 4.dp,
-                        ) {
-                            Text(
-                                text = processingStatus ?: "",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+            if (conversation.messageNodes.isEmpty()) {
+                item(LoadingIndicatorKey) {
+                    ReplyLoadingRow(loading, processingStatus)
                 }
             }
 
