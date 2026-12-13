@@ -1,0 +1,82 @@
+"""Run the production archive and list queries in SQLite, without an Android build."""
+from pathlib import Path
+import re
+import sqlite3
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub"
+DAO = (ROOT / "data/db/dao/ConversationDAO.kt").read_text(encoding="utf-8")
+CHAT = ROOT / "ui/pages/chat"
+
+
+def query(method: str) -> str:
+    declaration = re.search(rf"\bfun {method}\(", DAO)
+    if not declaration:
+        raise AssertionError(f"Missing DAO method: {method}")
+    annotation = DAO[:declaration.start()].rsplit("@Query(", 1)[-1]
+    return "".join(re.findall(r'"([^"\n]*)"', annotation))
+
+
+class ChatArchiveTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript("""
+            CREATE TABLE conversationentity (
+                id TEXT PRIMARY KEY, assistant_id TEXT, folder_id TEXT,
+                is_pinned INTEGER, create_at INTEGER, update_at INTEGER,
+                title TEXT DEFAULT 'title', nodes TEXT DEFAULT 'history',
+                preview TEXT DEFAULT 'summary', todos TEXT DEFAULT '[]',
+                is_archived INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO conversationentity
+                (id, assistant_id, folder_id, is_pinned, create_at, update_at)
+            VALUES ('target', 'A', 'work', 1, 1, 9), ('active', 'A', 'work', 0, 2, 6),
+                   ('unfiled', 'A', '', 0, 3, 7), ('other', 'B', 'home', 0, 4, 8);
+        """)
+
+    def test_roundtrip_changes_only_archive_flag_and_preserves_timeline(self) -> None:
+        def snapshot() -> list[dict]:
+            return [dict(row) for row in self.db.execute("SELECT * FROM conversationentity ORDER BY id")]
+
+        original = snapshot()
+        for archived in (True, False):
+            with self.subTest(archived=archived):
+                result = self.db.execute(query("updateArchiveStatus"), {"id": "target", "archived": archived})
+                self.assertEqual(result.rowcount, 1)
+                self.assertEqual(snapshot(), [
+                    {**row, "is_archived": int(archived)} if row["id"] == "target" else row
+                    for row in original
+                ])
+                params = {"sortByCreateTime": False, "assistantId": "A"}
+                timeline = self.db.execute(query("getAllPaging"), params).fetchall()
+                self.assertEqual([row["id"] for row in timeline], ["target", "other", "unfiled", "active"])
+                self.assertEqual(timeline[0]["isArchived"], archived)
+                drawer = self.db.execute(query("getLightConversationsOfAssistant"), params).fetchall()
+                self.assertEqual([row["id"] for row in drawer], ["target", "unfiled", "active"])
+                self.assertEqual(drawer[0]["isArchived"], archived)
+                latest = self.db.execute(query("getFolderLatestActivity"), params).fetchone()
+                self.assertEqual(latest["latestAt"], 6 if archived else 9)
+
+    def test_direct_updates_cannot_change_an_archived_chat(self) -> None:
+        self.db.execute(query("updateArchiveStatus"), {"id": "unfiled", "archived": True})
+        for method, params in (("updateFolderId", {"folderId": "work"}), ("updateTodos", {"todos": "changed"})):
+            with self.subTest(method=method):
+                self.assertEqual(self.db.execute(query(method), dict(id="unfiled", **params)).rowcount, 0)
+                self.assertEqual(self.db.execute(query(method), dict(id="active", **params)).rowcount, 1)
+
+    def test_read_only_chat_retains_read_actions(self) -> None:
+        page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
+        self.assertRegex(page, r"bottomBar = \{\s*if \(canWrite\) \{")
+        self.assertIn("state.vm.conversationReady && !archived", page)
+        self.assertLess(page.index("SubAgentTaskSheet("), page.index("if (!canWrite) return@Surface"))
+        self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
+        messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
+        for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",
+                       "onOpenAskUserSheet", "onConversationSystemPromptChange", "onToggleFavorite"):
+            self.assertIn(f"{action} = {action}.takeUnless {{ archived }}", messages)
+        self.assertIn("allowRegenerate = !conversation.isArchived", messages)
+        self.assertIn("archivePreview.value.selectBranch", messages)
+        self.assertIn("onShare = {", messages)

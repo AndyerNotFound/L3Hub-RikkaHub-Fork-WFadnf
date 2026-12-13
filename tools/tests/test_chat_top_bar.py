@@ -29,7 +29,9 @@ class ChatTopBarTest(unittest.TestCase):
         title = source.split("title = {", 1)[1].split("navigationIcon =", 1)[0]
         self.assertRegex(title, r"if \(!threePane\)\s*\{\s*ChatFolderPill\(")
         self.assertIn("folderName = folderName,", title)
-        self.assertIn("onClick = onShowFolderPicker,", title)
+        self.assertIn("onClick = onRename,", title)
+        self.assertIn("onLongClick = onShowFolderPicker,", title)
+        self.assertNotIn("onClick = onShowFolderPicker,", title)
 
     def test_folder_only_capsule_has_no_leftover_separator(self):
         source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
@@ -41,10 +43,15 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertNotIn("ChatCapsuleDivider()", pill)
         self.assertIn(".padding(horizontal = 12.dp)", pill)
         self.assertLess(
-            pill.index(".clickable(role = Role.Button, onClick = onClick)"),
+            pill.index(".combinedClickable("),
             pill.index(".padding(horizontal = 12.dp)"),
         )
-        self.assertIn(".clickable(role = Role.Button, onClick = onClick)", pill)
+        self.assertIn("role = Role.Button,", pill)
+        self.assertIn("onClick = onClick,", pill)
+        self.assertIn("onLongClick = onLongClick,", pill)
+        self.assertIn("enabled = status != ChatStatus.Archived,", pill)
+        self.assertIn("ChatStatusIndicator(status)", pill)
+        self.assertNotIn("HugeIcons.Folder01", pill)
         self.assertIn("folderName ?: stringResource(R.string.chat_page_folder_unfiled)", pill)
         self.assertIn("maxLines = 1,", pill)
         self.assertIn("overflow = TextOverflow.Ellipsis,", pill)
@@ -123,6 +130,10 @@ class ChatTopBarTest(unittest.TestCase):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         call = page.split("TopBar(", 1)[1].split("bottomBar = {", 1)[0]
         self.assertIn("folderName = state.folderName,", call)
+        self.assertIn("status = state.status,", call)
+        self.assertRegex(call, r"onRename = \{[^}]*renameTitle = state.conversationState.value.title")
+        self.assertIn("RenameConversationDialog(", page)
+        self.assertIn("onSave = state.vm::updateTitle,", page)
         self.assertRegex(call, r"onShowFolderPicker = \{[^}]*folderPicker\.open\(\)")
         picker = page.split("ChatFolderPickerSheet(", 1)[1].split(")", 1)[0]
         for argument in (

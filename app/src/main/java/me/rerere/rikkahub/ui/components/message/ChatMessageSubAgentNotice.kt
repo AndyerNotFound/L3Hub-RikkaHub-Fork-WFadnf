@@ -78,8 +78,8 @@ fun ChatMessageSubAgentNotice(
     val colorScheme = MaterialTheme.colorScheme
     // 回传结果通常很长，默认收起，点标题行再展开
     var expanded by remember(message.createdAt) { mutableStateOf(false) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var menuExpanded by remember(onEdit != null) { mutableStateOf(false) }
+    var editing by remember(onEdit != null) { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
     // 两样都没有时这条通知是只读的：不给长按手势，也不弹空菜单
@@ -162,7 +162,7 @@ fun ChatMessageSubAgentNotice(
         }
     }
 
-    if (editing) {
+    if (editing && onEdit != null) {
         val dialogDismiss = LocalDialogDismiss.current
         AnimatedAlertDialog(
             onDismissRequest = { editing = false },
@@ -182,7 +182,7 @@ fun ChatMessageSubAgentNotice(
                     onClick = {
                         val action = {
                             editing = false
-                            if (onEdit != null) onEdit(draft.trim())
+                            onEdit(draft.trim())
                         }
                         dialogDismiss?.invoke(action) ?: action()
                     },

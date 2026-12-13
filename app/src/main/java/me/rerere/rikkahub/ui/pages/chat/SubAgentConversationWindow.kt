@@ -269,11 +269,11 @@ private fun MessagePreview(
                     conversationId = conversation.id,
                     allowRegenerate = false,
                     lastMessage = index == conversation.messageNodes.lastIndex,
-                    onFork = {},
+                    onFork = null,
                     onRegenerate = {},
-                    onEdit = {},
+                    onEdit = null,
                     onShare = {},
-                    onDelete = {},
+                    onDelete = null,
                     onUpdate = {},
                 )
             }

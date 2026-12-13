@@ -62,7 +62,7 @@ fun ColumnScope.ConversationSectionList(
     collapsedDates: Set<LocalDate> = emptySet(),
     onToggleDate: (LocalDate) -> Unit = {},
     collapsedFolders: Set<String> = emptySet(),
-    onToggleFolder: (Uuid?) -> Unit = {},
+    onToggleFolder: (String) -> Unit = {},
     scopeKey: Any? = null,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
@@ -70,6 +70,7 @@ fun ColumnScope.ConversationSectionList(
     onDelete: (Conversation) -> Unit = {},
     onRegenerateTitle: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
+    onToggleArchive: (Conversation) -> Unit,
     onMoveToAssistant: (Conversation) -> Unit = {},
     onMoveToFolder: (Conversation) -> Unit = {},
     onRename: (Conversation, String) -> Unit = { _, _ -> },
@@ -99,63 +100,46 @@ fun ColumnScope.ConversationSectionList(
 
     // 每个下标属于哪个文件夹、哪一周：文件夹头重置分段，日期头开新段，会话沿用当前段
     val metas = remember(items) {
-        var folderId: Uuid? = null
+        var sectionKey = "unfiled"
         var date: LocalDate? = null
         items.map { item ->
             when (item) {
                 is ConversationListItem.FolderHeader -> {
-                    folderId = item.folderId
+                    sectionKey = item.sectionKey
                     date = null
                     SectionMeta(
-                        key = "folder_${item.folderId ?: "unfiled"}",
+                        key = "folder_$sectionKey",
                         date = null,
-                        folderId = item.folderId,
+                        sectionKey = item.sectionKey,
                     )
                 }
 
                 is ConversationListItem.PinnedHeader -> {
                     date = null
                     SectionMeta(
-                        key = "pinned_${folderId ?: "unfiled"}",
+                        key = "pinned_$sectionKey",
                         date = null,
-                        folderId = folderId,
+                        sectionKey = sectionKey,
                     )
                 }
 
                 is ConversationListItem.DateHeader -> {
                     date = item.date
                     SectionMeta(
-                        key = "date_${folderId ?: "unfiled"}_${item.date}",
+                        key = "date_${sectionKey}_${item.date}",
                         date = item.date,
-                        folderId = folderId,
+                        sectionKey = sectionKey,
                     )
                 }
 
                 is ConversationListItem.Item -> SectionMeta(
                     key = item.conversation.id.toString(),
                     date = date,
-                    folderId = folderId,
+                    sectionKey = sectionKey,
                 )
             }
         }
     }
-
-    // 每个文件夹段里有几条会话，收起后标题上还看得见数量
-    val folderCounts = remember(items) {
-        val counts = mutableMapOf<Uuid?, Int>()
-        var folderId: Uuid? = null
-        items.forEach { item ->
-            when (item) {
-                is ConversationListItem.FolderHeader -> folderId = item.folderId
-                is ConversationListItem.Item -> counts[folderId] = (counts[folderId] ?: 0) + 1
-                else -> Unit
-            }
-        }
-        counts
-    }
-
-    fun isFolderCollapsed(folderId: Uuid?): Boolean =
-        folderCollapseKey(folderId) in collapsedFolders
 
     // 折叠后看不见的会话不应该还留在选中集合里
     LaunchedEffect(collapsedDates, collapsedFolders) {
@@ -165,7 +149,7 @@ fun ColumnScope.ConversationSectionList(
                 ?: return@mapIndexedNotNull null
             val meta = metas.getOrNull(index)
             val hidden = meta != null &&
-                (isFolderCollapsed(meta.folderId) || meta.date?.let { it in collapsedDates } == true)
+                (meta.sectionKey in collapsedFolders || meta.date?.let { it in collapsedDates } == true)
             if (hidden) conversation.id else null
         }
         if (hiddenIds.isNotEmpty()) {
@@ -191,7 +175,7 @@ fun ColumnScope.ConversationSectionList(
         // 列表刷新、切换会话、重进应用都不替他拉开，也不往 0 高度的条目上滚
         val meta = metas.getOrNull(itemIndex)
         val hidden = meta != null &&
-            (isFolderCollapsed(meta.folderId) || meta.date?.let { it in collapsedDates } == true)
+            (meta.sectionKey in collapsedFolders || meta.date?.let { it in collapsedDates } == true)
         if (hidden) {
             hasScrolledToCurrent = true
             return@LaunchedEffect
@@ -268,7 +252,7 @@ fun ColumnScope.ConversationSectionList(
                 // 周收起时只收会话。条目留在列表里交给高度动画收放，直接从数据里删掉就没有过渡了
                 val visible = when {
                     meta == null -> true
-                    isFolderCollapsed(meta.folderId) -> item is ConversationListItem.FolderHeader
+                    meta.sectionKey in collapsedFolders -> item is ConversationListItem.FolderHeader
                     item is ConversationListItem.Item ->
                         meta.date?.let { it in collapsedDates } != true
                     else -> true
@@ -281,9 +265,10 @@ fun ColumnScope.ConversationSectionList(
                                 FolderSectionHeader(
                                     folderId = item.folderId,
                                     label = item.label,
-                                    count = folderCounts[item.folderId] ?: 0,
-                                    collapsed = isFolderCollapsed(item.folderId),
-                                    onToggle = { onToggleFolder(item.folderId) },
+                                    archive = item.archiveOf != null,
+                                    count = item.count,
+                                    collapsed = item.sectionKey in collapsedFolders,
+                                    onToggle = { onToggleFolder(item.sectionKey) },
                                     onRename = onRenameFolder,
                                     onDelete = onDeleteFolder,
                                     onBindWorkspace = onBindFolderWorkspace,
@@ -339,6 +324,7 @@ fun ColumnScope.ConversationSectionList(
                                     onDelete = onDelete,
                                     onRegenerateTitle = onRegenerateTitle,
                                     onPin = onPin,
+                                    onToggleArchive = onToggleArchive,
                                     onMoveToAssistant = onMoveToAssistant,
                                     onMoveToFolder = onMoveToFolder,
                                     onRename = onRename,
@@ -356,13 +342,13 @@ fun ColumnScope.ConversationSectionList(
 private data class SectionMeta(
     val key: String,
     val date: LocalDate?,
-    // 所属文件夹段，null 表示「未归类」
-    val folderId: Uuid?,
+    val sectionKey: String,
 )
 
 @Composable
 private fun FolderSectionHeader(
     folderId: Uuid?,
+    archive: Boolean,
     label: String,
     count: Int,
     collapsed: Boolean,
@@ -372,7 +358,7 @@ private fun FolderSectionHeader(
     onBindWorkspace: (Uuid) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 长按标题打开编辑菜单；「未归类」不是真实的文件夹，没有可编辑的内容
+    // 「未归类」和归档段没有真实文件夹，不提供编辑菜单。
     var menuExpanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         Row(
@@ -382,18 +368,22 @@ private fun FolderSectionHeader(
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     onClick = onToggle,
-                    onLongClick = { if (folderId != null) menuExpanded = true },
+                    onLongClick = if (folderId != null) ({ menuExpanded = true }) else null,
                 )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = HugeIcons.Folder01,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            if (archive) {
+                ChatStatusIndicator(ChatStatus.Archived)
+            } else {
+                Icon(
+                    imageVector = HugeIcons.Folder01,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,

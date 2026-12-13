@@ -508,7 +508,9 @@ class ChatService(
     }
 
     fun resumeInbox(conversationId: Uuid) {
-        sessionManager.get(conversationId)?.inbox?.resume()
+        val session = sessionManager.get(conversationId)
+        if (session?.state?.value?.isArchived == true) return
+        session?.inbox?.resume()
         // 先把积压的子代理结果排到队尾再开跑：只 dispatch 的话它要等下一轮结束才轮得到。
         // flush 抛异常也必须把队列开起来，否则 resume() 之后没有任何 job，界面像死了一样
         appScope.launch {
@@ -539,9 +541,10 @@ class ChatService(
         notice: Boolean = false,
     ): Boolean {
         if (content.isEmptyInputMessage()) return false
-        if (!notice) errorSink.clearConversation(conversationId)
         val session = sessionManager.getOrCreate(conversationId)
         return synchronized(session) {
+            if (session.state.value.isArchived) return@synchronized false
+            if (!notice) errorSink.clearConversation(conversationId)
             if (session.maxContextReached(settingsStore) && !autoCompressEnabled(settingsStore, session.state.value)) {
                 errorSink.reportContextLimit(conversationId)
                 return@synchronized false
@@ -686,6 +689,7 @@ class ChatService(
         val session = sessionManager.getOrCreate(conversationId)
         val reply = CompletableDeferred<String?>()
         synchronized(session) {
+            check(!session.state.value.isArchived) { context.getString(R.string.chat_archived_read_only) }
             check(text.isNotBlank()) { context.getString(R.string.chat_page_voice_empty) }
             check(!session.inbox.state.value.paused || session.inbox.state.value.messages.isEmpty()) {
                 context.getString(R.string.chat_page_voice_resume_queue)
@@ -731,7 +735,9 @@ class ChatService(
         notice: UIMessagePart.Notice,
         origin: NoticeOrigin = NoticeOrigin.RUNTIME,
     ) {
-        sessionManager.getOrCreate(conversationId).inbox.post(key, notice, origin)
+        val session = sessionManager.getOrCreate(conversationId)
+        if (session.state.value.isArchived) return
+        session.inbox.post(key, notice, origin)
         dispatchInbox(conversationId)
     }
 
@@ -749,7 +755,9 @@ class ChatService(
         mode: GuidanceMode = GuidanceMode.SINGLE,
     ) {
         if (content.isBlank()) return
-        sessionManager.getOrCreate(conversationId).inbox.addGuidance(
+        val session = sessionManager.getOrCreate(conversationId)
+        if (session.state.value.isArchived) return
+        session.inbox.addGuidance(
             Guidance(title = title.trim(), content = content.trim(), mode = mode),
         )
     }
@@ -813,6 +821,7 @@ class ChatService(
     private fun dispatchInbox(conversationId: Uuid): Job? {
         val session = sessionManager.get(conversationId) ?: return null
         synchronized(session) {
+            if (session.state.value.isArchived) return null
             val canDispatch = canDispatchInbox(
                 hasJob = session.getJob() != null,
                 awaitingApproval = session.state.value.isAwaitingToolApproval,
@@ -851,6 +860,11 @@ class ChatService(
             try {
                 if (!queued.notice) errorSink.clearConversation(conversationId)
                 ensureInitialized(session)
+                // 后台入口可能在 Room 加载完成前就提交了消息。
+                if (session.state.value.isArchived) {
+                    queued.reply?.complete(null)
+                    return@launchGenerationJob
+                }
                 finishInterruptedPendingTools(session)
 
                 val assistant = settingsStore.awaitLoaded().getStoredAssistantOf(session.state.value)
@@ -917,6 +931,10 @@ class ChatService(
                     load = { lifecycle.loadConversation(conversationId) },
                     create = { throw NotFoundException("Conversation not found") },
                 )
+                if (session.state.value.isArchived) {
+                    session.inbox.takeNotices()
+                    return@launchGenerationJob
+                }
                 // 加载前不知道是否在等审批；审批后执行完工具，这一轮会自己取走通知
                 if (session.state.value.isAwaitingToolApproval) return@launchGenerationJob
                 val notices = session.inbox.takeNotices()
@@ -958,12 +976,14 @@ class ChatService(
     fun regenerateAtMessage(conversationId: Uuid, messageId: Uuid) {
         val session = sessionManager.getOrCreate(conversationId)
         synchronized(session) {
+            if (session.state.value.isArchived) return
             val previousJob = session.getJob()
             val job = launchGenerationJob(conversationId = conversationId) {
                 try {
                     previousJob?.join()
                     session.replyMessageId.value = null
                     ensureInitialized(session)
+                    if (session.state.value.isArchived) return@launchGenerationJob
                     val node = session.state.value.getMessageNodeByMessageId(messageId)
                         ?: return@launchGenerationJob
                     if (session.state.value.parentConversationId != null) {
@@ -1021,6 +1041,7 @@ class ChatService(
     ) {
         val session = sessionManager.getOrCreate(conversationId)
         synchronized(session) {
+            if (session.state.value.isArchived) return
             val previousJob = session.getJob()
 
             val hasOtherPendingTools = session.state.value.currentMessages.any { message ->
@@ -1034,6 +1055,7 @@ class ChatService(
                 try {
                     afterPreviousGeneration(previousJob) {
                         ensureInitialized(session)
+                        if (session.state.value.isArchived) return@afterPreviousGeneration
                         val newApprovalState = when {
                             answer != null -> ToolApprovalState.Answered(answer)
                             approved -> ToolApprovalState.Approved
@@ -1358,6 +1380,7 @@ class ChatService(
         withLoadedSession<Unit>(conversationId) { session ->
             val incarnation = session.incarnation
             val conversation = session.state.value
+            if (conversation.isArchived) return@withLoadedSession
             if (!force && conversation.title.isNotBlank()) return@withLoadedSession
 
             val settings = settingsStore.awaitLoaded()
@@ -1367,9 +1390,11 @@ class ChatService(
             runCatching {
                 val title = metaGenerator.generateTitle(settings, conversation)
                 // 只写标题这一列：这时可能已经在生成下一轮，不能把还没生成完的内容一起落库。
-                // 生成期间会话被删除的话不写入
+                // 写锁内再比一次，不能用迟到的自动标题覆盖用户刚保存的标题。
                 session.updateMetadata(
-                    transform = { it.copy(title = title) },
+                    transform = { latest ->
+                        if (latest.title == conversation.title) latest.copy(title = title) else null
+                    },
                     persist = { conversationRepo.updateTitle(conversationId, title) },
                     expectedIncarnation = incarnation,
                 )
@@ -1395,6 +1420,7 @@ class ChatService(
 
                 // 上一轮的建议在这一轮开始时已经清掉了
                 ensureInitialized(session)
+                if (session.state.value.isArchived) return@runCatching
                 val incarnation = session.incarnation
                 val suggestions = metaGenerator.generateSuggestions(settings, session.state.value)
                     ?: return@runCatching
@@ -1429,6 +1455,7 @@ class ChatService(
             val job = synchronized(session) {
                 // 生成中的回复还没写完，压缩不到它，检查点也不能插到它前面。
                 // 等审批时允许压缩：保留区可以把待审批的工具留在检查点之后
+                check(!session.state.value.isArchived) { context.getString(R.string.chat_archived_read_only) }
                 check(session.getJob() == null) { context.getString(R.string.chat_page_compress_blocked_generating) }
                 compressor.launchCompressionJob(
                     session = session,
@@ -1463,6 +1490,7 @@ class ChatService(
         withLoadedSession(conversationId) { session ->
             val settings = settingsStore.awaitLoaded()
             val conversation = session.state.value
+            if (conversation.isArchived) return@withLoadedSession
             val stored = settings.getStoredAssistantOf(conversation)
             val current = settings.getAssistantOf(conversation)
             // 文件夹接管的只是「这个分组用哪组工作区」，不是会话自己的绑定：
@@ -1476,11 +1504,11 @@ class ChatService(
                 }
             }
             val assistant = updated.withoutConversationFields(conversation, stored)
-            session.updateMetadata(
+            val applied = session.updateMetadata(
                 transform = { it.withAssistantUpdate(updated, settings) },
                 persist = conversationRepo::updateConversationConfig,
             )
-            if (assistant != stored) {
+            if (applied && assistant != stored) {
                 settingsStore.update { latest ->
                     latest.copy(assistants = latest.assistants.map { if (it.id == assistant.id) assistant else it })
                 }
@@ -1499,6 +1527,7 @@ class ChatService(
     ) {
         withLoadedSession(conversationId) { session ->
             val conversation = session.state.value
+            if (conversation.isArchived) return@withLoadedSession
             if (conversation.config != null) {
                 session.updateMetadata(
                     transform = {
@@ -1623,13 +1652,29 @@ class ChatService(
 
     // ---- 会话元数据 ----
 
+    suspend fun setConversationArchived(conversationId: Uuid, archived: Boolean) {
+        try {
+            withLoadedSession(conversationId, createIfMissing = false) { session ->
+                val changed = session.setArchived(archived) {
+                    conversationRepo.updateArchiveStatus(conversationId, archived)
+                }
+                if (!changed) errorSink.reportRejected(conversationId, R.string.chat_archive_stop_first)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            addError(e, conversationId, title = context.getString(R.string.error_title_operation))
+        }
+    }
+
     private suspend fun updateConversationMetadata(
         conversationId: Uuid,
         transform: (Conversation) -> Conversation,
         persist: suspend (Conversation) -> Unit,
+        allowArchived: Boolean = false,
     ) {
         withLoadedSession(conversationId, createIfMissing = false) { session ->
-            session.updateMetadata(transform, persist)
+            session.updateMetadata(transform, persist, allowArchived = allowArchived)
         }
     }
 
@@ -1638,6 +1683,7 @@ class ChatService(
             conversationId = conversationId,
             transform = { it.copy(isPinned = !it.isPinned) },
             persist = { conversationRepo.updatePinStatus(conversationId, it.isPinned) },
+            allowArchived = true,
         )
     }
 
@@ -1700,6 +1746,7 @@ class ChatService(
                 // 这一列由下面删文件夹时统一清空，这里只改内存，不让会话因此变成有未落库的修改
                 session.updateMetadata(
                     transform = { if (it.folderId == folderId) it.copy(folderId = null) else it },
+                    allowArchived = true,
                     persist = {},
                 )
             }
@@ -1774,6 +1821,7 @@ class ChatService(
             sessionManager.withSession<Unit>(conversationId) { session ->
                 try {
                     ensureInitialized(session)
+                    if (session.state.value.isArchived) return@withSession
                     val settings = settingsStore.awaitLoaded()
 
                     val messageText = message.parts.filterIsInstance<UIMessagePart.Text>()

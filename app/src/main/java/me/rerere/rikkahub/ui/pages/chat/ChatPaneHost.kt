@@ -123,6 +123,7 @@ internal fun rememberChatPaneTabs(): ChatPaneTabs = rememberSaveable(saver = Cha
  */
 @Composable
 internal fun ChatSidePanes(
+    availablePanes: List<ChatSidePane>,
     panes: List<ChatSidePane>,
     selected: ChatSidePane?,
     onSelect: (ChatSidePane) -> Unit,
@@ -158,6 +159,7 @@ internal fun ChatSidePanes(
 ) {
     ColumnResizeHandle(onDrag = onResize)
     ChatSidePanelColumn(
+        availablePanes = availablePanes,
         panes = panes,
         selected = selected,
         onSelect = onSelect,

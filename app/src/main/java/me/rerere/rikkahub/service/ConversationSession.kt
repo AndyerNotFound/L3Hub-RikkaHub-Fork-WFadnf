@@ -96,14 +96,16 @@ class ConversationSession(
     }
 
     /** 在最新状态上修改会话，只改内存；需要落库时之后调用 [flush] */
-    fun update(transform: (Conversation) -> Conversation): Conversation = checkNotNull(tryUpdate(transform))
+    fun update(transform: (Conversation) -> Conversation): Conversation = tryUpdate(transform) ?: state.value
 
     /** 同 [update]，[transform] 返回 null 表示没什么可改的，这时不修改并返回 null */
     @Synchronized
     fun tryUpdate(transform: (Conversation) -> Conversation?): Conversation? {
         check(isInitialized) { "Conversation $id is not loaded yet" }
+        // 归档后，迟到的翻译、工具结果等也不能再改正文。
+        if (_state.value.isArchived) return null
         val updated = transform(_state.value) ?: return null
-        require(updated.id == id)
+        require(updated.id == id && !updated.isArchived)
         _state.value = updated
         return updated
     }
@@ -145,19 +147,26 @@ class ConversationSession(
      * 只更新部分列的元数据：改内存，再按列落库，不重写消息节点。
      * 修改和落库都在 [flush] 的锁内进行，落库的先后与内存修改的先后一致。
      *
+     * @param transform 返回 null 时放弃本次写入，例如自动生成标题期间用户已手动改名。
      * @param expectedIncarnation 跨挂起点的操作在开始时记下的 [incarnation]。[replace] 在同一把锁内递增它，
      * 所以在锁内比较才可靠：会话在这期间被删除或整条换掉时不写入，返回 false
      */
     internal suspend fun updateMetadata(
-        transform: (Conversation) -> Conversation,
+        transform: (Conversation) -> Conversation?,
         persist: suspend (Conversation) -> Unit,
         expectedIncarnation: Int = incarnation,
+        allowArchived: Boolean = false,
     ): Boolean {
         return writeMutex.withLock {
             if (incarnation != expectedIncarnation) return@withLock false
             val (before, updated) = synchronized(this) {
+                check(isInitialized) { "Conversation $id is not loaded yet" }
                 val before = _state.value
-                before to update(transform)
+                if (before.isArchived && !allowArchived) return@withLock false
+                val next = transform(before) ?: return@withLock false
+                require(next.id == id && next.isArchived == before.isArchived)
+                _state.value = next
+                before to next
             }
             persist(updated)
             // 改之前内存和数据库一致，按列写完两边又一致了，回收时不必整份重写；
@@ -166,6 +175,37 @@ class ConversationSession(
             true
         }
     }
+
+    /**
+     * 与发送共用会话锁：归档先封住新任务，取消归档则等写库成功才重新允许写入。
+     * 与 flush 共用写锁，避免整份保存覆盖标记；不清理草稿、暂停的队列或原文件夹。
+     */
+    internal suspend fun setArchived(archived: Boolean, persist: suspend () -> Unit): Boolean =
+        writeMutex.withLock {
+            val before = synchronized(this) {
+                if (!existsInDatabase) return@withLock false
+                val current = _state.value
+                if (current.isArchived == archived) return@withLock true
+                if (archived) {
+                    if (activeJobs.isNotEmpty()) return@withLock false
+                    _state.value = current.copy(isArchived = true)
+                }
+                current
+            }
+            withContext(NonCancellable) {
+                try {
+                    persist()
+                } catch (e: Exception) {
+                    _state.value = before
+                    throw e
+                }
+                synchronized(this@ConversationSession) {
+                    if (!archived) _state.value = before.copy(isArchived = false)
+                    if (lastWritten === before) lastWritten = _state.value
+                }
+            }
+            true
+        }
 
     /**
      * 整条替换会话（删除、撤销删除）：先停止并等待所有任务，在锁内改写数据库，再把内存换成与之一致的状态。
@@ -244,7 +284,7 @@ class ConversationSession(
      * 压缩也占任务槽，所以压缩期间同样不会开始。
      */
     val canStartNextTurn: Boolean
-        get() = _generationJob.value == null && !state.value.isAwaitingToolApproval
+        get() = _generationJob.value == null && !state.value.isArchived && !state.value.isAwaitingToolApproval
 
     // 自动压缩已经为哪条回复试过；压缩失败后不再为同一条回复反复重试
     @Volatile

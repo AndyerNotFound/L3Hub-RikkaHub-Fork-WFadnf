@@ -48,6 +48,10 @@ class HomeVM(
         viewModelScope.launch { chatService.toggleConversationPinned(conversation.id) }
     }
 
+    fun toggleArchive(conversation: Conversation) {
+        viewModelScope.launch { chatService.setConversationArchived(conversation.id, !conversation.isArchived) }
+    }
+
     fun regenerateTitle(conversation: Conversation) {
         viewModelScope.launch { chatService.generateTitle(conversation.id, force = true) }
     }

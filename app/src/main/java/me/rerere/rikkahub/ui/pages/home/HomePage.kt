@@ -127,6 +127,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         contentPadding = contentPadding,
                         onClick = { navigateToChatPage(navController, chatId = it.id) },
                         onTogglePinned = vm::togglePinned,
+                        onToggleArchive = vm::toggleArchive,
                         onRegenerateTitle = vm::regenerateTitle,
                         onDelete = vm::deleteConversation,
                     )

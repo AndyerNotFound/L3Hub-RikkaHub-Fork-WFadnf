@@ -89,6 +89,8 @@ internal enum class ChatSidePane(
     BackgroundTasks(R.string.background_tasks_title, HugeIcons.Clock01),
 }
 
+internal val ReadOnlyChatPanes = listOf(ChatSidePane.Details, ChatSidePane.TaskTree, ChatSidePane.Usage)
+
 /**
  * 右侧栏的宿主：一块玻璃底板，上面一条浏览器风格的标签条，下面放当前看板。
  *
@@ -97,6 +99,7 @@ internal enum class ChatSidePane(
  */
 @Composable
 internal fun ChatSidePanelColumn(
+    availablePanes: List<ChatSidePane>,
     panes: List<ChatSidePane>,
     selected: ChatSidePane?,
     onSelect: (ChatSidePane) -> Unit,
@@ -135,11 +138,13 @@ internal fun ChatSidePanelColumn(
         ) {
             if (panes.isEmpty()) {
                 EmptyTabPage(
+                    availablePanes = availablePanes,
                     onOpen = onOpen,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 ChatSidePanelTabStrip(
+                    availablePanes = availablePanes,
                     panes = panes,
                     selected = active,
                     onSelect = onSelect,
@@ -168,7 +173,10 @@ internal fun ChatSidePanelColumn(
                                         scaleOut(paneScaleSpec, targetScale = 0.97f))
                             },
                             label = "sidePaneSwitch",
-                        ) { pane -> content(pane) }
+                        ) { pane ->
+                            // 归档时退出动画仍持有旧标签，不能再挂载它的编辑控件。
+                            if (pane in availablePanes) content(pane)
+                        }
                     }
                 }
             }
@@ -179,6 +187,7 @@ internal fun ChatSidePanelColumn(
 /** 可关闭的顶部标签 + 末尾的「新建标签页」。 */
 @Composable
 private fun ChatSidePanelTabStrip(
+    availablePanes: List<ChatSidePane>,
     panes: List<ChatSidePane>,
     selected: ChatSidePane?,
     onSelect: (ChatSidePane) -> Unit,
@@ -235,7 +244,7 @@ private fun ChatSidePanelTabStrip(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {
-                ChatSidePane.entries.forEach { pane ->
+                availablePanes.forEach { pane ->
                     DropdownMenuItem(
                         text = { Text(stringResource(pane.titleRes)) },
                         onClick = {
@@ -264,6 +273,7 @@ private fun ChatSidePanelTabStrip(
 /** 一个标签都不剩时的「新标签页」：把能开的看板直接列出来，点一下就开 */
 @Composable
 private fun EmptyTabPage(
+    availablePanes: List<ChatSidePane>,
     onOpen: (ChatSidePane) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -282,7 +292,7 @@ private fun EmptyTabPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChatSidePane.entries.forEach { pane ->
+        availablePanes.forEach { pane ->
             Surface(
                 onClick = { onOpen(pane) },
                 shape = RoundedCornerShape(16.dp),

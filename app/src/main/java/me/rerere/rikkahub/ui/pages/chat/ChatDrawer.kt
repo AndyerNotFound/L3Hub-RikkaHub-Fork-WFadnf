@@ -367,6 +367,7 @@ fun ChatDrawerContent(
                 onRename = onRenameConversation,
                 onDelete = onDeleteConversation,
                 onPin = onPinConversation,
+                onToggleArchive = drawerVm::toggleArchive,
                 onMoveToAssistant = onMoveConversationToAssistant,
                 onMoveToFolder = onMoveConversationToFolder,
                 onRenameFolder = { folderId ->

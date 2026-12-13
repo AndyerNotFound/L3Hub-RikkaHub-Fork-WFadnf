@@ -31,6 +31,70 @@ import kotlin.uuid.Uuid
 
 class ConversationSessionTest {
     @Test
+    fun `archive locks content without moving it or rewriting history and unarchive restores editing`() = runBlocking {
+        val id = Uuid.random()
+        val original = Conversation.ofId(id).copy(title = "original", folderId = Uuid.random(), isPinned = true)
+            .updateCurrentMessages(listOf(UIMessage.user("history")))
+        val store = FakeConversationStore(original)
+        val session = ConversationSession(id, Conversation.ofId(id), this, store, {})
+        session.initialize(load = { store.persisted })
+        session.inbox.enqueue(listOf(UIMessagePart.Text("later")))
+        session.inbox.pause()
+
+        assertTrue(session.setArchived(true) { store.persisted = original.copy(isArchived = true) })
+        assertEquals(original.copy(isArchived = true), session.state.value)
+        assertFalse(session.canStartNextTurn)
+        assertTrue(session.inbox.state.value.paused)
+        assertEquals(1, session.inbox.state.value.messages.size)
+        assertNull(session.tryUpdate { it.copy(messageNodes = emptyList()) })
+        assertFalse(session.updateMetadata(
+            transform = { it.copy(title = "late title") },
+            persist = { error("Must not persist a late title") },
+        ))
+        session.flush()
+        assertTrue(store.writes.isEmpty())
+        assertEquals(store.persisted, session.state.value)
+
+        val reopened = ConversationSession(id, Conversation.ofId(id), this, store, {})
+        reopened.initialize(load = { store.persisted })
+        assertTrue(reopened.state.value.isArchived)
+        assertTrue(reopened.setArchived(false) { store.persisted = original })
+        assertTrue(reopened.canStartNextTurn)
+        assertEquals(original, reopened.state.value)
+        reopened.update { it.copy(title = "edited") }
+        reopened.flush()
+        assertEquals(original.copy(title = "edited"), store.persisted)
+    }
+
+    @Test
+    fun `archive refuses a running job and a failed write restores the prior state`() = runBlocking {
+        val original = Conversation.ofId(Uuid.random())
+        val session = ConversationSession(original.id, original, this, FakeConversationStore(original), {})
+        session.initialize(load = { original })
+        session.acquire()
+        val job = launch(start = CoroutineStart.LAZY) { awaitCancellation() }
+        session.setJob(job)
+        try {
+            assertFalse(session.setArchived(true) { error("Must stop first") })
+            assertTrue(job.isActive)
+        } finally {
+            job.cancel()
+            job.join()
+        }
+        val failure = runCatching {
+            session.setArchived(true) {
+                assertTrue(session.state.value.isArchived)
+                assertFalse(session.canStartNextTurn)
+                error("storage failure")
+            }
+        }.exceptionOrNull()
+        assertEquals("storage failure", failure?.message)
+        assertSame(original, session.state.value)
+        assertTrue(session.canStartNextTurn)
+        session.cleanup()
+    }
+
+    @Test
     fun `metadata edits survive reopening and final generation save`() = runBlocking {
         val id = Uuid.random()
         val oldAssistant = Uuid.random()

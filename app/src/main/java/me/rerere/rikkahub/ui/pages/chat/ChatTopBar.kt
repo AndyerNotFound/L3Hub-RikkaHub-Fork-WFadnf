@@ -3,7 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -46,7 +46,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Flowchart01
-import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Menu03
@@ -77,6 +76,7 @@ internal fun TopBar(
     hazeState: HazeState,
     settings: Settings,
     folderName: String?,
+    status: ChatStatus,
     hasMessages: Boolean,
     threePane: Boolean,
     sidebarOpen: Boolean,
@@ -84,6 +84,7 @@ internal fun TopBar(
     onOpenSidebar: () -> Unit,
     onNewChat: () -> Unit,
     onShowTaskTree: () -> Unit,
+    onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
@@ -111,7 +112,9 @@ internal fun TopBar(
                 ChatFolderPill(
                     settings = settings,
                     folderName = folderName,
-                    onClick = onShowFolderPicker,
+                    status = status,
+                    onClick = onRename,
+                    onLongClick = onShowFolderPicker,
                     hazeState = hazeState,
                     border = topBarBorder,
                     modifier = Modifier.padding(start = 2.dp),
@@ -219,7 +222,7 @@ internal fun TopBar(
                         enabled = hasMessages,
                         onShowOverview = onShowOverview,
                         onExport = onExport,
-                        onDelete = onDelete,
+                        onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
                     )
                 }
             }
@@ -228,7 +231,7 @@ internal fun TopBar(
 }
 
 /**
- * 顶栏的会话文件夹胶囊，点击打开文件夹选择抽屉。
+ * 顶栏的会话文件夹胶囊，点按编辑标题，长按打开文件夹选择抽屉。
  *
  * 标题位只拿到菜单与右侧按钮之间的剩余宽度，文件夹名过长时按这份宽度截断。
  */
@@ -236,7 +239,9 @@ internal fun TopBar(
 private fun ChatFolderPill(
     settings: Settings,
     folderName: String?,
+    status: ChatStatus,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     hazeState: HazeState,
     border: BorderStroke,
     modifier: Modifier = Modifier,
@@ -250,16 +255,18 @@ private fun ChatFolderPill(
         Row(
             modifier = Modifier
                 .height(TopBarButtonSize)
-                .clickable(role = Role.Button, onClick = onClick)
+                .combinedClickable(
+                    enabled = status != ChatStatus.Archived,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.chat_page_edit_title),
+                    onLongClickLabel = stringResource(R.string.chat_page_folder_pill),
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                HugeIcons.Folder01,
-                stringResource(R.string.chat_page_folder_pill),
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ChatStatusIndicator(status)
             Spacer(Modifier.width(4.dp))
             Text(
                 text = folderName ?: stringResource(R.string.chat_page_folder_unfiled),
@@ -278,7 +285,7 @@ private fun ChatPageMenu(
     enabled: Boolean,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -325,7 +332,7 @@ private fun ChatPageMenu(
             val color = MenuDefaults.groupStandardContainerColor
             SeparateWindowContent {
                 DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(index = 0, count = 2),
+                    shapes = MenuDefaults.groupShape(index = 0, count = if (onDelete == null) 1 else 2),
                     containerColor = color,
 
                 ) {
@@ -344,20 +351,21 @@ private fun ChatPageMenu(
                         onClick = onExport,
                     )
                 }
-                Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(index = 1, count = 1),
-                    containerColor = color,
-
-                ) {
-                    MenuItem(
-                        text = stringResource(R.string.delete),
-                        icon = HugeIcons.Delete01,
-                        index = 0,
-                        count = 1,
-                        destructive = true,
-                        onClick = onDelete,
-                    )
+                if (onDelete != null) {
+                    Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                    DropdownMenuGroup(
+                        shapes = MenuDefaults.groupShape(index = 1, count = 2),
+                        containerColor = color,
+                    ) {
+                        MenuItem(
+                            text = stringResource(R.string.delete),
+                            icon = HugeIcons.Delete01,
+                            index = 0,
+                            count = 1,
+                            destructive = true,
+                            onClick = onDelete,
+                        )
+                    }
                 }
             }
         }

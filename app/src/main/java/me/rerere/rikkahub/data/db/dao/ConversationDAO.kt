@@ -18,7 +18,7 @@ interface ConversationDAO {
     fun getAll(): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getAllPaging(sortByCreateTime: Boolean): PagingSource<Int, LightConversationEntity>
 
@@ -29,12 +29,12 @@ interface ConversationDAO {
     suspend fun getTitlesOfAssistant(assistantId: String): List<String>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC"
     )
     fun getConversationsOfAssistantPaging(assistantId: String): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = '' ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = '' ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getUnfiledConversationsOfAssistantPaging(
         assistantId: String,
@@ -42,7 +42,7 @@ interface ConversationDAO {
     ): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = :folderId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = :folderId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getConversationsOfFolderPaging(
         assistantId: String,
@@ -58,13 +58,13 @@ interface ConversationDAO {
     // 文件夹排序只看每个分组里最新一条会话的时间，不必把会话整份读出来
     @Query(
         "SELECT folder_id AS folderId, MAX(update_at) AS latestAt FROM conversationentity " +
-            "WHERE assistant_id = :assistantId AND folder_id != '' GROUP BY folder_id"
+            "WHERE assistant_id = :assistantId AND is_archived = 0 AND folder_id != '' GROUP BY folder_id"
     )
     fun getFolderLatestActivity(assistantId: String): Flow<List<FolderLatestActivity>>
 
     // 竖向分组要一次拿到全部会话才能按文件夹归堆；只取清单列，不碰 nodes
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getLightConversationsOfAssistant(
         assistantId: String,
@@ -77,7 +77,7 @@ interface ConversationDAO {
     fun searchConversations(searchText: String): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )
     fun searchConversationsPaging(searchText: String): PagingSource<Int, LightConversationEntity>
 
@@ -87,7 +87,7 @@ interface ConversationDAO {
     fun searchConversationsOfAssistant(assistantId: String, searchText: String): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )
     fun searchConversationsOfAssistantPaging(
         assistantId: String,
@@ -146,13 +146,16 @@ interface ConversationDAO {
     @Query("SELECT * FROM conversationentity WHERE is_pinned = 1 ORDER BY update_at DESC")
     fun getPinnedConversations(): Flow<List<ConversationEntity>>
 
+    @Query("UPDATE conversationentity SET is_archived = :archived WHERE id = :id")
+    suspend fun updateArchiveStatus(id: String, archived: Boolean): Int
+
     @Query("UPDATE conversationentity SET is_pinned = :isPinned WHERE id = :id")
     suspend fun updatePinStatus(id: String, isPinned: Boolean)
 
     @Query("UPDATE conversationentity SET assistant_id = :assistantId, folder_id = :folderId WHERE id = :id")
     suspend fun updateAssistantAndFolder(id: String, assistantId: String, folderId: String)
 
-    @Query("UPDATE conversationentity SET folder_id = :folderId WHERE id = :id")
+    @Query("UPDATE conversationentity SET folder_id = :folderId WHERE id = :id AND is_archived = 0")
     suspend fun updateFolderId(id: String, folderId: String)
 
     @Query("UPDATE conversationentity SET title = :title WHERE id = :id")
@@ -164,7 +167,7 @@ interface ConversationDAO {
     @Query("UPDATE conversationentity SET suggestions = :chatSuggestions WHERE id = :id")
     suspend fun updateChatSuggestions(id: String, chatSuggestions: String)
 
-    @Query("UPDATE conversationentity SET todos = :todos WHERE id = :id")
+    @Query("UPDATE conversationentity SET todos = :todos WHERE id = :id AND is_archived = 0")
     suspend fun updateTodos(id: String, todos: String)
 
     /** 加载旧清单时只在该列未被修改的情况下补 ID，不能用读到的快照盖掉新状态。 */

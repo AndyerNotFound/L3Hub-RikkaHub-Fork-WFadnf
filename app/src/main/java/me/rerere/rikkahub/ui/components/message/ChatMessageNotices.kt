@@ -42,7 +42,7 @@ import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 fun ChatMessageNotices(
     message: UIMessage,
     onRetry: (() -> Unit)?,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -91,14 +91,18 @@ fun ChatMessageNotices(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        if (onRetry != null) {
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.chat_page_notice_retry)) }
+                    if (onDelete != null || onRetry != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            if (onRetry != null) {
+                                TextButton(onClick = onRetry) { Text(stringResource(R.string.chat_page_notice_retry)) }
+                            }
+                            if (onDelete != null) {
+                                TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+                            }
                         }
-                        TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }

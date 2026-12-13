@@ -1351,6 +1351,10 @@
   <string name="chat_page_rename">重新命名</string>
   <string name="chat_page_folder_default">聊天</string>
   <string name="chat_page_folder_unfiled">未分類</string>
+  <string name="chat_archive">封存</string>
+  <string name="chat_unarchive">取消封存</string>
+  <string name="chat_archived_read_only">已封存，唯讀</string>
+  <string name="chat_archive_stop_first">請先停止生成再封存</string>
   <string name="chat_page_folder_pill">會話資料夾</string>
   <string name="chat_page_folder_empty">尚無資料夾</string>
   <string name="chat_page_delete_folder_confirm">刪除資料夾「%1$s」？資料夾內的對話不會被刪除，只會從資料夾中移除。</string>

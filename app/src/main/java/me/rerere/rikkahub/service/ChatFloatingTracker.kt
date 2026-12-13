@@ -3,7 +3,6 @@ package me.rerere.rikkahub.service
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -73,7 +73,9 @@ class ChatFloatingTracker(
                 if (id == null) return@collectLatest
                 chatService.addConversationReference(id)
                 try {
-                    awaitCancellation()
+                    // 未归档时一直持有引用；归档后关闭悬浮输入和工具审批。
+                    chatService.getConversationFlow(id).first { it.isArchived }
+                    dismiss()
                 } finally {
                     chatService.removeConversationReference(id)
                 }

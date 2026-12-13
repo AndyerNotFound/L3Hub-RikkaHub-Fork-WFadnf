@@ -102,8 +102,8 @@ fun ColumnScope.ChatMessageActionButtons(
     val context = LocalContext.current
     val settings = LocalSettings.current
     var isPendingDelete by remember { mutableStateOf(false) }
-    var showTranslateDialog by remember { mutableStateOf(false) }
-    var showRegenerateConfirm by remember { mutableStateOf(false) }
+    var showTranslateDialog by remember(onTranslate != null) { mutableStateOf(false) }
+    var showRegenerateConfirm by remember(allowRegenerate) { mutableStateOf(false) }
 
     LaunchedEffect(isPendingDelete) {
         if (isPendingDelete) {
@@ -282,10 +282,10 @@ fun ChatMessageActionsSheet(
     visible: Boolean,
     message: UIMessage,
     model: Model?,
-    onDelete: () -> Unit,
-    onEdit: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onEdit: (() -> Unit)?,
     onShare: () -> Unit,
-    onFork: () -> Unit,
+    onFork: (() -> Unit)?,
     onSelectAndCopy: () -> Unit,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
@@ -328,10 +328,10 @@ fun ChatMessageActionsSheet(
 private fun ChatMessageActionList(
     message: UIMessage,
     model: Model?,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     onShare: () -> Unit,
-    onFork: () -> Unit,
+    onFork: (() -> Unit)?,
     onSelectAndCopy: () -> Unit,
     isFavorite: Boolean,
     onToggleFavorite: (() -> Unit)?,
@@ -347,9 +347,13 @@ private fun ChatMessageActionList(
         if (hasTextContent) {
             add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.message_preview_title), onClick = onWebViewPreview))
         }
-        add(MessageSheetAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
+        if (onEdit != null) {
+            add(MessageSheetAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
+        }
         add(MessageSheetAction(HugeIcons.Share04, stringResource(R.string.share), onClick = onShare))
-        add(MessageSheetAction(HugeIcons.GitFork, stringResource(R.string.create_fork), onClick = onFork))
+        if (onFork != null) {
+            add(MessageSheetAction(HugeIcons.GitFork, stringResource(R.string.create_fork), onClick = onFork))
+        }
         if (onToggleFavorite != null) {
             add(
                 MessageSheetAction(
@@ -362,7 +366,9 @@ private fun ChatMessageActionList(
                 )
             )
         }
-        add(MessageSheetAction(HugeIcons.Delete01, stringResource(R.string.delete), destructive = true, onClick = onDelete))
+        if (onDelete != null) {
+            add(MessageSheetAction(HugeIcons.Delete01, stringResource(R.string.delete), destructive = true, onClick = onDelete))
+        }
     }
 
     Column(
@@ -497,10 +503,10 @@ private const val MenuExpandFromScale = 0.86f
 internal fun UserMessageActionsMenu(
     message: UIMessage,
     model: Model?,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     onShare: () -> Unit,
-    onFork: () -> Unit,
+    onFork: (() -> Unit)?,
     onSelectAndCopy: () -> Unit,
     isFavorite: Boolean,
     onToggleFavorite: (() -> Unit)?,

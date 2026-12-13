@@ -467,6 +467,7 @@ class ConversationRepository(
             assistantId = conversation.assistantId.toString(),
             chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions).replaceLoneSurrogates(),
             isPinned = conversation.isPinned,
+            isArchived = conversation.isArchived,
             customSystemPrompt = conversation.customSystemPrompt ?: "",
             modeInjectionIds = JsonInstant.encodeToString(conversation.modeInjectionIds),
             lorebookIds = JsonInstant.encodeToString(conversation.lorebookIds),
@@ -496,6 +497,7 @@ class ConversationRepository(
             assistantId = Uuid.parse(conversationEntity.assistantId),
             chatSuggestions = JsonInstant.decodeFromString(conversationEntity.chatSuggestions),
             isPinned = conversationEntity.isPinned,
+            isArchived = conversationEntity.isArchived,
             customSystemPrompt = conversationEntity.customSystemPrompt.ifEmpty { null },
             modeInjectionIds = JsonInstant.decodeFromString(conversationEntity.modeInjectionIds),
             lorebookIds = JsonInstant.decodeFromString(conversationEntity.lorebookIds),
@@ -567,6 +569,10 @@ class ConversationRepository(
             }
     }
 
+    suspend fun updateArchiveStatus(conversationId: Uuid, archived: Boolean) {
+        check(conversationDAO.updateArchiveStatus(conversationId.toString(), archived) == 1)
+    }
+
     suspend fun updatePinStatus(conversationId: Uuid, isPinned: Boolean) {
         conversationDAO.updatePinStatus(
             id = conversationId.toString(),
@@ -635,6 +641,7 @@ class ConversationRepository(
             assistantId = Uuid.parse(entity.assistantId),
             title = entity.title,
             isPinned = entity.isPinned,
+            isArchived = entity.isArchived,
             createAt = Instant.ofEpochMilli(entity.createAt),
             updateAt = Instant.ofEpochMilli(entity.updateAt),
             messageNodes = emptyList(),
@@ -728,6 +735,7 @@ data class LightConversationEntity(
     val assistantId: String,
     val title: String,
     val isPinned: Boolean,
+    val isArchived: Boolean,
     val createAt: Long,
     val updateAt: Long,
     val folderId: String = "",

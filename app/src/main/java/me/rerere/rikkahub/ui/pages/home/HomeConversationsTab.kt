@@ -58,7 +58,11 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
+import me.rerere.rikkahub.ui.pages.chat.ArchiveMenuIcon
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
+import me.rerere.rikkahub.ui.pages.chat.ChatStatusIndicator
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
+import me.rerere.rikkahub.ui.pages.chat.archiveActionLabel
 import me.rerere.rikkahub.utils.toLocalString
 import java.time.Instant
 import java.time.LocalDate
@@ -79,6 +83,7 @@ fun ConversationsTab(
     contentPadding: PaddingValues,
     onClick: (Conversation) -> Unit,
     onTogglePinned: (Conversation) -> Unit,
+    onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
     onDelete: (Conversation) -> Unit,
 ) {
@@ -99,7 +104,7 @@ fun ConversationsTab(
                 when (item) {
                     is ConversationListItem.DateHeader -> "date_${item.sortOrder}_${item.date}"
                     is ConversationListItem.PinnedHeader -> "pinned_header"
-                    is ConversationListItem.FolderHeader -> "folder_${item.folderId}"
+                    is ConversationListItem.FolderHeader -> "folder_${item.sectionKey}"
                     is ConversationListItem.Item -> item.conversation.id.toString()
                 }
             },
@@ -133,6 +138,7 @@ fun ConversationsTab(
                         selected = item.conversation.id.toString() == selectedId,
                         onClick = { onClick(item.conversation) },
                         onTogglePinned = { onTogglePinned(item.conversation) },
+                        onToggleArchive = { onToggleArchive(item.conversation) },
                         onRegenerateTitle = { onRegenerateTitle(item.conversation) },
                         onDelete = { onDelete(item.conversation) },
                         modifier = Modifier.animateItem(),
@@ -181,6 +187,7 @@ private fun ConversationRow(
     selected: Boolean,
     onClick: () -> Unit,
     onTogglePinned: () -> Unit,
+    onToggleArchive: () -> Unit,
     onRegenerateTitle: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -252,21 +259,30 @@ private fun ConversationRow(
                 )
             },
         ) {
-            Text(
-                text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
-                style = MaterialTheme.typography.titleMedium,
-                // 正在回复的会话加粗，相当于 IM 里的未读
-                fontWeight = if (generating) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (conversation.isArchived) ChatStatusIndicator(ChatStatus.Archived)
+                Text(
+                    text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
+                    style = MaterialTheme.typography.titleMedium,
+                    // 正在回复的会话加粗，相当于 IM 里的未读
+                    fontWeight = if (generating) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         ConversationMenu(
             expanded = showMenu,
             pinned = conversation.isPinned,
+            archived = conversation.isArchived,
+            generating = generating,
             onDismiss = { showMenu = false },
             onTogglePinned = onTogglePinned,
+            onToggleArchive = onToggleArchive,
             onRegenerateTitle = onRegenerateTitle,
             onDelete = onDelete,
         )
@@ -277,31 +293,47 @@ private fun ConversationRow(
 private fun ConversationMenu(
     expanded: Boolean,
     pinned: Boolean,
+    archived: Boolean,
+    generating: Boolean,
     onDismiss: () -> Unit,
     onTogglePinned: () -> Unit,
+    onToggleArchive: () -> Unit,
     onRegenerateTitle: () -> Unit,
     onDelete: () -> Unit,
 ) {
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
+            val count = if (archived) 2 else 3
             DropdownMenuItem(
                 text = { Text(stringResource(if (pinned) R.string.unpin_chat else R.string.pin_chat)) },
                 leadingIcon = { Icon(if (pinned) HugeIcons.PinOff else HugeIcons.Pin, null) },
-                shape = MenuDefaults.itemShape(index = 0, count = 2).shape,
+                shape = MenuDefaults.itemShape(index = 0, count = count).shape,
                 onClick = {
                     onDismiss()
                     onTogglePinned()
                 },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_page_regenerate_title)) },
-                leadingIcon = { Icon(HugeIcons.Refresh01, null) },
-                shape = MenuDefaults.itemShape(index = 1, count = 2).shape,
+                text = { Text(stringResource(archiveActionLabel(archived, generating))) },
+                leadingIcon = { ArchiveMenuIcon(archived) },
+                shape = MenuDefaults.itemShape(index = 1, count = count).shape,
+                enabled = !generating || archived,
                 onClick = {
                     onDismiss()
-                    onRegenerateTitle()
+                    onToggleArchive()
                 },
             )
+            if (!archived) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_page_regenerate_title)) },
+                    leadingIcon = { Icon(HugeIcons.Refresh01, null) },
+                    shape = MenuDefaults.itemShape(index = 2, count = count).shape,
+                    onClick = {
+                        onDismiss()
+                        onRegenerateTitle()
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(MenuDefaults.GroupSpacing))
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 2)) {

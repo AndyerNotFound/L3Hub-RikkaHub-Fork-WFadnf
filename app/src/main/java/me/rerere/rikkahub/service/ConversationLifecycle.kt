@@ -77,6 +77,7 @@ internal class ConversationLifecycle(
      * 进页面、发消息等所有入口都在会话加载完后走这一遍，每个会话每个进程一次。
      */
     suspend fun recoverInterruptedTurn(session: ConversationSession) {
+        if (session.state.value.isArchived) return
         restoreDraft(session)
         sealInterruptedReasoning(session)
     }
@@ -128,7 +129,7 @@ internal class ConversationLifecycle(
         val conversation = conversationRepo.getConversationById(conversationId) ?: return null
         // settingsFlow 在启动初期还是占位值，固定配置必须基于真实设置
         val bound = conversation.bindConfig(settingsStore.awaitLoaded())
-        if (bound !== conversation) conversationRepo.updateConversationConfig(bound)
+        if (!conversation.isArchived && bound !== conversation) conversationRepo.updateConversationConfig(bound)
         return bound
     }
 }

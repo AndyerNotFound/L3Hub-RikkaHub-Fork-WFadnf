@@ -44,8 +44,8 @@ import me.rerere.rikkahub.ui.style.TextButton
 @Composable
 fun ChatMessageContextCheckpoint(
     message: UIMessage,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -118,18 +118,20 @@ fun ChatMessageContextCheckpoint(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         MarkdownBlock(content = message.toText())
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(onClick = onEdit) {
-                                Text(stringResource(R.string.edit))
-                            }
-                            TextButton(onClick = onDelete) {
-                                Text(
-                                    text = stringResource(R.string.delete),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
+                        if (onEdit != null && onDelete != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = onEdit) {
+                                    Text(stringResource(R.string.edit))
+                                }
+                                TextButton(onClick = onDelete) {
+                                    Text(
+                                        text = stringResource(R.string.delete),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                             }
                         }
                     }

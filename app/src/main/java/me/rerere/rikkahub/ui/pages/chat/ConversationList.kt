@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,11 +86,15 @@ sealed class ConversationListItem {
         val sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
     ) : ConversationListItem()
     data object PinnedHeader : ConversationListItem()
-    // 竖向排序时的文件夹段标题，folderId 为 null 表示「未归类」
+    // 未归类和归档都没有可编辑的文件夹实体，折叠和列表复用按独立的 sectionKey 区分。
     data class FolderHeader(
         val folderId: Uuid?,
         val label: String,
-    ) : ConversationListItem()
+        val count: Int,
+        val archiveOf: Uuid? = null,
+    ) : ConversationListItem() {
+        val sectionKey = archiveOf?.let { "archive_$it" } ?: folderId?.toString() ?: "unfiled"
+    }
     data class Item(
         val conversation: Conversation
     ) : ConversationListItem()
@@ -247,6 +252,7 @@ internal fun ConversationItem(
     onDelete: (Conversation) -> Unit = {},
     onRegenerateTitle: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
+    onToggleArchive: (Conversation) -> Unit,
     onMoveToAssistant: (Conversation) -> Unit = {},
     onMoveToFolder: (Conversation) -> Unit = {},
     onRename: (Conversation, String) -> Unit = { _, _ -> },
@@ -264,9 +270,7 @@ internal fun ConversationItem(
     var showDropdownMenu by remember {
         mutableStateOf(false)
     }
-    var renameTarget by remember {
-        mutableStateOf<Conversation?>(null)
-    }
+    var showRename by remember(conversation.id, conversation.isArchived) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50f))
@@ -386,56 +390,67 @@ internal fun ConversationItem(
                 )
 
                 DropdownMenuItem(
-                    text = {
-                        Text(stringResource(R.string.chat_page_rename))
-                    },
+                    text = { Text(stringResource(archiveActionLabel(conversation.isArchived, loading))) },
+                    enabled = !loading || conversation.isArchived,
+                    leadingIcon = { ArchiveMenuIcon(conversation.isArchived) },
                     onClick = {
-                        renameTarget = conversation
                         showDropdownMenu = false
+                        onToggleArchive(conversation)
                     },
-                    leadingIcon = {
-                        Icon(HugeIcons.PencilEdit01, null)
-                    }
                 )
+                if (!conversation.isArchived) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(R.string.chat_page_rename))
+                        },
+                        onClick = {
+                            showRename = true
+                            showDropdownMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(HugeIcons.PencilEdit01, null)
+                        }
+                    )
 
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(id = R.string.chat_page_regenerate_title))
-                    },
-                    onClick = {
-                        onRegenerateTitle(conversation)
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = {
-                        Icon(HugeIcons.Refresh01, null)
-                    }
-                )
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(id = R.string.chat_page_regenerate_title))
+                        },
+                        onClick = {
+                            onRegenerateTitle(conversation)
+                            showDropdownMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(HugeIcons.Refresh01, null)
+                        }
+                    )
 
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(R.string.chat_page_move_to_assistant))
-                    },
-                    onClick = {
-                        onMoveToAssistant(conversation)
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = {
-                        Icon(HugeIcons.Forward02, null, modifier = Modifier.mirrorForRtl())
-                    }
-                )
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(R.string.chat_page_move_to_assistant))
+                        },
+                        onClick = {
+                            onMoveToAssistant(conversation)
+                            showDropdownMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(HugeIcons.Forward02, null, modifier = Modifier.mirrorForRtl())
+                        }
+                    )
 
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(R.string.chat_page_move_to_folder))
-                    },
-                    onClick = {
-                        onMoveToFolder(conversation)
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = {
-                        Icon(HugeIcons.Folder01, null)
-                    }
-                )
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(R.string.chat_page_move_to_folder))
+                        },
+                        onClick = {
+                            onMoveToFolder(conversation)
+                            showDropdownMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(HugeIcons.Folder01, null)
+                        }
+                    )
+                }
 
                 DropdownMenuItem(
                     text = {
@@ -453,36 +468,49 @@ internal fun ConversationItem(
         }
     }
 
-    renameTarget?.let { target ->
-        var title by remember(target.id) { mutableStateOf(target.title) }
-        AnimatedAlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text(stringResource(R.string.chat_page_edit_title)) },
-            text = {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRename(target, title.trim())
-                        renameTarget = null
-                    }
-                ) {
-                    Text(stringResource(R.string.chat_page_save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { renameTarget = null }) {
-                    Text(stringResource(R.string.chat_page_cancel))
-                }
-            },
+    if (showRename) {
+        RenameConversationDialog(
+            initialTitle = conversation.title,
+            onSave = { onRename(conversation, it) },
+            onDismiss = { showRename = false },
         )
     }
+}
+
+@Composable
+internal fun RenameConversationDialog(
+    initialTitle: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var title by rememberSaveable { mutableStateOf(initialTitle) }
+    AnimatedAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_page_edit_title)) },
+        text = {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(title.trim())
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.chat_page_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.chat_page_cancel))
+            }
+        },
+    )
 }
 
 @Composable

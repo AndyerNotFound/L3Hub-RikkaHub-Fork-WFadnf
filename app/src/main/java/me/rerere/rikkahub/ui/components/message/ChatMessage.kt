@@ -165,11 +165,11 @@ fun ChatMessage(
     joinedToPrevious: Boolean = false,
     // 与下一条消息同组：气泡下沿收紧
     joinedToNext: Boolean = false,
-    onFork: () -> Unit,
+    onFork: (() -> Unit)?,
     onRegenerate: () -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (() -> Unit)?,
     onShare: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     onUpdate: (MessageNode) -> Unit,
     // 子代理回传通知的正文改写与删除：它不是用户气泡，编辑走自己的弹窗，不占聊天输入框。
     // 两个回调都不传时这条通知是只读的（子会话预览、提示词预览），长按不弹菜单
@@ -225,10 +225,10 @@ fun ChatMessage(
         lineHeight = LocalTextStyle.current.lineHeight * settings.fontSizeRatio,
         fontFamily = chatFontFamily
     )
-    var showActionsSheet by remember { mutableStateOf(false) }
+    var showActionsSheet by remember(onEdit != null) { mutableStateOf(false) }
     var showSelectCopySheet by remember { mutableStateOf(false) }
     // 重新生成要确认一次；这个状态放在菜单外面，确认框不能挂在 Popup 里
-    var showRegenerateConfirm by remember { mutableStateOf(false) }
+    var showRegenerateConfirm by remember(allowRegenerate) { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
     // 用户消息不再在气泡下面常驻一排操作按钮：长按气泡把菜单拉起来，原来那排按钮都收进菜单。
     // 助手消息的按钮行保持不变。
@@ -906,7 +906,7 @@ private fun MessagePartsBlock(
                                     selected = selected,
                                     joinedToPrevious = joinedToPrevious,
                                     joinedToNext = joinedToNext,
-                                    onClick = { onUserMessageClick?.invoke() },
+                                    onClick = onUserMessageClick,
                                     // 用户气泡不占满整行，和助手的回复错开；全宽模式下贴到边。
                                     // 高度由里层的裁切进度逐帧带动，外层再 animateContentSize 会多一层延迟，
                                     // 文字已经停在半路、模糊却先收完了

@@ -259,6 +259,8 @@ internal class SubAgentGateway(
             } else {
                 session.state.value
             }
+            // 归档期间不消费结果，取消归档后仍可投递。
+            if (conversation.isArchived) return
             val canDeliver = if (session == null) {
                 canDeliverToUnopened(conversation)
             } else {

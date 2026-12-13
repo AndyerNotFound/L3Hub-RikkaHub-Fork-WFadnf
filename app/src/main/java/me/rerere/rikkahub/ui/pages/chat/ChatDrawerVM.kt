@@ -138,13 +138,20 @@ class ChatDrawerVM(
         conversations: List<Conversation>,
         sortOrder: ConversationSortOrder,
     ): List<ConversationListItem> {
-        val byFolder = conversations.groupBy { it.folderId }
+        val (archived, active) = conversations.partition { it.isArchived }
+        val byFolder = active.groupBy { it.folderId }
         val items = mutableListOf<ConversationListItem>()
 
-        fun appendSection(folder: Folder?, conversationsOfFolder: List<Conversation>) {
+        fun appendSection(folder: Folder?, conversationsOfFolder: List<Conversation>, archiveOf: Uuid? = null) {
             items += ConversationListItem.FolderHeader(
                 folderId = folder?.id,
-                label = folder?.name ?: context.getString(R.string.chat_page_folder_default),
+                label = when {
+                    archiveOf != null -> context.getString(R.string.chat_archive_folder)
+                    folder != null -> folder.name
+                    else -> context.getString(R.string.chat_page_folder_default)
+                },
+                count = conversationsOfFolder.size,
+                archiveOf = archiveOf,
             )
             var pinnedHeaderAdded = false
             var lastWeek: LocalDate? = null
@@ -173,6 +180,7 @@ class ChatDrawerVM(
         val unfiled = byFolder[null].orEmpty()
         if (unfiled.isNotEmpty()) appendSection(null, unfiled)
         folders.forEach { folder -> appendSection(folder, byFolder[folder.id].orEmpty()) }
+        if (archived.isNotEmpty()) appendSection(null, archived, archiveOf = archived.first().assistantId)
         return items
     }
 
@@ -205,8 +213,7 @@ class ChatDrawerVM(
         )
     }
 
-    fun toggleFolderCollapsed(folderId: Uuid?) {
-        val key = folderCollapseKey(folderId)
+    fun toggleFolderCollapsed(key: String) {
         _collapsedFolders.update { keys -> if (key in keys) keys - key else keys + key }
         persistCollapsedFolders()
     }
@@ -256,6 +263,10 @@ class ChatDrawerVM(
         return true
     }
 
+    fun toggleArchive(conversation: Conversation) {
+        viewModelScope.launch { chatService.setConversationArchived(conversation.id, !conversation.isArchived) }
+    }
+
     fun moveConversationToFolder(conversationId: Uuid, folderId: Uuid?) {
         viewModelScope.launch {
             // 经 ChatService 移动：活跃会话会先同步内存态，避免后续整对象保存覆盖 folder_id
@@ -299,6 +310,3 @@ class ChatDrawerVM(
         }
     }
 }
-
-/** 文件夹折叠状态的键；folderId 为 null 时表示「未归类」那一段 */
-internal fun folderCollapseKey(folderId: Uuid?): String = folderId?.toString() ?: "unfiled"

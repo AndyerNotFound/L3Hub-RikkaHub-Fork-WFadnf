@@ -84,6 +84,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
@@ -159,6 +160,13 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val conversationMessageCount by remember(conversationState) {
         derivedStateOf { conversationState.value.messageNodes.size }
     }
+    val archived by remember(conversationState) {
+        derivedStateOf { conversationState.value.isArchived }
+    }
+    val subAgentFailed by remember(conversationState) {
+        derivedStateOf { conversationState.value.subAgentState == SUB_AGENT_STATE_FAILED }
+    }
+    val generationStartedAt by vm.generationStartedAt.collectAsStateWithLifecycle()
     val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
     val replyMessageId by vm.replyMessageId.collectAsStateWithLifecycle()
     val sessionActivity by vm.sessionActivity.collectAsStateWithLifecycle()
@@ -277,7 +285,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         }
     }
 
-    val startVoiceMode = rememberVoiceModeStarter(vm, setting)
+    val startVoiceMode: () -> Unit = if (archived) ({}) else rememberVoiceModeStarter(vm, setting)
 
     val inputState = vm.inputState
 
@@ -316,7 +324,15 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         conversationState = conversationState,
         conversationId = conversationId,
         folderId = conversationFolderId,
-        folderName = ownFolder?.name,
+        folderName = if (archived) stringResource(R.string.chat_archive_folder) else ownFolder?.name,
+        status = chatStatus(
+            conversationId = conversationId,
+            archived = archived,
+            running = loadingJob != null,
+            generationStartedAt = generationStartedAt,
+            errors = errors,
+            subAgentFailed = subAgentFailed,
+        ),
         messageCount = conversationMessageCount,
         folderWorkspaceName = folderWorkspaceName,
         navController = navController,
@@ -455,6 +471,8 @@ private fun ChatPageContent(
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
+    val archived = state.status == ChatStatus.Archived
+    val canWrite = state.vm.conversationReady && !archived
     val overlayHazeState = state.chromeHazeState
     val toaster = LocalToaster.current
     val context = LocalContext.current
@@ -679,7 +697,8 @@ private fun ChatPageContent(
     val previewListState = rememberLazyListState()
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    val folderPicker = remember(state.conversationId, state.threePane) { ChatFolderPickerState() }
+    var renameTitle by rememberSaveable(state.conversationId.toString(), archived) { mutableStateOf<String?>(null) }
+    val folderPicker = remember(state.conversationId, state.threePane, archived) { ChatFolderPickerState() }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -693,11 +712,26 @@ private fun ChatPageContent(
         type = ModelType.CHAT,
     )
     // 横屏三栏的右栏：一个看板一个标签页，顺序就是标签条上的顺序（状态见 ChatPaneTabs）
-    val paneTabs = rememberChatPaneTabs()
+    val paneTabs = key(archived) { rememberChatPaneTabs() }
+    val availablePanes = if (canWrite) ChatSidePane.entries else ReadOnlyChatPanes
     // 后台任务弹层从输入框里提到这一层：横屏要能把它放进右侧栏
     var showBackgroundTasks by remember { mutableStateOf(false) }
     val backgroundTasks by state.vm.backgroundTasks.collectAsStateWithLifecycle()
     val messageQueue by state.vm.messageQueue.collectAsStateWithLifecycle()
+
+    // 在分屏或抽屉里归档当前会话时，旧对话框和键盘也要一起退出。
+    LaunchedEffect(archived) {
+        if (!archived) return@LaunchedEffect
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        askUserSheetCallId = null
+        showCompressAndSendDialog = false
+        showDeleteConfirm = false
+        showFilesSheet = false
+        showTerminalPicker = false
+        showBackgroundTasks = false
+        chatModelListState.close()
+    }
 
     // 会话详情展开时才解析一次请求快照：工具、系统提示词和本轮注入都按当前配置重新算
     val detailsPanelVisible =
@@ -781,7 +815,7 @@ private fun ChatPageContent(
     }
 
     // 清单与引导：横屏收进右栏，出现时把标签页开出来，不抢当前看板
-    val hasStatusContent = todos.isNotEmpty() || messageQueue.guidances.isNotEmpty()
+    val hasStatusContent = canWrite && (todos.isNotEmpty() || messageQueue.guidances.isNotEmpty())
     LaunchedEffect(state.threePane, hasStatusContent) {
         if (!state.threePane || !hasStatusContent) return@LaunchedEffect
         paneTabs.ensureOpen(ChatSidePane.Status)
@@ -1010,6 +1044,7 @@ private fun ChatPageContent(
                     hazeState = overlayHazeState,
                     settings = state.setting,
                     folderName = state.folderName,
+                    status = state.status,
                     hasMessages = hasMessages,
                     threePane = state.threePane,
                     sidebarOpen = state.sidebarOpen,
@@ -1019,6 +1054,10 @@ private fun ChatPageContent(
                         navigateToChatPage(state.navController)
                     },
                     onShowTaskTree = { openPane(ChatSidePane.TaskTree) },
+                    onRename = {
+                        focusManager.clearFocus(force = true)
+                        renameTitle = state.conversationState.value.title
+                    },
                     onShowFolderPicker = {
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
@@ -1041,47 +1080,49 @@ private fun ChatPageContent(
                 )
             },
             bottomBar = {
-                // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
-                // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
-                // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // 底栏钉在窗口底部，这条边不随输入区高度动，适合当抬升量的基准
-                        .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom },
-                ) {
+                if (canWrite) {
+                    // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
+                    // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
+                    // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .graphicsLayer {
-                                // 空态：输入区顶边钉在英雄卡下面。栏高在绘制阶段现取，
-                                // 高度动画的每一帧都能同一帧对齐，不会往回拽一帧。
-                                // 离开空态时按同一份落点乘进度收回去，第一帧与发送前完全一致。
-                                // 键盘 inset 不再进底栏高度，空态的输入区随英雄卡一起
-                                // 只上移键盘高度的一半，这里在绘制期读同一个 inset 对齐。
-                                // 位移取整：半像素平移会让玻璃和文字在每帧重新采样，出现轻微闪烁
-                                val heroShift = -(imeInsets.getBottom(this) / 2f)
-                                    .roundToInt().toFloat()
-                                val emptyLift = (size.height + emptyHeroBottomPx +
-                                    emptyAnchorGapPx - inputBarBottomPx).roundToInt() + heroShift
-                                translationY = when {
-                                    !emptyLayoutReady -> 0f
-                                    !hasMessages -> emptyLift
-                                    // 只有新会话发出首条消息时才从这里滑下去；
-                                    // 已有会话（或删空后重发）没有空态那一段，直接贴底
-                                    animateInputToBottom ->
-                                        emptyLift * (1f - inputExitProgress.value)
-                                    else -> 0f
-                                }
-                                alpha = if (hasMessages || emptyLayoutReady) 1f else 0f
-                                renderEffect = inputBlurSteps.at(inputBlur.value)
-                            },
+                            // 底栏钉在窗口底部，这条边不随输入区高度动，适合当抬升量的基准
+                            .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom },
                     ) {
-                        ChatInputContent(
-                            todos = todos,
-                            deferImeInset = !hasMessages || inputExitRunning,
-                            scrimAlpha = { inputScrimAlpha },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    // 空态：输入区顶边钉在英雄卡下面。栏高在绘制阶段现取，
+                                    // 高度动画的每一帧都能同一帧对齐，不会往回拽一帧。
+                                    // 离开空态时按同一份落点乘进度收回去，第一帧与发送前完全一致。
+                                    // 键盘 inset 不再进底栏高度，空态的输入区随英雄卡一起
+                                    // 只上移键盘高度的一半，这里在绘制期读同一个 inset 对齐。
+                                    // 位移取整：半像素平移会让玻璃和文字在每帧重新采样，出现轻微闪烁
+                                    val heroShift = -(imeInsets.getBottom(this) / 2f)
+                                        .roundToInt().toFloat()
+                                    val emptyLift = (size.height + emptyHeroBottomPx +
+                                        emptyAnchorGapPx - inputBarBottomPx).roundToInt() + heroShift
+                                    translationY = when {
+                                        !emptyLayoutReady -> 0f
+                                        !hasMessages -> emptyLift
+                                        // 只有新会话发出首条消息时才从这里滑下去；
+                                        // 已有会话（或删空后重发）没有空态那一段，直接贴底
+                                        animateInputToBottom ->
+                                            emptyLift * (1f - inputExitProgress.value)
+                                        else -> 0f
+                                    }
+                                    alpha = if (hasMessages || emptyLayoutReady) 1f else 0f
+                                    renderEffect = inputBlurSteps.at(inputBlur.value)
+                                },
+                        ) {
+                            ChatInputContent(
+                                todos = todos,
+                                deferImeInset = !hasMessages || inputExitRunning,
+                                scrimAlpha = { inputScrimAlpha },
+                            )
+                        }
                     }
                 }
             },
@@ -1190,7 +1231,7 @@ private fun ChatPageContent(
                         slogan = state.setting.displaySetting.emptyChatSlogan,
                         hazeState = state.backgroundHazeState,
                         visibleState = emptyHeroTransition,
-                        contentAlpha = if (hasMessages || emptyLayoutReady) 1f else 0f,
+                        contentAlpha = if (archived || hasMessages || emptyLayoutReady) 1f else 0f,
                         scrollEnabled = !hasMessages,
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
@@ -1265,7 +1306,8 @@ private fun ChatPageContent(
         // 横屏三栏：右栏是标签页式的看板，聊天区不再被弹层盖住
         if (state.threePane) {
             ChatSidePanes(
-                panes = paneTabs.openPanes,
+                availablePanes = availablePanes,
+                panes = paneTabs.openPanes.filter { it in availablePanes },
                 selected = paneTabs.selected,
                 onSelect = { paneTabs.select(it) },
                 onOpen = { paneTabs.open(it) },
@@ -1312,13 +1354,13 @@ private fun ChatPageContent(
 
         // 竖屏的后台任务弹层；横屏那份由上面的右侧栏接管
         BackgroundTasksSheet(
-            visible = showBackgroundTasks && !state.threePane,
+            visible = canWrite && showBackgroundTasks && !state.threePane,
             tasks = backgroundTasks,
             onStop = state.vm::stopBackgroundTask,
             onDismiss = { showBackgroundTasks = false },
         )
 
-        if (showCompressAndSendDialog) {
+        if (canWrite && showCompressAndSendDialog) {
             AnimatedAlertDialog(
                 onDismissRequest = { showCompressAndSendDialog = false },
                 title = { Text(stringResource(R.string.chat_page_compress_before_send_title)) },
@@ -1374,6 +1416,15 @@ private fun ChatPageContent(
             },
         )
 
+        // 以下弹窗会修改会话或输入草稿。上面的用量、任务树和导出仍可查看。
+        if (!canWrite) return@Surface
+        renameTitle?.let { title ->
+            RenameConversationDialog(
+                initialTitle = title,
+                onSave = state.vm::updateTitle,
+                onDismiss = { renameTitle = null },
+            )
+        }
         ChatFolderPickerSheet(
             state = folderPicker,
             assistants = state.setting.assistants,

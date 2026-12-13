@@ -1804,6 +1804,11 @@
   <string name="chat_page_rename">Rename</string>
   <string name="chat_page_folder_default">Chat</string>
   <string name="chat_page_folder_unfiled">Unfiled</string>
+  <string name="chat_archive">Archive</string>
+  <string name="chat_unarchive">Unarchive</string>
+  <string name="chat_archived_read_only">Archived · Read only</string>
+  <string name="chat_archive_stop_first">Stop generation before archiving</string>
+  <string name="chat_archive_folder" translatable="false">Achieve</string>
   <string name="chat_page_folder_pill">Conversation folder</string>
   <string name="chat_page_folder_empty">No folders yet</string>
   <string name="chat_page_delete_folder_confirm">Delete folder "%1$s"? Conversations inside will not be deleted, only removed from the folder.</string>

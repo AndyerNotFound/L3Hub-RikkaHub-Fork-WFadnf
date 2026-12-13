@@ -1772,6 +1772,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_page_rename">重命名</string>
   <string name="chat_page_folder_default">聊天</string>
   <string name="chat_page_folder_unfiled">未归类</string>
+  <string name="chat_archive">归档</string>
+  <string name="chat_unarchive">取消归档</string>
+  <string name="chat_archived_read_only">已归档，只读</string>
+  <string name="chat_archive_stop_first">请先停止生成再归档</string>
   <string name="chat_page_folder_pill">会话文件夹</string>
   <string name="chat_page_folder_empty">暂无文件夹</string>
   <string name="chat_page_delete_folder_confirm">删除文件夹 "%1$s"？其中的对话不会被删除，只会从文件夹中移除。</string>

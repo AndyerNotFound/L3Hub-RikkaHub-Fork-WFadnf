@@ -95,6 +95,9 @@ class ChatVM(
 ) : ViewModel() {
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
+    // 首帧的占位会话还没有归档标记，不应提前挂载可编辑输入栏。
+    var conversationReady by mutableStateOf(false)
+        private set
     var chatListInitialized by mutableStateOf(false) // 聊天列表是否已经滚动到底部
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
@@ -115,6 +118,7 @@ class ChatVM(
             .getGenerationJobStateFlow(_conversationId)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val generationStartedAt = chatService.getGenerationStartedAtFlow(_conversationId)
     val replyMessageId: StateFlow<Uuid?> = chatService.getReplyMessageIdFlow(_conversationId)
 
     val sessionActivity: StateFlow<SessionActivity?> =
@@ -133,6 +137,7 @@ class ChatVM(
     @OptIn(FlowPreview::class)
     private fun launchDraftSync() = viewModelScope.launch {
         chatService.initializeConversation(_conversationId, assistantId?.let { Uuid.parse(it) })
+        conversationReady = true
         draftRestored.complete(restoreDraft())
         launch {
             chatService.conversationDeletedFlow.collect { id ->
@@ -188,7 +193,7 @@ class ChatVM(
         incomingContentHandled = true
         if (files.isEmpty() && text.isNullOrEmpty()) return
         viewModelScope.launch {
-            if (draftRestored.await()) return@launch
+            if (draftRestored.await() || conversation.value.isArchived) return@launch
             if (files.isNotEmpty()) {
                 inputState.messageContent = withContext(Dispatchers.IO) { createIncomingParts(files) }
             }
@@ -389,6 +394,7 @@ class ChatVM(
                 check(settingsStore.awaitLoaded().assistants.any { it.id == assistantId }) {
                     context.getString(R.string.chat_page_details_no_assistant)
                 }
+                if (conversation.value.isArchived) return@launch
                 val folderId = resolveFolderId()
                 val current = conversation.value
                 if (current.assistantId == assistantId && current.folderId == folderId) return@launch
@@ -439,7 +445,7 @@ class ChatVM(
         answer: Boolean = true,
         interject: Boolean = false,
     ): Boolean {
-        if (content.isEmptyInputMessage()) return false
+        if (!conversationReady || conversation.value.isArchived || content.isEmptyInputMessage()) return false
 
         return chatService.sendMessage(_conversationId, content, answer, interject)
     }

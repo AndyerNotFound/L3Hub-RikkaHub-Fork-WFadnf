@@ -108,6 +108,7 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.getChatModelOf
+import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.components.ai.GenerationSpeed
@@ -225,7 +226,13 @@ fun ChatList(
     val scope = rememberCoroutineScope()
     val currentPreviewMode by rememberUpdatedState(previewMode)
     val currentOnPreviewModeChange by rememberUpdatedState(onPreviewModeChange)
-    val currentConversationState by rememberUpdatedState(conversationState)
+    // 归档后仍能翻看、分享其它分支，但只改页面的副本，不写回选中下标。
+    val archived by remember(conversationState) { derivedStateOf { conversationState.value.isArchived } }
+    val archivePreview = if (archived) {
+        remember(conversationState.value) { mutableStateOf(conversationState.value) }
+    } else null
+    val displayedState = archivePreview ?: conversationState
+    val currentConversationState by rememberUpdatedState(displayedState)
     val swipeToConversationMap by rememberUpdatedState(settings.displaySetting.swipeToConversationMap)
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
@@ -260,7 +267,7 @@ fun ChatList(
         ) {
             ChatListNormal(
                 innerPadding = innerPadding,
-                conversationState = conversationState,
+                conversationState = displayedState,
                 state = state,
                 scrollAnchor = scrollAnchor,
                 loading = loading,
@@ -275,20 +282,26 @@ fun ChatList(
                 onDismissError = onDismissError,
                 onClearAllErrors = onClearAllErrors,
                 onRegenerate = onRegenerate,
-                onEdit = onEdit,
-                onEditSubAgentNotice = onEditSubAgentNotice,
-                onDeleteSubAgentNotice = onDeleteSubAgentNotice,
-                onForkMessage = onForkMessage,
-                onDelete = onDelete,
-                onUpdateMessage = onUpdateMessage,
+                onEdit = onEdit.takeUnless { archived },
+                onEditSubAgentNotice = onEditSubAgentNotice.takeUnless { archived },
+                onDeleteSubAgentNotice = onDeleteSubAgentNotice.takeUnless { archived },
+                onForkMessage = onForkMessage.takeUnless { archived },
+                onDelete = onDelete.takeUnless { archived },
+                onUpdateMessage = { node ->
+                    if (archivePreview != null) {
+                        archivePreview.value = archivePreview.value.selectBranch(node.id, node.selectIndex)
+                    } else {
+                        onUpdateMessage(node)
+                    }
+                },
                 onClickSuggestion = onClickSuggestion,
-                onTranslate = onTranslate,
+                onTranslate = onTranslate.takeUnless { archived },
                 onClearTranslation = onClearTranslation,
-                onToolApproval = onToolApproval,
-                onToolAnswer = onToolAnswer,
-                onOpenAskUserSheet = onOpenAskUserSheet,
-                onToggleFavorite = onToggleFavorite,
-                onConversationSystemPromptChange = onConversationSystemPromptChange,
+                onToolApproval = onToolApproval.takeUnless { archived },
+                onToolAnswer = onToolAnswer.takeUnless { archived },
+                onOpenAskUserSheet = onOpenAskUserSheet.takeUnless { archived },
+                onToggleFavorite = onToggleFavorite.takeUnless { archived },
+                onConversationSystemPromptChange = onConversationSystemPromptChange.takeUnless { archived },
                 emptyHero = emptyHero,
                 onCreateNewChat = onCreateNewChat,
                 onShowConversationUsage = onShowConversationUsage,
@@ -310,7 +323,7 @@ fun ChatList(
             ) {
                 ChatListPreview(
                     innerPadding = innerPadding,
-                    conversation = conversationState.value,
+                    conversation = displayedState.value,
                     chatListState = state,
                     listState = previewListState,
                     settings = settings,
@@ -339,11 +352,11 @@ private fun ChatListNormal(
     onDismissError: (Uuid) -> Unit,
     onClearAllErrors: () -> Unit,
     onRegenerate: (UIMessage) -> Unit,
-    onEdit: (UIMessage) -> Unit,
+    onEdit: ((UIMessage) -> Unit)?,
     onEditSubAgentNotice: ((UIMessage, String) -> Unit)?,
     onDeleteSubAgentNotice: ((UIMessage) -> Unit)?,
-    onForkMessage: (UIMessage) -> Unit,
-    onDelete: (UIMessage) -> Unit,
+    onForkMessage: ((UIMessage) -> Unit)?,
+    onDelete: ((UIMessage) -> Unit)?,
     onUpdateMessage: (MessageNode) -> Unit,
     onClickSuggestion: (String) -> Unit,
     onTranslate: ((UIMessage, java.util.Locale) -> Unit)?,
@@ -800,22 +813,22 @@ private fun ChatListNormal(
                                             shownMessageId = shownMessageId,
                                             selectedMessageId = currentMessageId,
                                         ),
-                                        allowRegenerate = conversation.config?.bridgeDelegation == null,
+                                        allowRegenerate = !conversation.isArchived && conversation.config?.bridgeDelegation == null,
                                         onRegenerate = {
                                             onRegenerate(shownNode.currentMessage)
                                         },
-                                        onEdit = {
-                                            onEdit(shownNode.currentMessage)
+                                        onEdit = onEdit?.let { action ->
+                                            { action(shownNode.currentMessage) }
                                         },
                                         onEditSubAgentNotice = onEditSubAgentNotice,
                                         onDeleteSubAgentNotice = onDeleteSubAgentNotice?.let { delete ->
                                             { delete(shownNode.currentMessage) }
                                         },
-                                        onFork = {
-                                            onForkMessage(shownNode.currentMessage)
+                                        onFork = onForkMessage?.let { action ->
+                                            { action(shownNode.currentMessage) }
                                         },
-                                        onDelete = {
-                                            onDelete(shownNode.currentMessage)
+                                        onDelete = onDelete?.let { action ->
+                                            { action(shownNode.currentMessage) }
                                         },
                                         // 读 conversationUpdated 而不是捕获当前的会话对象：
                                         // 否则每来一个 token 这里都会换一个新 lambda，旧消息也跟着整条重组
@@ -830,9 +843,7 @@ private fun ChatListNormal(
                                             onUpdateMessage(it)
                                         },
                                         isFavorite = node.isFavorite,
-                                        onToggleFavorite = {
-                                            onToggleFavorite?.invoke(node)
-                                        },
+                                        onToggleFavorite = onToggleFavorite?.let { toggle -> { toggle(node) } },
                                         onTranslate = onTranslate,
                                         onClearTranslation = onClearTranslation,
                                         onToolApproval = onToolApproval,
@@ -853,7 +864,7 @@ private fun ChatListNormal(
             }
 
             // 聊天回复建议：最新消息下方，竖向排列成选择题样式
-            if (conversation.chatSuggestions.isNotEmpty()) {
+            if (!conversation.isArchived && conversation.chatSuggestions.isNotEmpty()) {
                 item(key = "ChatSuggestions") {
                     Column {
                         Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
