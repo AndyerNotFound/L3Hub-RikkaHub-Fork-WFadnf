@@ -2130,7 +2130,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_page_context_length_custom">自定义</string>
   <string name="setting_provider_page_context_block">到达 MAX 时阻止发送</string>
   <string name="setting_provider_page_context_block_desc">关闭后，到达 MAX 仅显示提示，消息照常发送</string>
-  <string name="setting_provider_page_context_max">上限阈值（MAX）</string>
+  <string name="setting_provider_page_context_max">Input 上限（MAX）</string>
+  <string name="setting_provider_page_output_max">Output 上限</string>
+  <string name="setting_provider_page_output_max_hint">仅作 Output 进度参考，不改变生成参数。默认 65536 tokens，清空恢复默认值。</string>
   <string name="setting_provider_page_context_threshold_use_preset">使用预设</string>
   <string name="setting_provider_page_context_threshold_hint">MAX 为模型的上下文窗口上限，留空即停用</string>
   <string name="setting_provider_page_context_thresholds">上下文预警</string>

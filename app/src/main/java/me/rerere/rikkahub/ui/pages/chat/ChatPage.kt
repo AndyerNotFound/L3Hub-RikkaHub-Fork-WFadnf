@@ -94,7 +94,7 @@ import me.rerere.rikkahub.data.model.GuidanceMode
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.data.model.isContextLimitReached
-import me.rerere.rikkahub.data.model.lastContextTokens
+import me.rerere.rikkahub.data.model.lastContextUsage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellStatus
 import me.rerere.rikkahub.service.SessionActivity
@@ -512,9 +512,10 @@ private fun ChatPageContent(
     val newConversation by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.newConversation }
     }
-    val contextTokens by remember(state.conversationState) {
-        derivedStateOf { state.conversationState.value.lastContextTokens() }
+    val contextUsage by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.lastContextUsage() }
     }
+    val contextTokens = contextUsage?.let { it.promptTokens + it.completionTokens }
     val lastUsageMessage by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.currentMessages.lastOrNull { it.usage != null } }
     }
@@ -893,7 +894,7 @@ private fun ChatPageContent(
             onTodosChange = state.vm::updateTodos,
             pendingAskUser = pendingAskUserSummaries,
             onOpenAskUserSheet = openAskUserSheet,
-            contextTokens = contextTokens,
+            tokenUsage = contextUsage,
             usageTokenSpeed = usageTokenSpeed,
             generationSpeed = generationSpeed,
             onUpdateContextMeterStyle = { style ->

@@ -316,6 +316,8 @@
   <string name="chat_page_video_recognition_failed">Video recognition failed</string>
   <string name="chat_page_context_limit_reached">Context limit reached. Compress the history or start a new conversation</string>
   <string name="chat_page_context_meter_absolute">%1$s / %2$s</string>
+  <string name="chat_page_context_meter_input" translatable="false">Input</string>
+  <string name="chat_page_context_meter_output" translatable="false">Output</string>
   <string name="chat_page_context_meter_max">MAX</string>
   <string name="chat_page_conversation_system_prompt">Conversation System Prompt</string>
   <string name="chat_page_conversation_system_prompt_clear">Clear</string>
@@ -2140,7 +2142,9 @@
   <string name="setting_provider_page_context_length_custom">Custom</string>
   <string name="setting_provider_page_context_block">Block sending at MAX</string>
   <string name="setting_provider_page_context_block_desc">When off, reaching MAX only shows a warning and messages are still sent</string>
-  <string name="setting_provider_page_context_max">Hard limit (MAX)</string>
+  <string name="setting_provider_page_context_max">Input limit (MAX)</string>
+  <string name="setting_provider_page_output_max">Output limit</string>
+  <string name="setting_provider_page_output_max_hint">Output progress reference only; does not change generation parameters. Default: 65536 tokens. Clear to restore the default.</string>
   <string name="setting_provider_page_context_threshold_use_preset">Use preset</string>
   <string name="setting_provider_page_context_threshold_hint">MAX is the model\'s context window limit. Leave blank to disable.</string>
   <string name="setting_provider_page_context_thresholds">Context alerts</string>

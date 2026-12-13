@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.ModelSnapshot
 import me.rerere.ai.ui.UIMessage
@@ -169,7 +170,14 @@ data class MessageNode(
  * 最近一次回复结束时的上下文占用（token），取不到时返回 null。
  * 之后又插入了压缩检查点的话，记录的占用已经过时，同样返回 null。
  */
-fun Conversation.lastContextTokens(): Int? {
+fun Conversation.lastContextTokens(): Int? =
+    lastContextUsage()?.let { it.promptTokens + it.completionTokens }
+
+/**
+ * 上下文进度使用的最近一次请求用量，保留输入与输出各自的 token 数。
+ * 与 MAX 门限使用同一套检查点规则，不使用多步累计值或压缩前的用量。
+ */
+fun Conversation.lastContextUsage(): TokenUsage? {
     // 流式输出时每来一个 token 都会调用这里, 所以不构造 currentMessages 那份完整副本
     fun MessageNode.selected(): UIMessage = messages[selectIndex]
     // 压缩时检查点插在保留的尾部消息之前，尾部那些旧回复的 usage 算的是压缩前的上下文，
@@ -183,7 +191,7 @@ fun Conversation.lastContextTokens(): Int? {
         val message = node.selected()
         if (message.isContextCheckpoint) return null
         if (message.role == MessageRole.ASSISTANT) {
-            val usage = message.contextTokens() ?: return@forEach
+            val usage = message.lastRequestUsage() ?: return@forEach
             if (checkpoint == null) return usage
             val updatedAt = message.finishedAt ?: message.createdAt
             return if (updatedAt > checkpoint.createdAt) usage else null

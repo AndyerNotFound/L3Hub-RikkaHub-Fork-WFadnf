@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
@@ -134,8 +135,8 @@ fun ChatInput(
     todos: List<TodoItem> = emptyList(),
     // 用户手动改清单（点完成、加一条、取消一条）; null 表示这张卡片只读
     onTodosChange: ((List<TodoItem>) -> Unit)? = null,
-    // 当前会话已占用的上下文 token(最近一次回复的真实用量)
-    contextTokens: Int? = null,
+    // 最近一次请求的真实用量，输入与输出分别显示，不用多步累计值
+    tokenUsage: TokenUsage? = null,
     usageTokenSpeed: Float? = null,
     // 本轮生成速度：上下文预警栏右侧的车速仪表盘读它取指针与满刻度
     generationSpeed: GenerationSpeed,
@@ -514,8 +515,9 @@ fun ChatInput(
             }
             if (chatModel != null && settings.displaySetting.contextMeterStyle != ContextMeterStyle.OFF) {
                 ContextMeterSwitcher(
-                    tokens = contextTokens,
+                    usage = tokenUsage,
                     maxTokens = chatModel.maxContextTokens,
+                    maxOutputTokens = chatModel.maxOutputTokens,
                     style = settings.displaySetting.contextMeterStyle,
                     onStyleChange = onUpdateContextMeterStyle,
                     onShowUsage = onShowUsage,

@@ -1,0 +1,134 @@
+package me.rerere.rikkahub.ui.components.ai
+
+import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import me.rerere.ai.core.TokenUsage
+import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
+import me.rerere.rikkahub.ui.context.LocalSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class ContextUsageMeterTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val usage = TokenUsage(promptTokens = 250, completionTokens = 128)
+
+    @Test
+    fun `bar places input and output on two lines with independent percentages`() {
+        host {
+            ContextUsageMeter(usage = usage, maxTokens = 1_000, onShowUsage = {})
+        }
+
+        val input = compose.onNodeWithText("Input", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val output = compose.onNodeWithText("Output", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(output.top > input.top)
+        compose.onNodeWithText("250 / 1K · 25%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("128 / 65.5K · 0%", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `ring keeps input and output side by side at narrow phone width`() {
+        host(width = 320) {
+            ContextUsageRing(
+                usage = usage,
+                maxTokens = 1_000,
+                onShowUsage = {},
+                speedIndicator = { Box(Modifier.size(30.dp)) },
+            )
+        }
+
+        val input = compose.onNodeWithContentDescription(
+            "Input, 250 / 1K · 25%", useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
+        val output = compose.onNodeWithContentDescription(
+            "Output, 128 / 65.5K · 0%", useUnmergedTree = true,
+        ).getUnclippedBoundsInRoot()
+        assertEquals(input.top, output.top)
+        assertEquals(input.bottom, output.bottom)
+        assertTrue(input.right <= output.left)
+        compose.onNodeWithText("Input", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Output", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `custom output limit changes output percentage without changing input`() {
+        host {
+            ContextUsageRing(
+                usage = usage,
+                maxTokens = 1_000,
+                maxOutputTokens = 512,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithContentDescription(
+            "Input, 250 / 1K · 25%", useUnmergedTree = true,
+        ).assertExists()
+        compose.onNodeWithContentDescription(
+            "Output, 128 / 512 · 25%", useUnmergedTree = true,
+        ).assertExists()
+    }
+
+    @Test
+    fun `clicking the paired rings opens usage once`() {
+        var openings = 0
+        host {
+            ContextUsageRing(usage = usage, maxTokens = 1_000, onShowUsage = { openings++ })
+        }
+
+        compose.onNode(hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(1, openings) }
+    }
+
+    @Test
+    fun `missing usage shows two empty rings`() {
+        host {
+            ContextUsageRing(usage = null, maxTokens = 1_000, onShowUsage = {})
+        }
+
+        compose.onNodeWithContentDescription(
+            "Input, 0 / 1K · 0%", useUnmergedTree = true,
+        ).assertExists()
+        compose.onNodeWithContentDescription(
+            "Output, 0 / 65.5K · 0%", useUnmergedTree = true,
+        ).assertExists()
+    }
+
+    private fun host(width: Int = 360, content: @Composable () -> Unit) {
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalSettings provides Settings(
+                    providers = emptyList(),
+                    displaySetting = DisplaySetting(binaryUnits = false),
+                ),
+            ) {
+                MaterialTheme(motionScheme = SnapTestMotionScheme) {
+                    Box(Modifier.width(width.dp)) { content() }
+                }
+            }
+        }
+    }
+}

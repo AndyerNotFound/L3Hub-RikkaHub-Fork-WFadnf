@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
+import me.rerere.ai.provider.DEFAULT_MAX_OUTPUT_TOKENS
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
@@ -865,6 +866,8 @@ private fun ModelContextMaxSettings(
 ) {
     val max = model.maxContextTokens
     val draft = rememberNumberDraft(max)
+    val outputMax = model.maxOutputTokens.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT_TOKENS
+    val outputDraft = rememberNumberDraft(outputMax)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -910,6 +913,36 @@ private fun ModelContextMaxSettings(
         }
         Text(
             text = stringResource(R.string.setting_provider_page_context_threshold_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.setting_provider_page_output_max),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            NumberDraftField(
+                draft = outputDraft,
+                externalValue = outputMax,
+                onCommit = { value ->
+                    onModelChange(model.copy(maxOutputTokens = value ?: DEFAULT_MAX_OUTPUT_TOKENS))
+                },
+                modifier = Modifier.width(136.dp),
+                maxDigits = 8,
+                suffix = "tokens",
+                placeholder = DEFAULT_MAX_OUTPUT_TOKENS.toString(),
+                accepts = { it > 0 },
+                commitEmpty = true,
+                resetOnFocusLost = true,
+            )
+        }
+        Text(
+            text = stringResource(R.string.setting_provider_page_output_max_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

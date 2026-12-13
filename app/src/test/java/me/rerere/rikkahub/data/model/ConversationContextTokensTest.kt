@@ -42,6 +42,7 @@ class ConversationContextTokensTest {
         )
 
         assertEquals(7_600, conversation.lastContextTokens())
+        assertEquals(TokenUsage(promptTokens = 7_500, completionTokens = 100), conversation.lastContextUsage())
     }
 
     @Test
@@ -51,6 +52,7 @@ class ConversationContextTokensTest {
         )
 
         assertEquals(7_100, conversation.lastContextTokens())
+        assertEquals(TokenUsage(promptTokens = 7_000, completionTokens = 100), conversation.lastContextUsage())
     }
 
     @Test
@@ -61,6 +63,7 @@ class ConversationContextTokensTest {
         )
 
         assertNull(conversation.lastContextTokens())
+        assertNull(conversation.lastContextUsage())
     }
 
     @Test
@@ -74,6 +77,7 @@ class ConversationContextTokensTest {
         )
 
         assertNull(conversation.lastContextTokens())
+        assertNull(conversation.lastContextUsage())
     }
 
     @Test
@@ -89,6 +93,7 @@ class ConversationContextTokensTest {
         )
 
         assertEquals(2_600, conversation.lastContextTokens())
+        assertEquals(TokenUsage(promptTokens = 2_500, completionTokens = 100), conversation.lastContextUsage())
     }
 
     @Test
@@ -102,10 +107,58 @@ class ConversationContextTokensTest {
         assertEquals(2_000, conversation.lastContextTokens())
     }
 
-    /** 旧版本按 token 数保留时会把检查点切在一条消息中间，这些会话仍要按 part 下标裁剪请求 */
+    @Test
+    fun `pending reply without usage keeps the preceding measured request`() {
+        val usage = TokenUsage(promptTokens = 20_000, completionTokens = 2_000)
+        val conversation = conversation(
+            assistantMessage(1, lastUsage = usage),
+            UIMessage.user("next").copy(createdAt = at(2)),
+            assistantMessage(3),
+        )
+
+        assertEquals(usage, conversation.lastContextUsage())
+    }
+
+    @Test
+    fun `input and output use only the selected message branch`() {
+        val selected = TokenUsage(promptTokens = 1_000, completionTokens = 200)
+        val node = MessageNode(
+            messages = listOf(
+                assistantMessage(1, lastUsage = TokenUsage(promptTokens = 90_000, completionTokens = 40_000)),
+                assistantMessage(2, lastUsage = selected),
+            ),
+            selectIndex = 1,
+        )
+        val conversation = Conversation(assistantId = Uuid.random(), messageNodes = listOf(node))
+
+        assertEquals(selected, conversation.lastContextUsage())
+    }
+
+    @Test
+    fun `streaming request without a finish time retains separate input and output`() {
+        val usage = TokenUsage(promptTokens = 3_000, completionTokens = 512)
+        val conversation = conversation(assistantMessage(1, lastUsage = usage))
+
+        assertEquals(usage, conversation.lastContextUsage())
+        assertEquals(3_512, conversation.lastContextTokens())
+    }
+
+    @Test
+    fun `latest request with zero output does not inherit previous output`() {
+        val current = TokenUsage(promptTokens = 5_000)
+        val conversation = conversation(
+            assistantMessage(1, lastUsage = TokenUsage(promptTokens = 1_000, completionTokens = 20_000)),
+            assistantMessage(2, lastUsage = current),
+        )
+
+        assertEquals(current, conversation.lastContextUsage())
+        assertEquals(0, conversation.lastContextUsage()?.completionTokens)
+    }
+
     @Test
     fun `returns null without any reply`() {
         assertNull(conversation(UIMessage.user("hi")).lastContextTokens())
+        assertNull(conversation(UIMessage.user("hi")).lastContextUsage())
     }
 
     /** 模型循环手里那条回复比会话里的新，判断门限要按它算 */

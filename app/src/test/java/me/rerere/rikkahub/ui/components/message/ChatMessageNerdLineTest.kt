@@ -65,7 +65,7 @@ class ChatMessageNerdLineTest {
         val openUsage: () -> Unit = { openings++ }
         host {
             ContextUsageMeter(
-                tokens = 120,
+                usage = message.usage,
                 maxTokens = 1_000,
                 onShowUsage = openUsage,
             )

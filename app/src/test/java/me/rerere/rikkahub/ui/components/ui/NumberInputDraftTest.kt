@@ -101,6 +101,41 @@ class NumberInputDraftTest {
     }
 
     @Test
+    fun `output limit accepts positive values and preserves leading zeros`() {
+        val typed = numberInputDraft(65_536).withInput(
+            input = "032768",
+            maxDigits = 8,
+            accepts = { it > 0 },
+            commitEmpty = true,
+        )
+
+        assertTrue(typed.pending)
+        assertEquals(32_768, typed.expected)
+        assertEquals("032768", typed.withExternal(32_768).text)
+    }
+
+    @Test
+    fun `output limit rejects zero and clearing requests the default`() {
+        val draft = numberInputDraft(65_536)
+        val zero = draft.withInput(
+            input = "0",
+            maxDigits = 8,
+            accepts = { it > 0 },
+            commitEmpty = true,
+        )
+        assertFalse(zero.pending)
+
+        val cleared = draft.withInput(
+            input = "",
+            maxDigits = 8,
+            accepts = { it > 0 },
+            commitEmpty = true,
+        )
+        assertTrue(cleared.pending)
+        assertNull(cleared.expected)
+    }
+
+    @Test
     fun `same external value does not touch the draft`() {
         val draft = numberInputDraft(128)
         assertEquals(draft, draft.withExternal(128))

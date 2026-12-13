@@ -4,6 +4,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
+const val DEFAULT_MAX_OUTPUT_TOKENS = 65_536
+
 @Serializable
 data class Model(
     val modelId: String = "",
@@ -31,6 +33,8 @@ data class Model(
     val contextLength: Int = 1_000_000,
     // 上下文 MAX 门限 (token)，null 表示未设置
     val maxContextTokens: Int? = null,
+    // Output 进度的参考上限，只用于显示，不覆盖助手的 maxTokens 请求参数
+    val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     // 到达 MAX 时是否强制阻止发送; 关闭后只提醒, 仍然可以发送
     val enforceMaxContext: Boolean = true,
     // MAX 未设置且此项开启时自动填预设；保持旧设置的字段名

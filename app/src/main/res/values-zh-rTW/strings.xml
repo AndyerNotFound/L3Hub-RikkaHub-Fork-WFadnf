@@ -2370,7 +2370,9 @@
   <string name="setting_provider_page_api_key_number">API Key %d</string>
   <string name="setting_provider_page_context_block">到達 MAX 時阻止傳送</string>
   <string name="setting_provider_page_context_block_desc">關閉後，到達 MAX 僅顯示提示，訊息照常傳送</string>
-  <string name="setting_provider_page_context_max">上限閾值（MAX）</string>
+  <string name="setting_provider_page_context_max">Input 上限（MAX）</string>
+  <string name="setting_provider_page_output_max">Output 上限</string>
+  <string name="setting_provider_page_output_max_hint">僅作 Output 進度參考，不改變生成參數。預設 65536 tokens，清空恢復預設值。</string>
   <string name="setting_provider_page_context_threshold_hint">MAX 為模型的上下文視窗上限，留空即停用</string>
   <string name="setting_provider_page_context_threshold_use_preset">使用預設</string>
   <string name="setting_provider_page_context_thresholds">上下文預警</string>

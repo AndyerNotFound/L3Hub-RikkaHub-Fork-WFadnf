@@ -77,6 +77,24 @@ class ModelDraftStateTest {
     }
 
     @Test
+    fun `output edits survive external writes and reentry reads the saved value`() {
+        val saved = model().copy(maxOutputTokens = 65_536)
+        val initial = (null as ModelDraftState?).reconcile(key, saved, providerLoaded = true)
+        val edited = initial.withModel(initial.model.copy(maxOutputTokens = 32_768))
+
+        val afterExternalWrite = edited.reconcile(
+            key,
+            saved.copy(maxOutputTokens = 8_192),
+            providerLoaded = true,
+        )
+        assertEquals(32_768, afterExternalWrite.model.maxOutputTokens)
+
+        val reentered = (null as ModelDraftState?).reconcile(key, edited.model, providerLoaded = true)
+        assertEquals(32_768, reentered.model.maxOutputTokens)
+        assertEquals(saved.maxContextTokens, reentered.model.maxContextTokens)
+    }
+
+    @Test
     fun `edits made before the provider loads are dropped when it arrives`() {
         // provider 还没读出来时页面上是一张空表单，这时敲进去的东西不能当成用户的编辑
         val loading = (null as ModelDraftState?).reconcile(key, null, providerLoaded = false)

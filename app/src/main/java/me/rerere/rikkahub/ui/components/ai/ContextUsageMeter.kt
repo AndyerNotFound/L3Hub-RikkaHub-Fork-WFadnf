@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.provider.DEFAULT_MAX_OUTPUT_TOKENS
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.Settings
@@ -67,26 +71,27 @@ import kotlin.math.roundToInt
 private const val ALERT_FRACTION = 0.8f
 
 /**
- * 上下文占用进度条
+ * 最近一次请求的输入 / 输出进度，分成上下两行。
  *
- * 只有 MAX 一条: 填满 = 到达性能骤降点, 此时禁止继续发送消息。
+ * Input 使用模型 MAX，Output 使用独立的显示上限，不改变发送与压缩规则。
  *
  * 同时显示绝对值(数字/数字)和百分比，百分比不封顶，可以超过 100%。
  * 点按整块区域打开会话的 Usage 看板。
  */
 @Composable
 fun ContextUsageMeter(
-    tokens: Int?,
+    usage: TokenUsage?,
     maxTokens: Int,
     onShowUsage: () -> Unit,
     modifier: Modifier = Modifier,
+    maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     // 对话还在生成：进度条显示为流动的波浪，停下来后落成静态直条
     running: Boolean = false,
     // 速度指示（车速仪表盘）：内容由调用方给，位置固定在整条的右端
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
-    val used = (tokens ?: 0).coerceAtLeast(0)
-    val limitReached = isContextLimitReached(tokens, maxTokens)
+    val contextTokens = usage?.let { it.promptTokens + it.completionTokens }
+    val limitReached = isContextLimitReached(contextTokens, maxTokens)
 
     Row(
         modifier = modifier
@@ -102,9 +107,15 @@ fun ContextUsageMeter(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ContextMeterRow(
-                label = stringResource(R.string.chat_page_context_meter_max),
-                used = used,
+                label = stringResource(R.string.chat_page_context_meter_input),
+                used = (usage?.promptTokens ?: 0).coerceAtLeast(0),
                 limit = maxTokens,
+                running = running,
+            )
+            ContextMeterRow(
+                label = stringResource(R.string.chat_page_context_meter_output),
+                used = (usage?.completionTokens ?: 0).coerceAtLeast(0),
+                limit = maxOutputTokens,
                 running = running,
             )
             if (limitReached) {
@@ -143,7 +154,7 @@ private fun ContextMeterRow(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = textColor,
-            modifier = Modifier.widthIn(min = 34.dp),
+            modifier = Modifier.widthIn(min = 44.dp),
         )
         WaveProgressBar(
             fraction = fraction,
@@ -165,14 +176,14 @@ private fun ContextMeterRow(
 }
 
 @Composable
-private fun contextMeterText(used: Int, limit: Int): String {
-    val percent = contextPercentValue(used, limit)
+private fun contextMeterText(used: Int, limit: Int, includePercent: Boolean = true): String {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
-    return stringResource(
+    val absolute = stringResource(
         R.string.chat_page_context_meter_absolute,
         used.formatNumber(binaryUnits),
         limit.formatNumber(binaryUnits),
-    ) + " · $percent%"
+    )
+    return if (includePercent) "$absolute · ${contextPercent(used, limit)}" else absolute
 }
 
 private fun contextPercent(used: Int, limit: Int?): String =
@@ -191,32 +202,75 @@ private fun contextMeterColor(fraction: Float): Color {
     }
 }
 
+/** 同一行并排显示 Input、Output 两个独立进度圈，共用一份速度表。 */
 @Composable
 fun ContextUsageRing(
-    tokens: Int?,
+    usage: TokenUsage?,
     maxTokens: Int,
     onShowUsage: () -> Unit,
     modifier: Modifier = Modifier,
-    // 速度指示（车速仪表盘）：内容由调用方给，位置固定在环形图右侧
+    maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
+    // 速度指示（车速仪表盘）：内容由调用方给，位置固定在双圈右侧
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
-    val used = (tokens ?: 0).coerceAtLeast(0)
-    val mainFraction = contextUsageFraction(used, maxTokens).coerceIn(0f, 1f)
-    val limitReached = isContextLimitReached(tokens, maxTokens)
-    val animatedMain by animateFloatAsState(
-        targetValue = mainFraction,
-        label = "contextRingMain",
-    )
-    val mainColor = contextMeterColor(mainFraction)
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+    val contextTokens = usage?.let { it.promptTokens + it.completionTokens }
+    val limitReached = isContextLimitReached(contextTokens, maxTokens)
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onShowUsage)
             .padding(horizontal = 8.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TokenUsageRingStat(
+                label = stringResource(R.string.chat_page_context_meter_input),
+                used = (usage?.promptTokens ?: 0).coerceAtLeast(0),
+                limit = maxTokens,
+                modifier = Modifier.weight(1f),
+            )
+            TokenUsageRingStat(
+                label = stringResource(R.string.chat_page_context_meter_output),
+                used = (usage?.completionTokens ?: 0).coerceAtLeast(0),
+                limit = maxOutputTokens,
+                modifier = Modifier.weight(1f),
+            )
+            speedIndicator?.invoke()
+        }
+        if (limitReached) {
+            Text(
+                text = stringResource(R.string.chat_page_context_limit_reached),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TokenUsageRingStat(
+    label: String,
+    used: Int,
+    limit: Int,
+    modifier: Modifier = Modifier,
+) {
+    val mainFraction = contextUsageFraction(used, limit)
+    val animatedMain by animateFloatAsState(
+        targetValue = mainFraction,
+        label = label,
+    )
+    val mainColor = contextMeterColor(mainFraction)
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+    val description = "$label, ${contextMeterText(used, limit)}"
+
+    Row(
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -240,7 +294,7 @@ fun ContextUsageRing(
                 )
             }
             Text(
-                text = contextPercent(used, maxTokens),
+                text = contextPercent(used, limit),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 9.sp,
                 fontFamily = FontFamily.Monospace,
@@ -248,55 +302,28 @@ fun ContextUsageRing(
                 maxLines = 1,
             )
         }
-        speedIndicator?.invoke()
         Column(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            RingValueRow(
-                label = stringResource(R.string.chat_page_context_meter_max),
-                used = used,
-                limit = maxTokens,
-                color = mainColor,
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (limitReached) {
-                Text(
-                    text = stringResource(R.string.chat_page_context_limit_reached),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            Text(
+                text = contextMeterText(used, limit, includePercent = false),
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (mainFraction >= ALERT_FRACTION) mainColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    }
-}
-
-@Composable
-private fun RingValueRow(
-    label: String,
-    used: Int,
-    limit: Int,
-    color: Color,
-) {
-    val fraction = contextUsageFraction(used, limit)
-    val text = contextMeterText(used, limit)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (fraction >= ALERT_FRACTION) color else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -322,17 +349,19 @@ private val ContextMeterSwipeBlur = 6.dp
  */
 @Composable
 fun ContextMeterSwitcher(
-    tokens: Int?,
+    usage: TokenUsage?,
     maxTokens: Int?,
     style: ContextMeterStyle,
     onStyleChange: (ContextMeterStyle) -> Unit,
     onShowUsage: () -> Unit,
     modifier: Modifier = Modifier,
+    maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     running: Boolean = false,
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
     // 没有 MAX（或 MAX 非正）就没有分母，也没有可画的条：直接不占位
     val limit = maxTokens?.takeIf { it > 0 } ?: return
+    val outputLimit = maxOutputTokens.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT_TOKENS
 
     val scope = rememberCoroutineScope()
     // 0 = 直条在中间，1 = 环形在中间。拖动时直接改它、只在绘制阶段读：
@@ -419,8 +448,9 @@ fun ContextMeterSwitcher(
             contentAlignment = Alignment.Center,
         ) {
             ContextUsageRing(
-                tokens = tokens,
+                usage = usage,
                 maxTokens = limit,
+                maxOutputTokens = outputLimit,
                 onShowUsage = onShowUsage,
                 modifier = Modifier.padding(horizontal = 4.dp),
                 speedIndicator = speedIndicator,
@@ -435,8 +465,9 @@ fun ContextMeterSwitcher(
             contentAlignment = Alignment.Center,
         ) {
             ContextUsageMeter(
-                tokens = tokens,
+                usage = usage,
                 maxTokens = limit,
+                maxOutputTokens = outputLimit,
                 onShowUsage = onShowUsage,
                 modifier = Modifier.padding(horizontal = 4.dp),
                 running = running && barOnScreen,
@@ -453,17 +484,22 @@ private fun ContextUsageMeterPreview() {
         MaterialTheme {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ContextUsageMeter(
-                    tokens = 62_000,
+                    usage = TokenUsage(promptTokens = 62_000, completionTokens = 8_000),
                     maxTokens = 200_000,
                     onShowUsage = {},
                 )
                 ContextUsageMeter(
-                    tokens = 168_000,
+                    usage = TokenUsage(promptTokens = 168_000, completionTokens = 54_000),
                     maxTokens = 200_000,
                     onShowUsage = {},
                 )
                 ContextUsageMeter(
-                    tokens = 210_000,
+                    usage = TokenUsage(promptTokens = 210_000, completionTokens = 70_000),
+                    maxTokens = 200_000,
+                    onShowUsage = {},
+                )
+                ContextUsageRing(
+                    usage = TokenUsage(promptTokens = 62_000, completionTokens = 8_000),
                     maxTokens = 200_000,
                     onShowUsage = {},
                 )
