@@ -25,10 +25,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
@@ -42,8 +47,8 @@ val ScrollFadeCardWindowHeight: Dp = 100.dp
 /** 上下渐变遮罩有多高 */
 private val ScrollFadeMaskHeight: Dp = 40.dp
 
-/** 离底部多近算「还在贴底」，用户往上翻过就不再抢滚动 */
-private const val FollowBottomSlackPx = 8f
+private const val FollowIdleMillis = 200L
+private enum class WindowFollow { Locked, Paused, AtBottom }
 
 /**
  * 一扇带渐变遮罩的可滚窗口。
@@ -123,17 +128,47 @@ fun ScrollFadeWindow(
         label = "scrollFadeMaskBottom",
     )
 
-    // 还在封顶就跟着贴底：窗口里看到的始终是最新那一段。
-    // 用户自己往上翻过就不再抢滚动，否则读一半会被顶回底部
-    var followBottom by remember { mutableStateOf(true) }
-    LaunchedEffect(scrollState, windowed) {
-        if (!windowed) return@LaunchedEffect
-        snapshotFlow { scrollState.value to scrollState.maxValue }.collect { (value, max) ->
-            if (max > 0) followBottom = value >= max - FollowBottomSlackPx
+    val followModifier = if (open && windowed) {
+        val mode = remember(scrollState) { mutableStateOf(WindowFollow.Locked) }
+        val connection = remember(scrollState) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    // 包括松手后的惯性滚动。内容增高和 scrollTo 不派发嵌套滚动。
+                    if (consumed.y > 0f) {
+                        mode.value = WindowFollow.Paused
+                    } else if (consumed.y < 0f && !scrollState.canScrollForward) {
+                        mode.value = WindowFollow.AtBottom
+                    }
+                    return Offset.Zero
+                }
+            }
         }
-    }
-    LaunchedEffect(contentHeightPx, windowed) {
-        if (windowed && followBottom) scrollState.scrollTo(scrollState.maxValue)
+        LaunchedEffect(scrollState) {
+            // 触底后只等滚动停止，新增内容不重置计时。
+            snapshotFlow { mode.value == WindowFollow.AtBottom && !scrollState.isScrollInProgress }
+                .collectLatest { idle ->
+                    if (idle) {
+                        delay(FollowIdleMillis)
+                        if (mode.value == WindowFollow.AtBottom && !scrollState.isScrollInProgress) {
+                            mode.value = WindowFollow.Locked
+                        }
+                    }
+                }
+        }
+        LaunchedEffect(scrollState) {
+            snapshotFlow {
+                if (mode.value == WindowFollow.Locked && !scrollState.isScrollInProgress) scrollState.maxValue else null
+            }.collect { end ->
+                if (end != null && end != Int.MAX_VALUE && scrollState.value < end) scrollState.scrollTo(end)
+            }
+        }
+        Modifier.nestedScroll(connection)
+    } else {
+        Modifier
     }
 
     Box(
@@ -197,6 +232,7 @@ fun ScrollFadeWindow(
                 }
             )
             .clipToBounds()
+            .then(followModifier)
             // capPx 为 null 时这一帧只量自然高度，不能把无限高度交给 verticalScroll。
             .then(if (capPx != null) Modifier.verticalScroll(scrollState) else Modifier)
     ) {
