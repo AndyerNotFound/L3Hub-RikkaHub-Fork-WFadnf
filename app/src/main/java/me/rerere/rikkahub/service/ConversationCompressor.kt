@@ -54,7 +54,7 @@ internal class ConversationCompressor(
     ): Job = launchJob(conversationId, keepAliveInBackground, activity, block)
 
     /**
-     * 回复结束后上下文占用达到助手的门限时开一个任务自动压缩，返回这个任务；不需要压缩时返回 null。
+     * 回复结束后 Input 用量达到助手的门限时开一个任务自动压缩，返回这个任务；不需要压缩时返回 null。
      * 上一轮失败或被停止时队列是暂停的，这时不压缩，等用户恢复队列、下一轮结束后再看。
      */
     internal fun launchAutoCompressIfNeeded(session: ConversationSession): Job? {
@@ -129,11 +129,11 @@ internal class ConversationCompressor(
         return job
     }
 
-    /** 上下文占用是否已经达到这个助手的自动压缩门限 */
-    internal fun reachesAutoCompressThreshold(model: Model, assistant: Assistant, contextTokens: Int?): Boolean {
-        if (!assistant.autoCompress || contextTokens == null) return false
+    /** 最近一次请求的 Input 是否已经达到这个助手的自动压缩门限，不计 Output。 */
+    internal fun reachesAutoCompressThreshold(model: Model, assistant: Assistant, inputTokens: Int?): Boolean {
+        if (!assistant.autoCompress || inputTokens == null) return false
         val limit = model.autoCompressTriggerTokens(assistant) ?: return false
-        return contextTokens >= limit
+        return inputTokens >= limit
     }
 
     /**

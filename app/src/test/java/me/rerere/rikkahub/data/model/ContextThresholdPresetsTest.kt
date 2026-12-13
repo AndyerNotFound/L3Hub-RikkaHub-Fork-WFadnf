@@ -1,7 +1,10 @@
 package me.rerere.rikkahub.data.model
 
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
+import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,5 +53,25 @@ class ContextThresholdPresetsTest {
         assertEquals(524_288, model.maxContextTokens)
         val saved = JsonInstant.encodeToJsonElement(Model.serializer(), model).jsonObject
         assertFalse("warnContextTokens" in saved)
+    }
+
+    @Test
+    fun `legacy MAX value becomes the input limit without conversion or storage migration`() {
+        val model = JsonInstant.decodeFromString<Model>(
+            """{"modelId":"legacy-model","maxContextTokens":100000,"contextThresholdsAuto":true}""",
+        ).withContextMaxPreset()
+        val reply = UIMessage.assistant("reply").copy(
+            lastUsage = TokenUsage(promptTokens = 70_000, completionTokens = 40_000),
+        )
+
+        assertEquals(100_000, model.maxContextTokens)
+        assertEquals(80_000, model.autoCompressTriggerTokens(Assistant(autoCompressRatio = 0.8f)))
+        assertFalse(isContextLimitReached(reply.contextTokens(), model.maxContextTokens))
+        val fullReply = reply.copy(lastUsage = TokenUsage(promptTokens = 100_000))
+        assertTrue(isContextLimitReached(fullReply.contextTokens(), model.maxContextTokens))
+
+        val saved = JsonInstant.encodeToJsonElement(Model.serializer(), model).jsonObject
+        assertEquals("100000", saved.getValue("maxContextTokens").jsonPrimitive.content)
+        assertEquals(model, JsonInstant.decodeFromString<Model>(saved.toString()).withContextMaxPreset())
     }
 }

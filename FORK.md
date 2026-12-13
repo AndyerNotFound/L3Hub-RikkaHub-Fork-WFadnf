@@ -65,13 +65,13 @@ app/.../ui/components/ui/ToolRuntimeSheet.kt     全屏抽屉
 
 ## 上下文预警进度条（fork 新增）
 
-输入框上方一条进度条，以模型上的 MAX 门限为分母：
+输入框上方的 Input 进度，以模型上的 Input MAX 门限为分母：
 
 | 条 | 含义 | 配置 |
 |---|---|---|
-| `MAX` | 硬上限，到达后禁止继续发送消息 | 模型编辑页 → 上限阈值（MAX） |
+| `Input` | 输入硬上限，到达后禁止继续发送消息 | 模型编辑页 → Input 上限（MAX） |
 
-- 当前占用取最近一次回复的真实用量（`prompt + completion`，即 `Conversation.lastContextTokens()`），新会话或刚压缩完显示 0
+- 门限占用取最近一次请求的 Input（`promptTokens`，即 `Conversation.lastContextTokens()`），含缓存输入、不计 Output；新会话或刚压缩完显示 0。Output 与总量统计仍独立保留
 - 点按进度条在百分比和绝对值（`12.3K / 200K`）之间切换，选择存在 `DisplaySetting.contextMeterAbsolute`
 - 占用 ≥ 80% 转提醒色，满格转 error 色并显示提示
 - 模型没有正的 MAX（留空或 0）时整块不显示
@@ -79,6 +79,7 @@ app/.../ui/components/ui/ToolRuntimeSheet.kt     全屏抽屉
 
 改动文件（`Model.maxContextTokens` 是可空字段，旧设置 JSON 缺字段时按 null 处理，向后兼容；
 更早版本写在设置里的 WARN 门限读盘时忽略，不参与任何计算）：
+旧 MAX 数值直接沿用为 Input 上限，保留 `maxContextTokens` 存储字段，不清空、不换算、不改数据库版本。
 
 ```
 ai/.../provider/Model.kt                        maxContextTokens
@@ -281,7 +282,7 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 
 助手 → 记忆 → 「自动压缩」：开关与触发比例（`Assistant.autoCompressRatio`，50%–95%，按 5% 取整）。
 用户偏好是每个助手各自一套，所以设置不放在全局偏好里。触发点只有一条口径：
-`Model.autoCompressTriggerTokens()` = 比例 × 模型 MAX，四舍五入到 token；没有正的 MAX 就不自动压缩，
+`Model.autoCompressTriggerTokens()` = 比例 × 模型 Input MAX，四舍五入到 token；没有正的 MAX 就不自动压缩，
 不再有 WARN 预警线，也不再用上下文窗口兜底。时机与压缩范围全部采用上游 2026-11-10 的两个提交
 （`0cd90ef12` 按占比自动压缩、`bcc649abc` 一轮中途自动压缩），fork 不再自带预算与截断算法，也不再有「循环压缩」
 与「压缩后保留条数」两个选项——上游核心在一轮中途本来就会再压，自动压缩也不留保留区。
@@ -289,13 +290,13 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 | 项 | 说明 |
 |---|---|
 | 触发时机 | 回复结束后、派发收件箱之前检查一次；一轮中途每批工具执行完再检查一次，达到比例就压缩，之后的步骤写进检查点后面新的一条回复 |
-| 判据 | 最近一次请求的 usage（`lastContextTokens()` / `contextTokens()`）达到触发点（比例 × 模型 MAX）；检查点之前的 usage 不算数 |
+| 判据 | 最近一次请求的 Input（`promptTokens`，`lastContextTokens()` / `contextTokens()`）达到触发点（比例 × 模型 Input MAX）；缓存输入只计一次、不计 Output，检查点之前的 usage 不算数 |
 | 任务槽 | 压缩与生成共用会话任务槽（`SessionActivity.Compressing`）：期间新消息照常排队、停止生成可取消、重新生成先取消它。不再有 `compressMutex` 与上下文指纹 |
 | 压缩范围 | 上一个检查点之后到末尾；手动压缩可另填保留条数，自动压缩不留保留区，整段进摘要 |
 | 摘要输入 | 上一个检查点加检查点之后的原文；检查点之前的原文不再重发 |
 | 摘要 | 与手动压缩共用 `insertCompressionCheckpoint`，在原位置插入 `isContextCheckpoint` 摘要消息；请求按正常对话组装，前缀与上一轮一致 |
 | 状态 | `SessionActivity.Compressing` 让最后一条消息不再显示生成中；前台通知与 Live Update 显示「正在压缩……」 |
-| 上下文已满 | 到达 MAX 后确认发送会先弹窗；开了自动压缩则先放行，由压缩处理 |
+| Input 已满 | Input 到达 MAX 后确认发送会先弹窗；开了自动压缩则先放行，由压缩处理 |
 | 限制 | provider 在流式输出中途才报超限时，这一轮直接失败：不再整轮重跑，也不再重装这一步 |
 
 实现位置：

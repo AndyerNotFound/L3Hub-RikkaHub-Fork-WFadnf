@@ -60,10 +60,10 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn("clearAndSetSemantics { contentDescription = description }", stat)
         self.assertIn('val description = "$label, ${contextMeterText(used, limit)}"', stat)
 
-    def test_both_views_keep_total_context_warnings_and_one_shared_usage_action(self):
+    def test_both_views_use_input_only_warnings_and_one_shared_usage_action(self):
         for section in (self.bar, self.ring):
-            self.assertIn("usage?.let { it.promptTokens + it.completionTokens }", section)
-            self.assertIn("isContextLimitReached(contextTokens, maxTokens)", section)
+            self.assertIn("isContextLimitReached(usage?.promptTokens, maxTokens)", section)
+            self.assertNotIn("it.promptTokens + it.completionTokens", section)
             self.assertIn("R.string.chat_page_context_limit_reached", section)
             self.assertIn(".clickable(onClick = onShowUsage)", section)
             self.assertNotIn("chat_page_context_meter_max", section)
@@ -83,7 +83,8 @@ class ChatTokenMeterTest(unittest.TestCase):
         page = (APP / "ui/pages/chat/ChatPage.kt").read_text(encoding="utf-8")
         self.assertIn("state.conversationState.value.lastContextUsage()", page)
         self.assertIn("tokenUsage = contextUsage,", page)
-        self.assertIn("contextUsage?.let { it.promptTokens + it.completionTokens }", page)
+        self.assertIn("val contextTokens = contextUsage?.promptTokens", page)
+        self.assertNotIn("contextUsage?.let { it.promptTokens + it.completionTokens }", page)
         chat_input = (AI / "ChatInput.kt").read_text(encoding="utf-8")
         self.assertIn("tokenUsage: TokenUsage? = null,", chat_input)
         self.assertIn("usage = tokenUsage,", chat_input)

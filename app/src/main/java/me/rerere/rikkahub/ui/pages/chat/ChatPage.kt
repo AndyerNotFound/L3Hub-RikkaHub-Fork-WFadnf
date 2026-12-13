@@ -515,7 +515,7 @@ private fun ChatPageContent(
     val contextUsage by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.lastContextUsage() }
     }
-    val contextTokens = contextUsage?.let { it.promptTokens + it.completionTokens }
+    val contextTokens = contextUsage?.promptTokens
     val lastUsageMessage by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.currentMessages.lastOrNull { it.usage != null } }
     }

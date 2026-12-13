@@ -49,11 +49,11 @@
   },
   "context_meter": {
     "usage_title": "Context usage",
-    "context_used": "Current usage",
+    "context_used": "Current Input",
     "prompt_tokens": "Prompt tokens",
     "completion_tokens": "Completion tokens",
     "cached_tokens": "Cached tokens",
     "no_usage": "No usage recorded yet",
-    "limit_reached": "The MAX threshold is reached; compress the context before sending"
+    "limit_reached": "Input has reached MAX; compress the context before sending"
   }
 }

@@ -7,7 +7,7 @@ import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.data.model.lastContextTokens
 
-/** 当前会话是否已经到达模型的 MAX 上下文门限 */
+/** 当前会话最近一次请求的 Input 是否已经到达模型的 MAX 门限 */
 internal fun ConversationSession.maxContextReached(settingsStore: SettingsStore): Boolean {
     val conversation = state.value
     val model = settingsStore.settingsFlow.value.getChatModelOf(conversation)

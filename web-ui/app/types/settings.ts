@@ -124,7 +124,7 @@ export interface ProviderModel {
   tools?: BuiltInTool[];
   /** 上下文窗口大小（token） */
   contextLength?: number;
-  /** 性能骤降点门限，到达后禁止发送 */
+  /** Input MAX 上限（含缓存输入、不含 Output）；沿用旧字段和数值 */
   maxContextTokens?: number | null;
   enforceMaxContext?: boolean;
   [key: string]: unknown;

@@ -1,7 +1,7 @@
 import type { MessageDto } from "~/types";
 
 /**
- * 最近一次请求结束时的上下文占用（prompt + completion）。
+ * 门限使用的最近一次请求 Input token 数（含缓存输入、不含 Output）。
  *
  * 压缩检查点之前的 usage 算的是压缩前的上下文，不能作为当前占用；
  * 只有检查点生成之后还在更新的回复才作数。找不到时返回 null。
@@ -22,7 +22,7 @@ export function getContextTokens(messages: MessageDto[]): number | null {
     const usage = message.lastUsage ?? message.usage;
     if (!usage) continue;
 
-    const tokens = usage.promptTokens + usage.completionTokens;
+    const tokens = usage.promptTokens;
     if (!checkpointCreatedAt) {
       return tokens;
     }

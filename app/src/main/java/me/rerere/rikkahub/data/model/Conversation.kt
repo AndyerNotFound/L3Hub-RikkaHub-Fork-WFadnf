@@ -167,11 +167,11 @@ data class MessageNode(
 }
 
 /**
- * 最近一次回复结束时的上下文占用（token），取不到时返回 null。
+ * 门限使用的最近一次请求 Input token 数（含缓存输入、不含 Output），取不到时返回 null。
  * 之后又插入了压缩检查点的话，记录的占用已经过时，同样返回 null。
  */
 fun Conversation.lastContextTokens(): Int? =
-    lastContextUsage()?.let { it.promptTokens + it.completionTokens }
+    lastContextUsage()?.promptTokens
 
 /**
  * 上下文进度使用的最近一次请求用量，保留输入与输出各自的 token 数。

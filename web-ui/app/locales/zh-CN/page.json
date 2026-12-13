@@ -49,11 +49,11 @@
   },
   "context_meter": {
     "usage_title": "上下文占用",
-    "context_used": "当前占用",
+    "context_used": "当前 Input",
     "prompt_tokens": "输入 token",
     "completion_tokens": "输出 token",
     "cached_tokens": "缓存命中",
     "no_usage": "暂无用量记录",
-    "limit_reached": "已达到 MAX 门限，继续发送前请先压缩上下文"
+    "limit_reached": "Input 已达到 MAX 门限，继续发送前请先压缩上下文"
   }
 }

@@ -237,8 +237,8 @@
 
 | 功能 | 入口 | 说明 |
 | --- | --- | --- |
-| 用量样式 | 设置 → 偏好设置 → 界面 → 上下文预警 | `BAR` / `RING` / `OFF` 三档；条与环都只按模型的 MAX 一个门限画 |
-| 占用量 | — | 取最近一次回复的真实用量（prompt + completion）；新会话或刚压缩完显示 0 |
+| 用量样式 | 设置 → 偏好设置 → 界面 → 上下文预警 | `BAR` / `RING` / `OFF` 三档；Input 按模型的 MAX 门限，Output 使用独立显示上限 |
+| 占用量 | — | 门限只看最近一次请求的 Input（promptTokens，含缓存输入、不含 Output）；新会话或刚压缩完显示 0，Output 与总量统计独立保留 |
 | 绝对值 / 百分比 | 点按用量条 | 在百分比与 `12.3K / 200K` 之间切换，选择存 `contextMeterAbsolute` |
 | 状态色 | — | 占用 ≥ 80% 转提醒色；满格转 error 色并显示提示 |
 | 样式切换 | 左右滑动 | 带动态模糊的样式切换 |
@@ -333,11 +333,12 @@
 
 | 门限 | 含义 | 行为 |
 | --- | --- | --- |
-| MAX | 到达后禁止继续发送 | 发送时 toast、`ChatService.sendMessage`、语音入队、队列派发四处硬拦截；`Model.enforceMaxContext` 关闭后只提示不拦截 |
+| Input MAX | Input 到达后禁止继续发送 | 发送时 toast、`ChatService.sendMessage`、语音入队、队列派发四处硬拦截；`Model.enforceMaxContext` 关闭后只提示不拦截 |
 
 | 功能 | 入口 | 说明 |
 | --- | --- | --- |
-| 门限输入 | 模型编辑页 → 上下文预警 | 删掉上游“上下文长度”整段，只保留一个 MAX 数字输入；留空表示不设上限 |
+| 门限输入 | 模型编辑页 → 上下文预警 | MAX 数字是 Input 上限；留空表示不设上限 |
+| 旧值兼容 | 设置读取 / 备份恢复 | 原 MAX 数值直接沿用为 Input 上限，保留 `maxContextTokens` 字段，不清空、不换算、不改数据库版本 |
 | 预设 | 模型编辑页 | `data/model/ContextThresholdPresets.kt` 只填 MAX，基准 `524288`，按模型已知窗口的 90% 封顶、下限 1；`contextThresholdsAuto` 为真且 MAX 为空时才填，已有 MAX 原样保留，用户手填后不再覆盖，页面提供“使用预设”恢复 |
 | 新建模型 | 自动模式下新建 | 与读盘同一条路径，未手填 MAX 的新模型也会拿到预设 |
 | 隐藏预警条 | 设置 → 偏好设置 → 界面 | 关闭后把 `contextMeterStyle` 置为 `OFF`，输入框上方的用量条整行隐藏 |
@@ -354,15 +355,15 @@
 | --- | --- |
 | 入口 | 助手 → 记忆 → 自动压缩；开关与触发比例（`autoCompressRatio`，50%–95%，按 5% 取整） |
 | 配置粒度 | 每个助手一套，不放在全局偏好里 |
-| 触发点 | `Model.autoCompressTriggerTokens()` = 比例 × 模型 MAX，四舍五入到 token；没有正的 MAX 就不自动压缩，不再有 WARN 预警线，也不用窗口兜底 |
+| 触发点 | `Model.autoCompressTriggerTokens()` = 比例 × 模型 Input MAX，四舍五入到 token；没有正的 MAX 就不自动压缩，不再有 WARN 预警线，也不用窗口兜底 |
 | 时机 | 回复结束后、派发收件箱之前检查一次；一轮中途每批工具执行完再检查一次 |
-| 判据 | 最近一次请求的 usage 达到触发点；检查点之前的 usage 不算数 |
+| 判据 | 最近一次请求的 Input（promptTokens，缓存输入只计一次、不计 Output）达到触发点；检查点之前的 usage 不算数 |
 | 任务槽 | 压缩与生成共用会话任务槽 `SessionActivity.Compressing`：期间新消息照常排队、停止生成可取消、重新生成先取消它 |
 | 压缩范围 | 上一个检查点之后到末尾；自动压缩不留保留区，整段进摘要；手动压缩可另填保留条数 |
 | 摘要输入 | 上一个检查点加检查点之后的原文；检查点之前的原文不再重发 |
 | 写入 | 与手动压缩共用 `insertCompressionCheckpoint`，在原位置插入 `isContextCheckpoint` 摘要消息 |
 | 状态 | 最后一条消息不再显示生成中；前台通知与 Live Update 显示“正在压缩……” |
-| 上下文已满 | 到达 MAX 后确认发送会先弹窗；开了自动压缩则先放行，由压缩处理 |
+| Input 已满 | Input 到达 MAX 后确认发送会先弹窗；开了自动压缩则先放行，由压缩处理 |
 | 限制 | provider 在流式输出中途才报超限时，这一轮直接失败，不整轮重跑、不重装这一步 |
 
 ### 5.3 消息队列与强制插话

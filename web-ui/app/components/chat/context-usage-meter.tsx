@@ -92,7 +92,7 @@ function UsageDetails({
           <span>{t("context_meter.context_used")}</span>
           <span className="text-foreground font-mono tabular-nums">
             {formatTokenCount(used)}
-            {model?.contextLength ? ` / ${formatTokenCount(model.contextLength)}` : ""}
+            {model?.maxContextTokens ? ` / ${formatTokenCount(model.maxContextTokens)}` : ""}
           </span>
         </div>
       ) : null}
@@ -215,7 +215,7 @@ export function ContextUsageMeter({ messages, model, className }: ContextUsageMe
             className,
           )}
         >
-          <MeterRow label="MAX" used={usedTokens} limit={maxTokens} />
+          <MeterRow label="Input" used={usedTokens} limit={maxTokens} />
           {limitReached ? (
             <p className="text-destructive text-[11px] leading-tight">
               {t("context_meter.limit_reached")}

@@ -314,7 +314,7 @@
   <string name="chat_page_ocr_processing">Reading image %1$d of %2$d…</string>
   <string name="chat_page_video_recognition_processing">Reading video %1$d of %2$d…</string>
   <string name="chat_page_video_recognition_failed">Video recognition failed</string>
-  <string name="chat_page_context_limit_reached">Context limit reached. Compress the history or start a new conversation</string>
+  <string name="chat_page_context_limit_reached">Input limit reached. Compress the history or start a new conversation</string>
   <string name="chat_page_context_meter_absolute">%1$s / %2$s</string>
   <string name="chat_page_context_meter_input" translatable="false">Input</string>
   <string name="chat_page_context_meter_output" translatable="false">Output</string>
@@ -327,7 +327,7 @@
   <string name="chat_page_details_assistant">Assistant</string>
   <string name="chat_page_details_button">Details</string>
   <string name="chat_page_details_collapse">Collapse details</string>
-  <string name="chat_page_details_context">Context</string>
+  <string name="chat_page_details_context">Input</string>
   <string name="chat_page_details_injection">Prompt injection</string>
   <string name="chat_page_details_injection_empty">No injections triggered</string>
   <string name="chat_page_details_injection_position_after_system">After system prompt</string>
@@ -2140,13 +2140,13 @@
   <string name="memory_file_page_edit_warning">Try not to edit memories by hand. Ask the AI in chat to remember or change things for you instead.</string>
   <string name="setting_provider_page_context_length">Context Length</string>
   <string name="setting_provider_page_context_length_custom">Custom</string>
-  <string name="setting_provider_page_context_block">Block sending at MAX</string>
-  <string name="setting_provider_page_context_block_desc">When off, reaching MAX only shows a warning and messages are still sent</string>
+  <string name="setting_provider_page_context_block">Block sending at Input MAX</string>
+  <string name="setting_provider_page_context_block_desc">When off, Input reaching MAX only shows a warning and messages are still sent</string>
   <string name="setting_provider_page_context_max">Input limit (MAX)</string>
   <string name="setting_provider_page_output_max">Output limit</string>
   <string name="setting_provider_page_output_max_hint">Output progress reference only; does not change generation parameters. Default: 65536 tokens. Clear to restore the default.</string>
   <string name="setting_provider_page_context_threshold_use_preset">Use preset</string>
-  <string name="setting_provider_page_context_threshold_hint">MAX is the model\'s context window limit. Leave blank to disable.</string>
+  <string name="setting_provider_page_context_threshold_hint">MAX limits Input tokens from the latest request, including cached input but excluding Output. Existing MAX values are kept as Input limits. Leave blank to disable.</string>
   <string name="setting_provider_page_context_thresholds">Context alerts</string>
   <string name="setting_media_page_asset_storage">Asset Storage</string>
   <string name="translator_page_error">Translation failed</string>
@@ -2428,9 +2428,9 @@
   <string name="task_tree_state_failed">Failed</string>
 
   <string name="assistant_page_memory_auto_compress">Auto-compress</string>
-  <string name="assistant_page_memory_auto_compress_desc">Compress the history into a summary once context usage reaches the trigger threshold: checked after each reply and after each tool batch; the result matches manual compression</string>
+  <string name="assistant_page_memory_auto_compress_desc">Compress the history into a summary once the latest request\'s Input tokens reach the trigger threshold, excluding Output: checked after each reply and after each tool batch; the result matches manual compression</string>
   <string name="assistant_page_memory_auto_compress_ratio">Trigger threshold</string>
-  <string name="assistant_page_memory_auto_compress_ratio_desc">Percentage of the model\'s MAX; without a MAX there is no auto-compression</string>
+  <string name="assistant_page_memory_auto_compress_ratio_desc">Percentage of the model\'s Input MAX; without a MAX there is no auto-compression</string>
 
   <string name="about_page_fork_note">A modified version of RikkaHub</string>
   <string name="about_page_upstream">Upstream project</string>
@@ -2440,7 +2440,7 @@
   <string name="task_tree_expand">Expand</string>
   <string name="task_tree_collapse">Collapse</string>
 
-  <string name="chat_page_compress_before_send_title">Context full</string>
+  <string name="chat_page_compress_before_send_title">Input limit reached</string>
   <string name="chat_page_compress_before_send_desc">The conversation history will be compressed before sending; the message is sent automatically once compression finishes</string>
   <string name="chat_page_compress_and_send">Compress and send</string>
   <string name="chat_page_auto_compress_failed">Auto-compress failed</string>

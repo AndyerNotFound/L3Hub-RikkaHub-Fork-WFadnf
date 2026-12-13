@@ -12,7 +12,7 @@ fun contextUsageFraction(used: Int, limit: Int?): Float {
 }
 
 /**
- * 到达 MAX 门限后不再允许发送消息。
+ * Input token 数 [tokens] 到达 MAX 门限后不再允许发送消息，不计 Output。
  * 没有设置 MAX([maxTokens] 为 null)时永远不拦截。
  */
 fun isContextLimitReached(tokens: Int?, maxTokens: Int?): Boolean {

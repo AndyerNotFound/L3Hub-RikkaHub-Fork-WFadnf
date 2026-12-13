@@ -110,8 +110,8 @@ data class UIMessage(
      */
     fun lastRequestUsage(): TokenUsage? = lastUsage ?: usage
 
-    /** 最后一次请求结束时的上下文占用（prompt + completion） */
-    fun contextTokens(): Int? = lastRequestUsage()?.let { it.promptTokens + it.completionTokens }
+    /** 门限使用的最后一次请求 Input token 数，缓存输入已包含在内；不计 Output。 */
+    fun contextTokens(): Int? = lastRequestUsage()?.promptTokens
 
     /**
      * 用快照还原出一个只用于展示名称和图标的 [Model]

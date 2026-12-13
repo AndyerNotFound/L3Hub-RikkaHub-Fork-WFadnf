@@ -35,6 +35,7 @@ class ContextUsageMeterTest {
     val compose = createComposeRule()
 
     private val usage = TokenUsage(promptTokens = 250, completionTokens = 128)
+    private val limitWarning = "Input limit reached. Compress the history or start a new conversation"
 
     @Test
     fun `bar places input and output on two lines with independent percentages`() {
@@ -115,6 +116,58 @@ class ContextUsageMeterTest {
         compose.onNodeWithContentDescription(
             "Output, 0 / 65.5K · 0%", useUnmergedTree = true,
         ).assertExists()
+    }
+
+    @Test
+    fun `bar does not show MAX warning when only input plus output reaches MAX`() {
+        host {
+            ContextUsageMeter(
+                usage = TokenUsage(promptTokens = 700, completionTokens = 400),
+                maxTokens = 1_000,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText(limitWarning).assertDoesNotExist()
+    }
+
+    @Test
+    fun `ring does not show MAX warning when only input plus output reaches MAX`() {
+        host {
+            ContextUsageRing(
+                usage = TokenUsage(promptTokens = 700, completionTokens = 400),
+                maxTokens = 1_000,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText(limitWarning).assertDoesNotExist()
+    }
+
+    @Test
+    fun `bar shows MAX warning when input reaches MAX with no output`() {
+        host {
+            ContextUsageMeter(
+                usage = TokenUsage(promptTokens = 1_000),
+                maxTokens = 1_000,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText(limitWarning).assertExists()
+    }
+
+    @Test
+    fun `ring shows MAX warning when input reaches MAX with no output`() {
+        host {
+            ContextUsageRing(
+                usage = TokenUsage(promptTokens = 1_000),
+                maxTokens = 1_000,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText(limitWarning).assertExists()
     }
 
     private fun host(width: Int = 360, content: @Composable () -> Unit) {

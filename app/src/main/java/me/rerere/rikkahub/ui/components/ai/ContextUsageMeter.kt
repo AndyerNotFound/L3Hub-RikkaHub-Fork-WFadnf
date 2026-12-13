@@ -73,7 +73,7 @@ private const val ALERT_FRACTION = 0.8f
 /**
  * 最近一次请求的输入 / 输出进度，分成上下两行。
  *
- * Input 使用模型 MAX，Output 使用独立的显示上限，不改变发送与压缩规则。
+ * Input 使用模型 MAX，发送、自动压缩与超限提示只看 Input；Output 使用独立的显示上限。
  *
  * 同时显示绝对值(数字/数字)和百分比，百分比不封顶，可以超过 100%。
  * 点按整块区域打开会话的 Usage 看板。
@@ -90,8 +90,7 @@ fun ContextUsageMeter(
     // 速度指示（车速仪表盘）：内容由调用方给，位置固定在整条的右端
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
-    val contextTokens = usage?.let { it.promptTokens + it.completionTokens }
-    val limitReached = isContextLimitReached(contextTokens, maxTokens)
+    val limitReached = isContextLimitReached(usage?.promptTokens, maxTokens)
 
     Row(
         modifier = modifier
@@ -213,8 +212,7 @@ fun ContextUsageRing(
     // 速度指示（车速仪表盘）：内容由调用方给，位置固定在双圈右侧
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
-    val contextTokens = usage?.let { it.promptTokens + it.completionTokens }
-    val limitReached = isContextLimitReached(contextTokens, maxTokens)
+    val limitReached = isContextLimitReached(usage?.promptTokens, maxTokens)
 
     Column(
         modifier = modifier
