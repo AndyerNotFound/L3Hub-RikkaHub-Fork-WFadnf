@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -238,16 +239,14 @@ private fun NoticeActionMenu(
         }
     }
 
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, enterSpec)
-    }
+    val dismissRequest = rememberUpdatedState(onDismissRequest)
     LaunchedEffect(closing) {
+        progress.animateTo(if (closing) 0f else 1f, enterSpec)
         if (!closing) return@LaunchedEffect
-        progress.animateTo(0f, enterSpec)
         val action = pendingAction
         pendingAction = null
         action?.invoke()
-        onDismissRequest()
+        dismissRequest.value()
     }
 
     Popup(

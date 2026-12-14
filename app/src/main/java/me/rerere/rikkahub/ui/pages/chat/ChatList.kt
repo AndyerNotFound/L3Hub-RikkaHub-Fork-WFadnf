@@ -288,6 +288,7 @@ internal fun ChatList(
                 progress = treeProgress,
                 scope = scope,
                 layoutDirection = layoutDirection,
+                view = view,
                 canEnterPreview = { treeEnabled && currentView == ChatPageView.Map },
                 isPreviewMode = { currentView == ChatPageView.TaskTree },
                 onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.TaskTree else ChatPageView.Map) },
@@ -296,6 +297,7 @@ internal fun ChatList(
                 progress = previewProgress,
                 scope = scope,
                 layoutDirection = layoutDirection,
+                view = view,
                 canEnterPreview = {
                     currentView == ChatPageView.Messages && swipeToConversationMap &&
                         currentConversationState.value.messageNodes.isNotEmpty()
@@ -547,18 +549,19 @@ private fun ChatListNormal(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     if (down.type != PointerType.Touch) return@awaitEachGesture
-                    settleJob?.cancel()
-                    returning = 0f
+                    // 新手势只清空触发距离，不截断仍在绘制的回弹。
                     pull.begin()
                     // 在列表消费抬手前区分正常松手和系统取消，不消费触摸事件。
                     while (true) {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull()
                         if (change != null && change.id == down.id && change.pressed) continue
-                        val start = pull.distance
+                        val distance = pull.distance
                         val released = change != null && change.id == down.id && change.changedToUp()
                         if (pull.finish(released && !state.canScrollForward)) {
                             createNewChat?.invoke()
-                        } else if (start > 0f) {
+                        } else if (distance > 0f) {
+                            val start = (distance + returning).coerceAtMost(createPullMax)
+                            settleJob?.cancel()
                             returning = start
                             settleJob = scope.launch {
                                 animate(start, 0f, animationSpec = tween(240, easing = FastOutSlowInEasing)) { value, _ ->

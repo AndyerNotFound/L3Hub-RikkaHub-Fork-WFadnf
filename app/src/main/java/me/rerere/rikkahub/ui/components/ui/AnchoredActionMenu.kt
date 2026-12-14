@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,16 +59,14 @@ internal fun AnchoredActionMenu(
             closing = true
         }
     }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, enterSpec)
-    }
+    val dismissRequest = rememberUpdatedState(onDismissRequest)
     LaunchedEffect(closing) {
+        progress.animateTo(if (closing) 0f else 1f, enterSpec)
         if (!closing) return@LaunchedEffect
-        progress.animateTo(0f, enterSpec)
         val action = pendingAction
         pendingAction = null
         action?.invoke()
-        onDismissRequest()
+        dismissRequest.value()
     }
     // 宽度取「窗口能给的」与「菜单想要的」里小的那个。下限不能用绝对 dp：
     // 分屏小窗比 200dp 还窄时，写死的下限会把菜单顶出窗口，右边被裁掉

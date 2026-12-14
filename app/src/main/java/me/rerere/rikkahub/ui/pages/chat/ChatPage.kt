@@ -632,10 +632,10 @@ private fun ChatPageContent(
     // 首条消息发出后从空态位置滑到底部：空态落点每帧都是现算的，
     // 这里只推一个 0→1 的进度，发送后的第一帧还是发送前的位置，
     // 不会先落回底部、等下一帧再弹上来
-    val inputExitProgress = remember { Animatable(0f) }
+    val inputExitProgress = remember(state.conversationId) { Animatable(if (hasMessages) 1f else 0f) }
     // 首条消息滑到底部期间保持「键盘 inset 交给页面平移」的布局，
     // 等滑完再交回底栏；否则发送那一帧会把键盘高度加回底栏，输入区先跳一下
-    val inputExitRunning by remember {
+    val inputExitRunning by remember(inputExitProgress) {
         derivedStateOf { inputExitProgress.isRunning || inputExitProgress.value != 1f }
     }
     // 同一次组合切换绘制位移和布局 inset，避免两者相差一帧。
@@ -647,10 +647,15 @@ private fun ChatPageContent(
     )
     val inputBlurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
     val inputBlur = remember { Animatable(0f) }
-    LaunchedEffect(hasMessages) {
+    LaunchedEffect(hasMessages, inputExitProgress) {
         if (!hasMessages) {
-            inputExitProgress.snapTo(0f)
             inputBlur.snapTo(0f)
+            // 仅首条消息的下滑被打断时反向；历史会话删空仍直接定位。
+            if (inputExitProgress.value != 0f && inputExitProgress.value != 1f) {
+                inputExitProgress.animateTo(0f, inputLiftSpec)
+            } else {
+                inputExitProgress.snapTo(0f)
+            }
         } else if (animateInputToBottom) {
             if (!state.setting.displaySetting.disableAnimations && emptyLayoutReady) {
                 inputBlur.snapTo(1f)
@@ -1218,10 +1223,10 @@ private fun ChatPageContent(
                                     )
                                     translationY = when {
                                         !emptyLayoutReady -> 0f
-                                        !hasMessages -> emptyLift
+                                        !hasMessages && inputExitProgress.value == 1f -> emptyLift
                                         // 只有新会话发出首条消息时才从这里滑下去；
                                         // 已有会话（或删空后重发）没有空态那一段，直接贴底
-                                        slidingInput ->
+                                        !hasMessages || slidingInput ->
                                             // 交回 imePadding 前先滑到键盘顶边，而不是屏幕底边。
                                             emptyLift + (keyboardLift - emptyLift) * inputExitProgress.value
                                         else -> 0f

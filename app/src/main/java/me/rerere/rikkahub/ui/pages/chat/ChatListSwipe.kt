@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -76,7 +76,7 @@ internal fun rememberPreviewSwipeProgress(previewMode: Boolean): Animatable<Floa
     LaunchedEffect(previewMode) {
         val target = if (previewMode) 1f else 0f
         // 松手时手势已经带着速度动画到目标了，这里不要再打断它
-        if (progress.targetValue != target) {
+        if (progress.targetValue != target || (!progress.isRunning && progress.value != target)) {
             progress.animateTo(target, PreviewSwipeSpec)
         }
     }
@@ -91,11 +91,12 @@ internal fun Modifier.previewSwipeGesture(
     progress: Animatable<Float, *>,
     scope: CoroutineScope,
     layoutDirection: LayoutDirection,
+    view: ChatPageView,
     canEnterPreview: () -> Boolean,
     isPreviewMode: () -> Boolean,
     canExitPreview: () -> Boolean = { true },
     onPreviewModeChange: (Boolean) -> Unit,
-): Modifier = pointerInput(layoutDirection, progress) {
+): Modifier = pointerInput(layoutDirection, progress, view) {
     // 手指往左（LTR）是进入概览的方向
     val sign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
     val flingThreshold = 400.dp.toPx()
@@ -125,34 +126,39 @@ internal fun Modifier.previewSwipeGesture(
         val width = size.width.toFloat().coerceAtLeast(1f)
         val tracker = VelocityTracker()
         tracker.addPointerInputChange(drag)
-        dragProgress = progress.value
-        dragBy(slop, width)
-
-        // 接管后在 Initial 阶段就消费掉，避免斜着拖时消息列表同时纵向滚动、长按菜单误触
+        dragProgress = progress.value.coerceIn(0f, 1f)
         var completed = false
-        while (true) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes
-                .firstOrNull { it.id == drag.id } ?: break
-            tracker.addPointerInputChange(change)
-            if (change.changedToUpIgnoreConsumed()) {
-                completed = true
-                break
+        try {
+            dragBy(slop, width)
+            // Initial 阶段接管位移。系统取消是已消费的 up，不能按正常松手提交翻页。
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                    .singleOrNull()?.takeIf { it.id == drag.id } ?: break
+                if (change.isConsumed) break
+                tracker.addPointerInputChange(change)
+                if (!change.pressed) {
+                    completed = change.changedToUp()
+                    break
+                }
+                dragBy(change.positionChangeIgnoreConsumed().x, width)
+                change.consume()
             }
-            dragBy(change.positionChangeIgnoreConsumed().x, width)
-            change.consume()
+        } finally {
+            // 页面、布局方向变化也会取消 pointerInput；此时归位到最新页面，不回写旧选择。
+            val current = isPreviewMode()
+            val commit = completed && current == startInPreview &&
+                (if (current) canExitPreview() else canEnterPreview())
+            val velocity = if (commit) -tracker.calculateVelocity().x * sign else 0f
+            val target = settlePreview(current, commit, velocity, flingThreshold, dragProgress)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                progress.animateTo(
+                    targetValue = if (target) 1f else 0f,
+                    animationSpec = PreviewSwipeSpec,
+                    initialVelocity = velocity / width,
+                )
+            }
+            if (target != current) onPreviewModeChange(target)
         }
-
-        // 正值表示朝概览方向
-        val velocity = -tracker.calculateVelocity().x * sign
-        val target = settlePreview(startInPreview, completed, velocity, flingThreshold, dragProgress)
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            progress.animateTo(
-                targetValue = if (target) 1f else 0f,
-                animationSpec = PreviewSwipeSpec,
-                initialVelocity = velocity / width,
-            )
-        }
-        if (target != isPreviewMode()) onPreviewModeChange(target)
     }
 }
 

@@ -4,10 +4,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,45 +61,35 @@ fun Modifier.pressScale(
 ): Modifier {
     val spec = rememberPressScaleSpec()
     val haptics = LocalHapticFeedback.current
-    val onPress: (() -> Unit)? = remember(haptics, hapticFeedback) {
-        if (hapticFeedback) {
-            { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-        } else {
-            null
-        }
-    }
-    val scale = remember { Animatable(1f) }
-    // 轮廓插值单独一条 Animatable：缩放与形状各按各的曲线跑，一个快了不会拖着另一个
-    val morph = remember { Animatable(0f) }
-    val morphEnabled = restShape != null && pressedShape != null
+    val feedback = rememberUpdatedState(if (hapticFeedback) haptics else null)
+    // 缩放和轮廓共用进度；反向时保留弹簧速度。
+    val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     return this
         .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
+            val fraction = progress.value
+            scaleX = 1f + (scaleDown - 1f) * fraction
+            scaleY = scaleX
             val rest = restShape
             val pressed = pressedShape
             if (rest != null && pressed != null) {
                 // 0 时直接用静止形状，省掉每帧算一遍两个 Outline
-                shape = if (morph.value <= 0f) rest else MorphShape(rest, pressed, morph.value)
+                shape = if (fraction <= 0f) rest else MorphShape(rest, pressed, fraction)
                 clip = true
             }
         }
-        .pointerInput(enabled, scaleDown, spec) {
+        .pointerInput(enabled, spec) {
             if (!enabled) return@pointerInput
-            detectTapGestures(
-                onPress = {
-                    onPress?.invoke()
-                    scope.launch { scale.animateTo(scaleDown, spec) }
-                    if (morphEnabled) scope.launch { morph.animateTo(1f, spec) }
-                    try {
-                        tryAwaitRelease()
-                    } finally {
-                        // 按下期间被父级滚动抢走时这里会抛取消，复照样走一遍
-                        scope.launch { scale.animateTo(1f, spec) }
-                        if (morphEnabled) scope.launch { morph.animateTo(0f, spec) }
-                    }
+            awaitEachGesture {
+                // 子级 clickable 会消费按下；这里只观察，不抢点击。
+                awaitFirstDown(requireUnconsumed = false)
+                feedback.value?.performHapticFeedback(HapticFeedbackType.LongPress)
+                scope.launch { progress.animateTo(1f, spec) }
+                try {
+                    waitForUpOrCancellation()
+                } finally {
+                    scope.launch { progress.animateTo(0f, spec) }
                 }
-            )
+            }
         }
 }

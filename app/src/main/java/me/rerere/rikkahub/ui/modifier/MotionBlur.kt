@@ -43,8 +43,10 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.ui.theme.LocalMotionBlur
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
@@ -329,52 +331,21 @@ fun Modifier.motionStretchHeight(
         .layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
             val natural = placeable.height.toFloat()
-            val anim = state.animatable
-                ?: Animatable(natural).also { created ->
-                    state.animatable = created
-                    state.target = natural
-                    state.reported = natural
-                }
             if (state.target != natural) {
                 state.target = natural
-                if (animateGrowth || natural < state.reported) {
-                    // 动画值可能停在增长前的高度，先对齐到当前报出去的值，收缩才不会先弹一下
-                    val from = state.reported
-                    scope.launch {
-                        // 排队期间内容又变长（target 被换掉）：这次收缩作废，
-                        // 否则会在已经跟上的高度上再播一段往回缩
-                        if (state.target != natural) return@launch
-                        anim.snapTo(from)
-                        if (state.target != natural) return@launch
-                        anim.animateTo(natural, animationSpec)
+                state.job?.cancel()
+                // 增长不跑动画。下一次收缩在本轮测量就从实际高度起步，不能等协程对齐旧值。
+                val from = state.reported
+                state.animatable = if (from != null && (animateGrowth || natural < from)) {
+                    Animatable(from).also { motion ->
+                        state.job = scope.launch { motion.animateTo(natural, animationSpec) }
                     }
-                } else {
-                    // 变长：直接跟上。撤掉正在跑的动画，之后不再有逐帧失效，
-                    // 整条消息也不必为了一帧几像素的增长重新测量。
-                    // Animatable 只有挂起的 stop()，丢到测量外的协程里撤；
-                    // 排到执行前目标又变了就作废，免得撤掉新一轮的动画
-                    val settling = natural
-                    scope.launch {
-                        if (state.target != settling) return@launch
-                        anim.stop()
-                    }
-                }
+                } else null
             }
-            val reported = when {
-                animateGrowth -> anim.value
-                // 增长分支不读动画值：读它就会让动画每推进一帧都重新测量这一次
-                natural >= state.reported -> natural
-                else -> maxOf(natural, anim.value)
-            }
-            // 普通字段，不是快照状态：写它不会反过来触发一轮测量
-            state.reported = reported
-            val heightPx = reported.roundToInt()
-            // 量的时候放开了高度限制，报出去还得守住父容器的上限
-            val height = if (constraints.hasBoundedHeight) {
-                heightPx.coerceIn(0, constraints.maxHeight)
-            } else {
-                heightPx.coerceAtLeast(0)
-            }
+            val value = state.animatable?.value ?: natural
+            val reported = if (animateGrowth) value else maxOf(natural, value)
+            val height = constraints.constrainHeight(reported.roundToInt())
+            state.reported = height.toFloat()
             layout(placeable.width, height) { placeable.place(0, 0) }
         }
 }
@@ -382,10 +353,9 @@ fun Modifier.motionStretchHeight(
 /** [motionStretchHeight] 的动画对象挂在组合外：测量里懒创建，绘制层只读。 */
 private class StretchHeightState {
     var animatable: Animatable<Float, AnimationVector1D>? = null
-    var target: Float = 0f
-
-    /** 上一轮报给父布局的高度；增长时直接按自然高度跟上，收缩才从它动画过去 */
-    var reported: Float = 0f
+    var job: Job? = null
+    var target: Float? = null
+    var reported: Float? = null
 }
 
 /**
