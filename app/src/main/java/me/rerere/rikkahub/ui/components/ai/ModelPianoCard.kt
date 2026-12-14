@@ -80,7 +80,7 @@ internal fun ModelPianoCard(
                         x += 3 * unit
                     }
                 }
-                .padding(start = 10.dp, end = inset + 4.dp, bottom = 10.dp),
+                .padding(start = 10.dp, end = inset + 4.dp, bottom = 8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -97,8 +97,7 @@ internal fun ModelPianoCard(
             Text(
                 text = title.ifBlank { model.modelId },
                 style = MaterialTheme.typography.titleSmall,
-                minLines = 2,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (detail.isNotEmpty()) {

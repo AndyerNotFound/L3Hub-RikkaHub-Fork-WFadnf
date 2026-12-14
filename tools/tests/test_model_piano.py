@@ -12,6 +12,14 @@ CARD = (AI_UI / "ModelPianoCard.kt").read_text()
 
 
 class ModelPianoTest(unittest.TestCase):
+    def test_compact_card_keeps_single_line_title_and_action_area(self):
+        title = CARD.split("text = title.ifBlank", 1)[1].split("if (detail.isNotEmpty())", 1)[0]
+        self.assertIn("maxLines = 1,", title)
+        self.assertNotIn("minLines = 2", title)
+        self.assertIn("overflow = TextOverflow.Ellipsis", title)
+        self.assertIn("bottom = 8.dp", CARD)
+        self.assertIn(".height(48.dp)", CARD)
+
     def test_every_modality_has_a_color_and_accessibility_label(self):
         model = (ROOT / "ai/src/main/java/me/rerere/ai/provider/Model.kt").read_text()
         enum = model.split("enum class Modality {", 1)[1].split("}", 1)[0]
