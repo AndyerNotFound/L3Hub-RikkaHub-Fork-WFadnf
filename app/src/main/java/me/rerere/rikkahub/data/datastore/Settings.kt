@@ -443,7 +443,7 @@ data class DisplaySetting(
     val enableNotificationOnMessageGeneration: Boolean = false,
     val enableLiveUpdateNotification: Boolean = false,
     val enableFloatingChatWindow: Boolean = false,
-    // 长按附件打开更多功能；沿用旧悬浮栏的存储键和排列顺序
+    // 点按附件打开更多功能，长按打开附件面板；沿用旧悬浮栏的存储键和排列顺序
     val enableFloatingBar: Boolean = false,
     // 仅保留旧版自动隐藏设置以兼容备份，菜单不读取
     val floatingBarAutoHide: Boolean = true,

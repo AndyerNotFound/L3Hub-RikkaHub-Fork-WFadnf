@@ -3030,7 +3030,7 @@
 
   <string name="setting_display_page_floating_bar_title">More features</string>
   <string name="setting_display_page_floating_bar_switch">Enable more features</string>
-  <string name="setting_display_page_floating_bar_desc">Long-press the attachment button for search, uploads and your selected features.</string>
+  <string name="setting_display_page_floating_bar_desc">Tap + for more features. Long-press + to open the attachments panel.</string>
   <string name="chat_album">Album</string>
   <string name="chat_camera">Camera</string>
   <string name="chat_files">Files</string>

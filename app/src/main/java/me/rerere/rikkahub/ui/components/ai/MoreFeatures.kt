@@ -40,14 +40,15 @@ import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 
 @Composable
 internal fun AttachmentButton(
-    onClick: () -> Unit,
+    openAttachments: () -> Unit,
     items: List<FloatingBarItem>,
     onSelect: (FloatingBarItem) -> Unit,
     fixedActions: (@Composable ((() -> Unit) -> Unit) -> Unit)?,
     joinedWidth: Dp? = null,
 ) {
     var expanded by remember(fixedActions != null) { mutableStateOf(false) }
-    val hold: (() -> Unit)? = if (fixedActions == null) null else ({ expanded = true })
+    val onClick: () -> Unit = if (fixedActions == null) openAttachments else ({ expanded = true })
+    val hold = openAttachments.takeIf { fixedActions != null }
     val icon: @Composable () -> Unit = {
         Icon(HugeIcons.Add01, stringResource(R.string.more_options))
     }
