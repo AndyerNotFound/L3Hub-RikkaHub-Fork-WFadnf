@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.Icon
@@ -47,37 +49,38 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expan
         Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
             AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(32.dp), color = Color.Transparent)
         }
+        if (reasoning != null) {
+            val tint = animateColorAsState(reasoning.indicatorColor(), tween(160), label = "reasoningTint")
+            AnimatedContent(
+                targetState = reasoning,
+                modifier = Modifier.width(24.dp),
+                contentAlignment = Alignment.CenterStart,
+                transitionSpec = { modelRoll() },
+                label = "composerReasoning",
+            ) { level ->
+                Icon(level.icon(), level.badgeText(), Modifier.size(16.dp), tint = tint.value)
+            }
+        }
         AnimatedContent(
-            targetState = Triple(expanded, reasoning, name),
+            targetState = name.takeIf { expanded },
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart,
-            transitionSpec = {
-                (slideInVertically(tween(200)) { it } + fadeIn(tween(160))) togetherWith
-                    (slideOutVertically(tween(200)) { -it } + fadeOut(tween(160)))
-            },
-            label = "composerModel",
-        ) { (open, level, title) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (level != null) {
-                    if (open) {
-                        Text(
-                            level.badgeText(), color = level.indicatorColor(), maxLines = 1,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    } else {
-                        Icon(level.icon(), level.badgeText(), Modifier.size(16.dp), tint = level.indicatorColor())
-                    }
-                }
-                if (open) {
-                    Text(
-                        title, Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            transitionSpec = { modelRoll() },
+            label = "composerModelName",
+        ) { title ->
+            if (title != null) {
+                Text(
+                    title, Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
+
+private fun modelRoll(): ContentTransform =
+    (slideInVertically(tween(200)) { it } + fadeIn(tween(160))) togetherWith
+        (slideOutVertically(tween(200)) { -it } + fadeOut(tween(160)))
 
 /**
  * 输入框占位文案的切换：旧文案向下滑走、新文案自下方滑入，fade+scale 一起收。
