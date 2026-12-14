@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.home
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,12 +19,13 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,18 +36,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Delete01
@@ -59,24 +69,18 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.pages.chat.ArchiveMenuIcon
-import me.rerere.rikkahub.ui.pages.chat.conversationBadge
 import me.rerere.rikkahub.ui.pages.chat.ConversationBadgeIcon
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.archiveActionLabel
+import me.rerere.rikkahub.ui.pages.chat.conversationBadge
 import me.rerere.rikkahub.utils.toLocalString
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
-import kotlin.uuid.Uuid
 
 /** 会话 tab：全部会话平铺成 IM 式的行，按置顶 / 日期加小标题 */
 @Composable
 fun ConversationsTab(
     conversations: LazyPagingItems<ConversationListItem>,
     filtered: Boolean,
+    onLoadMore: (() -> Unit)?,
     generatingIds: Set<Uuid>,
     selectedId: String?,
     settings: Settings,
@@ -90,7 +94,7 @@ fun ConversationsTab(
 ) {
     // 首次加载完成前不显示空状态，避免一闪而过
     if (conversations.itemCount == 0 && conversations.loadState.refresh is LoadState.NotLoading) {
-        EmptyConversations(contentPadding, filtered)
+        EmptyConversations(contentPadding, filtered, onLoadMore)
         return
     }
 
@@ -116,19 +120,19 @@ fun ConversationsTab(
                     label = stringResource(R.string.pinned_chats),
                     icon = HugeIcons.Pin,
                     first = index == 0,
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(placementSpec = tween(300)),
                 )
 
                 is ConversationListItem.FolderHeader -> GroupHeader(
                     label = item.label,
                     first = index == 0,
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(placementSpec = tween(300)),
                 )
 
                 is ConversationListItem.DateHeader -> GroupHeader(
                     label = item.label,
                     first = index == 0,
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(placementSpec = tween(300)),
                 )
 
                 is ConversationListItem.Item -> {
@@ -142,11 +146,18 @@ fun ConversationsTab(
                         onToggleArchive = { onToggleArchive(item.conversation) },
                         onRegenerateTitle = { onRegenerateTitle(item.conversation) },
                         onDelete = { onDelete(item.conversation) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(placementSpec = tween(300)),
                     )
                 }
 
                 null -> Unit
+            }
+        }
+        if (onLoadMore != null && conversations.loadState.append.endOfPaginationReached) {
+            item(key = "older_chats") {
+                TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.home_page_more))
+                }
             }
         }
     }
@@ -355,7 +366,7 @@ private fun ConversationMenu(
 }
 
 @Composable
-private fun EmptyConversations(contentPadding: PaddingValues, filtered: Boolean) {
+private fun EmptyConversations(contentPadding: PaddingValues, filtered: Boolean, onLoadMore: (() -> Unit)?) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -383,7 +394,9 @@ private fun EmptyConversations(contentPadding: PaddingValues, filtered: Boolean)
                 text = stringResource(R.string.chat_page_no_conversations),
                 style = MaterialTheme.typography.headlineSmallEmphasized,
             )
-            Text(
+            if (onLoadMore != null) {
+                TextButton(onClick = onLoadMore) { Text(stringResource(R.string.home_page_more)) }
+            } else Text(
                 text = stringResource(if (filtered) R.string.home_page_filter_empty else R.string.home_page_empty_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

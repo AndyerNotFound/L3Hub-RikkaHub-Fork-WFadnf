@@ -60,11 +60,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.moriafly.salt.ui.sheet.SheetDetent
+import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
@@ -104,6 +107,19 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val generatingIds by vm.generatingIds.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val unreadCount by vm.unreadCount.collectAsStateWithLifecycle()
+    val hasOlder by vm.hasOlder.collectAsStateWithLifecycle()
+    var showDates by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(vm) {
+        val job = scope.launch {
+            while (true) {
+                vm.refreshDay()
+                val now = ZonedDateTime.now()
+                val tomorrow = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                delay(tomorrow.toInstant().toEpochMilli() - now.toInstant().toEpochMilli())
+            }
+        }
+        onPauseOrDispose { job.cancel() }
+    }
     val picker = remember { ChatFolderPickerState() }
     // 宽屏并排时高亮右侧正在显示的会话
     val selectedId = if (isHomeTwoPane()) navController.currentChat?.id else null
@@ -131,6 +147,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                     title = stringResource(tab.labelRes),
                     actions = {
                         if (tab == HomeTab.Conversations) {
+                            HomeSortButton(filter, vm::setFilter)
                             FilterChip(
                                 selected = filter.unreadOnly,
                                 onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
@@ -138,7 +155,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                             )
                             Spacer(Modifier.width(8.dp))
                             FilterChip(
-                                selected = filter.assistantId != null,
+                                selected = filter.assistantId != null || filter.dates != null,
                                 onClick = picker::open,
                                 label = { Text(stringResource(R.string.home_page_filter)) },
                             )
@@ -160,7 +177,10 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 when (HomeTab.entries[page]) {
                     HomeTab.Conversations -> ConversationsTab(
                         conversations = vm.conversations.collectAsLazyPagingItems(),
-                        filtered = filter != HomeFilter(),
+                        filtered = filter.filtered,
+                        onLoadMore = if (filter.recentOnly && hasOlder) {
+                            { vm.setFilter(filter.copy(history = true)) }
+                        } else null,
                         generatingIds = generatingIds,
                         selectedId = selectedId,
                         settings = settings,
@@ -227,8 +247,11 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         title = stringResource(R.string.home_page_filter),
         detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
         actions = {
+            TextButton(onClick = { showDates = true }) { Text(stringResource(R.string.home_page_range)) }
             TextButton(onClick = {
-                picker.commit { applyFilter(HomeFilter(unreadOnly = filter.unreadOnly)) }
+                picker.commit {
+                    applyFilter(HomeFilter(unreadOnly = filter.unreadOnly, byFolder = filter.byFolder, ascending = filter.ascending))
+                }
             }) { Text(stringResource(R.string.clear)) }
         },
     ) {
@@ -241,7 +264,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             allFolders = filter.folderId == null && !filter.unfiledOnly,
             foldersOfAssistant = vm::foldersOfAssistant,
             onSelectAssistant = { id ->
-                applyFilter(HomeFilter(assistantId = id, unreadOnly = filter.unreadOnly))
+                applyFilter(filter.copy(assistantId = id, folderId = null, unfiledOnly = false))
             },
             onSelectFolder = { id, folder ->
                 applyFilter(filter.copy(assistantId = id, folderId = folder, unfiledOnly = folder == null))
@@ -249,6 +272,13 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         )
     }
 
+    if (showDates) {
+        HomeDateDialog(filter.dates, onDismiss = { showDates = false }) { dates ->
+            showDates = false
+            picker.dismiss()
+            applyFilter(filter.copy(dates = dates, history = false))
+        }
+    }
     if (showAssistantPicker) {
         NewChatAssistantSheet(
             settings = settings,

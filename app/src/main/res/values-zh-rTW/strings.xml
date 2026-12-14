@@ -2842,6 +2842,13 @@
   <string name="home_page_tab_assistants">助理</string>
   <string name="home_page_edit_assistant">編輯助理「%1$s」</string>
   <string name="home_page_replying">回覆中…</string>
+  <string name="home_page_more">載入更多</string>
+  <string name="home_page_range">時間範圍</string>
+  <string name="home_page_by_time">依時間排序</string>
+  <string name="home_page_by_folder">依資料夾排序</string>
+  <string name="home_page_ascending">升冪</string>
+  <string name="home_page_descending">降冪</string>
+  <string name="home_page_reverse">反轉排序方向</string>
   <string name="home_page_unread">未讀</string>
   <string name="home_page_filter">篩選</string>
   <string name="home_page_all_folders">全部資料夾</string>

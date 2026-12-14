@@ -26,6 +26,8 @@ class ChatArchiveTest(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
+            CREATE TABLE conversation_folder (id TEXT PRIMARY KEY, name TEXT);
+            INSERT INTO conversation_folder VALUES ('work', 'Alpha'), ('home', 'Beta');
             CREATE TABLE conversationentity (
                 id TEXT PRIMARY KEY, assistant_id TEXT, folder_id TEXT,
                 is_pinned INTEGER, create_at INTEGER, update_at INTEGER,
@@ -39,11 +41,29 @@ class ChatArchiveTest(unittest.TestCase):
                    ('unfiled', 'A', '', 0, 3, 7), ('other', 'B', 'home', 0, 4, 8);
         """)
 
-    def timeline(self, assistant=None, folder=None, unread=None, created=False):
+    def timeline(self, assistant=None, folder=None, unread=None, created=False,
+                 start=0, end=100, ascending=False, by_folder=False):
         ids = {f"id{i}": value for i, value in enumerate(unread or [])}
         sql = query("getAllPaging").replace(":unreadIds", ",".join(":" + key for key in ids))
         return self.db.execute(sql, dict(ids, assistantId=assistant, folderId=folder,
+                                         ascending=ascending, byFolder=by_folder, start=start, endExclusive=end,
                                          unreadOnly=unread is not None, sortByCreateTime=created)).fetchall()
+
+    def test_timeline_bounds_and_history(self):
+        self.assertEqual([r["id"] for r in self.timeline(start=7, end=9)], ["other", "unfiled"])
+        self.assertEqual([r["id"] for r in self.timeline(start=2, end=3, created=True)], ["active"])
+        for start, expected in [(6, 0), (7, 1)]:
+            exists = self.db.execute(query("hasOlderChats"), dict(start=start, created=False)).fetchone()[0]
+            self.assertEqual(exists, expected)
+
+    def test_timeline_sort_keeps_pins_and_groups(self):
+        def ids(**kwargs):
+            return [r["id"] for r in self.timeline(**kwargs)]
+
+        self.assertEqual(ids(ascending=True), ["target", "active", "unfiled", "other"])
+        self.assertEqual(ids(by_folder=True), ["target", "other", "active", "unfiled"])
+        self.assertEqual(ids(by_folder=True, ascending=True), ["target", "unfiled", "active", "other"])
+        self.assertEqual(ids(by_folder=True, start=7, unread=["active", "other"]), ["other"])
 
     def test_home_filter_intersections(self):
         def ids(*args, **kwargs):

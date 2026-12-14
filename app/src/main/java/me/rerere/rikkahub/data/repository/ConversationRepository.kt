@@ -91,8 +91,14 @@ class ConversationRepository(
         }
     }
 
-    /** 不分助手、不分文件夹的全部会话，IM 模式的会话列表用 */
+    fun hasOlderChats(order: ConversationSortOrder, start: Long) =
+        conversationDAO.hasOlderChats(order == ConversationSortOrder.CREATE_TIME, start)
+
     fun getAllConversationsPaging(
+        start: Long,
+        endExclusive: Long,
+        byFolder: Boolean,
+        ascending: Boolean,
         assistantId: Uuid? = null,
         folderId: Uuid? = null,
         unfiledOnly: Boolean = false,
@@ -106,6 +112,10 @@ class ConversationRepository(
         ),
         pagingSourceFactory = {
             conversationDAO.getAllPaging(
+                start = start,
+                endExclusive = endExclusive,
+                byFolder = byFolder,
+                ascending = ascending,
                 sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
                 assistantId = assistantId?.toString(),
                 folderId = if (unfiledOnly) "" else folderId?.toString(),

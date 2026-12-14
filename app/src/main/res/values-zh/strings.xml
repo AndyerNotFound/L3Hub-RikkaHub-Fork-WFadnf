@@ -3190,6 +3190,13 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="home_page_tab_assistants">助手</string>
   <string name="home_page_edit_assistant">编辑助手「%1$s」</string>
   <string name="home_page_replying">正在回复…</string>
+  <string name="home_page_more">加载更多</string>
+  <string name="home_page_range">时间段</string>
+  <string name="home_page_by_time">按时间排序</string>
+  <string name="home_page_by_folder">按文件夹排序</string>
+  <string name="home_page_ascending">正序</string>
+  <string name="home_page_descending">倒序</string>
+  <string name="home_page_reverse">反转排序方向</string>
   <string name="home_page_unread">未读</string>
   <string name="home_page_filter">筛选</string>
   <string name="home_page_all_folders">全部文件夹</string>

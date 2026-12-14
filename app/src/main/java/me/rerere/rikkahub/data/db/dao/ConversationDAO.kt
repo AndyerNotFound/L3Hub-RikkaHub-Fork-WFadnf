@@ -17,14 +17,29 @@ interface ConversationDAO {
     @Query("SELECT * FROM conversationentity ORDER BY is_pinned DESC, update_at DESC")
     fun getAll(): Flow<List<ConversationEntity>>
 
+    @Query("""SELECT EXISTS(SELECT 1 FROM conversationentity
+        WHERE (CASE WHEN :created THEN create_at ELSE update_at END) < :start)""")
+    fun hasOlderChats(created: Boolean, start: Long): Flow<Boolean>
+
     @Query(
         """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
             create_at as createAt, update_at as updateAt, folder_id as folderId, preview
-            FROM conversationentity
-            WHERE (:assistantId IS NULL OR assistant_id = :assistantId)
-              AND (:folderId IS NULL OR folder_id = :folderId)
-              AND (:unreadOnly = 0 OR id IN (:unreadIds))
-            ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"""
+            FROM (
+                SELECT c.*, f.name AS folder_name,
+                    CASE WHEN :sortByCreateTime THEN c.create_at ELSE c.update_at END AS stamp
+                FROM conversationentity c
+                LEFT JOIN conversation_folder f ON :byFolder AND f.id = c.folder_id
+                WHERE (:assistantId IS NULL OR c.assistant_id = :assistantId)
+                  AND (:folderId IS NULL OR c.folder_id = :folderId)
+                  AND (:unreadOnly = 0 OR c.id IN (:unreadIds))
+            )
+            WHERE stamp >= :start AND stamp < :endExclusive
+            ORDER BY is_pinned DESC,
+                CASE WHEN :ascending THEN folder_name END COLLATE NOCASE ASC,
+                CASE WHEN NOT :ascending THEN folder_name END COLLATE NOCASE DESC,
+                CASE WHEN :byFolder AND :ascending THEN folder_id END ASC,
+                CASE WHEN :byFolder AND NOT :ascending THEN folder_id END DESC,
+                CASE WHEN :ascending THEN stamp END ASC, stamp DESC, id"""
     )
     fun getAllPaging(
         sortByCreateTime: Boolean,
@@ -32,6 +47,10 @@ interface ConversationDAO {
         folderId: String?,
         unreadOnly: Boolean,
         unreadIds: List<String>,
+        start: Long,
+        endExclusive: Long,
+        byFolder: Boolean,
+        ascending: Boolean,
     ): PagingSource<Int, LightConversationEntity>
 
     @Query("SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC")
