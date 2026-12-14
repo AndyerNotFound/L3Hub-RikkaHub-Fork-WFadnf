@@ -136,6 +136,9 @@ internal fun ChatFolderPickerContent(
     currentFolderId: Uuid?,
     foldersOfAssistant: (Uuid) -> Flow<List<Folder>>,
     onSelectFolder: (Uuid, Uuid?) -> Unit,
+    onSelectAssistant: ((Uuid) -> Unit)? = null,
+    selectedAssistantId: Uuid? = currentAssistantId,
+    allFolders: Boolean = false,
 ) {
     val selectedIndex = state.selectedIndex(assistants, currentAssistantId)
     val assistantId = assistants.getOrNull(selectedIndex)?.id
@@ -170,7 +173,11 @@ internal fun ChatFolderPickerContent(
             folders = folders,
             settings = state.settings,
             currentFolderId = currentFolderId,
-            isCurrentAssistant = assistantId == currentAssistantId,
+            isCurrentAssistant = assistantId == selectedAssistantId,
+            allFolders = allFolders,
+            onSelectAssistant = onSelectAssistant?.let { select ->
+                { state.commit { select(assistantId) } }
+            },
             onSelectFolder = { folderId -> state.commit { onSelectFolder(assistantId, folderId) } },
         )
     }
@@ -182,18 +189,21 @@ private fun ChatFolderPickerList(
     settings: FolderSettingsState,
     currentFolderId: Uuid?,
     isCurrentAssistant: Boolean,
+    allFolders: Boolean,
+    onSelectAssistant: (() -> Unit)?,
     onSelectFolder: (Uuid?) -> Unit,
 ) {
     val folderList = folders.orEmpty()
-    val rowCount = folderList.size + 1
+    val offset = if (onSelectAssistant == null) 0 else 1
+    val rowCount = folderList.size + offset + 1
     val listState = rememberLazyListState()
     // 只在首批数据到达时定位；文件夹增删或改名不打断用户滚动。
     LaunchedEffect(folders != null) {
         if (folders == null) return@LaunchedEffect
         val index = if (isCurrentAssistant && currentFolderId != null) {
-            folderList.indexOfFirst { it.id == currentFolderId }
+            folderList.indexOfFirst { it.id == currentFolderId } + offset
         } else 0
-        // 「未归类」占第 0 行，直接用文件夹下标会在选中项前留一行。
+        // 选中项上方留一行，筛选模式多一行「全部文件夹」。
         listState.scrollToItem(index.coerceAtLeast(0))
     }
     LazyColumn(
@@ -202,25 +212,41 @@ private fun ChatFolderPickerList(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
+        if (onSelectAssistant != null) {
+            item(key = "all") {
+                ChatFolderOption(
+                    title = stringResource(R.string.home_page_all_folders),
+                    selected = isCurrentAssistant && allFolders,
+                    index = 0,
+                    count = rowCount,
+                    onClick = onSelectAssistant,
+                )
+            }
+        }
         item(key = "unfiled") {
             ChatFolderOption(
                 title = stringResource(R.string.chat_page_folder_unfiled),
-                selected = isCurrentAssistant && currentFolderId == null,
-                index = 0,
+                selected = isCurrentAssistant && !allFolders && currentFolderId == null,
+                index = offset,
                 count = rowCount,
                 onClick = { onSelectFolder(null) },
             )
         }
         itemsIndexed(folderList, key = { _, folder -> folder.id.toString() }) { index, folder ->
-            FolderSettingsAnchor(folder, settings) { onLongClick ->
+            val option: @Composable ((() -> Unit)?) -> Unit = { onLongClick ->
                 ChatFolderOption(
                     title = folder.name,
                     selected = isCurrentAssistant && folder.id == currentFolderId,
-                    index = index + 1,
+                    index = index + offset + 1,
                     count = rowCount,
                     onClick = { onSelectFolder(folder.id) },
                     onLongClick = onLongClick,
                 )
+            }
+            if (onSelectAssistant == null) {
+                FolderSettingsAnchor(folder, settings) { option(it) }
+            } else {
+                option(null)
             }
         }
         if (folders?.isEmpty() == true) {

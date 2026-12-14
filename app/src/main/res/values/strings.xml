@@ -3204,6 +3204,10 @@
   <string name="home_page_tab_assistants">Assistants</string>
   <string name="home_page_edit_assistant">Edit %1$s</string>
   <string name="home_page_replying">Replying…</string>
+  <string name="home_page_unread">Unread</string>
+  <string name="home_page_filter">Filter</string>
+  <string name="home_page_all_folders">All folders</string>
+  <string name="home_page_filter_empty">No chats match these filters</string>
   <string name="home_page_empty_hint">Tap the button at the bottom right to start your first chat</string>
   <string name="home_page_detail_placeholder">Select a chat to start</string>
   <string name="home_page_choose_assistant">Choose an assistant</string>

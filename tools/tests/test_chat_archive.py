@@ -15,6 +15,8 @@ def query(method: str) -> str:
     if not declaration:
         raise AssertionError(f"Missing DAO method: {method}")
     annotation = DAO[:declaration.start()].rsplit("@Query(", 1)[-1]
+    if '"""' in annotation:
+        return annotation.split('"""')[1]
     return "".join(re.findall(r'"([^"\n]*)"', annotation))
 
 
@@ -37,6 +39,23 @@ class ChatArchiveTest(unittest.TestCase):
                    ('unfiled', 'A', '', 0, 3, 7), ('other', 'B', 'home', 0, 4, 8);
         """)
 
+    def timeline(self, assistant=None, folder=None, unread=None, created=False):
+        ids = {f"id{i}": value for i, value in enumerate(unread or [])}
+        sql = query("getAllPaging").replace(":unreadIds", ",".join(":" + key for key in ids))
+        return self.db.execute(sql, dict(ids, assistantId=assistant, folderId=folder,
+                                         unreadOnly=unread is not None, sortByCreateTime=created)).fetchall()
+
+    def test_home_filter_intersections(self):
+        def ids(*args, **kwargs):
+            return [row["id"] for row in self.timeline(*args, **kwargs)]
+
+        self.assertEqual(ids("A"), ["target", "unfiled", "active"])
+        self.assertEqual(ids("A", ""), ["unfiled"])
+        self.assertEqual(ids("A", "work", ["active", "active", "other"]), ["active"])
+        self.assertEqual(ids(unread=[]), [])
+        self.assertEqual(ids(unread=["other", "active"]), ["other", "active"])
+        self.assertEqual(ids(created=True), ["target", "other", "unfiled", "active"])
+
     def test_roundtrip_changes_only_archive_flag_and_preserves_timeline(self) -> None:
         def snapshot() -> list[dict]:
             return [dict(row) for row in self.db.execute("SELECT * FROM conversationentity ORDER BY id")]
@@ -51,7 +70,7 @@ class ChatArchiveTest(unittest.TestCase):
                     for row in original
                 ])
                 params = {"sortByCreateTime": False, "assistantId": "A"}
-                timeline = self.db.execute(query("getAllPaging"), params).fetchall()
+                timeline = self.timeline()
                 self.assertEqual([row["id"] for row in timeline], ["target", "other", "unfiled", "active"])
                 self.assertEqual(timeline[0]["isArchived"], archived)
                 drawer = self.db.execute(query("getLightConversationsOfAssistant"), params).fetchall()

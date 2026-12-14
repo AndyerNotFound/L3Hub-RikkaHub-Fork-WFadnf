@@ -93,6 +93,10 @@ class ConversationRepository(
 
     /** 不分助手、不分文件夹的全部会话，IM 模式的会话列表用 */
     fun getAllConversationsPaging(
+        assistantId: Uuid? = null,
+        folderId: Uuid? = null,
+        unfiledOnly: Boolean = false,
+        unreadIds: Set<Uuid>? = null,
         sortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
     ): Flow<PagingData<Conversation>> = Pager(
         config = PagingConfig(
@@ -101,7 +105,13 @@ class ConversationRepository(
             enablePlaceholders = false
         ),
         pagingSourceFactory = {
-            conversationDAO.getAllPaging(sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME)
+            conversationDAO.getAllPaging(
+                sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
+                assistantId = assistantId?.toString(),
+                folderId = if (unfiledOnly) "" else folderId?.toString(),
+                unreadOnly = unreadIds != null,
+                unreadIds = unreadIds.orEmpty().map { it.toString() },
+            )
         }
     ).flow.map { pagingData ->
         pagingData.map { entity ->

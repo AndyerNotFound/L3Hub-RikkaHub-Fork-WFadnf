@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -39,6 +40,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -57,11 +60,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.moriafly.salt.ui.sheet.SheetDetent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.compose.collectAsLazyPagingItems
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.LookTop
@@ -74,8 +78,11 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
+import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerState
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
+import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
 private enum class HomeTab(@StringRes val labelRes: Int, val icon: ImageVector) {
@@ -95,12 +102,21 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val scope = rememberCoroutineScope()
     var showAssistantPicker by rememberSaveable { mutableStateOf(false) }
     val generatingIds by vm.generatingIds.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val unreadCount by vm.unreadCount.collectAsStateWithLifecycle()
+    val picker = remember { ChatFolderPickerState() }
     // 宽屏并排时高亮右侧正在显示的会话
     val selectedId = if (isHomeTwoPane()) navController.currentChat?.id else null
 
     // 每个 tab 各自记住滚动位置
     val conversationListState = rememberLazyListState()
     val assistantGridState = rememberLazyGridState()
+
+    fun applyFilter(next: HomeFilter) {
+        if (next == filter) return
+        conversationListState.requestScrollToItem(0)
+        vm.setFilter(next)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -114,6 +130,19 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 SectionHeader(
                     title = stringResource(tab.labelRes),
                     actions = {
+                        if (tab == HomeTab.Conversations) {
+                            FilterChip(
+                                selected = filter.unreadOnly,
+                                onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
+                                label = { Text(stringResource(R.string.home_page_unread)) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(
+                                selected = filter.assistantId != null,
+                                onClick = picker::open,
+                                label = { Text(stringResource(R.string.home_page_filter)) },
+                            )
+                        }
                         // 新建、复制和删除保留在助手管理页
                         if (tab == HomeTab.Assistants) {
                             IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
@@ -131,6 +160,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 when (HomeTab.entries[page]) {
                     HomeTab.Conversations -> ConversationsTab(
                         conversations = vm.conversations.collectAsLazyPagingItems(),
+                        filtered = filter != HomeFilter(),
                         generatingIds = generatingIds,
                         selectedId = selectedId,
                         settings = settings,
@@ -158,9 +188,20 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 }
             }
 
+            val surface = MaterialTheme.colorScheme.surface
+            val clear = surface.copy(alpha = 0f)
+            Spacer(
+                Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 12.dp)
+                    .background(Brush.verticalGradient(0f to surface, 0.75f to surface, 1f to clear)),
+            )
+            Spacer(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .height(innerPadding.calculateBottomPadding() + ToolbarClearance)
+                    .background(Brush.verticalGradient(0f to clear, 0.7f to surface.copy(alpha = 0.9f), 1f to surface)),
+            )
             HomeToolbar(
                 pager = pager,
-                generatingCount = generatingIds.size,
+                unreadCount = unreadCount,
                 onSelect = { item ->
                     scope.launch { pager.animateScrollToPage(item.ordinal) }
                 },
@@ -178,6 +219,34 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                     .padding(bottom = innerPadding.calculateBottomPadding() + FloatingToolbarDefaults.ScreenOffset),
             )
         }
+    }
+
+    SaltModalSheet(
+        visible = picker.visible,
+        onDismissRequest = picker::dismiss,
+        title = stringResource(R.string.home_page_filter),
+        detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
+        actions = {
+            TextButton(onClick = {
+                picker.commit { applyFilter(HomeFilter(unreadOnly = filter.unreadOnly)) }
+            }) { Text(stringResource(R.string.clear)) }
+        },
+    ) {
+        ChatFolderPickerContent(
+            state = picker,
+            assistants = settings.assistants,
+            currentAssistantId = filter.assistantId ?: settings.assistantId,
+            selectedAssistantId = filter.assistantId,
+            currentFolderId = filter.folderId,
+            allFolders = filter.folderId == null && !filter.unfiledOnly,
+            foldersOfAssistant = vm::foldersOfAssistant,
+            onSelectAssistant = { id ->
+                applyFilter(HomeFilter(assistantId = id, unreadOnly = filter.unreadOnly))
+            },
+            onSelectFolder = { id, folder ->
+                applyFilter(filter.copy(assistantId = id, folderId = folder, unfiledOnly = folder == null))
+            },
+        )
     }
 
     if (showAssistantPicker) {
@@ -262,7 +331,7 @@ private fun SectionHeader(
 @Composable
 private fun HomeToolbar(
     pager: PagerState,
-    generatingCount: Int,
+    unreadCount: Int,
     onSelect: (HomeTab) -> Unit,
     onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
@@ -290,14 +359,14 @@ private fun HomeToolbar(
             }
         },
     ) {
-        HomeTabStrip(pager, generatingCount, onSelect)
+        HomeTabStrip(pager, unreadCount, onSelect)
     }
 }
 
 private val TabSize = 48.dp
 
 @Composable
-private fun HomeTabStrip(pager: PagerState, generatingCount: Int, onSelect: (HomeTab) -> Unit) {
+private fun HomeTabStrip(pager: PagerState, unreadCount: Int, onSelect: (HomeTab) -> Unit) {
     val sources = remember { HomeTab.entries.map { MutableInteractionSource() } }
     val shape = pressShape(*sources.toTypedArray())
     val colors = MaterialTheme.colorScheme
@@ -322,8 +391,8 @@ private fun HomeTabStrip(pager: PagerState, generatingCount: Int, onSelect: (Hom
                 ) {
                     BadgedBox(
                         badge = {
-                            if (item == HomeTab.Conversations && generatingCount > 0) {
-                                Badge { Text(generatingCount.toString()) }
+                            if (item == HomeTab.Conversations && unreadCount > 0) {
+                                Badge { Text(unreadCount.toString()) }
                             }
                         },
                     ) {

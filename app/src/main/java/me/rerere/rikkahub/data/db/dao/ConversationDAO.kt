@@ -18,9 +18,21 @@ interface ConversationDAO {
     fun getAll(): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
+            create_at as createAt, update_at as updateAt, folder_id as folderId, preview
+            FROM conversationentity
+            WHERE (:assistantId IS NULL OR assistant_id = :assistantId)
+              AND (:folderId IS NULL OR folder_id = :folderId)
+              AND (:unreadOnly = 0 OR id IN (:unreadIds))
+            ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"""
     )
-    fun getAllPaging(sortByCreateTime: Boolean): PagingSource<Int, LightConversationEntity>
+    fun getAllPaging(
+        sortByCreateTime: Boolean,
+        assistantId: String?,
+        folderId: String?,
+        unreadOnly: Boolean,
+        unreadIds: List<String>,
+    ): PagingSource<Int, LightConversationEntity>
 
     @Query("SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC")
     fun getConversationsOfAssistant(assistantId: String): Flow<List<ConversationEntity>>

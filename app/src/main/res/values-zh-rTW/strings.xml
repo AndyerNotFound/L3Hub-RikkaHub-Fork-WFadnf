@@ -2842,6 +2842,10 @@
   <string name="home_page_tab_assistants">助理</string>
   <string name="home_page_edit_assistant">編輯助理「%1$s」</string>
   <string name="home_page_replying">回覆中…</string>
+  <string name="home_page_unread">未讀</string>
+  <string name="home_page_filter">篩選</string>
+  <string name="home_page_all_folders">全部資料夾</string>
+  <string name="home_page_filter_empty">沒有符合篩選條件的對話</string>
   <string name="home_page_empty_hint">輕觸右下角的按鈕，開始你的第一次對話</string>
   <string name="home_page_detail_placeholder">選擇對話以開始</string>
   <string name="home_page_choose_assistant">選擇助理</string>

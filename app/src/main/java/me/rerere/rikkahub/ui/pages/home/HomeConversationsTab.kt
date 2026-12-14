@@ -76,6 +76,7 @@ import kotlin.uuid.Uuid
 @Composable
 fun ConversationsTab(
     conversations: LazyPagingItems<ConversationListItem>,
+    filtered: Boolean,
     generatingIds: Set<Uuid>,
     selectedId: String?,
     settings: Settings,
@@ -89,7 +90,7 @@ fun ConversationsTab(
 ) {
     // 首次加载完成前不显示空状态，避免一闪而过
     if (conversations.itemCount == 0 && conversations.loadState.refresh is LoadState.NotLoading) {
-        EmptyConversations(contentPadding)
+        EmptyConversations(contentPadding, filtered)
         return
     }
 
@@ -354,7 +355,7 @@ private fun ConversationMenu(
 }
 
 @Composable
-private fun EmptyConversations(contentPadding: PaddingValues) {
+private fun EmptyConversations(contentPadding: PaddingValues, filtered: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -383,7 +384,7 @@ private fun EmptyConversations(contentPadding: PaddingValues) {
                 style = MaterialTheme.typography.headlineSmallEmphasized,
             )
             Text(
-                text = stringResource(R.string.home_page_empty_hint),
+                text = stringResource(if (filtered) R.string.home_page_filter_empty else R.string.home_page_empty_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
