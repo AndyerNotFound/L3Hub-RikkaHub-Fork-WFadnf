@@ -22,7 +22,9 @@ import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.Navigator
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -125,8 +127,9 @@ class ChatMessageNerdLineTest {
         settings: Settings = Settings(providers = emptyList()),
         content: @Composable () -> Unit,
     ) {
+        val navigator = Navigator(mutableListOf())
         compose.setContent {
-            CompositionLocalProvider(LocalSettings provides settings) {
+            CompositionLocalProvider(LocalSettings provides settings, LocalNavController provides navigator) {
                 MaterialTheme(motionScheme = SnapTestMotionScheme) {
                     Column(Modifier.width(360.dp)) { content() }
                 }

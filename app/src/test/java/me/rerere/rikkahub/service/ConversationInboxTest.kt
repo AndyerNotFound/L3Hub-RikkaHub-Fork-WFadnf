@@ -35,8 +35,8 @@ class ConversationInboxTest {
         assertEquals(original.items.slice(1..2), inbox.state.value.items.slice(1..2))
         assertEquals(c, inbox.nextMessage())
         assertFalse(inbox.moveMessage(c.id, b.id))
+        assertEquals(original.messages.single { it.notice }, inbox.nextMessage())
         assertEquals(a, inbox.nextMessage())
-        assertEquals(text("system"), inbox.nextMessage()!!.parts)
         assertEquals(b, inbox.nextMessage())
     }
 
