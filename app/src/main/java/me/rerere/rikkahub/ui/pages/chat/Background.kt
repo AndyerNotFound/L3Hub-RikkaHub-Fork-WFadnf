@@ -60,7 +60,7 @@ fun AssistantBackground(
                         .alpha(backgroundOpacity)
                         .then(
                             if (blurRadius > 0.dp) {
-                                Modifier.blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                                Modifier.blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                             } else {
                                 Modifier
                             }
@@ -78,7 +78,7 @@ fun AssistantBackground(
                         .alpha(backgroundOpacity)
                         .then(
                             if (blurRadius > 0.dp) {
-                                Modifier.blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                                Modifier.blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                             } else {
                                 Modifier
                             }
