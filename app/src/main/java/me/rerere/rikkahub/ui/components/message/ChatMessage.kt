@@ -743,10 +743,8 @@ private fun MessagePartsBlock(
                     val chainShape = adaptiveShape(20.dp)
                     val chainBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     // 有源时着色交给 chatInputHaze；没有源时自己留一层半透明底，避免整块透明。
-                    // 生成中步骤还在往这只卡片里加，尺寸每来一段就变一次，模糊要跟着重新采样，
-                    // 这一段退回半透明底色，停止输出后恢复
                     val chainHasEffect = chainEffect != BackgroundEffectType.OFF &&
-                        hazeState != null && !loading
+                        hazeState != null
                     ChainOfThought(
                         // 高度交给卡片里各步骤的收放动画；这里再包一层 animateContentSize
                         // 会和它串联成两条弹簧，展开后卡片高度在目标附近反复上下。
@@ -921,7 +919,6 @@ private fun MessagePartsBlock(
                                                         // 拆段后首尾仍与相邻消息相连，中间各段自成一只气泡
                                                         joinedToPrevious = joinedToPrevious && index == 0,
                                                         joinedToNext = joinedToNext && index == paragraphs.lastIndex,
-                                                        streaming = streamingText && index == paragraphs.lastIndex,
                                                     ) {
                                                         MarkdownBlock(
                                                             content = paragraph,
@@ -940,7 +937,6 @@ private fun MessagePartsBlock(
                                             selected = selected,
                                             joinedToPrevious = joinedToPrevious,
                                             joinedToNext = joinedToNext,
-                                            streaming = streamingText,
                                         ) {
                                             // 切换到完整 Markdown 时保留同一尺寸动画，背景和边框随正文一起伸缩。
                                             Column(

@@ -17,6 +17,6 @@ internal fun chatMessageBubbleBorderColor(
     else -> colorScheme.outlineVariant
 }
 
-/** 与 effectSurface 使用同一份着色浓度，供流式输出或无 Haze 源时的静态底使用。 */
+/** 与 effectSurface 使用同一份着色浓度，供无 Haze 源时的静态底使用。 */
 internal fun chatMessageBubbleTint(color: Color, displaySetting: DisplaySetting): Color =
     color.copy(alpha = color.alpha * displaySetting.effectSurfaceAlpha)

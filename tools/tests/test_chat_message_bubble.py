@@ -99,10 +99,15 @@ class ChatMessageBubbleTest(unittest.TestCase):
         self.assertIn("selected: Boolean = false,", parameters)
         self.assertIn("if (settings.displaySetting.showAssistantBubble)", self.message)
 
-    def test_global_effect_is_shared_and_streaming_keeps_the_sampling_guard(self):
+    def test_global_effect_stays_active_while_streaming(self):
         setup = self.bubble.split("val effect =", 1)[1].split("val contentColor", 1)[0]
         self.assertIn("displaySetting.effectiveBackgroundEffect", setup)
-        self.assertIn("haze != null && effect != BackgroundEffectType.OFF && !streaming", setup)
+        self.assertIn("haze != null && effect != BackgroundEffectType.OFF", setup)
+        self.assertNotIn("streaming", self.bubble)
+        chain = self.message.split("val chainHasEffect =", 1)[1].split("ChainOfThought(", 1)[0]
+        self.assertIn("chainEffect != BackgroundEffectType.OFF", chain)
+        self.assertIn("hazeState != null", chain)
+        self.assertNotIn("loading", chain)
         self.assertRegex(setup, r"val hazeModifier = if \(useEffect\)")
         haze = call_arguments(setup, "chatInputHaze")[0]
         for argument in (

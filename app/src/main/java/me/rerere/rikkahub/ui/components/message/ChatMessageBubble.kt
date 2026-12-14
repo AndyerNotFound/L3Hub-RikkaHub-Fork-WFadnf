@@ -55,9 +55,6 @@ internal fun ChatMessageBubble(
     modifier: Modifier = Modifier,
     // 正文气泡的弹性伸展与折叠：高度追着内容走
     stretchHeight: Boolean = false,
-    // 这条正文还在流式输出：尺寸每来一段文本就变一次。模糊效果要按尺寸重新采样，
-    // 等于每帧重算一遍背景，所以这一段退回静态底色，停止输出后恢复设置里的背景效果
-    streaming: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
@@ -93,7 +90,7 @@ internal fun ChatMessageBubble(
     }
     val effect = displaySetting.effectiveBackgroundEffect
     val haze = hazeState
-    val useEffect = haze != null && effect != BackgroundEffectType.OFF && !streaming
+    val useEffect = haze != null && effect != BackgroundEffectType.OFF
     val hazeModifier = if (useEffect) {
         Modifier.chatInputHaze(
             hazeState = haze,
@@ -105,7 +102,7 @@ internal fun ChatMessageBubble(
     } else {
         Modifier
     }
-    // 无采样源或流式输出时仍跟随当前档位的透明度，避免开着特效却忽然切回实色。
+    // 无采样源时仍跟随当前档位的透明度，避免开着特效却忽然切回实色。
     val fallbackColor = chatMessageBubbleTint(color, displaySetting)
     val borderColor = chatMessageBubbleBorderColor(
         role = role,
