@@ -1387,6 +1387,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_page_disabled">禁用</string>
   <string name="setting_provider_page_edit_model">编辑模型</string>
   <string name="setting_provider_page_embedding_model">嵌入</string>
+  <string name="setting_provider_default_content_filter">默认的内容过滤器</string>
+  <string name="setting_provider_default_content_filter_desc">发送前遮盖消息中可识别的密码、API 密钥、IP 地址、邮箱等敏感信息，不修改本地原文。</string>
   <string name="setting_provider_page_enable">是否启用</string>
   <string name="setting_provider_page_enabled">启用</string>
   <string name="setting_provider_page_filter_example">例如：GPT-3.5</string>

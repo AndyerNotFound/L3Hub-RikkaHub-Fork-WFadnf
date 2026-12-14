@@ -933,6 +933,8 @@
   <string name="setting_provider_page_disabled">Deaktiviert</string>
   <string name="setting_provider_page_edit_model">Modell bearbeiten</string>
   <string name="setting_provider_page_embedding_model">Embedding</string>
+  <string name="setting_provider_default_content_filter">Standardinhaltsfilter</string>
+  <string name="setting_provider_default_content_filter_desc">Erkannte Passwörter, API-Schlüssel, IP- und E-Mail-Adressen und weitere sensible Daten vor dem Senden maskieren. Lokale Nachrichten bleiben unverändert.</string>
   <string name="setting_provider_page_enable">Aktivieren</string>
   <string name="setting_provider_page_enabled">Aktiviert</string>
   <string name="setting_provider_page_filter_example">z. B.: GPT-3.5</string>

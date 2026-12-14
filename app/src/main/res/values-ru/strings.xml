@@ -900,6 +900,8 @@
   <string name="setting_provider_page_disabled">Отключено</string>
   <string name="setting_provider_page_edit_model">Редактировать модель</string>
   <string name="setting_provider_page_embedding_model">Встраивание</string>
+  <string name="setting_provider_default_content_filter">Стандартный фильтр содержимого</string>
+  <string name="setting_provider_default_content_filter_desc">Скрывать обнаруженные пароли, ключи API, IP-адреса, адреса почты и другие конфиденциальные данные перед отправкой. Исходные сообщения на устройстве не изменяются.</string>
   <string name="setting_provider_page_enable">Включить</string>
   <string name="setting_provider_page_enabled">Включено</string>
   <string name="setting_provider_page_filter_example">например: GPT-3.5</string>

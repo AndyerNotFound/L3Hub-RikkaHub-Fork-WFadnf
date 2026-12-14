@@ -52,7 +52,7 @@ class ProviderManager private constructor(
     /** Resolves the provider type used by the existing persisted settings. */
     fun <T : ProviderSetting> getProviderByType(setting: T): Provider<T> {
         @Suppress("UNCHECKED_CAST")
-        return when (setting) {
+        val provider = when (setting) {
             is ProviderSetting.OpenAI -> getProvider(OPENAI)
             is ProviderSetting.Google -> getProvider(GOOGLE)
             is ProviderSetting.Claude -> getProvider(CLAUDE)
@@ -60,6 +60,7 @@ class ProviderManager private constructor(
             is ProviderSetting.Grok -> getProvider(GROK)
             is ProviderSetting.DeepSeekAccount -> getProvider(DEEPSEEK_ACCOUNT)
         } as Provider<T>
+        return if (setting.guard.defaultContentFilter) ContentFilteringProvider(provider) else provider
     }
 
     companion object {

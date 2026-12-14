@@ -141,6 +141,14 @@ fun ProviderConfigure(
                 }
             }
             switchItem(
+                checked = provider.guard.defaultContentFilter,
+                onCheckedChange = { enabled ->
+                    onEdit(provider.copyProvider(guard = provider.guard.copy(defaultContentFilter = enabled)))
+                },
+                headlineContent = { Text(stringResource(R.string.setting_provider_default_content_filter)) },
+                supportingContent = { Text(stringResource(R.string.setting_provider_default_content_filter_desc)) },
+            )
+            switchItem(
                 checked = provider.enabled,
                 onCheckedChange = { onEdit(provider.copyProvider(enabled = it)) },
                 headlineContent = { Text(stringResource(R.string.setting_provider_page_enable)) },
