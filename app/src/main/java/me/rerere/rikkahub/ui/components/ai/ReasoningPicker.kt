@@ -25,9 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -237,8 +237,9 @@ fun ReasoningPicker(
 
             if (useL3HubStyle) {
                 LinearReasoningSlider(
-                    level = previewLevel,
-                    onPreview = { sliderState.value = levels.indexOf(it).toFloat() },
+                    sliderState = sliderState,
+                    committed = reasoningLevel,
+                    enabled = visible,
                     onCommit = { onUpdateReasoningLevel(it) },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
@@ -347,18 +348,18 @@ internal fun ReasoningLevel.indicatorColor(): Color = when (this) {
 }
 
 @Composable
-private fun LinearReasoningSlider(
-    level: ReasoningLevel,
-    onPreview: (ReasoningLevel) -> Unit,
+internal fun LinearReasoningSlider(
+    sliderState: SliderState,
+    committed: ReasoningLevel,
+    enabled: Boolean,
     onCommit: (ReasoningLevel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
-    var previewIndex by remember { mutableIntStateOf(levels.indexOf(level).coerceAtLeast(0)) }
-    LaunchedEffect(level) {
-        previewIndex = levels.indexOf(level).coerceAtLeast(0)
-    }
+    val commitLevel by rememberUpdatedState(onCommit)
+    val savedLevel by rememberUpdatedState(committed)
+    fun indexOfPreview() = sliderState.value.roundToInt().coerceIn(0, levels.lastIndex)
 
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val letterStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
@@ -366,17 +367,16 @@ private fun LinearReasoningSlider(
 
     fun select(index: Int, commit: Boolean) {
         val safeIndex = index.coerceIn(0, levels.lastIndex)
-        if (safeIndex != previewIndex) {
-            previewIndex = safeIndex
+        if (safeIndex != indexOfPreview()) {
+            sliderState.value = safeIndex.toFloat()
             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onPreview(levels[safeIndex])
         }
-        if (commit) onCommit(levels[safeIndex])
+        if (commit) commitLevel(levels[safeIndex])
     }
 
     fun indexAt(x: Float, width: Int, start: Float): Int {
         val end = width - start
-        if (end <= start) return previewIndex
+        if (end <= start) return indexOfPreview()
         val fraction = ((x - start) / (end - start)).coerceIn(0f, 1f)
         return (fraction * levels.lastIndex).roundToInt()
     }
@@ -385,24 +385,40 @@ private fun LinearReasoningSlider(
         modifier = modifier
             .fillMaxWidth()
             .height(76.dp)
-            .pointerInput(Unit) {
+            .pointerInput(sliderState, committed, enabled) {
+                if (!enabled) return@pointerInput
                 detectTapGestures { offset ->
                     select(indexAt(offset.x, size.width, 20.dp.toPx()), commit = true)
                 }
             }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        select(indexAt(offset.x, size.width, 20.dp.toPx()), commit = false)
-                    },
-                    onDrag = { change, _ ->
+            .pointerInput(sliderState, committed, enabled) {
+                if (!enabled) return@pointerInput
+                var dragging = false
+                fun rollback() {
+                    if (!dragging) return
+                    dragging = false
+                    sliderState.value = levels.indexOf(savedLevel).toFloat()
+                }
+                try {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            select(indexAt(offset.x, size.width, 20.dp.toPx()), commit = false)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            commitLevel(levels[indexOfPreview()])
+                        },
+                        onDragCancel = { rollback() },
+                    ) { change, _ ->
                         select(indexAt(change.position.x, size.width, 20.dp.toPx()), commit = false)
-                    },
-                    onDragEnd = { onCommit(levels[previewIndex]) },
-                    onDragCancel = { onCommit(levels[previewIndex]) },
-                )
+                    }
+                } finally {
+                    rollback()
+                }
             },
     ) {
+        val previewIndex = indexOfPreview()
         val inset = 20.dp.toPx()
         val trackHeight = 10.dp.toPx()
         val trackY = 24.dp.toPx()

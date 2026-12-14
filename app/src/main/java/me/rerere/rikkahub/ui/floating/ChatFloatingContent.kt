@@ -61,7 +61,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.DropShadowPainter
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -458,19 +461,18 @@ fun ChatFloatingPanel(
                     // 标题栏按钮、预览区滚动都还要用它
                     val downInWindow = down.position + handleGeometry.boxOrigin
                     if (!handleGeometry.handle.contains(downInWindow)) return@awaitEachGesture
-                    var last = down.position
-                    var dragged = false
-                    drag(down.id) { change ->
-                        val delta = change.position - last
-                        last = change.position
-                        if (delta != Offset.Zero) {
-                            dragged = true
-                            change.consume()
-                            dragHandleBy(delta)
-                        }
-                    }
-                    // 只点了一下手柄、没真拖动时不用写一次设置
-                    if (dragged) finishHandleDrag()
+                    val startWidth = width
+                    val startPreview = previewHeight
+                    dragPanelHandle(
+                        pointer = down.id,
+                        onDelta = { dragHandleBy(it) },
+                        onCommit = { finishHandleDrag() },
+                        onCancel = {
+                            width = startWidth
+                            previewHeight = startPreview
+                            latestOnWidthChanged(startWidth)
+                        },
+                    )
                 }
             },
         contentAlignment = Alignment.TopCenter,
@@ -554,6 +556,31 @@ fun ChatFloatingPanel(
             }
         }
     }
+}
+
+/** drag 返回 false 或手势协程被取消时，窗口和预览一起复原，不写设置。 */
+internal suspend fun AwaitPointerEventScope.dragPanelHandle(
+    pointer: PointerId,
+    onDelta: (Offset) -> Unit,
+    onCommit: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var moved = false
+    var released = false
+    try {
+        released = drag(pointer) { change ->
+            // 按当前指针自身的前后坐标计算，换指时不会跳到另一根手指的位置。
+            val delta = change.positionChange()
+            if (delta != Offset.Zero) {
+                moved = true
+                change.consume()
+                onDelta(delta)
+            }
+        }
+    } finally {
+        if (moved && !released) onCancel()
+    }
+    if (moved && released) onCommit()
 }
 
 /**

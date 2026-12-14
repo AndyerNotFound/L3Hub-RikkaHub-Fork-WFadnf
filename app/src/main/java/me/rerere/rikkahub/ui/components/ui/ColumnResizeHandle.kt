@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,18 +30,35 @@ internal fun ColumnResizeHandle(
     onDragEnd: () -> Unit = {},
 ) {
     val density = LocalDensity.current
+    val start = rememberUpdatedState(onDragStart)
+    val move = rememberUpdatedState(onDrag)
+    val end = rememberUpdatedState(onDragEnd)
     Box(
         modifier = modifier
             .fillMaxHeight()
             .width(10.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { onDragStart() },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() },
-                ) { change, dragAmount ->
-                    change.consume()
-                    onDrag(with(density) { dragAmount.toDp() })
+            .pointerInput(density) {
+                var dragging = false
+                fun finish() {
+                    if (!dragging) return
+                    dragging = false
+                    end.value()
+                }
+                try {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            start.value()
+                        },
+                        onDragEnd = { finish() },
+                        onDragCancel = { finish() },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        move.value(with(density) { dragAmount.toDp() })
+                    }
+                } finally {
+                    // 手柄在拖动中离开布局时也要解除父级的调整状态。
+                    finish()
                 }
             },
         contentAlignment = Alignment.Center,
