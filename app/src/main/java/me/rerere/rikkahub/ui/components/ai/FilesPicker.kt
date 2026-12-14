@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.shrinkVertically
@@ -10,21 +9,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -45,36 +40,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEach
 import kotlinx.coroutines.Job
 import kotlin.uuid.Uuid
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.Codesandbox
 import me.rerere.hugeicons.stroke.ComputerTerminal01
-import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.Image02
-import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Package
 import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.PaintBoard
 import me.rerere.hugeicons.stroke.Settings02
-import me.rerere.hugeicons.stroke.Video01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
@@ -84,7 +69,6 @@ import me.rerere.rikkahub.data.model.lastContextTokens
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.ui.ExtensionSelector
 import me.rerere.rikkahub.ui.components.ui.SheetSlideStackPages
-import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.ChatInputState
@@ -102,15 +86,7 @@ private enum class FilesPickerPage(val depth: Int) {
     MAIN(0),
     MCP(1),
     EXTENSIONS(1),
-    SEARCH(1),
-    SEARCH_PROVIDER(2),
 }
-
-private val FilesPickerPage.parent: FilesPickerPage
-    get() = when (this) {
-        FilesPickerPage.SEARCH_PROVIDER -> FilesPickerPage.SEARCH
-        else -> FilesPickerPage.MAIN
-    }
 
 @Composable
 internal fun FilesPicker(
@@ -126,22 +102,14 @@ internal fun FilesPicker(
     onCompressContext: (additionalPrompt: String, keepRecentMessages: Int) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onUpdateWorkspaceCwd: (Uuid, String?) -> Unit,
-    onUpdateSearchMode: (SearchMode) -> Unit,
-    onToggleSearchService: (String) -> Unit,
     showCompressDialog: Boolean,
     onShowCompressDialogChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
-    onTakePic: () -> Unit,
-    onPickImage: () -> Unit,
-    onPickVideo: () -> Unit,
-    onPickAudio: () -> Unit,
-    onPickFile: () -> Unit,
-    onSketch: () -> Unit,
+    actions: ChatAttachmentPickerActions,
     onStartVoiceMode: (() -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     val binaryUnits = settings.displaySetting.binaryUnits
-    val provider = chatModel?.findProvider(providers = settings.providers)
     val navController = LocalNavController.current
     val workspaceRepository: WorkspaceRepository = koinInject()
     val sshStates by workspaceRepository.sshStates.collectAsState()
@@ -159,7 +127,7 @@ internal fun FilesPicker(
     var page by remember { mutableStateOf(FilesPickerPage.MAIN) }
     // 在子页面时，返回键回到上一级而不是关闭 sheet
     BackHandler(enabled = page != FilesPickerPage.MAIN) {
-        page = page.parent
+        page = FilesPickerPage.MAIN
     }
     SheetSlideStackPages(
         page = page,
@@ -182,22 +150,6 @@ internal fun FilesPicker(
                 onDismissAll = onDismiss,
             )
 
-            FilesPickerPage.SEARCH -> SearchPickerPage(
-                enableSearch = assistant.enableWebSearch,
-                settings = settings,
-                model = chatModel,
-                onUpdateSearchMode = onUpdateSearchMode,
-                onSelectProvider = { page = FilesPickerPage.SEARCH_PROVIDER },
-                onBack = { page = FilesPickerPage.MAIN },
-                onDismissAll = onDismiss,
-            )
-
-            FilesPickerPage.SEARCH_PROVIDER -> SearchProviderPicker(
-                settings = settings,
-                onToggleSearchService = onToggleSearchService,
-                onBack = { page = FilesPickerPage.SEARCH },
-            )
-
             // 矮屏上放不下时可以滚动，避免底部的压缩对话等入口被挤出屏幕
             FilesPickerPage.MAIN -> Column(
                 modifier = Modifier
@@ -207,23 +159,12 @@ internal fun FilesPicker(
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                AttachmentGrid(
-                    actions = buildList {
-                        add(AttachmentAction(HugeIcons.Camera01, R.string.take_picture, onTakePic))
-                        add(AttachmentAction(HugeIcons.Image02, R.string.photo, onPickImage))
-                        add(AttachmentAction(HugeIcons.PaintBoard, R.string.sketch, onSketch))
-                        // 视频对所有模型都开放：模型自己不认视频时，请求组装阶段会交给
-                        // 支持视频的 OCR 辅助模型识别，失败也会明确报错，不再悄悄丢掉
-                        add(AttachmentAction(HugeIcons.Video01, R.string.video, onPickVideo))
-                        if (provider != null && provider is ProviderSetting.Google) {
-                            add(AttachmentAction(HugeIcons.MusicNote03, R.string.audio, onPickAudio))
-                        }
-                        add(AttachmentAction(HugeIcons.Files02, R.string.upload_file, onPickFile))
-                        onStartVoiceMode?.let { start ->
-                            add(AttachmentAction(HugeIcons.Voice, R.string.chat_page_voice_title, start))
-                        }
+                if (!settings.displaySetting.enableFloatingBar) {
+                    AttachmentActionsRow(actions, assistant, chatModel) { action ->
+                        onDismiss()
+                        action()
                     }
-                )
+                }
 
                 // 分段列表：各项按显示条件依次占位，首尾项才有大圆角
                 val showWorkspace = workspaces.isNotEmpty()
@@ -231,7 +172,7 @@ internal fun FilesPicker(
                 // 限制了上下文消息数就是滚动上下文，旧消息会自动移出，不需要压缩
                 val showCompress = assistant.contextMessageLimit <= 0
                 // 收起的项不占位置，后面的往前挪一格；圆角和设置页的卡片组同一套算法
-                val itemCount = 2 +
+                val itemCount = 2 + (if (onStartVoiceMode != null) 1 else 0) +
                     (if (showWorkspace) cwdWorkspaces.size + 1 else 0) +
                     (if (showMcp) 1 else 0) +
                     (if (showCompress) 1 else 0)
@@ -240,7 +181,8 @@ internal fun FilesPicker(
                 var itemIndex = 0
                 // 收起的项在退出动画期间还在渲染，给它末项形状，免得拿到首项的大圆角
                 val hiddenShapeIndex = (itemCount - 1).coerceAtLeast(0)
-                val searchIndex = itemIndex++
+                val sketchIndex = itemIndex++
+                val voiceIndex = if (onStartVoiceMode != null) itemIndex++ else hiddenShapeIndex
                 val workspaceIndex = if (showWorkspace) itemIndex++ else hiddenShapeIndex
                 val cwdIndexes = cwdWorkspaces.map { if (showWorkspace) itemIndex++ else hiddenShapeIndex }
                 val mcpIndex = if (showMcp) itemIndex++ else hiddenShapeIndex
@@ -249,13 +191,18 @@ internal fun FilesPicker(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
-                    SearchPickerListItem(
-                        enableSearch = assistant.enableWebSearch,
-                        settings = settings,
-                        model = chatModel,
-                        shapes = ListItemDefaults.segmentedShapes(index = searchIndex, count = itemCount),
-                        onClick = { page = FilesPickerPage.SEARCH },
-                    )
+                    SegmentedListItem(
+                        onClick = actions.onSketch,
+                        shapes = ListItemDefaults.segmentedShapes(index = sketchIndex, count = itemCount),
+                        leadingContent = { Icon(HugeIcons.PaintBoard, contentDescription = null) },
+                    ) { Text(stringResource(R.string.sketch)) }
+                    if (onStartVoiceMode != null) {
+                        SegmentedListItem(
+                            onClick = onStartVoiceMode,
+                            shapes = ListItemDefaults.segmentedShapes(index = voiceIndex, count = itemCount),
+                            leadingContent = { Icon(HugeIcons.Voice, contentDescription = null) },
+                        ) { Text(stringResource(R.string.chat_page_voice_title)) }
+                    }
 
                     MotionExpandCollapse(
                         visible = showWorkspace,
@@ -637,75 +584,6 @@ private fun ExtensionPickerPage(
     }
 }
 
-private class AttachmentAction(
-    val icon: ImageVector,
-    @param:StringRes val label: Int,
-    val onClick: () -> Unit,
-)
-
-// 附件入口：一行最多四个，再多就均分成两行
-@Composable
-private fun AttachmentGrid(
-    actions: List<AttachmentAction>,
-    modifier: Modifier = Modifier,
-) {
-    val perRow = if (actions.size <= 4) actions.size else (actions.size + 1) / 2
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        actions.chunked(perRow).fastForEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                row.fastForEach { action ->
-                    AttachmentTile(
-                        action = action,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AttachmentTile(
-    action: AttachmentAction,
-    modifier: Modifier = Modifier,
-) {
-    FilledTonalButton(
-        onClick = action.onClick,
-        // 按下时圆角收紧
-        shapes = ButtonDefaults.shapes(
-            shape = MaterialTheme.shapes.extraLarge,
-            pressedShape = MaterialTheme.shapes.medium,
-        ),
-        modifier = modifier.heightIn(min = 88.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-            )
-            Text(
-                text = stringResource(action.label),
-                // 四个并排时较长的译文放不下，自动缩小字号
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 // 列表项尾部的已启用数量
 @Composable
 internal fun CountBadge(count: Int) {
@@ -731,21 +609,6 @@ private fun ContextUsageRing(fraction: Float) {
         color = color,
         strokeWidth = 3.dp,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun AttachmentGridPreview() {
-    AttachmentGrid(
-        actions = listOf(
-            AttachmentAction(HugeIcons.Camera01, R.string.take_picture) {},
-            AttachmentAction(HugeIcons.Image02, R.string.photo) {},
-            AttachmentAction(HugeIcons.Video01, R.string.video) {},
-            AttachmentAction(HugeIcons.MusicNote03, R.string.audio) {},
-            AttachmentAction(HugeIcons.Files02, R.string.upload_file) {},
-        ),
-        modifier = Modifier.padding(16.dp),
     )
 }
 

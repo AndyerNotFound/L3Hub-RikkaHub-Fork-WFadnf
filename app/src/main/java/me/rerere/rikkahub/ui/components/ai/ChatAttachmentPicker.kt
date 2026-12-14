@@ -1,8 +1,9 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.net.Uri
-import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,8 +37,8 @@ import kotlin.uuid.Uuid
 
 internal data class ChatAttachmentPickerActions(
     val onTakePicture: () -> Unit,
-    val onPickImage: () -> Unit,
-    val onPickVideo: () -> Unit,
+    val onPickAlbum: () -> Unit,
+    val onSearch: () -> Unit,
     val onPickAudio: () -> Unit,
     val onPickFile: () -> Unit,
     val onSketch: () -> Unit,
@@ -48,6 +49,7 @@ internal fun rememberChatAttachmentPickerActions(
     inputState: ChatInputState,
     setting: Settings,
     onAttachmentAdded: () -> Unit,
+    onSearch: () -> Unit,
 ): ChatAttachmentPickerActions {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -106,31 +108,43 @@ internal fun rememberChatAttachmentPickerActions(
             onAttachmentAdded()
         },
     )
-    val imagePickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
-            if (selectedUris.isNotEmpty()) {
-                Log.d("ImagePickButton", "Selected URIs: $selectedUris")
-                // 动图裁完整张就只剩一帧，跳过裁剪直接按原样发，动画才留得住
-                val animated = selectedUris.size == 1 &&
-                    ImageUtils.isAnimatedImage(context, selectedUris.first())
-                if (!setting.displaySetting.skipCropImage && selectedUris.size == 1 && !animated) {
-                    launchImageCrop(selectedUris.first())
-                } else {
-                    inputState.addImages(filesManager.createChatFilesByContents(selectedUris))
-                    onAttachmentAdded()
+    val scope = rememberCoroutineScope()
+    val albumPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val single = uris.singleOrNull()
+            if (single != null && !setting.displaySetting.skipCropImage && withContext(Dispatchers.IO) {
+                    filesManager.albumMime(single)?.startsWith("image/") == true &&
+                        !ImageUtils.isAnimatedImage(context, single)
                 }
-            } else {
-                Log.d("ImagePickButton", "No images selected")
+            ) {
+                launchImageCrop(single)
+                return@launch
             }
-        }
-
-    val videoPickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
-            if (selectedUris.isNotEmpty()) {
-                inputState.addVideos(filesManager.createChatFilesByContents(selectedUris))
+            // 按选择顺序复制，避免某次读取失败导致后续附件的类型错位。
+            val parts = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val mime = filesManager.albumMime(uri) ?: return@mapNotNull null
+                    val local = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull()
+                        ?: return@mapNotNull null
+                    if (mime.startsWith("video/")) UIMessagePart.Video(local.toString())
+                    else UIMessagePart.Image(local.toString())
+                }
+            }
+            if (parts.size != uris.size) {
+                toaster.show(
+                    resources.getString(R.string.chat_input_file_read_failed, resources.getString(R.string.chat_album)),
+                    type = ToastType.Error,
+                )
+            }
+            if (parts.isNotEmpty()) {
+                inputState.messageContent += parts
                 onAttachmentAdded()
             }
         }
+    }
 
     val audioPickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
@@ -171,7 +185,6 @@ internal fun rememberChatAttachmentPickerActions(
             }
         }
 
-    val scope = rememberCoroutineScope()
     var showSketch by remember { mutableStateOf(false) }
     if (showSketch) {
         SketchDialog(
@@ -188,12 +201,26 @@ internal fun rememberChatAttachmentPickerActions(
 
     return ChatAttachmentPickerActions(
         onTakePicture = onTakePicture,
-        onPickImage = { imagePickerLauncher.launch("image/*") },
-        onPickVideo = { videoPickerLauncher.launch("video/*") },
+        onSearch = onSearch,
+        onPickAlbum = {
+            albumPicker.launch(
+                PickVisualMediaRequest(
+                    mediaType = ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                    isOrderedSelection = true,
+                )
+            )
+        },
         onPickAudio = { audioPickerLauncher.launch("audio/*") },
         onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
         onSketch = { showSketch = true },
     )
+}
+
+private fun FilesManager.albumMime(uri: Uri): String? {
+    fun String.isVisual() = startsWith("image/") || startsWith("video/")
+    getFileMimeType(uri)?.lowercase()?.takeIf { it.isVisual() }?.let { return it }
+    val extension = getFileNameFromUri(uri)?.substringAfterLast('.', "")?.lowercase() ?: return null
+    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)?.takeIf { it.isVisual() }
 }
 
 /** 把画板的结果存成聊天附件。 */

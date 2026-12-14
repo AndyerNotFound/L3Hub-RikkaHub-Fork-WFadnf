@@ -150,7 +150,7 @@ fun ChatInput(
     onUpdateChatModel: (Model) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onMoreClick: () -> Unit,
-    // 更多功能沿用旧槽位配置，空列表时不注册长按
+    moreHeader: @Composable ((() -> Unit) -> Unit) -> Unit,
     floatingBarItems: List<FloatingBarItem> = emptyList(),
     onFloatingBarItemClick: (FloatingBarItem) -> Unit = {},
     onCancelClick: () -> Unit,
@@ -241,7 +241,7 @@ fun ChatInput(
     // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
     var cardHeightPx by remember { mutableIntStateOf(0) }
 
-    val moreItems = if (settings.displaySetting.enableFloatingBar) floatingBarItems else emptyList()
+    val pinnedActions = if (settings.displaySetting.enableFloatingBar) moreHeader else null
 
     fun sendMessage() {
         focusManager.clearFocus(force = true)
@@ -706,7 +706,7 @@ fun ChatInput(
                                         interject = onInterjectClick,
                                         openQueue = { showQueue = true },
                                         more = { width ->
-                                            AttachmentButton(onMoreClick, moreItems, onFloatingBarItemClick, width)
+                                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, pinnedActions, width)
                                         },
                                         selectModel = { showReasoningPicker = true },
                                         hasReasoning = reasoningSupported,
@@ -783,7 +783,7 @@ fun ChatInput(
                                             reasoningButton()
                                         }
 
-                                        AttachmentButton(onMoreClick, moreItems, onFloatingBarItemClick)
+                                        AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, pinnedActions)
 
                                         asrButton()
                                         interjectButton()

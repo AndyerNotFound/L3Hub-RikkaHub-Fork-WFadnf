@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,9 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.SearchMode
+import me.rerere.rikkahub.ui.components.ai.SearchPickerPage
+import me.rerere.rikkahub.ui.components.ai.SearchProviderPicker
+import me.rerere.rikkahub.ui.components.ui.SheetSlideStackPages
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.hooks.ChatInputState
@@ -75,7 +79,7 @@ internal fun ChatFilesPickerSheet(
     }
 }
 
-/** 附件、工作区、搜索、扩展这些入口的本体：不含外层弹层，横屏时整块放进右侧栏 */
+/** 附件、工作区、扩展这些入口的本体：不含外层弹层，横屏时整块放进右侧栏 */
 @Composable
 internal fun ChatFilesPickerContent(
     inputState: ChatInputState,
@@ -113,38 +117,10 @@ internal fun ChatFilesPickerContent(
             onCompressContext = vm::handleCompressContext,
             onUpdateAssistant = vm::updateAssistant,
             onUpdateWorkspaceCwd = vm::updateWorkspaceCwd,
-            onUpdateSearchMode = { mode ->
-                vm.updateSearch(
-                    enableWebSearch = mode == SearchMode.LOCAL,
-                    builtInSearch = mode == SearchMode.BUILT_IN,
-                )
-            },
-            onToggleSearchService = { id ->
-                vm.updateSettings { latest ->
-                    val defaultId = latest.searchServices
-                        .getOrNull(latest.searchServiceSelected)
-                        ?.id
-                        ?.toString()
-                    val current = latest.enabledSearchServiceIds.ifEmpty {
-                        if (defaultId != null) setOf(defaultId) else emptySet()
-                    }
-                    val next = when {
-                        id !in current -> current + id
-                        current.size > 1 -> current - id
-                        else -> current
-                    }
-                    latest.copy(enabledSearchServiceIds = next)
-                }
-            },
             showCompressDialog = showCompressDialog,
             onShowCompressDialogChange = { showCompressDialog = it },
             onDismiss = { dismissAll() },
-            onTakePic = attachmentPickerActions.onTakePicture,
-            onPickImage = attachmentPickerActions.onPickImage,
-            onPickVideo = attachmentPickerActions.onPickVideo,
-            onPickAudio = attachmentPickerActions.onPickAudio,
-            onPickFile = attachmentPickerActions.onPickFile,
-            onSketch = attachmentPickerActions.onSketch,
+            actions = attachmentPickerActions,
             onStartVoiceMode = if (
                 setting.getSelectedASRProvider()?.supportsServerVadVoiceMode == true &&
                 voiceState.phase == VoicePhase.Off
@@ -157,6 +133,61 @@ internal fun ChatFilesPickerContent(
                 }
             } else null,
         )
+    }
+}
+
+@Composable
+internal fun ChatSearchPickerSheet(
+    visible: Boolean,
+    assistant: Assistant,
+    model: Model?,
+    settings: Settings,
+    vm: ChatVM,
+    onDismiss: () -> Unit,
+) {
+    SaltModalSheet(visible = visible, onDismissRequest = onDismiss, closeButton = false) {
+        var providers by remember { mutableStateOf(false) }
+        BackHandler(enabled = providers) { providers = false }
+        SheetSlideStackPages(page = providers, depthOf = { if (it) 1 else 0 }) { selecting ->
+            if (selecting) {
+                SearchProviderPicker(
+                    settings = settings,
+                    onToggleSearchService = { id ->
+                        vm.updateSettings { latest ->
+                            val defaultId = latest.searchServices
+                                .getOrNull(latest.searchServiceSelected)
+                                ?.id
+                                ?.toString()
+                            val current = latest.enabledSearchServiceIds.ifEmpty {
+                                if (defaultId != null) setOf(defaultId) else emptySet()
+                            }
+                            val next = when {
+                                id !in current -> current + id
+                                current.size > 1 -> current - id
+                                else -> current
+                            }
+                            latest.copy(enabledSearchServiceIds = next)
+                        }
+                    },
+                    onBack = { providers = false },
+                )
+            } else {
+                SearchPickerPage(
+                    enableSearch = assistant.enableWebSearch,
+                    settings = settings,
+                    model = model,
+                    onUpdateSearchMode = { mode ->
+                        vm.updateSearch(
+                            enableWebSearch = mode == SearchMode.LOCAL,
+                            builtInSearch = mode == SearchMode.BUILT_IN,
+                        )
+                    },
+                    onSelectProvider = { providers = true },
+                    onBack = onDismiss,
+                    onDismissAll = onDismiss,
+                )
+            }
+        }
     }
 }
 

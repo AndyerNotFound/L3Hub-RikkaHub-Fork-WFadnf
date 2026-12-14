@@ -127,6 +127,7 @@ internal fun ComposerMenu(
     joinedEnd: Boolean,
     square: Boolean = false,
     onDismiss: () -> Unit,
+    header: (@Composable ((() -> Unit) -> Unit) -> Unit)? = null,
     content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -168,16 +169,22 @@ internal fun ComposerMenu(
                 .graphicsLayer { alpha = (fraction * 5f).coerceAtMost(1f) },
             shape = if (origin == null) target else ButtonMenuShape(origin, joinedEnd, square, target, fraction),
         ) {
+            val afterClose: (() -> Unit) -> Unit = { action ->
+                if (!closing) {
+                    pending = action
+                    closing = true
+                }
+            }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())
+                modifier = Modifier.fillMaxWidth().padding(16.dp)
                     .graphicsLayer { alpha = ((fraction - 0.25f) / 0.75f).coerceIn(0f, 1f) },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                content { action ->
-                    if (!closing) {
-                        pending = action
-                        closing = true
-                    }
+                header?.invoke(afterClose)
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    content(afterClose)
                 }
             }
         }

@@ -3024,7 +3024,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="setting_display_page_floating_bar_title">更多功能</string>
   <string name="setting_display_page_floating_bar_switch">启用更多功能</string>
-  <string name="setting_display_page_floating_bar_desc">长按附件按钮打开菜单。至少添加一项功能。</string>
+  <string name="setting_display_page_floating_bar_desc">长按附件按钮使用搜索、上传和自选功能。</string>
+  <string name="chat_album">相册</string>
+  <string name="chat_camera">拍照</string>
+  <string name="chat_files">文件</string>
   <string name="manage_more_features">管理功能</string>
   <string name="more_features_enabled">已启用 %1$d 项</string>
   <string name="more_features_available">未启用</string>

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
@@ -10,9 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Book03
@@ -43,10 +46,11 @@ internal fun AttachmentButton(
     onClick: () -> Unit,
     items: List<FloatingBarItem>,
     onSelect: (FloatingBarItem) -> Unit,
+    header: (@Composable ((() -> Unit) -> Unit) -> Unit)?,
     joinedWidth: Dp? = null,
 ) {
-    var expanded by remember(items) { mutableStateOf(false) }
-    val hold: (() -> Unit)? = if (items.isEmpty()) null else ({ expanded = true })
+    var expanded by remember(header != null) { mutableStateOf(false) }
+    val hold: (() -> Unit)? = if (header == null) null else ({ expanded = true })
     val icon: @Composable () -> Unit = {
         Icon(HugeIcons.Add01, stringResource(R.string.more_options))
     }
@@ -61,8 +65,13 @@ internal fun AttachmentButton(
                 joinedEnd = joinedWidth != null,
                 square = joinedWidth == null && LocalFullWidthComponents.current,
                 onDismiss = { expanded = false },
+                header = header,
             ) { afterClose ->
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                if (items.isEmpty()) return@ComposerMenu
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
                     items.forEachIndexed { index, item ->
                         ActionMenuItem(
                             index = index,

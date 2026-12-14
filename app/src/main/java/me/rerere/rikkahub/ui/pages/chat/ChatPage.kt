@@ -84,7 +84,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.ModelType
-import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
@@ -105,6 +104,7 @@ import me.rerere.rikkahub.data.model.lastContextUsage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellStatus
 import me.rerere.rikkahub.service.SessionActivity
+import me.rerere.rikkahub.ui.components.ai.AttachmentActionsRow
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
@@ -860,13 +860,17 @@ private fun ChatPageContent(
         paneTabs.ensureOpen(ChatSidePane.Status)
     }
 
+    var showSearchPicker by remember(state.conversationId, canWrite) { mutableStateOf(false) }
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
         inputState = editor,
         setting = state.setting,
         onAttachmentAdded = { dismissFiles() },
+        onSearch = {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+            showSearchPicker = true
+        },
     )
-    val allowAudioVideoAttachments =
-        state.currentChatModel?.findProvider(state.setting.providers) is ProviderSetting.Google
 
     // 发送入口：模型、上下文门限检查都走这里，分支见 chatSendGate
     val sendInput: () -> Unit = {
@@ -1026,6 +1030,9 @@ private fun ChatPageContent(
             onUpdateAssistant = state.vm::updateAssistant,
             onMoreClick = {
                 openPane(ChatSidePane.Files)
+            },
+            moreHeader = { afterClose ->
+                AttachmentActionsRow(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item ->
@@ -1544,6 +1551,14 @@ private fun ChatPageContent(
             text = { Text(stringResource(R.string.chat_page_delete_conversation_confirm)) },
         )
 
+        ChatSearchPickerSheet(
+            visible = showSearchPicker,
+            assistant = state.assistant,
+            model = state.currentChatModel,
+            settings = state.setting,
+            vm = state.vm,
+            onDismiss = { showSearchPicker = false },
+        )
         ChatFilesPickerSheet(
             visible = showFilesSheet && !state.threePane,
             inputState = editor,

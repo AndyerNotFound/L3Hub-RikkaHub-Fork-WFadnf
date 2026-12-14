@@ -2702,7 +2702,10 @@
 
   <string name="setting_display_page_floating_bar_title">更多功能</string>
   <string name="setting_display_page_floating_bar_switch">啟用更多功能</string>
-  <string name="setting_display_page_floating_bar_desc">長按附件按鈕開啟選單。至少新增一項功能。</string>
+  <string name="setting_display_page_floating_bar_desc">長按附件按鈕使用搜尋、上傳和自選功能。</string>
+  <string name="chat_album">相簿</string>
+  <string name="chat_camera">拍照</string>
+  <string name="chat_files">檔案</string>
   <string name="manage_more_features">管理功能</string>
   <string name="more_features_enabled">已啟用 %1$d 項</string>
   <string name="more_features_available">未啟用</string>

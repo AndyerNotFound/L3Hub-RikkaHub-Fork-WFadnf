@@ -24,9 +24,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -97,61 +98,6 @@ private fun Settings.selectedSearchServices(): List<SearchServiceOptions> {
     return searchServices.filter { it.id.toString() in ids }
 }
 
-// 加号 sheet 里的联网搜索入口
-@Composable
-internal fun SearchPickerListItem(
-    enableSearch: Boolean,
-    settings: Settings,
-    model: Model?,
-    shapes: ListItemShapes,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val mode = searchModeOf(enableSearch, model)
-    val selectedServices = settings.selectedSearchServices()
-    val currentService = selectedServices.firstOrNull()
-        ?: settings.searchServices.getOrNull(settings.searchServiceSelected)
-
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = shapes,
-        modifier = modifier,
-        leadingContent = {
-            if (mode == SearchMode.LOCAL && currentService != null) {
-                AutoAIIcon(
-                    name = currentService.displayName,
-                    modifier = Modifier.size(24.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = mode.icon(),
-                    contentDescription = null,
-                )
-            }
-        },
-        supportingContent = {
-            Text(
-                text = when (mode) {
-                    SearchMode.OFF -> stringResource(R.string.search_picker_status_off)
-                    SearchMode.LOCAL -> if (selectedServices.size > 1) {
-                        stringResource(R.string.search_picker_selected_count, selectedServices.size)
-                    } else {
-                        currentService?.displayName
-                            ?: stringResource(R.string.search_picker_local_title)
-                    }
-
-                    SearchMode.BUILT_IN -> stringResource(R.string.search_picker_model_title)
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-    ) {
-        Text(stringResource(R.string.use_web_search))
-    }
-}
-
-// 联网搜索页，作为子页面嵌在加号 sheet 里
 @Composable
 internal fun SearchPickerPage(
     enableSearch: Boolean,
@@ -165,6 +111,7 @@ internal fun SearchPickerPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
         SheetHeader(
@@ -375,7 +322,7 @@ private fun SearchPicker(
     }
 }
 
-private fun SearchMode.icon(): ImageVector = when (this) {
+internal fun SearchMode.icon(): ImageVector = when (this) {
     SearchMode.OFF -> HugeIcons.SearchRemove
     SearchMode.LOCAL -> HugeIcons.GlobalSearch
     SearchMode.BUILT_IN -> HugeIcons.AiSearch02

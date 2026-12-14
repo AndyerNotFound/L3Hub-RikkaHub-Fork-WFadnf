@@ -155,10 +155,10 @@ class ChatTopBarTest(unittest.TestCase):
         source = (ai / "ChatInput.kt").read_text()
         self.assertNotIn("ChatFloatingBar(", source)
         self.assertNotIn("floatingBarFullHeight", source)
-        self.assertEqual(source.count("AttachmentButton(onMoreClick, moreItems,"), 2)
-        self.assertIn("if (settings.displaySetting.enableFloatingBar) floatingBarItems else emptyList()", source)
+        self.assertEqual(source.count("AttachmentButton(onMoreClick, floatingBarItems,"), 2)
+        self.assertIn("if (settings.displaySetting.enableFloatingBar) moreHeader else null", source)
         more = (ai / "MoreFeatures.kt").read_text()
-        self.assertIn("if (items.isEmpty()) null", more)
+        self.assertIn("if (header == null) null", more)
         self.assertIn("click = onClick, hold = hold", more)
         self.assertIn("onClick = onClick, onLongClick = hold", more)
         quick = (ai / "ChatInputFields.kt").read_text()
@@ -166,6 +166,32 @@ class ChatTopBarTest(unittest.TestCase):
             self.assertIn("ComposerMenu(", source)
         for action in ("state.appendText(message.content)", "state.setMessageText(message.content)", "onAddGuidance(message)"):
             self.assertIn(action, quick)
+
+    def test_fixed_attachment_actions_have_a_short_press_fallback(self):
+        ai = UI / "components/ai"
+        menu = (ai / "ComposerMenu.kt").read_text()
+        self.assertLess(menu.index("header?.invoke(afterClose)"), menu.index(".verticalScroll("))
+        files = (ai / "FilesPicker.kt").read_text()
+        self.assertRegex(files, r"if \(!settings.displaySetting.enableFloatingBar\) \{\s*AttachmentActionsRow")
+        self.assertNotIn("AttachmentGrid(", files)
+        self.assertIn("onClick = actions.onSketch", files)
+        row = (ai / "AttachmentActionsRow.kt").read_text()
+        self.assertEqual(
+            ["Search", "TakePicture", "PickAlbum", "PickFile", "PickAudio"],
+            [line.split(")", 1)[0] for line in row.split("launch(actions.on")[1:]],
+        )
+        self.assertIn("is ProviderSetting.Google", row)
+
+    def test_album_handles_both_media_types_and_keeps_single_image_crop(self):
+        picker = (UI / "components/ai/ChatAttachmentPicker.kt").read_text()
+        self.assertIn("PickMultipleVisualMedia()", picker)
+        self.assertIn("PickVisualMedia.ImageAndVideo", picker)
+        self.assertIn("isOrderedSelection = true", picker)
+        self.assertIn("ImageUtils.isAnimatedImage", picker)
+        self.assertIn("UIMessagePart.Video(", picker)
+        self.assertIn("UIMessagePart.Image(", picker)
+        self.assertNotIn("onPickVideo", picker)
+        self.assertNotIn("onPickImage", picker)
 
     def test_folder_actions_are_hosted_in_the_tabbed_sheet(self):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")

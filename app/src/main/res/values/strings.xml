@@ -3030,7 +3030,10 @@
 
   <string name="setting_display_page_floating_bar_title">More features</string>
   <string name="setting_display_page_floating_bar_switch">Enable more features</string>
-  <string name="setting_display_page_floating_bar_desc">Long-press the attachment button to open the menu. Add at least one feature.</string>
+  <string name="setting_display_page_floating_bar_desc">Long-press the attachment button for search, uploads and your selected features.</string>
+  <string name="chat_album">Album</string>
+  <string name="chat_camera">Camera</string>
+  <string name="chat_files">Files</string>
   <string name="manage_more_features">Manage features</string>
   <string name="more_features_enabled">Enabled: %1$d</string>
   <string name="more_features_available">Available</string>
