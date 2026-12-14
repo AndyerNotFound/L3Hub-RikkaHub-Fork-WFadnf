@@ -132,6 +132,7 @@ internal fun TextInputRow(
         var isFocused by remember { mutableStateOf(false) }
         var completionList by remember { mutableStateOf<ChatCompletionList?>(null) }
         val receiveContentListener = remember(
+            state,
             settings.displaySetting.pasteLongTextAsFile, settings.displaySetting.pasteLongTextThreshold
         ) {
             ReceiveContentListener { transferableContent ->
@@ -168,7 +169,7 @@ internal fun TextInputRow(
             }
         }
 
-        LaunchedEffect(completionProviders, isFocused) {
+        LaunchedEffect(state, completionProviders, isFocused) {
             if (!isFocused || completionProviders.isEmpty()) {
                 completionList = null
                 return@LaunchedEffect

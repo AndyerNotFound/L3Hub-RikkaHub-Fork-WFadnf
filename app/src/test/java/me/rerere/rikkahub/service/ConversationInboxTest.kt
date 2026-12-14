@@ -21,6 +21,39 @@ class ConversationInboxTest {
     private fun notice(name: String) = UIMessagePart.Notice(title = name, text = "<notice>$name</notice>")
 
     @Test
+    fun `drag changes dispatch order without moving system items`() {
+        val inbox = ConversationInbox()
+        inbox.enqueue(text("A"))
+        inbox.post("status", notice("status"))
+        inbox.enqueue(text("system"), notice = true)
+        inbox.enqueue(text("B"))
+        inbox.enqueue(text("C"))
+        val original = inbox.state.value
+        val (a, b, c) = original.userMessages
+        assertEquals(3, original.userMessages.size)
+        assertTrue(inbox.moveMessage(c.id, a.id))
+        assertEquals(original.items.slice(1..2), inbox.state.value.items.slice(1..2))
+        assertEquals(c, inbox.nextMessage())
+        assertFalse(inbox.moveMessage(c.id, b.id))
+        assertEquals(a, inbox.nextMessage())
+        assertEquals(text("system"), inbox.nextMessage()!!.parts)
+        assertEquals(b, inbox.nextMessage())
+    }
+
+    @Test
+    fun `queue edit locks position and cancellation keeps original parts`() {
+        val inbox = ConversationInbox()
+        listOf("A", "B", "C").forEach { inbox.enqueue(text(it)) }
+        val (a, b, c) = inbox.state.value.userMessages
+        inbox.beginEdit(b.id)
+        assertFalse(inbox.moveMessage(a.id, c.id))
+        inbox.finishEdit(b.id, null)
+        assertEquals(listOf(a, b, c), inbox.state.value.userMessages)
+        assertTrue(inbox.moveMessage(a.id, c.id))
+        assertEquals(listOf(b, c, a), inbox.state.value.userMessages)
+    }
+
+    @Test
     fun `editing a voice message preserves its reply observer and queue position`() {
         val queue = ConversationInbox()
         val reply = CompletableDeferred<String?>()

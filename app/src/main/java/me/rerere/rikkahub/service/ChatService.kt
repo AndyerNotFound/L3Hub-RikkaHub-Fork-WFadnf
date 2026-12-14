@@ -468,6 +468,10 @@ class ChatService(
         dispatchInbox(conversationId)
     }
 
+    fun moveQueuedMessage(conversationId: Uuid, from: Uuid, to: Uuid) {
+        sessionManager.get(conversationId)?.inbox?.moveMessage(from, to)
+    }
+
     fun beginEditQueuedMessage(conversationId: Uuid, messageId: Uuid): QueuedMessage? =
         sessionManager.get(conversationId)?.inbox?.beginEdit(messageId)
 

@@ -65,6 +65,7 @@ data class InboxState(
     val guidances: List<Guidance> = emptyList(),
 ) {
     val messages: List<QueuedMessage> get() = items.filterIsInstance<QueuedMessage>()
+    val userMessages: List<QueuedMessage> get() = messages.filterNot { it.notice }
     val notices: List<QueuedNotice> get() = items.filterIsInstance<QueuedNotice>()
 }
 
@@ -230,6 +231,23 @@ class ConversationInbox {
         }
         mutableState.value = current.copy(guidances = remaining)
         return taken
+    }
+
+    // Resolve both drag keys against the current queue. A dispatch may have removed either one.
+    @Synchronized
+    fun moveMessage(fromId: Uuid, toId: Uuid): Boolean {
+        val current = state.value
+        val messages = current.userMessages.toMutableList()
+        val from = messages.indexOfFirst { it.id == fromId }
+        val to = messages.indexOfFirst { it.id == toId }
+        if (from < 0 || to < 0 || from == to) return false
+        if (messages.subList(minOf(from, to), maxOf(from, to) + 1).any { it.isEditing }) return false
+        messages.add(to, messages.removeAt(from))
+        val ordered = messages.iterator()
+        mutableState.value = current.copy(items = current.items.map {
+            if (it is QueuedMessage && !it.notice) ordered.next() else it
+        })
+        return true
     }
 
     @Synchronized

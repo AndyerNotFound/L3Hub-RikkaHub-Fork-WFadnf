@@ -34,12 +34,21 @@ import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Voice
+import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 
-internal data class ComposerActions(val running: Boolean, val draft: Boolean, val queued: Boolean) {
-    val send = running || draft
-    val tapSends = draft && !running
-    val interject = queued || (running && draft)
+internal data class ComposerActions(
+    val running: Boolean,
+    val draft: Boolean,
+    val queueCount: Int,
+    val queueEnabled: Boolean,
+    val editingQueue: Boolean = false,
+) {
+    val queued = queueCount > 0
+    val stop = running && !editingQueue && !(queueEnabled && draft)
+    val tapSends = draft && !stop
+    val send = stop || tapSends
+    val interject = queued || (running && draft && !editingQueue)
 }
 
 @Composable
@@ -115,7 +124,7 @@ internal fun ComposerRow(
     send: () -> Unit,
     holdSend: () -> Unit,
     interject: () -> Unit,
-    resume: () -> Unit,
+    openQueue: () -> Unit,
     more: () -> Unit,
     selectModel: () -> Unit,
     hasReasoning: Boolean,
@@ -150,11 +159,7 @@ internal fun ComposerRow(
             quick(unit, extras == 0f)
             if (interrupt > 0f) {
                 Spacer(Modifier.width(2.dp * interrupt))
-                JoinedAction(
-                    unit * interrupt, false, recordingSlot + sending == 0f,
-                    if (actions.draft) interject else resume,
-                    enabled = actions.interject, toggled = if (actions.queued) true else null,
-                ) { Icon(HugeIcons.MessageAdd01, stringResource(R.string.chat_page_interject)) }
+                InterjectAction(actions, unit * interrupt, recordingSlot + sending == 0f, interject, openQueue)
             }
             if (recordingSlot > 0f) {
                 Spacer(Modifier.width(2.dp * recordingSlot))
@@ -168,19 +173,42 @@ internal fun ComposerRow(
                 JoinedAction(
                     unit * sending, false, true, click = { if (actions.tapSends) send() },
                     modifier = Modifier.testTag("chat_send_button"),
-                    hold = if (actions.running) cancel else holdSend,
-                    enabled = actions.send, primary = true, stop = actions.running,
+                    hold = if (actions.stop) cancel else holdSend,
+                    enabled = actions.send, primary = true, stop = actions.stop,
                 ) {
-                    AnimatedContent(actions.running, transitionSpec = {
+                    AnimatedContent(actions.stop to actions.editingQueue, transitionSpec = {
                         slideInVertically(tween(180)) { it } togetherWith slideOutVertically(tween(180)) { -it }
-                    }) { stopping ->
-                        Icon(
-                            if (stopping) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
-                            stringResource(if (stopping) R.string.stop else R.string.send),
-                        )
+                    }) { (stopping, saving) ->
+                        when {
+                            saving -> Icon(HugeIcons.Tick01, stringResource(R.string.chat_page_save))
+                            stopping -> Icon(HugeIcons.Cancel01, stringResource(R.string.stop))
+                            else -> Icon(HugeIcons.ArrowUp02, stringResource(R.string.send))
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun InterjectAction(
+    actions: ComposerActions,
+    width: Dp,
+    last: Boolean,
+    interject: () -> Unit,
+    openQueue: () -> Unit,
+) {
+    Box {
+        JoinedAction(
+            width, false, last,
+            click = if (actions.draft && !actions.editingQueue) interject else openQueue,
+            hold = if (actions.queued) openQueue else null,
+            enabled = actions.interject,
+            toggled = if (actions.queued) true else null,
+        ) { Icon(HugeIcons.MessageAdd01, stringResource(R.string.chat_page_interject)) }
+        if (actions.queued) {
+            Badge(Modifier.align(Alignment.TopEnd)) { Text(actions.queueCount.toString()) }
         }
     }
 }

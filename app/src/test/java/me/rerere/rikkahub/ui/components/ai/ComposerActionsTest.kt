@@ -22,27 +22,24 @@ class ComposerActionsTest {
     }
 
     @Test
-    fun runningNeverSendsOnTapEvenWhenDraftOrQueueChanges() {
-        for (queued in listOf(false, true)) {
-            for (draft in listOf(false, true)) {
-                assertEquals(false, ComposerActions(true, draft, queued).tapSends)
-                assertEquals(draft, ComposerActions(false, draft, queued).tapSends)
+    fun queueSettingControlsSendAndStopIndependentlyOfQueueCount() {
+        for (count in listOf(0, 3)) {
+            for (enabled in listOf(false, true)) {
+                val states = listOf(false to false, false to true, true to false, true to true)
+                val buttons = states.map { (running, draft) -> ComposerActions(running, draft, count, enabled) }
+                assertEquals(listOf(false, true, true, true), buttons.map { it.send })
+                assertEquals(listOf(false, true, false, enabled), buttons.map { it.tapSends })
+                assertEquals(listOf(false, false, true, !enabled), buttons.map { it.stop })
+                assertEquals(List(3) { count > 0 } + true, buttons.map { it.interject })
             }
         }
     }
 
     @Test
-    fun queueOverridesInterjectionVisibilityWithoutChangingSend() {
-        val states = listOf(
-            false to false,
-            false to true,
-            true to false,
-            true to true,
-        )
-        for (queued in listOf(false, true)) {
-            val actions = states.map { (running, draft) -> ComposerActions(running, draft, queued) }
-            assertEquals(listOf(false, true, true, true), actions.map { it.send })
-            assertEquals(listOf(queued, queued, queued, true), actions.map { it.interject })
-        }
+    fun queuedEditSavesInsteadOfStoppingAndEmptyEditCannotSubmit() {
+        val edit = ComposerActions(true, true, 1, queueEnabled = false, editingQueue = true)
+        assertEquals(true, edit.tapSends)
+        assertEquals(false, edit.stop)
+        assertEquals(false, edit.copy(draft = false).send)
     }
 }

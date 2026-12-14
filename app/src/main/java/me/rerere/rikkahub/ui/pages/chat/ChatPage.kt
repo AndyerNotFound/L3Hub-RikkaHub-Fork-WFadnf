@@ -41,7 +41,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
+import me.rerere.rikkahub.ui.hooks.ChatInputState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -730,7 +732,20 @@ private fun ChatPageContent(
     var renameTitle by rememberSaveable(state.conversationId.toString(), archived) { mutableStateOf<String?>(null) }
     val folderPicker = remember(state.conversationId, state.threePane, archived) { ChatFolderPickerState() }
     var showDetails by rememberSaveable { mutableStateOf(false) }
-    val editing by remember(state.inputState) { derivedStateOf { !state.inputState.isEmpty() } }
+    // Keep the persistent draft (including selection and attachments) untouched during a queue edit.
+    var queueEditor by remember(state.vm) { mutableStateOf<ChatInputState?>(null) }
+    val editor = queueEditor ?: state.inputState
+    fun finishQueueEdit(save: Boolean) {
+        val input = queueEditor ?: return
+        val id = input.editingMessage ?: return
+        if (save && input.isEmpty()) return
+        queueEditor = null
+        state.vm.finishEditQueuedMessage(id, if (save) input.getContents() else null)
+    }
+    DisposableEffect(state.vm) {
+        onDispose { finishQueueEdit(false) }
+    }
+    val editing by remember(editor) { derivedStateOf { !editor.isEmpty() } }
     val pending by state.vm.approvals.pending.collectAsStateWithLifecycle()
     val notices = remember(pending) { pending.filterNot { it.dismissed } }
     var showApprovals by remember { mutableStateOf(false) }
@@ -751,6 +766,10 @@ private fun ChatPageContent(
     var showBackgroundTasks by remember { mutableStateOf(false) }
     val backgroundTasks by state.vm.backgroundTasks.collectAsStateWithLifecycle()
     val messageQueue by state.vm.messageQueue.collectAsStateWithLifecycle()
+    LaunchedEffect(messageQueue.items, canWrite) {
+        val id = queueEditor?.editingMessage ?: return@LaunchedEffect
+        if (!canWrite || messageQueue.userMessages.none { it.id == id && it.isEditing }) finishQueueEdit(false)
+    }
 
     // 在分屏或抽屉里归档当前会话时，旧对话框和键盘也要一起退出。
     LaunchedEffect(archived) {
@@ -842,7 +861,7 @@ private fun ChatPageContent(
     }
 
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
-        inputState = state.inputState,
+        inputState = editor,
         setting = state.setting,
         onAttachmentAdded = { dismissFiles() },
     )
@@ -915,11 +934,23 @@ private fun ChatPageContent(
             // 空会话里输入区顶边钉在英雄卡下面，高度变化从顶部往下长；
             // 贴底之后再换回底部对齐
             pinContentToTop = !hasMessages,
-            state = state.inputState,
+            state = editor,
             messageQueue = messageQueue,
             onRemoveQueuedMessage = state.vm::removeQueuedMessage,
-            onBeginEditQueuedMessage = state.vm::beginEditQueuedMessage,
-            onFinishEditQueuedMessage = state.vm::finishEditQueuedMessage,
+            onMoveQueuedMessage = state.vm::moveQueuedMessage,
+            editingQueue = queueEditor != null,
+            onCancelQueueEdit = { finishQueueEdit(false) },
+            onBeginEditQueuedMessage = { id ->
+                if (queueEditor == null) {
+                    state.vm.beginEditQueuedMessage(id)?.let { message ->
+                        queueEditor = ChatInputState().apply {
+                            editingMessage = message.id
+                            setContents(message.parts)
+                            requestGuidanceFocus = true
+                        }
+                    }
+                }
+            },
             onResumeMessageQueue = state.vm::resumeMessageQueue,
             guideMessages = state.setting.guideMessages,
             // 预设是长期约束，默认多轮；手输的一次性提醒默认单轮，卡片上点一下就能换
@@ -927,6 +958,7 @@ private fun ChatPageContent(
                 state.vm.addGuidance(preset.title, preset.content, GuidanceMode.REPEAT)
             },
             onSendAsGuidance = {
+                if (queueEditor != null) return@ChatInput
                 val text = state.inputState.textContent.text.toString().trim()
                 if (text.isNotEmpty()) {
                     state.vm.addGuidance(title = "", content = text, mode = GuidanceMode.SINGLE)
@@ -935,7 +967,7 @@ private fun ChatPageContent(
                 }
             },
             onGuidanceToggleMode = state.vm::toggleGuidanceMode,
-            onGuidanceEdit = if (state.inputState.isEditing()) null else state.vm::editGuidance,
+            onGuidanceEdit = if (editor.isEditing()) null else state.vm::editGuidance,
             onGuidanceRemove = state.vm::removeGuidance,
             runningBackgroundTasks = backgroundTasks.count { it.status == BackgroundShellStatus.RUNNING },
             onShowBackgroundTasks = { openPane(ChatSidePane.BackgroundTasks) },
@@ -963,11 +995,13 @@ private fun ChatPageContent(
                 state.vm.stopGeneration()
             },
             onSendClick = {
+                if (queueEditor != null) return@ChatInput finishQueueEdit(true)
                 // 首条消息的滑落要先锁住底栏的键盘 inset 布局，滑完再交回
                 if (!hasMessages) inputExitRunning = true
                 sendInput()
             },
             onInterjectClick = {
+                if (queueEditor != null) return@ChatInput
                 if (contextLimitReached) {
                     toaster.show(contextLimitMessage, type = ToastType.Error)
                     if (!contextAllowsSend(contextLimitReached, contextLimitBlocksSend)) {
@@ -977,6 +1011,7 @@ private fun ChatPageContent(
                 sendActions.send(interject = true)
             },
             onLongSendClick = {
+                if (queueEditor != null) return@ChatInput finishQueueEdit(true)
                 if (!hasMessages) inputExitRunning = true
                 if (contextLimitReached) {
                     toaster.show(contextLimitMessage, type = ToastType.Error)
@@ -1402,7 +1437,7 @@ private fun ChatPageContent(
                 onOpenAskUserSheet = openAskUserSheet,
                 hideCompletedTodoCard = state.setting.displaySetting.hideCompletedTodoCard,
                 running = state.loadingJob != null,
-                inputState = state.inputState,
+                inputState = editor,
                 attachmentPickerActions = attachmentPickerActions,
                 onStartVoiceMode = actions.onStartVoiceMode,
                 chatModelListState = chatModelListState,
@@ -1507,7 +1542,7 @@ private fun ChatPageContent(
 
         ChatFilesPickerSheet(
             visible = showFilesSheet && !state.threePane,
-            inputState = state.inputState,
+            inputState = editor,
             setting = state.setting,
             conversationState = state.conversationState,
             folderWorkspaceName = state.folderWorkspaceName,

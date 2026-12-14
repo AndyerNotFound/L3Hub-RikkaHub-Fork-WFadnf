@@ -3,8 +3,9 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -88,11 +89,9 @@ import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.asr.ASRStatus
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
@@ -108,7 +107,6 @@ import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.service.InboxState
-import me.rerere.rikkahub.service.QueuedMessage
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
@@ -175,8 +173,10 @@ fun ChatInput(
     onInterjectClick: () -> Unit = {},
     messageQueue: InboxState = InboxState(),
     onRemoveQueuedMessage: (Uuid) -> Unit = {},
-    onBeginEditQueuedMessage: (Uuid) -> QueuedMessage? = { null },
-    onFinishEditQueuedMessage: (Uuid, List<UIMessagePart>?) -> Unit = { _, _ -> },
+    onMoveQueuedMessage: (Uuid, Uuid) -> Unit = { _, _ -> },
+    onBeginEditQueuedMessage: (Uuid) -> Unit = {},
+    editingQueue: Boolean = false,
+    onCancelQueueEdit: () -> Unit = {},
     onResumeMessageQueue: () -> Unit = {},
     // 引导提示词预设：点选后加进本轮；长按快捷消息按钮把输入框里的内容直接当引导发出去
     guideMessages: List<QuickMessage> = emptyList(),
@@ -345,7 +345,7 @@ fun ChatInput(
     fun sendMessageWithoutAnswer() {
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
-        if (loading && state.isEmpty()) onCancelClick() else onLongSendClick()
+        if (!state.isEmpty()) onLongSendClick()
     }
 
     // 键盘动画期间 inset 每帧都在变；这里连带「是否可见」也不读进组合，
@@ -372,10 +372,27 @@ fun ChatInput(
     // 关闭消息队列后，插话用的临时项只会停留几毫秒，别让它闪一下「待发送」。
     // 后台通知由页面单独展示，不能让它影响底部临时消息的显隐。
     val visibleQueue = remember(messageQueue, settings.enableMessageQueue) {
-        val messages = messageQueue.messages
+        val messages = messageQueue.userMessages
         val hideTransient = !settings.enableMessageQueue && !messageQueue.paused &&
             messages.all { it.sentWithoutQueue }
         messageQueue.copy(items = if (hideTransient) emptyList() else messages)
+    }
+
+    val hasDraft by remember(state) { derivedStateOf { !state.isEmpty() } }
+    val actions = ComposerActions(
+        running = loading, draft = hasDraft, queueCount = visibleQueue.items.size,
+        queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
+    )
+    var showQueue by remember(state) { mutableStateOf(false) }
+    if (showQueue) {
+        MessageQueueSheet(
+            state = visibleQueue,
+            onDismiss = { showQueue = false },
+            onRemove = onRemoveQueuedMessage,
+            onMove = onMoveQueuedMessage,
+            onEdit = onBeginEditQueuedMessage,
+            onResume = onResumeMessageQueue,
+        )
     }
 
     val asr = LocalASRState.current
@@ -519,13 +536,6 @@ fun ChatInput(
                         .padding(vertical = 4.dp),
                 )
             }
-            MessageQueuePanel(
-                state = visibleQueue,
-                onRemove = onRemoveQueuedMessage,
-                onBeginEdit = onBeginEditQueuedMessage,
-                onFinishEdit = onFinishEditQueuedMessage,
-                onResume = onResumeMessageQueue,
-            )
             if (injectedLorebookCount > 0) {
                 Text(
                     text = stringResource(R.string.chat_page_worldbook_injected, injectedLorebookCount),
@@ -605,17 +615,18 @@ fun ChatInput(
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val rowSlideSpec = rememberSlideSpec<IntOffset>()
                         val rowScaleSpec = rememberSlideSpec<Float>()
                         val rowFadeSpec = rememberEffectsSpec<Float>()
                         val rowEnter: EnterTransition =
-                            slideInVertically(rowSlideSpec) { it / 2 } +
+                            expandVertically(rememberSlideSpec(easing = ChatInputExpandEasing), expandFrom = Alignment.Bottom) +
+                                slideInVertically(rowSlideSpec) { it / 2 } +
                                 fadeIn(rowFadeSpec) +
                                 scaleIn(rowScaleSpec, initialScale = 0.96f)
                         val rowExit: ExitTransition =
-                            slideOutVertically(rowSlideSpec) { it / 2 } +
+                            shrinkVertically(rememberSlideSpec(easing = ChatInputExpandEasing), shrinkTowards = Alignment.Bottom) +
+                                slideOutVertically(rowSlideSpec) { it / 2 } +
                                 fadeOut(rowFadeSpec) +
                                 scaleOut(rowScaleSpec, targetScale = 0.96f)
                         AnimatedVisibility(
@@ -623,7 +634,7 @@ fun ChatInput(
                             enter = rowEnter,
                             exit = rowExit,
                         ) {
-                            Column {
+                            Column(Modifier.padding(bottom = 8.dp)) {
                                 VoiceModeRow(
                                     state = voiceState,
                                     onStop = onStopVoiceMode,
@@ -639,7 +650,7 @@ fun ChatInput(
                             enter = rowEnter,
                             exit = rowExit,
                         ) {
-                            MediaFileInputRow(state = state)
+                            Box(Modifier.padding(bottom = 8.dp)) { MediaFileInputRow(state = state) }
                         }
                         // 必须在 TextInputRow 外面：单行布局的按钮以 TextInputRow 整体高度居中，
                         // 提示条排在 TextField 之前会把按钮顶到输入框上部
@@ -648,11 +659,18 @@ fun ChatInput(
                             enter = rowEnter,
                             exit = rowExit,
                         ) {
-                            EditingBanner(
-                                state = state,
-                                shape = innerShape,
-                                onEditReasoning = { isEditingReasoning = true },
-                            )
+                            Box(Modifier.padding(bottom = 8.dp)) {
+                                EditingBanner(
+                                    state = state,
+                                    shape = innerShape,
+                                    onEditReasoning = { isEditingReasoning = true },
+                                    queueEdit = editingQueue,
+                                    onCancel = {
+                                        if (editingQueue) onCancelQueueEdit()
+                                        else if (state.isEditing()) state.clearInput()
+                                    },
+                                )
+                            }
                         }
 
                         Surface(
@@ -729,13 +747,8 @@ fun ChatInput(
                                     if (mic) AsrButton(state = asrState, onClick = toggleMic)
                                 }
                                 val interjectButton: @Composable () -> Unit = {
-                                    if (loading && settings.enableMessageQueue && !state.isEmpty()) {
-                                        ActionIconButton(onClick = onInterjectClick) {
-                                            Icon(
-                                                imageVector = HugeIcons.MessageAdd01,
-                                                contentDescription = stringResource(R.string.chat_page_interject),
-                                            )
-                                        }
+                                    if (actions.interject) {
+                                        InterjectAction(actions, 36.dp, true, onInterjectClick) { showQueue = true }
                                     }
                                 }
                                 val sendButton: @Composable () -> Unit = {
@@ -745,10 +758,11 @@ fun ChatInput(
                                         exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(animationSpec = rememberSpatialSpec<Float>()),
                                     ) {
                                         SendButton(
-                                            loading = loading,
-                                            empty = state.isEmpty(),
+                                            showStop = actions.stop,
+                                            saving = editingQueue,
+                                            empty = !actions.draft,
                                             onClick = { sendMessage() },
-                                            onLongClick = { sendMessageWithoutAnswer() },
+                                            onLongClick = if (actions.stop) onCancelClick else ::sendMessageWithoutAnswer,
                                         )
                                     }
                                 }
@@ -778,7 +792,7 @@ fun ChatInput(
                                     }
                                     val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
                                     ComposerRow(
-                                        actions = ComposerActions(loading, !state.isEmpty(), visibleQueue.items.isNotEmpty()),
+                                        actions = actions,
                                         progress = expandProgress,
                                         mic = mic,
                                         recording = asrState.isRecording,
@@ -787,7 +801,7 @@ fun ChatInput(
                                         send = { sendMessage() },
                                         holdSend = { sendMessageWithoutAnswer() },
                                         interject = onInterjectClick,
-                                        resume = onResumeMessageQueue,
+                                        openQueue = { showQueue = true },
                                         more = onMoreClick,
                                         selectModel = { showReasoningPicker = true },
                                         hasReasoning = reasoningSupported,

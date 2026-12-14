@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowUp02
+import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.rikkahub.R
@@ -63,13 +64,13 @@ internal fun Modifier.cardSlotMinHeight(minHeightPx: () -> Int): Modifier =
 
 @Composable
 internal fun SendButton(
-    loading: Boolean,
+    showStop: Boolean,
+    saving: Boolean,
     empty: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val showStop = loading && empty
     val shape = when {
         LocalFullWidthComponents.current -> RoundedCornerShape(0.dp)
         else -> CircleShape
@@ -108,8 +109,8 @@ internal fun SendButton(
             content = {},
         )
         Icon(
-            imageVector = if (showStop) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
-            contentDescription = stringResource(if (showStop) R.string.stop else R.string.send),
+            imageVector = if (saving) HugeIcons.Tick01 else if (showStop) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
+            contentDescription = stringResource(if (saving) R.string.chat_page_save else if (showStop) R.string.stop else R.string.send),
             tint = contentColor,
             modifier = Modifier.size(18.dp)
         )
@@ -176,6 +177,8 @@ internal fun EditingBanner(
     state: ChatInputState,
     shape: Shape,
     onEditReasoning: () -> Unit,
+    onCancel: () -> Unit,
+    queueEdit: Boolean,
 ) {
     Surface(
         shape = shape,
@@ -187,7 +190,7 @@ internal fun EditingBanner(
                 .padding(horizontal = 14.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.editing))
+            Text(text = stringResource(if (queueEdit) R.string.chat_page_queue_edit_title else R.string.editing))
             Spacer(Modifier.weight(1f))
             if (state.editingReasoning != null) {
                 TextButton(onClick = onEditReasoning) {
@@ -197,7 +200,7 @@ internal fun EditingBanner(
             Icon(
                 imageVector = HugeIcons.Cancel01,
                 contentDescription = stringResource(R.string.cancel_edit),
-                modifier = Modifier.clickable { state.clearInput() }
+                modifier = Modifier.clickable(onClick = onCancel)
             )
         }
     }

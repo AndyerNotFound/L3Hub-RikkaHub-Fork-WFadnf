@@ -1,9 +1,13 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -11,162 +15,137 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.uuid.Uuid
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Delete01
+import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.service.InboxState
-import me.rerere.rikkahub.service.QueuedMessage
 import me.rerere.rikkahub.service.QueuedNotice
-import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.style.TextButton
-import kotlin.uuid.Uuid
-import me.rerere.ui.components.AnimatedAlertDialog
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MessageQueuePanel(
+internal fun MessageQueueSheet(
     state: InboxState,
+    onDismiss: () -> Unit,
     onRemove: (Uuid) -> Unit,
-    onBeginEdit: (Uuid) -> QueuedMessage?,
-    onFinishEdit: (Uuid, List<UIMessagePart>?) -> Unit,
+    onMove: (Uuid, Uuid) -> Unit,
+    onEdit: (Uuid) -> Unit,
     onResume: () -> Unit,
 ) {
-    var editing by remember { mutableStateOf<QueuedMessage?>(null) }
-    val messages = remember(state.items) { state.messages }
-    if (messages.isNotEmpty()) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("chat_message_queue"),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(
-                            if (state.paused) R.string.chat_page_queue_paused_count
-                            else R.string.chat_page_queue_pending_count,
-                            messages.size,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 8.dp),
-                    )
-                    if (state.paused) {
-                        TextButton(onClick = onResume) { Text(stringResource(R.string.chat_page_queue_resume)) }
-                    }
+    val messages = state.userMessages
+    val editing = messages.any { it.isEditing }
+    if (messages.isEmpty()) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+    val list = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(list) { from, to ->
+        val source = from.key as? Uuid ?: return@rememberReorderableLazyListState
+        val target = to.key as? Uuid ?: return@rememberReorderableLazyListState
+        onMove(source, target)
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("chat_message_queue")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(
+                        if (state.paused) R.string.chat_page_queue_paused_count else R.string.chat_page_queue_pending_count,
+                        messages.size,
+                    ),
+                    Modifier.weight(1f).padding(vertical = 12.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (state.paused) {
+                    TextButton(onClick = onResume) { Text(stringResource(R.string.chat_page_queue_resume)) }
                 }
-                LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
-                    itemsIndexed(
-                        messages,
-                        key = { _, message -> message.id },
-                    ) { index, message ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            }
+            val image = stringResource(R.string.chat_page_queue_image)
+            val file = stringResource(R.string.chat_page_queue_file)
+            val audio = stringResource(R.string.chat_page_queue_audio)
+            val video = stringResource(R.string.chat_page_queue_video)
+            LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                    ReorderableItem(state = reorder, key = message.id) { dragging ->
+                        val handle = longPressReorder(dragging, enabled = !editing)
+                        val swipe = rememberSwipeToDismissBoxState()
+                        LaunchedEffect(swipe.settledValue) {
+                            if (swipe.settledValue != SwipeToDismissBoxValue.Settled) {
+                                if (!message.isEditing) onRemove(message.id) else swipe.reset()
+                            }
+                        }
+                        SwipeToDismissBox(
+                            state = swipe,
+                            enableDismissFromStartToEnd = !message.isEditing && !dragging,
+                            enableDismissFromEndToStart = !message.isEditing && !dragging,
+                            backgroundContent = {
+                                Box(
+                                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer)
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd)
+                                        Alignment.CenterStart else Alignment.CenterEnd,
+                                ) {
+                                    Icon(HugeIcons.Delete01, stringResource(R.string.chat_page_queue_remove))
+                                }
+                            },
                         ) {
-                            val attachmentLabels = listOf(
-                                stringResource(R.string.chat_page_queue_image),
-                                stringResource(R.string.chat_page_queue_file),
-                                stringResource(R.string.chat_page_queue_audio),
-                                stringResource(R.string.chat_page_queue_video),
-                            )
-                            Text(
-                                text = "${index + 1}. " + message.parts.joinToString(" ") {
-                                    when (it) {
-                                        is UIMessagePart.Text -> it.text
-                                        is UIMessagePart.Image -> attachmentLabels[0]
-                                        is UIMessagePart.Document -> attachmentLabels[1]
-                                        is UIMessagePart.Audio -> attachmentLabels[2]
-                                        is UIMessagePart.Video -> attachmentLabels[3]
-                                        else -> ""
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            TextButton(
-                                enabled = !message.isEditing,
-                                onClick = { editing = onBeginEdit(message.id) },
-                            ) { Text(if (message.isEditing) stringResource(R.string.chat_page_queue_editing) else stringResource(R.string.edit)) }
-                            TextButton(
-                                enabled = !message.isEditing,
-                                onClick = { onRemove(message.id) },
-                            ) { Text(stringResource(R.string.chat_page_queue_remove)) }
+                            Row(
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    HugeIcons.Menu03, null,
+                                    handle.padding(14.dp).size(20.dp),
+                                )
+                                Text(
+                                    text = "${index + 1}. " + message.parts.joinToString(" ") {
+                                        when (it) {
+                                            is UIMessagePart.Text -> it.text
+                                            is UIMessagePart.Image -> image
+                                            is UIMessagePart.Document -> file
+                                            is UIMessagePart.Audio -> audio
+                                            is UIMessagePart.Video -> video
+                                            else -> ""
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).clickable(enabled = !editing) {
+                                        onEdit(message.id)
+                                        onDismiss()
+                                    }.padding(vertical = 16.dp),
+                                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (message.isEditing) Text(stringResource(R.string.chat_page_queue_editing))
+                            }
                         }
                     }
                 }
             }
         }
-    }
-
-    editing?.let { message ->
-        val input = remember(message.id) {
-            ChatInputState().apply {
-                editingMessage = message.id
-                setContents(message.parts)
-            }
-        }
-        val finishEdit by rememberUpdatedState(onFinishEdit)
-        // Leaving the page or dismissing the dialog must release the queue item.
-        DisposableEffect(message.id) {
-            onDispose { finishEdit(message.id, null) }
-        }
-        AnimatedAlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(stringResource(R.string.chat_page_queue_edit_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (input.messageContent.isNotEmpty()) MediaFileInputRow(input)
-                    TextField(
-                        state = input.textContent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("chat_queue_edit_text"),
-                        lineLimits = TextFieldLineLimits.MultiLine(
-                            minHeightInLines = 3,
-                            maxHeightInLines = 8
-                        ),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !input.isEmpty(),
-                    onClick = {
-                        onFinishEdit(message.id, input.getContents())
-                        editing = null
-                    },
-                ) { Text(stringResource(R.string.chat_page_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
     }
 }
 

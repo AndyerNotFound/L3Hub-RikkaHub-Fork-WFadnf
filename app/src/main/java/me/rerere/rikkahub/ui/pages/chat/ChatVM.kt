@@ -309,6 +309,8 @@ class ChatVM(
 
     fun removeQueuedMessage(id: Uuid) = chatService.removeInboxItem(_conversationId, id)
 
+    fun moveQueuedMessage(from: Uuid, to: Uuid) = chatService.moveQueuedMessage(_conversationId, from, to)
+
     fun beginEditQueuedMessage(id: Uuid) = chatService.beginEditQueuedMessage(_conversationId, id)
 
     fun finishEditQueuedMessage(id: Uuid, parts: List<UIMessagePart>?) =
