@@ -1,5 +1,11 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +78,21 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.rikkahub.ui.components.ui.AnchoredActionMenu
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 
+// 间距随按钮一起收放，避免退出结束时相邻按钮再跳 4dp。
+@Composable
+private fun ActionSlot(visible: Boolean, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(motion.fastEffectsSpec()) +
+            expandHorizontally(motion.fastSpatialSpec(), expandFrom = Alignment.Start),
+        exit = fadeOut(motion.fastEffectsSpec()) +
+            shrinkHorizontally(motion.fastSpatialSpec(), shrinkTowards = Alignment.Start),
+    ) {
+        Box(Modifier.padding(start = 4.dp)) { content() }
+    }
+}
+
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
     message: UIMessage,
@@ -99,7 +120,6 @@ fun ColumnScope.ChatMessageActionButtons(
     }
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         ChatMessageActionButton(
@@ -108,9 +128,10 @@ fun ColumnScope.ChatMessageActionButtons(
             onClick = { context.copyMessageToClipboard(message) },
         )
 
-        if (allowRegenerate) {
+        ActionSlot(allowRegenerate) {
             ChatMessageActionButton(
                 icon = HugeIcons.Refresh03,
+                enabled = allowRegenerate,
                 contentDescription = stringResource(R.string.regenerate),
                 onClick = {
                     if (message.role == MessageRole.USER) {
@@ -123,11 +144,12 @@ fun ColumnScope.ChatMessageActionButtons(
         }
 
         if (message.role == MessageRole.ASSISTANT) {
-            if (onContinue != null) {
+            ActionSlot(onContinue != null) {
                 ChatMessageActionButton(
                     icon = HugeIcons.Play,
                     contentDescription = stringResource(R.string.continue_generation),
-                    onClick = onContinue,
+                    enabled = onContinue != null,
+                    onClick = { onContinue?.invoke() },
                 )
             }
 
@@ -154,7 +176,7 @@ fun ColumnScope.ChatMessageActionButtons(
                         }
                     },
                     shapes = IconButtonDefaults.toggleableShapes(),
-                    modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize()),
+                    modifier = Modifier.padding(start = 4.dp).size(IconButtonDefaults.extraSmallContainerSize()),
                     enabled = isAvailable,
                     colors = IconButtonDefaults.iconToggleButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -162,25 +184,32 @@ fun ColumnScope.ChatMessageActionButtons(
                         checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
                 ) {
-                    Icon(
-                        imageVector = if (isSpeaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
-                        contentDescription = stringResource(R.string.tts),
-                        modifier = Modifier.size(ActionIconSize),
-                    )
+                    Crossfade(
+                        targetState = isSpeaking,
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "messageTtsIcon",
+                    ) { speaking ->
+                        Icon(
+                            imageVector = if (speaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
+                            contentDescription = stringResource(R.string.tts),
+                            modifier = Modifier.size(ActionIconSize),
+                        )
+                    }
                 }
             }
 
             // Translation button
-            if (onTranslate != null) {
+            ActionSlot(onTranslate != null) {
                 ChatMessageActionButton(
                     icon = HugeIcons.Translate,
+                    enabled = onTranslate != null,
                     contentDescription = stringResource(R.string.translate),
                     onClick = { showTranslateDialog = true },
                 )
             }
         }
 
-        Box {
+        Box(Modifier.padding(start = 4.dp)) {
             ChatMessageActionButton(
                 icon = HugeIcons.MoreVertical,
                 contentDescription = stringResource(R.string.more_options),
@@ -191,10 +220,11 @@ fun ColumnScope.ChatMessageActionButtons(
 
         ChatMessageBranchSelector(
             node = node,
+            modifier = Modifier.padding(start = 4.dp),
             onUpdate = onUpdate,
         )
 
-        if (settings.displaySetting.showDateTimeInMessage) {
+        ActionSlot(settings.displaySetting.showDateTimeInMessage) {
             Text(
                 text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
                 style = MaterialTheme.typography.labelSmall,

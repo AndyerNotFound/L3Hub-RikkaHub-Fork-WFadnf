@@ -636,7 +636,11 @@ private fun ChatPageContent(
     val inputExitProgress = remember { Animatable(0f) }
     // 首条消息滑到底部期间保持「键盘 inset 交给页面平移」的布局，
     // 等滑完再交回底栏；否则发送那一帧会把键盘高度加回底栏，输入区先跳一下
-    var inputExitRunning by remember { mutableStateOf(false) }
+    val inputExitRunning by remember {
+        derivedStateOf { inputExitProgress.isRunning || inputExitProgress.value != 1f }
+    }
+    // 同一次组合切换绘制位移和布局 inset，避免两者相差一帧。
+    val slidingInput = animateInputToBottom && inputExitRunning
     val inputScrimAlpha by animateFloatAsState(
         targetValue = if (hasMessages) 1f else 0f,
         animationSpec = if (animateInputToBottom) inputLiftSpec else snap(),
@@ -647,24 +651,15 @@ private fun ChatPageContent(
     LaunchedEffect(hasMessages) {
         if (!hasMessages) {
             inputExitProgress.snapTo(0f)
-            inputExitRunning = false
-            return@LaunchedEffect
-        }
-        if (animateInputToBottom) {
-            inputExitRunning = true
-            try {
-                // 空态那一层滑动的模糊；本来就是带消息打开的不用糊
-                if (!state.setting.displaySetting.disableAnimations && emptyLayoutReady) {
-                    inputBlur.snapTo(1f)
-                    launch { inputBlur.animateTo(0f, inputLiftSpec) }
-                }
-                inputExitProgress.animateTo(1f, inputLiftSpec)
-            } finally {
-                inputExitRunning = false
+            inputBlur.snapTo(0f)
+        } else if (animateInputToBottom) {
+            if (!state.setting.displaySetting.disableAnimations && emptyLayoutReady) {
+                inputBlur.snapTo(1f)
+                launch { inputBlur.animateTo(0f, inputLiftSpec) }
             }
+            inputExitProgress.animateTo(1f, inputLiftSpec)
         } else {
             inputExitProgress.snapTo(1f)
-            inputExitRunning = false
         }
     }
 
@@ -1029,8 +1024,6 @@ private fun ChatPageContent(
             },
             onSendClick = {
                 if (queueEditor != null) return@ChatInput finishQueueEdit(true)
-                // 首条消息的滑落要先锁住底栏的键盘 inset 布局，滑完再交回
-                if (!hasMessages) inputExitRunning = true
                 sendInput()
             },
             onInterjectClick = {
@@ -1045,7 +1038,6 @@ private fun ChatPageContent(
             },
             onLongSendClick = {
                 if (queueEditor != null) return@ChatInput finishQueueEdit(true)
-                if (!hasMessages) inputExitRunning = true
                 if (contextLimitReached) {
                     toaster.show(contextLimitMessage, type = ToastType.Error)
                     if (!contextAllowsSend(contextLimitReached, contextLimitBlocksSend)) {
@@ -1230,8 +1222,9 @@ private fun ChatPageContent(
                                         !hasMessages -> emptyLift
                                         // 只有新会话发出首条消息时才从这里滑下去；
                                         // 已有会话（或删空后重发）没有空态那一段，直接贴底
-                                        animateInputToBottom ->
-                                            emptyLift * (1f - inputExitProgress.value)
+                                        slidingInput ->
+                                            // 交回 imePadding 前先滑到键盘顶边，而不是屏幕底边。
+                                            emptyLift + (keyboardLift - emptyLift) * inputExitProgress.value
                                         else -> 0f
                                     }
                                     alpha = if (hasMessages || emptyLayoutReady) 1f else 0f
@@ -1240,7 +1233,7 @@ private fun ChatPageContent(
                         ) {
                             ChatInputContent(
                                 todos = todos,
-                                deferImeInset = !hasMessages || inputExitRunning,
+                                deferImeInset = !hasMessages || slidingInput,
                                 scrimAlpha = { inputScrimAlpha },
                             )
                         }

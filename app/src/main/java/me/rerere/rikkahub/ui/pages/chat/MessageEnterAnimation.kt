@@ -1,11 +1,10 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +22,8 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberFastOffsetSpec
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import kotlin.uuid.Uuid
 
 /** 一条消息从追加到真正被组合出来，允许的最大间隔；超过就说明当时不在可见区，不再补播。 */
@@ -114,24 +115,26 @@ internal class MessageEnterTracker(
  * 列表该占的位置一开始就占好，动画过程中不会把上面的消息挤来挤去。
  */
 @Composable
-internal fun MessageEnterSlide(
+internal fun LazyItemScope.MessageEnterSlide(
     messageId: Uuid,
     animateEnter: Boolean,
     onEnterFinished: (Uuid) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // animateEnter 每次重组都会重算（集合里的 id 播完就被摘掉），
-    // 这里按 id 记一次，保证一条消息只在第一次组合时决定播不播。
-    // 这条不变量也让下面两个 content() 分支永远不会互相切换，子树不会被重建。
+    // 只有最外层参与列表补位。新消息的入场由内层独立完成，不叠加列表淡入。
     val animate = remember(messageId) { animateEnter }
-    if (animate) {
-        EnteringContent(
-            messageId = messageId,
-            onEnterFinished = onEnterFinished,
-            content = content,
-        )
-    } else {
-        content()
+    Box(
+        Modifier.animateItem(
+            fadeInSpec = null,
+            placementSpec = rememberFastOffsetSpec(),
+            fadeOutSpec = null,
+        ).fillMaxWidth(),
+    ) {
+        if (animate) {
+            EnteringContent(messageId, onEnterFinished, content)
+        } else {
+            content()
+        }
     }
 }
 
@@ -157,20 +160,11 @@ private fun EnteringContent(
     // 气泡入场的这一段才读得出是从下面上来的。起点在屏幕外，糊满也看不见，随后和位移同步聚焦
     val blurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
     val blurAnim = remember(messageId) { Animatable(1f) }
-    // 入场比普通收放长一点：起点在屏幕外，飞完整屏不能太急。
-    // 时长从动态模糊设置里取，调「过渡时长」时入场跟着一起变；关了动效则直接落位
-    val enterDuration = displaySetting.motionBlur.durationMillis
-    val disableAnimations = displaySetting.disableAnimations
-    val spatialSpec = remember(enterDuration, disableAnimations) {
-        if (disableAnimations) {
-            snap<Float>()
-        } else {
-            tween<Float>(
-                durationMillis = (enterDuration * 1.8f).toInt().coerceAtLeast(1),
-                easing = FastOutSlowInEasing,
-            )
-        }
-    }
+    // 起步即快速滑入，避免整屏行程的前半段都消耗在屏幕外。
+    val spatialSpec = rememberFixedSpec<Float>(
+        displaySetting.motionBlur.durationMillis.coerceIn(1, 220),
+        LinearOutSlowInEasing,
+    )
     val effectsSpec = rememberEffectsSpec<Float>()
     val finish = rememberUpdatedState(onEnterFinished)
 

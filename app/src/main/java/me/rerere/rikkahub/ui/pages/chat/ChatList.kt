@@ -136,7 +136,7 @@ import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
 import me.rerere.rikkahub.ui.theme.fullWidthHorizontalInset
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.Tooltip
@@ -526,8 +526,7 @@ private fun ChatListNormal(
     // 旧的正文向下滑走、新的从下方滑入，两层都带模糊；流式输出 id 不变，不会走这里。
     // 滑入 / 缩放走 ImageToolbox 同一条曲线（FancyTransitionEasing，尾段 3% 过冲），
     // 与页面转场同档位；fade 仍走 effects 档。三者同时开始、同时结束，进出共用同一组参数
-    val foldEnterSize = rememberSpatialSpec<IntSize>()
-    val foldSize = rememberSpatialSpec<IntSize>()
+    val foldSize = rememberFastSpatialSpec<IntSize>()
     val foldEnterFade = rememberEffectsSpec<Float>()
     val foldSlide = rememberSlideSpec<IntOffset>()
     val foldScale = rememberSlideSpec<Float>()

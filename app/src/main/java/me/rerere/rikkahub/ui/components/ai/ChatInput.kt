@@ -12,7 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.imeAnimationSource
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -259,15 +258,15 @@ fun ChatInput(
     val imeInsets = WindowInsets.ime
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars
-    val imeStart = WindowInsets.imeAnimationSource
+    // 键盘可能一帧消失，外边距仍沿用卡片的收放曲线，不由瞬时 inset 截断。
     val imeEnd = WindowInsets.imeAnimationTarget
-    val imeProgress by remember(imeInsets, imeStart, imeEnd, density) {
-        derivedStateOf {
-            val peak = maxOf(imeStart.getBottom(density), imeEnd.getBottom(density), 1)
-            (imeInsets.getBottom(density).toFloat() / peak).coerceIn(0f, 1f)
-        }
-    }
-    val margin = 24.dp - 16.dp * minOf(imeProgress, expandProgress.value)
+    val compactMargin = expanded && imeEnd.getBottom(density) > 0
+    val marginProgress by animateFloatAsState(
+        targetValue = if (compactMargin) 1f else 0f,
+        animationSpec = rememberFixedSpec(if (compactMargin) 280 else 240, ChatInputExpandEasing),
+        label = "chatInputMargin",
+    )
+    val margin = 24.dp - 16.dp * marginProgress
     val outline = MaterialTheme.colorScheme.outlineVariant
     LaunchedEffect(imeInsets, density) {
         snapshotFlow { imeInsets.getBottom(density) > 0 }
