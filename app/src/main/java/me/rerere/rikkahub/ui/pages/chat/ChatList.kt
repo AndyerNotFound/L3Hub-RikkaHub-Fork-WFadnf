@@ -120,6 +120,7 @@ import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
+import me.rerere.rikkahub.service.canContinueMessage
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
@@ -227,6 +228,7 @@ internal fun ChatList(
     onDismissError: (Uuid) -> Unit = {},
     onClearAllErrors: () -> Unit = {},
     onRegenerate: (UIMessage) -> Unit = {},
+    onContinue: ((UIMessage) -> Unit)? = null,
     onEdit: (UIMessage) -> Unit = {},
     // 子代理通知的编辑/删除；都不传时通知只读（预览、导出这类复用）
     onEditSubAgentNotice: ((UIMessage, String) -> Unit)? = null,
@@ -319,6 +321,7 @@ internal fun ChatList(
                     onDismissError = onDismissError,
                     onClearAllErrors = onClearAllErrors,
                     onRegenerate = onRegenerate,
+                    onContinue = onContinue,
                     onEdit = onEdit.takeUnless { archived },
                     onEditSubAgentNotice = onEditSubAgentNotice.takeUnless { archived },
                     onDeleteSubAgentNotice = onDeleteSubAgentNotice.takeUnless { archived },
@@ -404,6 +407,7 @@ private fun ChatListNormal(
     onDismissError: (Uuid) -> Unit,
     onClearAllErrors: () -> Unit,
     onRegenerate: (UIMessage) -> Unit,
+    onContinue: ((UIMessage) -> Unit)?,
     onEdit: ((UIMessage) -> Unit)?,
     onEditSubAgentNotice: ((UIMessage, String) -> Unit)?,
     onDeleteSubAgentNotice: ((UIMessage) -> Unit)?,
@@ -765,6 +769,11 @@ private fun ChatListNormal(
                                             selectedMessageId = currentMessageId,
                                         ),
                                         allowRegenerate = !conversation.isArchived && conversation.config?.bridgeDelegation == null,
+                                        onContinue = if (onContinue != null && !loading && !compressing &&
+                                            index == lastMessageIndex && conversation.canContinueMessage(shownMessageId)
+                                        ) {
+                                            { onContinue(shownNode.currentMessage) }
+                                        } else null,
                                         onRegenerate = {
                                             onRegenerate(shownNode.currentMessage)
                                         },

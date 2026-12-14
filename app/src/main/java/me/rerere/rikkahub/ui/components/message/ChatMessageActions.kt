@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -49,6 +50,7 @@ import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.FavouriteCircle
 import me.rerere.hugeicons.stroke.GitFork
 import me.rerere.hugeicons.stroke.MoreVertical
+import me.rerere.hugeicons.stroke.Play
 import me.rerere.hugeicons.stroke.Refresh03
 import me.rerere.hugeicons.stroke.Share04
 import me.rerere.hugeicons.stroke.StopCircle
@@ -67,7 +69,6 @@ import me.rerere.rikkahub.utils.removeBracketedContent
 import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.components.RikkaConfirmDialog
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.rikkahub.ui.components.ui.AnchoredActionMenu
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 
@@ -77,7 +78,9 @@ fun ColumnScope.ChatMessageActionButtons(
     node: MessageNode,
     onUpdate: (MessageNode) -> Unit,
     onRegenerate: () -> Unit,
-    onOpenActionSheet: () -> Unit,
+    onContinue: (() -> Unit)?,
+    onOpenActionsMenu: () -> Unit,
+    actionsMenu: @Composable () -> Unit,
     allowRegenerate: Boolean = true,
     onTranslate: ((UIMessage, Locale) -> Unit)? = null,
     onClearTranslation: (UIMessage) -> Unit = {},
@@ -120,6 +123,14 @@ fun ColumnScope.ChatMessageActionButtons(
         }
 
         if (message.role == MessageRole.ASSISTANT) {
+            if (onContinue != null) {
+                ChatMessageActionButton(
+                    icon = HugeIcons.Play,
+                    contentDescription = stringResource(R.string.continue_generation),
+                    onClick = onContinue,
+                )
+            }
+
             val tts = LocalTTSState.current
             val isSpeaking by tts.isSpeaking.collectAsState()
             val isAvailable by tts.isAvailable.collectAsState()
@@ -169,11 +180,14 @@ fun ColumnScope.ChatMessageActionButtons(
             }
         }
 
-        ChatMessageActionButton(
-            icon = HugeIcons.MoreVertical,
-            contentDescription = stringResource(R.string.more_options),
-            onClick = onOpenActionSheet,
-        )
+        Box {
+            ChatMessageActionButton(
+                icon = HugeIcons.MoreVertical,
+                contentDescription = stringResource(R.string.more_options),
+                onClick = onOpenActionsMenu,
+            )
+            actionsMenu()
+        }
 
         ChatMessageBranchSelector(
             node = node,
@@ -253,60 +267,13 @@ internal fun ChatMessageActionButton(
     }
 }
 
-private class MessageSheetAction(
+private class MessageMenuAction(
     val icon: ImageVector,
     val label: String,
     val destructive: Boolean = false,
     val onClick: () -> Unit,
 )
 
-@Composable
-fun ChatMessageActionsSheet(
-    visible: Boolean,
-    message: UIMessage,
-    model: Model?,
-    onDelete: (() -> Unit)?,
-    onEdit: (() -> Unit)?,
-    onShare: () -> Unit,
-    onFork: (() -> Unit)?,
-    onSelectAndCopy: () -> Unit,
-    isFavorite: Boolean = false,
-    onToggleFavorite: (() -> Unit)? = null,
-    onWebViewPreview: () -> Unit,
-    onDismissRequest: () -> Unit,
-    // 弹窗顶部的一排快捷操作
-    quickActions: (@Composable () -> Unit)? = null,
-) {
-    SaltModalSheet(
-        visible = visible,
-        onDismissRequest = onDismissRequest,
-        title = stringResource(R.string.skills_page_more_actions),
-    ) {
-        ChatMessageActionList(
-            message = message,
-            model = model,
-            onEdit = onEdit,
-            onDelete = onDelete,
-            onShare = onShare,
-            onFork = onFork,
-            onSelectAndCopy = onSelectAndCopy,
-            isFavorite = isFavorite,
-            onToggleFavorite = onToggleFavorite,
-            onWebViewPreview = onWebViewPreview,
-            // 弹窗是另一层窗口，和菜单一样：先关再由动作打开下一个界面
-            onRunAction = { action ->
-                onDismissRequest()
-                action()
-            },
-            quickActions = quickActions,
-        )
-    }
-}
-
-/**
- * 消息操作的内容：助手消息的「更多」弹窗和用户消息的长按菜单共用同一份，
- * 两边的入口不同，条目和顺序不要分叉。
- */
 @Composable
 private fun ChatMessageActionList(
     message: UIMessage,
@@ -326,20 +293,20 @@ private fun ChatMessageActionList(
     val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
         .any { it.text.isNotBlank() }
     val actions = buildList {
-        add(MessageSheetAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
+        add(MessageMenuAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
         if (hasTextContent) {
-            add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.message_preview_title), onClick = onWebViewPreview))
+            add(MessageMenuAction(HugeIcons.WebDesign01, stringResource(R.string.message_preview_title), onClick = onWebViewPreview))
         }
         if (onEdit != null) {
-            add(MessageSheetAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
+            add(MessageMenuAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
         }
-        add(MessageSheetAction(HugeIcons.Share04, stringResource(R.string.share), onClick = onShare))
+        add(MessageMenuAction(HugeIcons.Share04, stringResource(R.string.share), onClick = onShare))
         if (onFork != null) {
-            add(MessageSheetAction(HugeIcons.GitFork, stringResource(R.string.create_fork), onClick = onFork))
+            add(MessageMenuAction(HugeIcons.GitFork, stringResource(R.string.create_fork), onClick = onFork))
         }
         if (onToggleFavorite != null) {
             add(
-                MessageSheetAction(
+                MessageMenuAction(
                     icon = HugeIcons.FavouriteCircle,
                     label = stringResource(
                         if (isFavorite) R.string.chat_message_remove_favorite
@@ -350,7 +317,7 @@ private fun ChatMessageActionList(
             )
         }
         if (onDelete != null) {
-            add(MessageSheetAction(HugeIcons.Delete01, stringResource(R.string.delete), destructive = true, onClick = onDelete))
+            add(MessageMenuAction(HugeIcons.Delete01, stringResource(R.string.delete), destructive = true, onClick = onDelete))
         }
     }
 
@@ -453,16 +420,9 @@ internal fun UserMessageMenuQuickActions(
     }
 }
 
-/**
- * 用户消息的长按菜单：贴着气泡原地打开，不再从屏幕底部滑上来。
- *
- * 位置由 [AnchoredActionMenu] 计算：优先气泡下方，放不下翻到上方，
- * 水平方向与气泡右缘对齐并收进窗口。窗口太矮时菜单自己滚动，不会顶出屏幕。
- *
- * 展开时从贴着气泡的那个角长出来，收回沿同一条路退回去；反向动画演完才真正移除窗口。
- */
+/** 用户气泡和助手「更多」共用锚点菜单，退场结束后再执行所选操作。 */
 @Composable
-internal fun UserMessageActionsMenu(
+internal fun MessageActionsMenu(
     message: UIMessage,
     model: Model?,
     onEdit: (() -> Unit)?,

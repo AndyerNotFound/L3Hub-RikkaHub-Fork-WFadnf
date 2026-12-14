@@ -527,6 +527,10 @@ class ChatVM(
         )
     }
 
+    fun continueAtMessage(message: UIMessage) {
+        chatService.continueAtMessage(_conversationId, message.id)
+    }
+
     fun regenerateAtMessage(message: UIMessage) {
         chatService.regenerateAtMessage(_conversationId, message.id)
     }

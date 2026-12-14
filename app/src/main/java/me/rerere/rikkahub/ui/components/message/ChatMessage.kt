@@ -185,6 +185,7 @@ fun ChatMessage(
     hazeState: HazeState? = null,
     conversationId: Uuid? = null,
     allowRegenerate: Boolean = true,
+    onContinue: (() -> Unit)? = null,
     onShowConversationUsage: (() -> Unit)? = null,
     selected: Boolean = false,
     avatarNavigationEnabled: Boolean = false,
@@ -226,7 +227,7 @@ fun ChatMessage(
         lineHeight = LocalTextStyle.current.lineHeight * settings.fontSizeRatio,
         fontFamily = chatFontFamily
     )
-    var showActionsSheet by remember(onEdit != null) { mutableStateOf(false) }
+    var showActionsMenu by remember(message.id, onEdit != null) { mutableStateOf(false) }
     var showSelectCopySheet by remember { mutableStateOf(false) }
     // 重新生成要确认一次；这个状态放在菜单外面，确认框不能挂在 Popup 里
     var showRegenerateConfirm by remember(allowRegenerate) { mutableStateOf(false) }
@@ -236,7 +237,7 @@ fun ChatMessage(
     val onUserMessageLongClick: (() -> Unit)? = if (message.role == MessageRole.USER) {
         {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-            showActionsSheet = true
+            showActionsMenu = true
         }
     } else {
         null
@@ -245,8 +246,6 @@ fun ChatMessage(
     val context = LocalContext.current
     val previewScope = rememberCoroutineScope()
     val toaster = LocalToaster.current
-    // 用户消息的长按菜单贴着气泡原地开
-    val inPlaceMenu = message.role == MessageRole.USER
     val onSelectAndCopy: () -> Unit = { showSelectCopySheet = true }
     val onWebViewPreview: () -> Unit = {
         previewScope.launch {
@@ -281,37 +280,30 @@ fun ChatMessage(
             onRegenerateRequest = {
                 // 先收菜单再问：确认框弹在 Popup 上面时，落点算「点到菜单外」，
                 // 菜单会连同框一起被关掉，那一下点击也就丢了
-                showActionsSheet = false
+                showActionsMenu = false
                 showRegenerateConfirm = true
             },
             onUpdate = onUpdate,
         )
     }
-    // 菜单作为气泡的子节点渲染，锚点就是气泡本身。
-    // 这里必须是「显示时才组合」，不能像底部弹窗那样改成常驻组合 + visible 参数：
-    // UserMessageActionsMenu 一进组合就建 Popup（focusable）并起入场动画，常驻会让
-    // 每条用户消息都挂一个窗口，触摸与返回键全被这些窗口吃掉。
-    val userMessageMenu: (@Composable () -> Unit)? = if (inPlaceMenu) {
-        {
-            if (showActionsSheet) {
-                UserMessageActionsMenu(
-                    message = message,
-                    model = model,
-                    onEdit = onEdit,
-                    onDelete = onDelete,
-                    onShare = onShare,
-                    onFork = onFork,
-                    onSelectAndCopy = onSelectAndCopy,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = onToggleFavorite,
-                    onWebViewPreview = onWebViewPreview,
-                    quickActions = userMenuQuickActions,
-                    onDismissRequest = { showActionsSheet = false },
-                )
-            }
+    // 用户长按以气泡为锚点，助手以「更多」按钮为锚点。只在打开时创建可聚焦的 Popup。
+    val actionsMenu: @Composable () -> Unit = {
+        if (showActionsMenu) {
+            MessageActionsMenu(
+                message = message,
+                model = model,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                onShare = onShare,
+                onFork = onFork,
+                onSelectAndCopy = onSelectAndCopy,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite,
+                onWebViewPreview = onWebViewPreview,
+                quickActions = if (message.role == MessageRole.USER) userMenuQuickActions else null,
+                onDismissRequest = { showActionsMenu = false },
+            )
         }
-    } else {
-        null
     }
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -443,7 +435,7 @@ fun ChatMessage(
                                 onOpenAskUserSheet = onOpenAskUserSheet,
                                 onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
                                 onUserMessageLongClick = onUserMessageLongClick,
-                                userMessageMenu = userMessageMenu,
+                                userMessageMenu = if (message.role == MessageRole.USER) actionsMenu else null,
                                 hazeState = hazeState,
                                 selected = selected,
                                 joinedToPrevious = joinedToPrevious,
@@ -505,9 +497,9 @@ fun ChatMessage(
                     onRegenerate = onRegenerate,
                     node = node,
                     onUpdate = onUpdate,
-                    onOpenActionSheet = {
-                        showActionsSheet = true
-                    },
+                    onContinue = onContinue,
+                    onOpenActionsMenu = { showActionsMenu = true },
+                    actionsMenu = actionsMenu,
                     onTranslate = onTranslate,
                     onClearTranslation = onClearTranslation
                 )
@@ -522,27 +514,6 @@ fun ChatMessage(
         }
 
     }
-    // 用户消息的菜单在气泡里原地弹，这里只剩助手消息的底部弹窗
-    if (showActionsSheet && !inPlaceMenu) {
-        ChatMessageActionsSheet(
-            visible = showActionsSheet && !inPlaceMenu,
-            message = message,
-            onEdit = onEdit,
-            onDelete = onDelete,
-            onShare = onShare,
-            onFork = onFork,
-            model = model,
-            onSelectAndCopy = onSelectAndCopy,
-            isFavorite = isFavorite,
-            onToggleFavorite = onToggleFavorite,
-            onWebViewPreview = onWebViewPreview,
-            quickActions = if (message.role == MessageRole.USER) userMenuQuickActions else null,
-            onDismissRequest = {
-                showActionsSheet = false
-            }
-        )
-    }
-
     RikkaConfirmDialog(
         show = showRegenerateConfirm && allowRegenerate,
         title = stringResource(R.string.regenerate),

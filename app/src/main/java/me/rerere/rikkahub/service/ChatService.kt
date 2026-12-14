@@ -981,7 +981,25 @@ class ChatService(
         addError(error, session.id, title = context.getString(title))
     }
 
-    // ---- 重新生成消息 ----
+    // ---- 继续生成 / 重新生成消息 ----
+
+    fun continueAtMessage(conversationId: Uuid, messageId: Uuid) {
+        val session = sessionManager.getOrCreate(conversationId)
+        synchronized(session) {
+            if (session.getJob() != null || !session.state.value.canContinueMessage(messageId)) return
+            session.replyMessageId.value = null
+            val job = launchGenerationJob(conversationId = conversationId) {
+                try {
+                    ensureInitialized(session)
+                    runTurn(session, continueMessageId = messageId)
+                    _generationDoneFlow.emit(conversationId)
+                } catch (e: Exception) {
+                    reportFailure(session, e, R.string.error_title_generation)
+                }
+            }
+            session.setJob(job)
+        }
+    }
 
     /** 重新生成用户消息时去掉它之后的节点再回复；重新生成助手消息时在它的节点上新开一个分支 */
     fun regenerateAtMessage(conversationId: Uuid, messageId: Uuid) {
@@ -1106,8 +1124,9 @@ class ChatService(
     private suspend fun runTurn(
         session: ConversationSession,
         regenerateNodeId: Uuid? = null,
+        continueMessageId: Uuid? = null,
     ): TurnResult {
-        val result = executeTurn(session, regenerateNodeId)
+        val result = executeTurn(session, regenerateNodeId, continueMessageId)
         currentCoroutineContext().ensureActive()
         val chat = session.state.value
         approvals.recordTurn(
@@ -1118,7 +1137,11 @@ class ChatService(
         return result
     }
 
-    private suspend fun executeTurn(session: ConversationSession, regenerateNodeId: Uuid?): TurnResult {
+    private suspend fun executeTurn(
+        session: ConversationSession,
+        regenerateNodeId: Uuid?,
+        continueMessageId: Uuid?,
+    ): TurnResult {
         val conversationId = session.id
         // 先清理上一轮状态；确定历史后，仅为真正的续写恢复消息 ID。
         session.replyMessageId.value = null
@@ -1128,13 +1151,17 @@ class ChatService(
             val settings = settingsStore.awaitLoaded()
             // 清掉上一轮的建议；没法继续执行的工具调用发给模型会被拒绝，先去掉。
             // 重新生成时只清理要发给模型的节点，被重新生成的节点保持原样，旧回复留作分支
-            val conversation = session.update { latest ->
+            val conversation = session.tryUpdate { latest ->
+                // 加载设置期间可能切换了分支，不能把别的回复发出去。
+                if (continueMessageId != null && !latest.canContinueMessage(continueMessageId)) {
+                    return@tryUpdate null
+                }
                 val untilNode = regenerateNodeId
                     ?.let { nodeId -> latest.messageNodes.indexOfFirst { it.id == nodeId } }
                     ?.takeIf { it != -1 }
                     ?: latest.messageNodes.size
                 latest.copy(chatSuggestions = emptyList()).withoutUnresumableToolCalls(untilNode)
-            }
+            } ?: return TurnResult.Failed
 
             var target = replyTargetOf(conversation, regenerateNodeId)
             // 接着上一条助手消息写时就是它，否则等第一次输出。要在 createContext 之前换掉，

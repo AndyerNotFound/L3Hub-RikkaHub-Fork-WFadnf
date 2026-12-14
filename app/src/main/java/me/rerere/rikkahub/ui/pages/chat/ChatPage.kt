@@ -1265,6 +1265,7 @@ private fun ChatPageContent(
                         errors = state.errors,
                         onDismissError = actions.onDismissError,
                         onClearAllErrors = actions.onClearAllErrors,
+                        onContinue = state.vm::continueAtMessage,
                         onRegenerate = {
                             chatScrollAnchor.anchorTurnOf(state.conversationState.value.messageNodes, it.id)
                             state.vm.regenerateAtMessage(it)
