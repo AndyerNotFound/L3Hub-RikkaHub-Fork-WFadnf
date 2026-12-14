@@ -101,6 +101,7 @@ fun SettingPreferencesThemePage(embedded: Boolean = false, vm: SettingVM = koinV
                     amoledItem()
                 }
             }
+            LauncherIconPicker()
         }
     }
     if (embedded) {

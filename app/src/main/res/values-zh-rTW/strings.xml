@@ -855,6 +855,10 @@
   <string name="setting_page_documentation_desc">查看應用使用說明和幫助文檔</string>
   <string name="setting_page_donate">贊助</string>
   <string name="setting_page_donate_desc">如果你喜歡這個應用，請贊助作者的工作</string>
+  <string name="launcher_icon">桌面圖示</string>
+  <string name="launcher_icon_light">淺色</string>
+  <string name="launcher_icon_dark">深色</string>
+  <string name="launcher_icon_original">原版</string>
   <string name="setting_page_dynamic_color">動態顏色</string>
   <string name="setting_page_dynamic_color_desc">是否基於桌布動態生成 app 主題配色</string>
   <string name="setting_page_extensions">擴充功能</string>

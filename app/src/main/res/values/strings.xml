@@ -1077,6 +1077,10 @@
   <string name="setting_page_documentation_desc">View app usage instructions and help documentation</string>
   <string name="setting_page_donate">Donate</string>
   <string name="setting_page_donate_desc">If you like it, sponsor the author\'s work</string>
+  <string name="launcher_icon">App icon</string>
+  <string name="launcher_icon_light">Light</string>
+  <string name="launcher_icon_dark">Dark</string>
+  <string name="launcher_icon_original">Original</string>
   <string name="setting_page_dynamic_color">Dynamic Color</string>
   <string name="setting_page_dynamic_color_desc">Generate the app theme colors dynamically from your wallpaper</string>
   <string name="setting_page_extensions">Extensions</string>
