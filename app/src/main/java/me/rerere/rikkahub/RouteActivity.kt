@@ -111,7 +111,7 @@ import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
 import me.rerere.rikkahub.utils.openUsageAccessSettings
-import me.rerere.ui.toast.Toaster
+import me.rerere.ui.toast.ToasterWindow
 import me.rerere.ui.toast.rememberToasterState
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
@@ -578,7 +578,7 @@ open class RouteActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Toaster(
+                    ToasterWindow(
                         state = toastState,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
