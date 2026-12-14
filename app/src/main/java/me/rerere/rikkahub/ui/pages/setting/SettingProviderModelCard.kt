@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.rikkahub.R
@@ -22,6 +23,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 @Composable
 internal fun ModelCard(
     model: Model,
+    provider: ProviderSetting,
     modifier: Modifier = Modifier,
     // 这一条模型绑的 Key / 账号分组名，不分组的提供商为 null
     keyGroupLabel: String? = null,
@@ -32,6 +34,7 @@ internal fun ModelCard(
 
     ModelPianoCard(
         model = model,
+        provider = provider,
         title = model.displayName,
         groupName = keyGroupLabel,
         modifier = modifier,

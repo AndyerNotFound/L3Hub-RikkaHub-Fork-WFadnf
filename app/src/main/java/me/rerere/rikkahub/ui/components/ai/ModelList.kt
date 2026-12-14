@@ -458,6 +458,7 @@ internal fun ModelItem(
     )
     ModelPianoCard(
         model = model,
+        provider = providerSetting,
         title = model.displayName,
         providerName = providerSetting.name,
         groupName = model.keyGroupLabel(

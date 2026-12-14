@@ -39,14 +39,16 @@ internal fun ModelPianoCard(
     groupName: String?,
     modifier: Modifier = Modifier,
     action: Modifier = Modifier,
+    provider: ProviderSetting? = null,
     providerName: String? = null,
     selected: Boolean = false,
     background: Color = MaterialTheme.colorScheme.surface,
     tail: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val groups = remember(model) { model.pianoGroups() }
-    val description = pianoDescription(model, groups)
+    val effectiveProvider = model.providerOverwrite ?: provider
+    val groups = remember(model, effectiveProvider) { model.pianoGroups(effectiveProvider) }
+    val description = pianoDescription(effectiveProvider, groups)
     val highlight = colors.onSurface.copy(alpha = 0.28f)
     val keyWidth = 3.dp
     val width = groups.pianoWidth(keyWidth.value)
@@ -116,10 +118,9 @@ internal fun modelCardDetail(providerName: String?, groupName: String?): String 
     listOfNotNull(providerName, groupName).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
 @Composable
-private fun pianoDescription(model: Model, groups: List<List<PianoKey>>): String {
+private fun pianoDescription(provider: ProviderSetting?, groups: List<List<PianoKey>>): String {
     val labels = mutableListOf<String>()
-    val provider = model.providerOverwrite
-    if (provider != null) {
+    if (provider != null && groups.first().isNotEmpty()) {
         labels += if (provider is ProviderSetting.OpenAI && provider.useResponseApi) "Responses" else provider.name
     }
     for (i in 1..4) {

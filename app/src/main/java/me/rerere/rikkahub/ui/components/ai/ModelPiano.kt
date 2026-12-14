@@ -18,14 +18,18 @@ internal enum class PianoTone(val color: Color) {
 
 internal data class PianoKey(val tone: PianoTone, val label: Int)
 
-private fun List<Modality>.keys() = buildList {
-    if (Modality.TEXT in this@keys) add(PianoKey(PianoTone.WHITE, R.string.setting_provider_page_text))
-    if (Modality.IMAGE in this@keys) add(PianoKey(PianoTone.BLUE, R.string.setting_provider_page_image))
+private fun List<Modality>.keys() = Modality.entries.filter { it in this }.map { modality ->
+    when (modality) {
+        Modality.TEXT -> PianoKey(PianoTone.WHITE, R.string.setting_provider_page_text)
+        Modality.IMAGE -> PianoKey(PianoTone.BLUE, R.string.setting_provider_page_image)
+        Modality.VIDEO -> PianoKey(PianoTone.GREEN, R.string.video)
+        Modality.AUDIO -> PianoKey(PianoTone.ORANGE, R.string.audio)
+    }
 }
 
 // 固定琴键顺序，不依赖导入配置或模型注册表的列表顺序。
-internal fun Model.pianoGroups(): List<List<PianoKey>> {
-    val providerTone = when (val provider = providerOverwrite) {
+internal fun Model.pianoGroups(parentProvider: ProviderSetting? = null): List<List<PianoKey>> {
+    val providerTone = when (val provider = providerOverwrite ?: parentProvider) {
         is ProviderSetting.OpenAI -> if (provider.useResponseApi) PianoTone.BLUE else PianoTone.WHITE
         is ProviderSetting.Google -> PianoTone.GREEN
         is ProviderSetting.Claude -> PianoTone.ORANGE

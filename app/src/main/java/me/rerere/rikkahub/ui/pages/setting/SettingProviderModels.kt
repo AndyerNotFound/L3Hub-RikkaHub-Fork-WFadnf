@@ -229,6 +229,7 @@ internal fun ModelList(
                         ) { isDragging ->
                             ModelCard(
                                 model = item,
+                                provider = providerSetting,
                                 keyGroupLabel = item.keyGroupLabel(providerSetting, allKeysName, missingName)
                                     ?: item.accountGroupLabel(
                                         provider = providerSetting,
@@ -404,6 +405,7 @@ private fun AddModelButton(
     )
 
     ModelPicker(
+        provider = parentProvider,
         visible = showModal,
         onDismiss = { showModal = false },
         remoteModels = remoteModels,
@@ -487,6 +489,7 @@ private fun ModelTargetMenu(
 
 @Composable
 private fun ModelPicker(
+    provider: ProviderSetting,
     visible: Boolean,
     onDismiss: () -> Unit,
     remoteModels: RemoteModels,
@@ -647,7 +650,8 @@ private fun ModelPicker(
                                     }
                                     val existing = selectedModels.firstOrNull { model -> model.modelId == it.modelId }
                                     ModelPianoCard(
-                                        model = modelMeta,
+                                        model = existing ?: modelMeta,
+                                        provider = provider,
                                         title = it.modelId,
                                         groupName = groupName,
                                         selected = existing != null,
