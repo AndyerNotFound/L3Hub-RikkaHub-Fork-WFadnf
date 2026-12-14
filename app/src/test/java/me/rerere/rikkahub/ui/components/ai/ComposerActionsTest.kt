@@ -1,9 +1,19 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ComposerActionsTest {
+    @Test
+    fun collapsedLineCentersAtDifferentFontScalesAndExpandsToEightDp() {
+        assertEquals(12.dp, composerVerticalPadding(24.dp, 0f))
+        assertEquals(6.dp, composerVerticalPadding(36.dp, 0f))
+        assertEquals(0.dp, composerVerticalPadding(52.dp, 0f))
+        assertEquals(10.dp, composerVerticalPadding(24.dp, 0.5f))
+        assertEquals(8.dp, composerVerticalPadding(36.dp, 1f))
+    }
+
     @Test
     fun runningNeverSendsOnTapEvenWhenDraftOrQueueChanges() {
         for (queued in listOf(false, true)) {

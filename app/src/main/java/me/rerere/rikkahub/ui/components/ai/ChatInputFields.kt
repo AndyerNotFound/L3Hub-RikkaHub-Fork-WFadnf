@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,12 +51,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,6 +86,9 @@ import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.ui.components.AnimatedBasicAlertDialog
 import org.koin.compose.koinInject
+
+internal fun composerVerticalPadding(lineHeight: Dp, progress: Float): Dp =
+    lerp(((48.dp - lineHeight) / 2f).coerceAtLeast(0.dp), 8.dp, progress)
 
 internal data class SingleLineExpansion(
     val progress: State<Float>,
@@ -223,10 +229,24 @@ internal fun TextInputRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        val editorPadding = if (singleLineExpansion == null) {
+            TextFieldDefaults.contentPaddingWithoutLabel()
+        } else {
+            // Measure the empty editor line independently of draft wrapping and animation frames.
+            val style = LocalTextStyle.current
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val lineHeight = remember(measurer, style, density) {
+                with(density) { measurer.measure(text = "", style = style).size.height.toDp() }
+            }
+            PaddingValues(
+                horizontal = 6.dp,
+                vertical = composerVerticalPadding(lineHeight, singleLineExpansion.progress.value),
+            )
+        }
         TextField(
             state = state.textContent,
-            contentPadding = if (singleLineExpansion == null) TextFieldDefaults.contentPaddingWithoutLabel()
-                else PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+            contentPadding = editorPadding,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(fieldContentPadding)
