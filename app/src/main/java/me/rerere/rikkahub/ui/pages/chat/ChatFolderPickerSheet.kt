@@ -49,11 +49,14 @@ internal class ChatFolderPickerState {
     var visible by mutableStateOf(false)
         private set
     var browsingAssistantId by mutableStateOf<Uuid?>(null)
+    var settings by mutableStateOf(FolderSettingsState())
+        private set
     var creatingFor by mutableStateOf<Uuid?>(null)
 
     fun open() {
         // 退场动画期间保留原来的 Tab，下次打开才重新跟随会话。
         browsingAssistantId = null
+        settings = FolderSettingsState()
         visible = true
     }
 
@@ -115,6 +118,8 @@ internal fun ChatFolderPickerSheet(
         )
     }
 
+    if (state.visible) FolderSettingsDialogs(state.settings)
+
     state.creatingFor?.let { assistantId ->
         CreateChatFolderDialog(
             onDismissRequest = { state.creatingFor = null },
@@ -163,6 +168,7 @@ internal fun ChatFolderPickerContent(
         val folders by folderFlow.collectAsStateWithLifecycle(initialValue = null)
         ChatFolderPickerList(
             folders = folders,
+            settings = state.settings,
             currentFolderId = currentFolderId,
             isCurrentAssistant = assistantId == currentAssistantId,
             onSelectFolder = { folderId -> state.commit { onSelectFolder(assistantId, folderId) } },
@@ -173,6 +179,7 @@ internal fun ChatFolderPickerContent(
 @Composable
 private fun ChatFolderPickerList(
     folders: List<Folder>?,
+    settings: FolderSettingsState,
     currentFolderId: Uuid?,
     isCurrentAssistant: Boolean,
     onSelectFolder: (Uuid?) -> Unit,
@@ -205,13 +212,16 @@ private fun ChatFolderPickerList(
             )
         }
         itemsIndexed(folderList, key = { _, folder -> folder.id.toString() }) { index, folder ->
-            ChatFolderOption(
-                title = folder.name,
-                selected = isCurrentAssistant && folder.id == currentFolderId,
-                index = index + 1,
-                count = rowCount,
-                onClick = { onSelectFolder(folder.id) },
-            )
+            FolderSettingsAnchor(folder, settings) { onLongClick ->
+                ChatFolderOption(
+                    title = folder.name,
+                    selected = isCurrentAssistant && folder.id == currentFolderId,
+                    index = index + 1,
+                    count = rowCount,
+                    onClick = { onSelectFolder(folder.id) },
+                    onLongClick = onLongClick,
+                )
+            }
         }
         if (folders?.isEmpty() == true) {
             item(key = "empty") {
@@ -233,10 +243,12 @@ private fun ChatFolderOption(
     index: Int,
     count: Int,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     ListItem(
         selected = selected,
         onClick = onClick,
+        onLongClick = onLongClick,
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

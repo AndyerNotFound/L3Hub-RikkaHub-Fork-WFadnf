@@ -231,10 +231,11 @@ class ChatDrawerVM(
         viewModelScope.launch {
             // 连点几下会起好几个协程，整组覆盖的 UPDATE 之间没有顺序保证，串起来才不会丢一次勾选
             folderWriteMutex.withLock {
-                val current = folders.value.firstOrNull { it.id == folderId }
+                // 移动面板可以浏览其他助手，抽屉的 folders 只覆盖当前助手。
+                val current = folderRepo.getFolderById(folderId) ?: return@withLock
                 folderRepo.updateFolderWorkspaces(
                     id = folderId,
-                    primary = current?.primaryWorkspaceId ?: workspaceIds.firstOrNull(),
+                    primary = current.primaryWorkspaceId ?: workspaceIds.firstOrNull(),
                     workspaceIds = workspaceIds,
                 )
             }

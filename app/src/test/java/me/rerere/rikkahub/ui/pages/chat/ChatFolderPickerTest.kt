@@ -9,7 +9,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +97,24 @@ class ChatFolderPickerTest {
         val rows = List(40) { Folder(assistantId = current.id, name = "Folder $it") }
         host(folderId = rows.last().id, folders = rows)
         compose.onNodeWithText(rows.last().name).assertIsDisplayed().assertIsSelected()
+    }
+
+    @Test
+    fun `long pressing a folder in another tab opens settings without moving`() {
+        otherFolders.value = listOf(target)
+        host()
+        compose.onNodeWithText(other.name).performClick()
+        compose.onNodeWithText(target.name).performTouchInput { longClick() }
+        val app = RuntimeEnvironment.getApplication()
+        compose.onNodeWithText(app.getString(R.string.chat_page_delete)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.chat_page_folder_bind_workspace)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.chat_page_rename)).performClick()
+        compose.runOnIdle {
+            assertEquals(target, picker.settings.rename)
+            assertTrue(picker.visible)
+            assertTrue(moves.isEmpty())
+        }
+        compose.onNodeWithText(app.getString(R.string.chat_page_rename)).assertDoesNotExist()
     }
 
     private fun host(folderId: Uuid? = home.id, folders: List<Folder> = listOf(home)) {

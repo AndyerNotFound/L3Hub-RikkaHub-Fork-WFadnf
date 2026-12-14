@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,17 +79,14 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.ui.components.ai.AssistantPicker
-import me.rerere.rikkahub.ui.components.ai.WorkspaceSelectSheet
 import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.UpdateCard
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.components.ui.glassSurface
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.readBooleanPreference
@@ -102,7 +100,6 @@ import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.Tooltip
-import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -138,14 +135,12 @@ fun ChatDrawerContent(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val toaster = LocalToaster.current
     val repo = koinInject<ConversationRepository>()
 
     val activity = context as ComponentActivity
     val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
 
     val folders by drawerVm.folders.collectAsStateWithLifecycle()
-    val bindableWorkspaces by drawerVm.workspaces.collectAsStateWithLifecycle()
     val memoryDreaming by drawerVm.memoryDreaming.collectAsStateWithLifecycle()
     val collapsedDates by drawerVm.collapsedDates.collectAsStateWithLifecycle()
     val collapsedFolders by drawerVm.collapsedFolders.collectAsStateWithLifecycle()
@@ -190,11 +185,7 @@ fun ChatDrawerContent(
     // 文件夹相关状态
     var showMoveToFolderSheet by remember { mutableStateOf(false) }
     var conversationToMoveFolder by remember { mutableStateOf<Conversation?>(null) }
-    var folderToRename by remember { mutableStateOf<Folder?>(null) }
-    var folderToDelete by remember { mutableStateOf<Folder?>(null) }
-    var folderToBindWorkspace by remember { mutableStateOf<Folder?>(null) }
-    // 这次勾选的草稿：Room 回流要一个来回，草稿保证连续点几下不会互相盖掉
-    var folderWorkspaceDraft by remember { mutableStateOf<Set<Uuid>>(emptySet()) }
+    val folderSettings = remember { FolderSettingsState() }
 
     // 扁平与竖向两种列表共用同一批回调，省得两处各写一份后行为走样
     fun openConversation(conversation: Conversation) {
@@ -371,16 +362,13 @@ fun ChatDrawerContent(
                 onMoveToAssistant = onMoveConversationToAssistant,
                 onMoveToFolder = onMoveConversationToFolder,
                 onRenameFolder = { folderId ->
-                    folders.firstOrNull { it.id == folderId }?.let { folderToRename = it }
+                    folders.firstOrNull { it.id == folderId }?.let { folderSettings.rename = it }
                 },
                 onDeleteFolder = { folderId ->
-                    folders.firstOrNull { it.id == folderId }?.let { folderToDelete = it }
+                    folders.firstOrNull { it.id == folderId }?.let { folderSettings.delete = it }
                 },
                 onBindFolderWorkspace = { folderId ->
-                    folders.firstOrNull { it.id == folderId }?.let { folder ->
-                        folderWorkspaceDraft = folder.allWorkspaceIds
-                        folderToBindWorkspace = folder
-                    }
+                    folders.firstOrNull { it.id == folderId }?.let { folderSettings.bind = it }
                 },
                 onDeleteSelected = onDeleteSelectedConversations,
                 onPinSelected = onPinSelectedConversations,
@@ -519,33 +507,31 @@ fun ChatDrawerContent(
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(folders) { folder ->
+                items(folders, key = { it.id.toString() }) { folder ->
                     val isCurrent = folder.id == conversationToMoveFolder?.folderId
-                    Surface(
-                        onClick = { doMove(folder.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (isCurrent) {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                        tonalElevation = if (isCurrent) 2.dp else 0.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    FolderSettingsAnchor(folder, folderSettings) { onLongClick ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                            tonalElevation = if (isCurrent) 2.dp else 0.dp,
                         ) {
-                            Icon(HugeIcons.Folder01, null)
-                            Text(
-                                text = folder.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(onClick = { doMove(folder.id) }, onLongClick = onLongClick)
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(HugeIcons.Folder01, null)
+                                Text(
+                                    text = folder.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -553,80 +539,7 @@ fun ChatDrawerContent(
         }
     }
 
-    // 重命名文件夹对话框
-    folderToRename?.let { folder ->
-        var name by remember(folder.id) { mutableStateOf(folder.name) }
-        AnimatedAlertDialog(
-            onDismissRequest = { folderToRename = null },
-            title = { Text(stringResource(R.string.chat_page_rename_folder)) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        drawerVm.renameFolder(folder.id, name)
-                        folderToRename = null
-                    },
-                    enabled = name.isNotBlank()
-                ) { Text(stringResource(R.string.chat_page_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderToRename = null }) {
-                    Text(stringResource(R.string.chat_page_cancel))
-                }
-            }
-        )
-    }
-
-    // 删除文件夹确认
-    folderToDelete?.let { folder ->
-        AnimatedAlertDialog(
-            onDismissRequest = { folderToDelete = null },
-            title = { Text(stringResource(R.string.chat_page_delete_folder)) },
-            text = { Text(stringResource(R.string.chat_page_delete_folder_confirm, folder.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (drawerVm.deleteFolder(folder.id)) {
-                            folderToDelete = null
-                        } else {
-                            toaster.show(context.getString(R.string.chat_page_delete_folder_generating), type = ToastType.Warning)
-                        }
-                    }
-                ) { Text(stringResource(R.string.chat_page_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderToDelete = null }) {
-                    Text(stringResource(R.string.chat_page_cancel))
-                }
-            }
-        )
-    }
-
-    // 文件夹绑定工作区：这个分组里的会话共用这组工作区。
-    // 可见性交给 sheet 自己：收起时先播完退场再拆窗口，不在外面用 if 包着
-    WorkspaceSelectSheet(
-        visible = folderToBindWorkspace != null,
-        boundIds = folderWorkspaceDraft,
-        workspaces = bindableWorkspaces,
-        supportingText = stringResource(R.string.chat_page_folder_workspace_hint),
-        onSelect = { ids ->
-            val parsed = ids.mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() }.toSet()
-            folderWorkspaceDraft = parsed
-            folderToBindWorkspace?.let { folder -> drawerVm.updateFolderWorkspaces(folder.id, parsed) }
-        },
-        onManage = {
-            folderToBindWorkspace = null
-            navController.navigate(Screen.Workspaces)
-        },
-        onDismiss = { folderToBindWorkspace = null },
-    )
+    FolderSettingsDialogs(folderSettings)
 
     // 移动到助手 Bottom Sheet
     SaltModalSheet(
