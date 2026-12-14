@@ -33,6 +33,7 @@ internal fun ApprovalOverlay(
     onClose: () -> Unit,
     onDismiss: (Set<String>) -> Unit,
     onOpen: (ApprovalNotice) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Existing notices belong in the sheet, not a fresh banner on every navigation.
     val keys = remember(notices) { notices.mapTo(mutableSetOf()) { it.key } }
@@ -53,7 +54,7 @@ internal fun ApprovalOverlay(
     val banner = notices.firstOrNull { it.key == head }
     AnimatedVisibility(
         visible = banner != null && !expanded,
-        modifier = Modifier.statusBarsPadding().displayCutoutPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.statusBarsPadding().displayCutoutPadding().padding(horizontal = 12.dp, vertical = 8.dp),
         enter = slideInVertically { -it },
         exit = slideOutVertically { -it },
     ) {

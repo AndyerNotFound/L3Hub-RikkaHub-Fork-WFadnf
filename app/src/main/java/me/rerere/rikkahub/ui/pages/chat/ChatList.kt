@@ -197,6 +197,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
+    chromeFraction: Float,
     innerPadding: PaddingValues,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
     // 就会跟着整页重组。把读取留在列表自己的作用域里，流式输出只重组列表。
@@ -307,7 +308,7 @@ internal fun ChatList(
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
-                    reading = view == ChatPageView.Reading,
+                    chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
                     innerPadding = innerPadding,
                     conversationState = displayedState,
@@ -395,7 +396,7 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
-    reading: Boolean,
+    chromeFraction: Float,
     onShareStart: () -> Unit,
     innerPadding: PaddingValues,
     conversationState: State<Conversation>,
@@ -450,6 +451,8 @@ private fun ChatListNormal(
     val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
     // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
     val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
+    val bottomGap = 32.dp * chromeFraction
+    val currentGap by rememberUpdatedState(bottomGap)
     val currentInnerPadding by rememberUpdatedState(innerPadding)
 
     DisposableEffect(Unit) {
@@ -459,7 +462,7 @@ private fun ChatListNormal(
                 // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
                 val padding = currentInnerPadding
                 val coveredPx = with(density) {
-                    (padding.calculateTopPadding() + 32.dp + padding.calculateBottomPadding()).toPx()
+                    (padding.calculateTopPadding() + currentGap + padding.calculateBottomPadding()).toPx()
                 }
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
                     displaySetting.volumeKeyScrollRatio
@@ -627,7 +630,7 @@ private fun ChatListNormal(
             vertical = 16.dp,
         ) + PaddingValues(
             top = innerPadding.calculateTopPadding(),
-            bottom = innerPadding.calculateBottomPadding() + if (reading) 0.dp else 32.dp,
+            bottom = innerPadding.calculateBottomPadding() + bottomGap,
         )
 
         // 判断最近是否滚动：滚动中就标记；键一变（开始或停止滚动）就重来，1500ms 后撤掉
@@ -665,8 +668,8 @@ private fun ChatListNormal(
                     // 渐隐带按它算会把上半屏消息整片吃掉，所以封顶到顶栏本体的量级。
                     // 生成与空闲时保持同一条渐隐带，避免消息透到透明顶栏下。
                     .then(
-                        if (reading) Modifier else Modifier.topFadingEdge(
-                            height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp),
+                        if (chromeFraction == 0f) Modifier else Modifier.topFadingEdge(
+                            height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp) * chromeFraction,
                         )
                     )
                     .then(pullObserver)
@@ -836,9 +839,9 @@ private fun ChatListNormal(
             }
 
             // 聊天回复建议：最新消息下方，竖向排列成选择题样式
-            if (!reading && !conversation.isArchived && conversation.chatSuggestions.isNotEmpty()) {
+            if (chromeFraction > 0f && !conversation.isArchived && conversation.chatSuggestions.isNotEmpty()) {
                 item(key = "ChatSuggestions") {
-                    Column {
+                    Column(Modifier.clipToBounds().readingBar(chromeFraction, top = false)) {
                         Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
                         ChatSuggestionsColumn(
                             suggestions = conversation.chatSuggestions,
@@ -848,9 +851,9 @@ private fun ChatListNormal(
                 }
             }
 
-            if (!reading && !loading && assistant?.allowConversationSystemPrompt == true && onConversationSystemPromptChange != null) {
+            if (chromeFraction > 0f && !loading && assistant?.allowConversationSystemPrompt == true && onConversationSystemPromptChange != null) {
                 item(key = "ConversationSystemPrompt") {
-                    Column {
+                    Column(Modifier.clipToBounds().readingBar(chromeFraction, top = false)) {
                         Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
                         ConversationSystemPromptButton(
                             customSystemPrompt = conversation.customSystemPrompt,
@@ -867,9 +870,9 @@ private fun ChatListNormal(
             }
 
             // 没有可用模型就发不了消息，放在消息后面，空会话时在顶部、有消息时贴着输入框
-            if (!reading && needsSetup) {
+            if (chromeFraction > 0f && needsSetup) {
                 item(key = "QuickStartCard") {
-                    QuickStartCard(modifier = Modifier.animateItem())
+                    QuickStartCard(modifier = Modifier.clipToBounds().readingBar(chromeFraction, top = false))
                 }
             }
 
@@ -884,10 +887,11 @@ private fun ChatListNormal(
             }
         }
 
-        if (!reading) Box(
+        if (chromeFraction > 0f) Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .graphicsLayer { translationY = size.height * (1f - chromeFraction) },
         ) {
             // 错误消息卡片
             ErrorCardsDisplay(

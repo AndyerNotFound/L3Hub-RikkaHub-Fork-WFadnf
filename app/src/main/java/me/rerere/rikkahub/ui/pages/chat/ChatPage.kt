@@ -30,6 +30,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowDpSize
@@ -334,7 +335,14 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     LaunchedEffect(threePaneLayout, hasMessages, vm.conversationReady) {
         if (vm.conversationReady) currentView = view
     }
+    val chromeProgress by animateFloatAsState(
+        targetValue = if (reading) 0f else 1f,
+        animationSpec = rememberSlideSpec(animated = !setting.displaySetting.disableAnimations),
+        label = "readingChrome",
+    )
+    val chromeFraction = chromeProgress.coerceIn(0f, 1f)
     val pageState = ChatPageUiState(
+        chromeFraction = chromeFraction,
         view = view,
         inputState = inputState,
         loadingJob = loadingJob,
@@ -413,37 +421,42 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                         },
                         label = "chatSidebarWidth",
                     )
-                    if (!reading && sidebarWidth > 0.dp) {
-                        Box(
-                            modifier = Modifier
-                                .width(sidebarWidth)
-                                .fillMaxHeight()
-                                .clipToBounds(),
-                        ) {
-                            ChatDrawerContent(
-                                navController = navController,
-                                currentConversationId = conversationId,
-                                vm = vm,
-                                settings = setting,
-                                onNewChat = startNewChat,
-                                onOpenSettings = openSettingsFromDrawer,
-                                hazeState = backgroundHazeState,
-                                widthOverride = sidebarWidthDp.dp,
+                    val sidebarVisible = sidebarWidth > 0.dp
+                    if (chromeFraction > 0f && sidebarVisible) {
+                        Row(Modifier.readingPane(chromeFraction, start = true)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(sidebarWidth)
+                                    .fillMaxHeight()
+                                    .clipToBounds(),
+                            ) {
+                                ChatDrawerContent(
+                                    navController = navController,
+                                    currentConversationId = conversationId,
+                                    vm = vm,
+                                    settings = setting,
+                                    onNewChat = startNewChat,
+                                    onOpenSettings = openSettingsFromDrawer,
+                                    hazeState = backgroundHazeState,
+                                    widthOverride = sidebarWidthDp.dp,
+                                )
+                            }
+                            ColumnResizeHandle(
+                                onDrag = { delta ->
+                                    sidebarWidthDp = (sidebarWidthDp + delta.value).coerceIn(200f, 440f)
+                                },
+                                onDragStart = { sidebarResizing = true },
+                                onDragEnd = { sidebarResizing = false },
                             )
                         }
-                        ColumnResizeHandle(
-                            onDrag = { delta ->
-                                sidebarWidthDp = (sidebarWidthDp + delta.value).coerceIn(200f, 440f)
-                            },
-                            onDragStart = { sidebarResizing = true },
-                            onDragEnd = { sidebarResizing = false },
-                        )
                     }
                     ChatPageContent(
                         state = pageState.copy(
                             threePane = true,
                             sidebarOpen = sidebarOpen,
-                            chatWidth = chatWidth.takeUnless { reading },
+                            // 按展开时的宽度测量，滑动中不让侧栏内容重新换行。
+                            rightPaneWidth = (totalWidth - chatWidth -
+                                (if (sidebarVisible) sidebarWidth + 10.dp else 0.dp)).coerceAtLeast(0.dp),
                         ),
                         actions = pageActions.copy(
                             onOpenSidebar = { sidebarOpen = !sidebarOpen },
@@ -1112,16 +1125,18 @@ private fun ChatPageContent(
             LocalConversationStatusInSidePanel provides state.threePane,
         ) {
         Row(modifier = Modifier.fillMaxSize()) {
-        val columnModifier = if (state.chatWidth != null) {
-            Modifier.width(state.chatWidth).fillMaxHeight()
-        } else {
-            Modifier.fillMaxSize()
-        }
-        Box(modifier = columnModifier.clipToBounds()) {
+        val fraction = state.chromeFraction
+        val showChrome = fraction > 0f
+        val insets = ScaffoldDefaults.contentWindowInsets
+        val densityForInsets = LocalDensity.current
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                if (!reading) Box(Modifier.onSizeChanged { topBarHeightPx = it.height }) {
+                if (showChrome) Box(
+                    Modifier.readingBar(fraction, top = true, inset = insets.getTop(densityForInsets))
+                        .onSizeChanged { topBarHeightPx = it.height },
+                ) {
                     TopBar(
                         hazeState = overlayHazeState,
                         settings = state.setting,
@@ -1178,7 +1193,7 @@ private fun ChatPageContent(
                 }
             },
             bottomBar = {
-                if (canWrite && !reading) {
+                if (canWrite && showChrome) {
                     val navigation = WindowInsets.navigationBars
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
@@ -1186,6 +1201,7 @@ private fun ChatPageContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .readingBar(fraction, top = false, inset = insets.getBottom(densityForInsets))
                             // 底栏钉在窗口底部，这条边不随输入区高度动，适合当抬升量的基准
                             .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom }
                             .messagePageMotion(previewProgress, direction),
@@ -1250,6 +1266,7 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
+                        chromeFraction = fraction,
                         innerPadding = innerPadding,
                         conversationState = state.conversationState,
                         state = state.chatListState,
@@ -1358,7 +1375,7 @@ private fun ChatPageContent(
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
                 val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
                 val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
-                if (!reading && messagesVisible && (quotaProvider != null || showNotices)) {
+                if (showChrome && messagesVisible && (quotaProvider != null || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
                             BackHandler { quotaExpanded = false }
@@ -1368,7 +1385,7 @@ private fun ChatPageContent(
                                 },
                             )
                         }
-                        Column(Modifier.align(Alignment.TopCenter).padding(innerPadding)) {
+                        Column(Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds().readingBar(fraction, top = true)) {
                             if (quotaProvider != null) {
                                 key(quotaProvider.id) {
                                     ChatQuotaStrip(
@@ -1396,7 +1413,8 @@ private fun ChatPageContent(
             }
         }
 
-        if (!reading) ApprovalOverlay(
+        if (showChrome) ApprovalOverlay(
+            modifier = Modifier.readingBar(fraction, top = true),
             notices = notices,
             currentId = state.conversationId,
             expanded = showApprovals,
@@ -1434,7 +1452,7 @@ private fun ChatPageContent(
         }
         }
         // 横屏三栏：右栏是标签页式的看板，聊天区不再被弹层盖住
-        if (state.threePane && !reading) {
+        if (state.threePane && showChrome) {
             ChatSidePanes(
                 availablePanes = availablePanes,
                 panes = paneTabs.openPanes.filter { it in availablePanes },
@@ -1448,9 +1466,10 @@ private fun ChatPageContent(
                     navigateToChatPage(state.navController, chatId = id)
                 },
                 onResize = actions.onChatResize,
-                // 右栏吃掉剩余宽度：左栏收起时中列左移，空出来的位置全给它
+                // 右栏向外滑出，释放的宽度交给中列。
                 modifier = Modifier
-                    .weight(1f)
+                    .readingPane(fraction, start = false)
+                    .width(state.rightPaneWidth)
                     .fillMaxHeight()
                     .padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                 // 右栏背后是页面背景，取背景那份 Haze 源；聊天内容的源只覆盖左边

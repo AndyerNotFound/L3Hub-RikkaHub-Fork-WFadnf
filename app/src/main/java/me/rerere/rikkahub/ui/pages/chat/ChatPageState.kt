@@ -4,6 +4,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.State
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Job
@@ -49,7 +50,8 @@ internal data class ChatPageUiState(
     // 布局：两个布局分支的差异只落在这三个字段上
     val threePane: Boolean = false,
     val sidebarOpen: Boolean = false,
-    val chatWidth: Dp? = null,
+    val rightPaneWidth: Dp = 0.dp,
+    val chromeFraction: Float = 1f,
 )
 
 /** 聊天页向上的动作。两个布局分支只覆盖自己需要的槽位。 */

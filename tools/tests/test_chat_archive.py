@@ -69,9 +69,9 @@ class ChatArchiveTest(unittest.TestCase):
 
     def test_read_only_chat_retains_read_actions(self) -> None:
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
-        self.assertRegex(page, r"bottomBar = \{\s*if \(canWrite && !reading\) \{")
+        self.assertRegex(page, r"bottomBar = \{\s*if \(canWrite && showChrome\) \{")
         self.assertIn("state.vm.conversationReady && !archived", page)
-        self.assertIn("if (!reading) ApprovalOverlay(", page)
+        self.assertIn("if (showChrome) ApprovalOverlay(", page)
         self.assertLess(page.index("ChatList("), page.index("if (!canWrite) return@Surface"))
         self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
         messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")

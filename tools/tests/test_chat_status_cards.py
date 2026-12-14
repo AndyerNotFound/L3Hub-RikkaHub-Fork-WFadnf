@@ -33,7 +33,7 @@ class ChatStatusCardsTest(unittest.TestCase):
 
     def test_notices_do_not_measure_in_composer_or_list(self):
         page = (CHAT / 'ChatPage.kt').read_text()
-        overlay = page.split('Column(Modifier.align(Alignment.TopCenter).padding(innerPadding))', 1)[1]
+        overlay = page.split('Column(Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds().readingBar(fraction, top = true))', 1)[1]
         self.assertLess(overlay.index('ChatQuotaStrip('), overlay.index('QueuedNoticeOverlay('))
         self.assertIn('messageQueue.notices', page)
         self.assertIn('paused = messageQueue.paused && messageQueue.messages.isEmpty()', overlay)

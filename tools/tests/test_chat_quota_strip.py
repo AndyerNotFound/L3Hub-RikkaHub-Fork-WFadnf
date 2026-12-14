@@ -39,7 +39,7 @@ class ChatQuotaStripTest(unittest.TestCase):
         page = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
         self.assertRegex(page, r"val messagesVisible by remember\(previewProgress\) \{\s*derivedStateOf \{ previewProgress.value < 1f \}")
         self.assertRegex(page, r"if \(view != ChatPageView.Messages\) \{\s*quotaExpanded = false")
-        layer = page.split("if (!reading && messagesVisible && (quotaProvider != null || showNotices)) {", 1)[1].split("if (!reading) ApprovalOverlay(", 1)[0]
+        layer = page.split("if (showChrome && messagesVisible && (quotaProvider != null || showNotices)) {", 1)[1].split("if (showChrome) ApprovalOverlay(", 1)[0]
         self.assertIn("Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction))", layer)
         self.assertIn("if (quotaModal)", layer)
         self.assertIn("detectTapGestures { quotaExpanded = false }", layer)

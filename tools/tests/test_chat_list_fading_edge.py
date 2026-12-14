@@ -29,8 +29,8 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertEqual(1, modifier.count(".topFadingEdge("))
         self.assertRegex(
             modifier,
-            r"\.then\(\s*if \(reading\) Modifier else Modifier\.topFadingEdge\(\s*"
-            r"height = minOf\(innerPadding\.calculateTopPadding\(\) \+ 24\.dp, 160\.dp\),?\s*\)\s*\)",
+            r"\.then\(\s*if \(chromeFraction == 0f\) Modifier else Modifier\.topFadingEdge\(\s*"
+            r"height = minOf\(innerPadding\.calculateTopPadding\(\) \+ 24\.dp, 160\.dp\) \* chromeFraction,?\s*\)\s*\)",
         )
         fade = modifier.split(".topFadingEdge(", 1)[1]
         self.assertNotRegex(fade, r"\b(?:enabled|loading|loadingState|compressing)\b")
