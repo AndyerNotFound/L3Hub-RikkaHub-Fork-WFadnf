@@ -17,8 +17,16 @@ class ModelPianoTest(unittest.TestCase):
         self.assertIn("maxLines = 1,", title)
         self.assertNotIn("minLines = 2", title)
         self.assertIn("overflow = TextOverflow.Ellipsis", title)
-        self.assertIn("bottom = 8.dp", CARD)
-        self.assertIn(".height(48.dp)", CARD)
+        self.assertIn(".heightIn(min = 56.dp)", CARD)
+        self.assertLess(CARD.index("AutoAIIcon("), CARD.index("Column(Modifier.weight(1f)"))
+        self.assertLess(CARD.index("text = detail"), CARD.index("content = tail"))
+
+    def test_wider_borderless_keys_share_space_with_actions(self):
+        self.assertIn("val keyWidth = 4.dp", CARD)
+        self.assertIn("width.coerceAtMost(32f)", CARD)
+        self.assertNotIn("Stroke(", CARD)
+        self.assertIn(".widthIn(min = inset + 4.dp)", CARD)
+        self.assertNotIn("end = inset", CARD)
 
     def test_every_modality_has_a_color_and_accessibility_label(self):
         model = (ROOT / "ai/src/main/java/me/rerere/ai/provider/Model.kt").read_text()

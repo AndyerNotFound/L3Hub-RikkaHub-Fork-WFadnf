@@ -1,13 +1,14 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,7 +20,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -49,10 +49,9 @@ internal fun ModelPianoCard(
     val effectiveProvider = model.providerOverwrite ?: provider
     val groups = remember(model, effectiveProvider) { model.pianoGroups(effectiveProvider) }
     val description = pianoDescription(effectiveProvider, groups)
-    val highlight = colors.onSurface.copy(alpha = 0.28f)
-    val keyWidth = 3.dp
+    val keyWidth = 4.dp
     val width = groups.pianoWidth(keyWidth.value)
-    val inset = width.coerceAtMost(24f).dp
+    val inset = width.coerceAtMost(32f).dp
     val detail = modelCardDetail(providerName, groupName)
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -60,8 +59,9 @@ internal fun ModelPianoCard(
         color = if (selected) colors.primaryContainer else background,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().then(action)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().then(action).heightIn(min = 56.dp)
                 .semantics { this.selected = selected }
                 .drawBehind {
                     val unit = inset.toPx() / width
@@ -74,41 +74,42 @@ internal fun ModelPianoCard(
                             val tone = key.tone
                             val neutral = tone == PianoTone.WHITE || tone == PianoTone.BLACK
                             drawRect(tone.color, pos, extent, alpha = if (neutral) 0.68f else 0.85f)
-                            if (neutral) drawRect(highlight, pos, extent, style = Stroke(1f))
                             x += (keyWidth.value + 1) * unit
                         }
                         x += 3 * unit
                     }
                 }
-                .padding(start = 10.dp, end = inset + 4.dp, bottom = 8.dp),
+                .padding(start = 8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AutoAIIcon(
-                    name = model.modelId,
-                    modifier = Modifier.size(32.dp).semantics { contentDescription = description },
-                    color = Color.Transparent,
-                )
-                Spacer(Modifier.weight(1f))
-                tail()
-            }
-            Text(
-                text = title.ifBlank { model.modelId },
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            AutoAIIcon(
+                name = model.modelId,
+                modifier = Modifier.size(32.dp).semantics { contentDescription = description },
+                color = Color.Transparent,
             )
-            if (detail.isNotEmpty()) {
+            Column(Modifier.weight(1f).padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
                 Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    text = title.ifBlank { model.modelId },
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (detail.isNotEmpty()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            // 操作区与底层色条共用宽度；没有按钮时也避免文字压住色条。
+            Row(
+                modifier = Modifier.widthIn(min = inset + 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                content = tail,
+            )
         }
     }
 }
