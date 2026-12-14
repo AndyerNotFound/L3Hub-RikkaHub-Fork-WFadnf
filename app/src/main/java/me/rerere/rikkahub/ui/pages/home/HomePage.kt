@@ -136,6 +136,25 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        floatingActionButton = {
+            val source = remember { MutableInteractionSource() }
+            FloatingActionButton(
+                onClick = {
+                    val only = settings.assistants.singleOrNull()
+                    if (only != null) {
+                        navigateToChatPage(navController, assistantId = only.id)
+                    } else {
+                        showAssistantPicker = true
+                    }
+                },
+                interactionSource = source,
+                shape = pressShape(source),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation))
+            }
+        },
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
                 HomeSearchBar(
@@ -224,15 +243,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 unreadCount = unreadCount,
                 onSelect = { item ->
                     scope.launch { pager.animateScrollToPage(item.ordinal) }
-                },
-                // 会话不按助手区分，新建前先选助手；只有一个助手时不用选
-                onNewChat = {
-                    val only = settings.assistants.singleOrNull()
-                    if (only != null) {
-                        navigateToChatPage(navController, assistantId = only.id)
-                    } else {
-                        showAssistantPicker = true
-                    }
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -357,13 +367,12 @@ private fun SectionHeader(
     }
 }
 
-// 悬浮工具栏：只放 tab 图标，选中的图标底下是圆形高亮；新会话 FAB 挨在右边
+// 悬浮工具栏：只放 tab 图标，选中的图标底下是圆形高亮
 @Composable
 private fun HomeToolbar(
     pager: PagerState,
     unreadCount: Int,
     onSelect: (HomeTab) -> Unit,
-    onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalFloatingToolbar(
@@ -373,21 +382,7 @@ private fun HomeToolbar(
         // 颜色从弱到强：工具栏中性色 → 选中 tab 用 primaryContainer → FAB 用 primary
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
             toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            fabContainerColor = MaterialTheme.colorScheme.primary,
-            fabContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
-        floatingActionButton = {
-            val source = remember { MutableInteractionSource() }
-            FloatingActionButton(
-                onClick = onNewChat,
-                interactionSource = source,
-                shape = pressShape(source),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation))
-            }
-        },
     ) {
         HomeTabStrip(pager, unreadCount, onSelect)
     }
