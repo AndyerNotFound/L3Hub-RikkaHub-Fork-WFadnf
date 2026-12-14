@@ -13,8 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Add01
+import me.rerere.hugeicons.stroke.Book03
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.ComputerTerminal01
@@ -22,11 +23,16 @@ import me.rerere.hugeicons.stroke.FolderCode
 import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.InLove
+import me.rerere.hugeicons.stroke.InformationCircle
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
+import me.rerere.hugeicons.stroke.McpServer
+import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Search01
+import me.rerere.hugeicons.stroke.ServerStack01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.TransactionHistory
+import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
@@ -86,6 +92,12 @@ internal val FloatingBarItem.icon: ImageVector
         FloatingBarItem.TERMINAL -> HugeIcons.ComputerTerminal01
         FloatingBarItem.SEARCH -> HugeIcons.Search01
         FloatingBarItem.SETTINGS -> HugeIcons.Settings03
+        FloatingBarItem.NEW_CHAT -> HugeIcons.MessageAdd01
+        FloatingBarItem.DETAILS -> HugeIcons.InformationCircle
+        FloatingBarItem.PROMPTS -> HugeIcons.Book03
+        FloatingBarItem.QUICK_MESSAGES -> HugeIcons.Zap
+        FloatingBarItem.PROVIDERS -> HugeIcons.ServerStack01
+        FloatingBarItem.MCP -> HugeIcons.McpServer
     }
 
 @Composable
@@ -103,5 +115,11 @@ internal fun FloatingBarItem.label(): String = stringResource(
         FloatingBarItem.TERMINAL -> R.string.floating_bar_item_terminal
         FloatingBarItem.SEARCH -> R.string.floating_bar_item_search
         FloatingBarItem.SETTINGS -> R.string.floating_bar_item_settings
+        FloatingBarItem.NEW_CHAT -> R.string.chat_page_new_conversation
+        FloatingBarItem.DETAILS -> R.string.chat_page_details_title
+        FloatingBarItem.PROMPTS -> R.string.extensions_page_prompts
+        FloatingBarItem.QUICK_MESSAGES -> R.string.manage_quick_messages
+        FloatingBarItem.PROVIDERS -> R.string.setting_page_providers
+        FloatingBarItem.MCP -> R.string.setting_page_mcp
     }
 )

@@ -40,13 +40,36 @@ enum class FloatingBarItem {
 
     /** 设置 */
     SETTINGS,
-}
 
-/** 更多功能菜单项上限。 */
-const val MAX_FLOATING_BAR_ITEMS = 5
+    NEW_CHAT,
+    DETAILS,
+    PROMPTS,
+    QUICK_MESSAGES,
+    PROVIDERS,
+    MCP,
+}
 
 /** 默认槽位：聊天与媒体创作。 */
 val DEFAULT_FLOATING_BAR_ITEMS: List<FloatingBarItem> = listOf(
     FloatingBarItem.CHAT,
     FloatingBarItem.MEDIA_CREATION,
 )
+
+internal fun List<FloatingBarItem>.setFeatureEnabled(
+    feature: FloatingBarItem,
+    enabled: Boolean,
+): List<FloatingBarItem> = when {
+    !enabled -> filterNot { it == feature }
+    feature in this -> this
+    else -> this + feature
+}
+
+internal fun List<FloatingBarItem>.moveFeature(
+    source: FloatingBarItem,
+    target: FloatingBarItem,
+): List<FloatingBarItem> {
+    val from = indexOf(source)
+    val to = indexOf(target)
+    if (from < 0 || to < 0 || from == to) return this
+    return toMutableList().apply { add(to, removeAt(from)) }
+}

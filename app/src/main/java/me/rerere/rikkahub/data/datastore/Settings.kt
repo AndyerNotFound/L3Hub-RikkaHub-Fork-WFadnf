@@ -447,7 +447,7 @@ data class DisplaySetting(
     val enableFloatingBar: Boolean = false,
     // 仅保留旧版自动隐藏设置以兼容备份，菜单不读取
     val floatingBarAutoHide: Boolean = true,
-    // 更多功能菜单项，按列表顺序显示，最多 MAX_FLOATING_BAR_ITEMS 个
+    // 更多功能菜单项，按列表顺序显示
     val floatingBarItems: List<FloatingBarItem> = DEFAULT_FLOATING_BAR_ITEMS,
     // 仅保留旧版缩放设置以兼容备份，菜单不读取
     val floatingBarScale: Float = 1.0f,

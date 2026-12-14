@@ -682,7 +682,7 @@ private fun ChatPageContent(
     // 详情面板要显示工作区名字和路径，跟着仓库的列表数据走
     val workspaces by remember(workspaceRepository) { workspaceRepository.listFlow() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    // 悬浮栏「终端」槽位只列当前会话真正绑定、且允许命令行的本地工作区
+    // 更多功能「终端」槽位只列当前会话真正绑定、且允许命令行的本地工作区
     val floatingBarTerminalWorkspaces = remember(state.assistant.allWorkspaceIds, workspaces) {
         val boundIds = state.assistant.allWorkspaceIds.map { it.toString() }.toSet()
         workspaces.filter { it.id in boundIds && it.supportsTerminal() }
@@ -751,7 +751,7 @@ private fun ChatPageContent(
     var showApprovals by remember { mutableStateOf(false) }
     val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }
-    // 悬浮栏「终端」：绑了多个可用工作区时先选一个
+    // 更多功能「终端」：绑了多个可用工作区时先选一个
     var showTerminalPicker by remember { mutableStateOf(false) }
     var showUsageSheet by remember { mutableStateOf(false) }
     val chatModelListState = rememberModelListState(
@@ -1055,6 +1055,16 @@ private fun ChatPageContent(
                     }
                     FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
                     FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
+                    FloatingBarItem.NEW_CHAT -> actions.onCreateNewChat()
+                    FloatingBarItem.DETAILS -> {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        openPane(ChatSidePane.Details)
+                    }
+                    FloatingBarItem.PROMPTS -> state.navController.navigate(Screen.Prompts)
+                    FloatingBarItem.QUICK_MESSAGES -> state.navController.navigate(Screen.QuickMessages)
+                    FloatingBarItem.PROVIDERS -> state.navController.navigate(Screen.SettingProvider)
+                    FloatingBarItem.MCP -> state.navController.navigate(Screen.SettingMcp)
                 }
             },
             modifier = modifier,

@@ -55,10 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.Sorting01
 import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Delete02
 import me.rerere.hugeicons.stroke.FileImport
@@ -71,11 +69,6 @@ import me.rerere.rikkahub.data.datastore.DisplayMode
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FileUtils
-import me.rerere.rikkahub.data.model.DEFAULT_FLOATING_BAR_ITEMS
-import me.rerere.rikkahub.data.model.FloatingBarItem
-import me.rerere.rikkahub.data.model.MAX_FLOATING_BAR_ITEMS
-import me.rerere.rikkahub.ui.components.ai.icon
-import me.rerere.rikkahub.ui.components.ai.label
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.animatedItem
@@ -99,7 +92,6 @@ import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.toast.ToastType
 import me.rerere.workspace.HostPaths
 import org.koin.androidx.compose.koinViewModel
@@ -118,14 +110,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
         vm.updateSettings { it.copy(displaySetting = setting) }
     }
 
-    var showFloatingBarAddSheet by rememberSaveable { mutableStateOf(false) }
-
-    fun moveFloatingBarItem(from: Int, to: Int) {
-        val items = displaySetting.floatingBarItems.toMutableList()
-        if (from !in items.indices || to !in items.indices) return
-        items.add(to, items.removeAt(from))
-        updateDisplaySetting(displaySetting.copy(floatingBarItems = items))
-    }
+    var showFeatureManager by rememberSaveable { mutableStateOf(false) }
 
     // 自定义字体回退链：优先用列表；旧配置只有单字体时退化为单元素列表
     val customFontPaths = if (displaySetting.chatCustomFontPaths.isNotEmpty()) {
@@ -562,87 +547,20 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                 switchItem(
                     checked = displaySetting.enableFloatingBar,
                     onCheckedChange = { enabled ->
-                        updateDisplaySetting(
-                            displaySetting.copy(
-                                enableFloatingBar = enabled,
-                                floatingBarItems = if (enabled && displaySetting.floatingBarItems.isEmpty()) {
-                                    DEFAULT_FLOATING_BAR_ITEMS
-                                } else {
-                                    displaySetting.floatingBarItems
-                                },
-                            )
-                        )
+                        updateDisplaySetting(displaySetting.copy(enableFloatingBar = enabled))
                     },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_floating_bar_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_floating_bar_switch)) },
                 )
-                displaySetting.floatingBarItems.forEachIndexed { index, barItem ->
-                        item(
-                            leadingContent = { CardGroupIcon(barItem.icon) },
-                            headlineContent = { Text(barItem.label()) },
-                            supportingContent = { Text(stringResource(
-                            R.string.setting_display_page_floating_bar_slot,
-                            index + 1,
-                        )) },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (index > 0) {
-                                        IconButton(onClick = { moveFloatingBarItem(index, index - 1) }) {
-                                            Icon(
-                                                HugeIcons.ArrowUp01,
-                                                contentDescription = stringResource(
-                                                    R.string.setting_display_page_floating_bar_move_up
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    if (index < displaySetting.floatingBarItems.lastIndex) {
-                                        IconButton(onClick = { moveFloatingBarItem(index, index + 1) }) {
-                                            Icon(
-                                                HugeIcons.ArrowDown01,
-                                                contentDescription = stringResource(
-                                                    R.string.setting_display_page_floating_bar_move_down
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            updateDisplaySetting(
-                                                displaySetting.copy(
-                                                    floatingBarItems = displaySetting.floatingBarItems
-                                                        .filterIndexed { i, _ -> i != index },
-                                                )
-                                            )
-                                        }
-                                    ) {
-                                        Icon(
-                                            HugeIcons.Delete02,
-                                            contentDescription = stringResource(
-                                                R.string.setting_display_page_floating_bar_clear
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                }
-                if (displaySetting.enableFloatingBar &&
-                    displaySetting.floatingBarItems.size < MAX_FLOATING_BAR_ITEMS) {
-                    item(
-                        onClick = { showFloatingBarAddSheet = true },
-                        leadingContent = { CardGroupIcon(HugeIcons.Add01) },
-                        headlineContent = { Text(stringResource(R.string.setting_display_page_floating_bar_add_slot)) },
-                        supportingContent = { Text(stringResource(
-                        R.string.setting_display_page_floating_bar_slots_count,
-                        displaySetting.floatingBarItems.size,
-                        MAX_FLOATING_BAR_ITEMS,
-                    )) },
-                        trailingContent = {
-                            Icon(HugeIcons.ArrowRight01, contentDescription = null)
-                        },
-                    )
-                }
+                item(
+                    onClick = { showFeatureManager = true },
+                    leadingContent = { CardGroupIcon(HugeIcons.Sorting01) },
+                    headlineContent = { Text(stringResource(R.string.manage_more_features)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.more_features_enabled, displaySetting.floatingBarItems.size))
+                    },
+                    trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
+                )
             }
 
             CardGroup {
@@ -825,22 +743,15 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
 
         }
     }
-    FloatingBarAddSheet(
-        visible = showFloatingBarAddSheet,
+    MoreFeaturesSheet(
+        visible = showFeatureManager,
         configured = displaySetting.floatingBarItems,
-        onAdd = { barItem ->
-            if (displaySetting.floatingBarItems.size < MAX_FLOATING_BAR_ITEMS &&
-                barItem !in displaySetting.floatingBarItems
-            ) {
-                updateDisplaySetting(
-                    displaySetting.copy(
-                        floatingBarItems = displaySetting.floatingBarItems + barItem,
-                    )
-                )
+        onDismiss = { items ->
+            showFeatureManager = false
+            if (items != displaySetting.floatingBarItems) {
+                updateDisplaySetting(displaySetting.copy(floatingBarItems = items))
             }
-            showFloatingBarAddSheet = false
         },
-        onDismiss = { showFloatingBarAddSheet = false },
     )
     if (embedded) {
         content()
@@ -868,41 +779,6 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     .padding(contentPadding),
             ) {
                 content()
-            }
-        }
-    }
-}
-
-/** 给更多功能添加菜单项；已经放上去的项目不再列出。 */
-@Composable
-private fun FloatingBarAddSheet(
-    visible: Boolean,
-    configured: List<FloatingBarItem>,
-    onAdd: (FloatingBarItem) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val available = FloatingBarItem.entries.filter { it !in configured }
-    SaltModalSheet(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.setting_display_page_floating_bar_add_sheet_title),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CardGroup {
-                available.forEach { barItem ->
-                    item(
-                        onClick = { onAdd(barItem) },
-                        leadingContent = { CardGroupIcon(barItem.icon) },
-                        headlineContent = { Text(barItem.label()) },
-                    )
-                }
             }
         }
     }
