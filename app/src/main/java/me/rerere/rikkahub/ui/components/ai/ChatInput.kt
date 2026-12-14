@@ -150,7 +150,7 @@ fun ChatInput(
     onUpdateChatModel: (Model) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onMoreClick: () -> Unit,
-    moreHeader: @Composable ((() -> Unit) -> Unit) -> Unit,
+    fixedAttachmentActions: @Composable ((() -> Unit) -> Unit) -> Unit,
     floatingBarItems: List<FloatingBarItem> = emptyList(),
     onFloatingBarItemClick: (FloatingBarItem) -> Unit = {},
     onCancelClick: () -> Unit,
@@ -241,7 +241,7 @@ fun ChatInput(
     // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
     var cardHeightPx by remember { mutableIntStateOf(0) }
 
-    val pinnedActions = if (settings.displaySetting.enableFloatingBar) moreHeader else null
+    val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
     fun sendMessage() {
         focusManager.clearFocus(force = true)
@@ -706,7 +706,7 @@ fun ChatInput(
                                         interject = onInterjectClick,
                                         openQueue = { showQueue = true },
                                         more = { width ->
-                                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, pinnedActions, width)
+                                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
                                         },
                                         selectModel = { showReasoningPicker = true },
                                         hasReasoning = reasoningSupported,
@@ -783,7 +783,7 @@ fun ChatInput(
                                             reasoningButton()
                                         }
 
-                                        AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, pinnedActions)
+                                        AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions)
 
                                         asrButton()
                                         interjectButton()

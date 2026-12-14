@@ -104,7 +104,7 @@ import me.rerere.rikkahub.data.model.lastContextUsage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellStatus
 import me.rerere.rikkahub.service.SessionActivity
-import me.rerere.rikkahub.ui.components.ai.AttachmentActionsRow
+import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
@@ -1031,8 +1031,8 @@ private fun ChatPageContent(
             onMoreClick = {
                 openPane(ChatSidePane.Files)
             },
-            moreHeader = { afterClose ->
-                AttachmentActionsRow(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
+            fixedAttachmentActions = { afterClose ->
+                AttachmentActionList(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item ->

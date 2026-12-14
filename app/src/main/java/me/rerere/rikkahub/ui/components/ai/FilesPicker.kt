@@ -160,7 +160,7 @@ internal fun FilesPicker(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (!settings.displaySetting.enableFloatingBar) {
-                    AttachmentActionsRow(actions, assistant, chatModel) { action ->
+                    AttachmentActionList(actions, assistant, chatModel) { action ->
                         onDismiss()
                         action()
                     }

@@ -127,7 +127,6 @@ internal fun ComposerMenu(
     joinedEnd: Boolean,
     square: Boolean = false,
     onDismiss: () -> Unit,
-    header: (@Composable ((() -> Unit) -> Unit) -> Unit)? = null,
     content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -176,16 +175,11 @@ internal fun ComposerMenu(
                 }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
+                modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())
                     .graphicsLayer { alpha = ((fraction - 0.25f) / 0.75f).coerceIn(0f, 1f) },
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                header?.invoke(afterClose)
-                Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    content(afterClose)
-                }
+                content(afterClose)
             }
         }
     }

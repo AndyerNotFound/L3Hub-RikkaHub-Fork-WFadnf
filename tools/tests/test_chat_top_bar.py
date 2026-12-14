@@ -156,9 +156,9 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertNotIn("ChatFloatingBar(", source)
         self.assertNotIn("floatingBarFullHeight", source)
         self.assertEqual(source.count("AttachmentButton(onMoreClick, floatingBarItems,"), 2)
-        self.assertIn("if (settings.displaySetting.enableFloatingBar) moreHeader else null", source)
+        self.assertIn("if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null", source)
         more = (ai / "MoreFeatures.kt").read_text()
-        self.assertIn("if (header == null) null", more)
+        self.assertIn("if (fixedActions == null) null", more)
         self.assertIn("click = onClick, hold = hold", more)
         self.assertIn("onClick = onClick, onLongClick = hold", more)
         quick = (ai / "ChatInputFields.kt").read_text()
@@ -170,17 +170,22 @@ class ChatTopBarTest(unittest.TestCase):
     def test_fixed_attachment_actions_have_a_short_press_fallback(self):
         ai = UI / "components/ai"
         menu = (ai / "ComposerMenu.kt").read_text()
-        self.assertLess(menu.index("header?.invoke(afterClose)"), menu.index(".verticalScroll("))
+        self.assertLess(menu.index(".verticalScroll("), menu.index("content(afterClose)"))
+        more = (ai / "MoreFeatures.kt").read_text()
+        self.assertLess(more.index("fixedActions?.invoke(afterClose)"), more.index("items.forEachIndexed"))
         files = (ai / "FilesPicker.kt").read_text()
-        self.assertRegex(files, r"if \(!settings.displaySetting.enableFloatingBar\) \{\s*AttachmentActionsRow")
+        self.assertRegex(files, r"if \(!settings.displaySetting.enableFloatingBar\) \{\s*AttachmentActionList")
         self.assertNotIn("AttachmentGrid(", files)
         self.assertIn("onClick = actions.onSketch", files)
-        row = (ai / "AttachmentActionsRow.kt").read_text()
+        row = (ai / "AttachmentActionList.kt").read_text()
         self.assertEqual(
             ["Search", "TakePicture", "PickAlbum", "PickFile", "PickAudio"],
             [line.split(")", 1)[0] for line in row.split("launch(actions.on")[1:]],
         )
         self.assertIn("is ProviderSetting.Google", row)
+        self.assertNotIn("Row(", row)
+        self.assertIn("Column(verticalArrangement", row)
+        self.assertEqual(row.count("ActionMenuItem("), 5)
 
     def test_album_handles_both_media_types_and_keeps_single_image_crop(self):
         picker = (UI / "components/ai/ChatAttachmentPicker.kt").read_text()
