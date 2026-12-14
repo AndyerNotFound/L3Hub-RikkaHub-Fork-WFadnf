@@ -26,6 +26,7 @@ import me.rerere.rikkahub.data.db.fts.MessageFtsManager
 import me.rerere.rikkahub.data.db.fts.MessageSearchSort
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.sync.SyncTombstones
@@ -37,6 +38,16 @@ import java.time.Instant
 import kotlin.uuid.Uuid
 
 private const val TAG = "ConversationRepository"
+
+// 无法确定原始列位置的旧备份只在读取时降级，不把摘要当配置，也不丢掉整条会话。
+private inline fun <reified T> decodeOptionalMetadata(raw: String): T? {
+    if (raw.isEmpty()) return null
+    return try {
+        JsonInstant.decodeFromString<T>(raw)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
 
 class ConversationRepository(
     private val conversationDAO: ConversationDAO,
@@ -522,12 +533,10 @@ class ConversationRepository(
             modeInjectionIds = JsonInstant.decodeFromString(conversationEntity.modeInjectionIds),
             lorebookIds = JsonInstant.decodeFromString(conversationEntity.lorebookIds),
             workspaceCwd = conversationEntity.workspaceCwd.ifEmpty { null },
-            workspaceCwds = conversationEntity.workspaceCwds
-                .ifEmpty { "{}" }
-                .let { JsonInstant.decodeFromString(it) },
-            folderId = conversationEntity.folderId.ifEmpty { null }?.let { Uuid.parse(it) },
-            config = conversationEntity.config.ifEmpty { null }?.let { JsonInstant.decodeFromString(it) },
-            parentConversationId = conversationEntity.parentConversationId.ifEmpty { null }?.let { Uuid.parse(it) },
+            workspaceCwds = decodeOptionalMetadata<Map<String, String>>(conversationEntity.workspaceCwds).orEmpty(),
+            folderId = Uuid.parseOrNull(conversationEntity.folderId),
+            config = decodeOptionalMetadata<ConversationConfig>(conversationEntity.config),
+            parentConversationId = Uuid.parseOrNull(conversationEntity.parentConversationId),
             subAgentTask = conversationEntity.subAgentTask.ifEmpty { null },
             subAgentState = conversationEntity.subAgentState.ifEmpty { null },
             todos = decodedTodos.first,
@@ -665,7 +674,7 @@ class ConversationRepository(
             createAt = Instant.ofEpochMilli(entity.createAt),
             updateAt = Instant.ofEpochMilli(entity.updateAt),
             messageNodes = emptyList(),
-            folderId = entity.folderId.ifEmpty { null }?.let { Uuid.parse(it) },
+            folderId = Uuid.parseOrNull(entity.folderId),
             preview = entity.preview,
         )
     }

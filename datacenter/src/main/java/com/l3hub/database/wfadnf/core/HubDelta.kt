@@ -55,7 +55,7 @@ object HubDelta {
 }
 
 /** 把 requery 的连接适配成 [DeltaSync.Session]；事务用三件套表达 */
-private class HubSession(private val database: SQLiteDatabase) : DeltaSync.Session {
+internal class HubSession(private val database: SQLiteDatabase) : DeltaSync.Session {
     override fun exec(sql: String, args: Array<Any?>?) {
         if (args == null) database.execSQL(sql) else database.execSQL(sql, args)
     }

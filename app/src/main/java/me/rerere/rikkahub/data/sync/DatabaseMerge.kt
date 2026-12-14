@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.sync
 
 import android.content.Context
 import android.util.Log
+import com.l3hub.syncproto.copyRowsByName
 import io.requery.android.database.sqlite.SQLiteDatabase
 import io.requery.android.database.sqlite.SQLiteDatabaseConfiguration
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
@@ -60,9 +61,10 @@ internal object DatabaseMerge {
     }
 
     private fun mergeTables(database: SQLiteDatabase) {
+        val session = RequerySession(database)
         val backupTables = tableNames(database, "backup")
         val liveTables = tableNames(database, "main")
-        // 两边都经过当前版本的迁移才会列结构一致；版本不同时宁可整体失败也不做列对不上的拷贝
+        // 版本相同只是前提，列集合与物理顺序交给 copyRowsByName 处理
         check(userVersion(database, "main") == userVersion(database, "backup")) {
             "Live database schema does not match the backup"
         }
@@ -98,20 +100,15 @@ internal object DatabaseMerge {
             if (table !in liveTables) continue
             if (table in SPECIAL_TABLES) continue
             if (table.startsWith("message_fts") || table.startsWith("sqlite_")) continue
-            database.execSQL("INSERT OR IGNORE INTO main.`$table` SELECT * FROM backup.`$table`")
+            session.copyRowsByName("backup", table)
             mergedTables++
         }
 
         if ("message_node" in backupTables && "message_node" in liveTables) {
-            database.execSQL(
-                """
-                INSERT OR IGNORE INTO main.`message_node`
-                SELECT * FROM backup.`message_node`
-                WHERE conversation_id IN (
-                    SELECT id FROM temp.restored_conversations
-                    UNION SELECT id FROM temp.refreshed_conversations
-                )
-                """.trimIndent()
+            session.copyRowsByName(
+                "backup", "message_node",
+                where = "conversation_id IN (SELECT id FROM temp.restored_conversations " +
+                    "UNION SELECT id FROM temp.refreshed_conversations)",
             )
         }
 
@@ -126,12 +123,12 @@ internal object DatabaseMerge {
         // conversation_folder 没有 updated_at（只有 create_at 与 sort_index），只能维持补缺语义。
         if ("memory_file" in backupTables && "memory_file" in liveTables) {
             database.execSQL(DatabaseMergeSql.refreshMemoryFiles())
-            database.execSQL(DatabaseMergeSql.insertMemoryFiles())
+            session.copyRowsByName("backup", "memory_file")
         }
 
         if ("favorites" in backupTables && "favorites" in liveTables) {
             database.execSQL(DatabaseMergeSql.refreshFavorites())
-            database.execSQL(DatabaseMergeSql.insertFavorites())
+            session.copyRowsByName("backup", "favorites")
         }
 
         if ("GenMediaEntity" in backupTables && "GenMediaEntity" in liveTables) {

@@ -200,13 +200,11 @@ object DeltaSync {
                     applyTombstones(session)
                     val restored = collectConversationIds(session)
                     dropRefreshedConversations(session)
-                    session.exec(
-                        "INSERT OR IGNORE INTO main.`ConversationEntity` SELECT * FROM delta.`ConversationEntity`"
-                    )
-                    session.exec(
-                        "INSERT OR IGNORE INTO main.`message_node` SELECT * FROM delta.`message_node` " +
-                            "WHERE conversation_id IN (SELECT id FROM temp.restored_conversations " +
-                            "UNION SELECT id FROM temp.refreshed_conversations)"
+                    session.copyRowsByName("delta", "ConversationEntity")
+                    session.copyRowsByName(
+                        "delta", "message_node",
+                        where = "conversation_id IN (SELECT id FROM temp.restored_conversations " +
+                            "UNION SELECT id FROM temp.refreshed_conversations)",
                     )
                     mergeSearchIndex(session)
                     mergeFolders(session)
@@ -329,12 +327,12 @@ object DeltaSync {
 
     private fun mergeFolders(session: Session) {
         if (!tableExists(session, "delta", "conversation_folder")) return
-        session.exec("INSERT OR IGNORE INTO main.`conversation_folder` SELECT * FROM delta.`conversation_folder`")
+        session.copyRowsByName("delta", "conversation_folder")
     }
 
     private fun mergeFavorites(session: Session) {
         if (!tableExists(session, "delta", "favorites")) return
-        session.exec("INSERT OR IGNORE INTO main.`favorites` SELECT * FROM delta.`favorites`")
+        session.copyRowsByName("delta", "favorites")
     }
 
     private fun mergeWorkspaces(session: Session) {
@@ -347,7 +345,7 @@ object DeltaSync {
                 "JOIN main.`workspaces` AS m ON m.id = d.id WHERE d.updated_at > m.updated_at"
         )
         session.exec("DELETE FROM main.`workspaces` WHERE id IN (SELECT id FROM temp.refreshed_workspaces)")
-        session.exec("INSERT OR IGNORE INTO main.`workspaces` SELECT * FROM delta.`workspaces`")
+        session.copyRowsByName("delta", "workspaces")
     }
 
     private fun mergeMemoryFiles(session: Session) {
@@ -366,7 +364,7 @@ object DeltaSync {
                 "WHERE r.assistant_id = main.`memory_file`.`assistant_id` " +
                 "AND r.path = main.`memory_file`.`path`)"
         )
-        session.exec("INSERT OR IGNORE INTO main.`memory_file` SELECT * FROM delta.`memory_file`")
+        session.copyRowsByName("delta", "memory_file")
     }
 
     private fun mergeMemoryConsolidation(session: Session) {
@@ -377,7 +375,7 @@ object DeltaSync {
                 "JOIN main.`memory_consolidation` AS m ON m.conversation_id = d.conversation_id " +
                 "WHERE d.consolidated_at > m.consolidated_at)"
         )
-        session.exec("INSERT OR IGNORE INTO main.`memory_consolidation` SELECT * FROM delta.`memory_consolidation`")
+        session.copyRowsByName("delta", "memory_consolidation")
     }
 
     private fun mergeUsageRecords(session: Session) {
@@ -430,11 +428,9 @@ object DeltaSync {
         session.exec(
             "DELETE FROM main.`media_creation_session` WHERE id IN (SELECT id FROM temp.refreshed_media_sessions)"
         )
-        session.exec("INSERT OR IGNORE INTO main.`media_creation_session` SELECT * FROM delta.`media_creation_session`")
+        session.copyRowsByName("delta", "media_creation_session")
         if (tableExists(session, "delta", "media_creation_node")) {
-            session.exec(
-                "INSERT OR IGNORE INTO main.`media_creation_node` SELECT * FROM delta.`media_creation_node`"
-            )
+            session.copyRowsByName("delta", "media_creation_node")
         }
         if (tableExists(session, "delta", "media_creation_record")) {
             session.exec("DROP TABLE IF EXISTS temp.refreshed_media_records")
@@ -447,15 +443,13 @@ object DeltaSync {
             session.exec(
                 "DELETE FROM main.`media_creation_record` WHERE id IN (SELECT id FROM temp.refreshed_media_records)"
             )
-            session.exec(
-                "INSERT OR IGNORE INTO main.`media_creation_record` SELECT * FROM delta.`media_creation_record`"
-            )
+            session.copyRowsByName("delta", "media_creation_record")
         }
     }
 
     private fun mergeTranslationHistory(session: Session) {
         if (!tableExists(session, "delta", "translation_history")) return
-        session.exec("INSERT OR IGNORE INTO main.`translation_history` SELECT * FROM delta.`translation_history`")
+        session.copyRowsByName("delta", "translation_history")
     }
 
     /** 墓碑随数据一起留下：本端之后再同步给第三处时，这次删除还要继续传下去 */

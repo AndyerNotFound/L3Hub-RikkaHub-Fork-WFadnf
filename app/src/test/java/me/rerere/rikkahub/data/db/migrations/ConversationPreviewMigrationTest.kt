@@ -1,11 +1,15 @@
 package me.rerere.rikkahub.data.db.migrations
 
 import android.app.Application
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import com.l3hub.syncproto.copyRowsByName
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
+import me.rerere.rikkahub.data.sync.SupportSession
 import me.rerere.rikkahub.utils.JsonInstant
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -32,6 +36,57 @@ class ConversationPreviewMigrationTest {
         for (version in 33..35) verifyUpgrade(version, upstream = true)
     }
 
+    @Test
+    fun mergeMigratedUpstreamIntoFreshDatabase() {
+        val context = RuntimeEnvironment.getApplication()
+        val folder = "1949c43e-f061-47b7-ae52-ee778d823ab4"
+        val config = """{"chatModelId":"6affe0d8-e1c3-472d-b686-0ae828b60280","unknown":true}"""
+        for (version in 33..35) {
+            verifyUpgrade(version, upstream = true)
+            val backup = context.getDatabasePath("preview-true-$version.db")
+            val room = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+            try {
+                val db = room.openHelper.writableDatabase
+                db.execSQL("ATTACH DATABASE ? AS backup", arrayOf(backup.absolutePath))
+                db.execSQL("UPDATE backup.ConversationEntity SET folder_id = ?, config = ?", arrayOf(folder, config))
+                val preview = if (version == 35) "已有摘要" else "新回复"
+                fun verify() {
+                    db.query(
+                        "SELECT folder_id,config,preview,workspace_cwds,parent_conversation_id,sub_agent_task," +
+                            "sub_agent_state,todos,is_archived FROM main.ConversationEntity"
+                    ).use { row ->
+                        assertTrue(row.moveToFirst())
+                        assertEquals(listOf(folder, config, preview, "", "", "", "", "", "0"), (0..8).map { row.getString(it) })
+                        assertFalse(row.moveToNext())
+                    }
+                }
+
+                // 复现旧版的错位并验证原地修复，不仅仅是绕开 UUID 解析。
+                db.execSQL("INSERT INTO main.ConversationEntity SELECT * FROM backup.ConversationEntity")
+                db.query("SELECT folder_id FROM main.ConversationEntity").use { row ->
+                    assertTrue(row.moveToFirst())
+                    assertEquals(config, row.getString(0))
+                }
+                repeat(2) { Migration_45_46.migrate(db) }
+                verify()
+                db.execSQL("DELETE FROM main.ConversationEntity")
+                val session = SupportSession(db)
+                repeat(2) { session.copyRowsByName("backup", "ConversationEntity") }
+                verify()
+                db.execSQL("ATTACH DATABASE ':memory:' AS delta")
+                db.execSQL("CREATE TABLE delta.ConversationEntity AS SELECT * FROM backup.ConversationEntity")
+                db.execSQL("DELETE FROM main.ConversationEntity")
+                session.copyRowsByName("delta", "ConversationEntity")
+                verify()
+                db.execSQL("ALTER TABLE delta.ConversationEntity RENAME COLUMN config TO unrelated")
+                assertTrue(runCatching { session.copyRowsByName("delta", "ConversationEntity") }.exceptionOrNull() is IllegalStateException)
+                verify()
+            } finally {
+                room.close()
+            }
+        }
+    }
+
     private fun verifyUpgrade(version: Int, upstream: Boolean) {
         val context = RuntimeEnvironment.getApplication()
         val name = "preview-$upstream-$version.db"
@@ -56,7 +111,7 @@ class ConversationPreviewMigrationTest {
             val room = AppDatabaseFactory.builder(context, name).build()
             try {
                 val db = room.openHelper.writableDatabase
-                assertEquals(45, db.version)
+                assertEquals(46, db.version)
                 db.query("SELECT title,preview,parent_conversation_id,todos,is_archived FROM ConversationEntity").use { row ->
                     assertTrue(row.moveToFirst())
                     assertEquals("原会话", row.getString(0))

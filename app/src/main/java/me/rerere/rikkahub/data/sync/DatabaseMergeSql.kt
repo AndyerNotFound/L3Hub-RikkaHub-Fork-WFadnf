@@ -50,9 +50,6 @@ internal object DatabaseMergeSql {
               AND b.updated_at > main.`memory_file`.`updated_at`)
         """.trimIndent()
 
-    fun insertMemoryFiles(): String =
-        "INSERT OR IGNORE INTO main.`memory_file` SELECT * FROM backup.`memory_file`"
-
     /** 收藏：按 id 取新。`ref_key` 有唯一索引，只删更新的那条不会撞索引 */
     fun refreshFavorites(): String =
         """
@@ -61,7 +58,4 @@ internal object DatabaseMergeSql {
             WHERE b.id = main.`favorites`.`id`
               AND b.updated_at > main.`favorites`.`updated_at`)
         """.trimIndent()
-
-    fun insertFavorites(): String =
-        "INSERT OR IGNORE INTO main.`favorites` SELECT * FROM backup.`favorites`"
 }

@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.repository
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -16,6 +17,7 @@ import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,6 +54,27 @@ class ConversationRepositoryLoneSurrogateTest {
     }
 
     private fun text(message: UIMessage) = (message.parts.single() as UIMessagePart.Text).text
+
+    @Test
+    fun malformedImportMetadataDoesNotHideConversationOrCrashDetails() = runBlocking {
+        val conversation = Conversation.ofId(Uuid.random())
+        val row = repository.conversationToConversationEntity(conversation).copy(
+            folderId = """{"chatModelId":"6affe0d8-e1c3-472d-b686-0ae828b60280"}""",
+            config = "原来的摘要",
+            workspaceCwds = Uuid.random().toString(),
+            parentConversationId = "0",
+        )
+        database.conversationDao().insert(row)
+        val summary = repository.getLightConversationsOfAssistant(conversation.assistantId).first().single()
+        assertEquals(conversation.id, summary.id)
+        assertNull(summary.folderId)
+        val detail = requireNotNull(repository.getConversationSummary(conversation.id))
+        assertNull(detail.folderId)
+        assertNull(detail.config)
+        assertNull(detail.parentConversationId)
+        assertTrue(detail.workspaceCwds.isEmpty())
+        assertEquals(row, database.conversationDao().getConversationById(row.id))
+    }
 
     @Test
     fun sqliteSwallowsCharacterAfterLoneSurrogate() = runBlocking {

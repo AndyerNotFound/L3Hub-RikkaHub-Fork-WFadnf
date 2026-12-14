@@ -59,7 +59,7 @@ class Migration_44_45_Test {
         val room = AppDatabaseFactory.create(context, testDb)
         try {
             val db = room.openHelper.writableDatabase
-            assertEquals(45, db.version)
+            assertEquals(46, db.version)
             val previews = db.query("SELECT id, preview FROM ConversationEntity WHERE todos = ''").use { cursor ->
                 buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) }
             }

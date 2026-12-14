@@ -59,7 +59,7 @@ private fun wrap(cursor: android.database.Cursor): DeltaSync.Cursor = object : D
 }
 
 /** Room 的连接：事务用 beginTransaction / setTransactionSuccessful / endTransaction 三件套表达 */
-private class SupportSession(private val database: SupportSQLiteDatabase) : DeltaSync.Session {
+internal class SupportSession(private val database: SupportSQLiteDatabase) : DeltaSync.Session {
     override fun exec(sql: String, args: Array<Any?>?) {
         if (args == null) database.execSQL(sql) else database.execSQL(sql, args)
     }
@@ -78,7 +78,7 @@ private class SupportSession(private val database: SupportSQLiteDatabase) : Delt
 }
 
 /** 恢复阶段直接打开的 requery 连接 */
-private class RequerySession(private val database: SQLiteDatabase) : DeltaSync.Session {
+internal class RequerySession(private val database: SQLiteDatabase) : DeltaSync.Session {
     override fun exec(sql: String, args: Array<Any?>?) {
         if (args == null) database.execSQL(sql) else database.execSQL(sql, args)
     }

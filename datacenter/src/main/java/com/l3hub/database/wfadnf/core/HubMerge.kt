@@ -1,6 +1,7 @@
 package com.l3hub.database.wfadnf.core
 
 import android.content.Context
+import com.l3hub.syncproto.copyRowsByName
 import io.requery.android.database.sqlite.SQLiteDatabase
 import java.io.File
 
@@ -9,8 +10,7 @@ import java.io.File
  *
  * 规则与 L3Hub 自己的增量合并一致：删除墓碑先落地，对端较新的会话整条替换，本地缺的补进来，
  * 节点与搜索行只跟着这两类会话走；分组、收藏只补缺，工作区与记忆按 updated_at 取新，
- * 用量流水只补本地新会话名下的，避免统计翻倍。两份库此时已经是同一个结构，所以可以直接
- * `INSERT ... SELECT *`。
+ * 用量流水只补本地新会话名下的，避免统计翻倍。同版快照的列顺序可能不同，按名复制。
  *
  * 与源端的区别只有一个：这里是整库对整库，不做水位切分——水位属于两版之间的增量同步，
  * 数据中心保的是「某一边的全部数据」。
@@ -46,13 +46,11 @@ object HubMerge {
                         val restored = collectConversationIds(database)
                         val refreshed = count(database, "temp", "refreshed_conversations").toInt()
                         dropRefreshedConversations(database)
-                        database.execSQL(
-                            "INSERT OR IGNORE INTO main.`ConversationEntity` " +
-                                "SELECT * FROM delta.`ConversationEntity`",
-                        )
-                        database.execSQL(
-                            "INSERT OR IGNORE INTO main.`message_node` SELECT * FROM delta.`message_node` " +
-                                "WHERE conversation_id IN (SELECT id FROM temp.restored_conversations " +
+                        val session = HubSession(database)
+                        session.copyRowsByName("delta", "ConversationEntity")
+                        session.copyRowsByName(
+                            "delta", "message_node",
+                            where = "conversation_id IN (SELECT id FROM temp.restored_conversations " +
                                 "UNION SELECT id FROM temp.refreshed_conversations)",
                         )
                         mergeSearchIndex(database)
@@ -181,7 +179,7 @@ object HubMerge {
 
     private fun mergeTable(database: SQLiteDatabase, table: String) {
         if (!tableExists(database, "delta", table)) return
-        database.execSQL("INSERT OR IGNORE INTO main.`$table` SELECT * FROM delta.`$table`")
+        HubSession(database).copyRowsByName("delta", table)
     }
 
     private fun mergeWorkspaces(database: SQLiteDatabase) {
@@ -196,7 +194,7 @@ object HubMerge {
         database.execSQL(
             "DELETE FROM main.`workspaces` WHERE id IN (SELECT id FROM temp.refreshed_workspaces)",
         )
-        database.execSQL("INSERT OR IGNORE INTO main.`workspaces` SELECT * FROM delta.`workspaces`")
+        HubSession(database).copyRowsByName("delta", "workspaces")
     }
 
     private fun mergeMemoryFiles(database: SQLiteDatabase) {
@@ -215,7 +213,7 @@ object HubMerge {
                 "WHERE r.assistant_id = main.`memory_file`.`assistant_id` " +
                 "AND r.path = main.`memory_file`.`path`)",
         )
-        database.execSQL("INSERT OR IGNORE INTO main.`memory_file` SELECT * FROM delta.`memory_file`")
+        HubSession(database).copyRowsByName("delta", "memory_file")
     }
 
     private fun mergeMemoryConsolidation(database: SQLiteDatabase) {
@@ -226,9 +224,7 @@ object HubMerge {
                 "JOIN main.`memory_consolidation` AS m ON m.conversation_id = d.conversation_id " +
                 "WHERE d.consolidated_at > m.consolidated_at)",
         )
-        database.execSQL(
-            "INSERT OR IGNORE INTO main.`memory_consolidation` SELECT * FROM delta.`memory_consolidation`",
-        )
+        HubSession(database).copyRowsByName("delta", "memory_consolidation")
     }
 
     private fun mergeUsageRecords(database: SQLiteDatabase) {
