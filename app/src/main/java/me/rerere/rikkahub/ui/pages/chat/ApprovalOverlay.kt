@@ -20,10 +20,10 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.service.ApprovalNotice
+import me.rerere.rikkahub.service.NoticeKind
 
 @Composable
 internal fun ApprovalOverlay(
@@ -65,7 +65,7 @@ internal fun ApprovalOverlay(
     ConversationDetailsTopSheet(visible = expanded, onDismiss = onClose) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.approval_notices), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.chat_notice_list), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 if (notices.isNotEmpty()) {
                     TextButton(onClick = { onDismiss(keys) }) { Text(stringResource(R.string.approval_clear)) }
                 }
@@ -95,12 +95,25 @@ private fun NoticeRow(item: ApprovalNotice, onClick: () -> Unit, onDismiss: () -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(HugeIcons.Notification01, null, tint = noticeBlue())
+        ChatStatusIndicator(
+            when (item.kind) {
+                NoticeKind.Approval -> ChatStatus.Awaiting
+                NoticeKind.Completed -> ChatStatus.Done
+                NoticeKind.Failed, NoticeKind.Truncated, NoticeKind.StepLimit -> ChatStatus.Failed
+            }
+        )
         Column(Modifier.weight(1f)) {
             Text(item.title.ifBlank { stringResource(R.string.chat_page_new_message) },
                 maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            val summary = if (item.tool == ASK_USER_TOOL_NAME) stringResource(R.string.approval_question)
-                else stringResource(R.string.approval_tool, item.tool)
+            val summary = when (item.kind) {
+                NoticeKind.Approval -> if (item.tool == ASK_USER_TOOL_NAME) {
+                    stringResource(R.string.approval_question)
+                } else stringResource(R.string.approval_tool, item.tool)
+                NoticeKind.Completed -> stringResource(R.string.floating_chat_status_done)
+                NoticeKind.Failed -> stringResource(R.string.floating_chat_status_failed)
+                NoticeKind.Truncated -> stringResource(R.string.chat_notice_truncated)
+                NoticeKind.StepLimit -> stringResource(R.string.chat_notice_step_limit)
+            }
             val time = remember(item.receivedAt) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.receivedAt)) }
             Text("$time · $summary", maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

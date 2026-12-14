@@ -747,7 +747,10 @@ private fun ChatPageContent(
     }
     val editing by remember(editor) { derivedStateOf { !editor.isEmpty() } }
     val pending by state.vm.approvals.pending.collectAsStateWithLifecycle()
-    val notices = remember(pending) { pending.filterNot { it.dismissed } }
+    val results by state.vm.approvals.results.collectAsStateWithLifecycle()
+    val notices = remember(pending, results) {
+        (pending.filterNot { it.dismissed } + results).sortedByDescending { it.receivedAt }
+    }
     var showApprovals by remember { mutableStateOf(false) }
     val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }

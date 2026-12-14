@@ -2597,7 +2597,7 @@
   <string name="chat_page_select_multiple">Multi-select</string>
   <string name="chat_page_selected_count">%1$d selected</string>
   <string name="assistant_page_enable_notification">Enable notifications</string>
-  <string name="assistant_page_enable_notification_desc">When off, this assistant no longer sends generation progress and completion notifications</string>
+  <string name="assistant_page_enable_notification_desc">When off, this assistant stops sending generation notifications and adding results to Messages. Approval requests still appear.</string>
   <string name="setting_provider_page_api_key_label">Label</string>
   <string name="setting_provider_page_model_key_group">Key group</string>
   <string name="model_key_group_all">All keys</string>

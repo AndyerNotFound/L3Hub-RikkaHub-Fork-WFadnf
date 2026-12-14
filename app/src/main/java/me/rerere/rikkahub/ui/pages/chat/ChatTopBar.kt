@@ -363,7 +363,7 @@ private fun TopBarConnectedIconButton(
                     interactionSource = interactionSource,
                     indication = ripple(),
                     role = Role.Button,
-                    onLongClickLabel = if (onLongClick != null) stringResource(R.string.approval_notices) else null,
+                    onLongClickLabel = if (onLongClick != null) stringResource(R.string.chat_notice_list) else null,
                     onLongClick = onLongClick,
                     onClick = onClick,
                 ),

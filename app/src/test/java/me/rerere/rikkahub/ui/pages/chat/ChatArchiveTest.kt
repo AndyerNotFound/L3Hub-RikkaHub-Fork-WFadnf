@@ -97,4 +97,14 @@ class ChatArchiveTest {
         assertEquals(4, setOf(archive.sectionKey, sameName.sectionKey, unfiled.sectionKey, other.sectionKey).size)
         assertEquals(archive.sectionKey, archive.copy(count = 2).sectionKey)
     }
+
+    @Test
+    fun `entry and title prioritize archive then pending then draft over generation state`() {
+        assertEquals(ChatStatus.Archived, ChatStatus.Archived.forDisplay(awaiting = true, editing = true))
+        for (status in listOf(ChatStatus.Done, ChatStatus.Running, ChatStatus.Failed)) {
+            assertEquals(ChatStatus.Awaiting, status.forDisplay(awaiting = true, editing = true))
+            assertEquals(ChatStatus.Editing, status.forDisplay(awaiting = false, editing = true))
+            assertEquals(status, status.forDisplay(awaiting = false, editing = false))
+        }
+    }
 }

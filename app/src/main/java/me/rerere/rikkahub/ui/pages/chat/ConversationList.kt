@@ -39,8 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -67,7 +65,6 @@ import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.mirrorForRtl
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -327,7 +324,7 @@ internal fun ConversationItem(
                     }
                 }
             }
-            val badge = conversationBadge(conversation.id, conversation.isArchived)
+            val badge = conversationBadge(conversation, loading)
             ConversationBadgeIcon(badge, Modifier.padding(end = 6.dp))
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
@@ -345,20 +342,6 @@ internal fun ConversationItem(
                     contentDescription = stringResource(R.string.conversation_list_pinned),
                     modifier = Modifier.size(12.dp),
                     tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            MotionExpandCollapse(
-                visible = loading && badge == null,
-            ) {
-                val generatingLabel = stringResource(R.string.conversation_list_generating)
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.extendColors.green6)
-                        .size(4.dp)
-                        .semantics {
-                            contentDescription = generatingLabel
-                        }
                 )
             }
             DropdownMenu(

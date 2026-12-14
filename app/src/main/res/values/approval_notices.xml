@@ -5,4 +5,7 @@
     <string name="approval_question">Waiting for your answer</string>
     <string name="approval_tool">Approve tool: %1$s</string>
     <string name="approval_dismiss">Dismiss notification</string>
+    <string name="chat_notice_list">Messages</string>
+    <string name="chat_notice_truncated">Reply truncated</string>
+    <string name="chat_notice_step_limit">Step limit reached</string>
 </resources>

@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -378,6 +380,9 @@ class ChatService(
         sessionManager.getGenerationStartedAtFlow(conversationId)
 
     internal val approvals get() = sessionManager.approvals
+
+    // A list row must not create or retain a session just to render its status.
+    internal fun generationStartIfLoaded(id: Uuid): Long? = sessionManager.get(id)?.generationStartedAt?.value
 
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
 
@@ -1102,6 +1107,18 @@ class ChatService(
         session: ConversationSession,
         regenerateNodeId: Uuid? = null,
     ): TurnResult {
+        val result = executeTurn(session, regenerateNodeId)
+        currentCoroutineContext().ensureActive()
+        val chat = session.state.value
+        approvals.recordTurn(
+            chat = chat,
+            reason = (result as? TurnResult.Finished)?.reason,
+            enabled = settingsStore.settingsFlow.value.getAssistantOf(chat).enableNotification,
+        )
+        return result
+    }
+
+    private suspend fun executeTurn(session: ConversationSession, regenerateNodeId: Uuid?): TurnResult {
         val conversationId = session.id
         // 先清理上一轮状态；确定历史后，仅为真正的续写恢复消息 ID。
         session.replyMessageId.value = null
@@ -1785,6 +1802,7 @@ class ChatService(
             // 数据库那份不知道只在内存里出现过的附件
             previous?.let { filesManager.deleteChatFiles(it.files) }
         }
+        approvals.forget(conversationId)
         // 会话没了草稿也没用了，否则同一个 id 再打开会恢复出已经删掉的内容
         draftStore.clear(conversationId)
         // 待投递的子代理结果没有接收方了

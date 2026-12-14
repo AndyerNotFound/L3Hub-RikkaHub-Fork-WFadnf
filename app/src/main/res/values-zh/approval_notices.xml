@@ -5,4 +5,7 @@
     <string name="approval_question">有问题等待你回答</string>
     <string name="approval_tool">工具请求待确认：%1$s</string>
     <string name="approval_dismiss">关闭通知</string>
+    <string name="chat_notice_list">消息</string>
+    <string name="chat_notice_truncated">回复被截断</string>
+    <string name="chat_notice_step_limit">已达到生成步数上限</string>
 </resources>

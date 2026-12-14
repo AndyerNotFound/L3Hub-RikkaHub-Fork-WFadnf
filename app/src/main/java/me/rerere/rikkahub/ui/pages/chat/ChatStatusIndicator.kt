@@ -11,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.stroke.PencilEdit01
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
+import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.service.ChatService
 import org.koin.compose.koinInject
@@ -42,23 +44,31 @@ internal fun ChatStatus.forDisplay(awaiting: Boolean, editing: Boolean): ChatSta
 }
 
 @Composable
-internal fun conversationBadge(id: Uuid, archived: Boolean): ChatStatus? {
-    if (archived) return ChatStatus.Archived
+internal fun conversationBadge(chat: Conversation, running: Boolean): ChatStatus {
+    val id = chat.id
+    if (chat.isArchived) return ChatStatus.Archived
     val store = koinInject<ChatDraftStore>()
-    val approvals = koinInject<ChatService>().approvals
-    val pending by approvals.pending.collectAsStateWithLifecycle()
+    val service = koinInject<ChatService>()
+    val errors by service.errors.collectAsStateWithLifecycle()
+    val pending by service.approvals.pending.collectAsStateWithLifecycle()
     val editing by key(id) {
         remember(store, id) { store.observeEditing(id) }
             .collectAsStateWithLifecycle(initialValue = false)
     }
-    return ChatStatus.Done.forDisplay(pending.any { it.conversationId == id }, editing)
-        .takeUnless { it == ChatStatus.Done }
+    return chatStatus(
+        conversationId = id,
+        archived = chat.isArchived,
+        running = running,
+        generationStartedAt = service.generationStartIfLoaded(id),
+        errors = errors,
+        subAgentFailed = chat.subAgentState == SUB_AGENT_STATE_FAILED,
+    ).forDisplay(pending.any { it.conversationId == id }, editing)
 }
 
 @Composable
-internal fun ConversationBadgeIcon(badge: ChatStatus?, modifier: Modifier = Modifier) {
+internal fun ConversationBadgeIcon(badge: ChatStatus, modifier: Modifier = Modifier) {
     AnimatedContent(targetState = badge, label = "ConversationBadge") { status ->
-        if (status != null) ChatStatusIndicator(status, modifier)
+        ChatStatusIndicator(status, modifier)
     }
 }
 

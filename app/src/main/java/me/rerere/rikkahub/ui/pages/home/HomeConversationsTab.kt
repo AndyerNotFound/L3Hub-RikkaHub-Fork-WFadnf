@@ -263,7 +263,7 @@ private fun ConversationRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ConversationBadgeIcon(
-                    conversationBadge(conversation.id, conversation.isArchived), Modifier.padding(end = 6.dp),
+                    conversationBadge(conversation, generating), Modifier.padding(end = 6.dp),
                 )
                 Text(
                     text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
