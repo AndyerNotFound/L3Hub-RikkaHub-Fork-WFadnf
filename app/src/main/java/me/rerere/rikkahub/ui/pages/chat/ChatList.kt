@@ -27,6 +27,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +55,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -182,7 +190,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 }
 
 @Composable
-fun ChatList(
+internal fun ChatList(
     innerPadding: PaddingValues,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
     // 就会跟着整页重组。把读取留在列表自己的作用域里，流式输出只重组列表。
@@ -200,8 +208,12 @@ fun ChatList(
     // 当前轮次的生成速度，加载图标的颜色按它取
     compressing: Boolean = false,
     processingStatus: String? = null,
-    previewMode: Boolean,
-    onPreviewModeChange: (Boolean) -> Unit,
+    browsePadding: PaddingValues,
+    previewProgress: Animatable<Float, *>,
+    view: ChatPageView,
+    canOpenTree: Boolean,
+    onViewChange: (ChatPageView) -> Unit,
+    onOpenConversation: (Uuid) -> Unit,
     settings: Settings,
     bubbleHazeState: HazeState? = null,
     // 输入区与旧版浮层可取样消息列表，气泡本身只使用背景源。
@@ -231,12 +243,13 @@ fun ChatList(
     onCreateNewChat: (() -> Unit)? = null,
     onShowConversationUsage: (() -> Unit)? = null,
 ) {
-    // 概览页按手势进度平移：聊天页向左滑出，概览页从右侧跟进。
-    // 顶栏按钮切换时进度动画到目标；手指拖动时由 previewSwipeGesture 直接驱动。
-    val previewProgress = rememberPreviewSwipeProgress(previewMode)
     val scope = rememberCoroutineScope()
-    val currentPreviewMode by rememberUpdatedState(previewMode)
-    val currentOnPreviewModeChange by rememberUpdatedState(onPreviewModeChange)
+    val currentView by rememberUpdatedState(view)
+    val currentOnViewChange by rememberUpdatedState(onViewChange)
+    val treeEnabled by rememberUpdatedState(canOpenTree)
+    val conversationId by remember(conversationState) { derivedStateOf { conversationState.value.id } }
+    val treeProgress = key(conversationId) { rememberPreviewSwipeProgress(view == ChatPageView.TaskTree) }
+    val savedPages = key(conversationId) { rememberSaveableStateHolder() }
     // 归档后仍能翻看、分享其它分支，但只改页面的副本，不写回选中下标。
     val archived by remember(conversationState) { derivedStateOf { conversationState.value.isArchived } }
     val archivePreview = if (archived) {
@@ -247,97 +260,122 @@ fun ChatList(
     val swipeToConversationMap by rememberUpdatedState(settings.displaySetting.swipeToConversationMap)
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-    // 概览页只在露出来的时候组合，平时不占资源
-    val showPreview by remember { derivedStateOf { previewProgress.value > 0f } }
-    val showNormal by remember { derivedStateOf { previewProgress.value < 1f } }
+    val showNormal by remember(previewProgress) { derivedStateOf { previewProgress.value < 1f } }
+    val showPreview by remember(previewProgress, treeProgress) {
+        derivedStateOf { previewProgress.value > 0f && treeProgress.value < 1f }
+    }
+    LaunchedEffect(showPreview, view) {
+        if (!showPreview && view == ChatPageView.Messages) savedPages.removeState("map")
+    }
+    // 拖到整页宽时也要保留手势宿主，等松手完成判定再卸载。
+    val showTree by remember(treeProgress) {
+        derivedStateOf { currentView == ChatPageView.TaskTree || treeProgress.value > 0f }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
             .previewSwipeGesture(
+                progress = treeProgress,
+                scope = scope,
+                layoutDirection = layoutDirection,
+                canEnterPreview = { treeEnabled && currentView == ChatPageView.Map },
+                isPreviewMode = { currentView == ChatPageView.TaskTree },
+                onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.TaskTree else ChatPageView.Map) },
+            )
+            .previewSwipeGesture(
                 progress = previewProgress,
                 scope = scope,
                 layoutDirection = layoutDirection,
-                // 关掉左滑进入后，从菜单打开的对话地图仍然可以右滑返回
                 canEnterPreview = {
                     swipeToConversationMap && currentConversationState.value.messageNodes.isNotEmpty()
                 },
-                isPreviewMode = { currentPreviewMode },
-                onPreviewModeChange = { currentOnPreviewModeChange(it) },
+                isPreviewMode = { currentView != ChatPageView.Messages },
+                canExitPreview = { currentView == ChatPageView.Map },
+                onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.Map else ChatPageView.Messages) },
             ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val p = previewProgress.value
-                    translationX = -p * size.width * layoutDirectionSign
-                    alpha = if (showNormal) 1f - p * 0.4f else 0f
-                },
-        ) {
-            ChatListNormal(
-                innerPadding = innerPadding,
-                conversationState = displayedState,
-                state = state,
-                scrollAnchor = scrollAnchor,
-                loading = loading,
-                replyMessageId = replyMessageId,
-                compressing = compressing,
-                processingStatus = processingStatus,
-                settings = settings,
-                bubbleHazeState = bubbleHazeState,
-                contentSource = contentSource.takeUnless { showPreview },
-                errors = errors,
-                onDismissError = onDismissError,
-                onClearAllErrors = onClearAllErrors,
-                onRegenerate = onRegenerate,
-                onEdit = onEdit.takeUnless { archived },
-                onEditSubAgentNotice = onEditSubAgentNotice.takeUnless { archived },
-                onDeleteSubAgentNotice = onDeleteSubAgentNotice.takeUnless { archived },
-                onForkMessage = onForkMessage.takeUnless { archived },
-                onDelete = onDelete.takeUnless { archived },
-                onUpdateMessage = { node ->
-                    if (archivePreview != null) {
-                        archivePreview.value = archivePreview.value.selectBranch(node.id, node.selectIndex)
-                    } else {
-                        onUpdateMessage(node)
-                    }
-                },
-                onClickSuggestion = onClickSuggestion,
-                onTranslate = onTranslate.takeUnless { archived },
-                onClearTranslation = onClearTranslation,
-                onToolApproval = onToolApproval.takeUnless { archived },
-                onToolAnswer = onToolAnswer.takeUnless { archived },
-                onOpenAskUserSheet = onOpenAskUserSheet.takeUnless { archived },
-                onToggleFavorite = onToggleFavorite.takeUnless { archived },
-                onConversationSystemPromptChange = onConversationSystemPromptChange.takeUnless { archived },
-                emptyHero = emptyHero,
-                onCreateNewChat = onCreateNewChat,
-                onShowConversationUsage = onShowConversationUsage,
-                selectionState = selectionState,
-                enteringMessageIds = enteringMessageIds,
-                onMessageEnterFinished = onMessageEnterFinished,
-            )
+        if (showNormal) {
+            Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
+                ChatListNormal(
+                    innerPadding = innerPadding,
+                    conversationState = displayedState,
+                    state = state,
+                    scrollAnchor = scrollAnchor,
+                    loading = loading,
+                    replyMessageId = replyMessageId,
+                    compressing = compressing,
+                    processingStatus = processingStatus,
+                    settings = settings,
+                    bubbleHazeState = bubbleHazeState,
+                    contentSource = contentSource.takeUnless { showPreview },
+                    errors = errors,
+                    onDismissError = onDismissError,
+                    onClearAllErrors = onClearAllErrors,
+                    onRegenerate = onRegenerate,
+                    onEdit = onEdit.takeUnless { archived },
+                    onEditSubAgentNotice = onEditSubAgentNotice.takeUnless { archived },
+                    onDeleteSubAgentNotice = onDeleteSubAgentNotice.takeUnless { archived },
+                    onForkMessage = onForkMessage.takeUnless { archived },
+                    onDelete = onDelete.takeUnless { archived },
+                    onUpdateMessage = { node ->
+                        if (archivePreview != null) {
+                            archivePreview.value = archivePreview.value.selectBranch(node.id, node.selectIndex)
+                        } else {
+                            onUpdateMessage(node)
+                        }
+                    },
+                    onClickSuggestion = onClickSuggestion,
+                    onTranslate = onTranslate.takeUnless { archived },
+                    onClearTranslation = onClearTranslation,
+                    onToolApproval = onToolApproval.takeUnless { archived },
+                    onToolAnswer = onToolAnswer.takeUnless { archived },
+                    onOpenAskUserSheet = onOpenAskUserSheet.takeUnless { archived },
+                    onToggleFavorite = onToggleFavorite.takeUnless { archived },
+                    onConversationSystemPromptChange = onConversationSystemPromptChange.takeUnless { archived },
+                    emptyHero = emptyHero,
+                    onCreateNewChat = onCreateNewChat,
+                    onShowConversationUsage = onShowConversationUsage,
+                    selectionState = selectionState,
+                    enteringMessageIds = enteringMessageIds,
+                    onMessageEnterFinished = onMessageEnterFinished,
+                )
+            }
         }
 
+        val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         if (showPreview) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val p = previewProgress.value
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val offset = 1f - previewProgress.value - treeProgress.value
+                translationX = offset * size.width * layoutDirectionSign
+                alpha = 1f - kotlin.math.abs(offset) * 0.6f
+            }.windowInsetsPadding(sideInsets)) {
+                savedPages.SaveableStateProvider("map") {
+                    ChatListPreview(
+                        innerPadding = browsePadding,
+                        conversation = displayedState.value,
+                        chatListState = state,
+                        listState = previewListState,
+                        settings = settings,
+                        onJumpToMessage = onJumpToMessage,
+                    )
+                }
+            }
+        }
+        if (showTree) {
+            savedPages.SaveableStateProvider("tree") {
+                SubAgentTaskTree(
+                    conversationId = conversationId,
+                    onOpenConversation = onOpenConversation,
+                    innerPadding = browsePadding,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        val p = treeProgress.value
                         translationX = (1f - p) * size.width * layoutDirectionSign
                         alpha = 0.4f + p * 0.6f
+                    }.windowInsetsPadding(sideInsets).treeEdgeSwipe(treeProgress, currentView == ChatPageView.TaskTree) {
+                        currentOnViewChange(ChatPageView.Map)
                     },
-            ) {
-                ChatListPreview(
-                    innerPadding = innerPadding,
-                    conversation = displayedState.value,
-                    chatListState = state,
-                    listState = previewListState,
-                    settings = settings,
-                    onJumpToMessage = onJumpToMessage,
                 )
             }
         }

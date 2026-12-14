@@ -171,10 +171,13 @@ internal fun ChatListPreview(
     // listState 由外部持有（顶栏胶囊要读它），每次打开都重新定位：停在当前轮的前一轮，让上面露出一点上下文。
     // 要等卡片算出来、列表里有内容之后才能滚
     val loaded = loadedRounds != null
+    // 从树返回时还原搜索词和滚动位置，不再按消息位置重新定位。
+    var positioned by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(loaded) {
-        if (!loaded) return@LaunchedEffect
+        if (!loaded || positioned) return@LaunchedEffect
         val currentRound = rounds.indexOfFirst { currentIndex in it.firstIndex..it.lastIndex }
         listState.scrollToItem((currentRound - 1).coerceAtLeast(0))
+        positioned = true
     }
     // 搜索框固定在列表外，滚到中间时改搜索词，结果要从头看
     LaunchedEffect(listState) {

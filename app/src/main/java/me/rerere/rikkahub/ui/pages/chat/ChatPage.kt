@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,7 +41,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,7 +61,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -701,15 +701,20 @@ private fun ChatPageContent(
     var currentView by rememberSaveable(state.conversationId.toString()) {
         mutableStateOf(ChatPageView.Messages)
     }
-    val view = currentView.forLayout(state.threePane)
-    LaunchedEffect(state.threePane) {
-        currentView = currentView.forLayout(state.threePane)
+    val view = if (hasMessages) currentView.forLayout(state.threePane) else ChatPageView.Messages
+    LaunchedEffect(state.threePane, hasMessages, state.vm.conversationReady) {
+        if (state.vm.conversationReady) currentView = view
     }
-    val treeOpen = view == ChatPageView.TaskTree
-    val treeProgress = key(state.conversationId, state.threePane) { rememberPreviewSwipeProgress(treeOpen) }
-    val treeVisible by remember(treeProgress) { derivedStateOf { treeProgress.value > 0f } }
+    val previewProgress = key(state.conversationId) {
+        rememberPreviewSwipeProgress(view != ChatPageView.Messages)
+    }
+    LaunchedEffect(view) {
+        if (view != ChatPageView.Messages) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
+    }
     val direction = LocalLayoutDirection.current
-    val directionSign = if (direction == LayoutDirection.Rtl) -1f else 1f
     val previewListState = rememberLazyListState()
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1033,33 +1038,14 @@ private fun ChatPageContent(
             LocalConversationStatusInSidePanel provides state.threePane,
         ) {
         Row(modifier = Modifier.fillMaxSize()) {
-        // 列表先处理聊天与地图之间的手势，外层只接管地图与任务树之间的翻页。
-        val canOpenTree by rememberUpdatedState(
-            view == ChatPageView.Map && !detailsOverlayVisible && !quotaModal,
-        )
-        // 任务树内横滑只滚动树，返回地图交给系统返回。
         val columnModifier = if (state.chatWidth != null) {
             Modifier.width(state.chatWidth).fillMaxHeight()
         } else {
             Modifier.fillMaxSize()
         }
-        Box(
-            modifier = if (state.threePane) columnModifier else columnModifier.clipToBounds().previewSwipeGesture(
-                progress = treeProgress,
-                scope = scope,
-                layoutDirection = direction,
-                canEnterPreview = { canOpenTree },
-                isPreviewMode = { false },
-                onPreviewModeChange = { open ->
-                    focusManager.clearFocus(force = true)
-                    currentView = ChatPageView.TaskTree
-                },
-            ),
-        ) {
+        Box(modifier = columnModifier.clipToBounds()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                translationX = -treeProgress.value * size.width * directionSign
-            },
+            modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopBar(
                     hazeState = overlayHazeState,
@@ -1118,7 +1104,8 @@ private fun ChatPageContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             // 底栏钉在窗口底部，这条边不随输入区高度动，适合当抬升量的基准
-                            .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom },
+                            .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom }
+                            .messagePageMotion(previewProgress, direction),
                     ) {
                         Box(
                             modifier = Modifier
@@ -1158,6 +1145,12 @@ private fun ChatPageContent(
             },
             containerColor = Color.Transparent,
         ) { innerPadding ->
+            // 底栏保持挂载以保存编辑状态；另两页只避让系统栏和搜索键盘。
+            val safeArea = WindowInsets.safeDrawing.asPaddingValues()
+            val browsePadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                bottom = safeArea.calculateBottomPadding(),
+            )
             Box(modifier = Modifier.fillMaxSize()) {
                 if (hasMessages) {
                     // 普通消息和子代理通知共用同一段删除判断，生成中一律拦下
@@ -1180,9 +1173,14 @@ private fun ChatPageContent(
                         compressing = state.sessionActivity == SessionActivity.Compressing,
                         onCreateNewChat = actions.onCreateNewChat,
                         processingStatus = state.processingStatus,
-                        previewMode = view != ChatPageView.Messages,
-                        onPreviewModeChange = {
-                            currentView = if (it) ChatPageView.Map else ChatPageView.Messages
+                        browsePadding = browsePadding,
+                        previewProgress = previewProgress,
+                        view = view,
+                        canOpenTree = !state.threePane && !detailsOverlayVisible && !quotaModal,
+                        onViewChange = { currentView = it },
+                        onOpenConversation = { id ->
+                            currentView = ChatPageView.Messages
+                            navigateToChatPage(state.navController, chatId = id)
                         },
                         settings = state.setting,
                         bubbleHazeState = state.backgroundHazeState,
@@ -1326,22 +1324,6 @@ private fun ChatPageContent(
                     messageCount = state.messageCount,
                     previewState = requestPreviewState,
                     onCollapse = { showDetails = false },
-                )
-            }
-        }
-        if (treeVisible) {
-            Surface(
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    translationX = (1f - treeProgress.value) * size.width * directionSign
-                },
-            ) {
-                SubAgentTaskTree(
-                    conversationId = state.conversationId,
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                    onOpenConversation = { id ->
-                        currentView = ChatPageView.Messages
-                        navigateToChatPage(state.navController, chatId = id)
-                    },
                 )
             }
         }

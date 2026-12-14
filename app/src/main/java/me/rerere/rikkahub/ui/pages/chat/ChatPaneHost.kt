@@ -188,7 +188,6 @@ internal fun ChatSidePanes(
                 // 关闭当前标签由 ChatPage 的 onOpenConversation 统一处理，不能在这里再关一层
                 onOpenConversation = onOpenConversation,
                 modifier = Modifier.fillMaxSize(),
-                showTitle = false,
             )
 
             ChatSidePane.Status -> ConversationStatusPane(

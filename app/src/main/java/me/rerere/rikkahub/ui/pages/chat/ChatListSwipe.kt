@@ -8,8 +8,20 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +46,21 @@ internal enum class ChatPageView {
     fun forLayout(threePane: Boolean): ChatPageView =
         if (threePane && this == TaskTree) Map else this
 }
+
+// 输入栏和消息必须使用同一个图层变换，不能各自启动动画。
+internal fun Modifier.messagePageMotion(progress: Animatable<Float, *>, direction: LayoutDirection) =
+    graphicsLayer {
+        val p = progress.value.coerceIn(0f, 1f)
+        translationX = p * size.width * if (direction == LayoutDirection.Rtl) 1f else -1f
+        alpha = if (p == 1f) 0f else 1f - p * 0.4f
+    }
+
+internal fun settlePreview(start: Boolean, completed: Boolean, velocity: Float, threshold: Float, progress: Float) =
+    when {
+        !completed -> start
+        abs(velocity) > threshold -> velocity > 0f
+        else -> progress > 0.5f
+    }
 
 private val PreviewSwipeSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f)
 
@@ -64,6 +91,7 @@ internal fun Modifier.previewSwipeGesture(
     layoutDirection: LayoutDirection,
     canEnterPreview: () -> Boolean,
     isPreviewMode: () -> Boolean,
+    canExitPreview: () -> Boolean = { true },
     onPreviewModeChange: (Boolean) -> Unit,
 ): Modifier = pointerInput(layoutDirection, progress) {
     // 手指往左（LTR）是进入概览的方向
@@ -81,8 +109,8 @@ internal fun Modifier.previewSwipeGesture(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val startInPreview = isPreviewMode()
-        // 空对话没什么可概览的
-        if (!startInPreview && !canEnterPreview()) return@awaitEachGesture
+        val enabled = if (startInPreview) canExitPreview() else canEnterPreview()
+        if (!enabled) return@awaitEachGesture
         var slop = 0f
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
             val towardsPreview = -over * sign > 0
@@ -114,11 +142,7 @@ internal fun Modifier.previewSwipeGesture(
 
         // 正值表示朝概览方向
         val velocity = -tracker.calculateVelocity().x * sign
-        val target = when {
-            !completed -> startInPreview
-            abs(velocity) > flingThreshold -> velocity > 0
-            else -> dragProgress > 0.5f
-        }
+        val target = settlePreview(startInPreview, completed, velocity, flingThreshold, dragProgress)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             progress.animateTo(
                 targetValue = if (target) 1f else 0f,
@@ -128,4 +152,61 @@ internal fun Modifier.previewSwipeGesture(
         }
         if (target != isPreviewMode()) onPreviewModeChange(target)
     }
+}
+
+// 横滚先吃完树内距离，只把起始边界剩余的拖动交给翻页；反拖先收回露出的地图。
+internal fun treeEdgeProgress(progress: Float, delta: Float, width: Float): Float =
+    (progress - delta / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+@Composable
+internal fun Modifier.treeEdgeSwipe(
+    progress: Animatable<Float, *>,
+    enabled: Boolean,
+    onBack: () -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val back = rememberUpdatedState(onBack)
+    val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val threshold = with(LocalDensity.current) { 400.dp.toPx() }
+    val width = remember { mutableFloatStateOf(1f) }
+    val connection = remember(progress, enabled, sign, threshold) {
+        object : NestedScrollConnection {
+            private var drag: Float? = null
+
+            private fun move(dx: Float): Offset {
+                val before = drag ?: progress.value
+                val after = treeEdgeProgress(before, dx * sign, width.floatValue)
+                drag = after
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { progress.snapTo(after) }
+                return Offset((before - after) * width.floatValue * sign, 0f)
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || drag == null || available.x * sign >= 0f) {
+                    return Offset.Zero
+                }
+                return move(available.x)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (!enabled || source != NestedScrollSource.UserInput || available.x * sign <= 0f) {
+                    return Offset.Zero
+                }
+                return move(available.x)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                val position = drag ?: return Velocity.Zero
+                drag = null
+                val velocity = -available.x * sign
+                val stay = settlePreview(true, true, velocity, threshold, position)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    progress.animateTo(if (stay) 1f else 0f, PreviewSwipeSpec, velocity / width.floatValue)
+                }
+                if (!stay) back.value()
+                return Velocity(available.x, 0f)
+            }
+        }
+    }
+    return onSizeChanged { width.floatValue = it.width.coerceAtLeast(1).toFloat() }.nestedScroll(connection)
 }
