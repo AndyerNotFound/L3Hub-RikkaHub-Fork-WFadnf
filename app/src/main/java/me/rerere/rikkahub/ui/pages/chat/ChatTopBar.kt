@@ -168,6 +168,7 @@ internal fun TopBar(
     noticeCount: Int,
     onShowNotices: () -> Unit,
     onNewChat: () -> Unit,
+    onRead: () -> Unit,
     onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
     onShowOverview: () -> Unit,
@@ -212,6 +213,7 @@ internal fun TopBar(
                     TopBarConnectedIconButton(
                         onClick = onOpenSidebar,
                         onLongClick = onShowNotices,
+                        onLongClickLabel = stringResource(R.string.chat_notice_list),
                         noticeCount = noticeCount,
                         position = TopBarButtonPosition.Leading,
                         settings = settings,
@@ -245,6 +247,8 @@ internal fun TopBar(
                     // 详情和任务树在横屏是右栏的标签页，顶栏不再重复两个入口。
                     TopBarConnectedIconButton(
                         onClick = onNewChat,
+                        onLongClick = onRead.takeIf { hasMessages },
+                        onLongClickLabel = if (hasMessages) stringResource(R.string.chat_reading_mode) else null,
                         position = TopBarButtonPosition.Leading,
                         settings = settings,
                         hazeState = hazeState,
@@ -349,6 +353,7 @@ private fun TopBarConnectedIconButton(
     hazeState: HazeState,
     border: BorderStroke,
     onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     noticeCount: Int = 0,
     content: @Composable () -> Unit,
 ) {
@@ -363,7 +368,7 @@ private fun TopBarConnectedIconButton(
                     interactionSource = interactionSource,
                     indication = ripple(),
                     role = Role.Button,
-                    onLongClickLabel = if (onLongClick != null) stringResource(R.string.chat_notice_list) else null,
+                    onLongClickLabel = onLongClickLabel,
                     onLongClick = onLongClick,
                     onClick = onClick,
                 ),

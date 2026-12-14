@@ -2717,6 +2717,7 @@
   <string name="setting_page_im_mode_desc">Показывать все чаты на главном экране, не разделяя их по ассистентам</string>
   <string name="chat_page_select_messages_to_export">Выберите сообщения для экспорта</string>
   <string name="chat_page_open_conversation_list">Список чатов</string>
+  <string name="chat_reading_mode">Включить режим чтения</string>
   <string name="chat_page_new_conversation">Новый диалог</string>
   <string name="clear">Очистить</string>
   <string name="download">Скачать</string>

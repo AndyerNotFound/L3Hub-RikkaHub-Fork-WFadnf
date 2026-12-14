@@ -34,6 +34,7 @@ internal data class ChatPageUiState(
     val folderId: Uuid?,
     val status: ChatStatus,
     val messageCount: Int,
+    val view: ChatPageView,
     val folderWorkspaceName: String?,
     val navController: Navigator,
     val vm: ChatVM,
@@ -55,6 +56,7 @@ internal data class ChatPageUiState(
 internal data class ChatPageActions(
     val onStartVoiceMode: () -> Unit,
     val onCreateNewChat: () -> Unit,
+    val onViewChange: (ChatPageView) -> Unit,
     val onDismissError: (Uuid) -> Unit,
     val onClearAllErrors: () -> Unit,
     val onOpenSidebar: () -> Unit = {},

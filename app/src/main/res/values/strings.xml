@@ -3212,6 +3212,7 @@
   <string name="setting_page_im_mode_desc">Show all chats on the home screen instead of separating them by assistant</string>
   <string name="chat_page_select_messages_to_export">Select messages to export</string>
   <string name="chat_page_open_conversation_list">Conversation list</string>
+  <string name="chat_reading_mode">Enter reading mode</string>
   <string name="chat_page_new_conversation">New conversation</string>
   <string name="clear">Clear</string>
   <string name="download">Download</string>

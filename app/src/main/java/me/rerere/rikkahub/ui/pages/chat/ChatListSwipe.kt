@@ -36,11 +36,13 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal enum class ChatPageView {
-    Messages, Map, TaskTree;
+    Messages, Reading, Map, TaskTree;
+
+    val showsPreview: Boolean get() = this == Map || this == TaskTree
 
     fun back(): ChatPageView = when (this) {
         TaskTree -> Map
-        Map, Messages -> Messages
+        Map, Reading, Messages -> Messages
     }
 
     fun forLayout(threePane: Boolean): ChatPageView =

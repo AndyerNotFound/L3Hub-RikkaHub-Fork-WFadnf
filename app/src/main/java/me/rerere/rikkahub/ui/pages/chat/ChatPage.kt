@@ -327,7 +327,15 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val toolDetailHost = remember { ToolDetailHostState() }
     // 页面层的只读上下文与动作收成两个对象：下面两个布局分支只 copy 自己不同的字段，
     // 不再把二十多个实参各写一遍。
+    var currentView by rememberSaveable(conversationId.toString()) { mutableStateOf(ChatPageView.Messages) }
+    val hasMessages = conversationMessageCount > 0
+    val view = if (hasMessages) currentView.forLayout(threePaneLayout) else ChatPageView.Messages
+    val reading = view == ChatPageView.Reading
+    LaunchedEffect(threePaneLayout, hasMessages, vm.conversationReady) {
+        if (vm.conversationReady) currentView = view
+    }
     val pageState = ChatPageUiState(
+        view = view,
         inputState = inputState,
         loadingJob = loadingJob,
         replyMessageId = replyMessageId,
@@ -357,6 +365,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         chromeHazeState = chromeHazeState,
     )
     val pageActions = ChatPageActions(
+        onViewChange = { currentView = it },
         onStartVoiceMode = startVoiceMode,
         onCreateNewChat = startNewChat,
         onDismissError = { vm.dismissError(it) },
@@ -404,7 +413,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                         },
                         label = "chatSidebarWidth",
                     )
-                    if (sidebarWidth > 0.dp) {
+                    if (!reading && sidebarWidth > 0.dp) {
                         Box(
                             modifier = Modifier
                                 .width(sidebarWidth)
@@ -434,7 +443,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                         state = pageState.copy(
                             threePane = true,
                             sidebarOpen = sidebarOpen,
-                            chatWidth = chatWidth,
+                            chatWidth = chatWidth.takeUnless { reading },
                         ),
                         actions = pageActions.copy(
                             onOpenSidebar = { sidebarOpen = !sidebarOpen },
@@ -452,6 +461,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         } else {
             ModalNavigationDrawer(
                 drawerState = drawerState,
+                gesturesEnabled = !reading,
                 drawerContent = {
                     ChatDrawerContent(
                         navController = navController,
@@ -713,15 +723,10 @@ private fun ChatPageContent(
         onBeforeSend = { chatScrollAnchor.anchorNextUserMessage(state.conversationState.value.messageNodes) },
     )
 
-    var currentView by rememberSaveable(state.conversationId.toString()) {
-        mutableStateOf(ChatPageView.Messages)
-    }
-    val view = if (hasMessages) currentView.forLayout(state.threePane) else ChatPageView.Messages
-    LaunchedEffect(state.threePane, hasMessages, state.vm.conversationReady) {
-        if (state.vm.conversationReady) currentView = view
-    }
+    val view = state.view
+    val reading = view == ChatPageView.Reading
     val previewProgress = key(state.conversationId) {
-        rememberPreviewSwipeProgress(view != ChatPageView.Messages)
+        rememberPreviewSwipeProgress(view.showsPreview)
     }
     val messagesVisible by remember(previewProgress) {
         derivedStateOf { previewProgress.value < 1f }
@@ -839,7 +844,7 @@ private fun ChatPageContent(
             // 工作区文件只在横屏右栏里出现；竖屏从输入框的附件 / 工作区入口进
             ChatSidePane.Workspace -> Unit
             ChatSidePane.Terminal -> Unit
-            ChatSidePane.TaskTree -> currentView = ChatPageView.TaskTree
+            ChatSidePane.TaskTree -> actions.onViewChange(ChatPageView.TaskTree)
             ChatSidePane.ModelPicker -> chatModelListState.open()
             ChatSidePane.BackgroundTasks -> showBackgroundTasks = true
             // 清单与引导在竖屏还是输入区上方那张卡片
@@ -926,7 +931,7 @@ private fun ChatPageContent(
     TTSAutoPlay(vm = state.vm, setting = state.setting)
 
     BackHandler(view != ChatPageView.Messages) {
-        currentView = view.back()
+        actions.onViewChange(view.back())
     }
 
     @Composable
@@ -1116,7 +1121,7 @@ private fun ChatPageContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                Box(Modifier.onSizeChanged { topBarHeightPx = it.height }) {
+                if (!reading) Box(Modifier.onSizeChanged { topBarHeightPx = it.height }) {
                     TopBar(
                         hazeState = overlayHazeState,
                         settings = state.setting,
@@ -1138,6 +1143,11 @@ private fun ChatPageContent(
                         onNewChat = {
                             navigateToChatPage(state.navController)
                         },
+                        onRead = {
+                            selectionState.cancel()
+                            showDetails = false
+                            actions.onViewChange(ChatPageView.Reading)
+                        },
                         onRename = {
                             focusManager.clearFocus(force = true)
                             renameTitle = state.conversationState.value.title
@@ -1149,11 +1159,11 @@ private fun ChatPageContent(
                         },
                         onShowOverview = {
                             selectionState.cancel()
-                            currentView = ChatPageView.Map
+                            actions.onViewChange(ChatPageView.Map)
                         },
                         onExport = {
                             // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                            currentView = ChatPageView.Messages
+                            actions.onViewChange(ChatPageView.Messages)
                             selectionState.start(state.conversationState.value.messageNodes.map { it.id })
                         },
                         onDelete = { showDeleteConfirm = true },
@@ -1168,7 +1178,7 @@ private fun ChatPageContent(
                 }
             },
             bottomBar = {
-                if (canWrite) {
+                if (canWrite && !reading) {
                     val navigation = WindowInsets.navigationBars
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
@@ -1249,15 +1259,15 @@ private fun ChatPageContent(
                         loading = state.loadingJob != null,
                         replyMessageId = state.replyMessageId,
                         compressing = state.sessionActivity == SessionActivity.Compressing,
-                        onCreateNewChat = actions.onCreateNewChat,
+                        onCreateNewChat = actions.onCreateNewChat.takeUnless { reading },
                         processingStatus = state.processingStatus,
                         browsePadding = browsePadding,
                         previewProgress = previewProgress,
                         view = view,
                         canOpenTree = !state.threePane && !detailsOverlayVisible && !quotaModal,
-                        onViewChange = { currentView = it },
+                        onViewChange = actions.onViewChange,
                         onOpenConversation = { id ->
-                            currentView = ChatPageView.Messages
+                            actions.onViewChange(ChatPageView.Messages)
                             navigateToChatPage(state.navController, chatId = id)
                         },
                         settings = state.setting,
@@ -1272,6 +1282,7 @@ private fun ChatPageContent(
                             state.vm.regenerateAtMessage(it)
                         },
                         onEdit = {
+                            if (reading) actions.onViewChange(ChatPageView.Messages)
                             state.inputState.editingMessage = it.id
                             state.inputState.setContents(it.parts)
                         },
@@ -1304,7 +1315,7 @@ private fun ChatPageContent(
                             state.vm.clearTranslationField(message.id)
                         },
                         onJumpToMessage = { index ->
-                            currentView = ChatPageView.Messages
+                            actions.onViewChange(ChatPageView.Messages)
                             scope.launch {
                                 // 预览页滑出、主列表重新挂载都在这一帧，等下一次测量再定位，
                                 // 现在算距离用的是预览页那份还没挂上的布局
@@ -1318,7 +1329,7 @@ private fun ChatPageContent(
                             state.vm.handleToolAnswer(toolCallId, answer)
                         },
                         onOpenAskUserSheet = openAskUserSheet,
-                        onShowConversationUsage = onShowConversationUsage,
+                        onShowConversationUsage = onShowConversationUsage.takeUnless { reading },
                         onToggleFavorite = { node ->
                             state.vm.toggleMessageFavorite(node)
                         },
@@ -1332,7 +1343,7 @@ private fun ChatPageContent(
                 }
                 // 空会话的英雄卡：列表挂上来之后它只负责退场（淡出 + 模糊收掉），
                 // 输入框早在 bottomBar 上滑下去了，这里不再重复渲染输入区
-                if (keepEmptyLayout) {
+                if (keepEmptyLayout && !reading) {
                     EmptyChatContent(
                         innerPadding = innerPadding,
                         assistant = state.assistant,
@@ -1347,7 +1358,7 @@ private fun ChatPageContent(
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
                 val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
                 val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
-                if (messagesVisible && (quotaProvider != null || showNotices)) {
+                if (!reading && messagesVisible && (quotaProvider != null || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
                             BackHandler { quotaExpanded = false }
@@ -1385,7 +1396,7 @@ private fun ChatPageContent(
             }
         }
 
-        ApprovalOverlay(
+        if (!reading) ApprovalOverlay(
             notices = notices,
             currentId = state.conversationId,
             expanded = showApprovals,
@@ -1394,7 +1405,7 @@ private fun ChatPageContent(
             onOpen = { notice ->
                 showApprovals = false
                 if (notice.conversationId == state.conversationId) {
-                    currentView = ChatPageView.Messages
+                    actions.onViewChange(ChatPageView.Messages)
                     val index = state.conversationState.value.messageNodes.indexOfFirst { it.id == notice.nodeId }
                     if (index >= 0) state.chatListState.requestScrollToItem(index)
                 } else {
@@ -1403,7 +1414,7 @@ private fun ChatPageContent(
             },
         )
 
-        if (!state.threePane) {
+        if (!state.threePane && !reading) {
             ConversationDetailsTopSheet(
                 visible = detailsOverlayVisible,
                 onDismiss = { showDetails = false },
@@ -1423,7 +1434,7 @@ private fun ChatPageContent(
         }
         }
         // 横屏三栏：右栏是标签页式的看板，聊天区不再被弹层盖住
-        if (state.threePane) {
+        if (state.threePane && !reading) {
             ChatSidePanes(
                 availablePanes = availablePanes,
                 panes = paneTabs.openPanes.filter { it in availablePanes },

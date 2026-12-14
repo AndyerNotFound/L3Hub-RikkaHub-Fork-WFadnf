@@ -272,7 +272,7 @@ internal fun ChatList(
         derivedStateOf { previewProgress.value > 0f && treeProgress.value < 1f }
     }
     LaunchedEffect(showPreview, view) {
-        if (!showPreview && view == ChatPageView.Messages) savedPages.removeState("map")
+        if (!showPreview && !view.showsPreview) savedPages.removeState("map")
     }
     // 拖到整页宽时也要保留手势宿主，等松手完成判定再卸载。
     val showTree by remember(treeProgress) {
@@ -296,9 +296,10 @@ internal fun ChatList(
                 scope = scope,
                 layoutDirection = layoutDirection,
                 canEnterPreview = {
-                    swipeToConversationMap && currentConversationState.value.messageNodes.isNotEmpty()
+                    currentView == ChatPageView.Messages && swipeToConversationMap &&
+                        currentConversationState.value.messageNodes.isNotEmpty()
                 },
-                isPreviewMode = { currentView != ChatPageView.Messages },
+                isPreviewMode = { currentView.showsPreview },
                 canExitPreview = { currentView == ChatPageView.Map },
                 onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.Map else ChatPageView.Messages) },
             ),
@@ -306,6 +307,8 @@ internal fun ChatList(
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
+                    reading = view == ChatPageView.Reading,
+                    onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
                     innerPadding = innerPadding,
                     conversationState = displayedState,
                     state = state,
@@ -392,6 +395,8 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
+    reading: Boolean,
+    onShareStart: () -> Unit,
     innerPadding: PaddingValues,
     conversationState: State<Conversation>,
     state: LazyListState,
@@ -622,7 +627,7 @@ private fun ChatListNormal(
             vertical = 16.dp,
         ) + PaddingValues(
             top = innerPadding.calculateTopPadding(),
-            bottom = 32.dp + innerPadding.calculateBottomPadding(),
+            bottom = innerPadding.calculateBottomPadding() + if (reading) 0.dp else 32.dp,
         )
 
         // 判断最近是否滚动：滚动中就标记；键一变（开始或停止滚动）就重来，1500ms 后撤掉
@@ -659,8 +664,10 @@ private fun ChatListNormal(
                     // 详情面板把 topBar 撑高后，topPadding 会跟着涨到几百 dp；
                     // 渐隐带按它算会把上半屏消息整片吃掉，所以封顶到顶栏本体的量级。
                     // 生成与空闲时保持同一条渐隐带，避免消息透到透明顶栏下。
-                    .topFadingEdge(
-                        height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp),
+                    .then(
+                        if (reading) Modifier else Modifier.topFadingEdge(
+                            height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp),
+                        )
                     )
                     .then(pullObserver)
                     .nestedScroll(createPullConnection),
@@ -796,6 +803,7 @@ private fun ChatListNormal(
                                             val nodes = conversationUpdated.messageNodes
                                             val index = nodes.indexOfFirst { it.id == node.id }
                                             if (index >= 0) {
+                                                onShareStart()
                                                 selectionState.start(nodes.take(index + 1).map { it.id })
                                             }
                                         },
@@ -828,7 +836,7 @@ private fun ChatListNormal(
             }
 
             // 聊天回复建议：最新消息下方，竖向排列成选择题样式
-            if (!conversation.isArchived && conversation.chatSuggestions.isNotEmpty()) {
+            if (!reading && !conversation.isArchived && conversation.chatSuggestions.isNotEmpty()) {
                 item(key = "ChatSuggestions") {
                     Column {
                         Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
@@ -840,7 +848,7 @@ private fun ChatListNormal(
                 }
             }
 
-            if (!loading && assistant?.allowConversationSystemPrompt == true && onConversationSystemPromptChange != null) {
+            if (!reading && !loading && assistant?.allowConversationSystemPrompt == true && onConversationSystemPromptChange != null) {
                 item(key = "ConversationSystemPrompt") {
                     Column {
                         Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
@@ -859,7 +867,7 @@ private fun ChatListNormal(
             }
 
             // 没有可用模型就发不了消息，放在消息后面，空会话时在顶部、有消息时贴着输入框
-            if (needsSetup) {
+            if (!reading && needsSetup) {
                 item(key = "QuickStartCard") {
                     QuickStartCard(modifier = Modifier.animateItem())
                 }
@@ -876,7 +884,7 @@ private fun ChatListNormal(
             }
         }
 
-        Box(
+        if (!reading) Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),

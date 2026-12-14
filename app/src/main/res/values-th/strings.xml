@@ -1962,6 +1962,7 @@
   <string name="setting_page_im_mode_desc">แสดงแชททั้งหมดบนหน้าจอหลักแทนการแยกตามผู้ช่วย</string>
   <string name="chat_page_select_messages_to_export">เลือกข้อความที่จะส่งออก</string>
   <string name="chat_page_open_conversation_list">รายการบทสนทนา</string>
+  <string name="chat_reading_mode">เข้าสู่โหมดอ่าน</string>
   <string name="chat_page_new_conversation">บทสนทนาใหม่</string>
   <string name="clear">ล้าง</string>
   <string name="download">ดาวน์โหลด</string>

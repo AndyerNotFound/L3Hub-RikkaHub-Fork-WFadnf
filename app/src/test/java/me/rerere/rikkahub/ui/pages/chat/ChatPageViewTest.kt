@@ -5,6 +5,17 @@ import org.junit.Test
 
 class ChatPageViewTest {
     @Test
+    fun readingKeepsMessagesInBothLayoutsAndBackExitsInOneStep() {
+        val reading = ChatPageView.Reading
+        assertEquals(false, reading.showsPreview)
+        assertEquals(reading, reading.forLayout(threePane = true))
+        assertEquals(reading, reading.forLayout(threePane = false))
+        assertEquals(ChatPageView.Messages, reading.back())
+        assertEquals(true, ChatPageView.Map.showsPreview)
+        assertEquals(true, ChatPageView.TaskTree.showsPreview)
+    }
+
+    @Test
     fun backReturnsThroughMapBeforeMessages() {
         val map = ChatPageView.TaskTree.back()
         assertEquals(ChatPageView.Map, map)

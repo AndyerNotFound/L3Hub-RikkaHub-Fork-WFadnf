@@ -2715,6 +2715,7 @@
   <string name="setting_page_im_mode_desc">Alle Chats auf dem Startbildschirm anzeigen, statt sie nach Assistent zu trennen</string>
   <string name="chat_page_select_messages_to_export">Nachrichten zum Exportieren auswählen</string>
   <string name="chat_page_open_conversation_list">Unterhaltungsliste</string>
+  <string name="chat_reading_mode">Lesemodus aktivieren</string>
   <string name="chat_page_new_conversation">Neue Unterhaltung</string>
   <string name="clear">Leeren</string>
   <string name="download">Herunterladen</string>
