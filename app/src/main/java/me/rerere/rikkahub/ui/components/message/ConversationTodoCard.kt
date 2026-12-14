@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +76,13 @@ import me.rerere.rikkahub.ui.components.ui.AppSlider
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.Switch
+import dev.chrisbanes.haze.HazeState
+import me.rerere.rikkahub.data.datastore.BackgroundEffectType
+import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
+import me.rerere.rikkahub.ui.components.ui.LocalGlassHazeState
+import me.rerere.rikkahub.ui.components.ui.effectSurface
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import kotlin.math.roundToInt
 
@@ -100,6 +112,8 @@ internal fun ConversationTodoCard(
     todos: List<TodoItem>,
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false,
+    hazeState: HazeState? = LocalGlassHazeState.current,
+    onGuidanceEdit: ((Guidance) -> Unit)? = null,
     onTodosChange: ((List<TodoItem>) -> Unit)? = null,
     // 非空时展开区底部多一组开关和滑块，控制清单要不要插进请求、隔几步插一次
     reminder: TodoReminderUi? = null,
@@ -135,11 +149,14 @@ internal fun ConversationTodoCard(
         else -> guidances.firstOrNull()?.displayTitle.orEmpty()
     }
 
+    val shape = adaptiveShape(14.dp)
+    val baseColor = LocalUiSlots.current.inputBar
+    val effects = LocalSettings.current.displaySetting.effectiveBackgroundEffect != BackgroundEffectType.OFF
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = adaptiveShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxWidth().clip(shape).effectSurface(shape, baseColor, hazeState),
+        shape = shape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        color = if (effects) Color.Transparent else baseColor,
     ) {
         Column(
             modifier = Modifier
@@ -149,7 +166,11 @@ internal fun ConversationTodoCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(
-                        if (hasTodos) R.string.todo_title else R.string.guidance_panel_title
+                        when {
+                            hasTodos -> R.string.todo_title
+                            guidances.isNotEmpty() -> R.string.guidance_panel_title
+                            else -> R.string.ask_user_pending_todo
+                        }
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -175,7 +196,7 @@ internal fun ConversationTodoCard(
                     modifier = Modifier.weight(1f),
                 )
                 // 清单和引导同时在时，右边标一下引导有几条，省得展开才知道
-                if (hasTodos && guidances.isNotEmpty()) {
+                if (guidances.isNotEmpty()) {
                     Icon(
                         imageVector = HugeIcons.Zap,
                         contentDescription = null,
@@ -242,8 +263,11 @@ internal fun ConversationTodoCard(
             }
             MotionExpandCollapse(visible = expanded) {
                 Column(
-                    modifier = Modifier.padding(top = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    modifier = Modifier.padding(top = 8.dp).then(
+                        if (initiallyExpanded) Modifier else Modifier.heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (hasTodos) {
                         todos.forEachIndexed { index, item ->
@@ -282,6 +306,7 @@ internal fun ConversationTodoCard(
                         guidances.forEach { guidance ->
                             GuidanceRow(
                                 guidance = guidance,
+                                onEdit = onGuidanceEdit?.let { edit -> { edit(guidance) } },
                                 onToggleMode = { onGuidanceToggleMode(guidance) },
                                 onRemove = { onGuidanceRemove(guidance) },
                             )
@@ -297,6 +322,7 @@ internal fun ConversationTodoCard(
 @Composable
 private fun GuidanceRow(
     guidance: Guidance,
+    onEdit: (() -> Unit)?,
     onToggleMode: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -305,8 +331,13 @@ private fun GuidanceRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggleMode() }
-            .padding(vertical = 3.dp),
+            .clip(adaptiveShape(10.dp))
+            .combinedClickable(
+                onClick = onToggleMode,
+                onLongClickLabel = stringResource(R.string.edit),
+                onLongClick = onEdit,
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
     ) {
         Icon(
             imageVector = HugeIcons.Zap,
@@ -315,16 +346,18 @@ private fun GuidanceRow(
             tint = MaterialTheme.colorScheme.secondary,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = guidance.displayTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (guidance.title.isNotBlank()) {
+                Text(
+                    text = guidance.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = guidance.content,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

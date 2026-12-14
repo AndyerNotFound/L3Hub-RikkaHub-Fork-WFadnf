@@ -183,6 +183,7 @@ fun ChatInput(
     onAddGuidance: (QuickMessage) -> Unit = {},
     onSendAsGuidance: () -> Unit = {},
     onGuidanceToggleMode: (Guidance) -> Unit = {},
+    onGuidanceEdit: ((Guidance) -> Unit)? = null,
     onGuidanceRemove: (Guidance) -> Unit = {},
     // 待回答的 ask_user 问题：在任务清单卡里显示「需回答的问题」，点击重新打开抽屉
     pendingAskUser: List<AskUserPendingSummary> = emptyList(),
@@ -368,18 +369,12 @@ fun ChatInput(
     }
 
     // 关闭消息队列后，插话用的临时项只会停留几毫秒，别让它闪一下「待发送」。
-    // 之前就排着的消息和系统通知照常显示，否则它们会变成看不见也撤不掉的残留
+    // 后台通知由页面单独展示，不能让它影响底部临时消息的显隐。
     val visibleQueue = remember(messageQueue, settings.enableMessageQueue) {
-        if (settings.enableMessageQueue) {
-            messageQueue
-        } else {
-            // 只有「正在过渡到派发」的这一条时不显示队列，免得闪一下「待发送」；
-            // 一旦还压着别的消息（旧队列残留、通知）就照常显示，不能让任何一条变得看不见。
-            // 暂停时也照常显示：卡住的消息要能继续或撤销。
-            val transientOnly = !messageQueue.paused &&
-                messageQueue.items.all { (it as? QueuedMessage)?.sentWithoutQueue == true }
-            if (transientOnly) messageQueue.copy(items = emptyList()) else messageQueue
-        }
+        val messages = messageQueue.messages
+        val hideTransient = !settings.enableMessageQueue && !messageQueue.paused &&
+            messages.all { it.sentWithoutQueue }
+        messageQueue.copy(items = if (hideTransient) emptyList() else messages)
     }
 
     val asr = LocalASRState.current
@@ -490,6 +485,7 @@ fun ChatInput(
                 (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty())
             ) {
                 ConversationTodoCard(
+                    hazeState = hazeState,
                     todos = if (showTodoSection) todos else emptyList(),
                     onTodosChange = onTodosChange,
                     reminder = if (showTodoSection) {
@@ -510,13 +506,13 @@ fun ChatInput(
                     },
                     guidances = visibleQueue.guidances,
                     onGuidanceToggleMode = onGuidanceToggleMode,
+                    onGuidanceEdit = onGuidanceEdit,
                     onGuidanceRemove = onGuidanceRemove,
                     pendingQuestions = pendingAskUser,
                     onPendingQuestionClick = onOpenAskUserSheet,
                     running = loading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .adaptiveHorizontalPadding(12.dp)
                         .padding(vertical = 4.dp),
                 )
             }
@@ -779,7 +775,7 @@ fun ChatInput(
                                     }
                                     val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
                                     ComposerRow(
-                                        actions = ComposerActions(loading, !state.isEmpty(), visibleQueue.items.any { it is QueuedMessage }),
+                                        actions = ComposerActions(loading, !state.isEmpty(), visibleQueue.items.isNotEmpty()),
                                         progress = expandProgress,
                                         mic = mic,
                                         recording = asrState.isRecording,

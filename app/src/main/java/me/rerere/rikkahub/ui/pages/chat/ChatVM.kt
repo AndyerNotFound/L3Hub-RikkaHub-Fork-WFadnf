@@ -470,6 +470,15 @@ class ChatVM(
         )
     }
 
+    fun editGuidance(guidance: Guidance) {
+        if (inputState.isEditing() || messageQueue.value.guidances.none { it.id == guidance.id }) return
+        val draft = inputState.textContent.text.toString()
+        val separator = if (draft.isEmpty() || draft.endsWith('\n')) "" else "\n"
+        inputState.setMessageText(draft + separator + guidance.content)
+        inputState.requestGuidanceFocus = true
+        removeGuidance(guidance)
+    }
+
     fun removeGuidance(guidance: Guidance) {
         chatService.removeGuidance(_conversationId, guidance.id)
     }

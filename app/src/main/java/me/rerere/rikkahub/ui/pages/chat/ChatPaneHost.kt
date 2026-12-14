@@ -200,6 +200,7 @@ internal fun ChatSidePanes(
                 onTodosChange = vm::updateTodos,
                 onUpdateAssistant = vm::updateAssistant,
                 onGuidanceToggleMode = vm::toggleGuidanceMode,
+                onGuidanceEdit = if (inputState.isEditing()) null else vm::editGuidance,
                 onGuidanceRemove = vm::removeGuidance,
                 running = running,
                 modifier = Modifier.fillMaxSize(),

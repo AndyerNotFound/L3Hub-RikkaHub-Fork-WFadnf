@@ -1,0 +1,45 @@
+"""Source guards for composer cards and the independent notification layer."""
+from pathlib import Path
+import unittest
+
+UI = Path(__file__).resolve().parents[2] / 'app/src/main/java/me/rerere/rikkahub/ui'
+AI = UI / 'components/ai'
+CHAT = UI / 'pages/chat'
+
+
+class ChatStatusCardsTest(unittest.TestCase):
+    def test_card_uses_composer_width_and_effects(self):
+        composer = (AI / 'ChatInput.kt').read_text()
+        card = composer.split('ConversationTodoCard(', 1)[1].split('MessageQueuePanel(', 1)[0]
+        self.assertIn('hazeState = hazeState', card)
+        self.assertNotIn('adaptiveHorizontalPadding', card)
+        source = (UI / 'components/message/ConversationTodoCard.kt').read_text()
+        self.assertIn('border = BorderStroke(1.dp', source)
+        self.assertIn('.effectSurface(shape, baseColor, hazeState)', source)
+        self.assertIn('if (effects) Color.Transparent else baseColor', source)
+        self.assertIn('onClick = onToggleMode', source)
+        self.assertIn('onLongClick = onEdit', source)
+
+    def test_guidance_moves_to_draft_in_both_layouts(self):
+        for name in ('ChatPage', 'ChatPaneHost'):
+            self.assertIn('vm::editGuidance', (CHAT / f'{name}.kt').read_text())
+        vm = (CHAT / 'ChatVM.kt').read_text().split('fun editGuidance(', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('inputState.isEditing()', vm)
+        self.assertIn('messageQueue.value.guidances.none', vm)
+        self.assertLess(vm.index('setMessageText(draft + separator + guidance.content)'),
+                        vm.index('removeGuidance(guidance)'))
+        self.assertNotIn('clearInput', vm)
+        self.assertIn('requestGuidanceFocus = true', vm)
+
+    def test_notices_do_not_measure_in_composer_or_list(self):
+        page = (CHAT / 'ChatPage.kt').read_text()
+        overlay = page.split('Column(Modifier.align(Alignment.TopCenter).padding(innerPadding))', 1)[1]
+        self.assertLess(overlay.index('ChatQuotaStrip('), overlay.index('QueuedNoticeOverlay('))
+        self.assertIn('messageQueue.notices', page)
+        self.assertIn('paused = messageQueue.paused && messageQueue.messages.isEmpty()', overlay)
+        queue, notices = (AI / 'MessageQueuePanel.kt').read_text().split('fun QueuedNoticeOverlay(')
+        self.assertIn('if (messages.isNotEmpty())', queue)
+        self.assertNotIn('item.notice.title', queue)
+        self.assertIn('onRemove(item.id)', notices)
+        self.assertIn('onClick = onResume', notices)
+        self.assertIn('heightIn(max =', notices)

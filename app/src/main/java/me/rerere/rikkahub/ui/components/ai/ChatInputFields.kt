@@ -48,7 +48,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -244,6 +247,15 @@ internal fun TextInputRow(
                 vertical = composerVerticalPadding(lineHeight, singleLineExpansion.progress.value),
             )
         }
+        val focusRequester = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(state, state.requestGuidanceFocus) {
+            if (state.requestGuidanceFocus) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+                state.requestGuidanceFocus = false
+            }
+        }
         TextField(
             state = state.textContent,
             contentPadding = editorPadding,
@@ -255,6 +267,7 @@ internal fun TextInputRow(
                     max = if (singleLineExpansion.progress.value == 0f) 48.dp else Dp.Infinity,
                 ))
                 .testTag("chat_input")
+                .focusRequester(focusRequester)
                 .contentReceiver(receiveContentListener)
                 .onFocusChanged {
                     isFocused = it.isFocused

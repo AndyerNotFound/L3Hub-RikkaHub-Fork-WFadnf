@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
@@ -49,7 +51,8 @@ internal fun MessageQueuePanel(
     onResume: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<QueuedMessage?>(null) }
-    if (state.items.isNotEmpty()) {
+    val messages = remember(state.items) { state.messages }
+    if (messages.isNotEmpty()) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -63,7 +66,7 @@ internal fun MessageQueuePanel(
                         text = stringResource(
                             if (state.paused) R.string.chat_page_queue_paused_count
                             else R.string.chat_page_queue_pending_count,
-                            state.items.size,
+                            messages.size,
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -77,34 +80,9 @@ internal fun MessageQueuePanel(
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
                     itemsIndexed(
-                        state.items,
-                        key = { _, item -> item.id }) { index, item ->
-                        // 通知不能编辑，删除就是不再发给模型
-                        if (item is QueuedNotice) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = HugeIcons.Notification01,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = item.notice.title,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                TextButton(onClick = { onRemove(item.id) }) {
-                                    Text(stringResource(R.string.chat_page_queue_remove))
-                                }
-                            }
-                            return@itemsIndexed
-                        }
-                        val message = item as QueuedMessage
+                        messages,
+                        key = { _, message -> message.id },
+                    ) { index, message ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -189,5 +167,50 @@ internal fun MessageQueuePanel(
                 TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+internal fun QueuedNoticeOverlay(
+    notices: List<QueuedNotice>,
+    paused: Boolean,
+    onRemove: (Uuid) -> Unit,
+    onResume: () -> Unit,
+) {
+    if (notices.isEmpty()) return
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("chat_notice_overlay"),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        LazyColumn(Modifier.heightIn(max = 144.dp).padding(horizontal = 12.dp)) {
+            items(notices, key = { it.id }) { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = HugeIcons.Notification01,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = item.notice.title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (paused && item.id == notices.first().id) {
+                        TextButton(onClick = onResume) { Text(stringResource(R.string.chat_page_queue_resume)) }
+                    }
+                    TextButton(onClick = { onRemove(item.id) }) {
+                        Text(stringResource(R.string.chat_page_queue_remove))
+                    }
+                }
+            }
+        }
     }
 }

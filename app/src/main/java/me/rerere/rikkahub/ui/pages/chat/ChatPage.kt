@@ -104,6 +104,7 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
+import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.hasChatQuota
@@ -930,6 +931,7 @@ private fun ChatPageContent(
                 }
             },
             onGuidanceToggleMode = state.vm::toggleGuidanceMode,
+            onGuidanceEdit = if (state.inputState.isEditing()) null else state.vm::editGuidance,
             onGuidanceRemove = state.vm::removeGuidance,
             runningBackgroundTasks = backgroundTasks.count { it.status == BackgroundShellStatus.RUNNING },
             onShowBackgroundTasks = { openPane(ChatSidePane.BackgroundTasks) },
@@ -1277,7 +1279,9 @@ private fun ChatPageContent(
                     )
                 }
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
-                if (messagesVisible && quotaProvider != null) {
+                val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
+                val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
+                if (messagesVisible && (quotaProvider != null || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
                             BackHandler { quotaExpanded = false }
@@ -1287,17 +1291,28 @@ private fun ChatPageContent(
                                 },
                             )
                         }
-                        key(quotaProvider.id) {
-                            ChatQuotaStrip(
-                                provider = quotaProvider,
-                                expanded = quotaExpanded,
-                                onToggle = { if (generating) quotaExpanded = !quotaExpanded },
-                                obscured = detailsOverlayVisible,
-                                running = generating,
-                                displaySetting = state.setting.displaySetting,
-                                hazeState = overlayHazeState,
-                                modifier = Modifier.align(Alignment.TopCenter).padding(innerPadding),
-                            )
+                        Column(Modifier.align(Alignment.TopCenter).padding(innerPadding)) {
+                            if (quotaProvider != null) {
+                                key(quotaProvider.id) {
+                                    ChatQuotaStrip(
+                                        provider = quotaProvider,
+                                        expanded = quotaExpanded,
+                                        onToggle = { if (generating) quotaExpanded = !quotaExpanded },
+                                        obscured = detailsOverlayVisible,
+                                        running = generating,
+                                        displaySetting = state.setting.displaySetting,
+                                        hazeState = overlayHazeState,
+                                    )
+                                }
+                            }
+                            if (showNotices) {
+                                QueuedNoticeOverlay(
+                                    notices = queuedNotices,
+                                    paused = messageQueue.paused && messageQueue.messages.isEmpty(),
+                                    onRemove = state.vm::removeQueuedMessage,
+                                    onResume = state.vm::resumeMessageQueue,
+                                )
+                            }
                         }
                     }
                 }

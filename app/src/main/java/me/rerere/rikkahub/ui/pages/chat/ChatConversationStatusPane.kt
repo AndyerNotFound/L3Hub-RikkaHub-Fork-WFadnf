@@ -38,6 +38,7 @@ internal fun ConversationStatusPane(
     onTodosChange: (List<TodoItem>) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onGuidanceToggleMode: (Guidance) -> Unit,
+    onGuidanceEdit: ((Guidance) -> Unit)? = null,
     onGuidanceRemove: (Guidance) -> Unit,
     // 待回答的 ask_user 问题：点击重新打开抽屉
     pendingQuestions: List<AskUserPendingSummary> = emptyList(),
@@ -96,6 +97,7 @@ internal fun ConversationStatusPane(
             },
             guidances = guidances,
             onGuidanceToggleMode = onGuidanceToggleMode,
+            onGuidanceEdit = onGuidanceEdit,
             onGuidanceRemove = onGuidanceRemove,
             pendingQuestions = pendingQuestions,
             onPendingQuestionClick = onPendingQuestionClick,
