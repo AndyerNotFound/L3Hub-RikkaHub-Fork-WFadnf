@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.components.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,12 +58,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Edit03
 import me.rerere.hugeicons.stroke.Image01
 import me.rerere.hugeicons.stroke.Link01
+import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.Undo
-import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Avatar
@@ -79,7 +79,7 @@ import java.security.MessageDigest
 import kotlin.math.abs
 
 @Composable
-private fun RowScope.AvatarActionButton(label: Int, icon: ImageVector?, onClick: () -> Unit) {
+private fun RowScope.AvatarActionButton(label: Int, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.weight(1f),
@@ -91,11 +91,7 @@ private fun RowScope.AvatarActionButton(label: Int, icon: ImageVector?, onClick:
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            } else {
-                Text("\u263A", fontSize = 22.sp, lineHeight = 24.sp)
-            }
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(
                 text = stringResource(label),
                 style = MaterialTheme.typography.labelLarge,
@@ -178,23 +174,19 @@ fun UIAvatar(
         aspectRatio = 1f,
     )
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let(launchImageCrop)
-    }
-
-    val videoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let { source ->
-            scope.launch {
+    val albumPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { source ->
+        if (source == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val mimeType = withContext(Dispatchers.IO) { filesManager.getFileMimeType(source) }
+            if (mimeType?.startsWith("video/", ignoreCase = true) == true) {
                 val localUri = withContext(Dispatchers.IO) {
                     filesManager.createChatFilesByContents(listOf(source)).firstOrNull()
                 }
-                localUri?.let {
-                    onUpdate?.invoke(Avatar.Video(it.toString()))
-                }
+                localUri?.let { onUpdate?.invoke(Avatar.Video(it.toString())) }
+            } else {
+                launchImageCrop(source)
             }
         }
     }
@@ -240,41 +232,38 @@ fun UIAvatar(
         onDismissRequest = { showPickOption = false },
         title = stringResource(R.string.avatar_change_avatar),
         closeButton = false,
+        actions = {
+            TextButton(onClick = { showPickOption = false }) {
+                Text(stringResource(R.string.avatar_cancel))
+            }
+        },
     ) {
-        Column(
+        Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AvatarActionButton(R.string.avatar_pick_image, HugeIcons.Image01) {
-                    showPickOption = false
-                    imagePickerLauncher.launch("image/*")
-                }
-                AvatarActionButton(R.string.avatar_pick_video, HugeIcons.Video01) {
-                    showPickOption = false
-                    videoPickerLauncher.launch("video/*")
-                }
-                AvatarActionButton(R.string.avatar_pick_emoji, null) {
-                    showPickOption = false
-                    showEmojiPicker = true
-                }
+            AvatarActionButton(R.string.chat_album, HugeIcons.Image01) {
+                showPickOption = false
+                albumPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AvatarActionButton(R.string.avatar_input_url, HugeIcons.Link01) {
-                    showPickOption = false
-                    urlInput = ""
-                    showUrlInput = true
-                }
-                AvatarActionButton(R.string.avatar_reset, HugeIcons.Undo) {
-                    showPickOption = false
-                    onUpdate?.invoke(Avatar.Dummy)
-                }
-                AvatarActionButton(R.string.avatar_cancel, HugeIcons.Cancel01) {
-                    showPickOption = false
-                }
+            AvatarActionButton(R.string.avatar_pick_emoji, HugeIcons.LookTop) {
+                showPickOption = false
+                showEmojiPicker = true
+            }
+            AvatarActionButton(R.string.avatar_input_url, HugeIcons.Link01) {
+                showPickOption = false
+                urlInput = ""
+                showUrlInput = true
+            }
+            AvatarActionButton(R.string.avatar_reset, HugeIcons.Undo) {
+                showPickOption = false
+                onUpdate?.invoke(Avatar.Dummy)
             }
         }
     }
