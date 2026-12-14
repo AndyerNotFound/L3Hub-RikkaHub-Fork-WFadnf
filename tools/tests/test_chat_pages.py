@@ -1,5 +1,6 @@
 """Non-building layout contract checks; gestures still need device verification."""
 from pathlib import Path
+import re
 import unittest
 
 CHAT = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/pages/chat"
@@ -9,6 +10,19 @@ TREE = (CHAT / "SubAgentTaskTree.kt").read_text(encoding="utf-8")
 
 
 class ChatPagesTest(unittest.TestCase):
+    def test_new_chat_pull_setting_is_a_separate_switch_item(self):
+        settings_page = (
+            CHAT.parent / "setting/SettingPreferencesGeneralPage.kt"
+        ).read_text(encoding="utf-8")
+        pattern = re.compile(
+            r"switchItem\(\s*checked = displaySetting\.swipeToConversationMap,.*?"
+            r"headlineContent = \{ Text\(stringResource\(R\.string\.setting_display_page_swipe_to_conversation_map_title\)\) \},\s*"
+            r"\)\s*switchItem\(\s*checked = displaySetting\.swipeUpToNewChat,.*?"
+            r"headlineContent = \{ Text\(stringResource\(R\.string\.setting_swipe_up_new_chat_title\)\) \},\s*\)",
+            re.DOTALL,
+        )
+        self.assertRegex(settings_page, pattern)
+
     def test_more_features_terminal_uses_one_bottom_sheet_in_both_layouts(self):
         route = PAGE.split("FloatingBarItem.TERMINAL ->", 1)[1].split("FloatingBarItem.SEARCH", 1)[0]
         self.assertIn("showTerminalSheet = true", route)
