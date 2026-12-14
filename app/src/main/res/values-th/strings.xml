@@ -1946,6 +1946,8 @@
   <string name="chain_of_thought_summary_steps">ขั้นตอน: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">ปัดไปทางซ้ายเพื่อดูแผนผังบทสนทนา</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">ปัดซ้ายบนหน้าแชทเพื่อเปิดแผนผังบทสนทนา ปิดเพื่อหลีกเลี่ยงการเปิดโดยไม่ตั้งใจขณะเลื่อนสูตรหรือโค้ด</string>
+  <string name="setting_swipe_up_new_chat_title">ปัดขึ้นเพื่อเริ่มแชตใหม่</string>
+  <string name="setting_swipe_up_new_chat_desc">ที่ด้านล่างของแชต ให้ลากขึ้นจนแถบเต็มแล้วปล่อยนิ้ว</string>
   <string name="home_page_tab_conversations">แชท</string>
   <string name="home_page_tab_assistants">ผู้ช่วย</string>
   <string name="home_page_edit_assistant">แก้ไขผู้ช่วย %1$s</string>

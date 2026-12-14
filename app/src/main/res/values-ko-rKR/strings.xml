@@ -2701,6 +2701,8 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="chain_of_thought_summary_steps">단계: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">왼쪽으로 스와이프하여 대화 맵 보기</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">채팅 페이지에서 왼쪽으로 스와이프하면 대화 맵이 열립니다. 수식이나 코드를 스크롤할 때 실수로 열리지 않게 하려면 끄세요</string>
+  <string name="setting_swipe_up_new_chat_title">위로 밀어 새 채팅 시작</string>
+  <string name="setting_swipe_up_new_chat_desc">채팅 하단에서 막대가 가득 찰 때까지 위로 민 다음 손을 떼세요.</string>
   <string name="home_page_tab_conversations">채팅</string>
   <string name="home_page_tab_assistants">어시스턴트</string>
   <string name="home_page_edit_assistant">%1$s 편집</string>

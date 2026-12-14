@@ -470,6 +470,7 @@ data class DisplaySetting(
     val sendOnEnter: Boolean = false,
     val chatScrollMode: ChatScrollMode = ChatScrollMode.FOLLOW_REPLY,
     val swipeToConversationMap: Boolean = true,
+    val swipeUpToNewChat: Boolean = true,
     val enableLatexRendering: Boolean = true,
     val enableQuoteHighlight: Boolean = false,
     val enableBlurEffect: Boolean = false,

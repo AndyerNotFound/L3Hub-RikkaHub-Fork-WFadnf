@@ -2833,6 +2833,8 @@
   <string name="chain_of_thought_summary_steps">%1$d 個步驟</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">左滑進入對話地圖</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">在聊天頁面向左滑動即可開啟對話地圖。關閉此功能可避免在捲動公式或程式碼時不小心開啟</string>
+  <string name="setting_swipe_up_new_chat_title">上滑開啟新對話</string>
+  <string name="setting_swipe_up_new_chat_desc">在對話底部繼續上滑，進度條滿後放開即可開啟新對話</string>
   <string name="home_page_tab_conversations">聊天</string>
   <string name="home_page_tab_assistants">助理</string>
   <string name="home_page_edit_assistant">編輯助理「%1$s」</string>

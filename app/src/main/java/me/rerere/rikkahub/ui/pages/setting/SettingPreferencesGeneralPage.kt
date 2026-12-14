@@ -284,6 +284,12 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                     onCheckedChange = { updateDisplaySetting(displaySetting.copy(swipeToConversationMap = it)) },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_title)) },
+                switchItem(
+                    checked = displaySetting.swipeUpToNewChat,
+                    onCheckedChange = { updateDisplaySetting(displaySetting.copy(swipeUpToNewChat = it)) },
+                    supportingContent = { Text(stringResource(R.string.setting_swipe_up_new_chat_desc)) },
+                    headlineContent = { Text(stringResource(R.string.setting_swipe_up_new_chat_title)) },
+                )
                 )
             }
 

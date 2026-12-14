@@ -21,6 +21,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +84,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
@@ -93,7 +99,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.compose.ui.zIndex
@@ -515,85 +520,69 @@ private fun ChatListNormal(
     val foldSlide = rememberSlideSpec<IntOffset>()
     val foldScale = rememberSlideSpec<Float>()
 
-    // 跟踪器在 ChatPage 里（空会话时它也在），这里只负责把结果交给每条消息
-    // 滚到最底部以后继续上拉：拉满才认。
-    // available 沿用原始手势符号（手指上滑是负值），到底以后列表吃不下，多出来的这段就是拉伸量。
-    // 300dp 接近半屏，而且进度按开方衰减：前面涨得快、越往后越慢，最后那一段要实打实拉上去。
-    val createPullMax = with(LocalDensity.current) { 300.dp.toPx() }
-    var createPull by remember { mutableFloatStateOf(0f) }
-    var createPullArmed by remember { mutableStateOf(false) }
-    // 回调每次重组都是新实例，当 remember 的 key 用会让连接对象每帧重建
-    val createNewChat = rememberUpdatedState(onCreateNewChat)
-    // 松手没拉满时，让进度条顺着原路退回去，而不是凭空消失
-    val createPullSettleSpec = remember { tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing) }
-    val createPullConnection = remember(state, createPullMax, scrollAnchor) {
-        object : NestedScrollConnection {
-            private var settleJob: Job? = null
-
-            // 手势重新接管：正在进行的回退立刻停手，交给下面的手写数值
-            private fun takeOverPull() {
-                settleJob?.cancel()
-                settleJob = null
-            }
-
-            // 顺着原路退回 0。带一段短动画，松手时胶囊是缩回去的，不是一下消失
-            private fun settlePullBack() {
-                createPullArmed = false
-                if (createPull <= 0f) {
-                    createPull = 0f
-                    return
-                }
-                if (settleJob?.isActive == true) return
-                val start = createPull
-                settleJob = scope.launch {
-                    animate(
-                        initialValue = start,
-                        targetValue = 0f,
-                        animationSpec = createPullSettleSpec,
-                    ) { value, _ ->
-                        createPull = value
+    val pullEnabled = settings.displaySetting.swipeUpToNewChat &&
+        onCreateNewChat != null && conversation.messageNodes.isNotEmpty()
+    val createPullMax = with(density) { 300.dp.toPx() }
+    val pull = remember(state, conversationId, pullEnabled, createPullMax) {
+        NewChatPull(createPullMax, with(density) { 12.dp.toPx() })
+    }
+    val createNewChat by rememberUpdatedState(onCreateNewChat)
+    // 回弹只影响绘制，不把上一轮未完成的距离带到下一轮。
+    var returning by remember(pull) { mutableFloatStateOf(0f) }
+    val pullObserver = if (pullEnabled) {
+        Modifier.pointerInput(pull) {
+            var settleJob: Job? = null
+            try {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (down.type != PointerType.Touch) return@awaitEachGesture
+                    settleJob?.cancel()
+                    returning = 0f
+                    pull.begin()
+                    // 在列表消费抬手前区分正常松手和系统取消，不消费触摸事件。
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull()
+                        if (change != null && change.id == down.id && change.pressed) continue
+                        val start = pull.distance
+                        val released = change != null && change.id == down.id && change.changedToUp()
+                        if (pull.finish(released && !state.canScrollForward)) {
+                            createNewChat?.invoke()
+                        } else if (start > 0f) {
+                            returning = start
+                            settleJob = scope.launch {
+                                animate(start, 0f, animationSpec = tween(240, easing = FastOutSlowInEasing)) { value, _ ->
+                                    returning = value
+                                }
+                            }
+                        }
+                        break
                     }
-                    createPull = 0f
                 }
+            } finally {
+                settleJob?.cancel()
+                returning = 0f
+                pull.finish(false)
             }
+        }
+    } else Modifier
 
+    // 跟随回复和取消置顶不依赖上滑新建开关。
+    val createPullConnection = remember(state, pull, scrollAnchor) {
+        object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) {
-                    return Offset.Zero
-                }
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y != 0f) {
                     scrollAnchor.pinned = false
                     currentFollow.input(available.y < 0f && !state.canScrollForward)
                 }
-                // 手指往反方向走（往下）：先把已经拉开的那段按位移收回去，列表先不动。
-                // 收完了才轮到列表往下滚，所以进度条是一点点退回去的，不会一碰就清零。
-                if (available.y > 0f && createPull > 0f) {
-                    // 这里没有上拉新建、或者已经离开底部：进度条不该再挂着，
-                    // 直接作废，别让它静静吃掉一段向下滚动
-                    if (createNewChat.value == null || state.canScrollForward) {
-                        takeOverPull()
-                        createPull = 0f
-                        createPullArmed = false
-                        return Offset.Zero
-                    }
-                    val retract = minOf(createPull, available.y)
-                    takeOverPull()
-                    createPull -= retract
-                    createPullArmed = createPull >= createPullMax
-                    return Offset(0f, retract)
+                if (!pullEnabled) return Offset.Zero
+                if (state.canScrollForward) {
+                    if (pull.distance > 0f) pull.finish(false)
+                    return Offset.Zero
                 }
-                // 内容不足一屏时列表两个方向都滚不动，onPostScroll 那条路不一定轮得到，
-                // 这里先把上拉这段收下来
-                if (available.y < 0f &&
-                    createNewChat.value != null &&
-                    conversationUpdated.messageNodes.isNotEmpty() &&
-                    !state.canScrollForward &&
-                    !state.canScrollBackward
-                ) {
-                    takeOverPull()
-                    createPull = (createPull - available.y).coerceAtMost(createPullMax)
-                    createPullArmed = createPull >= createPullMax
-                    return Offset(0f, available.y)
+                // 下滑先收回拉伸量；不足一屏的短会话可能没有 post-scroll。
+                if (available.y > 0f || !state.canScrollBackward) {
+                    return Offset(0f, pull.drag(available.y))
                 }
                 return Offset.Zero
             }
@@ -603,41 +592,11 @@ private fun ChatListNormal(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (source == NestedScrollSource.UserInput && consumed.y < 0f && !state.canScrollForward) {
-                    currentFollow.input(true)
-                }
-                if (createNewChat.value == null || source != NestedScrollSource.UserInput) {
-                    return Offset.Zero
-                }
-                // 到底了就算：能往下滚说明有内容且滚到了末尾；两个方向都滚不动说明内容不足一屏，
-                // 这种短会话以前被排除在外，上拉一直没反应
-                if (available.y < 0f &&
-                    !state.canScrollForward &&
-                    conversationUpdated.messageNodes.isNotEmpty()
-                ) {
-                    takeOverPull()
-                    createPull = (createPull - available.y).coerceAtMost(createPullMax)
-                    createPullArmed = createPull >= createPullMax
-                    return Offset(0f, available.y)
-                }
-                // 已经离开底部（往回滚了，或者内容变长），残留的拉伸量顺着原路退回去
-                if (createPull > 0f && state.canScrollForward) {
-                    settlePullBack()
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (createPullArmed) {
-                    createNewChat.value?.invoke()
-                    takeOverPull()
-                    createPull = 0f
-                    createPullArmed = false
-                } else {
-                    // 没拉满就松手：胶囊原路弹回，而不是直接消失
-                    settlePullBack()
-                }
-                return Velocity.Zero
+                if (source != NestedScrollSource.UserInput || state.canScrollForward) return Offset.Zero
+                if (consumed.y < 0f) currentFollow.input(true)
+                return if (pullEnabled && available.y < 0f) {
+                    Offset(0f, pull.drag(available.y))
+                } else Offset.Zero
             }
         }
     }
@@ -699,6 +658,7 @@ private fun ChatListNormal(
                     .topFadingEdge(
                         height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp),
                     )
+                    .then(pullObserver)
                     .nestedScroll(createPullConnection),
             ) {
             itemsIndexed(
@@ -972,7 +932,7 @@ private fun ChatListNormal(
             }
 
         }
-        if (onCreateNewChat != null) {
+        if (pullEnabled) {
             val trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.24f)
             val fillColor = MaterialTheme.colorScheme.onSecondaryContainer
             Surface(
@@ -980,7 +940,7 @@ private fun ChatListNormal(
                 // 拉满换色，明确告诉用户"现在松手就会新建"；
                 // 底色跟「玻璃透明度」走，0.7 的下限保证压着消息正文时还认得出是一块胶囊
                 color = glassOverlayColor(
-                    base = if (createPullArmed) {
+                    base = if (pull.armed) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.secondaryContainer
@@ -993,7 +953,7 @@ private fun ChatListNormal(
                     .padding(bottom = innerPadding.calculateBottomPadding() + 24.dp)
                     .graphicsLayer {
                         // 在图层相位读拉伸量：只重绘这一层，不重组整个列表
-                        val progress = sqrt((createPull / createPullMax).coerceIn(0f, 1f))
+                        val progress = sqrt(((pull.distance + returning) / createPullMax).coerceIn(0f, 1f))
                         alpha = progress
                         translationY = (1f - progress) * 24.dp.toPx()
                     },
@@ -1004,7 +964,7 @@ private fun ChatListNormal(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = if (createPullArmed) stringResource(R.string.chat_page_pull_release_new_chat) else stringResource(R.string.chat_page_pull_keep_pulling),
+                        text = if (pull.armed) stringResource(R.string.chat_page_pull_release_new_chat) else stringResource(R.string.chat_page_pull_keep_pulling),
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Canvas(
@@ -1013,7 +973,7 @@ private fun ChatListNormal(
                             .height(4.dp),
                     ) {
                         // 同样在绘制阶段读 state，拖动时只重画这条进度条
-                        val p = sqrt((createPull / createPullMax).coerceIn(0f, 1f))
+                        val p = sqrt(((pull.distance + returning) / createPullMax).coerceIn(0f, 1f))
                         val corner = CornerRadius(size.height / 2f)
                         drawRoundRect(color = trackColor, cornerRadius = corner)
                         drawRoundRect(

@@ -3195,6 +3195,8 @@
   <string name="chain_of_thought_summary_steps">Steps: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">Swipe Left for Conversation Map</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">Swipe left on the chat page to open the conversation map. Turn off to avoid opening it by accident while scrolling formulas or code</string>
+  <string name="setting_swipe_up_new_chat_title">Swipe up to start a new chat</string>
+  <string name="setting_swipe_up_new_chat_desc">At the bottom of a chat, pull up until the bar fills, then release.</string>
   <string name="home_page_tab_conversations">Chats</string>
   <string name="home_page_tab_assistants">Assistants</string>
   <string name="home_page_edit_assistant">Edit %1$s</string>

@@ -2701,6 +2701,8 @@
   <string name="chain_of_thought_summary_steps">Шаги: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">Смахните влево для карты диалога</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">Смахните влево на странице чата, чтобы открыть карту диалога. Выключите, чтобы избежать случайного открытия при прокрутке формул или кода.</string>
+  <string name="setting_swipe_up_new_chat_title">Смахните вверх для нового чата</string>
+  <string name="setting_swipe_up_new_chat_desc">В конце чата потяните вверх и отпустите, когда полоска заполнится.</string>
   <string name="home_page_tab_conversations">Чаты</string>
   <string name="home_page_tab_assistants">Ассистенты</string>
   <string name="home_page_edit_assistant">Изменить ассистента «%1$s»</string>

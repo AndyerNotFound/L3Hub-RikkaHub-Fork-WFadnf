@@ -2699,6 +2699,8 @@
   <string name="chain_of_thought_summary_steps">الخطوات: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">اسحب لليسار لعرض خريطة المحادثة</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">اسحب لليسار في صفحة الدردشة لفتح خريطة المحادثة. أوقف التفعيل لتجنب فتحها عن غير قصد أثناء تمرير الصيغ أو التعليمات البرمجية</string>
+  <string name="setting_swipe_up_new_chat_title">اسحب لأعلى لبدء محادثة جديدة</string>
+  <string name="setting_swipe_up_new_chat_desc">في أسفل المحادثة، اسحب لأعلى حتى يمتلئ الشريط ثم ارفع إصبعك.</string>
   <string name="home_page_tab_conversations">المحادثات</string>
   <string name="home_page_tab_assistants">المساعدون</string>
   <string name="home_page_edit_assistant">تعديل المساعد «%1$s»</string>

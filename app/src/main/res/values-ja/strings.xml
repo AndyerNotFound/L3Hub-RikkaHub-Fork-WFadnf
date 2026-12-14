@@ -2701,6 +2701,8 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="chain_of_thought_summary_steps">ステップ: %1$d</string>
   <string name="setting_display_page_swipe_to_conversation_map_title">左スワイプで会話マップ</string>
   <string name="setting_display_page_swipe_to_conversation_map_desc">チャットページを左にスワイプすると、会話マップが開きます。数式やコードのスクロール中に誤って開かないようにするには、オフにしてください</string>
+  <string name="setting_swipe_up_new_chat_title">上にスワイプして新しいチャットを開始</string>
+  <string name="setting_swipe_up_new_chat_desc">チャットの末尾で上にスワイプし、バーがいっぱいになったら指を離します。</string>
   <string name="home_page_tab_conversations">チャット</string>
   <string name="home_page_tab_assistants">アシスタント</string>
   <string name="home_page_edit_assistant">「%1$s」を編集</string>
