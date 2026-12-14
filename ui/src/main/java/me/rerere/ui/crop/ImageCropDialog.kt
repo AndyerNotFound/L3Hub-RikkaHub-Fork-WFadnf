@@ -57,6 +57,7 @@ import me.rerere.hugeicons.stroke.RotateCwSquare
 import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.ui.R
 import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 /**
  * 全屏的图片裁剪：拖动、缩放图片，拖框的边角调整范围，可以旋转 90°。
@@ -94,7 +95,7 @@ fun ImageCropDialog(
         }
     }
 
-    fun confirm(state: ImageCropState) {
+    fun confirm(state: ImageCropState, dismissThen: (() -> Unit) -> Unit) {
         if (cropping) return
         cropping = true
         scope.launch {
@@ -106,7 +107,9 @@ fun ImageCropDialog(
                         animated = state.animated,
                     )
                 }
-            }.onSuccess(onConfirm).onFailure {
+            }.onSuccess { result ->
+                dismissThen { onConfirm(result) }
+            }.onFailure {
                 Toast.makeText(context, cropFailed, Toast.LENGTH_SHORT).show()
             }
             cropping = false
@@ -121,6 +124,7 @@ fun ImageCropDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        val dismissThen = rememberDialogDismiss()
         // 对话框有自己的窗口，系统栏图标的深浅要另外跟着底色设置
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -147,8 +151,8 @@ fun ImageCropDialog(
                 CropTopBar(
                     state = current,
                     cropping = cropping,
-                    onClose = onDismiss,
-                    onConfirm = { current?.let(::confirm) },
+                    onClose = { dismissThen { onDismiss() } },
+                    onConfirm = { current?.let { confirm(it, dismissThen) } },
                 )
                 Box(
                     modifier = Modifier

@@ -62,6 +62,7 @@ import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -133,17 +134,21 @@ internal fun MessageSearchActions(vm: SearchVM) {
             title = { Text(stringResource(R.string.search_page_rebuild_index)) },
             text = { Text(stringResource(R.string.search_page_rebuild_index_desc)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        showRebuildDialog = false
-                        vm.rebuildIndex()
+                        dismissThen {
+                            showRebuildDialog = false
+                            vm.rebuildIndex()
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRebuildDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showRebuildDialog = false } }) {
                     Text(stringResource(R.string.cancel))
                 }
             }

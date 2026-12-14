@@ -78,6 +78,7 @@ import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.rememberSheetDismiss
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -415,17 +416,21 @@ private fun ToolOverrideSheet(
             title = { Text(stringResource(R.string.tool_override_action_reset)) },
             text = { Text(stringResource(R.string.tool_override_reset_confirm_text, entry.name)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        confirmReset = false
-                        onReset()
+                        dismissThen {
+                            confirmReset = false
+                            onReset()
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.tool_override_action_reset))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { confirmReset = false } }) {
                     Text(stringResource(R.string.tool_override_action_cancel))
                 }
             },

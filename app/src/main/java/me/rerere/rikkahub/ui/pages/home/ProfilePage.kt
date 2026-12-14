@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,8 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
@@ -175,7 +176,7 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
     }
 
     nicknameEditState.EditStateContent { nickname, onUpdate ->
-        AlertDialog(
+        AnimatedAlertDialog(
             onDismissRequest = { nicknameEditState.dismiss() },
             title = { Text(stringResource(R.string.chat_page_edit_nickname)) },
             text = {
@@ -188,12 +189,14 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { nicknameEditState.confirm() }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { nicknameEditState.confirm() } }) {
                     Text(stringResource(R.string.chat_page_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { nicknameEditState.dismiss() }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { nicknameEditState.dismiss() } }) {
                     Text(stringResource(R.string.chat_page_cancel))
                 }
             },

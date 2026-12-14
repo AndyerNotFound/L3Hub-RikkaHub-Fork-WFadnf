@@ -89,6 +89,7 @@ import me.rerere.rikkahub.utils.compactMagnitude
 import me.rerere.rikkahub.utils.formatCost
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import java.math.BigDecimal
@@ -205,15 +206,16 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.stats_page_export_title)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
-                        onClick = { export(pdf = false) },
+                        onClick = { dismissThen { export(pdf = false) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.stats_page_export_image))
                     }
                     TextButton(
-                        onClick = { export(pdf = true) },
+                        onClick = { dismissThen { export(pdf = true) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.stats_page_export_pdf))
@@ -222,7 +224,8 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showExportDialog = false } }) {
                     Text(stringResource(R.string.stats_page_export_cancel))
                 }
             },

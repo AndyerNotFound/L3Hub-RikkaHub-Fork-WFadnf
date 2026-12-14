@@ -100,6 +100,7 @@ import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.Tooltip
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -434,18 +435,20 @@ fun ChatDrawerContent(
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        nicknameEditState.confirm()
+                        dismissThen { nicknameEditState.confirm() }
                     }
                 ) {
                     Text(stringResource(R.string.chat_page_save))
                 }
             },
             dismissButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        nicknameEditState.dismiss()
+                        dismissThen { nicknameEditState.dismiss() }
                     }
                 ) {
                     Text(stringResource(R.string.chat_page_cancel))

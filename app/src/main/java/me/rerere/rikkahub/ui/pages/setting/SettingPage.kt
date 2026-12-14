@@ -80,6 +80,7 @@ import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.icons.DiscordIcon
 import me.rerere.ui.icons.TencentQQIcon
 import org.koin.androidx.compose.koinViewModel
@@ -211,13 +212,17 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             onDismissRequest = { showColorModeDialog = false },
             title = { Text(stringResource(R.string.setting_page_color_mode)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 ColorModeChoices(colorMode) {
-                    colorMode = it
-                    showColorModeDialog = false
+                    dismissThen {
+                        colorMode = it
+                        showColorModeDialog = false
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showColorModeDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showColorModeDialog = false } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

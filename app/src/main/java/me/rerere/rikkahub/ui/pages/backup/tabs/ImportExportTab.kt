@@ -41,6 +41,7 @@ import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
 import me.rerere.rikkahub.ui.pages.backup.components.restoreSkippedMessage
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -503,7 +504,8 @@ fun ImportExportTab(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { deepSeekImportResult = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { deepSeekImportResult = null } }) {
                     Text(stringResource(R.string.confirm))
                 }
             },

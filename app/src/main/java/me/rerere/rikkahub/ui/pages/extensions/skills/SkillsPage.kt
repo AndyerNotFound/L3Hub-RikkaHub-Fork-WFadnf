@@ -79,6 +79,7 @@ import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -524,15 +525,17 @@ private fun AddSkillDialog(
             )
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { name?.let { onConfirm(it, content) } },
+                onClick = { name?.let { dismissThen { onConfirm(it, content) } } },
                 enabled = name != null,
             ) {
                 Text(stringResource(R.string.skills_page_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -592,7 +595,8 @@ private fun ImportSkillDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !loading) { Text(stringResource(R.string.cancel)) }
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }, enabled = !loading) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

@@ -79,6 +79,7 @@ import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
@@ -520,11 +521,12 @@ private fun ImportThemeDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             Button(
                 onClick = {
                     try {
                         val theme = themeJson.decodeFromString<CustomTheme>(jsonText)
-                        onImport(theme)
+                        dismissThen { onImport(theme) }
                     } catch (e: Exception) {
                         errorMessage = e.message
                     }
@@ -535,7 +537,8 @@ private fun ImportThemeDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(android.R.string.cancel))
             }
         }

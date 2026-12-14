@@ -55,6 +55,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.utils.getActivity
 import java.io.File
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 internal val ImageRole.label: String
     @Composable get() = when (this) {
@@ -339,12 +340,14 @@ internal fun RenameSessionDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(title) }) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm(title) } }) {
                 Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.cancel))
             }
         },

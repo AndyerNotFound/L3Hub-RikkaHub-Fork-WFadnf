@@ -48,6 +48,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedBasicAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 
 /**
@@ -201,6 +202,7 @@ private fun FullScreenTextEditor(
             usePlatformDefaultWidth = false
         ),
     ) {
+        val dismissThen = rememberDialogDismiss()
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Bottom
@@ -221,8 +223,10 @@ private fun FullScreenTextEditor(
                     Row {
                         TextButton(
                             onClick = {
-                                state.setTextAndPlaceCursorAtEnd(editingText)
-                                onDismiss()
+                                dismissThen {
+                                    state.setTextAndPlaceCursorAtEnd(editingText)
+                                    onDismiss()
+                                }
                             }
                         ) {
                             Text(stringResource(R.string.text_area_save))

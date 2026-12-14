@@ -112,6 +112,7 @@ import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.Select
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
@@ -1188,15 +1189,17 @@ private fun RegexInjectionEditDialog(
         },
         confirmButton = {
             val canSave = entry.keywords.isNotEmpty() || entry.constantActive
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = onConfirm,
+                onClick = { dismissThen { onConfirm() } },
                 enabled = canSave
             ) {
                 Text(stringResource(R.string.prompt_page_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.prompt_page_cancel))
             }
         }

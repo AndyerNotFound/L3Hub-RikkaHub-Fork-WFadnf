@@ -46,6 +46,13 @@ val LocalDialogExitSpec = compositionLocalOf<FiniteAnimationSpec<Float>?> { null
  */
 val LocalDialogDismiss = compositionLocalOf<((() -> Unit) -> Unit)?> { null }
 
+/** 取当前弹窗的「播完退场再执行」入口；不在 Animated*Dialog 里时直接执行。 */
+@Composable
+fun rememberDialogDismiss(): (() -> Unit) -> Unit {
+    val dismiss = LocalDialogDismiss.current
+    return dismiss ?: { action -> action() }
+}
+
 /** 卡片从下方这么远滑上来。再远就像从屏幕外飞进来，不像原地弹出来。 */
 private val DialogSlideDistance = 24.dp
 
@@ -63,7 +70,10 @@ private class DialogMotion(
 )
 
 @Composable
-private fun rememberDialogMotion(onDismissRequest: () -> Unit): DialogMotion {
+private fun rememberDialogMotion(
+    onDismissRequest: () -> Unit,
+    canDismiss: () -> Boolean = { true },
+): DialogMotion {
     val enterSpec = LocalDialogEnterSpec.current ?: MaterialTheme.motionScheme.defaultSpatialSpec()
     val exitSpec = LocalDialogExitSpec.current ?: MaterialTheme.motionScheme.defaultSpatialSpec()
     val progress = remember { Animatable(0f) }
@@ -102,7 +112,15 @@ private fun rememberDialogMotion(onDismissRequest: () -> Unit): DialogMotion {
     return DialogMotion(
         progress = { progress.value },
         isClosing = { closing },
-        requestDismiss = { closing = true },
+        requestDismiss = {
+            if (!closing) {
+                if (canDismiss()) {
+                    closing = true
+                } else {
+                    dismiss.value()
+                }
+            }
+        },
         dismissThen = { action ->
             if (!closing) {
                 pendingAction = action
@@ -212,9 +230,11 @@ fun AnimatedDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
     modifier: Modifier = Modifier,
+    // 返回键 / 点外部触发关闭时先问一声：false 表示这次只是转成确认，不播退场
+    canDismiss: () -> Boolean = { true },
     content: @Composable () -> Unit,
 ) {
-    val motion = rememberDialogMotion(onDismissRequest)
+    val motion = rememberDialogMotion(onDismissRequest, canDismiss)
     Dialog(
         onDismissRequest = motion.requestDismiss,
         properties = properties,

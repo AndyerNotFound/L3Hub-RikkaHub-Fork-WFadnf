@@ -28,6 +28,7 @@ import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.Instant
 import java.util.Locale
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
 fun TranslationHistoryHeader(
@@ -58,17 +59,21 @@ fun TranslationHistoryHeader(
             title = { Text(stringResource(R.string.translator_page_clear_history_title)) },
             text = { Text(stringResource(R.string.translator_page_clear_history_message)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        onClear()
-                        showClearDialog = false
+                        dismissThen {
+                            onClear()
+                            showClearDialog = false
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.translator_page_clear_history))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showClearDialog = false } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

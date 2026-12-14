@@ -31,6 +31,7 @@ import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 /**
  * 权限请求说明对话框
@@ -47,6 +48,7 @@ internal fun PermissionRationaleDialog(
     AnimatedDialog(
         onDismissRequest = onCancel,
     ) {
+        val dismissThen = rememberDialogDismiss()
         Card(
             modifier = modifier
                 .fillMaxWidth()
@@ -121,14 +123,14 @@ internal fun PermissionRationaleDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onCancel,
+                            onClick = { dismissThen { onCancel() } },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
 
                         Button(
-                            onClick = onProceed, // 这里会跳转到设置
+                            onClick = { dismissThen { onProceed() } }, // 这里会跳转到设置
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(stringResource(R.string.permission_go_to_settings))
@@ -141,14 +143,14 @@ internal fun PermissionRationaleDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onCancel,
+                            onClick = { dismissThen { onCancel() } },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
 
                         Button(
-                            onClick = onProceed,
+                            onClick = { dismissThen { onProceed() } },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(stringResource(R.string.confirm))

@@ -68,6 +68,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.mirrorForRtl
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.rikkahub.utils.toLocalString
 import java.time.LocalDate
 import java.time.ZoneId
@@ -481,17 +482,21 @@ internal fun RenameConversationDialog(
             )
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
                 onClick = {
-                    onSave(title.trim())
-                    onDismiss()
+                    dismissThen {
+                        onSave(title.trim())
+                        onDismiss()
+                    }
                 },
             ) {
                 Text(stringResource(R.string.chat_page_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.chat_page_cancel))
             }
         },

@@ -87,6 +87,7 @@ import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.DotLoading
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -684,12 +685,14 @@ private fun ToolDenyReasonDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(reason) }) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm(reason) } }) {
                 Text(stringResource(R.string.chat_message_tool_deny))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(android.R.string.cancel))
             }
         }

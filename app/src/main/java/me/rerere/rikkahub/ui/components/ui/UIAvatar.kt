@@ -73,6 +73,7 @@ import me.rerere.rikkahub.ui.hooks.rememberAvatarShape
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.crop.NormalizedCrop
 import org.koin.compose.koinInject
 import java.security.MessageDigest
@@ -305,11 +306,14 @@ fun UIAvatar(
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
                         if (urlInput.isNotBlank()) {
-                            onUpdate?.invoke(Avatar.Image(urlInput.trim()))
-                            showUrlInput = false
+                            dismissThen {
+                                onUpdate?.invoke(Avatar.Image(urlInput.trim()))
+                                showUrlInput = false
+                            }
                         }
                     }
                 ) {
@@ -317,9 +321,10 @@ fun UIAvatar(
                 }
             },
             dismissButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        showUrlInput = false
+                        dismissThen { showUrlInput = false }
                     }
                 ) {
                     Text(stringResource(id = R.string.avatar_cancel))

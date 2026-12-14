@@ -52,6 +52,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import java.io.File
 
 /**
@@ -151,6 +152,7 @@ private fun VideoPlayerDialogContent(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val dismissThen = rememberDialogDismiss()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -204,7 +206,7 @@ private fun VideoPlayerDialogContent(
                 }
             }
             IconButton(
-                onClick = onDismissRequest,
+                onClick = { dismissThen { onDismissRequest() } },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)

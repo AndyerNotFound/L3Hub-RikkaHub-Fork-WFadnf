@@ -73,6 +73,7 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -290,10 +291,13 @@ fun SettingPreferencesNetworkPage(embedded: Boolean = false, vm: SettingVM = koi
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        saveProxy()
-                        proxyDialogVisible = false
+                        dismissThen {
+                            saveProxy()
+                            proxyDialogVisible = false
+                        }
                     },
                     enabled = !proxyUrlInvalid,
                 ) {
@@ -543,12 +547,14 @@ private fun RetryValueDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value) }) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm(value) } }) {
                 Text(stringResource(R.string.common_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.common_cancel))
             }
         },

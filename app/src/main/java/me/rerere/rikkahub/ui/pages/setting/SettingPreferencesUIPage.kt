@@ -92,6 +92,7 @@ import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import me.rerere.workspace.HostPaths
 import org.koin.androidx.compose.koinViewModel
@@ -960,16 +961,17 @@ private fun DisplayModePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.setting_display_page_display_mode_title)) },
         text = {
+            val dismissThen = rememberDialogDismiss()
             Column {
                 DisplayMode.entries.forEach { mode ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(mode) }
+                            .clickable { dismissThen { onSelect(mode) } }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = mode == selected, onClick = { onSelect(mode) })
+                        RadioButton(selected = mode == selected, onClick = { dismissThen { onSelect(mode) } })
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(mode.label)
@@ -984,7 +986,8 @@ private fun DisplayModePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(android.R.string.cancel))
             }
         },

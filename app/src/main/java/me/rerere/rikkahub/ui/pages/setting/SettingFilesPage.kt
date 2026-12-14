@@ -88,6 +88,7 @@ import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,16 +121,19 @@ fun SettingFilesPage(
             title = { Text(stringResource(R.string.setting_files_page_delete_file_title)) },
             text = { Text(target.displayName) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        scope.launch {
-                            val ok = filesManager.delete(target.id, deleteFromDisk = true)
-                            if (ok) {
-                                toaster.show(deletedToast)
-                            } else {
-                                toaster.show(deleteFailedToast)
+                        dismissThen {
+                            scope.launch {
+                                val ok = filesManager.delete(target.id, deleteFromDisk = true)
+                                if (ok) {
+                                    toaster.show(deletedToast)
+                                } else {
+                                    toaster.show(deleteFailedToast)
+                                }
+                                pendingDelete = null
                             }
-                            pendingDelete = null
                         }
                     }
                 ) {
@@ -137,7 +141,8 @@ fun SettingFilesPage(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { pendingDelete = null } }) {
                     Text(stringResource(R.string.setting_files_page_cancel_action))
                 }
             }

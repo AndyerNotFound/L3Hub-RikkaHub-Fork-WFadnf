@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -12,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +28,8 @@ import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
 @Composable
 internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) {
@@ -38,15 +43,26 @@ internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        Icon(
-            if (filter.byFolder) HugeIcons.Folder01 else HugeIcons.Clock01,
-            stringResource(if (filter.byFolder) R.string.home_page_by_folder else R.string.home_page_by_time),
-            Modifier.size(21.dp),
+        Crossfade(
+            targetState = filter.byFolder,
+            animationSpec = rememberEffectsSpec<Float>(),
+            label = "homeSortIcon",
+        ) { byFolder ->
+            Icon(
+                if (byFolder) HugeIcons.Folder01 else HugeIcons.Clock01,
+                stringResource(if (byFolder) R.string.home_page_by_folder else R.string.home_page_by_time),
+                Modifier.size(21.dp),
+            )
+        }
+        val arrowRotation by animateFloatAsState(
+            targetValue = if (filter.ascending) 180f else 0f,
+            animationSpec = rememberSpatialSpec<Float>(),
+            label = "homeSortArrow",
         )
         Icon(
             HugeIcons.ArrowDown01,
             stringResource(if (filter.ascending) R.string.home_page_ascending else R.string.home_page_descending),
-            Modifier.size(15.dp).rotate(if (filter.ascending) 180f else 0f),
+            Modifier.size(15.dp).rotate(arrowRotation),
         )
     }
 }

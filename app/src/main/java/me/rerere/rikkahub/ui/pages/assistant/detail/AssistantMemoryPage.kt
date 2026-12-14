@@ -95,6 +95,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -309,20 +310,24 @@ private fun MemorySettingsTab(
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     enabled = interval != null,
                     onClick = {
-                        interval?.let {
-                            onUpdateAssistant(assistant.copy(timeReminderIntervalMinutes = it))
+                        dismissThen {
+                            interval?.let {
+                                onUpdateAssistant(assistant.copy(timeReminderIntervalMinutes = it))
+                            }
+                            showTimeReminderIntervalDialog = false
                         }
-                        showTimeReminderIntervalDialog = false
                     },
                 ) {
                     Text(stringResource(R.string.assistant_page_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTimeReminderIntervalDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showTimeReminderIntervalDialog = false } }) {
                     Text(stringResource(R.string.assistant_page_cancel))
                 }
             },

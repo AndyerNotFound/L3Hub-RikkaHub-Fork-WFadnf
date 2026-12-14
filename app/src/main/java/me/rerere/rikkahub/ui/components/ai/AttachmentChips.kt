@@ -109,11 +109,13 @@ internal fun MediaFileInputRow(
             images = images.map { it.url },
             initialPage = images.indexOf(start).coerceAtLeast(0),
             onDismissRequest = { previewing = null },
-            actions = { page ->
+            actions = { page, dismissThen ->
                 IconButton(
                     onClick = {
-                        previewing = null
-                        drawingOn = images.getOrNull(page)
+                        dismissThen {
+                            previewing = null
+                            drawingOn = images.getOrNull(page)
+                        }
                     }
                 ) {
                     Icon(

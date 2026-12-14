@@ -53,6 +53,7 @@ import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -272,15 +273,17 @@ private fun EditWorkspaceDialog(
             )
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { onConfirm(trimmedName) },
+                onClick = { dismissThen { onConfirm(trimmedName) } },
                 enabled = name.isNotBlank() && !isDuplicate,
             ) {
                 Text(stringResource(R.string.common_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.common_cancel))
             }
         },

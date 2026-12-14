@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -30,15 +31,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +56,7 @@ import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
 import me.rerere.ui.components.SeparateWindowContent
@@ -256,8 +261,26 @@ private fun EmojiModifierPicker(
     onEmojiSelected: (Emoji) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val enterSpec = rememberSpatialSpec<Float>()
+    val progress = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val dismissRequest = rememberUpdatedState(onDismiss)
+    val closeThen: (() -> Unit) -> Unit = { action ->
+        if (!closing) {
+            pendingAction = action
+            closing = true
+        }
+    }
+    LaunchedEffect(closing) {
+        progress.animateTo(if (closing) 0f else 1f, enterSpec)
+        if (!closing) return@LaunchedEffect
+        val action = pendingAction
+        pendingAction = null
+        action?.invoke() ?: dismissRequest.value()
+    }
     Popup(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!closing) closing = true },
         properties = PopupProperties(
             focusable = true,
             dismissOnBackPress = true,
@@ -265,11 +288,17 @@ private fun EmojiModifierPicker(
         )
     ) {
         SeparateWindowContent {
-
             Surface(
                 modifier = Modifier
                     .wrapContentSize()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .graphicsLayer {
+                        val shown = progress.value
+                        alpha = shown.coerceIn(0f, 1f)
+                        val scale = 0.92f + 0.08f * shown
+                        scaleX = scale
+                        scaleY = scale
+                    },
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
@@ -288,7 +317,7 @@ private fun EmojiModifierPicker(
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clickable { onEmojiSelected(variant) }
+                                    .clickable { closeThen { onEmojiSelected(variant) } }
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                                 contentAlignment = Alignment.Center

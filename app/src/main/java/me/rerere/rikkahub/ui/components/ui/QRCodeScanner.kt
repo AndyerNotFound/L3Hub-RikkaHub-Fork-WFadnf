@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import me.rerere.rikkahub.ui.style.IconButton
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 /**
  * 全屏扫描二维码，识别到内容后回调一次 [onResult]。
@@ -77,9 +79,13 @@ fun QRCodeScannerDialog(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var dialogDismiss by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
-        if (!granted) onPermissionDenied()
+        if (!granted) {
+            val dismiss = dialogDismiss
+            if (dismiss != null) dismiss { onPermissionDenied() } else onPermissionDenied()
+        }
     }
     LaunchedEffect(Unit) {
         if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
@@ -89,13 +95,18 @@ fun QRCodeScannerDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        val dismissThen = rememberDialogDismiss()
+        SideEffect { dialogDismiss = dismissThen }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
             if (hasPermission) {
-                CameraScanner(onResult = onResult, modifier = Modifier.fillMaxSize())
+                CameraScanner(
+                    onResult = { result -> dismissThen { onResult(result) } },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
             Box(
                 modifier = Modifier
@@ -104,7 +115,7 @@ fun QRCodeScannerDialog(
                     .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
             )
             IconButton(
-                onClick = onDismissRequest,
+                onClick = { dismissThen { onDismissRequest() } },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -52,6 +50,9 @@ import me.rerere.hugeicons.stroke.Redo
 import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.hugeicons.stroke.Undo
 import me.rerere.ui.R
+import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 /**
  * 全屏的画板：用手指或触控笔画一张草图，确认后得到一张图片。
@@ -70,6 +71,8 @@ fun SketchDialog(
     val scope = rememberCoroutineScope()
     val state = remember { SketchState(aspectRatio) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    // 外层的退场入口：舍弃确认框在另一个窗口里，也要能把画板一起滑出去
+    val outerDismiss = remember { DialogDismissHandle() }
 
     val loadFailed = stringResource(R.string.sketch_dialog_image_load_failed)
     suspend fun loadBackground(uri: Uri) {
@@ -93,14 +96,18 @@ fun SketchDialog(
         if (state.isBlank) onDismiss() else confirmDiscard = true
     }
 
-    Dialog(
+    AnimatedDialog(
         onDismissRequest = { close() },
         properties = DialogProperties(
             dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
+        // 画了东西时返回只是转成舍弃确认，不先把画板滑走
+        canDismiss = { state.isBlank },
     ) {
+        val dismissSketch = rememberDialogDismiss()
+        SideEffect { outerDismiss.dismiss = dismissSketch }
         // 对话框有自己的窗口，系统栏图标的深浅要另外跟着画板的底色设置
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -126,13 +133,22 @@ fun SketchDialog(
             ) {
                 SketchTopBar(
                     state = state,
-                    onClose = { close() },
+                    onClose = {
+                        if (state.isBlank) {
+                            dismissSketch { onDismiss() }
+                        } else {
+                            confirmDiscard = true
+                        }
+                    },
                     onChooseImage = {
                         imagePicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    onConfirm = { onConfirm(state.toResult()) },
+                    onConfirm = {
+                        val result = state.toResult()
+                        dismissSketch { onConfirm(result) }
+                    },
                 )
                 Box(
                     modifier = Modifier
@@ -161,22 +177,31 @@ fun SketchDialog(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
+        AnimatedAlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.sketch_dialog_discard_title)) },
             text = { Text(stringResource(R.string.sketch_dialog_discard_message)) },
             confirmButton = {
+                val dismissAlert = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        confirmDiscard = false
-                        onDismiss()
+                        dismissAlert {
+                            confirmDiscard = false
+                            val dismissSketch = outerDismiss.dismiss
+                            if (dismissSketch != null) {
+                                dismissSketch { onDismiss() }
+                            } else {
+                                onDismiss()
+                            }
+                        }
                     },
                 ) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
+                val dismissAlert = rememberDialogDismiss()
+                TextButton(onClick = { dismissAlert { confirmDiscard = false } }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -217,4 +242,9 @@ private fun SketchTopBar(
             Icon(HugeIcons.Tick02, contentDescription = stringResource(android.R.string.ok))
         }
     }
+}
+
+/** 外层弹窗的「播完退场再执行」入口，供同一组合里的确认框转交关闭动作。 */
+private class DialogDismissHandle {
+    var dismiss: ((() -> Unit) -> Unit)? = null
 }

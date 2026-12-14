@@ -74,6 +74,7 @@ import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -370,15 +371,17 @@ private fun EditFileDialog(
             )
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             if (readOnly) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.skill_detail_page_close)) }
+                TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.skill_detail_page_close)) }
             } else {
-                TextButton(onClick = { onConfirm(content) }) { Text(stringResource(R.string.skill_detail_page_save)) }
+                TextButton(onClick = { dismissThen { onConfirm(content) } }) { Text(stringResource(R.string.skill_detail_page_save)) }
             }
         },
         dismissButton = {
             if (!readOnly) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -427,15 +430,17 @@ private fun AddFileDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { onConfirm(fileName.trim(), content) },
+                onClick = { dismissThen { onConfirm(fileName.trim(), content) } },
                 enabled = fileName.isNotBlank() && !fileNameError,
             ) {
                 Text(stringResource(R.string.skill_detail_page_create))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

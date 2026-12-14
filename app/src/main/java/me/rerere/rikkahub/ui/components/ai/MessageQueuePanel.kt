@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -27,6 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
@@ -57,11 +64,32 @@ internal fun MessageQueueSheet(
     onEdit: (Uuid) -> Unit,
     onResume: () -> Unit,
 ) {
-    val messages = state.userMessages
+    // 收起动画期间消息可能已经被删除或编辑完，用最后一份非空内容把退场演完
+    var shownState by remember { mutableStateOf(state) }
+    LaunchedEffect(state) {
+        if (state.userMessages.isNotEmpty()) shownState = state
+    }
+    val messages = shownState.userMessages
     val editing = messages.any { it.isEditing }
     if (messages.isEmpty()) {
         LaunchedEffect(Unit) { onDismiss() }
         return
+    }
+    val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    val hideThen: (() -> Unit)? -> Unit = { action ->
+        if (!closing) {
+            closing = true
+            scope.launch {
+                sheetState.hide()
+                action?.invoke()
+                onDismiss()
+            }
+        }
+    }
+    LaunchedEffect(state.userMessages.isEmpty()) {
+        if (state.userMessages.isEmpty()) hideThen(null)
     }
     val list = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(list) { from, to ->
@@ -69,18 +97,21 @@ internal fun MessageQueueSheet(
         val target = to.key as? Uuid ?: return@rememberReorderableLazyListState
         onMove(source, target)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("chat_message_queue")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(
-                        if (state.paused) R.string.chat_page_queue_paused_count else R.string.chat_page_queue_pending_count,
+                        if (shownState.paused) R.string.chat_page_queue_paused_count else R.string.chat_page_queue_pending_count,
                         messages.size,
                     ),
                     Modifier.weight(1f).padding(vertical = 12.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (state.paused) {
+                if (shownState.paused) {
                     TextButton(onClick = onResume) { Text(stringResource(R.string.chat_page_queue_resume)) }
                 }
             }
@@ -134,8 +165,7 @@ internal fun MessageQueueSheet(
                                         }
                                     },
                                     modifier = Modifier.weight(1f).clickable(enabled = !editing) {
-                                        onEdit(message.id)
-                                        onDismiss()
+                                        hideThen { onEdit(message.id) }
                                     }.padding(vertical = 16.dp),
                                     maxLines = 3, overflow = TextOverflow.Ellipsis,
                                 )

@@ -50,6 +50,7 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 /** 分页：0 是快捷消息，1 是引导提示词 */
@@ -131,6 +132,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                         quickMessage = quickMessage,
                         onEdit = { editTarget = quickMessage },
                         onDelete = { deleteTarget = quickMessage },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -190,10 +192,11 @@ private fun QuickMessageCard(
     quickMessage: QuickMessage,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     SettingsItemSurface(
         onClick = onEdit,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
@@ -274,15 +277,17 @@ private fun EditQuickMessageDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { onConfirm(quickMessageTitle.trim(), quickMessageContent.trim()) },
+                onClick = { dismissThen { onConfirm(quickMessageTitle.trim(), quickMessageContent.trim()) } },
                 enabled = quickMessageTitle.isNotBlank() && quickMessageContent.isNotBlank(),
             ) {
                 Text(stringResource(R.string.assistant_page_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.cancel))
             }
         },

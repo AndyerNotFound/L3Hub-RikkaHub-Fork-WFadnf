@@ -87,6 +87,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.ui.components.AnimatedBasicAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.compose.koinInject
 
 internal fun composerVerticalPadding(lineHeight: Dp, progress: Float): Dp =
@@ -468,6 +469,7 @@ internal fun FullScreenEditor(
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false
         ),
     ) {
+        val dismissThen = rememberDialogDismiss()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -495,7 +497,7 @@ internal fun FullScreenEditor(
                     Row {
                         TextButton(
                             onClick = {
-                                onDone()
+                                dismissThen { onDone() }
                             }) {
                             Text(stringResource(R.string.chat_page_save))
                         }

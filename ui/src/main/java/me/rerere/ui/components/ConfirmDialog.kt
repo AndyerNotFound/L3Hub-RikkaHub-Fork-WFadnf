@@ -1,7 +1,5 @@
 package me.rerere.ui.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,21 +18,21 @@ fun RikkaConfirmDialog(
         return
     }
 
-    SeparateWindowContent { AlertDialog(
+    AnimatedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = text,
-        containerColor = AlertDialogDefaults.containerColor,
-        tonalElevation = AlertDialogDefaults.TonalElevation,
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen(onConfirm) }) {
                 Text(confirmText)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen(onDismiss) }) {
                 Text(dismissText)
             }
         }
-    ) }
+    )
 }

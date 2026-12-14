@@ -20,6 +20,7 @@ import me.rerere.rikkahub.ui.hooks.ExporterState
 import me.rerere.rikkahub.ui.style.OutlinedCard
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
 fun <T> ExportDialog(
@@ -31,11 +32,14 @@ fun <T> ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text(title ?: stringResource(R.string.export_title)) },
         text = {
+            val dismissThen = rememberDialogDismiss()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedCard(
                     onClick = {
-                        exporter.exportToFile()
-                        onDismiss()
+                        dismissThen {
+                            exporter.exportToFile()
+                            onDismiss()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -62,8 +66,10 @@ fun <T> ExportDialog(
                 }
                 OutlinedCard(
                     onClick = {
-                        exporter.exportAndShare()
-                        onDismiss()
+                        dismissThen {
+                            exporter.exportAndShare()
+                            onDismiss()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -91,7 +97,8 @@ fun <T> ExportDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.export_cancel))
             }
         }

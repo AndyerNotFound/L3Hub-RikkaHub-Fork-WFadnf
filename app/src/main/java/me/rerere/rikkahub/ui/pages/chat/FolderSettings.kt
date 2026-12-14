@@ -38,6 +38,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 
@@ -100,16 +101,20 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        drawerVm.renameFolder(folder.id, name)
-                        settings.rename = null
+                        dismissThen {
+                            drawerVm.renameFolder(folder.id, name)
+                            settings.rename = null
+                        }
                     },
                     enabled = name.isNotBlank()
                 ) { Text(stringResource(R.string.chat_page_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { settings.rename = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { settings.rename = null } }) {
                     Text(stringResource(R.string.chat_page_cancel))
                 }
             }
@@ -123,10 +128,11 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
             title = { Text(stringResource(R.string.chat_page_delete_folder)) },
             text = { Text(stringResource(R.string.chat_page_delete_folder_confirm, folder.name)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
                         if (drawerVm.deleteFolder(folder.id)) {
-                            settings.delete = null
+                            dismissThen { settings.delete = null }
                         } else {
                             toaster.show(context.getString(R.string.chat_page_delete_folder_generating), type = ToastType.Warning)
                         }
@@ -134,7 +140,8 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
                 ) { Text(stringResource(R.string.chat_page_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { settings.delete = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { settings.delete = null } }) {
                     Text(stringResource(R.string.chat_page_cancel))
                 }
             }

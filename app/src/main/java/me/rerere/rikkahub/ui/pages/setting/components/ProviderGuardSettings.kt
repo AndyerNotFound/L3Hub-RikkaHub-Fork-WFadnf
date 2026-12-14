@@ -91,6 +91,7 @@ import me.rerere.rikkahub.utils.formatCost
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.compose.koinInject
 
 private val LOCK_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -644,6 +645,7 @@ private fun ProviderQuotaRefreshCard(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.setting_provider_guard_refresh)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(
                     modifier = Modifier
                         .heightIn(max = 420.dp)
@@ -654,8 +656,10 @@ private fun ProviderQuotaRefreshCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onGuardChange(guard.copy(quotaRefreshSeconds = seconds))
-                                    showDialog = false
+                                    dismissThen {
+                                        onGuardChange(guard.copy(quotaRefreshSeconds = seconds))
+                                        showDialog = false
+                                    }
                                 }
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -663,8 +667,10 @@ private fun ProviderQuotaRefreshCard(
                             RadioButton(
                                 selected = guard.quotaRefreshSeconds == seconds,
                                 onClick = {
-                                    onGuardChange(guard.copy(quotaRefreshSeconds = seconds))
-                                    showDialog = false
+                                    dismissThen {
+                                        onGuardChange(guard.copy(quotaRefreshSeconds = seconds))
+                                        showDialog = false
+                                    }
                                 },
                             )
                             Text(intervalLabel(context, seconds))
@@ -673,7 +679,8 @@ private fun ProviderQuotaRefreshCard(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDialog = false } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

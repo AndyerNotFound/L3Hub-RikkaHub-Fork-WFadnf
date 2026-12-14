@@ -109,6 +109,7 @@ import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.OutlinedNumberInput
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -204,12 +205,14 @@ private fun CancelDialog(
         title = { Text(stringResource(R.string.imggen_page_cancel_generation_title)) },
         text = { Text(stringResource(R.string.imggen_page_cancel_generation_message)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm() } }) {
                 Text(stringResource(R.string.imggen_page_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.imggen_page_cancel))
             }
         }
@@ -574,32 +577,36 @@ private fun ImageGalleryScreen(
             title = { Text(stringResource(R.string.imggen_page_delete_images_title)) },
             text = { Text(stringResource(R.string.imggen_page_delete_images_message, selectedImages.size)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(onClick = {
-                    showDeleteDialog = false
-                    isDeleting = true
-                    val images = selectedImages.values.toList()
-                    scope.launch {
-                        try {
-                            val failed = vm.deleteImages(images)
-                            selectedImages = failed.associateBy { it.id }
-                            selectionMode = failed.isNotEmpty()
-                            toaster.show(
-                                message = if (failed.isEmpty()) context.getString(R.string.imggen_page_delete_images_success, images.size)
-                                else context.getString(
-                                    R.string.imggen_page_delete_images_failed,
-                                    images.size - failed.size,
-                                    failed.size
-                                ),
-                                type = if (failed.isEmpty()) ToastType.Success else ToastType.Error
-                            )
-                        } finally {
-                            isDeleting = false
+                    dismissThen {
+                        showDeleteDialog = false
+                        isDeleting = true
+                        val images = selectedImages.values.toList()
+                        scope.launch {
+                            try {
+                                val failed = vm.deleteImages(images)
+                                selectedImages = failed.associateBy { it.id }
+                                selectionMode = failed.isNotEmpty()
+                                toaster.show(
+                                    message = if (failed.isEmpty()) context.getString(R.string.imggen_page_delete_images_success, images.size)
+                                    else context.getString(
+                                        R.string.imggen_page_delete_images_failed,
+                                        images.size - failed.size,
+                                        failed.size
+                                    ),
+                                    type = if (failed.isEmpty()) ToastType.Success else ToastType.Error
+                                )
+                            } finally {
+                                isDeleting = false
+                            }
                         }
                     }
                 }) { Text(stringResource(R.string.imggen_page_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.imggen_page_cancel)) }
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDeleteDialog = false } }) { Text(stringResource(R.string.imggen_page_cancel)) }
             }
         )
     }

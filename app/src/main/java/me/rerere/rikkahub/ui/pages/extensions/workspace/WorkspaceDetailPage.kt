@@ -132,6 +132,7 @@ import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.WorkspaceFileEntry
@@ -359,7 +360,8 @@ fun WorkspaceDetailPage(id: String) {
             title = { Text(stringResource(R.string.workspace_detail_export_result)) },
             text = { Text(result, modifier = Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = vm::dismissExportResult) { Text(stringResource(R.string.common_confirm)) }
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen(vm::dismissExportResult) }) { Text(stringResource(R.string.common_confirm)) }
             },
         )
     }
@@ -399,7 +401,8 @@ fun WorkspaceDetailPage(id: String) {
             title = { Text(stringResource(R.string.workspace_detail_rootfs_install_failed)) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = vm::dismissInstallError) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen(vm::dismissInstallError) }) {
                     Text(stringResource(R.string.common_confirm))
                 }
             },
@@ -412,7 +415,8 @@ fun WorkspaceDetailPage(id: String) {
             title = { Text(stringResource(R.string.workspace_detail_settings_save_failed)) },
             text = { Text(message.ifBlank { stringResource(R.string.workspace_detail_settings_save_failed) }) },
             confirmButton = {
-                TextButton(onClick = vm::dismissSettingsError) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen(vm::dismissSettingsError) }) {
                     Text(stringResource(R.string.common_confirm))
                 }
             },
@@ -703,15 +707,17 @@ private fun InstallRootfsDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { onConfirm(url.trim()) },
+                onClick = { dismissThen { onConfirm(url.trim()) } },
                 enabled = url.isNotBlank(),
             ) {
                 Text(stringResource(R.string.common_install))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.common_cancel))
             }
         },

@@ -64,6 +64,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -121,17 +122,21 @@ fun WorkspaceTerminalPage(id: String) {
                     Text(stringResource(R.string.workspace_terminal_close_confirm_message))
                 },
                 confirmButton = {
+                    val dismissThen = rememberDialogDismiss()
                     TextButton(
                         onClick = {
-                            root?.let { sessionManager.closeTab(it, pendingCloseTab.id) }
-                            pendingCloseTabId = null
+                            dismissThen {
+                                root?.let { sessionManager.closeTab(it, pendingCloseTab.id) }
+                                pendingCloseTabId = null
+                            }
                         },
                     ) {
                         Text(stringResource(R.string.workspace_terminal_close))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingCloseTabId = null }) {
+                    val dismissThen = rememberDialogDismiss()
+                    TextButton(onClick = { dismissThen { pendingCloseTabId = null } }) {
                         Text(stringResource(R.string.common_cancel))
                     }
                 },

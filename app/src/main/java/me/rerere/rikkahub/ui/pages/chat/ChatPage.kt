@@ -139,6 +139,7 @@ import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -1517,17 +1518,21 @@ private fun ChatPageContent(
                 title = { Text(stringResource(R.string.chat_page_compress_before_send_title)) },
                 text = { Text(stringResource(R.string.chat_page_compress_before_send_desc)) },
                 confirmButton = {
+                    val dismissThen = rememberDialogDismiss()
                     TextButton(
                         onClick = {
-                            showCompressAndSendDialog = false
-                            sendActions.submit()
+                            dismissThen {
+                                showCompressAndSendDialog = false
+                                sendActions.submit()
+                            }
                         }
                     ) {
                         Text(stringResource(R.string.chat_page_compress_and_send))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showCompressAndSendDialog = false }) {
+                    val dismissThen = rememberDialogDismiss()
+                    TextButton(onClick = { dismissThen { showCompressAndSendDialog = false } }) {
                         Text(stringResource(R.string.assistant_page_cancel))
                     }
                 },

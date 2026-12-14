@@ -71,6 +71,7 @@ import me.rerere.rikkahub.utils.hasDeviceCredential
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 
@@ -732,16 +733,17 @@ private fun LanguagePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.setting_page_language)) },
         text = {
+            val dismissThen = rememberDialogDismiss()
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 (listOf("") + AppLanguage.supportedTags).forEach { tag ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(tag) }
+                            .clickable { dismissThen { onSelect(tag) } }
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = tag == selected, onClick = { onSelect(tag) })
+                        RadioButton(selected = tag == selected, onClick = { dismissThen { onSelect(tag) } })
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (tag.isBlank()) {
@@ -755,7 +757,8 @@ private fun LanguagePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(android.R.string.cancel))
             }
         },

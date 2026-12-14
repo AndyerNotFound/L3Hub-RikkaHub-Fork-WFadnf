@@ -65,6 +65,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.workspace.ssh.SshAuthType
 import me.rerere.workspace.ssh.SshRemoteDirIssue
 import org.koin.androidx.compose.koinViewModel
@@ -350,14 +351,18 @@ fun WorkspaceSshEditorPage(id: String?) {
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 if (state.canSaveAnyway) {
-                    TextButton(onClick = vm::saveAnyway) { Text(stringResource(R.string.workspace_ssh_editor_save_anyway)) }
+                    TextButton(onClick = { dismissThen(vm::saveAnyway) }) { Text(stringResource(R.string.workspace_ssh_editor_save_anyway)) }
                 } else {
-                    TextButton(onClick = vm::dismissError) { Text(stringResource(R.string.confirm)) }
+                    TextButton(onClick = { dismissThen(vm::dismissError) }) { Text(stringResource(R.string.confirm)) }
                 }
             },
             dismissButton = if (state.canSaveAnyway) {
-                { TextButton(onClick = vm::dismissError) { Text(stringResource(R.string.cancel)) } }
+                {
+                    val dismissThen = rememberDialogDismiss()
+                    TextButton(onClick = { dismissThen(vm::dismissError) }) { Text(stringResource(R.string.cancel)) }
+                }
             } else {
                 null
             },
@@ -512,20 +517,22 @@ private fun HostKeyDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             if (changed) {
                 Button(
-                    onClick = onTrust,
+                    onClick = { dismissThen { onTrust() } },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) { Text(stringResource(R.string.workspace_ssh_editor_trust_new_key)) }
             } else {
-                TextButton(onClick = onTrust) { Text(stringResource(R.string.workspace_ssh_editor_trust_continue)) }
+                TextButton(onClick = { dismissThen { onTrust() } }) { Text(stringResource(R.string.workspace_ssh_editor_trust_continue)) }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

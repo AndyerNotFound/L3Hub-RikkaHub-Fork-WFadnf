@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -57,7 +58,8 @@ fun WeekdayPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.confirm))
             }
         },

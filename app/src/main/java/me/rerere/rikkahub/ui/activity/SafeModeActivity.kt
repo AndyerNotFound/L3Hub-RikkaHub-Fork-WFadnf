@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -73,6 +72,7 @@ import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.rememberSheetDismiss
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.time.LocalDateTime
@@ -318,22 +318,26 @@ class SafeModeActivity : ComponentActivity() {
                 }
 
                 if (showImportConfirm) {
-                    AlertDialog(
+                    AnimatedAlertDialog(
                         onDismissRequest = { showImportConfirm = false },
                         title = { Text(stringResource(R.string.backup_page_local_backup_import)) },
                         text = { Text(stringResource(R.string.backup_page_import_overwrite_confirm)) },
                         confirmButton = {
+                            val dismissThen = rememberDialogDismiss()
                             TextButton(
                                 onClick = {
-                                    showImportConfirm = false
-                                    importLauncher.launch(arrayOf("application/zip"))
+                                    dismissThen {
+                                        showImportConfirm = false
+                                        importLauncher.launch(arrayOf("application/zip"))
+                                    }
                                 }
                             ) {
                                 Text(stringResource(R.string.confirm))
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showImportConfirm = false }) {
+                            val dismissThen = rememberDialogDismiss()
+                            TextButton(onClick = { dismissThen { showImportConfirm = false } }) {
                                 Text(stringResource(R.string.cancel))
                             }
                         },

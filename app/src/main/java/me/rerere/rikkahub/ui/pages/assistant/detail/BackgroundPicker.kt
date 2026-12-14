@@ -40,6 +40,7 @@ import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.crop.NormalizedCrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -177,13 +178,16 @@ fun BackgroundPicker(
                 Text(stringResource(R.string.assistant_page_select_background))
             },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
                         onClick = {
-                            showPickOption = false
-                            imagePickerLauncher.launch("image/*")
+                            dismissThen {
+                                showPickOption = false
+                                imagePickerLauncher.launch("image/*")
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -191,8 +195,10 @@ fun BackgroundPicker(
                     }
                     Button(
                         onClick = {
-                            showPickOption = false
-                            videoPickerLauncher.launch("video/*")
+                            dismissThen {
+                                showPickOption = false
+                                videoPickerLauncher.launch("video/*")
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -200,9 +206,11 @@ fun BackgroundPicker(
                     }
                     Button(
                         onClick = {
-                            showPickOption = false
-                            urlInput = ""
-                            showUrlInput = true
+                            dismissThen {
+                                showPickOption = false
+                                urlInput = ""
+                                showUrlInput = true
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -211,8 +219,10 @@ fun BackgroundPicker(
                     if (background != null) {
                         Button(
                             onClick = {
-                                showPickOption = false
-                                onUpdate(null, null, false)
+                                dismissThen {
+                                    showPickOption = false
+                                    onUpdate(null, null, false)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -222,9 +232,10 @@ fun BackgroundPicker(
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        showPickOption = false
+                        dismissThen { showPickOption = false }
                     }
                 ) {
                     Text(stringResource(R.string.assistant_page_cancel))
@@ -252,11 +263,14 @@ fun BackgroundPicker(
                 )
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
                         if (urlInput.isNotBlank()) {
-                            onUpdate(urlInput.trim(), null, false)
-                            showUrlInput = false
+                            dismissThen {
+                                onUpdate(urlInput.trim(), null, false)
+                                showUrlInput = false
+                            }
                         }
                     }
                 ) {
@@ -264,9 +278,10 @@ fun BackgroundPicker(
                 }
             },
             dismissButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        showUrlInput = false
+                        dismissThen { showUrlInput = false }
                     }
                 ) {
                     Text(stringResource(R.string.assistant_page_cancel))

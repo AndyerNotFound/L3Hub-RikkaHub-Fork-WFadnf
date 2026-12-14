@@ -35,6 +35,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.RadioButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 // 模型与提供商绑定的设置块：Key 分组、账号分组、内置工具
 
@@ -75,13 +76,16 @@ internal fun ModelKeyGroupSetting(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.setting_provider_page_model_key_group)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                onModelChange(model.copy(apiKeys = emptyList()))
-                                showDialog = false
+                                dismissThen {
+                                    onModelChange(model.copy(apiKeys = emptyList()))
+                                    showDialog = false
+                                }
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -94,8 +98,10 @@ internal fun ModelKeyGroupSetting(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onModelChange(model.copy(apiKeys = listOf(key)))
-                                    showDialog = false
+                                    dismissThen {
+                                        onModelChange(model.copy(apiKeys = listOf(key)))
+                                        showDialog = false
+                                    }
                                 }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -112,7 +118,8 @@ internal fun ModelKeyGroupSetting(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDialog = false } }) {
                     Text(stringResource(R.string.close))
                 }
             },
@@ -157,13 +164,16 @@ internal fun ModelAccountGroupSetting(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.setting_provider_page_model_account_group)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                onModelChange(model.copy(accountIds = emptyList()))
-                                showDialog = false
+                                dismissThen {
+                                    onModelChange(model.copy(accountIds = emptyList()))
+                                    showDialog = false
+                                }
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -176,8 +186,10 @@ internal fun ModelAccountGroupSetting(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onModelChange(model.copy(accountIds = listOf(binding.id)))
-                                    showDialog = false
+                                    dismissThen {
+                                        onModelChange(model.copy(accountIds = listOf(binding.id)))
+                                        showDialog = false
+                                    }
                                 }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +206,8 @@ internal fun ModelAccountGroupSetting(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDialog = false } }) {
                     Text(stringResource(R.string.close))
                 }
             },

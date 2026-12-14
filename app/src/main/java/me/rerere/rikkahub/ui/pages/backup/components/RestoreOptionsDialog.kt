@@ -28,6 +28,7 @@ import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.ConnectedMultiChoiceButtons
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 // 对话框里的顺序按使用频率排：聊天记录、资源文件、设置
 private val RESTORE_ITEM_ORDER = listOf(
@@ -118,15 +119,17 @@ internal fun RestoreOptionsDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
-                onClick = { onConfirm(RestoreOptions(items = items, mode = mode)) },
+                onClick = { dismissThen { onConfirm(RestoreOptions(items = items, mode = mode)) } },
                 enabled = items.isNotEmpty(),
             ) {
                 Text(stringResource(R.string.backup_page_restore_now))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismissRequest() } }) {
                 Text(stringResource(R.string.cancel))
             }
         },

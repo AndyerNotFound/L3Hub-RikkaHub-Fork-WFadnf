@@ -90,6 +90,7 @@ import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 
@@ -291,13 +292,16 @@ private fun SettingProviderConfigPage(
             onDismissRequest = { showGroupDialog = false },
             title = { Text(stringResource(R.string.setting_provider_group_title)) },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                assignGroup(null)
-                                showGroupDialog = false
+                                dismissThen {
+                                    assignGroup(null)
+                                    showGroupDialog = false
+                                }
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -310,8 +314,10 @@ private fun SettingProviderConfigPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    assignGroup(name)
-                                    showGroupDialog = false
+                                    dismissThen {
+                                        assignGroup(name)
+                                        showGroupDialog = false
+                                    }
                                 }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -340,19 +346,23 @@ private fun SettingProviderConfigPage(
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     enabled = newGroupName.isNotBlank(),
                     onClick = {
-                        assignGroup(newGroupName.trim())
-                        newGroupName = ""
-                        showGroupDialog = false
+                        dismissThen {
+                            assignGroup(newGroupName.trim())
+                            newGroupName = ""
+                            showGroupDialog = false
+                        }
                     },
                 ) {
                     Text(stringResource(R.string.setting_provider_group_create))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showGroupDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showGroupDialog = false } }) {
                     Text(stringResource(R.string.assistant_page_cancel))
                 }
             },
@@ -388,20 +398,23 @@ private fun SettingProviderConfigPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (proxyUrl != null) {
+                        val dismissThen = rememberDialogDismiss()
                         TextButton(
                             onClick = {
-                                vm.updateSettings { latest ->
-                                    if (proxyHost == null) {
-                                        latest
-                                    } else {
-                                        latest.copy(
-                                            providerProxies = latest.providerProxies - proxyHost,
-                                            providerProxyUsernames = latest.providerProxyUsernames - proxyHost,
-                                            providerProxyPasswords = latest.providerProxyPasswords - proxyHost,
-                                        )
+                                dismissThen {
+                                    vm.updateSettings { latest ->
+                                        if (proxyHost == null) {
+                                            latest
+                                        } else {
+                                            latest.copy(
+                                                providerProxies = latest.providerProxies - proxyHost,
+                                                providerProxyUsernames = latest.providerProxyUsernames - proxyHost,
+                                                providerProxyPasswords = latest.providerProxyPasswords - proxyHost,
+                                            )
+                                        }
                                     }
+                                    showProxyDialog = false
                                 }
-                                showProxyDialog = false
                             },
                         ) {
                             Text(stringResource(R.string.setting_provider_proxy_clear))
@@ -410,38 +423,42 @@ private fun SettingProviderConfigPage(
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        val host = proxyHost
-                        if (host != null) {
-                            vm.updateSettings { latest ->
-                                latest.copy(
-                                    providerProxies = if (proxyInput.isBlank()) {
-                                        latest.providerProxies - host
-                                    } else {
-                                        latest.providerProxies + (host to proxyInput.trim())
-                                    },
-                                    providerProxyUsernames = if (proxyInput.isBlank() || proxyUsername.isBlank()) {
-                                        latest.providerProxyUsernames - host
-                                    } else {
-                                        latest.providerProxyUsernames + (host to proxyUsername.trim())
-                                    },
-                                    providerProxyPasswords = if (proxyInput.isBlank() || proxyPassword.isBlank()) {
-                                        latest.providerProxyPasswords - host
-                                    } else {
-                                        latest.providerProxyPasswords + (host to proxyPassword)
-                                    },
-                                )
+                        dismissThen {
+                            val host = proxyHost
+                            if (host != null) {
+                                vm.updateSettings { latest ->
+                                    latest.copy(
+                                        providerProxies = if (proxyInput.isBlank()) {
+                                            latest.providerProxies - host
+                                        } else {
+                                            latest.providerProxies + (host to proxyInput.trim())
+                                        },
+                                        providerProxyUsernames = if (proxyInput.isBlank() || proxyUsername.isBlank()) {
+                                            latest.providerProxyUsernames - host
+                                        } else {
+                                            latest.providerProxyUsernames + (host to proxyUsername.trim())
+                                        },
+                                        providerProxyPasswords = if (proxyInput.isBlank() || proxyPassword.isBlank()) {
+                                            latest.providerProxyPasswords - host
+                                        } else {
+                                            latest.providerProxyPasswords + (host to proxyPassword)
+                                        },
+                                    )
+                                }
                             }
+                            showProxyDialog = false
                         }
-                        showProxyDialog = false
                     },
                 ) {
                     Text(stringResource(R.string.assistant_page_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showProxyDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showProxyDialog = false } }) {
                     Text(stringResource(R.string.assistant_page_cancel))
                 }
             },
@@ -595,15 +612,19 @@ private fun SettingProviderConfigPage(
                 Text(stringResource(R.string.setting_provider_page_delete_dialog_text))
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDeleteDialog = false } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        showDeleteDialog = false
-                        onDelete()
+                        dismissThen {
+                            showDeleteDialog = false
+                            onDelete()
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.delete))

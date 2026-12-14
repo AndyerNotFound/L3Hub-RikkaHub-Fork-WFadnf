@@ -40,6 +40,7 @@ import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.oauth.CustomTabsOAuthAuthorizationLauncher
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.AccountLoginStatus
 import me.rerere.rikkahub.data.ai.account.ProviderAccountManager
@@ -180,16 +181,20 @@ internal fun ProviderConfigureAccount(
             title = { Text(stringResource(R.string.setting_provider_page_sign_out)) },
             text = { Text(stringResource(R.string.setting_provider_page_sign_out_confirm)) },
             dismissButton = {
-                TextButton(onClick = { pendingLogout = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { pendingLogout = null } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        pendingLogout = null
-                        commitDraft()
-                        scope.launch { accountManager.logout(provider.id, binding.id) }
+                        dismissThen {
+                            pendingLogout = null
+                            commitDraft()
+                            scope.launch { accountManager.logout(provider.id, binding.id) }
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.setting_provider_page_sign_out))

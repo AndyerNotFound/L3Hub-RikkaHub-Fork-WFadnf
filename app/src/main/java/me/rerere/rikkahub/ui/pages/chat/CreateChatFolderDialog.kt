@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
 internal fun CreateChatFolderDialog(onDismissRequest: () -> Unit, onCreate: (String) -> Unit) {
@@ -30,13 +31,17 @@ internal fun CreateChatFolderDialog(onDismissRequest: () -> Unit, onCreate: (Str
             )
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(enabled = folderName.isNotBlank(), onClick = {
-                onCreate(folderName)
-                onDismissRequest()
+                dismissThen {
+                    onCreate(folderName)
+                    onDismissRequest()
+                }
             }) { Text(stringResource(R.string.chat_page_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.chat_page_cancel)) }
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismissRequest() } }) { Text(stringResource(R.string.chat_page_cancel)) }
         },
     )
 }

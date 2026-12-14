@@ -59,6 +59,7 @@ import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.OutlinedNumberInput
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -248,17 +249,19 @@ private fun AddProviderDialog(
             }
         },
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
                 onClick = {
                     val instance = SearchServiceOptions.FACTORIES.getValue(selectedType)()
-                    onConfirm(instance)
+                    dismissThen { onConfirm(instance) }
                 }
             ) {
                 Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(R.string.cancel))
             }
         }

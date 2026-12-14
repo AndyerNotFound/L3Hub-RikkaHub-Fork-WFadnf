@@ -97,6 +97,7 @@ import me.rerere.rikkahub.utils.ImageUtils
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -469,6 +470,7 @@ private fun ImportProviderButton(
                 )
             },
             text = {
+                val dismissThen = rememberDialogDismiss()
                 Column(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
@@ -485,8 +487,10 @@ private fun ImportProviderButton(
                         // 主要操作：扫描二维码
                         Button(
                             onClick = {
-                                showImportDialog = false
-                                showScanner = true
+                                dismissThen {
+                                    showImportDialog = false
+                                    showScanner = true
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -514,12 +518,14 @@ private fun ImportProviderButton(
                         // 次要操作：从相册选择
                         OutlinedButton(
                             onClick = {
-                                showImportDialog = false
-                                pickImageLauncher.launch(
-                                    androidx.activity.result.PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                dismissThen {
+                                    showImportDialog = false
+                                    pickImageLauncher.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                                        )
                                     )
-                                )
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -548,8 +554,9 @@ private fun ImportProviderButton(
             },
             confirmButton = {},
             dismissButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
-                    onClick = { showImportDialog = false },
+                    onClick = { dismissThen { showImportDialog = false } },
                     shape = MaterialTheme.shapes.large
                 ) {
                     Text(

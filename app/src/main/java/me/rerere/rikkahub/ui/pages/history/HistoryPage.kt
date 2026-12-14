@@ -61,6 +61,7 @@ import me.rerere.rikkahub.utils.toLocalDateTime
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Tooltip
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -200,18 +201,22 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
             title = { Text(stringResource(R.string.history_page_delete_all_conversations)) },
             text = { Text(stringResource(R.string.history_page_delete_all_confirmation)) },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        vm.deleteAllConversations()
-                        showDeleteAllDialog = false
+                        dismissThen {
+                            vm.deleteAllConversations()
+                            showDeleteAllDialog = false
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.history_page_delete))
                 }
             },
             dismissButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
-                    onClick = { showDeleteAllDialog = false }
+                    onClick = { dismissThen { showDeleteAllDialog = false } }
                 ) {
                     Text(stringResource(R.string.history_page_cancel))
                 }

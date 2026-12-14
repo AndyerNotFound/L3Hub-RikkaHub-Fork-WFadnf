@@ -115,6 +115,7 @@ import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -765,16 +766,18 @@ private fun SlotColorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(color.argbLong()) }) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm(color.argbLong()) } }) {
                 Text(stringResource(R.string.setting_theme_page_save))
             }
         },
         dismissButton = {
+            val dismissThen = rememberDialogDismiss()
             Row {
-                TextButton(onClick = { onConfirm(null) }) {
+                TextButton(onClick = { dismissThen { onConfirm(null) } }) {
                     Text(stringResource(R.string.setting_palette_page_slot_follow_role))
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = { dismissThen { onDismiss() } }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -913,12 +916,14 @@ private fun PaletteColorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(color.argbLong()) }) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onConfirm(color.argbLong()) } }) {
                 Text(stringResource(R.string.setting_theme_page_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen { onDismiss() } }) {
                 Text(stringResource(android.R.string.cancel))
             }
         },

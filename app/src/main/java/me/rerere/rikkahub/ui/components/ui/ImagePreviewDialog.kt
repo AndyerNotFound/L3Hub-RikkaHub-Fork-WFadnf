@@ -29,6 +29,7 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.ui.components.AnimatedDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
 
@@ -36,8 +37,8 @@ import org.koin.compose.koinInject
 fun ImagePreviewDialog(
     images: List<String>,
     initialPage: Int = 0,
-    // 底部操作栏里额外的按钮，参数是当前页
-    actions: @Composable RowScope.(page: Int) -> Unit = {},
+    // 底部操作栏里额外的按钮，参数是当前页和「播完退场再执行」的关闭入口
+    actions: @Composable RowScope.(page: Int, dismissThen: (() -> Unit) -> Unit) -> Unit = { _, _ -> },
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -53,6 +54,7 @@ fun ImagePreviewDialog(
             usePlatformDefaultWidth = false
         )
     ) {
+        val dismissThen = rememberDialogDismiss()
         Box {
             ImagePager(
                 modifier = Modifier.fillMaxSize(),
@@ -94,7 +96,7 @@ fun ImagePreviewDialog(
                 ) {
                     Icon(HugeIcons.Download01, null, tint = Color.White)
                 }
-                actions(state.currentPage)
+                actions(state.currentPage, dismissThen)
             }
         }
     }

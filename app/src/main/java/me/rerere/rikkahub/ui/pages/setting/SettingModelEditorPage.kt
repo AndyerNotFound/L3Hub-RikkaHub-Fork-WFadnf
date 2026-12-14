@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
@@ -365,8 +367,14 @@ private fun ModelSettingsWideForm(
                 .weight(1f)
                 .fillMaxHeight(),
         ) {
-            when (selectedTab) {
-                ModelFormTab.BASIC -> Column(
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = rememberEffectsSpec<Float>(),
+                modifier = Modifier.fillMaxSize(),
+                label = "modelFormTab",
+            ) { tab ->
+                when (tab) {
+                    ModelFormTab.BASIC -> Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
@@ -396,13 +404,14 @@ private fun ModelSettingsWideForm(
                     ModelOtherOptions(model, onModelChange)
                 }
 
-                ModelFormTab.BUILT_IN_TOOLS -> BuiltInToolsSettings(
-                    tools = model.tools,
-                    onUpdateTools = { tools ->
-                        onModelChange(model.copy(tools = tools))
-                    },
-                    parentProvider = parentProvider,
-                )
+                    ModelFormTab.BUILT_IN_TOOLS -> BuiltInToolsSettings(
+                        tools = model.tools,
+                        onUpdateTools = { tools ->
+                            onModelChange(model.copy(tools = tools))
+                        },
+                        parentProvider = parentProvider,
+                    )
+                }
             }
         }
     }

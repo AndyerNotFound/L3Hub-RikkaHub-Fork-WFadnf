@@ -82,6 +82,7 @@ import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -276,17 +277,21 @@ private fun McpServerItem(
                 }
             },
             confirmButton = {
+                val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        context.writeClipboardText(fullText)
-                        errorDetail = null
+                        dismissThen {
+                            context.writeClipboardText(fullText)
+                            errorDetail = null
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.copy))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { errorDetail = null }) {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { errorDetail = null } }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

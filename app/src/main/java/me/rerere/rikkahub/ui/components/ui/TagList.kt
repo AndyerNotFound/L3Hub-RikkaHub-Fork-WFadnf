@@ -36,6 +36,7 @@ import me.rerere.rikkahub.data.model.Tag
 import me.rerere.rikkahub.ui.style.TextButton
 import kotlin.uuid.Uuid
 import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
 fun TagsInput(
@@ -108,6 +109,7 @@ fun TagsInput(
         }, title = {
             Text(stringResource(R.string.tag_input_dialog_title))
         }, text = {
+            val dismissThen = rememberDialogDismiss()
             Column {
                 // 显示现有标签列表（如果有未选择的标签）
                 if (unselectedTags.isNotEmpty()) {
@@ -127,10 +129,12 @@ fun TagsInput(
                         unselectedTags.forEach { tag ->
                             InputChip(
                                 onClick = {
-                                    onValueChange(value + tag.id, tags)
-                                    showAddDialog = false
-                                    tagName = ""
-                                    showError = false
+                                    dismissThen {
+                                        onValueChange(value + tag.id, tags)
+                                        showAddDialog = false
+                                        tagName = ""
+                                        showError = false
+                                    }
                                 }, label = { Text(tag.name) }, selected = false
                             )
                         }
@@ -172,6 +176,7 @@ fun TagsInput(
                 }
             }
         }, confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
                 onClick = {
                     if (tagName.isNotBlank()) {
@@ -183,12 +188,14 @@ fun TagsInput(
                             // 如果存在同名标签，显示错误信息
                             showError = true
                         } else {
-                            // 创建新标签
-                            val newTag = Tag(id = Uuid.random(), name = trimmedName)
-                            onValueChange(value + newTag.id, tags + newTag)
-                            showAddDialog = false
-                            tagName = ""
-                            showError = false
+                            dismissThen {
+                                // 创建新标签
+                                val newTag = Tag(id = Uuid.random(), name = trimmedName)
+                                onValueChange(value + newTag.id, tags + newTag)
+                                showAddDialog = false
+                                tagName = ""
+                                showError = false
+                            }
                         }
                     }
                 }, enabled = tagName.isNotBlank()
@@ -196,11 +203,14 @@ fun TagsInput(
                 Text(stringResource(R.string.confirm))
             }
         }, dismissButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(
                 onClick = {
-                    showAddDialog = false
-                    tagName = ""
-                    showError = false
+                    dismissThen {
+                        showAddDialog = false
+                        tagName = ""
+                        showError = false
+                    }
                 }) {
                 Text(stringResource(R.string.cancel))
             }
