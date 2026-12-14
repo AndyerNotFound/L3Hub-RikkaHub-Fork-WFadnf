@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,34 +71,10 @@ import kotlin.uuid.Uuid
 fun SearchPage(vm: SearchVM = koinViewModel()) {
     val navController = LocalNavController.current
     val focusRequester = remember { FocusRequester() }
-    var showRebuildDialog by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
-    }
-
-    if (showRebuildDialog) {
-        AnimatedAlertDialog(
-            onDismissRequest = { showRebuildDialog = false },
-            title = { Text(stringResource(R.string.search_page_rebuild_index)) },
-            text = { Text(stringResource(R.string.search_page_rebuild_index_desc)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showRebuildDialog = false
-                        vm.rebuildIndex()
-                    }
-                ) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRebuildDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
     }
 
     Scaffold(
@@ -106,19 +83,7 @@ fun SearchPage(vm: SearchVM = koinViewModel()) {
                 navigationIcon = { BackButton() },
                 title = { Text(stringResource(R.string.search_page_title)) },
                 actions = {
-                    SortMenuButton(
-                        current = vm.sortOrder,
-                        onSortChange = { vm.onSortChange(it) },
-                    )
-                    IconButton(
-                        onClick = { showRebuildDialog = true },
-                        enabled = !vm.isRebuilding,
-                    ) {
-                        Icon(
-                            HugeIcons.Refresh01,
-                            contentDescription = stringResource(R.string.search_page_rebuild_button)
-                        )
-                    }
+                    MessageSearchActions(vm)
                 },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
@@ -148,102 +113,150 @@ fun SearchPage(vm: SearchVM = koinViewModel()) {
                 ),
             )
 
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
-            ) {
-                MessageSearchScope.entries.forEachIndexed { index, scope ->
-                    SegmentedButton(
-                        colors = glassSegmentedButtonColors(),
-                        selected = vm.searchScope == scope,
-                        onClick = { vm.onScopeChange(scope) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = MessageSearchScope.entries.size,
-                        ),
-                    ) {
-                        Text(
-                            stringResource(
-                                when (scope) {
-                                    MessageSearchScope.CURRENT_ASSISTANT -> R.string.search_page_scope_current_assistant
-                                    MessageSearchScope.ALL_ASSISTANTS -> R.string.search_page_scope_all_assistants
-                                }
-                            )
-                        )
+            MessageSearchResults(vm) { result ->
+                navigateToChatPage(
+                    navController,
+                    chatId = Uuid.parse(result.conversationId),
+                    nodeId = Uuid.parse(result.nodeId),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MessageSearchActions(vm: SearchVM) {
+    var showRebuildDialog by remember { mutableStateOf(false) }
+    if (showRebuildDialog) {
+        AnimatedAlertDialog(
+            onDismissRequest = { showRebuildDialog = false },
+            title = { Text(stringResource(R.string.search_page_rebuild_index)) },
+            text = { Text(stringResource(R.string.search_page_rebuild_index_desc)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRebuildDialog = false
+                        vm.rebuildIndex()
                     }
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRebuildDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    SortMenuButton(
+        current = vm.sortOrder,
+        onSortChange = { vm.onSortChange(it) },
+    )
+    IconButton(
+        onClick = { showRebuildDialog = true },
+        enabled = !vm.isRebuilding,
+    ) {
+        Icon(
+            HugeIcons.Refresh01,
+            contentDescription = stringResource(R.string.search_page_rebuild_button)
+        )
+    }
+}
+
+@Composable
+internal fun ColumnScope.MessageSearchResults(vm: SearchVM, onOpen: (MessageSearchResult) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp),
+    ) {
+        MessageSearchScope.entries.forEachIndexed { index, scope ->
+            SegmentedButton(
+                colors = glassSegmentedButtonColors(),
+                selected = vm.searchScope == scope,
+                onClick = { vm.onScopeChange(scope) },
+                shape = SegmentedButtonDefaults.itemShape(
+                    index = index,
+                    count = MessageSearchScope.entries.size,
+                ),
+            ) {
+                Text(
+                    stringResource(
+                        when (scope) {
+                            MessageSearchScope.CURRENT_ASSISTANT -> R.string.search_page_scope_current_assistant
+                            MessageSearchScope.ALL_ASSISTANTS -> R.string.search_page_scope_all_assistants
+                        }
+                    )
+                )
+            }
+        }
+    }
+
+    Box(modifier = Modifier.weight(1f)) {
+        if (vm.isLoading || vm.isRebuilding) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        when {
+            vm.isRebuilding -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val (current, total) = vm.rebuildProgress
+                    Text(
+                        text = if (total > 0) stringResource(
+                            R.string.search_page_rebuilding,
+                            current,
+                            total
+                        ) else stringResource(R.string.search_page_rebuilding_simple),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            vm.searchQuery.isBlank() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_page_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            Box(modifier = Modifier.weight(1f)) {
-                if (vm.isLoading || vm.isRebuilding) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            vm.results.isEmpty() && !vm.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_page_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
 
-                when {
-                    vm.isRebuilding -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val (current, total) = vm.rebuildProgress
-                            Text(
-                                text = if (total > 0) stringResource(
-                                    R.string.search_page_rebuilding,
-                                    current,
-                                    total
-                                ) else stringResource(R.string.search_page_rebuilding_simple),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    vm.searchQuery.isBlank() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.search_page_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    vm.results.isEmpty() && !vm.isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.search_page_no_results),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            items(vm.results) { result ->
-                                SearchResultItem(
-                                    result = result,
-                                    onClick = {
-                                        navigateToChatPage(
-                                            navController,
-                                            chatId = Uuid.parse(result.conversationId),
-                                            nodeId = Uuid.parse(result.nodeId),
-                                        )
-                                    }
-                                )
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(vm.results) { result ->
+                        SearchResultItem(
+                            result = result,
+                            onClick = {
+                                onOpen(result)
                             }
-                        }
+                        )
                     }
                 }
             }

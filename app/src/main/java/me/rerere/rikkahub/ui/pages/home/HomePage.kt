@@ -37,8 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -73,12 +70,9 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.MessageAdd01
-import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserSettings01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
@@ -159,7 +153,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             Column(modifier = Modifier.statusBarsPadding()) {
                 HomeSearchBar(
                     settings = settings,
-                    onSearch = { navController.navigate(Screen.MessageSearch) },
                     onProfile = { navController.navigate(Screen.Profile) },
                 )
                 SectionHeader(
@@ -298,51 +291,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             },
             onDismiss = { showAssistantPicker = false },
         )
-    }
-}
-
-// 顶部的搜索栏：点击进入消息搜索页，右侧头像进入个人页
-@Composable
-private fun HomeSearchBar(
-    settings: Settings,
-    onSearch: () -> Unit,
-    onProfile: () -> Unit,
-) {
-    val nickname = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) }
-    Surface(
-        onClick = onSearch,
-        shape = SearchBarDefaults.inputFieldShape,
-        color = SearchBarDefaults.colors().containerColor,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(SearchBarDefaults.InputFieldHeight),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = HugeIcons.Search01,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = stringResource(R.string.chat_page_search_chats),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            UIAvatar(
-                name = nickname,
-                value = settings.displaySetting.userAvatar,
-                onClick = onProfile,
-                modifier = Modifier.size(36.dp),
-            )
-        }
     }
 }
 
