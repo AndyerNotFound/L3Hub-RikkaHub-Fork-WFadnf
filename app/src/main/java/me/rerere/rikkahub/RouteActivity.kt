@@ -17,11 +17,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -495,21 +490,10 @@ open class RouteActivity : ComponentActivity() {
                         sceneStrategies = listOf(listDetailStrategy),
                         // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
                         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                        transitionSpec = {
-                            if (backStack.size == 1) fadeIn() togetherWith fadeOut()
-                            else {
-                                slideInHorizontally { it } togetherWith
-                                    slideOutHorizontally { -it / 2 } + scaleOut(targetScale = 0.7f) + fadeOut()
-                            }
-                        },
-                        popTransitionSpec = {
-                            slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn() togetherWith
-                                slideOutHorizontally { it }
-                        },
-                        predictivePopTransitionSpec = {
-                            slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn() togetherWith
-                                slideOutHorizontally { it }
-                        },
+                        // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
+                        transitionSpec = { routeEnter(targetState.previousEntries.isEmpty()) },
+                        popTransitionSpec = { routeReturn() },
+                        predictivePopTransitionSpec = { routeReturn() },
                         entryProvider = { key ->
                             val screen = key as Screen
                             val metadata = when (screen) {
@@ -520,8 +504,7 @@ open class RouteActivity : ComponentActivity() {
                                 is Screen.Chat -> if (imMode) {
                                     ListDetailSceneStrategy.detailPane()
                                 } else {
-                                    NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() } +
-                                        NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() }
+                                    chatRouteTransitions
                                 }
                                 else -> emptyMap()
                             }
