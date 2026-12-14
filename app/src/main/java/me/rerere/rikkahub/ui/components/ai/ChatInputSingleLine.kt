@@ -2,10 +2,10 @@ package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
@@ -41,26 +41,36 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 internal val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 @Composable
-internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, unit: Dp) {
+internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expanded: Boolean) {
+    val name = model?.displayName ?: stringResource(R.string.model_list_select_model)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(unit), contentAlignment = Alignment.Center) {
-            AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(24.dp))
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+            AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(32.dp), color = Color.Transparent)
         }
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val availableWidth = maxWidth
-            val compact = availableWidth < 72.dp
+        AnimatedContent(
+            targetState = Triple(expanded, reasoning, name),
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+            transitionSpec = {
+                (slideInVertically(tween(200)) { it } + fadeIn(tween(160))) togetherWith
+                    (slideOutVertically(tween(200)) { -it } + fadeOut(tween(160)))
+            },
+            label = "composerModel",
+        ) { (open, level, title) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (reasoning != null && availableWidth >= 24.dp) {
-                    if (compact) {
-                        Icon(reasoning.icon(), reasoning.badgeText(), Modifier.size(16.dp))
+                if (level != null) {
+                    if (open) {
+                        Text(
+                            level.badgeText(), color = level.indicatorColor(), maxLines = 1,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     } else {
-                        Text(reasoning.badgeText(), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Icon(level.icon(), level.badgeText(), Modifier.size(16.dp), tint = level.indicatorColor())
                     }
                 }
-                if (!compact || (reasoning == null && availableWidth >= 36.dp)) {
+                if (open) {
                     Text(
-                        model?.displayName ?: stringResource(R.string.model_list_select_model),
-                        Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
+                        title, Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
                         style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
                     )
                 }

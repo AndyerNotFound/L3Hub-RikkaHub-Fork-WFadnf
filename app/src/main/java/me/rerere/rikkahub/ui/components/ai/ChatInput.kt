@@ -31,9 +31,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -330,7 +335,7 @@ fun ChatInput(
     fun sendMessage() {
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
-        if (loading && state.isEmpty()) onCancelClick() else onSendClick()
+        if (!state.isEmpty()) onSendClick()
     }
 
     fun sendMessageWithoutAnswer() {
@@ -342,6 +347,8 @@ fun ChatInput(
     // 键盘动画期间 inset 每帧都在变；这里连带「是否可见」也不读进组合，
     // 只在收起来的那一下交还焦点，输入区不跟着键盘动画重组
     val imeInsets = WindowInsets.ime
+    val safe = WindowInsets.safeDrawing
+    val nav = WindowInsets.navigationBars
     val imeStart = WindowInsets.imeAnimationSource
     val imeEnd = WindowInsets.imeAnimationTarget
     val imeProgress by remember(imeInsets, imeStart, imeEnd, density) {
@@ -445,7 +452,16 @@ fun ChatInput(
                         Modifier
                     },
                 )
-                // 全宽模式下输入框贴到屏幕左右边，键盘 inset 与导航栏 inset 仍然保留
+                .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
+                // Reserve headroom without adding a permanent status-bar-sized spacer.
+                .layout { measurable, constraints ->
+                    val deferred = if (deferImeInset && applyWindowInsets) {
+                        (imeInsets.getBottom(this) - nav.getBottom(this)).coerceAtLeast(0)
+                    } else 0
+                    val cap = constraints.maxHeight - safe.getTop(this) - 8.dp.roundToPx() - deferred
+                    val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
+                    layout(child.width, child.height) { child.placeRelative(0, 0) }
+                }
                 .then(if (singleLine) Modifier.padding(horizontal = margin) else Modifier.adaptiveHorizontalPadding(8.dp))
                 .padding(bottom = (if (singleLine) margin else 8.dp) + liftedBy)
                 // 内容贴底对齐：输入框向上长高时按钮的屏幕位置不动。
@@ -760,8 +776,9 @@ fun ChatInput(
                                         resume = onResumeMessageQueue,
                                         more = onMoreClick,
                                         selectModel = { showReasoningPicker = true },
-                                        model = { unit ->
-                                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, unit)
+                                        hasReasoning = reasoningSupported,
+                                        model = {
+                                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
                                         },
                                         quick = { width, last ->
                                             QuickMessageButton(
@@ -777,12 +794,10 @@ fun ChatInput(
                                             onSendMessage = { sendMessage() },
                                             modifier = Modifier.fillMaxWidth(),
                                             showQuickMessageButton = false,
-                                            fullscreenOnOverflow = true,
                                             guideMessages = guideMessages,
                                             onAddGuidance = onAddGuidance,
                                             onSendAsGuidance = onSendAsGuidance,
                                             singleLineExpansion = SingleLineExpansion(
-                                                expanded = expanded,
                                                 progress = expandProgress,
                                                 collapsedStart = start,
                                                 collapsedEnd = end,
@@ -805,6 +820,7 @@ fun ChatInput(
                                     }
                                 } else {
                                     TextInputRow(
+                                        modifier = Modifier.weight(1f, fill = false),
                                         state = state,
                                         assistant = assistant,
                                         completionProviders = completionProviders,

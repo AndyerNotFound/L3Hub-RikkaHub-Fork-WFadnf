@@ -8,7 +8,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -33,6 +38,7 @@ import me.rerere.rikkahub.R
 
 internal data class ComposerActions(val running: Boolean, val draft: Boolean, val queued: Boolean) {
     val send = running || draft
+    val tapSends = draft && !running
     val interject = queued || (running && draft)
 }
 
@@ -51,9 +57,24 @@ internal fun JoinedAction(
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val down by source.collectIsPressedAsState()
-    val start by androidx.compose.animation.core.animateDpAsState(if (first || down) 24.dp else 4.dp, tween(if (down) 90 else 180))
-    val end by androidx.compose.animation.core.animateDpAsState(if (last || down) 24.dp else 4.dp, tween(if (down) 90 else 180))
+    // A ripple can emit Press and Release within a single frame on a quick tap.
+    var down by remember { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        source.interactions.filterIsInstance<PressInteraction>().collectLatest { event ->
+            when (event) {
+                is PressInteraction.Press -> down = true
+                is PressInteraction.Release -> {
+                    delay(90)
+                    down = false
+                }
+                is PressInteraction.Cancel -> down = false
+                else -> Unit
+            }
+        }
+    }
+    val motion = spring<Dp>(dampingRatio = 1f, stiffness = if (down) 1200f else 480f)
+    val start by animateDpAsState(if (first || down) 24.dp else 4.dp, motion)
+    val end by animateDpAsState(if (last || down) 24.dp else 4.dp, motion)
     val colors = MaterialTheme.colorScheme
     val (bg, fg) = when {
         stop -> colors.error to colors.onError
@@ -97,7 +118,8 @@ internal fun ComposerRow(
     resume: () -> Unit,
     more: () -> Unit,
     selectModel: () -> Unit,
-    model: @Composable (Dp) -> Unit,
+    hasReasoning: Boolean,
+    model: @Composable () -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
     field: @Composable (Dp, Dp) -> Unit,
 ) {
@@ -106,11 +128,13 @@ internal fun ComposerRow(
         val recordingSlot = reveal(mic)
         val interrupt = reveal(actions.interject)
         val extras = sending + recordingSlot + interrupt
-        val rowWidth = maxOf(maxWidth, 48.dp * (3f + extras) + 2.dp * (2f + extras))
         val unit = 48.dp
         val right = unit + (unit + 2.dp) * extras
-        val spare = (maxWidth - unit * 2 - right - 4.dp).coerceAtLeast(0.dp)
-        field(unit * 2 + 4.dp, right + 2.dp)
+        val modelBase by animateDpAsState(if (hasReasoning) 72.dp else unit, tween(180))
+        val left = unit + modelBase + 4.dp
+        val rowWidth = maxOf(maxWidth, left + right)
+        val spare = rowWidth - left - right
+        field(left, right + 2.dp)
         val overflow = if (rowWidth > maxWidth) {
             Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
         } else Modifier
@@ -119,8 +143,8 @@ internal fun ComposerRow(
                 Icon(HugeIcons.Add01, stringResource(R.string.more_options))
             }
             Spacer(Modifier.width(2.dp))
-            JoinedAction(unit + spare * progress.value, false, true, click = selectModel) {
-                model(unit)
+            JoinedAction(modelBase + spare * progress.value, false, true, click = selectModel) {
+                model()
             }
             Spacer(Modifier.weight(1f))
             quick(unit, extras == 0f)
@@ -142,8 +166,9 @@ internal fun ComposerRow(
             if (sending > 0f) {
                 Spacer(Modifier.width(2.dp * sending))
                 JoinedAction(
-                    unit * sending, false, true, if (actions.running) cancel else send,
-                    Modifier.testTag("chat_send_button"), hold = if (actions.running) null else holdSend,
+                    unit * sending, false, true, click = { if (actions.tapSends) send() },
+                    modifier = Modifier.testTag("chat_send_button"),
+                    hold = if (actions.running) cancel else holdSend,
                     enabled = actions.send, primary = true, stop = actions.running,
                 ) {
                     AnimatedContent(actions.running, transitionSpec = {

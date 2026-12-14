@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -1101,6 +1102,7 @@ private fun ChatPageContent(
             },
             bottomBar = {
                 if (canWrite) {
+                    val navigation = WindowInsets.navigationBars
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
                     // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
@@ -1123,8 +1125,13 @@ private fun ChatPageContent(
                                     // 位移取整：半像素平移会让玻璃和文字在每帧重新采样，出现轻微闪烁
                                     val heroShift = -(imeInsets.getBottom(this) / 2f)
                                         .roundToInt().toFloat()
-                                    val emptyLift = (size.height + emptyHeroBottomPx +
-                                        emptyAnchorGapPx - inputBarBottomPx).roundToInt() + heroShift
+                                    val keyboardLift = (navigation.getBottom(this) - imeInsets.getBottom(this))
+                                        .coerceAtMost(0).toFloat()
+                                    val emptyLift = minOf(
+                                        (size.height + emptyHeroBottomPx + emptyAnchorGapPx - inputBarBottomPx)
+                                            .roundToInt() + heroShift,
+                                        keyboardLift,
+                                    )
                                     translationY = when {
                                         !emptyLayoutReady -> 0f
                                         !hasMessages -> emptyLift

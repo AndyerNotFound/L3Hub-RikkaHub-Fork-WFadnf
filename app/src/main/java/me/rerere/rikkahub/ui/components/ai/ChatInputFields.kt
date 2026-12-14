@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -41,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,8 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,7 +65,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Fullscreen
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
@@ -83,18 +78,13 @@ import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.DropdownMenu
-import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.ui.components.AnimatedBasicAlertDialog
 import org.koin.compose.koinInject
 
-internal fun composerTextHeight(lineHeight: Dp, lines: Int, limit: Dp): Dp =
-    (lineHeight * lines.coerceIn(1, 5) + 16.dp).coerceIn(48.dp, limit)
-
 internal data class SingleLineExpansion(
-    val expanded: Boolean,
     val progress: State<Float>,
     val collapsedStart: Dp,
     val collapsedEnd: Dp,
@@ -109,7 +99,6 @@ internal fun TextInputRow(
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier,
     showQuickMessageButton: Boolean = true,
-    fullscreenOnOverflow: Boolean = false,
     guideMessages: List<QuickMessage> = emptyList(),
     onAddGuidance: (QuickMessage) -> Unit = {},
     onSendAsGuidance: () -> Unit = {},
@@ -119,7 +108,6 @@ internal fun TextInputRow(
     singleLineExpansion: SingleLineExpansion? = null,
     placeholder: (@Composable () -> Unit)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
-    onMeasure: ((fieldHeight: Int, oneLineHeight: Int) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     val fullWidth = LocalFullWidthComponents.current
@@ -133,19 +121,6 @@ internal fun TextInputRow(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         var isFocused by remember { mutableStateOf(false) }
-        var isFullScreen by remember { mutableStateOf(false) }
-        var fieldHeight by remember { mutableIntStateOf(0) }
-        var oneLineHeight by remember { mutableIntStateOf(0) }
-        val density = LocalDensity.current
-        val bodyLineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-        val lineHeightPx = with(density) {
-            try {
-                bodyLineHeight.toPx()
-            } catch (_: Exception) {
-                24.dp.toPx()
-            }
-        }
-        val inputOverflowed = oneLineHeight > 0 && fieldHeight >= oneLineHeight + lineHeightPx * 3.5f
         var completionList by remember { mutableStateOf<ChatCompletionList?>(null) }
         val receiveContentListener = remember(
             settings.displaySetting.pasteLongTextAsFile, settings.displaySetting.pasteLongTextThreshold
@@ -233,22 +208,14 @@ internal fun TextInputRow(
             )
         }
 
-        var lines by remember(state) { mutableIntStateOf(1) }
-        val heightLimit = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 96.dp else 128.dp
-        val textHeight by animateDpAsState(
-            composerTextHeight(with(density) { lineHeightPx.toDp() }, lines, heightLimit),
-            animationSpec = spring(dampingRatio = 1f, stiffness = 1200f),
-            label = "composerLines",
-        )
         val fieldContentPadding = singleLineExpansion?.let { expansion ->
             val progress = expansion.progress.value
             PaddingValues(
-                start = lerp(expansion.collapsedStart, 4.dp, progress),
-                end = lerp(expansion.collapsedEnd, 4.dp, progress),
+                start = lerp(expansion.collapsedStart, 0.dp, progress),
+                end = lerp(expansion.collapsedEnd, 0.dp, progress),
                 bottom = expansion.bottom * progress,
             )
         } ?: contentPadding
-        val maxFieldHeight = with(density) { (lineHeightPx * 5f).toDp() } + 24.dp
         val defaultPlaceholder: @Composable () -> Unit = {
             Text(
                 text = stringResource(R.string.chat_input_placeholder),
@@ -258,38 +225,16 @@ internal fun TextInputRow(
         }
         TextField(
             state = state.textContent,
-            onTextLayout = { result ->
-                val count = if (singleLineExpansion?.expanded == true) result()?.lineCount else 1
-                if (count != null) lines = count.coerceIn(1, 5)
-            },
             contentPadding = if (singleLineExpansion == null) TextFieldDefaults.contentPaddingWithoutLabel()
                 else PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(fieldContentPadding)
-                .then(
-                    if (singleLineExpansion == null) Modifier.heightIn(max = maxFieldHeight)
-                    else Modifier.height(lerp(48.dp, textHeight.coerceIn(48.dp, heightLimit), singleLineExpansion.progress.value))
-                )
+                .animateContentSize(animationSpec = spring(dampingRatio = 1f, stiffness = 1200f))
+                .then(if (singleLineExpansion == null) Modifier else Modifier.heightIn(
+                    max = if (singleLineExpansion.progress.value == 0f) 48.dp else Dp.Infinity,
+                ))
                 .testTag("chat_input")
-                .onSizeChanged { size ->
-                    fieldHeight = size.height
-                    // 展开动画进行中不量单行高度：这段里量到的是「一行 + 当时的取整下边距」，
-                    // 高度和下边距各自取整，差 1px 就会回喂给 expansionHeight，卡片、槽位和
-                    // 按钮行的下边距于是逐帧抖一档。只在动画停到两端时量：那时下边距不是 0
-                    // 就是满档，扣掉它得到的才是真正的一行高度
-                    val expandProgressValue = singleLineExpansion?.progress?.value ?: 1f
-                    val expansionAtRest = expandProgressValue <= 0f || expandProgressValue >= 1f
-                    if (state.textContent.text.isEmpty() && expansionAtRest) {
-                        val expansionBottomPx = singleLineExpansion?.let { expansion ->
-                            with(density) {
-                                (expansion.bottom * expandProgressValue).roundToPx()
-                            }
-                        } ?: 0
-                        oneLineHeight = (size.height - expansionBottomPx).coerceAtLeast(0)
-                    }
-                    onMeasure?.invoke(fieldHeight, oneLineHeight)
-                }
                 .contentReceiver(receiveContentListener)
                 .onFocusChanged {
                     isFocused = it.isFocused
@@ -301,7 +246,7 @@ internal fun TextInputRow(
                 MaterialTheme.shapes.largeIncreased
             },
             placeholder = placeholder ?: defaultPlaceholder,
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+            lineLimits = TextFieldLineLimits.MultiLine(),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default
@@ -317,24 +262,6 @@ internal fun TextInputRow(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
             ),
-            trailingIcon = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // 只要有内容就给全屏按钮，不必等超出三行
-                    if (state.textContent.text.isNotEmpty() ||
-                        (if (fullscreenOnOverflow) inputOverflowed else isFocused)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                isFullScreen = !isFullScreen
-                            }) {
-                            Icon(HugeIcons.Fullscreen, null)
-                        }
-                    }
-                }
-            },
             leadingIcon = if (showQuickMessageButton) {
                 {
                     QuickMessageButton(
@@ -347,14 +274,6 @@ internal fun TextInputRow(
                 }
             } else null,
         )
-        if (isFullScreen) {
-            FullScreenEditor(
-                textState = state.textContent,
-                placeholder = stringResource(R.string.chat_input_placeholder),
-            ) {
-                isFullScreen = false
-            }
-        }
     }
 }
 

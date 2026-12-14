@@ -95,7 +95,7 @@ internal fun SendButton(
                 // 图标用 tint 单独设色，不会更新 LocalContentColor；涟漪也要跟随按钮前景色。
                 indication = ripple(color = contentColor),
                 enabled = showStop || !empty,
-                onClick = onClick,
+                onClick = { if (!showStop) onClick() },
                 onLongClick = onLongClick,
             )
     ) {
