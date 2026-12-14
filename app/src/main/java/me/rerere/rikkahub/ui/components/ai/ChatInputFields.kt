@@ -83,7 +83,6 @@ import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionList
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.ChatInputState
-import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
@@ -113,7 +112,7 @@ internal fun TextInputRow(
     onSendAsGuidance: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     // 单行布局的内边距随展开进度逐帧变化。把进度放在这里读，
-    // 重组范围只到输入框，不会把整个 ChatInput（清单/悬浮栏/按钮行）每帧重组
+    // 重组范围只到输入框，不会把整个 ChatInput（清单/按钮行）每帧重组
     singleLineExpansion: SingleLineExpansion? = null,
     placeholder: (@Composable () -> Unit)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
@@ -421,92 +420,34 @@ internal fun QuickMessageButton(
             Box(
                 tag.size(30.dp).clip(CircleShape).combinedClickable(onClick = click, onLongClick = hold),
                 contentAlignment = Alignment.Center,
-            ) { Icon(HugeIcons.Zap, null, Modifier.size(18.dp)) }
+            ) { Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages), Modifier.size(18.dp)) }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .widthIn(min = 200.dp, max = 360.dp)
-        ) {
-            if (quickMessages.isEmpty() && guideMessages.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.quick_messages_page_empty_title),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-            quickMessages.forEach { quickMessage ->
-                // 短按追加到输入框末尾，长按替换输入框内容
-                Surface(
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(
-                            onClick = {
-                                state.appendText(quickMessage.content)
-                                expanded = false
-                            },
-                            onLongClick = {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                state.setMessageText(quickMessage.content)
-                                expanded = false
-                            },
-                        ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(8.dp)
-                    ) {
-                        Text(
-                            text = quickMessage.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = quickMessage.content,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        if (expanded) {
+            ComposerMenu(joinedEnd = joinedWidth != null && !last, onDismiss = { expanded = false }) { afterClose ->
+                if (quickMessages.isEmpty() && guideMessages.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.quick_messages_page_empty_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            }
-            // 引导提示词单独一区：点选后不进输入框，直接加进本轮的工具间隙
-            if (guideMessages.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.quick_messages_guide_section),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 4.dp),
-                )
-                guideMessages.forEach { guide ->
-                    Surface(
-                        onClick = {
-                            onAddGuidance(guide)
-                            expanded = false
+                if (quickMessages.isNotEmpty()) {
+                    PresetMenuGroup(
+                        messages = quickMessages,
+                        onClick = { message -> afterClose { state.appendText(message.content) } },
+                        onLongClick = { message ->
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            afterClose { state.setMessageText(message.content) }
                         },
-                        color = Color.Transparent,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(8.dp)
-                        ) {
-                            Text(
-                                text = guide.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = guide.content,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    )
+                }
+                if (guideMessages.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.quick_messages_guide_section),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    PresetMenuGroup(guideMessages, onClick = { message -> afterClose { onAddGuidance(message) } })
                 }
             }
         }

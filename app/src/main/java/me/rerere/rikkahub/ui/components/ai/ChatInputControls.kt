@@ -45,7 +45,7 @@ import me.rerere.rikkahub.ui.theme.appButtonShadow
  * 空会话输入区的槽位最小高度。
  *
  * [minHeightPx] 会读到卡片和输入框的实测高度，这些值都是在测量阶段写回来的：放在组合阶段读，
- * 收放动画的每一帧都会让整个 [ChatInput] 重组一次（清单、悬浮栏、按钮行全在内）；
+ * 收放动画的每一帧都会让整个 [ChatInput] 重组一次（清单、按钮行全在内）；
  * 放到测量阶段读，最多多跑一次测量，组合不参与。
  *
  * 子项按原约束量，不把槽位当 minHeight 传下去：卡片顶边钉在槽位顶部，
@@ -143,6 +143,7 @@ internal fun BackgroundTasksButton(
 @Composable
 internal fun ActionIconButton(
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val shape = when {
@@ -150,10 +151,11 @@ internal fun ActionIconButton(
         else -> CircleShape
     }
     Surface(
-        onClick = onClick,
         modifier = Modifier
             .size(30.dp)
-            .appButtonShadow(shape, 2.dp),
+            .appButtonShadow(shape, 2.dp)
+            .clip(shape)
+            .combinedClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick, onLongClick = onLongClick),
         shape = shape,
         tonalElevation = 0.dp,
         color = Color.Transparent,

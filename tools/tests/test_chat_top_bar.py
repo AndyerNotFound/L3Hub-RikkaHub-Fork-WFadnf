@@ -127,7 +127,7 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn(".size(TopBarButtonSize)", button)
         self.assertIn("rememberTopBarButtonShape(position, interactionSource)", button)
 
-    def test_capsule_border_override_preserves_floating_bar_defaults(self):
+    def test_capsule_border_override_preserves_default_shape_and_border(self):
         capsule = (UI / "components/ai/ChatCapsule.kt").read_text(encoding="utf-8")
         parameters = capsule.split("internal fun ChatCapsule(", 1)[1].split(
             "content: @Composable", 1
@@ -150,9 +150,22 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("RoundedCornerShape(0.dp)", capsule)
         self.assertIn("RoundedCornerShape(50)", capsule)
 
-        floating = (UI / "components/ai/ChatFloatingBar.kt").read_text(encoding="utf-8")
-        call = floating.split("ChatCapsule(", 1)[1].split("items.forEachIndexed", 1)[0]
-        self.assertNotIn("border =", call)
+    def test_composer_replaces_floating_bar_in_both_layouts(self):
+        ai = UI / "components/ai"
+        source = (ai / "ChatInput.kt").read_text()
+        self.assertNotIn("ChatFloatingBar(", source)
+        self.assertNotIn("floatingBarFullHeight", source)
+        self.assertEqual(source.count("AttachmentButton(onMoreClick, moreItems,"), 2)
+        self.assertIn("if (settings.displaySetting.enableFloatingBar) floatingBarItems else emptyList()", source)
+        more = (ai / "MoreFeatures.kt").read_text()
+        self.assertIn("if (items.isEmpty()) null", more)
+        self.assertIn("click = onClick, hold = hold", more)
+        self.assertIn("onClick = onClick, onLongClick = hold", more)
+        quick = (ai / "ChatInputFields.kt").read_text()
+        for source in (more, quick):
+            self.assertIn("ComposerMenu(", source)
+        for action in ("state.appendText(message.content)", "state.setMessageText(message.content)", "onAddGuidance(message)"):
+            self.assertIn(action, quick)
 
     def test_folder_actions_are_hosted_in_the_tabbed_sheet(self):
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")

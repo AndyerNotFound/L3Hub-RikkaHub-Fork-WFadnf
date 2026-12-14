@@ -22,7 +22,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,7 +85,10 @@ import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.SaltModalSheet
-import me.rerere.ui.components.SeparateWindowContent
+import me.rerere.rikkahub.ui.components.ui.ActionMenuSurface
+import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
+import me.rerere.rikkahub.ui.components.ui.MessageMenuMargin
+import me.rerere.rikkahub.ui.components.ui.MessageMenuMaxWidth
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
@@ -387,27 +389,14 @@ private fun ChatMessageActionList(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             actions.fastForEachIndexed { index, action ->
-                SegmentedListItem(
+                ActionMenuItem(
+                    index = index,
+                    count = actions.size,
+                    label = action.label,
+                    icon = action.icon,
+                    destructive = action.destructive,
                     onClick = { onRunAction(action.onClick) },
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = actions.size),
-                    colors = if (action.destructive) {
-                        ListItemDefaults.segmentedColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    } else {
-                        ListItemDefaults.segmentedColors()
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = null,
-                        )
-                    },
-                ) {
-                    Text(action.label)
-                }
+                )
             }
         }
 
@@ -482,11 +471,6 @@ internal fun UserMessageMenuQuickActions(
         }
     }
 }
-
-private val MessageMenuMaxWidth = 300.dp
-
-// 菜单与气泡之间的间隙；同时当作阴影的绘制余量，popup 窗口不会给边界外的阴影留空间
-private val MessageMenuMargin = 8.dp
 
 // 展开动画的起始缩放：从气泡那个角开始长，不从 0 开始，否则像是凭空冒出来
 private const val MenuExpandFromScale = 0.86f
@@ -581,35 +565,22 @@ internal fun UserMessageActionsMenu(
                     transformOrigin = TransformOrigin(1f, originY)
                 },
         ) {
-            SeparateWindowContent {
-
-                Surface(
-                    modifier = Modifier
-                        .width(menuWidth)
-                        .heightIn(max = maxHeight),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-
-                    tonalElevation = 3.dp,
-                    shadowElevation = 8.dp,
-                ) {
-                    ChatMessageActionList(
-                        message = message,
-                        model = model,
-                        onEdit = onEdit,
-                        onDelete = onDelete,
-                        onShare = onShare,
-                        onFork = onFork,
-                        onSelectAndCopy = onSelectAndCopy,
-                        isFavorite = isFavorite,
-                        onToggleFavorite = onToggleFavorite,
-                        onWebViewPreview = onWebViewPreview,
-                        onRunAction = dismissAfter,
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        quickActions = quickActions,
-                    )
-                }
+            ActionMenuSurface(Modifier.width(menuWidth).heightIn(max = maxHeight)) {
+                ChatMessageActionList(
+                    message = message,
+                    model = model,
+                    onEdit = onEdit,
+                    onDelete = onDelete,
+                    onShare = onShare,
+                    onFork = onFork,
+                    onSelectAndCopy = onSelectAndCopy,
+                    isFavorite = isFavorite,
+                    onToggleFavorite = onToggleFavorite,
+                    onWebViewPreview = onWebViewPreview,
+                    onRunAction = dismissAfter,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    quickActions = quickActions,
+                )
             }
         }
     }

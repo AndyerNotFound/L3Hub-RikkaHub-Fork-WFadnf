@@ -2,12 +2,7 @@ package me.rerere.rikkahub.data.model
 
 import kotlinx.serialization.Serializable
 
-/**
- * 输入框下方悬浮栏的一个图标槽位。
- *
- * 槽位只表示「去哪里」，具体图标与文案由界面层映射；设置里按列表顺序排列，
- * 顺序就是悬浮栏上的显示顺序。
- */
+/** 更多功能菜单项。保留原枚举及序列化名称，顺序与旧悬浮栏一致。 */
 @Serializable
 enum class FloatingBarItem {
     /** 打开会话列表 */
@@ -47,7 +42,7 @@ enum class FloatingBarItem {
     SETTINGS,
 }
 
-/** 悬浮栏最多能放下的槽位数。 */
+/** 更多功能菜单项上限。 */
 const val MAX_FLOATING_BAR_ITEMS = 5
 
 /** 默认槽位：聊天与媒体创作。 */

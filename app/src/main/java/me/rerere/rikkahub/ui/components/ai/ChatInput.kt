@@ -21,9 +21,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.content.consume
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +41,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,7 +55,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,8 +62,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -79,19 +72,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import kotlin.math.abs
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.asr.ASRStatus
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Add01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
@@ -163,7 +150,7 @@ fun ChatInput(
     onUpdateChatModel: (Model) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onMoreClick: () -> Unit,
-    // 输入框下方悬浮栏的槽位与点击回调；空列表时不显示悬浮栏
+    // 更多功能沿用旧槽位配置，空列表时不注册长按
     floatingBarItems: List<FloatingBarItem> = emptyList(),
     onFloatingBarItemClick: (FloatingBarItem) -> Unit = {},
     onCancelClick: () -> Unit,
@@ -254,87 +241,7 @@ fun ChatInput(
     // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
     var cardHeightPx by remember { mutableIntStateOf(0) }
 
-    // 悬浮栏：开启后先露出来；输入框拿着焦点时收起，离开再展开；
-    // 自动隐藏开启时静默 5 秒收起，上滑输入框重新拉起
-    val floatingBarEnabled = settings.displaySetting.enableFloatingBar && floatingBarItems.isNotEmpty()
-    val floatingBarAutoHide = settings.displaySetting.floatingBarAutoHide
-    // 悬浮栏完全展开时的高度：空会话的卡片槽位也把它算进去，
-    // 聚焦收起时底栏总高度不变，英雄卡和输入区不会跟着再动一次
-    val floatingBarFullHeight = if (floatingBarEnabled) {
-        16.dp + FloatingBarSizing.buttonExtent(settings.displaySetting.floatingBarScale)
-    } else {
-        0.dp
-    }
-    var floatingBarVisible by remember { mutableStateOf(false) }
-    var floatingBarActivity by remember { mutableIntStateOf(0) }
-    // 输入框是否拿着输入法焦点：键盘弹起时悬浮栏要给它让出高度
-    var inputFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(floatingBarEnabled, state) {
-        if (!floatingBarEnabled) {
-            floatingBarVisible = false
-            return@LaunchedEffect
-        }
-        // 先按「收起」布局一帧，再拉起，首次进入也走同一条滑动模糊过渡
-        floatingBarVisible = false
-        withFrameNanos { }
-        floatingBarVisible = !inputFocused
-    }
-    // 焦点进出输入框：进去就收起，把键盘上方的高度留给内容；离开再展开。
-    // 首帧的那次由上面的入场动画负责，这里跳过
-    LaunchedEffect(floatingBarEnabled) {
-        if (!floatingBarEnabled) return@LaunchedEffect
-        snapshotFlow { inputFocused }
-            .drop(1)
-            .collectLatest { focused -> floatingBarVisible = !focused }
-    }
-    // 自动隐藏：显示期间静默 5 秒收起
-    LaunchedEffect(floatingBarEnabled, floatingBarAutoHide) {
-        if (!floatingBarEnabled || !floatingBarAutoHide) return@LaunchedEffect
-        snapshotFlow {
-            Triple(state.textContent.text.length, floatingBarActivity, floatingBarVisible)
-        }.collectLatest { (_, _, visible) ->
-            if (!visible) return@collectLatest
-            delay(5_000)
-            floatingBarVisible = false
-        }
-    }
-    val revealFloatingBarModifier = if (floatingBarEnabled && !floatingBarVisible) {
-        Modifier.pointerInput(floatingBarEnabled, floatingBarVisible) {
-            val threshold = 24.dp.toPx()
-            awaitEachGesture {
-                val down = awaitFirstDown(
-                    requireUnconsumed = false,
-                    pass = PointerEventPass.Initial,
-                )
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    val dx = change.position.x - down.position.x
-                    val dy = change.position.y - down.position.y
-                    if (dy < -threshold && abs(dy) > abs(dx)) {
-                        // 认成上滑后吃掉这一次移动，输入框内部不再跟着滚一截
-                        change.consume()
-                        floatingBarVisible = true
-                        floatingBarActivity++
-                        break
-                    }
-                }
-            }
-        }
-    } else {
-        Modifier
-    }
-    val resetFloatingBarTimerModifier = if (floatingBarEnabled) {
-        Modifier.pointerInput(floatingBarEnabled) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                floatingBarActivity++
-            }
-        }
-    } else {
-        Modifier
-    }
+    val moreItems = if (settings.displaySetting.enableFloatingBar) floatingBarItems else emptyList()
 
     fun sendMessage() {
         focusManager.clearFocus(force = true)
@@ -577,20 +484,18 @@ fun ChatInput(
             }
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .then(resetFloatingBarTimerModifier),
+                    .fillMaxWidth(),
             ) {
                 // 空会话里输入区顶边钉在英雄卡下面，卡片向下展开；槽位不变，底栏总高度就不变，
                 // 英雄卡和 Scaffold 的底部内边距也不用跟着每帧重新布局。
                 //
-                // 槽位 = max(卡片实际高度, 收起高度 + 一档展开) + 悬浮栏：
+                // 槽位 = max(卡片实际高度, 收起高度 + 一档展开)：
                 // - 「收起高度 + 一档展开」是地板。收放动画全程卡片都不会低于它，
                 //   所以这段动画里底栏高度是个定值。
-                // - 卡片自己更高的那部分（文字折行、附件、编辑提示条）照样算进来，
-                //   否则离开输入框、悬浮栏露出来的那一下，底栏会被顶高一截。
+                // - 卡片自己更高的那部分（文字折行、附件、编辑提示条）照样算进来。
                 //
                 // 这两个高度都是测量出来的，只能在测量阶段读：在组合阶段读它们，
-                // 收放动画的每一帧都会把整个 ChatInput（清单、悬浮栏、按钮行）重组一遍。
+                // 收放动画的每一帧都会把整个 ChatInput（清单、按钮行）重组一遍。
                 val cardSlotMinPx: () -> Int = {
                     with(density) {
                         val floorPx = if (collapsedCardHeightPx > 0) {
@@ -598,8 +503,7 @@ fun ChatInput(
                         } else {
                             0
                         }
-                        val cardPx = maxOf(cardHeightPx, floorPx)
-                        if (cardPx > 0) cardPx + floatingBarFullHeight.roundToPx() else 0
+                        maxOf(cardHeightPx, floorPx)
                     }
                 }
                 Box(
@@ -681,7 +585,6 @@ fun ChatInput(
                                     if (expandProgress.value == 0f) collapsedCardHeightPx = size.height
                                     cardHeightPx = size.height
                                 }
-                                .then(revealFloatingBarModifier)
                                 .then(if (singleLine) Modifier.drawBehind {
                                     val half = 0.75.dp.toPx()
                                     drawRoundRect(
@@ -802,7 +705,9 @@ fun ChatInput(
                                         holdSend = { sendMessageWithoutAnswer() },
                                         interject = onInterjectClick,
                                         openQueue = { showQueue = true },
-                                        more = onMoreClick,
+                                        more = { width ->
+                                            AttachmentButton(onMoreClick, moreItems, onFloatingBarItemClick, width)
+                                        },
                                         selectModel = { showReasoningPicker = true },
                                         hasReasoning = reasoningSupported,
                                         model = {
@@ -842,7 +747,6 @@ fun ChatInput(
                                             },
                                             onFocusChange = { focused ->
                                                 fieldFocused = focused
-                                                inputFocused = focused
                                             },
                                         )
                                     }
@@ -856,7 +760,6 @@ fun ChatInput(
                                         guideMessages = guideMessages,
                                         onAddGuidance = onAddGuidance,
                                         onSendAsGuidance = onSendAsGuidance,
-                                        onFocusChange = { inputFocused = it },
                                     )
 
                                     Row(
@@ -880,12 +783,7 @@ fun ChatInput(
                                             reasoningButton()
                                         }
 
-                                        ActionIconButton(onClick = onMoreClick) {
-                                            Icon(
-                                                imageVector = HugeIcons.Add01,
-                                                contentDescription = stringResource(R.string.more_options),
-                                            )
-                                        }
+                                        AttachmentButton(onMoreClick, moreItems, onFloatingBarItemClick)
 
                                         asrButton()
                                         interjectButton()
@@ -893,16 +791,6 @@ fun ChatInput(
                                     }
                                 }
                             }
-                        }
-                        if (floatingBarEnabled) {
-                            ChatFloatingBar(
-                                visible = floatingBarVisible,
-                                items = floatingBarItems,
-                                onItemClick = onFloatingBarItemClick,
-                                hazeState = hazeState,
-                                displaySetting = settings.displaySetting,
-                                // 聊天坞总闸关着时是 null，悬浮栏继续走 chatInputHaze 的老路径
-                            )
                         }
                     }
                 }

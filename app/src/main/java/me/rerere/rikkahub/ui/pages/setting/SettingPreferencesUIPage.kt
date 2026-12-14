@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,12 +74,10 @@ import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.data.model.DEFAULT_FLOATING_BAR_ITEMS
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.MAX_FLOATING_BAR_ITEMS
-import me.rerere.rikkahub.ui.components.ai.FloatingBarSizing
 import me.rerere.rikkahub.ui.components.ai.icon
 import me.rerere.rikkahub.ui.components.ai.label
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
-import me.rerere.rikkahub.ui.components.ui.animatedFormItem
 import me.rerere.rikkahub.ui.components.ui.animatedItem
 import me.rerere.rikkahub.ui.components.ui.animatedSwitchItem
 import me.rerere.rikkahub.ui.components.ui.AppSlider
@@ -122,10 +119,6 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
     }
 
     var showFloatingBarAddSheet by rememberSaveable { mutableStateOf(false) }
-    // 拖动大小滑块时只改草稿，松手才写设置：每帧落盘要把整份 DisplaySetting 重新编码一遍
-    var draftFloatingBarScale by remember(displaySetting.floatingBarScale) {
-        mutableFloatStateOf(FloatingBarSizing.clampScale(displaySetting.floatingBarScale))
-    }
 
     fun moveFloatingBarItem(from: Int, to: Int) {
         val items = displaySetting.floatingBarItems.toMutableList()
@@ -569,49 +562,20 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                 switchItem(
                     checked = displaySetting.enableFloatingBar,
                     onCheckedChange = { enabled ->
-                    updateDisplaySetting(
-                        displaySetting.copy(
-                            enableFloatingBar = enabled,
-
-                            floatingBarItems = if (enabled && displaySetting.floatingBarItems.isEmpty()) {
-                                DEFAULT_FLOATING_BAR_ITEMS
-                            } else {
-                                displaySetting.floatingBarItems
-                            },
+                        updateDisplaySetting(
+                            displaySetting.copy(
+                                enableFloatingBar = enabled,
+                                floatingBarItems = if (enabled && displaySetting.floatingBarItems.isEmpty()) {
+                                    DEFAULT_FLOATING_BAR_ITEMS
+                                } else {
+                                    displaySetting.floatingBarItems
+                                },
+                            )
                         )
-                    )
-                },
+                    },
                     supportingContent = { Text(stringResource(R.string.setting_display_page_floating_bar_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_floating_bar_switch)) },
                 )
-                    animatedSwitchItem(
-                        visible = { displaySetting.enableFloatingBar },
-                        checked = displaySetting.floatingBarAutoHide,
-                        onCheckedChange = { autoHide ->
-                        updateDisplaySetting(displaySetting.copy(floatingBarAutoHide = autoHide))
-                    },
-                        supportingContent = { Text(stringResource(R.string.setting_display_page_floating_bar_auto_hide_desc)) },
-                        headlineContent = { Text(stringResource(R.string.setting_display_page_floating_bar_auto_hide_title)) },
-                    )
-                    animatedFormItem(
-                        visible = { displaySetting.enableFloatingBar },
-                        headlineContent = { Text(text = stringResource(R.string.setting_display_page_floating_bar_size_title)) },
-                        supportingContent = { Text(stringResource(R.string.setting_display_page_floating_bar_size_desc)) },
-                        trailingContent = { CardGroupValue(FloatingBarSizing.percentLabel(draftFloatingBarScale)) },
-                    ) {
-                        PercentNumberSlider(
-                            value = draftFloatingBarScale,
-                            onValueChange = { ratio ->
-                                draftFloatingBarScale = FloatingBarSizing.clampScale(ratio)
-                            },
-                            onValueChangeFinished = {
-                                updateDisplaySetting(
-                                    displaySetting.copy(floatingBarScale = draftFloatingBarScale)
-                                )
-                            },
-                            valueRange = FloatingBarSizing.MIN_SCALE..FloatingBarSizing.MAX_SCALE,
-                        )
-                    }
                 displaySetting.floatingBarItems.forEachIndexed { index, barItem ->
                         item(
                             leadingContent = { CardGroupIcon(barItem.icon) },
@@ -909,7 +873,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
     }
 }
 
-/** 给悬浮栏挑一个新槽位；已经放上去的项目不再列出。 */
+/** 给更多功能添加菜单项；已经放上去的项目不再列出。 */
 @Composable
 private fun FloatingBarAddSheet(
     visible: Boolean,

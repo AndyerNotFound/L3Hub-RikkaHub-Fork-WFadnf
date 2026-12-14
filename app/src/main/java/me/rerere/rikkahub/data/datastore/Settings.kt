@@ -443,13 +443,13 @@ data class DisplaySetting(
     val enableNotificationOnMessageGeneration: Boolean = false,
     val enableLiveUpdateNotification: Boolean = false,
     val enableFloatingChatWindow: Boolean = false,
-    // 输入框下方的悬浮栏：开启后可快速切换聊天、媒体创作与自定义槽位
+    // 长按附件打开更多功能；沿用旧悬浮栏的存储键和排列顺序
     val enableFloatingBar: Boolean = false,
-    // 悬浮栏静默五秒后自动收起；关闭后常驻，只在输入框获得焦点时让位
+    // 仅保留旧版自动隐藏设置以兼容备份，菜单不读取
     val floatingBarAutoHide: Boolean = true,
-    // 悬浮栏上的图标槽位，按列表顺序显示，最多 MAX_FLOATING_BAR_ITEMS 个
+    // 更多功能菜单项，按列表顺序显示，最多 MAX_FLOATING_BAR_ITEMS 个
     val floatingBarItems: List<FloatingBarItem> = DEFAULT_FLOATING_BAR_ITEMS,
-    // 悬浮栏的高度与图标缩放，1.0 为默认大小
+    // 仅保留旧版缩放设置以兼容备份，菜单不读取
     val floatingBarScale: Float = 1.0f,
     // 面板宽度占屏幕宽度的比例，设置里的滑块和面板右下角的拖动改的是同一个值
     val floatingPanelWidthRatio: Float = 1.0f,

@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.MessageAdd01
@@ -125,7 +124,7 @@ internal fun ComposerRow(
     holdSend: () -> Unit,
     interject: () -> Unit,
     openQueue: () -> Unit,
-    more: () -> Unit,
+    more: @Composable (Dp) -> Unit,
     selectModel: () -> Unit,
     hasReasoning: Boolean,
     model: @Composable () -> Unit,
@@ -148,9 +147,7 @@ internal fun ComposerRow(
             Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
         } else Modifier
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth)) {
-            JoinedAction(unit, true, false, click = more) {
-                Icon(HugeIcons.Add01, stringResource(R.string.more_options))
-            }
+            more(unit)
             Spacer(Modifier.width(2.dp))
             JoinedAction(modelBase + spare * progress.value, false, true, click = selectModel) {
                 model()
