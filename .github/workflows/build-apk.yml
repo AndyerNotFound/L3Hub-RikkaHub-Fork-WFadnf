@@ -325,7 +325,8 @@ jobs:
           # 写入 ~/.gradle/gradle.properties 以覆盖仓库值，本机的 3g 配置不受影响。
           printf '%s\n' 'org.gradle.jvmargs=-Xmx10g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 'kotlin.daemon.jvmargs=-Xmx6g' > ~/.gradle/gradle.properties
           chmod +x gradlew tools/build-apk.sh
-          ./tools/build-apk.sh
+          # 只对 Maven Central 下载返回 429 做有限退避；编译错误不重试。
+          python3 -B tools/retry-maven-download.py ./tools/build-apk.sh
 
           shopt -s nullglob
           apks=(app/build/outputs/apk/github/"$VARIANT"/*.apk)
