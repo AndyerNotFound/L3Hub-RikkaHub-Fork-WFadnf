@@ -5,6 +5,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,12 +161,15 @@ fun SketchDialog(
                 ) {
                     SketchCanvas(state = state, modifier = Modifier.fillMaxSize())
                     // 浮在画纸上面而不是挤占它的位置：画纸的尺寸不能因为调色而变
-                    if (state.pickingColor) {
+                    AnimatedVisibility(
+                        visible = state.pickingColor,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec<Float>()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec<Float>()),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
                         SketchColorPicker(
                             state = state,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(8.dp),
+                            modifier = Modifier.padding(8.dp),
                         )
                     }
                 }

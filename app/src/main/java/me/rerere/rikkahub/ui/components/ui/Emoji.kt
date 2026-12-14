@@ -191,6 +191,7 @@ fun EmojiPicker(
                         EmojiItem(
                             emoji = baseEmoji,
                             hasVariants = variants.size > 1,
+                            modifier = Modifier.animateItem(),
                             onClick = {
                                 onEmojiSelected(baseEmoji)
                             },
@@ -229,11 +230,12 @@ fun EmojiPicker(
 private fun EmojiItem(
     emoji: Emoji,
     hasVariants: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(40.dp)
             .combinedClickable(
                 onClick = onClick,

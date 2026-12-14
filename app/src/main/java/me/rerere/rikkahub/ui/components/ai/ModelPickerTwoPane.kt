@@ -190,6 +190,7 @@ internal fun ModelPickerTwoPane(
                                 onSelect = { onSelect(model) },
                                 onDismiss = onDismiss,
                                 onLongClick = { onEditModel(model, provider) },
+                                modifier = Modifier.animateItem(),
                                 tail = {
                                     IconButton(
                                         onClick = { onToggleFavorite(model.id) },
