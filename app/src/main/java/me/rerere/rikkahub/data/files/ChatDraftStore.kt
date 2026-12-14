@@ -4,6 +4,11 @@ import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,6 +27,23 @@ class ChatDraftStore(
 ) {
     private val dir = context.filesDir.resolve(FileFolders.CHAT_DRAFTS)
     private val mutex = Mutex()
+    // Only live editors override disk state. Never copy draft text into the list index.
+    private val editing = MutableStateFlow<Map<Uuid, Boolean>>(emptyMap())
+
+    internal fun observeEditing(id: Uuid): Flow<Boolean> = editing
+        .map { it[id] }
+        .distinctUntilChanged()
+        .map { live -> live ?: (load(id)?.hasInput() == true) }
+        .distinctUntilChanged()
+
+    internal fun publishEditing(id: Uuid, draft: ChatDraft) {
+        val active = draft.hasInput()
+        editing.update { if (it[id] == active) it else it + (id to active) }
+    }
+
+    internal fun releaseEditing(id: Uuid) {
+        editing.update { it - id }
+    }
 
     private fun fileOf(conversationId: Uuid) = dir.resolve("$conversationId.json")
 
@@ -54,6 +76,7 @@ class ChatDraftStore(
      */
     suspend fun discard(conversationId: Uuid, current: ChatDraft? = null) = withContext(Dispatchers.IO) {
         mutex.withLock { discardLocked(fileOf(conversationId), current) }
+        releaseEditing(conversationId)
     }
 
     /** 清掉没落库、也很久没动过的会话的草稿，它们已经没有入口能回去了 */
@@ -81,3 +104,5 @@ class ChatDraftStore(
             .getOrNull()
     }
 }
+
+internal fun ChatDraft.hasInput(): Boolean = text.isNotBlank() || parts.isNotEmpty()

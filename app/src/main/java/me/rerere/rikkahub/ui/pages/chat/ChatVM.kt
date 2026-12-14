@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,6 +149,7 @@ class ChatVM(
             }
         }
         snapshotFlow { inputState.toDraft() }
+            .onEach { draftStore.publishEditing(_conversationId, it) }
             .debounce(DRAFT_SAVE_DEBOUNCE_MS)
             .collect { saveDraft(it) }
     }
@@ -226,6 +228,7 @@ class ChatVM(
     private fun flushDraft() {
         if (!draftRestored.isCompleted) return
         val draft = inputState.toDraft()
+        draftStore.publishEditing(_conversationId, draft)
         // 没落库的新会话只有“启动时打开上次的会话”才回得去；IM 模式启动进首页，列表里也没有它
         val reachable = chatService.isConversationPersisted(_conversationId) ||
             (
@@ -236,6 +239,7 @@ class ChatVM(
         appScope.launch {
             if (reachable) {
                 saveDraft(draft)
+                draftStore.releaseEditing(_conversationId)
             } else {
                 // 没落库的新会话离开后就找不回来了，草稿和它的附件一起清掉
                 draftStore.discard(_conversationId, draft)

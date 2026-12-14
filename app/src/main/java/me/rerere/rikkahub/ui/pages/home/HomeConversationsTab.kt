@@ -59,8 +59,8 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.pages.chat.ArchiveMenuIcon
-import me.rerere.rikkahub.ui.pages.chat.ChatStatus
-import me.rerere.rikkahub.ui.pages.chat.ChatStatusIndicator
+import me.rerere.rikkahub.ui.pages.chat.conversationBadge
+import me.rerere.rikkahub.ui.pages.chat.ConversationBadgeIcon
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.archiveActionLabel
 import me.rerere.rikkahub.utils.toLocalString
@@ -261,9 +261,10 @@ private fun ConversationRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (conversation.isArchived) ChatStatusIndicator(ChatStatus.Archived)
+                ConversationBadgeIcon(
+                    conversationBadge(conversation.id, conversation.isArchived), Modifier.padding(end = 6.dp),
+                )
                 Text(
                     text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
                     style = MaterialTheme.typography.titleMedium,

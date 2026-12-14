@@ -1,10 +1,19 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.hugeicons.stroke.PencilEdit01
+import me.rerere.rikkahub.data.files.ChatDraftStore
+import me.rerere.rikkahub.service.ChatService
+import org.koin.compose.koinInject
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -23,7 +32,35 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.theme.extendColors
 
-internal enum class ChatStatus { Running, Done, Failed, Archived, Awaiting }
+internal enum class ChatStatus { Running, Done, Failed, Archived, Awaiting, Editing }
+
+internal fun ChatStatus.forDisplay(awaiting: Boolean, editing: Boolean): ChatStatus = when {
+    this == ChatStatus.Archived -> this
+    awaiting -> ChatStatus.Awaiting
+    editing -> ChatStatus.Editing
+    else -> this
+}
+
+@Composable
+internal fun conversationBadge(id: Uuid, archived: Boolean): ChatStatus? {
+    if (archived) return ChatStatus.Archived
+    val store = koinInject<ChatDraftStore>()
+    val approvals = koinInject<ChatService>().approvals
+    val pending by approvals.pending.collectAsStateWithLifecycle()
+    val editing by key(id) {
+        remember(store, id) { store.observeEditing(id) }
+            .collectAsStateWithLifecycle(initialValue = false)
+    }
+    return ChatStatus.Done.forDisplay(pending.any { it.conversationId == id }, editing)
+        .takeUnless { it == ChatStatus.Done }
+}
+
+@Composable
+internal fun ConversationBadgeIcon(badge: ChatStatus?, modifier: Modifier = Modifier) {
+    AnimatedContent(targetState = badge, label = "ConversationBadge") { status ->
+        if (status != null) ChatStatusIndicator(status, modifier)
+    }
+}
 
 @Composable
 internal fun noticeBlue() = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
@@ -52,6 +89,10 @@ internal fun ChatStatusIndicator(status: ChatStatus, modifier: Modifier = Modifi
     val colors = MaterialTheme.extendColors
     val iconSize = modifier.size(16.dp)
     when (status) {
+        ChatStatus.Editing -> Icon(
+            HugeIcons.PencilEdit01, stringResource(R.string.editing), iconSize,
+            if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFFE66A00) else Color(0xFFFFA64D),
+        )
         ChatStatus.Awaiting -> Icon(
             HugeIcons.Notification01, stringResource(R.string.approval_notices), iconSize, noticeBlue(),
         )

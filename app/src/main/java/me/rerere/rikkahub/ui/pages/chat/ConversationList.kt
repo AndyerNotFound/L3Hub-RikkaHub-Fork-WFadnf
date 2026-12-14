@@ -327,6 +327,8 @@ internal fun ConversationItem(
                     }
                 }
             }
+            val badge = conversationBadge(conversation.id, conversation.isArchived)
+            ConversationBadgeIcon(badge, Modifier.padding(end = 6.dp))
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
                 maxLines = 1,
@@ -346,7 +348,7 @@ internal fun ConversationItem(
                 )
             }
             MotionExpandCollapse(
-                visible = loading,
+                visible = loading && badge == null,
             ) {
                 val generatingLabel = stringResource(R.string.conversation_list_generating)
                 Box(

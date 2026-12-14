@@ -730,6 +730,7 @@ private fun ChatPageContent(
     var renameTitle by rememberSaveable(state.conversationId.toString(), archived) { mutableStateOf<String?>(null) }
     val folderPicker = remember(state.conversationId, state.threePane, archived) { ChatFolderPickerState() }
     var showDetails by rememberSaveable { mutableStateOf(false) }
+    val editing by remember(state.inputState) { derivedStateOf { !state.inputState.isEmpty() } }
     val pending by state.vm.approvals.pending.collectAsStateWithLifecycle()
     val notices = remember(pending) { pending.filterNot { it.dismissed } }
     var showApprovals by remember { mutableStateOf(false) }
@@ -1063,9 +1064,10 @@ private fun ChatPageContent(
                         hazeState = overlayHazeState,
                         settings = state.setting,
                         conversationTitle = conversationTitle,
-                        status = if (!archived && pending.any { it.conversationId == state.conversationId }) {
-                            ChatStatus.Awaiting
-                        } else state.status,
+                        status = state.status.forDisplay(
+                            awaiting = pending.any { it.conversationId == state.conversationId },
+                            editing = editing,
+                        ),
                         noticeCount = notices.size,
                         onShowNotices = {
                             focusManager.clearFocus(force = true)
