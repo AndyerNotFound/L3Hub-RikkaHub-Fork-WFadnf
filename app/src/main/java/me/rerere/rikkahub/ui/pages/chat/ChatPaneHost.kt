@@ -30,7 +30,6 @@ import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksContent
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
-import me.rerere.rikkahub.ui.components.ai.ReasoningRow
 import me.rerere.rikkahub.ui.components.ai.ModelListContent
 import me.rerere.rikkahub.ui.components.ai.ModelListState
 import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
@@ -249,13 +248,6 @@ internal fun ChatSidePanes(
 
             ChatSidePane.ModelPicker -> ModelListContent(
                 state = chatModelListState,
-                header = {
-                    ReasoningRow(
-                        reasoningLevel = assistant.reasoningLevel,
-                        onUpdateReasoningLevel = { vm.updateAssistant(assistant.copy(reasoningLevel = it)) },
-                        useL3HubStyle = setting.displaySetting.useL3HubReasoningStyle,
-                    )
-                },
                 onSelect = { model -> vm.setChatModel(model) },
                 onDismiss = onClosePane,
                 modifier = Modifier.fillMaxSize(),

@@ -1,21 +1,36 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 
 @Composable
 internal fun ModelPianoCard(
@@ -24,53 +39,81 @@ internal fun ModelPianoCard(
     groupName: String?,
     modifier: Modifier = Modifier,
     action: Modifier = Modifier,
-    compact: Boolean = false,
+    providerName: String? = null,
     selected: Boolean = false,
-    shape: Shape = MaterialTheme.shapes.medium,
     background: Color = MaterialTheme.colorScheme.surface,
-    subtitle: (@Composable () -> Unit)? = null,
     tail: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val logo = if (compact) 48.dp else 64.dp
     val groups = remember(model) { model.pianoGroups() }
+    val description = pianoDescription(model, groups)
     val highlight = colors.onSurface.copy(alpha = 0.28f)
-    val keyWidth = if (compact) 4.dp else 6.dp
-    PianoCardFrame(
-        iconName = model.modelId,
-        description = pianoDescription(model, groups),
-        title = title,
-        groupName = groupName,
-        modifier = modifier,
-        action = action,
-        selected = selected,
-        shape = shape,
-        background = background,
-        logo = logo,
-        tailInset = (groups.pianoWidth(keyWidth.value) + 4).dp,
-        drawAttributes = keys@{
-            val width = groups.pianoWidth(keyWidth.value)
-            val unit = minOf(1.dp.toPx(), (size.width - logo.toPx()).coerceAtLeast(0f) / width)
-            if (unit <= 0f) return@keys
-            var x = if (layoutDirection == LayoutDirection.Ltr) size.width - width * unit else 0f
-            for (group in groups) {
-                if (group.isEmpty()) continue
-                for (key in group) {
-                    val pos = Offset(x, 0f)
-                    val extent = Size(keyWidth.value * unit, size.height)
-                    val tone = key.tone
-                    val neutral = tone == PianoTone.WHITE || tone == PianoTone.BLACK
-                    drawRect(tone.color, pos, extent, alpha = if (neutral) 0.68f else 0.85f)
-                    if (neutral) drawRect(highlight, pos, extent, style = Stroke(1f))
-                    x += (keyWidth.value + 1) * unit
+    val keyWidth = 3.dp
+    val width = groups.pianoWidth(keyWidth.value)
+    val inset = width.coerceAtMost(24f).dp
+    val detail = modelCardDetail(providerName, groupName)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) colors.primaryContainer else background,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().then(action)
+                .semantics { this.selected = selected }
+                .drawBehind {
+                    val unit = inset.toPx() / width
+                    var x = if (layoutDirection == LayoutDirection.Ltr) size.width - width * unit else 0f
+                    for (group in groups) {
+                        if (group.isEmpty()) continue
+                        for (key in group) {
+                            val pos = Offset(x, 0f)
+                            val extent = Size(keyWidth.value * unit, size.height)
+                            val tone = key.tone
+                            val neutral = tone == PianoTone.WHITE || tone == PianoTone.BLACK
+                            drawRect(tone.color, pos, extent, alpha = if (neutral) 0.68f else 0.85f)
+                            if (neutral) drawRect(highlight, pos, extent, style = Stroke(1f))
+                            x += (keyWidth.value + 1) * unit
+                        }
+                        x += 3 * unit
+                    }
                 }
-                x += 3 * unit
+                .padding(start = 10.dp, end = inset + 4.dp, bottom = 10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AutoAIIcon(
+                    name = model.modelId,
+                    modifier = Modifier.size(32.dp).semantics { contentDescription = description },
+                    color = Color.Transparent,
+                )
+                Spacer(Modifier.weight(1f))
+                tail()
             }
-        },
-        subtitle = subtitle,
-        tail = tail,
-    )
+            Text(
+                text = title.ifBlank { model.modelId },
+                style = MaterialTheme.typography.titleSmall,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotEmpty()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
+
+internal fun modelCardDetail(providerName: String?, groupName: String?): String =
+    listOfNotNull(providerName, groupName).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
 @Composable
 private fun pianoDescription(model: Model, groups: List<List<PianoKey>>): String {

@@ -1,29 +1,26 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +46,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -57,6 +55,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.flow.drop
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.Idea
 import me.rerere.hugeicons.stroke.Idea01
 import me.rerere.rikkahub.R
@@ -77,22 +76,25 @@ fun ReasoningButton(
     onlyIcon: Boolean = false,
     reasoningLevel: ReasoningLevel,
     onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
-    onOpenPicker: (() -> Unit)? = null,
+    modelName: String? = null,
+    onOpenModelList: (() -> Unit)? = null,
     useL3HubStyle: Boolean = false,
 ) {
     var showPicker by remember { mutableStateOf(false) }
 
-    if (onOpenPicker == null) ReasoningPicker(
+    ReasoningPicker(
         visible = showPicker,
         reasoningLevel = reasoningLevel,
         onDismissRequest = { showPicker = false },
         onUpdateReasoningLevel = onUpdateReasoningLevel,
+        modelName = modelName,
+        onOpenModelList = onOpenModelList,
         useL3HubStyle = useL3HubStyle,
     )
 
     ToggleSurface(
         checked = reasoningLevel.isEnabled,
-        onClick = onOpenPicker ?: { showPicker = true },
+        onClick = { showPicker = true },
         modifier = modifier,
     ) {
         Row(
@@ -134,18 +136,9 @@ fun ReasoningPicker(
     reasoningLevel: ReasoningLevel,
     onDismissRequest: () -> Unit = {},
     onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
+    modelName: String? = null,
+    onOpenModelList: (() -> Unit)? = null,
     useL3HubStyle: Boolean = false,
-) {
-    SaltModalSheet(visible = visible, onDismissRequest = onDismissRequest) {
-        ReasoningRow(reasoningLevel, onUpdateReasoningLevel, useL3HubStyle)
-    }
-}
-
-@Composable
-internal fun ReasoningRow(
-    reasoningLevel: ReasoningLevel,
-    onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
-    useL3HubStyle: Boolean,
 ) {
     val currentIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
     val sliderState = remember {
@@ -172,39 +165,82 @@ internal fun ReasoningRow(
         }
     }
 
-    val label = previewLevel.label()
-    val title = stringResource(R.string.reasoning_picker_title)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PickerHero(
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "$title: $label" },
-            shapes = levelShapes,
-            index = levels.indexOf(previewLevel),
-            icon = previewLevel.icon(),
-            letter = if (useL3HubStyle) previewLevel.letter() else null,
-            containerColor = when {
-                useL3HubStyle -> previewLevel.indicatorColor()
-                !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
-                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.primaryContainer
-            },
-            contentColor = when {
-                useL3HubStyle -> Color.White
-                !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
-                else -> MaterialTheme.colorScheme.onPrimaryContainer
-            },
-        )
-        Box(Modifier.weight(1f)) {
+    SaltModalSheet(visible = visible, onDismissRequest = onDismissRequest) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (onOpenModelList != null) {
+                Surface(
+                    onClick = {
+                        onDismissRequest()
+                        onOpenModelList()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = HugeIcons.Brain02,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = modelName ?: stringResource(R.string.model_list_select_model),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.reasoning_picker_model),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            PickerValueHeader(
+                title = stringResource(R.string.reasoning_picker_title),
+                value = previewLevel,
+                hint = stringResource(R.string.reasoning_picker_hint),
+                label = { it.label() },
+            ) {
+                // 等级越高形状越「激烈」
+                PickerHero(
+                    shapes = levelShapes,
+                    index = levels.indexOf(previewLevel),
+                    icon = previewLevel.icon(),
+                    letter = if (useL3HubStyle) previewLevel.letter() else null,
+                    containerColor = when {
+                        useL3HubStyle -> previewLevel.indicatorColor()
+                        !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = when {
+                        useL3HubStyle -> Color.White
+                        !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                        previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                )
+            }
+
             if (useL3HubStyle) {
                 LinearReasoningSlider(
                     level = previewLevel,
                     onPreview = { sliderState.value = levels.indexOf(it).toFloat() },
                     onCommit = { onUpdateReasoningLevel(it) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             } else {
                 Slider(
@@ -325,7 +361,7 @@ private fun LinearReasoningSlider(
     }
 
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val commitLevel by rememberUpdatedState(onCommit)
+    val letterStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
     val thumbLetterStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
 
     fun select(index: Int, commit: Boolean) {
@@ -335,7 +371,7 @@ private fun LinearReasoningSlider(
             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onPreview(levels[safeIndex])
         }
-        if (commit) commitLevel(levels[safeIndex])
+        if (commit) onCommit(levels[safeIndex])
     }
 
     fun indexAt(x: Float, width: Int, start: Float): Int {
@@ -348,14 +384,7 @@ private fun LinearReasoningSlider(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(previewIndex.toFloat(), 0f..levels.lastIndex.toFloat(), levelCount - 2)
-                setProgress { value ->
-                    select(value.roundToInt(), commit = true)
-                    true
-                }
-            }
+            .height(76.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     select(indexAt(offset.x, size.width, 20.dp.toPx()), commit = true)
@@ -369,8 +398,8 @@ private fun LinearReasoningSlider(
                     onDrag = { change, _ ->
                         select(indexAt(change.position.x, size.width, 20.dp.toPx()), commit = false)
                     },
-                    onDragEnd = { commitLevel(levels[previewIndex]) },
-                    onDragCancel = { commitLevel(levels[previewIndex]) },
+                    onDragEnd = { onCommit(levels[previewIndex]) },
+                    onDragCancel = { onCommit(levels[previewIndex]) },
                 )
             },
     ) {
@@ -394,6 +423,24 @@ private fun LinearReasoningSlider(
                 topLeft = Offset(trackLeft, trackY - trackHeight / 2f),
                 size = Size(trackWidth * progress, trackHeight),
                 cornerRadius = cornerRadius,
+            )
+        }
+
+        levels.forEachIndexed { index, item ->
+            val x = trackLeft + trackWidth * index / levels.lastIndex
+            val active = index == previewIndex
+            val label = textMeasurer.measure(
+                text = AnnotatedString(item.letter()),
+                style = letterStyle.copy(
+                    color = item.indicatorColor().copy(alpha = if (active) 1f else 0.55f),
+                ),
+            )
+            drawText(
+                textLayoutResult = label,
+                topLeft = Offset(
+                    x = x - label.size.width / 2f,
+                    y = trackY + trackHeight / 2f + 10.dp.toPx(),
+                ),
             )
         }
 

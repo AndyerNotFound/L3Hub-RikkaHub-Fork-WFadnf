@@ -3,88 +3,42 @@ package me.rerere.rikkahub.ui.pages.setting.components
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.LocalDateTime
-import java.time.ZoneId
-import kotlin.math.roundToInt
 import kotlin.reflect.KClass
-import kotlin.time.toJavaInstant
-import kotlin.uuid.Uuid
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import me.rerere.ai.provider.AccountBinding
-import me.rerere.ai.provider.ClaudePromptCacheTtl
-import me.rerere.ai.provider.ProviderQuota
 import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.provider.UsageWindow
-import me.rerere.ai.provider.supportsQuota
+import me.rerere.ai.provider.splitApiKeys
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.DashboardSpeed02
-import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.FileImport
-import me.rerere.hugeicons.stroke.Login03
-import me.rerere.hugeicons.stroke.Logout03
-import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.Refresh03
-import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
-import me.rerere.oauth.CustomTabsOAuthAuthorizationLauncher
-import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.ai.account.AccountLoginStatus
 import me.rerere.rikkahub.data.ai.account.ChatGPTAuth
-import me.rerere.rikkahub.data.ai.account.ProviderAccountManager
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
-import me.rerere.rikkahub.ui.components.ai.longLabel
-import me.rerere.rikkahub.ui.components.ai.rememberProviderQuota
-import me.rerere.rikkahub.ui.components.ui.animatedFormItem
-import me.rerere.rikkahub.ui.components.ui.animatedItem
-import me.rerere.rikkahub.ui.components.ui.animatedSwitchItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
@@ -92,13 +46,9 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.IconButton
-import me.rerere.rikkahub.ui.style.Switch
-import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
-import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.toast.ToastType
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import org.koin.compose.koinInject
 
 @Composable
 fun ProviderConfigure(
@@ -156,9 +106,11 @@ fun ProviderConfigure(
         }
 
         when (provider) {
-            is ProviderSetting.OpenAI -> ProviderConfigureOpenAI(provider, onEdit)
-            is ProviderSetting.Google -> ProviderConfigureGoogle(provider, onEdit)
-            is ProviderSetting.Claude -> ProviderConfigureClaude(provider, onEdit)
+            is ProviderSetting.ApiKey -> {
+                ProviderOptions(provider, onEdit)
+                ProviderConnectionFields(provider, onEdit)
+                if (provider is ProviderSetting.Google) GoogleServiceAccount(provider, onEdit)
+            }
             is ProviderSetting.ChatGPT -> ProviderConfigureAccount(
                 provider = provider,
                 onEdit = onEdit,
@@ -368,221 +320,77 @@ internal fun CardGroupScope.nameItem(
     onValueChange = { onEdit(provider.copyProvider(name = it)) },
 )
 
-private fun CardGroupScope.apiKeyItem(
-    providerId: Uuid,
-    apiKey: String,
-    disabledApiKeys: List<String>,
-    apiKeyLabels: Map<String, String>,
-    visible: Boolean = true,
-    onValueChange: (apiKey: String, disabledApiKeys: List<String>, apiKeyLabels: Map<String, String>) -> Unit,
-) {
-    if (visible) {
-        formItem(
-            headlineContent = { Text(stringResource(R.string.setting_provider_page_api_key)) },
-            supportingContent = { Text(stringResource(R.string.setting_provider_page_api_key_multi_desc)) },
-        ) {
-            val keys = remember(providerId) {
-                apiKey.split(Regex("[\\n,]"))
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .ifEmpty { listOf("") }
-                    .toMutableStateList()
-            }
-            var disabled by remember(providerId, disabledApiKeys) { mutableStateOf(disabledApiKeys) }
-            var labels by remember(providerId, apiKeyLabels) { mutableStateOf(apiKeyLabels) }
-            fun emit() {
-                val liveKeys = keys.map { it.trim() }.filter { it.isNotBlank() }
-                onValueChange(
-                    liveKeys.joinToString("\n"),
-                    disabled,
-                    labels.filterKeys { it in liveKeys },
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                keys.forEachIndexed { index, key ->
-                    var keyShown by remember(providerId, index) { mutableStateOf(false) }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = key,
-                            onValueChange = { text ->
-                                val oldKey = keys[index]
-                                if (oldKey != text) {
-                                    labels[oldKey]?.let { label ->
-                                        labels = labels - oldKey + (text.trim() to label)
-                                    }
-                                }
-                                keys[index] = text
-                                emit()
-                            },
-                            modifier = Modifier.weight(1f),
-                            label = {
-                                Text(
-                                    stringResource(
-                                        R.string.setting_provider_page_api_key_number,
-                                        index + 1,
-                                    )
-                                )
-                            },
-                            singleLine = true,
-                            visualTransformation = if (keyShown) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = { keyShown = !keyShown }) {
-                                    Icon(
-                                        imageVector = if (keyShown) HugeIcons.ViewOff else HugeIcons.View,
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                        )
-                        if (key.isNotBlank()) {
-                            Switch(
-                                checked = key !in disabled,
-                                onCheckedChange = { enabled ->
-                                    disabled = if (enabled) disabled - key else disabled + key
-                                    emit()
-                                },
-                            )
-                        }
-                        if (keys.size > 1) {
-                            IconButton(
-                                onClick = {
-                                    val removed = keys[index]
-                                    keys.removeAt(index)
-                                    if (removed.isNotBlank()) disabled = disabled - removed
-                                    emit()
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = HugeIcons.Delete01,
-                                    contentDescription = null,
-                                )
-                            }
-                        }
-                    }
-                    if (key.isNotBlank()) {
-                        OutlinedTextField(
-                            value = labels[key].orEmpty(),
-                            onValueChange = { label ->
-                                labels = if (label.isBlank()) labels - key else labels + (key to label)
-                                emit()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.setting_provider_page_api_key_label)) },
-                            singleLine = true,
-                        )
-                    }
-                    }
-                }
-                TextButton(onClick = { keys.add("") }) {
-                    Text(stringResource(R.string.setting_provider_page_api_key_add))
-                }
-            }
-        }
-    }
-}
-
 @Composable
-private fun ProviderConfigureOpenAI(
-    provider: ProviderSetting.OpenAI,
-    onEdit: (provider: ProviderSetting) -> Unit
+private fun ProviderConnectionFields(
+    provider: ProviderSetting.ApiKey,
+    onEdit: (ProviderSetting) -> Unit,
 ) {
+    val google = provider as? ProviderSetting.Google
+    val vertex = google?.vertexAI == true
+    val unexpectedPath = google != null && !provider.baseUrl.endsWith(V1_BETA_SUFFIX)
+    var editingKeys by remember(provider.id) { mutableStateOf(false) }
+    fun updateBaseUrl(url: String) {
+        onEdit(
+            when (provider) {
+                is ProviderSetting.OpenAI -> provider.copy(baseUrl = url)
+                is ProviderSetting.Google -> provider.copy(baseUrl = url)
+                is ProviderSetting.Claude -> provider.copy(baseUrl = url)
+            }
+        )
+    }
+
     CardGroup {
         nameItem(provider, onEdit)
-        apiKeyItem(provider.id, provider.apiKey, provider.disabledApiKeys, provider.apiKeyLabels) { apiKey, disabledKeys, labels ->
-            onEdit(provider.copy(apiKey = apiKey, disabledApiKeys = disabledKeys, apiKeyLabels = labels))
-        }
         textFieldItem(
+            visible = !vertex,
             label = R.string.setting_provider_page_api_base_url,
             value = provider.baseUrl,
-            onValueChange = { onEdit(provider.copy(baseUrl = it.trim())) },
-            isError = provider.baseUrl.isNotBlank() && !provider.baseUrl.isValidBaseUrl(),
-            trailingIcon = resetBaseUrlButton(provider) {
-                onEdit(provider.copy(baseUrl = provider.defaultBaseUrlForReset()))
-            },
+            onValueChange = { updateBaseUrl(it.trim()) },
+            isError = provider.baseUrl.isNotBlank() && (!provider.baseUrl.isValidBaseUrl() || unexpectedPath),
+            supportingText = if (unexpectedPath) {
+                { Text("The base URL usually ends with `/v1beta`") }
+            } else null,
+            trailingIcon = resetBaseUrlButton(provider) { updateBaseUrl(provider.defaultBaseUrlForReset()) },
         )
-        textFieldItem(
-            label = R.string.setting_provider_page_api_path,
-            value = if (provider.useResponseApi) provider.responsesPath else provider.chatCompletionsPath,
-            onValueChange = {
-                onEdit(
-                    if (provider.useResponseApi) {
-                        provider.copy(responsesPath = it.trim())
-                    } else {
-                        provider.copy(chatCompletionsPath = it.trim())
-                    }
-                )
-            },
-            enabled = !provider.builtIn,
-        )
-    }
-
-    CardGroup {
-        switchItem(
-            checked = provider.includeHistoryReasoning,
-            onCheckedChange = { onEdit(provider.copy(includeHistoryReasoning = it)) },
-            headlineContent = { Text(stringResource(R.string.setting_provider_page_include_history_reasoning)) },
-        )
-    }
-}
-
-@Composable
-private fun ProviderConfigureClaude(
-    provider: ProviderSetting.Claude,
-    onEdit: (provider: ProviderSetting) -> Unit
-) {
-    CardGroup {
-        nameItem(provider, onEdit)
-        apiKeyItem(provider.id, provider.apiKey, provider.disabledApiKeys, provider.apiKeyLabels) { apiKey, disabledKeys, labels ->
-            onEdit(provider.copy(apiKey = apiKey, disabledApiKeys = disabledKeys, apiKeyLabels = labels))
+        if (!vertex || google?.useServiceAccount != true) {
+            item(
+                onClick = { editingKeys = true },
+                headlineContent = { Text(stringResource(R.string.setting_provider_page_api_keys_title)) },
+                supportingContent = {
+                    val keys = remember(provider.apiKey) { provider.apiKey.splitApiKeys() }
+                    val enabled = keys.count { it !in provider.disabledApiKeys }
+                    Text(stringResource(R.string.setting_provider_page_api_keys_count, enabled, keys.size))
+                },
+                trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
+            )
         }
-        textFieldItem(
-            label = R.string.setting_provider_page_api_base_url,
-            value = provider.baseUrl,
-            onValueChange = { onEdit(provider.copy(baseUrl = it.trim())) },
-            isError = provider.baseUrl.isNotBlank() && !provider.baseUrl.isValidBaseUrl(),
-            trailingIcon = resetBaseUrlButton(provider) {
-                onEdit(provider.copy(baseUrl = provider.defaultBaseUrlForReset()))
-            },
-        )
-    }
-
-    CardGroup {
-        switchItem(
-            checked = provider.promptCaching,
-            onCheckedChange = { onEdit(provider.copy(promptCaching = it)) },
-            headlineContent = { Text(stringResource(R.string.setting_provider_page_claude_prompt_caching)) },
-        )
-            animatedFormItem(
-                visible = { provider.promptCaching },
-                headlineContent = { Text(stringResource(R.string.setting_provider_page_claude_prompt_cache_ttl)) },
-            ) {
-                ConnectedChoiceButtons(
-                    options = ClaudePromptCacheTtl.entries,
-                    selected = provider.promptCacheTtl,
-                    onSelect = { onEdit(provider.copy(promptCacheTtl = it)) },
-                ) { ttl, selected ->
-                    ConnectedChoiceLabel(
-                        text = when (ttl) {
-                            ClaudePromptCacheTtl.FIVE_MINUTES -> stringResource(R.string.setting_provider_page_claude_prompt_cache_ttl_5m)
-                            ClaudePromptCacheTtl.ONE_HOUR -> stringResource(R.string.setting_provider_page_claude_prompt_cache_ttl_1h)
-                        },
-                        selected = selected,
+        if (provider is ProviderSetting.OpenAI) {
+            textFieldItem(
+                label = R.string.setting_provider_page_api_path,
+                value = if (provider.useResponseApi) provider.responsesPath else provider.chatCompletionsPath,
+                onValueChange = {
+                    onEdit(
+                        if (provider.useResponseApi) {
+                            provider.copy(responsesPath = it.trim())
+                        } else {
+                            provider.copy(chatCompletionsPath = it.trim())
+                        }
                     )
-                }
-            }
+                },
+                enabled = !provider.builtIn,
+            )
+        }
     }
+    ProviderApiKeysSheet(
+        visible = editingKeys,
+        provider = provider,
+        onDismiss = { editingKeys = false },
+        onEdit = onEdit,
+    )
 }
 
 @Composable
-private fun ProviderConfigureGoogle(
+private fun GoogleServiceAccount(
     provider: ProviderSetting.Google,
     onEdit: (provider: ProviderSetting) -> Unit
 ) {
@@ -611,58 +419,6 @@ private fun ProviderConfigureGoogle(
         }
     }
     val useServiceAccount = provider.vertexAI && provider.useServiceAccount
-
-    CardGroup {
-        nameItem(provider, onEdit)
-        apiKeyItem(
-            providerId = provider.id,
-            apiKey = provider.apiKey,
-            disabledApiKeys = provider.disabledApiKeys,
-            apiKeyLabels = provider.apiKeyLabels,
-            visible = !useServiceAccount,
-        ) { apiKey, disabledKeys, labels ->
-            onEdit(provider.copy(apiKey = apiKey, disabledApiKeys = disabledKeys, apiKeyLabels = labels))
-        }
-        textFieldItem(
-            visible = !provider.vertexAI,
-            label = R.string.setting_provider_page_api_base_url,
-            value = provider.baseUrl,
-            onValueChange = { onEdit(provider.copy(baseUrl = it.trim())) },
-            isError = provider.baseUrl.isNotBlank() && (
-                !provider.baseUrl.isValidBaseUrl() || !provider.baseUrl.endsWith("/v1beta")
-                ),
-            supportingText = if (!provider.baseUrl.endsWith("/v1beta")) {
-                { Text("The base URL usually ends with `/v1beta`") }
-            } else null,
-            trailingIcon = resetBaseUrlButton(provider) {
-                onEdit(provider.copy(baseUrl = provider.defaultBaseUrlForReset()))
-            },
-        )
-    }
-
-    CardGroup {
-        switchItem(
-            checked = provider.vertexAI,
-            onCheckedChange = { onEdit(provider.copy(vertexAI = it)) },
-            headlineContent = { Text(stringResource(R.string.setting_provider_page_vertex_ai)) },
-        )
-        // 两条互斥：都注册、靠 visible 交叉收放，切换时一条收下去另一条才拉出来
-            animatedSwitchItem(
-                visible = { provider.vertexAI },
-                checked = provider.useServiceAccount,
-                onCheckedChange = { onEdit(provider.copy(useServiceAccount = it)) },
-                headlineContent = { Text(stringResource(R.string.setting_provider_page_use_service_account)) },
-            )
-            animatedSwitchItem(
-                visible = { !provider.vertexAI || useServiceAccount },
-                checked = provider.useInteractionsApi,
-                onCheckedChange = { onEdit(provider.copy(useInteractionsApi = it)) },
-                headlineContent = { Text("Interactions API (Beta)") },
-                supportingContent = if (useServiceAccount) {
-                    { Text("Vertex AI only supports the global, us and eu locations; other locations use generateContent") }
-                } else null,
-            )
-    }
 
     MotionExpandCollapse(visible = useServiceAccount) {
         CardGroup {

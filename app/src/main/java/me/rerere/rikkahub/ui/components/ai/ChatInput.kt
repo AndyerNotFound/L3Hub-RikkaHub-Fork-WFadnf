@@ -78,7 +78,6 @@ import kotlinx.coroutines.flow.filter
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
-import me.rerere.ai.provider.ModelType
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
@@ -148,7 +147,7 @@ fun ChatInput(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     completionProviders: List<ChatCompletionProvider> = emptyList(),
-    onUpdateChatModel: (Model) -> Unit,
+    onOpenModelList: () -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onMoreClick: () -> Unit,
     fixedAttachmentActions: @Composable ((() -> Unit) -> Unit) -> Unit,
@@ -214,11 +213,7 @@ fun ChatInput(
     LaunchedEffect(state.isEditing()) {
         if (!state.isEditing()) isEditingReasoning = false
     }
-    val modelListState = rememberModelListState(
-        modelId = chatModel?.id,
-        providers = settings.providers,
-        type = ModelType.CHAT,
-    )
+    var showReasoningPicker by remember { mutableStateOf(false) }
     // 单行输入框的展开状态提到卡片外面：空会话里要给卡片预留展开后的高度，
     // 底栏总高度在收放时保持不变，英雄卡和页面其余部分就不用跟着每帧重新量一遍
     val density = LocalDensity.current
@@ -670,7 +665,8 @@ fun ChatInput(
                                 val reasoningButton: @Composable () -> Unit = {
                                     if (chatModel?.abilities?.contains(ModelAbility.REASONING) == true) {
                                         ReasoningButton(
-                                            onOpenPicker = modelListState::open,
+                                            modelName = chatModel.displayName,
+                                            onOpenModelList = onOpenModelList,
                                             reasoningLevel = assistant.reasoningLevel,
                                             onUpdateReasoningLevel = {
                                                 onUpdateAssistant(assistant.copy(reasoningLevel = it))
@@ -707,7 +703,10 @@ fun ChatInput(
                                         more = { width ->
                                             AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
                                         },
-                                        selectModel = modelListState::open,
+                                        holdModel = onOpenModelList,
+                                        tapModel = {
+                                            if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
+                                        },
                                         hasReasoning = reasoningSupported,
                                         model = {
                                             ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
@@ -775,10 +774,10 @@ fun ChatInput(
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             IconButton(
-                                                onClick = { modelListState.open() },
+                                                onClick = onOpenModelList,
                                                 modifier = Modifier.size(48.dp),
                                             ) {
-                                                ChatInputModelIcon(modelListState.currentModel)
+                                                ChatInputModelIcon(chatModel)
                                             }
                                             reasoningButton()
                                         }
@@ -809,16 +808,14 @@ fun ChatInput(
         }
     }
 
-    ModelListSheet(
-        state = modelListState,
-        header = {
-            ReasoningRow(
-                reasoningLevel = assistant.reasoningLevel,
-                onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
-                useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
-            )
-        },
-        onSelect = onUpdateChatModel,
+    ReasoningPicker(
+        visible = showReasoningPicker,
+        reasoningLevel = assistant.reasoningLevel,
+        onDismissRequest = { showReasoningPicker = false },
+        onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
+        modelName = chatModel?.displayName,
+        onOpenModelList = onOpenModelList,
+        useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
     )
 }
 

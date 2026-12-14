@@ -59,7 +59,6 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.lockState
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.Cancel01
@@ -74,6 +73,7 @@ import me.rerere.rikkahub.data.datastore.removeProvider
 import me.rerere.rikkahub.data.ai.formatGuardTime
 import me.rerere.rikkahub.data.datastore.restoreProvider
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.ProviderPianoCard
 import me.rerere.rikkahub.ui.components.ai.maxEnabledModels
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
@@ -747,49 +747,6 @@ private fun ProviderSetting.typeName(): String = when (this) {
     is ProviderSetting.ChatGPT -> stringResource(R.string.setting_provider_page_type_subscription, "ChatGPT")
     is ProviderSetting.Grok -> stringResource(R.string.setting_provider_page_type_subscription, "Grok")
     is ProviderSetting.DeepSeekAccount -> stringResource(R.string.setting_provider_page_type_account, "DeepSeek")
-}
-
-// 分组标题：整行可点折叠，长按整行拖拽排序；未分组那一栏不能拖，它在列表末尾是固定位置
-@Composable
-private fun ProviderGroupHeader(
-    name: String?,
-    count: Int,
-    collapsed: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = name ?: stringResource(R.string.setting_provider_group_none),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-            Icon(
-                imageVector = if (collapsed) HugeIcons.ArrowRight01 else HugeIcons.ArrowDown01,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 @Composable

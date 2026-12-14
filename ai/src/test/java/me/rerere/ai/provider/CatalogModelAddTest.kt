@@ -20,6 +20,15 @@ class CatalogModelAddTest {
     }
 
     @Test
+    fun `从账号组和合并目录添加同一条目后可以分别删除`() {
+        val remote = Model(modelId = "example")
+        val bound = remote.copy(accountIds = listOf(Uuid.random()))
+        val both = provider.addCatalogModel(bound).addCatalogModel(remote)
+        assertEquals(2, both.models.map { it.id }.distinct().size)
+        assertEquals(listOf(bound), both.delModel(both.models.last()).models)
+    }
+
+    @Test
     fun `别的分组添加同一个模型时沿用已有价目`() {
         val priced = Model(
             modelId = "deepseek-chat",

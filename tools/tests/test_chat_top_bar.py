@@ -229,16 +229,28 @@ class ChatTopBarTest(unittest.TestCase):
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
         self.assertIn("ChatInputModelPill(", source)
-        self.assertIn("selectModel = modelListState::open,", source)
-        self.assertIn("onOpenPicker = modelListState::open,", source)
-        self.assertIn("IconButton(\n                                                onClick = { modelListState.open() },", source)
-        self.assertIn("ChatInputModelIcon(modelListState.currentModel)", source)
-        self.assertRegex(
-            source,
-            r"ModelListSheet\(\s*state = modelListState,\s*header = \{\s*"
-            r"ReasoningRow\(\s*reasoningLevel = assistant.reasoningLevel,",
-        )
-        self.assertIn("onSelect = onUpdateChatModel,", source)
+        self.assertIn("if (reasoningSupported) showReasoningPicker = true else onOpenModelList()", source)
+        self.assertIn("ChatInputModelIcon(chatModel)", source)
+        self.assertIn("onClick = onOpenModelList,", source)
+        self.assertEqual(source.count("onOpenModelList = onOpenModelList,"), 2)
+        self.assertNotIn("ModelListSheet(", source)
+
+    def test_single_line_model_hold_bypasses_reasoning(self):
+        source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
+        actions = (UI / "components/ai/ComposerActions.kt").read_text(encoding="utf-8")
+        self.assertIn("holdModel = onOpenModelList,", source)
+        self.assertIn("click = tapModel, hold = holdModel,", actions)
+        self.assertIn("onLongClick = hold, onClick = click", actions)
+
+    def test_reasoning_picker_opens_chat_model_picker_without_nested_pages(self):
+        picker = (UI / "components/ai/ReasoningPicker.kt").read_text(encoding="utf-8")
+        self.assertIn("PickerValueHeader(", picker)
+        self.assertRegex(picker, r"onDismissRequest\(\)\s+onOpenModelList\(\)")
+        self.assertNotIn("SheetSlidePages", picker)
+        page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
+        self.assertIn("onOpenModelList = { openPane(ChatSidePane.ModelPicker) }", page)
+        self.assertIn("ChatSidePane.ModelPicker -> chatModelListState.open()", page)
+        self.assertNotIn("ReasoningRow(", page)
 
     def test_model_pill_reserves_icons_and_truncates_expanded_name(self):
         source = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
@@ -259,7 +271,7 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertRegex(
             source,
             r"ChatSidePane.ModelPicker -> ModelListContent\(\s*"
-            r"state = chatModelListState,\s*header = \{\s*ReasoningRow\(",
+            r"state = chatModelListState,\s*onSelect =",
         )
         self.assertRegex(
             source,

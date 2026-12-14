@@ -1,4 +1,5 @@
 package me.rerere.rikkahub.ui.pages.setting
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,15 +16,17 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
@@ -31,7 +34,6 @@ import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVertica
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,16 +68,14 @@ import me.rerere.ai.registry.ModelRegistry
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Alert01
-import me.rerere.hugeicons.stroke.Key01
 import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.Tick01
-import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.ModelKeyGroup
-import me.rerere.rikkahub.ui.components.ai.ModelKeyGroupStrip
 import me.rerere.rikkahub.ui.components.ai.ModelPianoCard
+import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.accountGroupLabel
 import me.rerere.rikkahub.ui.components.ai.accountGroups
 import me.rerere.rikkahub.ui.components.ai.availableAccountIds
@@ -87,15 +87,15 @@ import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
+import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.adaptiveCornerRadius
-import me.rerere.rikkahub.ui.theme.adaptiveStyledShape
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.ScrollMoveMode
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 // 提供商模型列表：分组、远端模型拉取、模型选择抽屉
 
@@ -109,7 +109,6 @@ internal fun ModelList(
     val listKey = remember(providerSetting) { providerSetting.copyProvider(models = emptyList()) }
     val apiKeySetting = listKey as? ProviderSetting.ApiKey
     val availableKeys = remember(listKey) { apiKeySetting?.availableKeys.orEmpty() }
-    // 一份登录账号一页，与多 Key 同一套分组条；只有一份登录时不分组
     val accountSetting = listKey as? ProviderSetting.DeepSeekAccount
     val accountGroups = remember(listKey) { accountSetting?.accountGroups().orEmpty() }
     val availableAccountIds = remember(listKey) { accountSetting?.availableAccountIds().orEmpty() }
@@ -122,43 +121,33 @@ internal fun ModelList(
             }
             .toMap()
     }
-    // 一个启用的 Key 一页，末尾再加一页收没有绑定 Key 的模型；只有一把 Key 时不分组
     val allKeysName = stringResource(R.string.model_key_group_all)
     val missingName = stringResource(R.string.model_key_group_missing)
     val keyGroups = remember(listKey) { apiKeySetting?.keyGroups().orEmpty() }
     // 多 Key 与多账号不会同时成立（账号类提供商没有 Key），谁有分组就按谁分
     val groups = if (keyGroups.isNotEmpty()) keyGroups else accountGroups
     val allGroupName = if (keyGroups.isNotEmpty()) allKeysName else allAccountsName
-    val tabs = remember(groups, allGroupName) {
-        groups + ModelKeyGroup(key = null, name = allGroupName)
-    }
-    // 选中的分组页：换提供商时回到第一页
-    var selectedTab by rememberSaveable(listKey.id) { mutableStateOf(0) }
-    val pageKey = if (groups.isEmpty()) null else tabs.getOrNull(selectedTab)?.key
-    // 从这一页新建的模型默认绑这一页的账号
-    val pageAccountId = groups.firstOrNull { it.key == pageKey }?.key
-        ?.let { key -> runCatching { Uuid.parse(key) }.getOrNull() }
-    val pageModels = remember(
-        providerSetting.models,
-        groups,
-        pageKey,
-        availableKeys,
-        availableAccountIds,
-    ) {
-        when {
-            groups.isEmpty() -> providerSetting.models
-            keyGroups.isNotEmpty() -> providerSetting.models.filter {
-                it.belongsToKeyGroup(pageKey, availableKeys)
-            }
-
-            else -> providerSetting.models.filter {
-                it.belongsToAccountGroup(pageKey, availableAccountIds)
+    val targets = if (groups.isEmpty()) emptyList() else groups + ModelKeyGroup(null, allGroupName)
+    val sections = remember(providerSetting.models, groups, allGroupName, availableKeys, availableAccountIds) {
+        targets.ifEmpty { listOf(ModelKeyGroup(null, allGroupName)) }.map { group ->
+            when {
+                groups.isEmpty() -> providerSetting.models
+                keyGroups.isNotEmpty() -> providerSetting.models.filter { it.belongsToKeyGroup(group.key, availableKeys) }
+                else -> providerSetting.models.filter { it.belongsToAccountGroup(group.key, availableAccountIds) }
             }
         }
     }
+    // 只保存序号，避免把明文 Key 写进 SavedState 或 LazyGrid 的条目标识。
+    var collapsed by rememberSaveable(listKey.id, groups) { mutableStateOf(emptyList<Int>()) }
+    var targetIndex by remember(groups) { mutableIntStateOf(groups.size) }
+    val target = targets.getOrNull(targetIndex)
+    val targetAccountId = accountGroups.getOrNull(targetIndex)?.key?.let { Uuid.parse(it) }
+    fun revealGroup(index: Int) {
+        if (index in collapsed) collapsed = collapsed - index
+    }
 
     var refreshCount by remember { mutableIntStateOf(0) }
-    // 每把 Key、每份登录各拉一份：分页各看各的，某一页读不到不影响别的页
+    // 每把 Key、每份登录各拉一份，某一组失败不影响其他组。
     val remoteModels by produceState(RemoteModelPages(), listKey, refreshCount) {
         value = RemoteModelPages(
             value.pages.mapValues { (_, page) -> page.copy(loading = true, error = null) }
@@ -167,69 +156,76 @@ internal fun ModelList(
             fetchRemoteModelPages(providerManager, listKey, availableKeys, availableAccountIds)
         )
     }
-    val remotePage = remoteModels.of(pageKey)
 
     var editor by remember(providerSetting.id) { mutableStateOf<ModelEditorSession?>(null) }
     ModelEditorSheet(editor)
     var expanded by rememberSaveable { mutableStateOf(true) }
-    val lazyListState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        // 列表只显示一页模型，拖动的下标要换回整个模型列表里的位置
-        val moved = pageModels.getOrNull(from.index)
-        val target = pageModels.getOrNull(to.index)
-        if (moved != null && target != null) {
-            val all = providerSetting.models
-            val fromIndex = all.indexOfFirst { it.id == moved.id }
-            val toIndex = all.indexOfFirst { it.id == target.id }
-            if (fromIndex >= 0 && toIndex >= 0) {
-                onUpdateProvider(providerSetting.moveMove(fromIndex, toIndex))
-            }
-        }
+    val lazyGridState = rememberLazyGridState()
+    val reorderableLazyGridState = rememberReorderableLazyGridState(
+        lazyGridState = lazyGridState,
+        scrollMoveMode = ScrollMoveMode.INSERT,
+    ) { from, to ->
+        // 同一模型可以在多组出现。只在组内拖排，不把标题或其他组的下标当成模型下标。
+        val source = from.key as? String ?: return@rememberReorderableLazyGridState
+        val targetKey = to.key as? String ?: return@rememberReorderableLazyGridState
+        if (source.substringBefore(':') != targetKey.substringBefore(':')) return@rememberReorderableLazyGridState
+        val sourceId = source.substringAfter(':')
+        val targetId = targetKey.substringAfter(':')
+        val fromIndex = providerSetting.models.indexOfFirst { it.id.toString() == sourceId }
+        val toIndex = providerSetting.models.indexOfFirst { it.id.toString() == targetId }
+        if (fromIndex >= 0 && toIndex >= 0) onUpdateProvider(providerSetting.moveMove(fromIndex, toIndex))
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (groups.isNotEmpty()) {
-                ModelKeyGroupStrip(
-                    groups = tabs,
-                    selectedKey = pageKey,
-                    onSelect = { key -> selectedTab = tabs.indexOfFirst { it.key == key }.coerceAtLeast(0) },
-                    modifier = Modifier.padding(top = 4.dp),
-                    groupIcon = if (keyGroups.isNotEmpty()) HugeIcons.Key01 else HugeIcons.UserCircle,
-                )
-            }
-
-            when {
-                providerSetting.models.isEmpty() -> ExtensionEmptyState(
-                    message = stringResource(R.string.setting_provider_page_no_models),
-                    description = stringResource(R.string.setting_provider_page_add_models_hint),
-                    icon = HugeIcons.Package01,
-                )
-
-                // 整个提供商有模型、这一页没有：说清是分组空着，别让人以为模型被删了
-                pageModels.isEmpty() -> ExtensionEmptyState(
-                    message = stringResource(R.string.model_key_group_empty),
-                    description = stringResource(R.string.model_key_group_empty_desc),
-                    icon = HugeIcons.Package01,
-                )
-
-                else -> LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .floatingToolbarVerticalNestedScroll(
-                            expanded = expanded,
-                            onExpand = { expanded = true },
-                            onCollapse = { expanded = false },
-                        ),
-                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    state = lazyListState
-                ) {
-                    items(pageModels, key = { it.id }) { item ->
+        if (providerSetting.models.isEmpty() && groups.isEmpty()) {
+            ExtensionEmptyState(
+                message = stringResource(R.string.setting_provider_page_no_models),
+                description = stringResource(R.string.setting_provider_page_add_models_hint),
+                icon = HugeIcons.Package01,
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .floatingToolbarVerticalNestedScroll(
+                        expanded = expanded,
+                        onExpand = { expanded = true },
+                        onCollapse = { expanded = false },
+                    ),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                state = lazyGridState,
+            ) {
+                sections.forEachIndexed { index, models ->
+                    val group = targets.getOrNull(index)
+                    if (group != null) {
+                        item(key = "header:$index", span = { GridItemSpan(maxLineSpan) }) {
+                            ProviderGroupHeader(
+                                name = group.name,
+                                count = models.size,
+                                collapsed = index in collapsed,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { collapsed = if (index in collapsed) collapsed - index else collapsed + index },
+                            )
+                        }
+                        if (index in collapsed) return@forEachIndexed
+                        if (models.isEmpty()) {
+                            item(key = "empty:$index", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    stringResource(R.string.model_key_group_empty),
+                                    modifier = Modifier.padding(12.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    items(models, key = { "$index:${it.id}" }) { item ->
                         ReorderableItem(
-                            state = reorderableLazyListState,
-                            key = item.id
+                            state = reorderableLazyGridState,
+                            key = "$index:${item.id}",
                         ) { isDragging ->
                             ModelCard(
                                 model = item,
@@ -241,9 +237,7 @@ internal fun ModelList(
                                         allAccountsName = allAccountsName,
                                         missingName = missingAccountName,
                                     ),
-                                onDelete = {
-                                    onUpdateProvider(providerSetting.delModel(item))
-                                },
+                                onDelete = { onUpdateProvider(providerSetting.delModel(item)) },
                                 onOpenEditor = {
                                     editor = ModelEditorSession(providerSetting.id, item.id.toString())
                                 },
@@ -266,28 +260,27 @@ internal fun ModelList(
             // M3 无 leadingContent 时 balanced padding 公式会把高度撑爆，钉死 64dp 并关掉内部补偿
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                 AddModelButton(
-                    remoteModels = remotePage,
-                    groupKey = pageKey,
-                    groupAccountId = pageAccountId,
-                    groupName = if (groups.isEmpty()) listKey.singleKeyLabel() else tabs.firstOrNull { it.key == pageKey }?.name,
+                    remoteModels = remoteModels.of(target?.key),
+                    mergedCount = remoteModels.of(null).models.size,
+                    targets = targets,
+                    onTargetChange = {
+                        revealGroup(it)
+                        targetIndex = it
+                    },
+                    groupKey = keyGroups.getOrNull(targetIndex)?.key,
+                    groupAccountId = targetAccountId,
+                    groupName = target?.name ?: listKey.singleKeyLabel(),
                     onRefresh = { refreshCount++ },
-                    // 只看这一页的模型：同名模型在别的分组里另有一条，不能混着算
-                    selectedModels = pageModels,
-                    // 同一分组重复勾选不新增，别的分组已有同一个模型时沿用它的价目
-                    onAddModel = {
-                        onUpdateProvider(providerSetting.addCatalogModel(it))
-                    },
-                    onRemoveModel = {
-                        onUpdateProvider(providerSetting.delModel(it))
-                    },
+                    selectedModels = sections[targetIndex],
                     expanded = expanded,
                     parentProvider = providerSetting,
                     onUpdateProvider = onUpdateProvider,
-                    onOpenEditor = {
+                    onOpenEditor = { index ->
+                        revealGroup(index)
                         editor = ModelEditorSession(
                             providerId = providerSetting.id,
-                            keyIndex = pageKey?.let { key -> availableKeys.indexOf(key).takeIf { it >= 0 } },
-                            accountId = pageAccountId?.toString(),
+                            keyIndex = index.takeIf { it in keyGroups.indices },
+                            accountId = accountGroups.getOrNull(index)?.key,
                         )
                     },
                 )
@@ -321,7 +314,7 @@ private data class RemoteModelPages(
  * 只有一份凭据时只需要一份；多份时同时拉，全部页用手上这几份去重合并，
  * 只有全都失败才算读不到，否则错误会被空列表吃掉。
  *
- * 账号型提供商按账号拉：平台给不同账号开的模型可能不一样，合并成一份会让某一页出现
+ * 账号型提供商按账号拉：平台给不同账号开的模型可能不一样，合并成一份会让某一组出现
  * 这个账号根本用不了的模型。
  */
 private suspend fun fetchRemoteModelPages(
@@ -387,91 +380,77 @@ private suspend fun fetchRemoteModelPages(
 @Composable
 private fun AddModelButton(
     remoteModels: RemoteModels,
+    mergedCount: Int,
+    targets: List<ModelKeyGroup>,
+    onTargetChange: (Int) -> Unit,
     groupKey: String?,
     groupAccountId: Uuid?,
     groupName: String?,
     onRefresh: () -> Unit,
     selectedModels: List<Model>,
     expanded: Boolean,
-    onAddModel: (Model) -> Unit,
-    onRemoveModel: (Model) -> Unit,
     parentProvider: ProviderSetting,
     onUpdateProvider: (ProviderSetting) -> Unit,
-    onOpenEditor: () -> Unit,
+    onOpenEditor: (Int) -> Unit,
 ) {
-    // 从这一页添加的模型只认这一页的 Key / 账号；全部页不加绑定，沿用提供商的顺序路由
-    val modelKeys = listOfNotNull(groupKey)
-    val modelAccountIds = listOfNotNull(groupAccountId)
+    var showModal by remember(targets) { mutableStateOf(false) }
+    // 账号 ID 和 Key 分开传；全部组不绑定，沿用提供商的顺序路由。
+    fun Model.forTarget() = copy(
+        apiKeys = listOfNotNull(groupKey),
+        accountIds = listOfNotNull(groupAccountId),
+        inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(modelId),
+        outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(modelId),
+        abilities = ModelRegistry.MODEL_ABILITIES.getData(modelId),
+    )
+
+    ModelPicker(
+        visible = showModal,
+        onDismiss = { showModal = false },
+        remoteModels = remoteModels,
+        groupName = groupName,
+        onRefresh = onRefresh,
+        selectedModels = selectedModels,
+        onModelSelected = { onUpdateProvider(parentProvider.addCatalogModel(it.forTarget())) },
+        onModelDeselected = { onUpdateProvider(parentProvider.delModel(it)) },
+        onAllModelSelected = { filtered ->
+            // 与单选使用同一份组内成员判断，避免把多组共享的模型再添加一遍。
+            val selectedIds = selectedModels.mapTo(mutableSetOf()) { it.modelId }
+            onUpdateProvider(filtered.fold(parentProvider) { provider, model ->
+                if (model.modelId in selectedIds) provider else provider.addCatalogModel(model.forTarget())
+            })
+        },
+        onAllModelDeselected = { filteredModels ->
+            // 按 id 删：本组的模型和别的分组里的同名模型不是同一条
+            val removed = selectedModels.filter { model ->
+                filteredModels.any { it.modelId == model.modelId }
+            }
+            onUpdateProvider(
+                parentProvider.copyProvider(
+                    models = parentProvider.models.filterNot { model ->
+                        removed.any { it.id == model.id }
+                    }
+                )
+            )
+        }
+    )
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ModelPicker(
-            remoteModels = remoteModels,
-            groupName = groupName,
-            onRefresh = onRefresh,
-            selectedModels = selectedModels,
-            onModelSelected = { model ->
-                val inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId)
-                val outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId)
-                val abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId)
-                onAddModel(
-                    model.copy(
-                        apiKeys = modelKeys,
-                        accountIds = modelAccountIds,
-                        inputModalities = inputModalities,
-                        outputModalities = outputModalities,
-                        abilities = abilities
-                    )
-                )
-            },
-            onModelDeselected = { model ->
-                onRemoveModel(model)
-            },
-            onAllModelSelected = {
-                // 逐个走 addCatalogModel：页内已有的跳过，别的分组已有的沿用它的价目
-                onUpdateProvider(
-                    it.fold(parentProvider) { provider, model ->
-                        provider.addCatalogModel(
-                            model.copy(
-                                apiKeys = modelKeys,
-                                accountIds = modelAccountIds,
-                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId),
-                                outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId),
-                                abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId),
-                            )
-                        )
-                    }
-                )
-            },
-            onAllModelDeselected = { filteredModels ->
-                // 按 id 删：这一页的模型和别的分组里的同名模型不是同一条
-                val removed = selectedModels.filter { model ->
-                    filteredModels.any { it.modelId == model.modelId }
+        ModelTargetMenu(targets, onSelect = { index ->
+            onTargetChange(index)
+            showModal = true
+        }) { choose ->
+            BadgedBox(badge = { if (mergedCount > 0) Badge { Text(mergedCount.toString()) } }) {
+                IconButton(onClick = choose) {
+                    Icon(HugeIcons.Package01, stringResource(R.string.setting_provider_page_avaliable_models))
                 }
-                onUpdateProvider(
-                    parentProvider.copyProvider(
-                        models = parentProvider.models.filterNot { model ->
-                            removed.any { it.id == model.id }
-                        }
-                    )
-                )
             }
-        )
-
-        Button(
-            onClick = onOpenEditor,
-        ) {
-            Row(
-                modifier = Modifier,
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    HugeIcons.Add01,
-                    contentDescription = stringResource(R.string.setting_provider_page_add_model)
-                )
+        }
+        ModelTargetMenu(targets, onSelect = onOpenEditor) { choose ->
+            Button(onClick = choose) {
+                Icon(HugeIcons.Add01, stringResource(R.string.setting_provider_page_add_model))
                 MotionExpandCollapseHorizontal(visible = expanded) {
                     Row {
                         Spacer(modifier = Modifier.size(8.dp))
@@ -481,11 +460,35 @@ private fun AddModelButton(
             }
         }
     }
+}
 
+@Composable
+private fun ModelTargetMenu(
+    targets: List<ModelKeyGroup>,
+    onSelect: (Int) -> Unit,
+    button: @Composable (onClick: () -> Unit) -> Unit,
+) {
+    var expanded by remember(targets) { mutableStateOf(false) }
+    Box {
+        button { if (targets.isEmpty()) onSelect(0) else expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            targets.forEachIndexed { index, target ->
+                DropdownMenuItem(
+                    text = { Text(target.name) },
+                    onClick = {
+                        expanded = false
+                        onSelect(index)
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
 private fun ModelPicker(
+    visible: Boolean,
+    onDismiss: () -> Unit,
     remoteModels: RemoteModels,
     groupName: String?,
     onRefresh: () -> Unit,
@@ -495,10 +498,9 @@ private fun ModelPicker(
     onAllModelSelected: (List<Model>) -> Unit,
     onAllModelDeselected: (List<Model>) -> Unit
 ) {
-    var showModal by remember { mutableStateOf(false) }
     SaltModalSheet(
-        visible = showModal,
-        onDismissRequest = { showModal = false },
+        visible = visible,
+        onDismissRequest = onDismiss,
         title = stringResource(R.string.model_list_select_model),
     ) {
         var filterText by remember { mutableStateOf("") }
@@ -564,7 +566,7 @@ private fun ModelPicker(
                 }
             }
 
-            // 从哪个分组打开的：这一份远端列表只对这一页的 Key / 账号有效
+            // 从哪个分组打开的：这一份远端列表只对当前组的 Key / 账号有效
             if (groupName != null) {
                 Text(
                     text = groupName,
@@ -626,14 +628,16 @@ private fun ModelPicker(
                                 )
                             }
                         } else {
-                            LazyColumn(
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 contentPadding = PaddingValues(8.dp),
                             ) {
-                                itemsIndexed(filteredModels) { index, it ->
+                                items(filteredModels) { it ->
                                     val modelMeta = remember(it) {
                                         it.copy(
                                             inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
@@ -647,19 +651,6 @@ private fun ModelPicker(
                                         title = it.modelId,
                                         groupName = groupName,
                                         selected = existing != null,
-                                        // 分组圆角：首尾项的外角大、中间项的内角小，跟随全局圆角缩放
-                                        shape = adaptiveStyledShape(
-                                            topRadius = if (index == 0) {
-                                                adaptiveCornerRadius(20.dp)
-                                            } else {
-                                                adaptiveCornerRadius(4.dp)
-                                            },
-                                            bottomRadius = if (index == filteredModels.lastIndex) {
-                                                adaptiveCornerRadius(20.dp)
-                                            } else {
-                                                adaptiveCornerRadius(4.dp)
-                                            },
-                                        ),
                                         background = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     ) {
                                         FilledTonalIconToggleButton(
@@ -696,23 +687,6 @@ private fun ModelPicker(
                     },
                 )
             }
-        }
-    }
-    BadgedBox(
-        badge = {
-            if (remoteModels.models.isNotEmpty()) {
-                Badge {
-                    Text(remoteModels.models.size.toString())
-                }
-            }
-        }
-    ) {
-        IconButton(
-            onClick = {
-                showModal = true
-            }
-        ) {
-            Icon(HugeIcons.Package01, null)
         }
     }
 }

@@ -77,23 +77,17 @@ fun ProviderSetting.supportsBuiltInTool(tool: BuiltInTools): Boolean = when (too
             (this is ProviderSetting.OpenAI && useResponseApi)
 }
 
-/**
- * 多 Key 文本框的分隔符：换行、逗号、空白都当作两个 Key 之间。
- *
- * 分组页、故障转移和配置页读的是同一份文本框，拆分规则必须一致，
- * 否则分组页里的 Key 和请求实际用上的 Key 会对不上。
- */
+// 配置卡片、分组和故障转移使用同一套分隔规则，兼容旧版的多行和逗号列表。
 private val API_KEY_SEPARATOR = Regex("[\\s,]+")
 
-/** 启用中的 Key，按文本框里的顺序去重；停用的 Key 不参与请求，也不单独分组 */
+fun String.splitApiKeys(): List<String> = split(API_KEY_SEPARATOR)
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .distinct()
+
+/** 启用中的 Key，保持配置顺序；停用的 Key 不参与请求，也不单独分组 */
 val ProviderSetting.ApiKey.availableKeys: List<String>
-    get() {
-        val disabled = disabledApiKeys.toSet()
-        return apiKey.split(API_KEY_SEPARATOR)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it !in disabled }
-            .distinct()
-    }
+    get() = apiKey.splitApiKeys() - disabledApiKeys.toSet()
 
 /** 这个 Key 的备注，没写过备注时返回 null */
 fun ProviderSetting.ApiKey.keyLabel(key: String): String? =
@@ -156,7 +150,9 @@ sealed class ProviderSetting {
         } else {
             model
         }
-        return copyProvider(models = models + entry)
+        // 合并目录和单组目录可能复用同一远端条目，编辑和删除却只按本地 ID 定位。
+        val local = if (models.any { it.id == entry.id }) entry.copy(id = Uuid.random()) else entry
+        return copyProvider(models = models + local)
     }
 
     fun editModel(model: Model): ProviderSetting =

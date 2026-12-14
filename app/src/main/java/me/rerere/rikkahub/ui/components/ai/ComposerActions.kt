@@ -125,7 +125,8 @@ internal fun ComposerRow(
     interject: () -> Unit,
     openQueue: () -> Unit,
     more: @Composable (Dp) -> Unit,
-    selectModel: () -> Unit,
+    tapModel: () -> Unit,
+    holdModel: () -> Unit,
     hasReasoning: Boolean,
     model: @Composable () -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
@@ -149,7 +150,10 @@ internal fun ComposerRow(
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth)) {
             more(unit)
             Spacer(Modifier.width(2.dp))
-            JoinedAction(modelBase + spare * progress.value, false, true, click = selectModel) {
+            JoinedAction(
+                modelBase + spare * progress.value, false, true,
+                click = tapModel, hold = holdModel,
+            ) {
                 model()
             }
             Spacer(Modifier.weight(1f))

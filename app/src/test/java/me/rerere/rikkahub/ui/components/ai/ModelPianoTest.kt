@@ -45,4 +45,13 @@ class ModelPianoTest {
         assertNull(provider.singleKeyLabel())
         assertEquals("Primary", provider.copy(apiKeyLabels = mapOf("example" to "Primary")).singleKeyLabel())
     }
+
+    @Test
+    fun gridDetailUsesOnlyProviderAndDistinctGroupLabels() {
+        assertEquals("OpenAI · Work", modelCardDetail("OpenAI", "Work"))
+        assertEquals("OpenAI", modelCardDetail("OpenAI", "OpenAI"))
+        assertEquals("OpenAI", modelCardDetail("OpenAI", null))
+        assertEquals("Work", modelCardDetail(null, "Work"))
+        assertEquals("", modelCardDetail(null, " "))
+    }
 }

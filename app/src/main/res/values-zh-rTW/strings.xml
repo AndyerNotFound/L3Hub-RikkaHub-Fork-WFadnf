@@ -1991,6 +1991,9 @@
   <string name="heartbeat_page_model_desc">僅鬧鐘（未選擇模型）</string>
   <string name="setting_display_page_input_padding_title">輸入框左右內邊距</string>
   <string name="setting_display_page_input_padding_desc">輸入框內容距左右邊框 %1$d dp；調小可使內部圓角更貼合</string>
+  <string name="model_list_filters">模型篩選</string>
+  <string name="model_list_clear_filters">清除篩選</string>
+  <string name="model_list_results">查看 %1$d 個模型</string>
   <string name="model_list_search">搜尋模型</string>
   <string name="model_list_reorder_groups">分組排序</string>
   <string name="about_page_original_author">原作者</string>
@@ -2382,6 +2385,9 @@
   <string name="setting_provider_group_none">未分組</string>
   <string name="setting_provider_group_title">分組</string>
   <string name="setting_provider_page_api_key_add">新增 Key</string>
+  <string name="setting_provider_page_api_keys_title">API Keys 設定</string>
+  <string name="setting_provider_page_api_keys_count">已啟用 %1$d / %2$d</string>
+  <string name="setting_provider_page_api_keys_duplicate">這個 Key 已存在</string>
   <string name="setting_provider_page_api_key_multi_desc">可新增多個 Key，請求失敗時自動切換至下一個</string>
   <string name="setting_provider_page_api_key_number">API Key %d</string>
   <string name="setting_provider_page_context_block">Input 到達 MAX 時阻止傳送</string>

@@ -111,7 +111,6 @@ import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
 import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
-import me.rerere.rikkahub.ui.components.ai.ReasoningRow
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.hasChatQuota
@@ -1047,7 +1046,7 @@ private fun ChatPageContent(
                 // 编辑态写回那条消息；否则发出去但不触发回复
                 if (!sendActions.submitEdit()) sendActions.send(answer = false)
             },
-            onUpdateChatModel = state.vm::setChatModel,
+            onOpenModelList = { openPane(ChatSidePane.ModelPicker) },
             onUpdateAssistant = state.vm::updateAssistant,
             onMoreClick = {
                 openPane(ChatSidePane.Files)
@@ -1620,13 +1619,6 @@ private fun ChatPageContent(
         if (!state.threePane) {
             ModelListSheet(
                 state = chatModelListState,
-                header = {
-                    ReasoningRow(
-                        reasoningLevel = state.assistant.reasoningLevel,
-                        onUpdateReasoningLevel = { state.vm.updateAssistant(state.assistant.copy(reasoningLevel = it)) },
-                        useL3HubStyle = state.setting.displaySetting.useL3HubReasoningStyle,
-                    )
-                },
             ) { model ->
                 state.vm.setChatModel(model)
             }

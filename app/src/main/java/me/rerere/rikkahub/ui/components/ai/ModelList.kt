@@ -120,16 +120,16 @@ class ModelListState internal constructor(
 
     fun groupOf(provider: ProviderSetting): String? = assignments[provider.id.toString()]
 
-    var modelsExpanded by mutableStateOf(false)
+    var filtersOpen by mutableStateOf(false)
         internal set
 
     fun open() {
-        modelsExpanded = false
+        filtersOpen = false
         visible = true
     }
 
     fun close() {
-        modelsExpanded = false
+        filtersOpen = false
         visible = false
     }
 
@@ -345,7 +345,7 @@ fun ModelListSheet(
         // 关窗统一走 state：wrapper 先播完退场再拆窗口，点外部 / 返回键 / X 走同一条
         visible = state.visible,
         onDismissRequest = {
-            if (state.modelsExpanded) state.modelsExpanded = false else state.close()
+            if (state.filtersOpen) state.filtersOpen = false else state.close()
         },
         // 列表本身要上下滑，抽屉的下拉手势很容易在滚动时误触关闭；
         // 只留三种关法：点抽屉外部、返回键，或右上角的关闭按钮
@@ -388,23 +388,17 @@ fun ModelListContent(
     ) {
         header?.invoke()
         ModelPickerTwoPane(
-            expanded = state.modelsExpanded,
-            onExpandedChange = { state.modelsExpanded = it },
+            expanded = state.filtersOpen,
+            onExpandedChange = { state.filtersOpen = it },
             maximum = remember(settings.providers) { settings.providers.maxEnabledModels() },
             currentModel = state.modelId,
             providers = state.filteredProviders,
             modelTypes = state.types,
-            groups = settings.providerGroups,
             assignments = settings.providerGroupAssignments,
             favoriteIds = settings.favoriteModels,
             onSelect = {
                 onSelect(it)
                 onDismiss()
-            },
-            onReorderGroups = { ordered ->
-                coroutineScope.launch {
-                    settingsStore.update { it.copy(providerGroups = ordered) }
-                }
             },
             onToggleFavorite = { modelId ->
                 coroutineScope.launch {
@@ -443,10 +437,8 @@ internal fun ModelItem(
     onSelect: (Model) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
     tail: @Composable RowScope.() -> Unit = {},
     onLongClick: (() -> Unit)? = null,
-    subtitle: (@Composable () -> Unit)? = null,
 ) {
     val navController = LocalNavController.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -467,6 +459,7 @@ internal fun ModelItem(
     ModelPianoCard(
         model = model,
         title = model.displayName,
+        providerName = providerSetting.name,
         groupName = model.keyGroupLabel(
             provider = providerSetting,
             allKeysName = stringResource(R.string.model_key_group_all),
@@ -475,8 +468,6 @@ internal fun ModelItem(
         modifier = modifier,
         action = clickable,
         selected = select,
-        compact = compact,
-        subtitle = subtitle,
         tail = tail,
     )
 }

@@ -2542,6 +2542,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_network_ca_installed">已信任，用于自签 HTTPS</string>
   <string name="setting_network_ca_import">导入 CA 证书</string>
   <string name="setting_network_ca_import_desc">支持 PEM/DER 格式的 .crt/.cer/.pem 文件；导入后所有提供商请求将额外信任这些 CA</string>
+  <string name="setting_provider_page_api_keys_title">API Keys 配置</string>
+  <string name="setting_provider_page_api_keys_count">已启用 %1$d / %2$d</string>
+  <string name="setting_provider_page_api_keys_duplicate">这个 Key 已存在</string>
   <string name="setting_provider_page_api_key_multi_desc">可添加多个 Key，请求失败时自动切换至下一个</string>
   <string name="setting_provider_page_api_key_number">API Key %d</string>
   <string name="setting_provider_page_api_key_add">添加 Key</string>
@@ -2573,6 +2576,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="heartbeat_page_model_desc">仅闹钟（未选择模型）</string>
   <string name="setting_display_page_input_padding_title">输入框左右内边距</string>
   <string name="setting_display_page_input_padding_desc">输入框内容距左右边框 %1$d dp；调小后内部圆角更贴合</string>
+  <string name="model_list_filters">模型筛选</string>
+  <string name="model_list_clear_filters">清空筛选</string>
+  <string name="model_list_results">查看 %1$d 个模型</string>
   <string name="model_list_search">搜索模型</string>
   <string name="model_list_reorder_groups">分组排序</string>
   <string name="about_page_original_author">原作者</string>
