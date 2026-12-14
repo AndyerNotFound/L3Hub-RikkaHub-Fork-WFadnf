@@ -6,6 +6,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.service.ApprovalNotices
 import me.rerere.rikkahub.service.NoticeKind
 import org.junit.Assert.assertEquals
@@ -17,6 +18,65 @@ class ApprovalNoticesTest {
     private val call = UIMessagePart.Tool("same", "write", "{}", approvalState = ToolApprovalState.Pending)
     private val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(call))
     private val chat = Conversation.ofId(Uuid.random()).copy(messageNodes = listOf(message.toMessageNode()))
+
+    @Test
+    fun openingChatClearsOnlyItsOwnResultsAndReminders() {
+        val other = chat.copy(id = Uuid.random())
+        for (target in listOf(chat, other)) {
+            notices.recordTurn(target, AgentFinishReason.Completed, enabled = true)
+            notices.recordTurn(target, null, enabled = true)
+            notices.refresh(target)
+        }
+        val otherResults = notices.results.value.filter { it.conversationId == other.id }
+        assertEquals(2, otherResults.size)
+        notices.startViewing(chat.id)
+        assertEquals(otherResults, notices.results.value)
+        assertEquals(other.id, notices.pending.value.single { !it.dismissed }.conversationId)
+        assertEquals(chat.id, notices.pending.value.single { it.dismissed }.conversationId)
+        assertTrue(chat.isAwaitingToolApproval)
+        notices.stopViewing(chat.id)
+        notices.refresh(chat.copy(title = "renamed"))
+        assertEquals(other.id, notices.pending.value.single { !it.dismissed }.conversationId)
+        assertEquals(otherResults, notices.results.value)
+    }
+
+    @Test
+    fun visibleTurnsNeverDisplaceOtherUnreadResultsAndLastPauseRestoresDelivery() {
+        val other = Conversation.ofId(Uuid.random())
+        notices.startViewing(chat.id)
+        notices.startViewing(chat.id)
+        notices.stopViewing(chat.id)
+        repeat(100) { notices.recordTurn(other, AgentFinishReason.Completed, enabled = true) }
+        val unread = notices.results.value
+        assertEquals(100, unread.size)
+        notices.recordTurn(chat, AgentFinishReason.Completed, enabled = true)
+        notices.recordTurn(chat, null, enabled = true)
+        notices.recordTurn(chat, AgentFinishReason.Truncated, enabled = true)
+        notices.recordTurn(chat, AgentFinishReason.StepLimitReached, enabled = true)
+        assertEquals(unread, notices.results.value)
+        notices.stopViewing(chat.id)
+        notices.recordTurn(chat, AgentFinishReason.Completed, enabled = true)
+        assertEquals(chat.id, notices.results.value.first().conversationId)
+    }
+
+    @Test
+    fun visibleApprovalsAndQuestionsStayPendingButOnlyNewBackgroundRequestsNotify() {
+        val question = call.copy(toolCallId = "question", toolName = ASK_USER_TOOL_NAME)
+        val pair = message.copy(parts = listOf(call, question))
+        val node = pair.toMessageNode()
+        val asking = chat.copy(messageNodes = listOf(node))
+        notices.startViewing(chat.id)
+        notices.refresh(asking)
+        assertEquals(2, notices.pending.value.size)
+        assertTrue(notices.pending.value.all { it.dismissed })
+        assertTrue(asking.isAwaitingToolApproval)
+        notices.stopViewing(chat.id)
+        val nextCall = call.copy(toolCallId = "next")
+        val next = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(nextCall)).toMessageNode()
+        notices.refresh(asking.copy(messageNodes = listOf(node, next)))
+        assertEquals(2, notices.pending.value.count { it.dismissed })
+        assertEquals(next.id, notices.pending.value.single { !it.dismissed }.nodeId)
+    }
 
     @Test
     fun dismissalDoesNotApproveOrReappearOnRename() {

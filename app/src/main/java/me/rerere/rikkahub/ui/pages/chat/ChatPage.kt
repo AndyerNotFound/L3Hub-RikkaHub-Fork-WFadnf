@@ -71,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -150,6 +151,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val navController = LocalNavController.current
     val imMode = navController.isImMode
     val scope = rememberCoroutineScope()
+
+    // 留在返回栈中的 ChatVM 仍持有会话，只有前台页面才算已读。
+    LifecycleResumeEffect(vm, id) {
+        vm.approvals.startViewing(id)
+        onPauseOrDispose { vm.approvals.stopViewing(id) }
+    }
 
     val setting by vm.settings.collectAsStateWithLifecycle()
     // 会话状态按 State 交给列表，页面本身只在下面这几个派生值变化时重组。

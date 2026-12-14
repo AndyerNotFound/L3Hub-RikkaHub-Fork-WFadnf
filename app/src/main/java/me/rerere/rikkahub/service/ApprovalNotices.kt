@@ -30,9 +30,29 @@ internal class ApprovalNotices {
     private val history = MutableStateFlow<List<ApprovalNotice>>(emptyList())
     val results = history.asStateFlow()
 
+    // A chat can be resumed in more than one window. Serialize visibility changes with
+    // publication so a background turn cannot insert a notice just after we cleared it.
+    private val viewers = mutableMapOf<Uuid, Int>()
+
+    @Synchronized
+    fun startViewing(id: Uuid) {
+        viewers[id] = (viewers[id] ?: 0) + 1
+        history.update { list -> list.filterNot { it.conversationId == id } }
+        entries.update { list ->
+            list.map { if (it.conversationId == id) it.copy(dismissed = true) else it }
+        }
+    }
+
+    @Synchronized
+    fun stopViewing(id: Uuid) {
+        val count = viewers[id] ?: return
+        if (count == 1) viewers.remove(id) else viewers[id] = count - 1
+    }
+
     // A null reason denotes a failed turn. Cancellation never reaches this method.
+    @Synchronized
     fun recordTurn(chat: Conversation, reason: AgentFinishReason?, enabled: Boolean) {
-        if (!enabled || chat.isArchived) return
+        if (!enabled || chat.isArchived || chat.id in viewers) return
         val kind = when (reason) {
             null -> NoticeKind.Failed
             AgentFinishReason.Completed -> NoticeKind.Completed
@@ -83,11 +103,24 @@ internal class ApprovalNotices {
                 }
             }
         }
+        updateRequests(chat.id, requests)
+    }
+
+    // Keep the scan of the full conversation outside the visibility lock.
+    @Synchronized
+    private fun updateRequests(id: Uuid, requests: List<ApprovalNotice>) {
         entries.update { old ->
-            val previous = old.filter { it.conversationId == chat.id }.associateBy { it.key }
+            val previous = old.filter { it.conversationId == id }.associateBy { it.key }
             if (previous.isEmpty() && requests.isEmpty()) return@update old
-            val next = requests.map { item -> previous[item.key]?.copy(title = item.title, tool = item.tool) ?: item }
-            (old.filterNot { it.conversationId == chat.id } + next).sortedByDescending { it.receivedAt }
+            val viewing = id in viewers
+            val next = requests.map { item ->
+                val prior = previous[item.key]
+                item.copy(
+                    receivedAt = prior?.receivedAt ?: item.receivedAt,
+                    dismissed = viewing || prior?.dismissed == true,
+                )
+            }
+            (old.filterNot { it.conversationId == id } + next).sortedByDescending { it.receivedAt }
         }
     }
 }
