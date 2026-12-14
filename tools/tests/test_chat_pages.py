@@ -9,6 +9,22 @@ TREE = (CHAT / "SubAgentTaskTree.kt").read_text(encoding="utf-8")
 
 
 class ChatPagesTest(unittest.TestCase):
+    def test_more_features_terminal_uses_one_bottom_sheet_in_both_layouts(self):
+        route = PAGE.split("FloatingBarItem.TERMINAL ->", 1)[1].split("FloatingBarItem.SEARCH", 1)[0]
+        self.assertIn("showTerminalSheet = true", route)
+        self.assertIn("Screen.Workspaces", route)
+        self.assertNotIn("Screen.WorkspaceTerminal", route)
+        self.assertNotIn("threePane", route)
+        self.assertIn("visible = showTerminalSheet && canWrite", PAGE)
+        sheet = (CHAT / "ChatPickerSheets.kt").read_text().split("fun ChatTerminalSheet(", 1)[1]
+        self.assertIn("SheetDisplayMode.Bottom", sheet)
+        self.assertIn("containerDpSize.height / 2", sheet)
+        self.assertIn("SheetDetent.Height(halfHeight", sheet)
+        self.assertIn("workspaces.singleOrNull()", sheet)
+        self.assertIn("selectedId = candidate.id", sheet)
+        self.assertIn("WorkspaceTerminalPane(", sheet)
+        self.assertNotIn("closeTab(", sheet)
+
     def test_composer_tracks_messages_not_the_scaffold(self):
         self.assertNotIn("treeProgress", PAGE)
         bottom = PAGE.split("bottomBar = {", 1)[1].split("containerColor = Color.Transparent", 1)[0]

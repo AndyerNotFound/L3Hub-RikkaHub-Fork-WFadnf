@@ -1,15 +1,14 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,9 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moriafly.salt.ui.sheet.SheetDetent
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ComputerTerminal01
@@ -158,35 +160,50 @@ internal fun ChatFilesPickerContent(
     }
 }
 
-/** 悬浮栏「终端」槽位：绑定了多个工作区时，先让用户挑一个再进终端。 */
+/** 更多功能的工作区选择和终端共用一张底板，选择后不再跳转到独立页面。 */
 @Composable
-internal fun TerminalWorkspacePickerSheet(
+internal fun ChatTerminalSheet(
     visible: Boolean,
     workspaces: List<WorkspaceEntity>,
-    onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    LaunchedEffect(visible, workspaces.isEmpty()) {
+        if (visible && workspaces.isEmpty()) onDismiss()
+    }
+    // Medium 会在键盘弹出后把剩余高度再次减半。以窗口为准，安全区和键盘上限交给 Salt。
+    val halfHeight = LocalWindowInfo.current.containerDpSize.height / 2
     SaltModalSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.floating_bar_item_terminal),
+        displayMode = SheetDisplayMode.Bottom,
+        detents = listOf(SheetDetent.Height(halfHeight.coerceAtLeast(1.dp))),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 外层已有 16dp 横向边距（标题和分组共用），CardGroup 不带外距
-            CardGroup {
-                workspaces.forEach { workspace ->
-                    item(
-                        onClick = { onSelect(workspace.id) },
-                        leadingContent = { CardGroupIcon(HugeIcons.ComputerTerminal01) },
-                        headlineContent = { Text(workspace.name) },
-                        supportingContent = { Text(workspace.displayWorkspaceDir()) },
-                    )
+        // 选择跟随弹层内容的生命周期，退场时保留终端，下一次打开再重新选择。
+        var selectedId by remember { mutableStateOf<String?>(null) }
+        val workspace = workspaces.firstOrNull { it.id == selectedId } ?: workspaces.singleOrNull()
+        if (workspace != null) {
+            WorkspaceTerminalPane(
+                workspaceIds = listOf(workspace.id),
+                workspaces = workspaces,
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+            ) {
+                CardGroup {
+                    workspaces.forEach { candidate ->
+                        item(
+                            onClick = { selectedId = candidate.id },
+                            leadingContent = { CardGroupIcon(HugeIcons.ComputerTerminal01) },
+                            headlineContent = { Text(candidate.name) },
+                            supportingContent = { Text(candidate.displayWorkspaceDir()) },
+                        )
+                    }
                 }
             }
         }

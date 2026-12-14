@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.moriafly.salt.ui.sheet.Sheet
 import com.moriafly.salt.ui.sheet.SheetDetent
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import com.moriafly.salt.ui.sheet.SheetProperties
 
 /**
@@ -62,6 +63,7 @@ fun SaltModalSheet(
     dragEnabled: Boolean = true,
     detents: List<SheetDetent> = listOf(SheetDetent.Content),
     actions: @Composable RowScope.() -> Unit = {},
+    displayMode: SheetDisplayMode = SheetDisplayMode.Auto,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // 动作即退场：内容里的按钮把 visible 翻回 false，Salt 接着把退场演完
@@ -87,6 +89,7 @@ fun SaltModalSheet(
                 // 下拉关窗跟着把手走：没有把手就不留「拖一下就关」这条路
                 dismissOnDrag = dragEnabled && dismissible,
                 detents = detents,
+                displayMode = displayMode,
             ),
         ) {
             // Salt 和 M3 的 LocalContentColor 独立，M3 正文不能继承打开 Sheet 的组件颜色。

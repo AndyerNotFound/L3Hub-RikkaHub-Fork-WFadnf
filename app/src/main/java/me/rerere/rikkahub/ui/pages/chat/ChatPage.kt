@@ -683,7 +683,7 @@ private fun ChatPageContent(
     val workspaces by remember(workspaceRepository) { workspaceRepository.listFlow() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     // 更多功能「终端」槽位只列当前会话真正绑定、且允许命令行的本地工作区
-    val floatingBarTerminalWorkspaces = remember(state.assistant.allWorkspaceIds, workspaces) {
+    val terminalWorkspaces = remember(state.assistant.allWorkspaceIds, workspaces) {
         val boundIds = state.assistant.allWorkspaceIds.map { it.toString() }.toSet()
         workspaces.filter { it.id in boundIds && it.supportsTerminal() }
     }
@@ -752,7 +752,7 @@ private fun ChatPageContent(
     val detailsOverlayVisible = showDetails && !state.threePane
     var showFilesSheet by remember { mutableStateOf(false) }
     // 更多功能「终端」：绑了多个可用工作区时先选一个
-    var showTerminalPicker by remember { mutableStateOf(false) }
+    var showTerminalSheet by rememberSaveable(state.conversationId.toString()) { mutableStateOf(false) }
     var showUsageSheet by remember { mutableStateOf(false) }
     val chatModelListState = rememberModelListState(
         modelId = state.assistant.chatModelId,
@@ -780,7 +780,7 @@ private fun ChatPageContent(
         showCompressAndSendDialog = false
         showDeleteConfirm = false
         showFilesSheet = false
-        showTerminalPicker = false
+        showTerminalSheet = false
         showBackgroundTasks = false
         chatModelListState.close()
     }
@@ -1040,18 +1040,12 @@ private fun ChatPageContent(
                     FloatingBarItem.STATS -> state.navController.navigate(Screen.Stats)
                     FloatingBarItem.IMAGE_GEN -> state.navController.navigate(Screen.ImageGen)
                     FloatingBarItem.WORKSPACES -> state.navController.navigate(Screen.Workspaces)
-                    FloatingBarItem.TERMINAL -> when {
-                        floatingBarTerminalWorkspaces.isEmpty() ->
-                            state.navController.navigate(Screen.Workspaces)
-
-                        state.threePane -> paneTabs.open(ChatSidePane.Terminal)
-
-                        floatingBarTerminalWorkspaces.size == 1 ->
-                            state.navController.navigate(
-                                Screen.WorkspaceTerminal(floatingBarTerminalWorkspaces.first().id)
-                            )
-
-                        else -> showTerminalPicker = true
+                    FloatingBarItem.TERMINAL -> if (terminalWorkspaces.isEmpty()) {
+                        state.navController.navigate(Screen.Workspaces)
+                    } else {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        showTerminalSheet = true
                     }
                     FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
                     FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
@@ -1564,15 +1558,13 @@ private fun ChatPageContent(
             onDismiss = { showFilesSheet = false },
         )
 
-        TerminalWorkspacePickerSheet(
-            visible = showTerminalPicker && !state.threePane,
-            workspaces = floatingBarTerminalWorkspaces,
-            onSelect = { workspaceId ->
-                showTerminalPicker = false
-                state.navController.navigate(Screen.WorkspaceTerminal(workspaceId))
-            },
-            onDismiss = { showTerminalPicker = false },
-        )
+        key(state.conversationId) {
+            ChatTerminalSheet(
+                visible = showTerminalSheet && canWrite,
+                workspaces = terminalWorkspaces,
+                onDismiss = { showTerminalSheet = false },
+            )
+        }
 
         // 横屏用右侧栏里的那份，这里只在竖屏组合
         if (!state.threePane) {
