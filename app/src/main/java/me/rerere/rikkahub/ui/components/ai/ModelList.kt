@@ -6,7 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +61,6 @@ import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.utils.toDp
@@ -432,8 +429,6 @@ fun ModelListContent(
     }
 }
 
-// 模型卡片：左侧图标方块，右侧名称、上下文水位和标签，tail 放收藏这类行尾操作
-// compact 给窄屏用，图标缩小、标签独占一行，名称就不会被行尾按钮挤没
 @Composable
 internal fun ModelItem(
     model: Model,
@@ -463,110 +458,21 @@ internal fun ModelItem(
         interactionSource = interactionSource,
         indication = LocalIndication.current
     )
-    Card(
+    ModelPianoCard(
+        model = model,
+        title = model.displayName,
+        groupName = model.keyGroupLabel(
+            provider = providerSetting,
+            allKeysName = stringResource(R.string.model_key_group_all),
+            missingName = stringResource(R.string.model_key_group_missing),
+        ) ?: (model.providerOverwrite ?: providerSetting).singleKeyLabel(),
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = if (select) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-            contentColor = if (select) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (compact) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(clickable),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        ModelIconBadge(model = model, compact = true)
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            ModelName(model = model)
-                            subtitle?.invoke()
-                        }
-                    }
-                    ModelTags(model = model, providerSetting = providerSetting)
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(clickable),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ModelIconBadge(model = model, compact = false)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        ModelName(model = model)
-                        subtitle?.invoke()
-                        ModelTags(model = model, providerSetting = providerSetting)
-                    }
-                }
-            }
-            tail()
-        }
-    }
-}
-
-@Composable
-private fun ModelName(model: Model) {
-    Text(
-        text = model.displayName,
-        style = MaterialTheme.typography.titleSmall,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
+        action = clickable,
+        selected = select,
+        compact = compact,
+        subtitle = subtitle,
+        tail = tail,
     )
-}
-
-@Composable
-private fun ModelIconBadge(model: Model, compact: Boolean) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        AutoAIIcon(
-            name = model.modelId,
-            modifier = Modifier
-                .padding(if (compact) 4.dp else 5.dp)
-                .size(if (compact) 26.dp else 36.dp),
-        )
-    }
-}
-
-@Composable
-private fun ModelTags(model: Model, providerSetting: ProviderSetting) {
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        ModelProviderOverrideTag(model = model)
-
-        // 同名模型按 Key 分组各有一条时，靠这个标签分清点的是哪一条
-        ModelKeyGroupTag(model = model, providerSetting = providerSetting)
-
-        ModelTypeTag(model = model)
-
-        ModelModalityTag(model = model)
-
-        ModelAbilityTag(model = model)
-    }
 }
 
 // 模型的供应商覆盖来自另一份配置，这里只露出它的类型名，跟供应商详情页的显示保持一致

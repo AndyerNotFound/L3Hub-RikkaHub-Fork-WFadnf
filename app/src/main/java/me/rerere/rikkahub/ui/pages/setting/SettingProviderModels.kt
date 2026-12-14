@@ -74,10 +74,9 @@ import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
-import me.rerere.rikkahub.ui.components.ai.ModelAbilityTag
 import me.rerere.rikkahub.ui.components.ai.ModelKeyGroup
 import me.rerere.rikkahub.ui.components.ai.ModelKeyGroupStrip
-import me.rerere.rikkahub.ui.components.ai.ModelModalityTag
+import me.rerere.rikkahub.ui.components.ai.ModelPianoCard
 import me.rerere.rikkahub.ui.components.ai.accountGroupLabel
 import me.rerere.rikkahub.ui.components.ai.accountGroups
 import me.rerere.rikkahub.ui.components.ai.availableAccountIds
@@ -85,7 +84,7 @@ import me.rerere.rikkahub.ui.components.ai.belongsToAccountGroup
 import me.rerere.rikkahub.ui.components.ai.belongsToKeyGroup
 import me.rerere.rikkahub.ui.components.ai.keyGroupLabel
 import me.rerere.rikkahub.ui.components.ai.keyGroups
-import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
+import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -273,7 +272,7 @@ internal fun ModelList(
                     remoteModels = remotePage,
                     groupKey = pageKey,
                     groupAccountId = pageAccountId,
-                    groupName = tabs.firstOrNull { it.key == pageKey }?.name,
+                    groupName = if (groups.isEmpty()) listKey.singleKeyLabel() else tabs.firstOrNull { it.key == pageKey }?.name,
                     onRefresh = { refreshCount++ },
                     // 只看这一页的模型：同名模型在别的分组里另有一条，不能混着算
                     selectedModels = pageModels,
@@ -641,7 +640,19 @@ private fun ModelPicker(
                                 contentPadding = PaddingValues(8.dp),
                             ) {
                                 itemsIndexed(filteredModels) { index, it ->
-                                    Surface(
+                                    val modelMeta = remember(it) {
+                                        it.copy(
+                                            inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
+                                            outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(it.modelId),
+                                            abilities = ModelRegistry.MODEL_ABILITIES.getData(it.modelId),
+                                        )
+                                    }
+                                    val existing = selectedModels.firstOrNull { model -> model.modelId == it.modelId }
+                                    ModelPianoCard(
+                                        model = modelMeta,
+                                        title = it.modelId,
+                                        groupName = groupName,
+                                        selected = existing != null,
                                         // 分组圆角：首尾项的外角大、中间项的内角小，跟随全局圆角缩放
                                         shape = adaptiveStyledShape(
                                             topRadius = if (index == 0) {
@@ -655,66 +666,19 @@ private fun ModelPicker(
                                                 adaptiveCornerRadius(4.dp)
                                             },
                                         ),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        background = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(
-                                                12.dp
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+                                        FilledTonalIconToggleButton(
+                                            checked = existing != null,
+                                            onCheckedChange = { checked ->
+                                                if (checked) onModelSelected(it)
+                                                else if (existing != null) onModelDeselected(existing)
+                                            },
                                         ) {
-                                            AutoAIIcon(
-                                                it.modelId,
-                                                Modifier.size(32.dp)
+                                            Icon(
+                                                if (existing != null) HugeIcons.Tick01 else HugeIcons.Add01,
+                                                stringResource(if (existing != null) R.string.delete else R.string.setting_provider_page_add_model),
                                             )
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(
-                                                    4.dp
-                                                ),
-                                                modifier = Modifier.weight(1f),
-                                            ) {
-                                                Text(
-                                                    text = it.modelId,
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                )
-
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    val modelMeta = remember(it) {
-                                                        it.copy(
-                                                            inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
-                                                            outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(it.modelId),
-                                                            abilities = ModelRegistry.MODEL_ABILITIES.getData(it.modelId),
-                                                        )
-                                                    }
-                                                    ModelModalityTag(
-                                                        model = modelMeta,
-                                                    )
-                                                    ModelAbilityTag(
-                                                        model = modelMeta,
-                                                    )
-                                                }
-                                            }
-                                            val added = selectedModels.any { model -> model.modelId == it.modelId }
-                                            FilledTonalIconToggleButton(
-                                                checked = added,
-                                                onCheckedChange = { checked ->
-                                                    if (checked) {
-                                                        onModelSelected(it)
-                                                    } else {
-                                                        // 从selectedModels中计算出要删除的model，因为删除需要id匹配，而不是ModelId
-                                                        onModelDeselected(selectedModels.firstOrNull { model -> model.modelId == it.modelId }
-                                                            ?: it)
-                                                    }
-                                                }
-                                            ) {
-                                                Icon(if (added) HugeIcons.Tick01 else HugeIcons.Add01, null)
-                                            }
                                         }
                                     }
                                 }

@@ -1,13 +1,10 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
@@ -17,9 +14,6 @@ import me.rerere.ai.provider.maskedKey
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Key01
 import me.rerere.hugeicons.stroke.Layers01
-import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.ui.Tag
-import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 
@@ -84,21 +78,10 @@ fun Model.keyGroupLabel(
     }
 }
 
-/** 模型卡片上的 Key 分组标签，同名模型靠它区分 */
-@Composable
-fun ModelKeyGroupTag(model: Model, providerSetting: ProviderSetting) {
-    val label = model.keyGroupLabel(
-        provider = providerSetting,
-        allKeysName = stringResource(R.string.model_key_group_all),
-        missingName = stringResource(R.string.model_key_group_missing),
-    ) ?: return
-    Tag(type = TagType.DEFAULT) {
-        Text(
-            text = label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+/** 单 Key 有备注时也可直接展示，未命名则不暴露密钥。 */
+internal fun ProviderSetting.singleKeyLabel(): String? {
+    val provider = this as? ProviderSetting.ApiKey ?: return null
+    return provider.availableKeys.singleOrNull()?.let { provider.keyLabel(it) }
 }
 
 /**
