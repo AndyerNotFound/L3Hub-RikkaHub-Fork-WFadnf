@@ -4,12 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.annotation.MipmapRes
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 
 internal enum class LauncherIcon(
     private val alias: String,
-    @MipmapRes val icon: Int,
+    @DrawableRes val icon: Int,
     @StringRes val label: Int,
 ) {
     Light("LauncherLight", R.mipmap.ic_launcher_light, R.string.launcher_icon_light),

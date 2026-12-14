@@ -24,6 +24,12 @@ class LauncherIconsTest(unittest.TestCase):
             self.assertEqual(entry.find('meta-data').get(ANDROID + 'resource'), '@xml/shortcuts')
             ET.parse(MAIN / f'res/mipmap-anydpi-v26/ic_launcher{suffix}.xml')
 
+    def test_icon_annotation_uses_supported_androidx_drawable_resource(self):
+        source = (MAIN / 'java/me/rerere/rikkahub/LauncherIcon.kt').read_text()
+        self.assertIn('import androidx.annotation.DrawableRes', source)
+        self.assertIn('@DrawableRes val icon: Int', source)
+        self.assertNotIn('MipmapRes', source)
+
     def test_documentation_uses_light(self):
         light = MAIN / 'res/drawable-nodpi/lwa_light.png'
         self.assertEqual((ROOT / 'docs/icon.png').read_bytes(), light.read_bytes())
