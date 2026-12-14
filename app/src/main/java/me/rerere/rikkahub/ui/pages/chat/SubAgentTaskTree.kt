@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -68,9 +72,9 @@ import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
+import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstantPretty
@@ -124,7 +128,24 @@ internal fun SubAgentTaskTree(
         }
     }
     var collapsed by rememberSaveable(conversationId, stateSaver = CollapsedAgentsSaver) { mutableStateOf(emptySet<Uuid>()) }
-    val rows = remember(tree, collapsed) { tree?.rows(collapsed).orEmpty() }
+    val zoom = rememberSaveable(conversationId) { mutableFloatStateOf(1f) }
+    var transitions by remember(conversationId) {
+        mutableStateOf(emptyMap<Uuid, Animatable<Float, AnimationVector1D>>())
+    }
+    val spec = rememberSpatialSpec<Float>()
+    // 列表持有动画，父行滑出视口也能完成。反向点击沿用当前进度。
+    transitions.forEach { (id, progress) ->
+        key(id) {
+            val closing = id in collapsed
+            LaunchedEffect(progress, closing) {
+                progress.animateTo(if (closing) 0f else 1f, spec)
+                transitions = transitions - id
+            }
+        }
+    }
+    val rows = remember(tree, collapsed, transitions) {
+        tree?.rows(collapsed - transitions.keys).orEmpty()
+    }
     val top = innerPadding?.calculateTopPadding() ?: 0.dp
     val bottom = innerPadding?.let { it.calculateBottomPadding() + 32.dp } ?: 8.dp
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
@@ -143,21 +164,29 @@ internal fun SubAgentTaskTree(
             }
         } else {
             val depth = remember(rows) { rows.visibleDepth() }
-            val extent = TreeIndent * depth
-            val fade = rememberEffectsSpec<Float>()
-            val placement = rememberOffsetSpec()
+            val requiredExtent = TreeIndent * depth
+            // 最深分支移除时平滑回收横向滚动范围，不让已滚到右侧的视口瞬间回弹。
+            val animatedExtent by motionDpAsState(requiredExtent, label = "taskTreeExtent")
+            val extent = maxOf(requiredExtent, animatedExtent)
+            val scale = zoom.floatValue
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
                     .then(if (top > 0.dp) Modifier.topFadingEdge(top) else Modifier)
+                    .taskTreePinch(zoom) { zoom.floatValue = taskTreeZoom(zoom.floatValue, it) }
                     .horizontalScroll(rememberScrollState())
-                    .width(maxWidth + extent),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = bottom),
+                    .taskTreeScale(scale)
+                    .width(maxWidth / scale.coerceAtMost(1f) + extent),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top / scale, bottom = bottom / scale),
             ) {
                 items(rows, key = { it.key }) { row ->
                     val agent = row.agent
                     val conversation = agent.conversation
                     val id = conversation.id
-                    Box(Modifier.animateItem(fade, placement, fade).treeBranch(row.continues, extent)) {
+                    val motions = row.ancestors.mapNotNull(transitions::get)
+                    val reveal = if (motions.isEmpty()) Modifier else Modifier.taskTreeReveal {
+                        motions.fold(1f) { value, motion -> value * motion.value.coerceIn(0f, 1f) }
+                    }
+                    Box(reveal.treeBranch(row.continues, extent)) {
                         if (row.tool != null) {
                             ToolDetailRow(row.tool)
                         } else {
@@ -168,7 +197,11 @@ internal fun SubAgentTaskTree(
                                 expanded = id !in collapsed,
                                 generating = id == conversationId && generating != null,
                                 onToggle = {
-                                    collapsed = if (id in collapsed) collapsed - id else collapsed + id
+                                    val opening = id in collapsed
+                                    if (id !in transitions) {
+                                        transitions = transitions + (id to Animatable(if (opening) 0f else 1f))
+                                    }
+                                    collapsed = if (opening) collapsed - id else collapsed + id
                                 },
                                 onOpen = { previewId = id },
                             )
@@ -304,26 +337,28 @@ private fun AgentCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        SectionTitle(
-            stringResource(R.string.task_tree_generation, depth + 1) + " · " +
-                stringResource(R.string.task_tree_tools) + " · " + agent.tools.size
-        )
-        MotionExpandCollapse(visible = expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                conversation.subAgentTask?.takeIf { it.isNotBlank() }?.let { task ->
-                    SectionTitle(stringResource(R.string.task_tree_task))
-                    CodeBlock(text = task, maxLines = 4)
-                }
-                if (conversation.todos.isNotEmpty()) {
-                    ConversationTodoCard(todos = conversation.todos, initiallyExpanded = true)
-                }
-                if (conversation.parentConversationId != null) {
-                    Text(
-                        text = stringResource(R.string.task_tree_open),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(onClick = onOpen).padding(vertical = 8.dp),
-                    )
+        Column {
+            SectionTitle(
+                stringResource(R.string.task_tree_generation, depth + 1) + " · " +
+                    stringResource(R.string.task_tree_tools) + " · " + agent.tools.size
+            )
+            MotionExpandCollapse(visible = expanded) {
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    conversation.subAgentTask?.takeIf { it.isNotBlank() }?.let { task ->
+                        SectionTitle(stringResource(R.string.task_tree_task))
+                        CodeBlock(text = task, maxLines = 4)
+                    }
+                    if (conversation.todos.isNotEmpty()) {
+                        ConversationTodoCard(todos = conversation.todos, initiallyExpanded = true)
+                    }
+                    if (conversation.parentConversationId != null) {
+                        Text(
+                            text = stringResource(R.string.task_tree_open),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable(onClick = onOpen).padding(vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -345,57 +380,59 @@ private fun ToolDetailRow(tool: UIMessagePart.Tool) {
     val running = !tool.isExecuted
 
     ConversationMapCard(isCurrent = running, onClick = { open = !open }) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = HugeIcons.Tools,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-            )
-            Text(
-                text = tool.toolName,
-                style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(
-                    if (running) R.string.task_tree_state_running else R.string.task_tree_state_completed
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            )
-            Icon(
-                imageVector = HugeIcons.ArrowDown01,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp).expansionArrow(open),
-                tint = MaterialTheme.colorScheme.outline,
-            )
-        }
-        MotionExpandCollapse(visible = open) {
-            val input = remember(tool.input) { formatToolInput(tool.input) }
-            val output = remember(tool.output) { formatToolOutput(tool.output) }
-            Column(
-                modifier = Modifier.padding(start = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (input.isNotBlank()) {
-                    CodeBlock(text = input, maxLines = 12)
-                }
-                if (output.isNotBlank()) {
-                    CodeBlock(text = output, maxLines = 16, emphasized = true)
-                }
-                if (input.isBlank() && output.isBlank()) {
-                    Text(
-                        text = stringResource(R.string.task_tree_no_tools),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Icon(
+                    imageVector = HugeIcons.Tools,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = tool.toolName,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(
+                        if (running) R.string.task_tree_state_running else R.string.task_tree_state_completed
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                )
+                Icon(
+                    imageVector = HugeIcons.ArrowDown01,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp).expansionArrow(open),
+                    tint = MaterialTheme.colorScheme.outline,
+                )
+            }
+            MotionExpandCollapse(visible = open) {
+                val input = remember(tool.input) { formatToolInput(tool.input) }
+                val output = remember(tool.output) { formatToolOutput(tool.output) }
+                Column(
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (input.isNotBlank()) {
+                        CodeBlock(text = input, maxLines = 12)
+                    }
+                    if (output.isNotBlank()) {
+                        CodeBlock(text = output, maxLines = 16, emphasized = true)
+                    }
+                    if (input.isBlank() && output.isBlank()) {
+                        Text(
+                            text = stringResource(R.string.task_tree_no_tools),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

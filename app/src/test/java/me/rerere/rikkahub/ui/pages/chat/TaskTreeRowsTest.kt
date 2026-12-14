@@ -46,4 +46,28 @@ class TaskTreeRowsTest {
         assertEquals(1, root.rows(setOf(child.conversation.id)).visibleDepth())
         assertEquals(0, root.rows(setOf(root.conversation.id)).visibleDepth())
     }
+
+    @Test
+    fun branchMotionIncludesOwnedToolsButNotHeaderOrSibling() {
+        val child = node(emptyList(), "read")
+        val root = node(listOf(child, node()), "write")
+        val rows = root.rows(emptySet())
+        val parent = listOf(root.conversation.id)
+        assertEquals(
+            listOf(emptyList(), parent, parent + child.conversation.id, parent, parent),
+            rows.map { it.ancestors },
+        )
+        val closing = setOf(child.conversation.id)
+        assertEquals(rows.filterNot { child.conversation.id in it.ancestors }, root.rows(closing))
+    }
+
+    @Test
+    fun pinchAccumulatesWithinBoundsAndRejectsInvalidFactors() {
+        assertEquals(1.5f, taskTreeZoom(1.25f, 1.2f), 0.0001f)
+        assertEquals(0.65f, taskTreeZoom(1f, 0.1f), 0f)
+        assertEquals(2f, taskTreeZoom(1.5f, 2f), 0f)
+        for (factor in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertEquals(1.5f, taskTreeZoom(1.5f, factor), 0f)
+        }
+    }
 }
