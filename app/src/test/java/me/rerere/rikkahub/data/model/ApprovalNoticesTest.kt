@@ -47,7 +47,7 @@ class ApprovalNoticesTest {
         notices.recordTurn(chat, AgentFinishReason.Completed, enabled = false)
         notices.recordTurn(chat, null, enabled = false)
         notices.recordTurn(chat, AgentFinishReason.Paused, enabled = true)
-        notices.recordTurn(chat, AgentFinishReason.AwaitingApproval(listOf("same")), enabled = true)
+        notices.recordTurn(chat, AgentFinishReason.AwaitingApproval(setOf("same")), enabled = true)
         assertTrue(notices.results.value.isEmpty())
         assertEquals(1, notices.pending.value.size)
     }
