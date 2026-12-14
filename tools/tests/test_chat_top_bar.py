@@ -244,15 +244,16 @@ class ChatTopBarTest(unittest.TestCase):
             r"ModelListSheet\(\s*state = modelListState,\s*onSelect = onUpdateChatModel,",
         )
 
-    def test_model_pill_captures_width_before_nested_row(self):
+    def test_model_pill_reserves_icons_and_truncates_expanded_name(self):
         source = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
         pill = source.split("fun ChatInputModelPill(", 1)[1].split("\n}", 1)[0]
-        constraints, row = pill.split("BoxWithConstraints(", 1)[1].split("Row(", 1)
-        self.assertIn("val availableWidth = maxWidth", constraints)
-        self.assertIn("availableWidth < 72.dp", constraints)
-        self.assertNotIn("maxWidth", row)
-        self.assertIn("availableWidth >= 24.dp", row)
-        self.assertIn("availableWidth >= 36.dp", row)
+        icons, name = pill.split("targetState = name.takeIf { expanded }", 1)
+        self.assertIn("Box(Modifier.width(48.dp)", icons)
+        self.assertIn("if (reasoning != null)", icons)
+        self.assertIn("modifier = Modifier.width(24.dp)", icons)
+        self.assertIn("modifier = Modifier.weight(1f)", name)
+        self.assertIn("maxLines = 1", name)
+        self.assertIn("overflow = TextOverflow.Ellipsis", name)
 
     def test_landscape_side_pane_keeps_model_selection(self):
         source = (CHAT / "ChatPaneHost.kt").read_text(encoding="utf-8")

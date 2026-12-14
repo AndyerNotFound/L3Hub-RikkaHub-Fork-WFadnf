@@ -38,7 +38,11 @@ class ChatStatusCardsTest(unittest.TestCase):
         self.assertIn('messageQueue.notices', page)
         self.assertIn('paused = messageQueue.paused && messageQueue.messages.isEmpty()', overlay)
         queue, notices = (AI / 'MessageQueuePanel.kt').read_text().split('fun QueuedNoticeOverlay(')
-        self.assertIn('if (messages.isNotEmpty())', queue)
+        self.assertIn('val messages = state.userMessages', queue)
+        before_sheet = queue.split('ModalBottomSheet(', 1)[0]
+        self.assertIn('ModalBottomSheet(', queue)
+        self.assertRegex(before_sheet, r'if \(messages.isEmpty\(\)\) \{\s*'
+                         r'LaunchedEffect\(Unit\) \{ onDismiss\(\) \}\s*return\s*\}')
         self.assertNotIn('item.notice.title', queue)
         self.assertIn('onRemove(item.id)', notices)
         self.assertIn('onClick = onResume', notices)
