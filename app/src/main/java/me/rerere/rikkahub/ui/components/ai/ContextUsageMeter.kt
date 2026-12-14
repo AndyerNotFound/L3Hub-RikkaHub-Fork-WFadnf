@@ -3,7 +3,7 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -83,6 +83,7 @@ fun ContextUsageMeter(
     usage: TokenUsage?,
     maxTokens: Int,
     onShowUsage: () -> Unit,
+    onTestModel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     // 对话还在生成：进度条显示为流动的波浪，停下来后落成静态直条
@@ -96,7 +97,11 @@ fun ContextUsageMeter(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onShowUsage)
+            .combinedClickable(
+                onClick = onShowUsage,
+                onLongClickLabel = stringResource(R.string.setting_provider_page_test_connection),
+                onLongClick = onTestModel,
+            )
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -207,6 +212,7 @@ fun ContextUsageRing(
     usage: TokenUsage?,
     maxTokens: Int,
     onShowUsage: () -> Unit,
+    onTestModel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     // 速度指示（车速仪表盘）：内容由调用方给，位置固定在双圈右侧
@@ -218,7 +224,11 @@ fun ContextUsageRing(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onShowUsage)
+            .combinedClickable(
+                onClick = onShowUsage,
+                onLongClickLabel = stringResource(R.string.setting_provider_page_test_connection),
+                onLongClick = onTestModel,
+            )
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -352,6 +362,7 @@ fun ContextMeterSwitcher(
     style: ContextMeterStyle,
     onStyleChange: (ContextMeterStyle) -> Unit,
     onShowUsage: () -> Unit,
+    onTestModel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     running: Boolean = false,
@@ -450,6 +461,7 @@ fun ContextMeterSwitcher(
                 maxTokens = limit,
                 maxOutputTokens = outputLimit,
                 onShowUsage = onShowUsage,
+                onTestModel = onTestModel,
                 modifier = Modifier.padding(horizontal = 4.dp),
                 speedIndicator = speedIndicator,
             )
@@ -467,6 +479,7 @@ fun ContextMeterSwitcher(
                 maxTokens = limit,
                 maxOutputTokens = outputLimit,
                 onShowUsage = onShowUsage,
+                onTestModel = onTestModel,
                 modifier = Modifier.padding(horizontal = 4.dp),
                 running = running && barOnScreen,
                 speedIndicator = speedIndicator,

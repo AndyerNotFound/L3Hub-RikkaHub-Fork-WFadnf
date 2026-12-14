@@ -37,6 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
@@ -51,10 +52,11 @@ import org.koin.compose.koinInject
 fun ProviderConnectionTestSheet(
     visible: Boolean,
     internalProvider: ProviderSetting,
+    initialModel: Model? = null,
     onDismissRequest: () -> Unit,
 ) {
-    var model by remember(internalProvider) {
-        mutableStateOf(internalProvider.models.firstOrNull { it.type == ModelType.CHAT })
+    var model by remember(internalProvider, initialModel?.id, visible && initialModel != null) {
+        mutableStateOf(initialModel ?: internalProvider.models.firstOrNull { it.type == ModelType.CHAT })
     }
     var level by remember(internalProvider) { mutableStateOf(ReasoningLevel.AUTO) }
     SaltModalSheet(

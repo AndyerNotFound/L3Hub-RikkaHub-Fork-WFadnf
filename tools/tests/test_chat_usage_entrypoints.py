@@ -42,9 +42,23 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         )
         self.assertRegex(
             source,
-            rf"\.clickable\s*\{{\s*if \({CALLBACK} != null\)\s*\{{\s*"
+            rf"onClick =\s*\{{\s*if \({CALLBACK} != null\)\s*\{{\s*"
             rf"{CALLBACK}\(\)\s*\}} else \{{\s*showUsage = true",
         )
+
+    def test_long_press_routes_to_stats_and_current_model_test(self):
+        line = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
+        self.assertIn("onLongClick = { navController.navigate(Screen.Stats) }", line)
+        composer = (UI / "components/ai/ChatInput.kt").read_text()
+        self.assertIn("chatModel.findModelProviderFromList(settings.providers)", composer)
+        self.assertRegex(composer, r"onTestModel = .*showTestSheet = true")
+        sheet = composer.split("ProviderConnectionTestSheet(", 1)[1].split(")", 1)[0]
+        self.assertIn("visible = showTestSheet,", sheet)
+        self.assertIn("internalProvider = provider,", sheet)
+        self.assertIn("initialModel = chatModel,", sheet)
+        self.assertIn("onDismissRequest = { showTestSheet = false }", sheet)
+        tester = (UI / "pages/setting/components/ProviderConnectionTester.kt").read_text()
+        self.assertIn("initialModel ?: internalProvider.models.firstOrNull", tester)
 
     def test_standalone_previews_keep_the_existing_message_details(self):
         source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
@@ -77,7 +91,7 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
 
     def test_bar_and_ring_keep_the_same_input_usage_action(self):
         source = (UI / "components/ai/ContextUsageMeter.kt").read_text()
-        self.assertEqual(2, source.count(".clickable(onClick = onShowUsage)"))
+        self.assertEqual(2, source.count("onTestModel = onTestModel,"))
         self.assertEqual(2, len(re.findall(r"onShowUsage = onShowUsage,", source)))
 
 

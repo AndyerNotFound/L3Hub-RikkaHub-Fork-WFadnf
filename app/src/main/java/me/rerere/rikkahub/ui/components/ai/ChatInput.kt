@@ -99,6 +99,7 @@ import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
+import me.rerere.rikkahub.data.datastore.findModelProviderFromList
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.FloatingBarItem
@@ -124,6 +125,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
+import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveShape
@@ -534,6 +536,18 @@ fun ChatInput(
                 )
             }
             if (chatModel != null && settings.displaySetting.contextMeterStyle != ContextMeterStyle.OFF) {
+                val provider = remember(chatModel.id, settings.providers) {
+                    chatModel.findModelProviderFromList(settings.providers)
+                }
+                var showTestSheet by remember(chatModel.id) { mutableStateOf(false) }
+                if (provider != null) {
+                    ProviderConnectionTestSheet(
+                        visible = showTestSheet,
+                        internalProvider = provider,
+                        initialModel = chatModel,
+                        onDismissRequest = { showTestSheet = false },
+                    )
+                }
                 ContextMeterSwitcher(
                     usage = tokenUsage,
                     maxTokens = chatModel.maxContextTokens,
@@ -541,6 +555,7 @@ fun ChatInput(
                     style = settings.displaySetting.contextMeterStyle,
                     onStyleChange = onUpdateContextMeterStyle,
                     onShowUsage = onShowUsage,
+                    onTestModel = if (provider != null) ({ showTestSheet = true }) else null,
                     running = loading,
                     speedIndicator = {
                         TokenSpeedGauge(

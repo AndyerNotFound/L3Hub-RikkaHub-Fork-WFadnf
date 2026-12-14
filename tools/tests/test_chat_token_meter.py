@@ -65,7 +65,9 @@ class ChatTokenMeterTest(unittest.TestCase):
             self.assertIn("isContextLimitReached(usage?.promptTokens, maxTokens)", section)
             self.assertNotIn("it.promptTokens + it.completionTokens", section)
             self.assertIn("R.string.chat_page_context_limit_reached", section)
-            self.assertIn(".clickable(onClick = onShowUsage)", section)
+            self.assertIn(".combinedClickable(", section)
+            self.assertIn("onClick = onShowUsage,", section)
+            self.assertIn("onLongClick = onTestModel,", section)
             self.assertNotIn("chat_page_context_meter_max", section)
 
     def test_switcher_passes_usage_and_output_limit_to_both_views(self):

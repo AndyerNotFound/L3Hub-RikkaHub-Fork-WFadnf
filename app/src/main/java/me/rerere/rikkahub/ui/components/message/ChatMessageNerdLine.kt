@@ -3,7 +3,7 @@ package me.rerere.rikkahub.ui.components.message
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +66,7 @@ import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.Repeat
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.model.effectiveContextWindow
@@ -73,6 +74,7 @@ import me.rerere.rikkahub.data.model.TokenBreakdown
 import me.rerere.rikkahub.data.model.TokenBucket
 import me.rerere.rikkahub.data.model.TokenDestination
 import me.rerere.rikkahub.data.model.buildTokenBreakdown
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.rikkahub.utils.formatCost
@@ -111,6 +113,7 @@ fun ChatMessageNerdLine(
     LaunchedEffect(visible) { visibility.targetState = visible }
     val keepLine = visible || visibility.currentState || !visibility.isIdle
     if (shownUsage == null || !keepLine) return
+    val navController = LocalNavController.current
 
     val stats = remember(message, shownUsage) { message.nerdStats(shownUsage) }
     // 消息里的模型快照不带上下文窗口，只能从设置里按 ID 找；模型被删了就不显示窗口大小
@@ -170,13 +173,17 @@ fun ChatMessageNerdLine(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            if (onShowConversationUsage != null) {
-                                onShowConversationUsage()
-                            } else {
-                                showUsage = true
-                            }
-                        }
+                        .combinedClickable(
+                            onClick = {
+                                if (onShowConversationUsage != null) {
+                                    onShowConversationUsage()
+                                } else {
+                                    showUsage = true
+                                }
+                            },
+                            onLongClickLabel = stringResource(R.string.stats_page_title),
+                            onLongClick = { navController.navigate(Screen.Stats) },
+                        )
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
                     StatsLine(minHeight = lineHeight) {

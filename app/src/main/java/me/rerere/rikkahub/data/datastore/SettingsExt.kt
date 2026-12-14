@@ -110,7 +110,7 @@ private fun ProviderSetting.narrowToModelKeys(model: Model): ProviderSetting {
 }
 
 /** 模型所属的提供商，即模型列表里包含它的那个。 */
-private fun Model.findModelProviderFromList(providers: List<ProviderSetting>): ProviderSetting? {
+internal fun Model.findModelProviderFromList(providers: List<ProviderSetting>): ProviderSetting? {
     providers.forEach { setting ->
         setting.models.forEach { model ->
             if (model.id == this.id) {
