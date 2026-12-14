@@ -16,6 +16,15 @@ class HomeSearchTest(unittest.TestCase):
         self.assertIn("onClick = onProfile", bar)
         self.assertIn("query.clearText()", bar)
 
+    def test_icons_follow_native_progress_without_resizing_the_field(self):
+        bar = (PAGES / "home/HomeSearchBar.kt").read_text()
+        self.assertNotIn("state.currentValue", bar)
+        self.assertEqual(bar.count("Box(Modifier.size(48.dp)"), 2)
+        self.assertEqual(bar.count("alpha = 1f - state.progress"), 2)
+        self.assertEqual(bar.count("alpha = state.progress"), 2)
+        self.assertIn("state.progress < 1f", bar)
+        self.assertIn("state.progress > 0f", bar)
+
     def test_search_entry_points_keep_message_position(self):
         for path in ("home/HomeSearchBar.kt", "search/SearchPage.kt"):
             with self.subTest(path=path):
