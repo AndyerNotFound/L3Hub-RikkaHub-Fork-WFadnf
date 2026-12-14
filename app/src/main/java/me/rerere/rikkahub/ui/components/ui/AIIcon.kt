@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -30,6 +31,7 @@ private fun AIIcon(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     color: Color = MaterialTheme.colorScheme.secondaryContainer,
+    iconPadding: Dp,
 ) {
     val contentColor = LocalContentColor.current
     val context = LocalContext.current
@@ -53,7 +55,7 @@ private fun AIIcon(
         AsyncImage(
             model = model,
             contentDescription = name,
-            modifier = Modifier.padding(4.dp)
+            modifier = Modifier.padding(iconPadding)
         )
     }
 }
@@ -66,6 +68,7 @@ fun AutoAIIcon(
     color: Color = MaterialTheme.colorScheme.secondaryContainer,
     // 指定资源名时直接用这张图，跳过按名字猜图标的流程
     iconAsset: String? = null,
+    iconPadding: Dp = 4.dp,
 ) {
     val context = LocalContext.current
     val iconNames = remember(context) { loadAIIconNames(context) }
@@ -80,6 +83,7 @@ fun AutoAIIcon(
         modifier = modifier,
         loading = loading,
         color = color,
+        iconPadding = iconPadding,
     )
 }
 

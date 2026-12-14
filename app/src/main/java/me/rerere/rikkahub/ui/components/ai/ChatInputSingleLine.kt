@@ -17,7 +17,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +31,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
@@ -43,18 +44,31 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 internal val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 @Composable
+internal fun ChatInputModelIcon(model: Model?) {
+    val modifier = Modifier.size(32.dp)
+    if (model == null) {
+        Icon(HugeIcons.Brain02, stringResource(R.string.setting_model_page_chat_model), modifier)
+    } else {
+        AutoAIIcon(
+            name = model.modelId,
+            modifier = modifier,
+            color = Color.Transparent,
+            iconPadding = 0.dp,
+        )
+    }
+}
+
+@Composable
 internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expanded: Boolean) {
     val name = model?.displayName ?: stringResource(R.string.model_list_select_model)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-            AutoAIIcon(name = model?.modelId.orEmpty(), modifier = Modifier.size(32.dp), color = Color.Transparent)
-        }
+    Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChatInputModelIcon(model)
         if (reasoning != null) {
             val tint = animateColorAsState(reasoning.indicatorColor(), tween(160), label = "reasoningTint")
             AnimatedContent(
                 targetState = reasoning,
                 modifier = Modifier.width(24.dp),
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = Alignment.CenterEnd,
                 transitionSpec = { modelRoll() },
                 label = "composerReasoning",
             ) { level ->
@@ -70,7 +84,7 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expan
         ) { title ->
             if (title != null) {
                 Text(
-                    title, Modifier.padding(start = 4.dp, end = 10.dp), maxLines = 1,
+                    title, Modifier.padding(start = 4.dp), maxLines = 1,
                     style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
                 )
             }

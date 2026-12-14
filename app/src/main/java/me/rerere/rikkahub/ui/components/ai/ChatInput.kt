@@ -39,8 +39,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -333,8 +335,8 @@ fun ChatInput(
         }
     }
 
-    // 底部渐变遮罩：从输入区顶部一直过渡到屏幕底部（键盘弹出时到键盘上沿），避免消息透到系统导航栏
-    val scrimColor = MaterialTheme.colorScheme.background
+    // 保留遮罩和键盘边界，滑动切页时不叠加主题底色。
+    val scrimColor = Color.Transparent
     // 嵌在空会话页面中间时不需要底部渐变遮罩
     val scrimModifier = if (applyWindowInsets && showScrim) {
         Modifier.drawBehind {
@@ -347,7 +349,7 @@ fun ChatInput(
             val brush = Brush.verticalGradient(
                 colors = listOf(
                     scrimColor.copy(alpha = 0f),
-                    scrimColor.copy(alpha = scrimAlpha()),
+                    scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha()),
                 ),
                 startY = 0f,
                 endY = endY,
@@ -775,11 +777,12 @@ fun ChatInput(
                                                 .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            ModelSelectorButton(
-                                                state = modelListState,
-                                                onlyIcon = true,
-                                                modifier = Modifier,
-                                            )
+                                            IconButton(
+                                                onClick = { modelListState.open() },
+                                                modifier = Modifier.size(48.dp),
+                                            ) {
+                                                ChatInputModelIcon(modelListState.currentModel)
+                                            }
                                             reasoningButton()
                                         }
 
