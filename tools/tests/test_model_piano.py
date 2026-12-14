@@ -12,6 +12,21 @@ CARD = (AI_UI / "ModelPianoCard.kt").read_text()
 
 
 class ModelPianoTest(unittest.TestCase):
+    def test_provider_settings_and_filters_share_compact_layout(self):
+        panel = (AI_UI / "ModelFilterPanel.kt").read_text()
+        settings = (SETTING / "SettingProviderPage.kt").read_text()
+        frame = (AI_UI / "PianoCardFrame.kt").read_text()
+        for source in (panel, settings):
+            self.assertIn("ProviderPianoCard(", source)
+        self.assertIn("GridCells.Adaptive(", panel)
+        self.assertIn("onLongClick = { onOpenProvider(provider) }", panel)
+        self.assertIn("selected = provider.id in filters.providers", panel)
+        self.assertIn(".heightIn(min = 56.dp)", frame)
+        self.assertIn("Modifier.size(32.dp)", frame)
+        self.assertIn(".drawBehind(drawAttributes)", frame)
+        self.assertNotIn("provider.shortDescription()", settings)
+        self.assertIn("setting_provider_page_locked", settings)
+
     def test_compact_card_keeps_single_line_title_and_action_area(self):
         title = CARD.split("text = title.ifBlank", 1)[1].split("if (detail.isNotEmpty())", 1)[0]
         self.assertIn("maxLines = 1,", title)

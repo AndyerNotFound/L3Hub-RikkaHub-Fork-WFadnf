@@ -29,9 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,7 +37,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -769,30 +766,23 @@ private fun ProviderItem(
         modifier = modifier,
         onClick = onClick,
         subtitle = {
-            Column {
-                ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                    CompositionLocalProvider(LocalContentColor provides LocalContentColor.current.copy(alpha = 0.7f)) {
-                        provider.shortDescription()
+            if (lockedUntil != null || provider.name == "AiHubMix") FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (lockedUntil != null) {
+                    Tag(type = TagType.ERROR) {
+                        Text(
+                            stringResource(
+                                R.string.setting_provider_page_locked,
+                                formatGuardTime(context, lockedUntil),
+                            )
+                        )
                     }
                 }
-                if (lockedUntil != null || provider.name == "AiHubMix") FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (lockedUntil != null) {
-                        Tag(type = TagType.ERROR) {
-                            Text(
-                                stringResource(
-                                    R.string.setting_provider_page_locked,
-                                    formatGuardTime(context, lockedUntil),
-                                )
-                            )
-                        }
-                    }
-                    if (provider.name == "AiHubMix") {
-                        Tag(type = TagType.INFO) {
-                            Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
-                        }
+                if (provider.name == "AiHubMix") {
+                    Tag(type = TagType.INFO) {
+                        Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
                     }
                 }
             }
