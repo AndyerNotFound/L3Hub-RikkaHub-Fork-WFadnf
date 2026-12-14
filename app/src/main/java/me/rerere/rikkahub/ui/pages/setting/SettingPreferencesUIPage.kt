@@ -72,6 +72,7 @@ import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.animatedItem
+import me.rerere.rikkahub.ui.components.ui.animatedFormItem
 import me.rerere.rikkahub.ui.components.ui.animatedSwitchItem
 import me.rerere.rikkahub.ui.components.ui.AppSlider
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -459,87 +460,89 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                         supportingContent = { Text(stringResource(R.string.setting_display_page_motion_blur_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_display_page_motion_blur_switch)) },
                     )
-                    if (motionBlur.enabled) {
-                        switchItem(
-                            checked = motionBlur.scrollBlur,
-                            onCheckedChange = {
+                    animatedSwitchItem(
+                        visible = { motionBlur.enabled },
+                        checked = motionBlur.scrollBlur,
+                        onCheckedChange = {
+                            updateDisplaySetting(
+                                displaySetting.copy(
+                                    motionBlur = displaySetting.motionBlur.copy(scrollBlur = it)
+                                )
+                            )
+                        },
+                        supportingContent = { Text(stringResource(R.string.setting_display_page_motion_blur_scroll_desc)) },
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_motion_blur_scroll_switch)) },
+                    )
+                    animatedFormItem(
+                        visible = { motionBlur.enabled },
+                        headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_radius_title)) },
+                        supportingContent = {
+                            Text(text = stringResource(
+                                    R.string.setting_display_page_motion_blur_radius_desc,
+                                    motionBlur.radius,
+                                ))
+                        },
+                    ) {
+                        NumberSlider(
+                            value = motionBlur.radius,
+                            onValueChange = {
                                 updateDisplaySetting(
                                     displaySetting.copy(
-                                        motionBlur = displaySetting.motionBlur.copy(scrollBlur = it)
+                                        motionBlur = displaySetting.motionBlur.copy(radius = it)
                                     )
                                 )
                             },
-                            supportingContent = { Text(stringResource(R.string.setting_display_page_motion_blur_scroll_desc)) },
-                            headlineContent = { Text(stringResource(R.string.setting_display_page_motion_blur_scroll_switch)) },
+                            valueRange = 0..12,
+                            suffix = "dp",
                         )
-                        formItem(
-                            headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_radius_title)) },
-                            supportingContent = {
-                                Text(text = stringResource(
-                                        R.string.setting_display_page_motion_blur_radius_desc,
-                                        motionBlur.radius,
-                                    ))
-                            },
-                        ) {
-                            NumberSlider(
-                                value = motionBlur.radius,
-                                onValueChange = {
-                                    updateDisplaySetting(
-                                        displaySetting.copy(
-                                            motionBlur = displaySetting.motionBlur.copy(radius = it)
-                                        )
+                    }
+                    animatedFormItem(
+                        visible = { motionBlur.enabled },
+                        headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_duration_title)) },
+                        supportingContent = {
+                            Text(text = stringResource(
+                                    R.string.setting_display_page_motion_blur_duration_desc,
+                                    motionBlur.durationMillis,
+                                ))
+                        },
+                    ) {
+                        NumberSlider(
+                            value = motionBlur.durationMillis,
+                            onValueChange = {
+                                updateDisplaySetting(
+                                    displaySetting.copy(
+                                        motionBlur = displaySetting.motionBlur.copy(durationMillis = it)
                                     )
-                                },
-                                valueRange = 0..12,
-                                suffix = "dp",
-                            )
-                        }
-                        formItem(
-                            headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_duration_title)) },
-                            supportingContent = {
-                                Text(text = stringResource(
-                                        R.string.setting_display_page_motion_blur_duration_desc,
-                                        motionBlur.durationMillis,
-                                    ))
+                                )
                             },
-                        ) {
-                            NumberSlider(
-                                value = motionBlur.durationMillis,
-                                onValueChange = {
-                                    updateDisplaySetting(
-                                        displaySetting.copy(
-                                            motionBlur = displaySetting.motionBlur.copy(durationMillis = it)
-                                        )
+                            valueRange = 80..600,
+                            suffix = "ms",
+                            // 跨度过大，轨道上不画刻度
+                            steps = 0,
+                        )
+                    }
+                    animatedFormItem(
+                        visible = { motionBlur.enabled },
+                        headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_travel_title)) },
+                        supportingContent = {
+                            Text(text = stringResource(
+                                    R.string.setting_display_page_motion_blur_travel_desc,
+                                    motionBlur.travel,
+                                ))
+                        },
+                    ) {
+                        NumberSlider(
+                            value = motionBlur.travel,
+                            onValueChange = {
+                                updateDisplaySetting(
+                                    displaySetting.copy(
+                                        motionBlur = displaySetting.motionBlur.copy(travel = it)
                                     )
-                                },
-                                valueRange = 80..600,
-                                suffix = "ms",
-                                // 跨度过大，轨道上不画刻度
-                                steps = 0,
-                            )
-                        }
-                        formItem(
-                            headlineContent = { Text(text = stringResource(R.string.setting_display_page_motion_blur_travel_title)) },
-                            supportingContent = {
-                                Text(text = stringResource(
-                                        R.string.setting_display_page_motion_blur_travel_desc,
-                                        motionBlur.travel,
-                                    ))
+                                )
                             },
-                        ) {
-                            NumberSlider(
-                                value = motionBlur.travel,
-                                onValueChange = {
-                                    updateDisplaySetting(
-                                        displaySetting.copy(
-                                            motionBlur = displaySetting.motionBlur.copy(travel = it)
-                                        )
-                                    )
-                                },
-                                valueRange = 8..64,
-                                suffix = "dp",
-                            )
-                        }
+                            valueRange = 8..64,
+                            suffix = "dp",
+                        )
                     }
                 }
             }

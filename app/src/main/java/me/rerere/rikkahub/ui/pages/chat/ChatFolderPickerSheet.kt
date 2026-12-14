@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -243,10 +244,12 @@ private fun ChatFolderPickerList(
                     onLongClick = onLongClick,
                 )
             }
-            if (onSelectAssistant == null) {
-                FolderSettingsAnchor(folder, settings) { option(it) }
-            } else {
-                option(null)
+            Box(Modifier.animateItem()) {
+                if (onSelectAssistant == null) {
+                    FolderSettingsAnchor(folder, settings) { option(it) }
+                } else {
+                    option(null)
+                }
             }
         }
         if (folders?.isEmpty() == true) {

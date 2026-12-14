@@ -6,7 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,8 +27,10 @@ import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ui.AnimatedDatePickerDialog
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
 internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) {
@@ -83,21 +84,25 @@ internal fun HomeDateDialog(
     )
     val start = state.selectedStartDateMillis
     val end = state.selectedEndDateMillis
-    DatePickerDialog(
+    AnimatedDatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
+            val dismissThen = rememberDialogDismiss()
             TextButton(enabled = start != null && end != null, onClick = {
                 if (start != null && end != null) {
-                    onSelect(LocalDate.ofEpochDay(start / UTC_DAY_MS)..LocalDate.ofEpochDay(end / UTC_DAY_MS))
+                    dismissThen {
+                        onSelect(LocalDate.ofEpochDay(start / UTC_DAY_MS)..LocalDate.ofEpochDay(end / UTC_DAY_MS))
+                    }
                 }
             }) { Text(stringResource(R.string.confirm)) }
         },
         dismissButton = {
+            val dismissThen = rememberDialogDismiss()
             Row {
                 if (dates != null) {
-                    TextButton(onClick = { onSelect(null) }) { Text(stringResource(R.string.clear)) }
+                    TextButton(onClick = { dismissThen { onSelect(null) } }) { Text(stringResource(R.string.clear)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { dismissThen { onDismiss() } }) { Text(stringResource(R.string.cancel)) }
             }
         },
     ) { DateRangePicker(state = state) }

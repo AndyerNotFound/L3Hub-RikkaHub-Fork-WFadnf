@@ -236,7 +236,8 @@ fun SettingFilesPage(
                         FileItem(
                             file = file,
                             fileOnDisk = filesManager.getFile(file),
-                            onDelete = { pendingDelete = file }
+                            onDelete = { pendingDelete = file },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -356,10 +357,11 @@ private fun FileItem(
     file: ManagedFileEntity,
     fileOnDisk: File,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val corner = if (LocalSettingsCards.current) GridCardCorner else FileItemCorner
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(corner),
         border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
