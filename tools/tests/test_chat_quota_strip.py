@@ -35,6 +35,16 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn("obscured = detailsOverlayVisible,", content)
         self.assertNotIn("ChatQuotaStripDashboard", page)
 
+    def test_quota_and_dismiss_layer_follow_only_messages(self):
+        page = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
+        self.assertRegex(page, r"val messagesVisible by remember\(previewProgress\) \{\s*derivedStateOf \{ previewProgress.value < 1f \}")
+        self.assertRegex(page, r"if \(view != ChatPageView.Messages\) \{\s*quotaExpanded = false")
+        layer = page.split("if (messagesVisible && quotaProvider != null) {", 1)[1].split("ApprovalOverlay(", 1)[0]
+        self.assertIn("Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction))", layer)
+        self.assertIn("if (quotaModal)", layer)
+        self.assertIn("detectTapGestures { quotaExpanded = false }", layer)
+        self.assertIn("ChatQuotaStrip(", layer)
+
     def test_summary_and_dashboard_share_one_surface_in_all_background_modes(self):
         for modifier in (".appButtonShadow(", ".chatInputHaze(", ".border("):
             self.assertEqual(1, self.source.count(modifier))

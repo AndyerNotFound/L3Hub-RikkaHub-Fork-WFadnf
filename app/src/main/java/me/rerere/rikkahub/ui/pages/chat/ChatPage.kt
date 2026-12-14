@@ -708,8 +708,12 @@ private fun ChatPageContent(
     val previewProgress = key(state.conversationId) {
         rememberPreviewSwipeProgress(view != ChatPageView.Messages)
     }
+    val messagesVisible by remember(previewProgress) {
+        derivedStateOf { previewProgress.value < 1f }
+    }
     LaunchedEffect(view) {
         if (view != ChatPageView.Messages) {
+            quotaExpanded = false
             focusManager.clearFocus(force = true)
             keyboardController?.hide()
         }
@@ -1265,27 +1269,29 @@ private fun ChatPageContent(
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
                 }
-                if (quotaModal) {
-                    BackHandler { quotaExpanded = false }
-                    Box(
-                        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
-                            detectTapGestures { quotaExpanded = false }
-                        },
-                    )
-                }
-                // 摘要和详情都叠在消息上，切换渠道时重置轮询和动画。
-                if (quotaProvider != null) {
-                    key(quotaProvider.id) {
-                        ChatQuotaStrip(
-                            provider = quotaProvider,
-                            expanded = quotaExpanded,
-                            onToggle = { if (generating) quotaExpanded = !quotaExpanded },
-                            obscured = detailsOverlayVisible,
-                            running = generating,
-                            displaySetting = state.setting.displaySetting,
-                            hazeState = overlayHazeState,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(innerPadding),
-                        )
+                // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
+                if (messagesVisible && quotaProvider != null) {
+                    Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
+                        if (quotaModal) {
+                            BackHandler { quotaExpanded = false }
+                            Box(
+                                modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                                    detectTapGestures { quotaExpanded = false }
+                                },
+                            )
+                        }
+                        key(quotaProvider.id) {
+                            ChatQuotaStrip(
+                                provider = quotaProvider,
+                                expanded = quotaExpanded,
+                                onToggle = { if (generating) quotaExpanded = !quotaExpanded },
+                                obscured = detailsOverlayVisible,
+                                running = generating,
+                                displaySetting = state.setting.displaySetting,
+                                hazeState = overlayHazeState,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(innerPadding),
+                            )
+                        }
                     }
                 }
             }
