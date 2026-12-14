@@ -42,6 +42,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -565,6 +567,7 @@ private fun ChatPageContent(
     // 底边钉在窗口底部，栏高在绘制阶段现取，高度动画的每一帧都能同一帧对齐。
     // 之前拿「输入栏顶边」的实测值反推，读到的是上一帧的位置，
     // 收起和再展开时整块会被往回拽一帧，看起来就是闪一下。
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
     var inputBarBottomPx by remember { mutableFloatStateOf(0f) }
     var emptyHeroBottomPx by remember { mutableFloatStateOf(0f) }
     // 英雄卡和输入栏都量到以后再显示空态：否则第一帧会按「没有输入框」的位置算，随后再跳一下
@@ -1020,6 +1023,7 @@ private fun ChatPageContent(
             },
             modifier = modifier,
             liftedBy = liftedBy,
+            topBarHeightPx = { topBarHeightPx },
             applyWindowInsets = applyWindowInsets,
             deferImeInset = deferImeInset,
             // 横屏三栏去掉输入区上方的渐变遮罩
@@ -1054,53 +1058,55 @@ private fun ChatPageContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                TopBar(
-                    hazeState = overlayHazeState,
-                    settings = state.setting,
-                    conversationTitle = conversationTitle,
-                    status = if (!archived && pending.any { it.conversationId == state.conversationId }) {
-                        ChatStatus.Awaiting
-                    } else state.status,
-                    noticeCount = notices.size,
-                    onShowNotices = {
-                        focusManager.clearFocus(force = true)
-                        showApprovals = true
-                    },
-                    hasMessages = hasMessages,
-                    threePane = state.threePane,
-                    sidebarOpen = state.sidebarOpen,
-                    imMode = state.navController.isImMode,
-                    onOpenSidebar = actions.onOpenSidebar,
-                    onNewChat = {
-                        navigateToChatPage(state.navController)
-                    },
-                    onRename = {
-                        focusManager.clearFocus(force = true)
-                        renameTitle = state.conversationState.value.title
-                    },
-                    onShowFolderPicker = {
-                        focusManager.clearFocus(force = true)
-                        keyboardController?.hide()
-                        folderPicker.open()
-                    },
-                    onShowOverview = {
-                        selectionState.cancel()
-                        currentView = ChatPageView.Map
-                    },
-                    onExport = {
-                        // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                        currentView = ChatPageView.Messages
-                        selectionState.start(state.conversationState.value.messageNodes.map { it.id })
-                    },
-                    onDelete = { showDeleteConfirm = true },
-                    // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
-                    // 这个提亮只在竖屏（顶栏底下展开）时看得见
-                    onToggleDetails = {
-                        focusManager.clearFocus(force = true)
-                        keyboardController?.hide()
-                        openPane(ChatSidePane.Details)
-                    },
-                )
+                Box(Modifier.onSizeChanged { topBarHeightPx = it.height }) {
+                    TopBar(
+                        hazeState = overlayHazeState,
+                        settings = state.setting,
+                        conversationTitle = conversationTitle,
+                        status = if (!archived && pending.any { it.conversationId == state.conversationId }) {
+                            ChatStatus.Awaiting
+                        } else state.status,
+                        noticeCount = notices.size,
+                        onShowNotices = {
+                            focusManager.clearFocus(force = true)
+                            showApprovals = true
+                        },
+                        hasMessages = hasMessages,
+                        threePane = state.threePane,
+                        sidebarOpen = state.sidebarOpen,
+                        imMode = state.navController.isImMode,
+                        onOpenSidebar = actions.onOpenSidebar,
+                        onNewChat = {
+                            navigateToChatPage(state.navController)
+                        },
+                        onRename = {
+                            focusManager.clearFocus(force = true)
+                            renameTitle = state.conversationState.value.title
+                        },
+                        onShowFolderPicker = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            folderPicker.open()
+                        },
+                        onShowOverview = {
+                            selectionState.cancel()
+                            currentView = ChatPageView.Map
+                        },
+                        onExport = {
+                            // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
+                            currentView = ChatPageView.Messages
+                            selectionState.start(state.conversationState.value.messageNodes.map { it.id })
+                        },
+                        onDelete = { showDeleteConfirm = true },
+                        // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
+                        // 这个提亮只在竖屏（顶栏底下展开）时看得见
+                        onToggleDetails = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            openPane(ChatSidePane.Details)
+                        },
+                    )
+                }
             },
             bottomBar = {
                 if (canWrite) {

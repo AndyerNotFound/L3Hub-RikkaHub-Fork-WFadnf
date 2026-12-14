@@ -201,6 +201,7 @@ fun ChatInput(
     pinContentToTop: Boolean = false,
     // 嵌在页面内容里时由外层负责键盘和导航栏 inset，避免重复留白
     applyWindowInsets: Boolean = true,
+    topBarHeightPx: () -> Int = { 0 },
     // 空会话把键盘位移交给页面层做绘制期平移：底栏不再随输入法每帧改高度，
     // 英雄卡、Scaffold 的底部内边距和整页布局都不会跟着键盘动画重排
     deferImeInset: Boolean = false,
@@ -455,7 +456,9 @@ fun ChatInput(
                     val deferred = if (deferImeInset && applyWindowInsets) {
                         (imeInsets.getBottom(this) - nav.getBottom(this)).coerceAtLeast(0)
                     } else 0
-                    val cap = constraints.maxHeight - safe.getTop(this) - 8.dp.roundToPx() - deferred
+                    // The measured top bar already includes its status bar inset.
+                    val headroom = composerHeadroomPx(topBarHeightPx(), safe.getTop(this), 8.dp.roundToPx())
+                    val cap = constraints.maxHeight - headroom - deferred
                     val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
                     layout(child.width, child.height) { child.placeRelative(0, 0) }
                 }
@@ -930,3 +933,6 @@ fun ChatInput(
         useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
     )
 }
+
+internal fun composerHeadroomPx(topBar: Int, safeTop: Int, gap: Int): Int =
+    maxOf(topBar, safeTop) + gap

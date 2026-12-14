@@ -6,6 +6,13 @@ import org.junit.Test
 
 class ComposerActionsTest {
     @Test
+    fun topBarIncludesStatusInsetAndFallsBackToSafeAreaBeforeMeasurement() {
+        assertEquals(96, composerHeadroomPx(88, 24, 8))
+        assertEquals(32, composerHeadroomPx(0, 24, 8))
+        assertEquals(56, composerHeadroomPx(40, 48, 8))
+    }
+
+    @Test
     fun collapsedLineCentersAtDifferentFontScalesAndExpandsToEightDp() {
         assertEquals(12.dp, composerVerticalPadding(24.dp, 0f))
         assertEquals(6.dp, composerVerticalPadding(36.dp, 0f))

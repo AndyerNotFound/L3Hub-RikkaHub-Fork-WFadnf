@@ -86,7 +86,7 @@ internal fun JoinedAction(
     Box(
         modifier.width(width).height(48.dp)
             .clip(RoundedCornerShape(start, end, end, start))
-            .background(background)
+            .background(background.copy(alpha = 0.64f))
             .semantics { if (toggled != null) selected = toggled }
             .combinedClickable(
                 interactionSource = source, indication = ripple(), enabled = enabled,
