@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
@@ -29,13 +30,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.pages.search.MessageSearchActions
@@ -54,6 +55,13 @@ internal fun HomeSearchBar(
     val state = rememberSearchBarState()
     val query = rememberTextFieldState(vm.searchQuery)
     val scope = rememberCoroutineScope()
+    val request = remember(scope) { ExitRequest(scope) }
+    fun collapse(then: () -> Unit = {}) {
+        request.submit(exit = {
+            state.animateToCollapsed()
+            !state.isAnimating && state.progress == 0f && state.targetValue == SearchBarValue.Collapsed
+        }, action = then)
+    }
     LaunchedEffect(query, vm) {
         snapshotFlow { query.text.toString() }.collect { text ->
             if (text != vm.searchQuery) vm.onQueryChange(text)
@@ -83,7 +91,7 @@ internal fun HomeSearchBar(
                     )
                     if (showExpanded) {
                         IconButton(
-                            onClick = { scope.launch { state.animateToCollapsed() } },
+                            onClick = { collapse() },
                             modifier = Modifier.graphicsLayer { alpha = state.progress },
                         ) {
                             Icon(HugeIcons.ArrowLeft01, stringResource(R.string.back))
@@ -97,7 +105,7 @@ internal fun HomeSearchBar(
                         UIAvatar(
                             name = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
                             value = settings.displaySetting.userAvatar,
-                            onClick = onProfile,
+                            onClick = if (showExpanded) null else onProfile,
                             modifier = Modifier.size(36.dp).graphicsLayer { alpha = 1f - state.progress },
                         )
                     }
@@ -123,8 +131,7 @@ internal fun HomeSearchBar(
             MessageSearchActions(vm)
         }
         MessageSearchResults(vm) { result ->
-            scope.launch {
-                state.animateToCollapsed()
+            collapse {
                 navigateToChatPage(
                     navController,
                     chatId = Uuid.parse(result.conversationId),

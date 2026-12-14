@@ -26,13 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 
 /**
@@ -50,6 +50,7 @@ fun NewChatAssistantSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val scope = rememberCoroutineScope()
+    val request = remember(scope) { ExitRequest(scope) }
     var selectedTagIds by remember { mutableStateOf(emptyList<String>()) }
     val assistants = remember(settings.assistants, settings.assistantId, selectedTagIds) {
         val (current, others) = settings.assistants
@@ -59,7 +60,10 @@ fun NewChatAssistantSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            request.cancel()
+            onDismiss()
+        },
         sheetState = sheetState,
     ) {
         Text(
@@ -89,7 +93,11 @@ fun NewChatAssistantSheet(
                     count = assistants.size,
                     onClick = {
                         // 先等弹窗收起再跳转，避免弹窗跟着页面一起消失
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { onSelect(assistant) }
+                        request.submit(exit = {
+                            sheetState.hide()
+                            !sheetState.isVisible && sheetState.targetValue == SheetValue.Hidden &&
+                                !sheetState.isAnimationRunning
+                        }) { onSelect(assistant) }
                     },
                     modifier = Modifier.animateItem(),
                 )

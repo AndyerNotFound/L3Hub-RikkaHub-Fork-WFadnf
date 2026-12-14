@@ -82,6 +82,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.core.MessageRole
@@ -126,6 +127,7 @@ import me.rerere.rikkahub.ui.components.message.tools.LocalToolDetailHost
 import me.rerere.rikkahub.ui.components.message.tools.ToolDetailHostState
 import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
+import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
@@ -205,6 +207,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     }
     // 竖屏的侧边栏：Material 的模态抽屉，开关、边缘手势与手势仲裁都交给 DrawerState
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val newChatRequest = remember(scope) { ExitRequest(scope) }
     val backgroundHazeState = rememberHazeState()
     val chromeHazeState = rememberHazeState()
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
@@ -224,6 +227,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     // 与外层读到的 isOpen 错开一帧，之后点外部、返回、拖动都落在一个「已经关掉」的状态上，
     // 抽屉看起来就是卡在原地。
     fun requestDrawer(value: DrawerValue) {
+        if (value == DrawerValue.Open) newChatRequest.cancel()
         if (drawerState.targetValue == value) return
         scope.launch {
             if (value == DrawerValue.Open) drawerState.open() else drawerState.close()
@@ -282,20 +286,21 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val openSettingsFromDrawer: () -> Unit = {
         // 不先收抽屉：设置页整屏盖上来时它跟着一起退场，
         // 先滑回去再推设置页等于两段动画，反而拖
+        newChatRequest.cancel()
         navController.navigate(Screen.Setting)
     }
     val startNewChat: () -> Unit = {
-        // 横屏三栏没有模态抽屉可收；竖屏收一下，免得新会话页还被挡着。
-        // 先收再换会话，两段动画分开走，不叠在一起
-        if (!threePaneLayout) {
-            scope.launch {
-                // 已经在收的时候别再排一遍空动画，直接等这一轮收完
-                if (drawerState.targetValue != DrawerValue.Closed) drawerState.close()
-                navigateToChatPage(navController, Uuid.random())
+        newChatRequest.submit(exit = {
+            if (threePaneLayout || imMode) return@submit true
+            if (drawerState.targetValue != DrawerValue.Closed) {
+                drawerState.close()
+            } else if (drawerState.isAnimationRunning) {
+                // 目标已关闭不代表退场结束；反向打开时立即放弃这次导航。
+                snapshotFlow { drawerState.isAnimationRunning && drawerState.targetValue == DrawerValue.Closed }
+                    .first { !it }
             }
-        } else {
-            navigateToChatPage(navController, Uuid.random())
-        }
+            drawerState.isClosed && !drawerState.isAnimationRunning && drawerState.targetValue == DrawerValue.Closed
+        }) { navigateToChatPage(navController, Uuid.random()) }
     }
 
     val startVoiceMode: () -> Unit = if (archived) ({}) else rememberVoiceModeStarter(vm, setting)
