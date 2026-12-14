@@ -2267,7 +2267,7 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_provider_page_context_threshold_use_preset">プリセットを使用</string>
   <string name="setting_provider_page_context_thresholds">コンテキスト警告</string>
   <string name="setting_provider_proxy_clear">このプロバイダーのプロキシを解除</string>
-  <string name="setting_provider_proxy_desc">このプロバイダーの API ドメイン専用にプロキシを設定します。http://、https://、socks5:// に対応します。認証が必要な場合はユーザー名とパスワードを入力し、空欄の場合はグローバルプロキシを使用します</string>
+  <string name="setting_provider_proxy_desc">このプロバイダーの API ドメイン専用にプロキシを設定します（http://、https://、socks5://）。設定時にプロキシが無効または利用不可の場合、グローバル／システムプロキシや直接接続へ切り替えず、そのドメインへのリクエストをブロックします。空欄の場合はグローバルプロキシを使用します</string>
   <string name="setting_provider_proxy_desc_short">グローバルプロキシに従う</string>
   <string name="setting_provider_proxy_password">プロキシのパスワード（任意）</string>
   <string name="setting_provider_proxy_title">ネットワークプロキシ</string>

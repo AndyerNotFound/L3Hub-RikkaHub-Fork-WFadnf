@@ -2268,7 +2268,7 @@
   <string name="setting_provider_page_context_threshold_use_preset">Voreinstellung verwenden</string>
   <string name="setting_provider_page_context_thresholds">Kontextwarnungen</string>
   <string name="setting_provider_proxy_clear">Proxy dieses Anbieters entfernen</string>
-  <string name="setting_provider_proxy_desc">Legt einen eigenen Proxy für die API-Domain dieses Anbieters fest; unterstützt http://, https:// und socks5://. Bei Bedarf Benutzername und Passwort angeben; leer lassen für den globalen Proxy</string>
+  <string name="setting_provider_proxy_desc">Legt einen Proxy nur für die API-Domain dieses Anbieters fest; unterstützt http://, https:// und socks5://. Ist er gesetzt, werden Anfragen an diese Domain bei einem ungültigen oder nicht erreichbaren Proxy blockiert, statt auf globalen/System-Proxy oder Direktverbindung auszuweichen. Leer lassen, um den globalen Proxy zu verwenden</string>
   <string name="setting_provider_proxy_desc_short">Globalem Proxy folgen</string>
   <string name="setting_provider_proxy_password">Proxy-Passwort (optional)</string>
   <string name="setting_provider_proxy_title">Netzwerk-Proxy</string>

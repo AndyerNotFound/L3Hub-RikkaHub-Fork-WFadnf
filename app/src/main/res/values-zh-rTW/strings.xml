@@ -2393,7 +2393,7 @@
   <string name="setting_provider_page_context_threshold_use_preset">使用預設</string>
   <string name="setting_provider_page_context_thresholds">上下文預警</string>
   <string name="setting_provider_proxy_clear">清除該提供商的代理</string>
-  <string name="setting_provider_proxy_desc">為該提供商的介面域名單獨設定代理，支援 http://、https://、socks5://；需要認證時填寫使用者名稱與密碼，留空則使用全域性代理</string>
+  <string name="setting_provider_proxy_desc">為該提供商的介面網域單獨設定代理，支援 http://、https://、socks5://；設定後若代理無效或無法使用，將封鎖該網域的請求，不回退到全域、系統代理或直連。留空則使用全域代理</string>
   <string name="setting_provider_proxy_desc_short">跟隨全域性代理</string>
   <string name="setting_provider_proxy_password">代理密碼（可選）</string>
   <string name="setting_provider_proxy_title">網路代理</string>

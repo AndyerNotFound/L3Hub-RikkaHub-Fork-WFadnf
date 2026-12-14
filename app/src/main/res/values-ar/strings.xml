@@ -2265,7 +2265,7 @@
   <string name="setting_provider_page_context_threshold_use_preset">استخدام قيمة جاهزة</string>
   <string name="setting_provider_page_context_thresholds">تحذيرات السياق</string>
   <string name="setting_provider_proxy_clear">مسح وكيل هذا المزوّد</string>
-  <string name="setting_provider_proxy_desc">ضبط وكيل خاص بنطاق واجهة هذا المزوّد وحده؛ يدعم http:// وhttps:// وsocks5://. وأدخل اسم المستخدم وكلمة المرور عند الحاجة إلى مصادقة، واتركهما فارغين لاستخدام الوكيل العام</string>
+  <string name="setting_provider_proxy_desc">ضبط وكيل لنطاق واجهة هذا المزوّد فقط؛ يدعم http:// وhttps:// وsocks5://. عند ضبطه، تُحظر الطلبات إلى هذا النطاق إذا كان الوكيل غير صالح أو غير متاح، دون الرجوع إلى الوكيل العام أو وكيل النظام أو الاتصال المباشر. اتركه فارغًا لاستخدام الوكيل العام</string>
   <string name="setting_provider_proxy_desc_short">متابعة الوكيل العام</string>
   <string name="setting_provider_proxy_password">كلمة مرور الوكيل (اختياري)</string>
   <string name="setting_provider_proxy_title">وكيل الشبكة</string>

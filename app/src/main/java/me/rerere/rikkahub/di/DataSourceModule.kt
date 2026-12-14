@@ -37,6 +37,10 @@ import me.rerere.rikkahub.data.remote.ModelsDevUpdater
 import me.rerere.rikkahub.data.remote.RemoteFileStore
 import me.rerere.rikkahub.data.remote.RikkaHubAPI
 import me.rerere.rikkahub.data.remote.SettingsProxyAuthenticator
+import me.rerere.rikkahub.data.remote.checkProviderRoute
+import me.rerere.rikkahub.data.remote.forProviderHost
+import me.rerere.rikkahub.data.remote.proxyHost
+import me.rerere.rikkahub.data.remote.proxySettingsSnapshot
 import me.rerere.rikkahub.data.remote.SettingsTrustManager
 import me.rerere.rikkahub.data.remote.SettingsProxySelector
 import me.rerere.rikkahub.data.remote.SettingsSocks5Authenticator
@@ -193,13 +197,8 @@ val dataSourceModule = module {
         val acceptLang = AcceptLanguageBuilder.fromAndroid(get())
             .build()
         java.net.Authenticator.setDefault(SettingsSocks5Authenticator(settingsStore))
-        val initialNetworkSetting = settingsStore.settingsFlow.value.networkSetting
         val appliedProxySetting = AtomicReference(
-            Triple(
-                initialNetworkSetting.proxyUrl,
-                initialNetworkSetting.proxyUsername,
-                initialNetworkSetting.proxyPassword,
-            )
+            settingsStore.settingsFlow.value.proxySettingsSnapshot()
         )
         lateinit var client: OkHttpClient
         val trustManager = SettingsTrustManager(settingsStore)
@@ -214,12 +213,7 @@ val dataSourceModule = module {
             .followRedirects(true)
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
-                val networkSetting = settingsStore.settingsFlow.value.networkSetting
-                val currentProxySetting = Triple(
-                    networkSetting.proxyUrl,
-                    networkSetting.proxyUsername,
-                    networkSetting.proxyPassword,
-                )
+                val currentProxySetting = settingsStore.settingsFlow.value.proxySettingsSnapshot()
                 if (appliedProxySetting.getAndSet(currentProxySetting) != currentProxySetting) {
                     client.connectionPool.evictAll()
                 }
@@ -239,6 +233,7 @@ val dataSourceModule = module {
             }
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
+                settingsStore.settingsFlow.value.checkProviderRoute(request.url.host, chain.connection()?.route()?.proxy)
                 val contentTypeHeader = request.header("Content-Type")
                 if (
                     contentTypeHeader != null &&
@@ -286,8 +281,12 @@ val dataSourceModule = module {
     }
 
     single {
+        val client = get<OkHttpClient>()
+        val store = get<SettingsStore>()
         ProviderManager(
-            client = get(),
+            client = client,
+            providerHost = { it.proxyHost() },
+            clientForHost = { client.forProviderHost(store, it) },
             context = get(),
             accountCredentials = get<ProviderAccountManager>(),
             extensionProviders = get<ExtensionRegistry>().providerSnapshot(),

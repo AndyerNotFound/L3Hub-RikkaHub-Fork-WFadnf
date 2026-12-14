@@ -2511,7 +2511,7 @@
   <string name="setting_provider_group_new">New group</string>
   <string name="setting_provider_group_create">Create and move here</string>
   <string name="setting_provider_proxy_title">Network proxy</string>
-  <string name="setting_provider_proxy_desc">Set a proxy for this provider\'s API domain only; supports http://, https:// and socks5://. Fill in username and password when authentication is required; leave empty to use the global proxy</string>
+  <string name="setting_provider_proxy_desc">Set a proxy only for this provider\'s API domain; supports http://, https:// and socks5://. When set, requests to this domain are blocked if the proxy is invalid or unavailable instead of falling back to the global/system proxy or a direct connection. Leave empty to use the global proxy</string>
   <string name="setting_provider_proxy_desc_short">Follow global proxy</string>
   <string name="setting_provider_proxy_clear">Clear this provider\'s proxy</string>
   <string name="assistant_page_background_blur">Background blur</string>

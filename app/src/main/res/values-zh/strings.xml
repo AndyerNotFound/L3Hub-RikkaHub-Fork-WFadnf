@@ -2509,7 +2509,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_group_new">新建分组</string>
   <string name="setting_provider_group_create">新建并归入</string>
   <string name="setting_provider_proxy_title">网络代理</string>
-  <string name="setting_provider_proxy_desc">为该提供商的接口域名单独设置代理，支持 http://、https://、socks5://；需要认证时填写用户名与密码，留空则使用全局代理</string>
+  <string name="setting_provider_proxy_desc">为该提供商的接口域名单独设置代理，支持 http://、https://、socks5://；设置后若代理无效或不可用，将阻断该域名的请求，不回退到全局代理、系统代理或直连。留空则使用全局代理</string>
   <string name="setting_provider_proxy_desc_short">跟随全局代理</string>
   <string name="setting_provider_proxy_clear">清除该提供商的代理</string>
   <string name="assistant_page_background_blur">背景模糊</string>

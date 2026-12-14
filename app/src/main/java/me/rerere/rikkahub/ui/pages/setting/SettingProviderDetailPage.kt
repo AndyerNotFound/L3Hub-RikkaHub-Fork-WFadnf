@@ -51,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.rikkahub.data.remote.proxyHost
+import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Connect
@@ -249,7 +251,7 @@ private fun SettingProviderConfigPage(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val providerId = provider.id.toString()
     val group = settings.providerGroupAssignments[providerId]
-    val proxyHost = provider.proxyHost()
+    val proxyHost = internalProvider.proxyHost()?.let { settings.proxyKey(it) ?: it }
     val proxyUrl = proxyHost?.let { settings.providerProxies[it] }
     var showGroupDialog by remember { mutableStateOf(false) }
     var showProxyDialog by remember { mutableStateOf(false) }
@@ -648,17 +650,3 @@ private fun SettingProviderAdvancedPage(
         )
     }
 }
-
-private fun ProviderSetting.proxyHost(): String? = when (this) {
-    is ProviderSetting.OpenAI -> baseUrl.hostOf()
-    is ProviderSetting.Google -> baseUrl.hostOf()
-    is ProviderSetting.Claude -> baseUrl.hostOf()
-    is ProviderSetting.ChatGPT -> "chatgpt.com"
-    is ProviderSetting.Grok -> "api.x.ai"
-    is ProviderSetting.DeepSeekAccount -> "api.deepseek.com"
-    else -> null
-}
-
-private fun String.hostOf(): String? = runCatching { java.net.URI(this).host }
-    .getOrNull()
-    ?.takeIf { it.isNotBlank() }

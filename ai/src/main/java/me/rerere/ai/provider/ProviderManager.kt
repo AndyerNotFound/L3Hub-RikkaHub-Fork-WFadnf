@@ -14,6 +14,8 @@ import okhttp3.OkHttpClient
 class ProviderManager private constructor(
     private val providers: ProviderRegistry,
 ) {
+    private var scopedProvider: ((ProviderSetting, String) -> Provider<*>?)? = null
+
     /** Creates a manager from preassembled contributions for JVM tests. */
     internal constructor(providerContributions: Map<String, Provider<*>>) : this(ProviderRegistry()) {
         providerContributions.forEach { (name, provider) ->
@@ -26,15 +28,32 @@ class ProviderManager private constructor(
         context: Context,
         accountCredentials: AccountCredentialProvider,
         extensionProviders: Map<String, Provider<*>> = emptyMap(),
+        providerHost: (ProviderSetting) -> String? = { null },
+        clientForHost: (String) -> OkHttpClient = { client },
     ) : this(ProviderRegistry()) {
         ImageEncodeCache.init(context.cacheDir)
 
-        registerProvider(OPENAI, KeyFailoverProvider(OpenAIProvider(client, context)))
-        registerProvider(GOOGLE, KeyFailoverProvider(GoogleProvider(client, context)))
-        registerProvider(CLAUDE, KeyFailoverProvider(ClaudeProvider(client, context)))
-        registerProvider(CHATGPT, ChatGPTProvider(client, accountCredentials))
-        registerProvider(GROK, GrokProvider(client, accountCredentials))
-        registerProvider(DEEPSEEK_ACCOUNT, DeepSeekAccountProvider(client, accountCredentials))
+        val factories = mapOf<String, (OkHttpClient) -> Provider<*>>(
+            OPENAI to { http: OkHttpClient -> KeyFailoverProvider(OpenAIProvider(http, context)) },
+            GOOGLE to { http: OkHttpClient -> KeyFailoverProvider(GoogleProvider(http, context)) },
+            CLAUDE to { http: OkHttpClient -> KeyFailoverProvider(ClaudeProvider(http, context)) },
+            CHATGPT to { http: OkHttpClient -> ChatGPTProvider(http, accountCredentials) },
+            GROK to { http: OkHttpClient -> GrokProvider(http, accountCredentials) },
+            DEEPSEEK_ACCOUNT to { http: OkHttpClient -> DeepSeekAccountProvider(http, accountCredentials) },
+        )
+        factories.forEach { (name, create) -> registerProvider(name, create(client)) }
+        // Keep rotation counters and token caches across calls, but never share a selector across hosts.
+        val scoped = LinkedHashMap<Pair<String, String>, Provider<*>>(16, 0.75f, true)
+        scopedProvider = { setting, name ->
+            providerHost(setting)?.let { host ->
+                synchronized(scoped) {
+                    scoped.getOrPut(name to host) {
+                        if (scoped.size >= 64) scoped.remove(scoped.keys.first())
+                        factories.getValue(name)(clientForHost(host))
+                    }
+                }
+            }
+        }
 
         extensionProviders.forEach { (name, provider) ->
             registerProvider(name, provider)
@@ -51,15 +70,16 @@ class ProviderManager private constructor(
 
     /** Resolves the provider type used by the existing persisted settings. */
     fun <T : ProviderSetting> getProviderByType(setting: T): Provider<T> {
+        val name = when (setting) {
+            is ProviderSetting.OpenAI -> OPENAI
+            is ProviderSetting.Google -> GOOGLE
+            is ProviderSetting.Claude -> CLAUDE
+            is ProviderSetting.ChatGPT -> CHATGPT
+            is ProviderSetting.Grok -> GROK
+            is ProviderSetting.DeepSeekAccount -> DEEPSEEK_ACCOUNT
+        }
         @Suppress("UNCHECKED_CAST")
-        val provider = when (setting) {
-            is ProviderSetting.OpenAI -> getProvider(OPENAI)
-            is ProviderSetting.Google -> getProvider(GOOGLE)
-            is ProviderSetting.Claude -> getProvider(CLAUDE)
-            is ProviderSetting.ChatGPT -> getProvider(CHATGPT)
-            is ProviderSetting.Grok -> getProvider(GROK)
-            is ProviderSetting.DeepSeekAccount -> getProvider(DEEPSEEK_ACCOUNT)
-        } as Provider<T>
+        val provider = (scopedProvider?.invoke(setting, name) ?: getProvider(name)) as Provider<T>
         return if (setting.guard.defaultContentFilter) ContentFilteringProvider(provider) else provider
     }
 

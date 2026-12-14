@@ -2273,7 +2273,7 @@
   <string name="setting_provider_page_context_threshold_use_preset">Использовать предустановку</string>
   <string name="setting_provider_page_context_thresholds">Предупреждения о контексте</string>
   <string name="setting_provider_proxy_clear">Убрать прокси для этого провайдера</string>
-  <string name="setting_provider_proxy_desc">Задать прокси отдельно для домена API этого провайдера; поддерживаются http://, https://, socks5://. Если нужна авторизация, укажите имя пользователя и пароль; если оставить пустыми, используется глобальный прокси</string>
+  <string name="setting_provider_proxy_desc">Задать прокси только для домена API этого провайдера; поддерживаются http://, https:// и socks5://. Если прокси указан, но недействителен или недоступен, запросы к домену блокируются без перехода на глобальный/системный прокси или прямое соединение. Пустое поле использует глобальный прокси</string>
   <string name="setting_provider_proxy_desc_short">Как глобальный прокси</string>
   <string name="setting_provider_proxy_password">Пароль прокси (необязательно)</string>
   <string name="setting_provider_proxy_title">Сетевой прокси</string>

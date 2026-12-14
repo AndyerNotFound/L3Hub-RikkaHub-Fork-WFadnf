@@ -20,6 +20,8 @@ import me.rerere.ai.provider.AccountBinding
 import me.rerere.ai.provider.AccountCredentialProvider
 import me.rerere.ai.provider.OAuthCredential
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.rikkahub.data.remote.forProviderHost
+import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.ai.provider.providers.deepseek.DeepSeekAccountPlatform
 import me.rerere.ai.provider.providers.deepseek.DeepSeekPlatformUser
 import me.rerere.common.http.await
@@ -65,7 +67,8 @@ class ProviderAccountManager(
     private val client: OkHttpClient,
 ) : AccountCredentialProvider {
     // 走应用的 OkHttpClient，授权和刷新请求也能用上设置里的代理
-    private val oauthClient = OAuthHttpClient(client)
+    private fun accountClient(account: ProviderSetting.Account) =
+        client.forProviderHost(settingsStore, requireNotNull(account.proxyHost()))
     private val chatGPTCallbackServer = OAuthLoopbackCallbackServer(
         port = ChatGPTAuth.CALLBACK_PORT,
         callbackPath = ChatGPTAuth.CALLBACK_PATH,
@@ -88,10 +91,11 @@ class ProviderAccountManager(
         setStatus(providerId, AccountLoginStatus.Authorizing)
         val job = appScope.launch {
             try {
+                val routed = accountClient(provider)
                 val credential = when (provider) {
-                    is ProviderSetting.ChatGPT -> loginChatGPT(context.applicationContext)
-                    is ProviderSetting.Grok -> loginGrok(providerId, context.applicationContext)
-                    is ProviderSetting.DeepSeekAccount -> loginDeepSeek(context.applicationContext)
+                    is ProviderSetting.ChatGPT -> loginChatGPT(context.applicationContext, routed)
+                    is ProviderSetting.Grok -> loginGrok(providerId, context.applicationContext, routed)
+                    is ProviderSetting.DeepSeekAccount -> loginDeepSeek(context.applicationContext, routed)
                 }
                 persistLogin(providerId, credential)
                 setStatus(providerId, null)
@@ -135,7 +139,7 @@ class ProviderAccountManager(
             // 远端退登失败不回滚本地状态，但取消要照常抛出去，不能把协程的取消吞掉
             withContext(Dispatchers.IO) {
                 try {
-                    DeepSeekAccountPlatform.logout(client, token)
+                    DeepSeekAccountPlatform.logout(accountClient(account), token)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -183,6 +187,7 @@ class ProviderAccountManager(
 
             val refreshToken = credential.refreshToken
                 ?: error("${latest.name}: session expired, please sign in again")
+            val oauthClient = OAuthHttpClient(accountClient(latest))
             val refreshed = try {
                 when (latest) {
                     is ProviderSetting.ChatGPT -> ChatGPTAuth.toCredential(
@@ -220,8 +225,9 @@ class ProviderAccountManager(
      * 平台要求「换完凭证再给浏览器结果」：回调请求先挂起，兑换成功后把浏览器跳到平台完成页，
      * 兑换失败则回一张说明失败原因的页面。授权页与完成页都留在平台的浏览器标签里。
      */
-    private suspend fun loginDeepSeek(context: Context): OAuthCredential =
+    private suspend fun loginDeepSeek(context: Context, client: OkHttpClient): OAuthCredential =
         withContext(Dispatchers.IO) {
+            val oauthClient = OAuthHttpClient(client)
             val pkce = oauthClient.generatePkce()
             val state = oauthClient.generateState()
             val session = deepSeekCallbackServer.openDeferredSession(context, state)
@@ -378,8 +384,9 @@ class ProviderAccountManager(
         return id
     }
 
-    private suspend fun loginChatGPT(context: Context): OAuthCredential =
+    private suspend fun loginChatGPT(context: Context, client: OkHttpClient): OAuthCredential =
         withContext(Dispatchers.IO) {
+            val oauthClient = OAuthHttpClient(client)
             val pkce = oauthClient.generatePkce()
             val state = oauthClient.generateState()
             val session = chatGPTCallbackServer.openSession(context, state)
@@ -416,8 +423,9 @@ class ProviderAccountManager(
         }
 
     // 登录由 appScope（主线程）发起，网络请求和读响应体都放到 IO
-    private suspend fun loginGrok(providerId: Uuid, context: Context): OAuthCredential =
+    private suspend fun loginGrok(providerId: Uuid, context: Context, client: OkHttpClient): OAuthCredential =
         withContext(Dispatchers.IO) {
+            val oauthClient = OAuthHttpClient(client)
             val authorization =
                 oauthClient.requestDeviceAuthorization(GrokAuth.deviceAuthorizationRequest())
             // 带 user_code 的地址打开后不用手动输入
@@ -432,11 +440,11 @@ class ProviderAccountManager(
                 authorization
             )
             val credential = GrokAuth.toCredential(token, previous = null)
-            if (credential.email != null) credential else credential.copy(email = fetchGrokEmail(credential))
+            if (credential.email != null) credential else credential.copy(email = fetchGrokEmail(credential, client))
         }
 
     // token 里没有邮箱时查 userinfo，只用于界面展示，查不到不影响登录
-    private suspend fun fetchGrokEmail(credential: OAuthCredential): String? = runCatching {
+    private suspend fun fetchGrokEmail(credential: OAuthCredential, client: OkHttpClient): String? = runCatching {
         val request = Request.Builder()
             .url(GrokAuth.USERINFO_ENDPOINT)
             .header("Authorization", "Bearer ${credential.accessToken}")
