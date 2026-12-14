@@ -50,6 +50,10 @@ import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Image03
+import me.rerere.hugeicons.stroke.MusicNote03
+import me.rerere.hugeicons.stroke.Video01
+import me.rerere.rikkahub.ui.pages.setting.ModelEditorSession
+import me.rerere.rikkahub.ui.pages.setting.ModelEditorSheet
 import me.rerere.hugeicons.stroke.Text
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
@@ -372,6 +376,8 @@ fun ModelListContent(
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
+    var editor by remember { mutableStateOf<ModelEditorSession?>(null) }
+    ModelEditorSheet(editor)
 
     Column(
         modifier = Modifier
@@ -419,13 +425,7 @@ fun ModelListContent(
                 navController.navigate(Screen.SettingProviderDetail(provider.id.toString()))
             },
             onEditModel = { model, provider ->
-                onDismiss()
-                navController.navigate(
-                    Screen.ModelEditor(
-                        providerId = provider.id.toString(),
-                        modelId = model.id.toString(),
-                    )
-                )
+                editor = ModelEditorSession(provider.id, model.id.toString())
             },
             onOpenProviderSettings = {
                 onDismiss()
@@ -524,6 +524,8 @@ fun ModelModalityTag(model: Model) {
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.VIDEO -> HugeIcons.Video01
+                    Modality.AUDIO -> HugeIcons.MusicNote03
                 },
                 contentDescription = null,
                 modifier = Modifier
@@ -541,6 +543,8 @@ fun ModelModalityTag(model: Model) {
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.VIDEO -> HugeIcons.Video01
+                    Modality.AUDIO -> HugeIcons.MusicNote03
                 },
                 contentDescription = null,
                 modifier = Modifier

@@ -72,7 +72,6 @@ import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.ModelKeyGroup
 import me.rerere.rikkahub.ui.components.ai.ModelKeyGroupStrip
@@ -87,7 +86,6 @@ import me.rerere.rikkahub.ui.components.ai.keyGroups
 import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
@@ -171,7 +169,8 @@ internal fun ModelList(
     }
     val remotePage = remoteModels.of(pageKey)
 
-    val navController = LocalNavController.current
+    var editor by remember(providerSetting.id) { mutableStateOf<ModelEditorSession?>(null) }
+    ModelEditorSheet(editor)
     var expanded by rememberSaveable { mutableStateOf(true) }
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -232,10 +231,6 @@ internal fun ModelList(
                             state = reorderableLazyListState,
                             key = item.id
                         ) { isDragging ->
-                            val editorScreen = Screen.ModelEditor(
-                                providerId = providerSetting.id.toString(),
-                                modelId = item.id.toString(),
-                            )
                             ModelCard(
                                 model = item,
                                 keyGroupLabel = item.keyGroupLabel(providerSetting, allKeysName, missingName)
@@ -249,7 +244,9 @@ internal fun ModelList(
                                 onDelete = {
                                     onUpdateProvider(providerSetting.delModel(item))
                                 },
-                                onOpenEditor = { navController.navigate(editorScreen) },
+                                onOpenEditor = {
+                                    editor = ModelEditorSession(providerSetting.id, item.id.toString())
+                                },
                                 modifier = longPressReorder(isDragging),
                             )
                         }
@@ -287,13 +284,10 @@ internal fun ModelList(
                     parentProvider = providerSetting,
                     onUpdateProvider = onUpdateProvider,
                     onOpenEditor = {
-                        navController.navigate(
-                            Screen.ModelEditor(
-                                providerId = providerSetting.id.toString(),
-                                // 新建的模型跟着当前分组，保存后还在这一页
-                                keyIndex = pageKey?.let { key -> availableKeys.indexOf(key).takeIf { it >= 0 } },
-                                accountId = pageAccountId?.toString(),
-                            )
+                        editor = ModelEditorSession(
+                            providerId = providerSetting.id,
+                            keyIndex = pageKey?.let { key -> availableKeys.indexOf(key).takeIf { it >= 0 } },
+                            accountId = pageAccountId?.toString(),
                         )
                     },
                 )

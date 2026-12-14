@@ -25,10 +25,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +56,7 @@ import me.rerere.rikkahub.ui.components.ui.WeekdayPickerDialog
 import me.rerere.rikkahub.ui.components.ui.glassFilterChipColors
 import me.rerere.rikkahub.ui.components.ui.glassSegmentedButtonColors
 import me.rerere.rikkahub.ui.components.ui.weekdayListLabel
+import me.rerere.rikkahub.ui.modifier.MotionSlideReveal
 import me.rerere.rikkahub.ui.pages.assistant.detail.SectionAddButton
 import me.rerere.rikkahub.ui.pages.assistant.detail.SectionHeader
 import me.rerere.rikkahub.ui.style.HorizontalDivider
@@ -79,63 +84,108 @@ internal fun PriceRuleSettings(
                 )
             },
         )
-        if (rules.isEmpty()) {
-            Text(
-                text = stringResource(R.string.setting_provider_page_price_rule_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-        } else {
-            CardGroup {
-                rules.forEachIndexed { index, rule ->
-                    formItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(
-                                    R.string.setting_provider_page_price_rule_title,
-                                    index + 1,
-                                )
-                            )
-                        },
-                        supportingContent = { Text(text = priceRuleSummary(rule), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                AppSwitch(
-                                    checked = rule.enabled,
-                                    onCheckedChange = { enabled ->
-                                        onRulesChange(rules.replacedAt(index, rule.copy(enabled = enabled)))
-                                    },
-                                )
-                                IconButton(onClick = {
-                                    onRulesChange(rules.removedAt(index))
-                                }) {
-                                    Icon(
-                                        imageVector = HugeIcons.Delete01,
-                                        contentDescription = stringResource(
-                                            R.string.setting_provider_page_price_rule_delete
-                                        ),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                            }
-                        },
-                    ) {
-                        PriceRuleForm(
-                            rule = rule,
+        Column {
+            MotionSlideReveal(visible = rules.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.setting_provider_page_price_rule_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(4.dp),
+                )
+            }
+            // 草稿立即删除，屏幕上保留原位的最后一帧数据，退场结束再移除。
+            // 新规则只追加；按 id 保持其余卡片的输入状态，不按变化中的位置复用。
+            val rows = remember(modelKey) { rules.toMutableStateList() }
+            val current = remember(rules) { rules.withIndex().associateBy { it.value.id } }
+            LaunchedEffect(modelKey, current.keys) {
+                val shown = rows.mapTo(mutableSetOf()) { it.id }
+                rows.addAll(rules.filterNot { it.id in shown })
+            }
+            val initial = remember(modelKey) { rules.mapTo(mutableSetOf()) { it.id } }
+            rows.forEachIndexed { position, row ->
+                key(modelKey, row.id) {
+                    val live = current[row.id]
+                    var exiting by remember { mutableStateOf<PriceRule?>(null) }
+                    var entered by remember { mutableStateOf(row.id in initial) }
+                    LaunchedEffect(Unit) { entered = true }
+                    MotionSlideReveal(visible = entered && live != null) {
+                        DisposableEffect(row.id) {
+                            onDispose { rows.remove(row) }
+                        }
+                        PriceRuleCard(
+                            rule = live?.value ?: exiting ?: row,
+                            number = position + 1,
                             modelKey = modelKey,
                             unit = unit,
                             perCallUnit = perCallUnit,
                             onUpdate = { updated ->
-                                onRulesChange(rules.replacedAt(index, updated))
+                                if (live != null) onRulesChange(rules.replacedAt(live.index, updated))
+                            },
+                            onDelete = {
+                                if (live != null) {
+                                    exiting = live.value
+                                    onRulesChange(rules.removedAt(live.index))
+                                }
                             },
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PriceRuleCard(
+    rule: PriceRule,
+    number: Int,
+    modelKey: Any,
+    unit: String,
+    perCallUnit: String,
+    onUpdate: (PriceRule) -> Unit,
+    onDelete: () -> Unit,
+) {
+    CardGroup(modifier = Modifier.padding(top = if (number == 1) 0.dp else 8.dp)) {
+        formItem(
+            headlineContent = {
+                Text(
+                    stringResource(
+                        R.string.setting_provider_page_price_rule_title,
+                        number,
+                    )
+                )
+            },
+            supportingContent = { Text(text = priceRuleSummary(rule), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            trailingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    AppSwitch(
+                        checked = rule.enabled,
+                        onCheckedChange = { enabled ->
+                            onUpdate(rule.copy(enabled = enabled))
+                        },
+                    )
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = HugeIcons.Delete01,
+                            contentDescription = stringResource(
+                                R.string.setting_provider_page_price_rule_delete
+                            ),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+        ) {
+            PriceRuleForm(
+                rule = rule,
+                modelKey = modelKey,
+                unit = unit,
+                perCallUnit = perCallUnit,
+                onUpdate = onUpdate,
+            )
         }
     }
 }

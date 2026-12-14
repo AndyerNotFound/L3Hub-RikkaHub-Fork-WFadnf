@@ -38,7 +38,6 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
-import me.rerere.rikkahub.ui.pages.setting.ModelEditorPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDonatePage
 import me.rerere.rikkahub.ui.pages.setting.SettingFilesPage
@@ -139,14 +138,6 @@ fun ScreenContent(screen: Screen) {
         }
 
         Screen.SettingModels -> { SettingModelPage() }
-        is Screen.ModelEditor -> {
-            ModelEditorPage(
-                providerId = Uuid.parse(screen.providerId),
-                modelId = screen.modelId,
-                keyIndex = screen.keyIndex,
-                accountId = screen.accountId,
-            )
-        }
 
         Screen.SettingAbout -> { SettingAboutPage() }
         Screen.SettingSearch -> { SettingSearchPage() }

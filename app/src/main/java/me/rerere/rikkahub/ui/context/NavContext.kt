@@ -20,7 +20,7 @@ class Navigator(
     internal fun isSettingsSubpage(screen: Screen): Boolean = when (screen) {
         Screen.SettingPreferences, Screen.SettingPreferencesGeneral, Screen.SettingPreferencesTheme,
         Screen.SettingPreferencesUI, Screen.SettingPreferencesNotification, Screen.SettingPreferencesNetwork,
-        Screen.SettingPalette, Screen.SettingTheme, Screen.SettingModels, is Screen.ModelEditor,
+        Screen.SettingPalette, Screen.SettingTheme, Screen.SettingModels,
         Screen.SettingProvider, is Screen.SettingProviderDetail, Screen.SettingSearch, is Screen.SettingSearchDetail,
         Screen.SettingSpeech, Screen.SettingMedia, is Screen.SettingMediaProviderDetail,
         Screen.SettingMcp, is Screen.SettingMcpDetail, Screen.ToolOverrides, Screen.SettingWeb,

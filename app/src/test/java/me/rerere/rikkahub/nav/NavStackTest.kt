@@ -92,7 +92,6 @@ class NavStackTest {
     fun `settings shortcuts keep their layout without changing the main screens`() {
         assertTrue(navigator.isSettingsSubpage(Screen.SettingPreferencesUI))
         assertTrue(navigator.isSettingsSubpage(Screen.SettingProviderDetail("provider")))
-        assertTrue(navigator.isSettingsSubpage(Screen.ModelEditor("provider")))
         assertFalse(navigator.isSettingsSubpage(Screen.Setting))
         assertFalse(navigator.isSettingsSubpage(Screen.Home))
         assertFalse(navigator.isSettingsSubpage(chat))

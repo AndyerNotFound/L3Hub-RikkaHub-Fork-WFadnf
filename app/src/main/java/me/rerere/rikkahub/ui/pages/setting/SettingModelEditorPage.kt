@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,13 +22,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,9 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moriafly.salt.ui.sheet.SheetDetent
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import kotlin.uuid.Uuid
 import me.rerere.ai.provider.DEFAULT_MAX_OUTPUT_TOKENS
 import me.rerere.ai.provider.Modality
@@ -65,7 +65,6 @@ import me.rerere.rikkahub.data.model.applyContextMaxPreset
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.modelSettingItem
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
-import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
@@ -77,7 +76,6 @@ import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.rememberNumberDraft
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomBodies
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
@@ -87,29 +85,37 @@ import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.style.TopAppBar
-import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * 模型编辑页：原来是模型列表卡片里的一个 ModalBottomSheet，改成独立页面后可以从卡片直接展开。
- * [modelId] 为 null 时是新建。
- */
-@Composable
-internal fun ModelEditorPage(
-    providerId: Uuid,
-    modelId: String? = null,
-    // 从某个 Key 分组页进来时带上分组下标，新建的模型默认只绑这一把 Key
-    keyIndex: Int? = null,
-    // 从某个账号分组页进来时带上账号 id，新建的模型默认绑这个账号
-    accountId: String? = null,
-    vm: SettingVM = koinViewModel(),
+/** 每次打开都是新会话。关闭时保留草稿，让 Salt 播完退场。 */
+internal class ModelEditorSession(
+    val providerId: Uuid,
+    val modelId: String? = null,
+    val keyIndex: Int? = null,
+    val accountId: String? = null,
 ) {
+    var visible by mutableStateOf(true)
+        private set
+
+    fun close() { visible = false }
+}
+
+@Composable
+internal fun ModelEditorSheet(session: ModelEditorSession?) {
+    if (session == null) return
+    key(session) {
+        ModelEditorContent(session)
+    }
+}
+
+@Composable
+private fun ModelEditorContent(session: ModelEditorSession, vm: SettingVM = koinViewModel()) {
+    val providerId = session.providerId
+    val modelId = session.modelId
+    val keyIndex = session.keyIndex
+    val accountId = session.accountId
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val navController = LocalNavController.current
-    // 不在这里 early return：提供商被删掉时也得留一个能按返回的壳，
-    // 否则用户会卡在一张空白页上
     val provider = settings.providers.find { it.id == providerId }
 
     // 已保存值每次组合都重新取一份：外部写入要能看见，但不进草稿的键
@@ -160,41 +166,27 @@ internal fun ModelEditorPage(
                 }
             )
         }
-        navController.popBackStack()
+        session.close()
     }
 
-    Scaffold(
-        containerColor = CustomColors.topBarColors.containerColor,
-        topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton() },
-                colors = CustomColors.topBarColors,
-                title = {
-                    Text(
-                        text = stringResource(
-                            if (isEdit) {
-                                R.string.setting_provider_page_edit_model
-                            } else {
-                                R.string.setting_provider_page_add_model
-                            }
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                actions = {
-                    TextButton(
-                        // 新建时 modelId 也必须有，否则会写进一条点不动的空条目
-                        enabled = provider != null && draft.displayName.isNotBlank() &&
-                            (isEdit || draft.modelId.isNotBlank()),
-                        onClick = { save() },
-                    ) {
-                        Text(stringResource(R.string.confirm))
-                    }
-                },
-            )
+    SaltModalSheet(
+        visible = session.visible,
+        onDismissRequest = session::close,
+        displayMode = SheetDisplayMode.Bottom,
+        detents = listOf(SheetDetent.Large),
+        title = stringResource(
+            if (isEdit) R.string.setting_provider_page_edit_model else R.string.setting_provider_page_add_model
+        ),
+        actions = {
+            TextButton(
+                enabled = !saving && provider != null && draft.displayName.isNotBlank() &&
+                    (isEdit || draft.modelId.isNotBlank()),
+                onClick = { save() },
+            ) {
+                Text(stringResource(R.string.confirm))
+            }
         },
-    ) { innerPadding ->
+    ) {
         ModelSettingsForm(
             model = draft,
             onModelChange = { model -> stored = draftState.withModel(model, lock = provider != null) },
@@ -202,9 +194,6 @@ internal fun ModelEditorPage(
             parentProvider = provider,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .padding(horizontal = 16.dp)
                 .imePadding(),
         )
     }
@@ -343,7 +332,7 @@ private fun ModelSettingsWideForm(
             modifier = Modifier
                 .width(176.dp)
                 .fillMaxHeight()
-                .padding(top = 12.dp, end = 4.dp),
+                .padding(start = 16.dp, top = 12.dp, end = 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             ModelFormTab.entries.forEach { tab ->
@@ -782,51 +771,39 @@ private fun ModelModalitySelector(
     onUpdateOutputModalities: (List<Modality>) -> Unit
 ) {
     if (model.type == ModelType.CHAT) {
-        Text(
-            stringResource(R.string.setting_provider_page_input_modality),
-            style = MaterialTheme.typography.titleSmall
-        )
-        ConnectedMultiChoiceButtons(
-            options = Modality.entries,
-            selected = inputModalities,
-            onToggle = { modality, checked ->
-                onUpdateInputModalities(if (checked) inputModalities + modality else inputModalities - modality)
-            },
-        ) { modality, selected ->
-            ConnectedChoiceLabel(
-                text = stringResource(
-                    when (modality) {
-                        Modality.TEXT -> R.string.setting_provider_page_text
-                        Modality.IMAGE -> R.string.setting_provider_page_image
-                    }
-                ),
-                selected = selected,
-                icon = HugeIcons.Tick01,
-            )
-        }
+        ModalityButtons(R.string.setting_provider_page_input_modality, inputModalities, onUpdateInputModalities)
+        ModalityButtons(R.string.setting_provider_page_output_modality, outputModalities, onUpdateOutputModalities)
+    }
+}
 
-        Text(
-            stringResource(R.string.setting_provider_page_output_modality),
-            style = MaterialTheme.typography.titleSmall
+@Composable
+private fun ModalityButtons(
+    @StringRes title: Int,
+    modalities: List<Modality>,
+    onUpdate: (List<Modality>) -> Unit,
+) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleSmall
+    )
+    ConnectedMultiChoiceButtons(
+        options = Modality.entries,
+        selected = modalities,
+        onToggle = { modality, checked ->
+            onUpdate(if (checked) modalities + modality else modalities - modality)
+        },
+    ) { modality, selected ->
+        ConnectedChoiceLabel(
+            text = stringResource(
+                when (modality) {
+                    Modality.TEXT -> R.string.setting_provider_page_text
+                    Modality.IMAGE -> R.string.setting_provider_page_image
+                    Modality.VIDEO -> R.string.video
+                    Modality.AUDIO -> R.string.audio
+                }
+            ),
+            selected = selected,
         )
-        ConnectedMultiChoiceButtons(
-            options = Modality.entries,
-            selected = outputModalities,
-            onToggle = { modality, checked ->
-                onUpdateOutputModalities(if (checked) outputModalities + modality else outputModalities - modality)
-            },
-        ) { modality, selected ->
-            ConnectedChoiceLabel(
-                text = stringResource(
-                    when (modality) {
-                        Modality.TEXT -> R.string.setting_provider_page_text
-                        Modality.IMAGE -> R.string.setting_provider_page_image
-                    }
-                ),
-                selected = selected,
-                icon = HugeIcons.Tick01,
-            )
-        }
     }
 }
 
