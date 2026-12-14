@@ -34,7 +34,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,7 +103,7 @@ class ModelListState internal constructor(
         get() {
             val rank = groups.withIndex().associate { (index, name) -> name to index }
             return providers.fastFilter { provider ->
-                provider.enabled && provider.models.fastAny { model -> model.type in types }
+                provider.enabled
             }.sortedBy { provider ->
                 val group = assignments[provider.id.toString()]
                 when {
@@ -117,11 +116,16 @@ class ModelListState internal constructor(
 
     fun groupOf(provider: ProviderSetting): String? = assignments[provider.id.toString()]
 
+    var modelsExpanded by mutableStateOf(false)
+        internal set
+
     fun open() {
+        modelsExpanded = false
         visible = true
     }
 
     fun close() {
+        modelsExpanded = false
         visible = false
     }
 
@@ -325,6 +329,7 @@ internal fun ModelField(
 @Composable
 fun ModelListSheet(
     state: ModelListState,
+    header: (@Composable () -> Unit)? = null,
     onSelect: (Model) -> Unit,
 ) {
     // 页面被导航走时就地关掉，回来时这张 sheet 不会自己再冒出来
@@ -335,7 +340,9 @@ fun ModelListSheet(
     SaltModalSheet(
         // 关窗统一走 state：wrapper 先播完退场再拆窗口，点外部 / 返回键 / X 走同一条
         visible = state.visible,
-        onDismissRequest = { state.close() },
+        onDismissRequest = {
+            if (state.modelsExpanded) state.modelsExpanded = false else state.close()
+        },
         // 列表本身要上下滑，抽屉的下拉手势很容易在滚动时误触关闭；
         // 只留三种关法：点抽屉外部、返回键，或右上角的关闭按钮
         dismissible = true,
@@ -345,23 +352,19 @@ fun ModelListSheet(
     ) {
         ModelListContent(
             state = state,
+            header = header,
             onSelect = onSelect,
             onDismiss = { state.close() },
         )
     }
 }
 
-/**
- * 模型列表的内容，不含外层 sheet。
- *
- * 平时由 [ModelListSheet] 套一个 sheet；单行输入模式下从思考强度面板切过来时，
- * 直接塞进那个已经打开的 sheet 里，省得关一个再开一个。
- */
 @Composable
 fun ModelListContent(
     state: ModelListState,
     onSelect: (Model) -> Unit,
     onDismiss: () -> Unit,
+    header: (@Composable () -> Unit)? = null,
     // 高度由外层决定：底部弹层里是 80% 半屏，横屏右侧栏里铺满整栏
     modifier: Modifier = Modifier.fillMaxHeight(0.8f),
 ) {
@@ -377,8 +380,11 @@ fun ModelListContent(
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // 标题行已整体移除（展开/收起、标题、关闭按钮）；抽屉靠点外部/返回键关，横屏右栏靠标签条关
+        header?.invoke()
         ModelPickerTwoPane(
+            expanded = state.modelsExpanded,
+            onExpandedChange = { state.modelsExpanded = it },
+            maximum = remember(settings.providers) { settings.providers.maxEnabledModels() },
             currentModel = state.modelId,
             providers = state.filteredProviders,
             modelTypes = state.types,

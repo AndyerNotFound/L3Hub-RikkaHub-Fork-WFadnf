@@ -220,9 +220,6 @@ fun ChatInput(
         providers = settings.providers,
         type = ModelType.CHAT,
     )
-    // 单行布局里模型胶囊兼任思考强度入口，点开的就是这张带模型行的面板
-    var showReasoningPicker by remember { mutableStateOf(false) }
-
     // 单行输入框的展开状态提到卡片外面：空会话里要给卡片预留展开后的高度，
     // 底栏总高度在收放时保持不变，英雄卡和页面其余部分就不用跟着每帧重新量一遍
     val density = LocalDensity.current
@@ -674,6 +671,7 @@ fun ChatInput(
                                 val reasoningButton: @Composable () -> Unit = {
                                     if (chatModel?.abilities?.contains(ModelAbility.REASONING) == true) {
                                         ReasoningButton(
+                                            onOpenPicker = modelListState::open,
                                             reasoningLevel = assistant.reasoningLevel,
                                             onUpdateReasoningLevel = {
                                                 onUpdateAssistant(assistant.copy(reasoningLevel = it))
@@ -710,7 +708,7 @@ fun ChatInput(
                                         more = { width ->
                                             AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
                                         },
-                                        selectModel = { showReasoningPicker = true },
+                                        selectModel = modelListState::open,
                                         hasReasoning = reasoningSupported,
                                         model = {
                                             ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
@@ -814,28 +812,14 @@ fun ChatInput(
 
     ModelListSheet(
         state = modelListState,
-        onSelect = onUpdateChatModel,
-    )
-
-    ReasoningPicker(
-        visible = showReasoningPicker,
-        reasoningLevel = assistant.reasoningLevel,
-        onDismissRequest = { showReasoningPicker = false },
-        onUpdateReasoningLevel = {
-            onUpdateAssistant(assistant.copy(reasoningLevel = it))
-        },
-        modelName = chatModel?.displayName,
-        modelContent = { dismiss ->
-            ModelListContent(
-                state = modelListState,
-                onSelect = { model ->
-                    onUpdateChatModel(model)
-                    dismiss()
-                },
-                onDismiss = dismiss,
+        header = {
+            ReasoningRow(
+                reasoningLevel = assistant.reasoningLevel,
+                onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
+                useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
             )
         },
-        useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
+        onSelect = onUpdateChatModel,
     )
 }
 

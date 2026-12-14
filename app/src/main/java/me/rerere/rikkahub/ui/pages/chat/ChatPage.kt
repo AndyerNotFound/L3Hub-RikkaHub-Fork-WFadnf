@@ -110,6 +110,7 @@ import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
 import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
+import me.rerere.rikkahub.ui.components.ai.ReasoningRow
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.hasChatQuota
@@ -1594,7 +1595,16 @@ private fun ChatPageContent(
 
         // 横屏用右侧栏里的那份，这里只在竖屏组合
         if (!state.threePane) {
-            ModelListSheet(state = chatModelListState) { model ->
+            ModelListSheet(
+                state = chatModelListState,
+                header = {
+                    ReasoningRow(
+                        reasoningLevel = state.assistant.reasoningLevel,
+                        onUpdateReasoningLevel = { state.vm.updateAssistant(state.assistant.copy(reasoningLevel = it)) },
+                        useL3HubStyle = state.setting.displaySetting.useL3HubReasoningStyle,
+                    )
+                },
+            ) { model ->
                 state.vm.setChatModel(model)
             }
         }

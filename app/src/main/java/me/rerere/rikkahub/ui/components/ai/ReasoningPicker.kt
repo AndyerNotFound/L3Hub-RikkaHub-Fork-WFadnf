@@ -1,27 +1,29 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +49,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -56,10 +57,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.flow.drop
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.Idea
 import me.rerere.hugeicons.stroke.Idea01
-import me.rerere.rikkahub.ui.components.ui.SheetSlidePages
 import me.rerere.rikkahub.R
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.ToggleSurface
@@ -78,28 +77,22 @@ fun ReasoningButton(
     onlyIcon: Boolean = false,
     reasoningLevel: ReasoningLevel,
     onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
-    modelName: String? = null,
-    onOpenModelList: (() -> Unit)? = null,
-    // 不关面板直接换到模型列表：交给下层把内容塞进同一个 sheet
-    modelContent: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    onOpenPicker: (() -> Unit)? = null,
     useL3HubStyle: Boolean = false,
 ) {
     var showPicker by remember { mutableStateOf(false) }
 
-    ReasoningPicker(
+    if (onOpenPicker == null) ReasoningPicker(
         visible = showPicker,
         reasoningLevel = reasoningLevel,
         onDismissRequest = { showPicker = false },
         onUpdateReasoningLevel = onUpdateReasoningLevel,
-        modelName = modelName,
-        onOpenModelList = onOpenModelList,
-        modelContent = modelContent,
         useL3HubStyle = useL3HubStyle,
     )
 
     ToggleSurface(
         checked = reasoningLevel.isEnabled,
-        onClick = { showPicker = true },
+        onClick = onOpenPicker ?: { showPicker = true },
         modifier = modifier,
     ) {
         Row(
@@ -141,14 +134,19 @@ fun ReasoningPicker(
     reasoningLevel: ReasoningLevel,
     onDismissRequest: () -> Unit = {},
     onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
-    modelName: String? = null,
-    onOpenModelList: (() -> Unit)? = null,
-    // 不关面板直接换到模型列表时用这个，参数是「关掉整个面板」的回调
-    modelContent: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     useL3HubStyle: Boolean = false,
 ) {
-    // 面板内部切页：false 是思考强度，true 是模型列表
-    var showModelList by remember { mutableStateOf(false) }
+    SaltModalSheet(visible = visible, onDismissRequest = onDismissRequest) {
+        ReasoningRow(reasoningLevel, onUpdateReasoningLevel, useL3HubStyle)
+    }
+}
+
+@Composable
+internal fun ReasoningRow(
+    reasoningLevel: ReasoningLevel,
+    onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
+    useL3HubStyle: Boolean,
+) {
     val currentIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
     val sliderState = remember {
         SliderState(
@@ -174,135 +172,68 @@ fun ReasoningPicker(
         }
     }
 
-    SaltModalSheet(
-        visible = visible,
-        // 返回键和点外部都走这里：先在面板内部退一级，退无可退才真关掉。
-        // 这样即使 BackHandler 被 Dialog 自己吃了，行为也是对的
-        onDismissRequest = {
-            if (showModelList) showModelList = false else onDismissRequest()
-        },
-    ) sheet@{
-        // 在模型列表那一页按返回，先退回思考强度，别一下把整个面板关掉
-        BackHandler(enabled = showModelList) {
-            showModelList = false
-        }
-        // 两页互切：不关面板只换内容，动效与工具覆写弹窗共用同一份
-        SheetSlidePages(
-            showSecond = showModelList,
-            first = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (onOpenModelList != null || modelContent != null) {
-                        Surface(
-                            onClick = {
-                                if (modelContent != null) {
-                                    showModelList = true
-                                } else {
-                                    onDismissRequest()
-                                    onOpenModelList?.invoke()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = HugeIcons.Brain02,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text = modelName ?: stringResource(R.string.model_list_select_model),
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    text = stringResource(R.string.reasoning_picker_model),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    PickerValueHeader(
-                        title = stringResource(R.string.reasoning_picker_title),
-                        value = previewLevel,
-                        hint = stringResource(R.string.reasoning_picker_hint),
-                        label = { it.label() },
-                    ) {
-                        // 等级越高形状越「激烈」
-                        PickerHero(
-                            shapes = levelShapes,
-                            index = levels.indexOf(previewLevel),
-                            icon = previewLevel.icon(),
-                            letter = if (useL3HubStyle) previewLevel.letter() else null,
-                            containerColor = when {
-                                useL3HubStyle -> previewLevel.indicatorColor()
-                                !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.primaryContainer
-                            },
-                            contentColor = when {
-                                useL3HubStyle -> Color.White
-                                !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
-                                else -> MaterialTheme.colorScheme.onPrimaryContainer
-                            },
-                        )
-                    }
-
-                    if (useL3HubStyle) {
-                        LinearReasoningSlider(
-                            level = previewLevel,
-                            onPreview = { sliderState.value = levels.indexOf(it).toFloat() },
-                            onCommit = { onUpdateReasoningLevel(it) },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                    } else {
-                        Slider(
-                            state = sliderState,
-                            onValueChange = { sliderState.value = it },
-                            onValueChangeFinished = {
-                                val snappedIndex = sliderState.value.roundToInt().coerceIn(0, levelCount - 1)
-                                sliderState.value = snappedIndex.toFloat()
-                                onUpdateReasoningLevel(levels[snappedIndex])
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            interactionSource = interactionSource,
-                            thumb = {
-                                SliderDefaults.Thumb(
-                                    interactionSource = interactionSource,
-                                    isVertical = false,
-                                    thumbSize = DpSize(4.dp, 52.dp),
-                                )
-                            },
-                            track = { sliderState ->
-                                SliderDefaults.Track(
-                                    sliderState = sliderState,
-                                    trackCornerSize = 12.dp,
-                                    modifier = Modifier.height(40.dp),
-                                )
-                            }
-                        )
-                    }
-                }
+    val label = previewLevel.label()
+    val title = stringResource(R.string.reasoning_picker_title)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PickerHero(
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "$title: $label" },
+            shapes = levelShapes,
+            index = levels.indexOf(previewLevel),
+            icon = previewLevel.icon(),
+            letter = if (useL3HubStyle) previewLevel.letter() else null,
+            containerColor = when {
+                useL3HubStyle -> previewLevel.indicatorColor()
+                !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.primaryContainer
             },
-            second = {
-                modelContent?.invoke { onDismissRequest() }
+            contentColor = when {
+                useL3HubStyle -> Color.White
+                !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onPrimaryContainer
             },
         )
+        Box(Modifier.weight(1f)) {
+            if (useL3HubStyle) {
+                LinearReasoningSlider(
+                    level = previewLevel,
+                    onPreview = { sliderState.value = levels.indexOf(it).toFloat() },
+                    onCommit = { onUpdateReasoningLevel(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { sliderState.value = it },
+                    onValueChangeFinished = {
+                        val snappedIndex = sliderState.value.roundToInt().coerceIn(0, levelCount - 1)
+                        sliderState.value = snappedIndex.toFloat()
+                        onUpdateReasoningLevel(levels[snappedIndex])
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    interactionSource = interactionSource,
+                    thumb = {
+                        SliderDefaults.Thumb(
+                            interactionSource = interactionSource,
+                            isVertical = false,
+                            thumbSize = DpSize(4.dp, 52.dp),
+                        )
+                    },
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            trackCornerSize = 12.dp,
+                            modifier = Modifier.height(40.dp),
+                        )
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -394,7 +325,7 @@ private fun LinearReasoningSlider(
     }
 
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val letterStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+    val commitLevel by rememberUpdatedState(onCommit)
     val thumbLetterStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
 
     fun select(index: Int, commit: Boolean) {
@@ -404,7 +335,7 @@ private fun LinearReasoningSlider(
             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onPreview(levels[safeIndex])
         }
-        if (commit) onCommit(levels[safeIndex])
+        if (commit) commitLevel(levels[safeIndex])
     }
 
     fun indexAt(x: Float, width: Int, start: Float): Int {
@@ -417,7 +348,14 @@ private fun LinearReasoningSlider(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(76.dp)
+            .height(48.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(previewIndex.toFloat(), 0f..levels.lastIndex.toFloat(), levelCount - 2)
+                setProgress { value ->
+                    select(value.roundToInt(), commit = true)
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     select(indexAt(offset.x, size.width, 20.dp.toPx()), commit = true)
@@ -431,8 +369,8 @@ private fun LinearReasoningSlider(
                     onDrag = { change, _ ->
                         select(indexAt(change.position.x, size.width, 20.dp.toPx()), commit = false)
                     },
-                    onDragEnd = { onCommit(levels[previewIndex]) },
-                    onDragCancel = { onCommit(levels[previewIndex]) },
+                    onDragEnd = { commitLevel(levels[previewIndex]) },
+                    onDragCancel = { commitLevel(levels[previewIndex]) },
                 )
             },
     ) {
@@ -456,24 +394,6 @@ private fun LinearReasoningSlider(
                 topLeft = Offset(trackLeft, trackY - trackHeight / 2f),
                 size = Size(trackWidth * progress, trackHeight),
                 cornerRadius = cornerRadius,
-            )
-        }
-
-        levels.forEachIndexed { index, item ->
-            val x = trackLeft + trackWidth * index / levels.lastIndex
-            val active = index == previewIndex
-            val label = textMeasurer.measure(
-                text = AnnotatedString(item.letter()),
-                style = letterStyle.copy(
-                    color = item.indicatorColor().copy(alpha = if (active) 1f else 0.55f),
-                ),
-            )
-            drawText(
-                textLayoutResult = label,
-                topLeft = Offset(
-                    x = x - label.size.width / 2f,
-                    y = trackY + trackHeight / 2f + 10.dp.toPx(),
-                ),
             )
         }
 

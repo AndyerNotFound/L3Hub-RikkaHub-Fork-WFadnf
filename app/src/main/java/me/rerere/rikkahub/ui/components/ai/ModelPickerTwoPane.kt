@@ -1,18 +1,28 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import me.rerere.hugeicons.stroke.ArrowLeft01
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,11 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.Model
@@ -52,7 +59,6 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Settings02
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.utils.compactMagnitude
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -61,17 +67,14 @@ import java.util.Locale
 import kotlin.uuid.Uuid
 
 private const val UNGROUPED_KEY = "__ungrouped"
-private const val SIDEBAR_WIDTH_DP = 88
 private const val COMPACT_WIDTH_DP = 360
 
-/**
- * 双列模型选择：左侧是固定展开的导航栏，右侧是模型卡片。
- *
- * 导航栏按分组列出供应商 Logo，长按分组名可以调整顺序，长按 Logo 进供应商详情；
- * 搜索同时匹配模型名和供应商名。
- */
+// 底层始终全宽；模型面板只遮挡 Logo 中线以后的部分，不改变列表的测量和滚动位置。
 @Composable
-fun ModelPickerTwoPane(
+internal fun ModelPickerTwoPane(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    maximum: Int,
     currentModel: Uuid?,
     providers: List<ProviderSetting>,
     modelTypes: Set<ModelType>,
@@ -114,13 +117,16 @@ fun ModelPickerTwoPane(
 
     val initialProvider = remember(currentModel, providers) {
         providers.firstOrNull { provider -> provider.models.any { it.id == currentModel } }?.id
-            ?: providers.firstOrNull()?.id
     }
     var selectedProviderId by remember(initialProvider) { mutableStateOf(initialProvider) }
     var showFavorites by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var reorderDialog by remember { mutableStateOf(false) }
     val query = search.trim()
+    var focusSearch by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val closeModels = { onExpandedChange(false) }
+    BackHandler(enabled = expanded, onBack = closeModels)
 
     val selectedProvider = providers.firstOrNull { it.id == selectedProviderId }
     // 供应商有多把 Key 时，右栏顶部再给一条分组条：同一个模型可能按 Key 分组各存了一条
@@ -175,146 +181,186 @@ fun ModelPickerTwoPane(
 
     val listState = rememberLazyListState()
     // 只在切换供应商、切分组、切回收藏时定位，收藏切换会重算 models，跟着跳会打断操作
-    LaunchedEffect(selectedProviderId, showFavorites, keyFilter) {
-        val selectedIndex = models.indexOfFirst { it.first.id == currentModel }
+    LaunchedEffect(expanded, selectedProviderId, showFavorites, keyFilter, query) {
+        if (!expanded) return@LaunchedEffect
+        val selectedIndex = if (query.isNotBlank()) 0 else models.indexOfFirst { it.first.id == currentModel }
         // 换供应商时列表偏移还留在上一家，没命中就回到顶部
         listState.scrollToItem(if (selectedIndex >= 0) selectedIndex else 0)
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxHeight()) {
-            ModelPickerSidebar(
-                providersByGroup = providersByGroup,
-                orderedGroups = orderedGroups,
-                showFavoritesEntry = favoriteModels.isNotEmpty(),
-                showFavorites = showFavorites,
-                selectedProviderId = selectedProviderId,
-                onSelectFavorites = {
-                    showFavorites = true
-                    search = ""
-                },
-                onSelectProvider = { provider ->
-                    showFavorites = false
-                    search = ""
-                    selectedProviderId = provider.id
-                },
-                onOpenProvider = onOpenProvider,
-                onReorderGroups = { reorderDialog = true },
-                onOpenProviderSettings = onOpenProviderSettings,
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(50),
-                leadingIcon = {
-                    Icon(
-                        imageVector = HugeIcons.Search01,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+    var drag by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val dragState = rememberDraggableState { delta -> drag = (drag + delta).coerceAtLeast(0f) }
+    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+        ProviderBrowser(
+            maximum = maximum,
+            providersByGroup = providersByGroup,
+            orderedGroups = orderedGroups,
+            showFavoritesEntry = favoriteModels.isNotEmpty(),
+            showFavorites = expanded && showFavorites,
+            selectedProviderId = if (expanded) selectedProviderId else initialProvider,
+            onSearch = {
+                showFavorites = false
+                search = ""
+                selectedProviderId = initialProvider ?: providers.firstOrNull()?.id
+                keyFilter = null
+                focusSearch = true
+                onExpandedChange(true)
+            },
+            onSelectFavorites = {
+                search = ""
+                focusSearch = false
+                showFavorites = true
+                onExpandedChange(true)
+            },
+            onSelectProvider = { provider ->
+                val collapse = expanded && !showFavorites && provider.id == selectedProviderId && query.isBlank()
+                showFavorites = false
+                focusSearch = false
+                search = ""
+                keyFilter = null
+                selectedProviderId = provider.id
+                onExpandedChange(!collapse)
+            },
+            onOpenProvider = onOpenProvider,
+            onReorderGroups = { reorderDialog = true },
+            onOpenProviderSettings = onOpenProviderSettings,
+        )
+        AnimatedVisibility(
+            visible = expanded,
+            modifier = Modifier.padding(start = ProviderLogoSize / 2).fillMaxSize().clipToBounds(),
+            enter = slideInHorizontally { it },
+            exit = slideOutHorizontally { it },
+        ) {
+            LaunchedEffect(focusSearch) {
+                if (focusSearch) {
+                    focusRequester.requestFocus()
+                    focusSearch = false
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxSize().draggable(
+                    state = dragState,
+                    orientation = Orientation.Horizontal,
+                    onDragStarted = { drag = 0f },
+                    onDragStopped = { velocity ->
+                        if (drag >= threshold || velocity > threshold * 12) closeModels()
+                    },
+                ),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = RoundedCornerShape(50),
+                        leadingIcon = {
+                            IconButton(onClick = closeModels) {
+                                Icon(HugeIcons.ArrowLeft01, stringResource(R.string.back))
+                            }
+                        },
+                        trailingIcon = {
+                            if (search.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { search = "" },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = HugeIcons.Cancel01,
+                                        contentDescription = stringResource(R.string.close),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.model_list_search),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        },
                     )
-                },
-                trailingIcon = {
-                    if (search.isNotEmpty()) {
-                        IconButton(
-                            onClick = { search = "" },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                imageVector = HugeIcons.Cancel01,
-                                contentDescription = stringResource(R.string.close),
-                                modifier = Modifier.size(16.dp),
+                    if (showKeyGroups) {
+                        ModelKeyGroupStrip(
+                            groups = listOf(ModelKeyGroup(key = null, name = allKeysLabel)) + keyGroups,
+                            selectedKey = keyFilter,
+                            onSelect = { key -> keyFilter = key },
+                            modifier = Modifier.padding(top = 2.dp),
+                            compact = true,
+                        )
+                    }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                    ) {
+                        if (providers.isEmpty()) {
+                            item(key = "empty_providers") {
+                                Text(
+                                    text = stringResource(R.string.model_list_no_providers),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            }
+                        } else if (models.isEmpty() && query.isBlank() && selectedProvider != null) {
+                            item(key = "empty_group") {
+                                TextButton(onClick = { onOpenProvider(selectedProvider) }) {
+                                    Text(stringResource(R.string.setting_provider_page_add_model))
+                                }
+                            }
+                        } else if (query.isNotBlank() && models.isEmpty()) {
+                            item(key = "empty_search") {
+                                Text(
+                                    text = stringResource(R.string.model_list_no_match),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            }
+                        }
+                        items(models, key = { "${it.second.id}:${it.first.id}" }) { (model, provider) ->
+                            ModelItem(
+                                model = model,
+                                providerSetting = provider,
+                                select = model.id == currentModel,
+                                onSelect = { onSelect(model) },
+                                onDismiss = onDismiss,
+                                compact = compact,
+                                onLongClick = { onEditModel(model, provider) },
+                                // 这层列表每次切换都是整批 key 换掉，条目动画留不下能看的东西，
+                                // 反而会把上一批卡片留在绘制层里（不吃触摸、不跟滚动，看着像两层列表）
+                                // 搜索结果把多个供应商拍平了，卡片上得带上供应商名才分得清
+                                subtitle = contextWatermark(model, provider.name.takeIf { query.isNotBlank() || showFavorites }),
+                                tail = {
+                                    IconButton(
+                                        onClick = { onToggleFavorite(model.id) },
+                                        modifier = Modifier.size(40.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = HeartIcon,
+                                            contentDescription = "${stringResource(R.string.model_list_favorite)} ${model.displayName}",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = if (model.id in favoriteIds) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
-                },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.model_list_search),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                },
-            )
-            if (showKeyGroups) {
-                ModelKeyGroupStrip(
-                    groups = listOf(ModelKeyGroup(key = null, name = allKeysLabel)) + keyGroups,
-                    selectedKey = keyFilter,
-                    onSelect = { key -> keyFilter = key },
-                    modifier = Modifier.padding(top = 2.dp),
-                    compact = true,
-                )
-            }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-            ) {
-                if (providers.isEmpty()) {
-                    item(key = "empty_providers") {
-                        Text(
-                            text = stringResource(R.string.model_list_no_providers),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp),
-                        )
-                    }
-                } else if (query.isNotBlank() && models.isEmpty()) {
-                    item(key = "empty_search") {
-                        Text(
-                            text = stringResource(R.string.model_list_no_match),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp),
-                        )
-                    }
-                }
-                items(models, key = { "${it.second.id}:${it.first.id}" }) { (model, provider) ->
-                    ModelItem(
-                        model = model,
-                        providerSetting = provider,
-                        select = model.id == currentModel,
-                        onSelect = { onSelect(model) },
-                        onDismiss = onDismiss,
-                        compact = compact,
-                        onLongClick = { onEditModel(model, provider) },
-                        // 这层列表每次切换都是整批 key 换掉，条目动画留不下能看的东西，
-                        // 反而会把上一批卡片留在绘制层里（不吃触摸、不跟滚动，看着像两层列表）
-                        // 搜索结果把多个供应商拍平了，卡片上得带上供应商名才分得清
-                        subtitle = contextWatermark(model, provider.name.takeIf { query.isNotBlank() || showFavorites }),
-                        tail = {
-                            IconButton(
-                                onClick = { onToggleFavorite(model.id) },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = HeartIcon,
-                                    contentDescription = "${stringResource(R.string.model_list_favorite)} ${model.displayName}",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (model.id in favoriteIds) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                        },
-                    )
                 }
             }
         }
@@ -334,7 +380,9 @@ fun ModelPickerTwoPane(
 }
 
 @Composable
-private fun ModelPickerSidebar(
+private fun ProviderBrowser(
+    maximum: Int,
+    onSearch: () -> Unit,
     providersByGroup: Map<String?, List<ProviderSetting>>,
     orderedGroups: List<String>,
     showFavoritesEntry: Boolean,
@@ -347,93 +395,60 @@ private fun ModelPickerSidebar(
     onOpenProviderSettings: () -> Unit,
 ) {
     val collapsedGroups = remember { mutableStateMapOf<String, Boolean>() }
-    Column(
-        modifier = Modifier
-            .width(SIDEBAR_WIDTH_DP.dp)
-            .fillMaxHeight(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            contentPadding = PaddingValues(vertical = 2.dp),
-        ) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onSearch, modifier = Modifier.weight(1f)) {
+                Icon(HugeIcons.Search01, null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.model_list_search), modifier = Modifier.padding(start = 6.dp))
+            }
             if (showFavoritesEntry) {
-                item(key = "favorites") {
-                    GroupLabel(
-                        text = stringResource(R.string.model_list_favorite),
-                        selected = showFavorites,
-                        collapsed = null,
-                        onClick = onSelectFavorites,
-                    )
-                    ProviderLogoButton(
-                        name = stringResource(R.string.model_list_favorite),
-                        isFavoriteEntry = true,
-                        selected = showFavorites,
-                        onClick = onSelectFavorites,
-                    )
+                IconButton(onClick = onSelectFavorites) {
+                    Icon(HeartIcon, stringResource(R.string.model_list_favorite))
                 }
             }
-
-            orderedGroups.forEach { groupName ->
-                item(key = "group:$groupName") {
-                    val collapsed = collapsedGroups[groupName] == true
-                    GroupLabel(
-                        text = groupName,
-                        selected = false,
-                        collapsed = collapsed,
-                        onClick = { collapsedGroups[groupName] = !collapsed },
-                        onLongClick = if (orderedGroups.size > 1) onReorderGroups else null,
-                    )
-                }
-                if (collapsedGroups[groupName] != true) {
-                    items(providersByGroup[groupName].orEmpty(), key = { it.id }) { provider ->
-                        ProviderLogoButton(
-                            name = provider.name,
-                            isFavoriteEntry = false,
-                            selected = !showFavorites && provider.id == selectedProviderId,
-                            onClick = { onSelectProvider(provider) },
-                            onLongClick = { onOpenProvider(provider) },
-                        )
-                    }
-                }
-            }
-
-            val ungrouped = providersByGroup[null].orEmpty()
-            if (ungrouped.isNotEmpty()) {
-                item(key = "group:$UNGROUPED_KEY") {
-                    val collapsed = collapsedGroups[UNGROUPED_KEY] == true
-                    GroupLabel(
-                        text = stringResource(R.string.setting_provider_group_none),
-                        selected = false,
-                        collapsed = collapsed,
-                        onClick = { collapsedGroups[UNGROUPED_KEY] = !collapsed },
-                    )
-                }
-                if (collapsedGroups[UNGROUPED_KEY] != true) {
-                    items(ungrouped, key = { it.id }) { provider ->
-                        ProviderLogoButton(
-                            name = provider.name,
-                            isFavoriteEntry = false,
-                            selected = !showFavorites && provider.id == selectedProviderId,
-                            onClick = { onSelectProvider(provider) },
-                            onLongClick = { onOpenProvider(provider) },
-                        )
-                    }
-                }
+            IconButton(onClick = onOpenProviderSettings) {
+                Icon(HugeIcons.Settings02, stringResource(R.string.setting_provider_page_title))
             }
         }
-        IconButton(
-            onClick = onOpenProviderSettings,
-            modifier = Modifier
-                .padding(vertical = 4.dp)
-                .size(40.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
         ) {
-            Icon(
-                imageVector = HugeIcons.Settings02,
-                contentDescription = stringResource(R.string.setting_provider_page_title),
-                modifier = Modifier.size(20.dp),
-            )
+            if (providersByGroup.isEmpty()) {
+                item { Text(stringResource(R.string.model_list_no_providers)) }
+            }
+            val sections = buildList<String?> {
+                addAll(orderedGroups)
+                if (null in providersByGroup) add(null)
+            }
+            sections.forEach { group ->
+                val key = if (group == null) UNGROUPED_KEY else "named:$group"
+                if (sections.size > 1) {
+                    item(key = "group:$key") {
+                        val collapsed = collapsedGroups[key] == true
+                        GroupLabel(
+                            text = group ?: stringResource(R.string.setting_provider_group_none),
+                            selected = false,
+                            collapsed = collapsed,
+                            onClick = { collapsedGroups[key] = !collapsed },
+                            onLongClick = if (group != null && orderedGroups.size > 1) onReorderGroups else null,
+                        )
+                    }
+                }
+                if (sections.size == 1 || collapsedGroups[key] != true) {
+                    items(providersByGroup[group].orEmpty(), key = { it.id }) { provider ->
+                        ProviderPianoCard(
+                            provider = provider,
+                            group = group,
+                            maximum = maximum,
+                            selected = !showFavorites && provider.id == selectedProviderId,
+                            onClick = { onSelectProvider(provider) },
+                            onLongClick = { onOpenProvider(provider) },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -473,45 +488,6 @@ private fun GroupLabel(
                     .size(12.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-@Composable
-private fun ProviderLogoButton(
-    name: String,
-    isFavoriteEntry: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val shape = RoundedCornerShape(14.dp)
-    Surface(
-        modifier = Modifier
-            .padding(horizontal = 10.dp)
-            .size(44.dp)
-            .clip(shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            // 供应商图标自带 contentDescription，再叠一层会被读两遍；收藏入口的心形没有，才补
-            .then(if (isFavoriteEntry) Modifier.semantics { contentDescription = name } else Modifier),
-        shape = shape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (isFavoriteEntry) {
-                Icon(
-                    imageVector = HeartIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                AutoAIIcon(name = name, color = Color.Transparent)
-            }
         }
     }
 }
