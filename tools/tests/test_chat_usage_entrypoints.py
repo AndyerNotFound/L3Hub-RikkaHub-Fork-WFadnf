@@ -21,7 +21,8 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         input_content = source.split("ChatInput(", 1)[1].split("ChatList(", 1)[0]
         message_list = source.split("ChatList(", 1)[1]
         self.assertIn(f"onShowUsage = {CALLBACK},", input_content)
-        self.assertIn(f"{CALLBACK} = {CALLBACK},", message_list)
+        self.assertIn(f"{CALLBACK} = {CALLBACK}.takeUnless {{ reading }},", message_list)
+        self.assertIn("val reading = view == ChatPageView.Reading", source)
 
     def test_usage_action_reaches_the_message_statistics_line(self):
         source = (CHAT / "ChatList.kt").read_text()

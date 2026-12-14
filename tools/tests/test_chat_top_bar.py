@@ -229,29 +229,28 @@ class ChatTopBarTest(unittest.TestCase):
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
         self.assertIn("ChatInputModelPill(", source)
-        self.assertIn("showReasoningPicker = true", source)
-        picker = source.split("ReasoningPicker(", 1)[1]
-        self.assertIn("visible = showReasoningPicker,", picker)
-        self.assertIn("state = modelListState,", picker)
-        self.assertIn("onUpdateChatModel(model)", picker)
-        self.assertIn("ModelSelectorButton(", source)
+        self.assertIn("selectModel = modelListState::open,", source)
+        self.assertIn("onOpenPicker = modelListState::open,", source)
+        self.assertIn("IconButton(\n                                                onClick = { modelListState.open() },", source)
+        self.assertIn("ChatInputModelIcon(modelListState.currentModel)", source)
         self.assertRegex(
             source,
-            r"ModelSelectorButton\(\s*state = modelListState,",
+            r"ModelListSheet\(\s*state = modelListState,\s*header = \{\s*"
+            r"ReasoningRow\(\s*reasoningLevel = assistant.reasoningLevel,",
         )
-        self.assertRegex(
-            source,
-            r"ModelListSheet\(\s*state = modelListState,\s*onSelect = onUpdateChatModel,",
-        )
+        self.assertIn("onSelect = onUpdateChatModel,", source)
 
     def test_model_pill_reserves_icons_and_truncates_expanded_name(self):
         source = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
         pill = source.split("fun ChatInputModelPill(", 1)[1].split("\n}", 1)[0]
         icons, name = pill.split("targetState = name.takeIf { expanded }", 1)
-        self.assertIn("Box(Modifier.width(48.dp)", icons)
+        self.assertIn("ChatInputModelIcon(model)", icons)
+        self.assertIn("Modifier.fillMaxWidth().padding(8.dp)", icons)
         self.assertIn("if (reasoning != null)", icons)
         self.assertIn("modifier = Modifier.width(24.dp)", icons)
         self.assertIn("modifier = Modifier.weight(1f)", name)
+        self.assertIn("internal fun ChatInputModelIcon(model: Model?)", source)
+        self.assertIn("Modifier.size(32.dp)", source)
         self.assertIn("maxLines = 1", name)
         self.assertIn("overflow = TextOverflow.Ellipsis", name)
 
@@ -260,7 +259,12 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertRegex(
             source,
             r"ChatSidePane.ModelPicker -> ModelListContent\(\s*"
-            r"state = chatModelListState,\s*onSelect = \{ model -> vm.setChatModel\(model\) \},",
+            r"state = chatModelListState,\s*header = \{\s*ReasoningRow\(",
+        )
+        self.assertRegex(
+            source,
+            r"(?s)ChatSidePane.ModelPicker -> ModelListContent\(.*?"
+            r"onSelect = \{ model -> vm.setChatModel\(model\) \},",
         )
 
 

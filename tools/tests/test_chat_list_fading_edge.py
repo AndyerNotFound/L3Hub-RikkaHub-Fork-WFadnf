@@ -27,13 +27,13 @@ class ChatListFadingEdgeTest(unittest.TestCase):
     def test_message_list_does_not_disable_the_fade_during_generation(self) -> None:
         modifier = message_list_modifier()
         self.assertEqual(1, modifier.count(".topFadingEdge("))
+        self.assertRegex(
+            modifier,
+            r"\.then\(\s*if \(reading\) Modifier else Modifier\.topFadingEdge\(\s*"
+            r"height = minOf\(innerPadding\.calculateTopPadding\(\) \+ 24\.dp, 160\.dp\),?\s*\)\s*\)",
+        )
         fade = modifier.split(".topFadingEdge(", 1)[1]
         self.assertNotRegex(fade, r"\b(?:enabled|loading|loadingState|compressing)\b")
-        self.assertRegex(
-            fade,
-            r"^\s*height = minOf\(innerPadding\.calculateTopPadding\(\)"
-            r" \+ 24\.dp, 160\.dp\),?\s*\)\s*$",
-        )
 
     def test_fading_modifier_has_no_disable_branch(self) -> None:
         fade = source("ChatListFadingEdge.kt")
