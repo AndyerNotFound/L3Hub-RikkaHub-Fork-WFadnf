@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -86,6 +89,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.AnimatedBasicAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.compose.koinInject
@@ -208,14 +212,25 @@ internal fun TextInputRow(
             }
         }
 
-        completionList?.takeIf { it.items.isNotEmpty() }?.let { list ->
-            CompletionPopup(
-                completionList = list,
-                onItemClick = { item ->
-                    state.applyCompletion(list.replacementRange, item)
-                    completionList = null
-                },
-            )
+        val currentCompletion = completionList?.takeIf { it.items.isNotEmpty() }
+        var shownCompletion by remember { mutableStateOf<ChatCompletionList?>(null) }
+        LaunchedEffect(currentCompletion) {
+            if (currentCompletion != null) shownCompletion = currentCompletion
+        }
+        AnimatedVisibility(
+            visible = currentCompletion != null,
+            enter = fadeIn(rememberEffectsSpec<Float>()),
+            exit = fadeOut(rememberEffectsSpec<Float>()),
+        ) {
+            (currentCompletion ?: shownCompletion)?.let { list ->
+                CompletionPopup(
+                    completionList = list,
+                    onItemClick = { item ->
+                        state.applyCompletion(list.replacementRange, item)
+                        completionList = null
+                    },
+                )
+            }
         }
 
         val fieldContentPadding = singleLineExpansion?.let { expansion ->
