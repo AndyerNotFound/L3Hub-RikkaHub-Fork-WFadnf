@@ -49,6 +49,7 @@ class ChatArchiveTest {
                         imMode = true,
                         onOpenSidebar = {},
                         onNewChat = {},
+                        onRead = {},
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onShowOverview = {},
