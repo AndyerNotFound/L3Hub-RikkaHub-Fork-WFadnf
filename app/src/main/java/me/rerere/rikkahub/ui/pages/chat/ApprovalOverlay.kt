@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
@@ -24,6 +26,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.service.ApprovalNotice
 import me.rerere.rikkahub.service.NoticeKind
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 
 @Composable
 internal fun ApprovalOverlay(
@@ -74,25 +78,50 @@ internal fun ApprovalOverlay(
                     Icon(HugeIcons.Cancel01, stringResource(R.string.chat_page_details_collapse))
                 }
             }
-            if (notices.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.approval_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                LazyColumn {
-                    items(notices, key = { it.key }) { item ->
-                        NoticeRow(item, { onOpen(item) }, { onDismiss(setOf(item.key)) })
-                    }
-                }
-            }
+            NoticeList(notices, onOpen, onDismiss)
         }
     }
 }
 
 @Composable
-private fun NoticeRow(item: ApprovalNotice, onClick: () -> Unit, onDismiss: () -> Unit) {
+internal fun NoticeList(
+    notices: List<ApprovalNotice>,
+    onOpen: (ApprovalNotice) -> Unit,
+    onDismiss: (Set<String>) -> Unit,
+) {
+    val fade = rememberEffectsSpec<Float>()
+    val placement = rememberOffsetSpec()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // 清空时保留列表宿主，让最后一批条目的退场动画播完。
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(notices, key = { it.key }) { item ->
+                NoticeRow(
+                    item = item,
+                    onClick = { onOpen(item) },
+                    onDismiss = { onDismiss(setOf(item.key)) },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = fade,
+                        placementSpec = placement,
+                        fadeOutSpec = fade,
+                    ),
+                )
+            }
+        }
+        AnimatedVisibility(visible = notices.isEmpty(), enter = fadeIn(fade), exit = fadeOut(fade)) {
+            Text(stringResource(R.string.approval_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun NoticeRow(
+    item: ApprovalNotice,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -12,6 +12,11 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +48,10 @@ import me.rerere.ui.components.SeparateWindowContent
 internal fun shouldDismissDetails(dragDp: Float, velocityDp: Float): Boolean =
     dragDp <= -64f || velocityDp <= -600f
 
+// 底部安全区在动画层外消费，只限制可用高度，不计入面板背景和滑动距离。
+internal fun Modifier.topSheetBounds(wrap: Boolean, safe: WindowInsets): Modifier =
+    if (wrap) windowInsetsPadding(safe.only(WindowInsetsSides.Bottom)) else this
+
 @Composable
 internal fun ConversationDetailsTopSheet(
     visible: Boolean,
@@ -72,6 +81,7 @@ internal fun ConversationDetailsTopSheet(
                 ))
                 AnimatedVisibility(
                     visibleState = transition,
+                    modifier = Modifier.topSheetBounds(wrapContentHeight, WindowInsets.safeDrawing),
                     enter = slideInVertically(slide) { -it },
                     exit = slideOutVertically(slide) { -it },
                 ) {
