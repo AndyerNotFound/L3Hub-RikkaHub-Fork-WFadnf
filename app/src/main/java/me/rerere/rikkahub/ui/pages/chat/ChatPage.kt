@@ -2,8 +2,6 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -133,6 +131,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
+import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.utils.navigateToChatPage
@@ -570,9 +569,6 @@ private fun ChatPageContent(
     val customSystemPrompt by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.customSystemPrompt }
     }
-    val newConversation by remember(state.conversationState) {
-        derivedStateOf { state.conversationState.value.newConversation }
-    }
     val contextUsage by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.lastContextUsage() }
     }
@@ -588,14 +584,15 @@ private fun ChatPageContent(
 
     // 新消息入场的跟踪器放在这一层：空会话时 ChatList 还没挂载，
     // 放在列表里的话首条消息会被当成「打开会话时已经存在」而跳过动画。
-    val messageEnterTracker = remember(state.conversationId) { MessageEnterTracker() }
-    // 打开已有会话时首帧也是空列表，紧接着到位的那一批是历史加载，不是新追加；
-    // 只吞掉这一批的入场，之后真正追加的消息照常滑进来
-    var emptyWasHistoryLoad by remember { mutableStateOf(false) }
-    val enteringMessageIds = messageEnterTracker.track(
-        ids = messageIds,
-        animateAppends = !emptyWasHistoryLoad,
-    )
+    // 初始化完成时 StateFlow 可能比生命周期收集器早一帧拿到历史。两者对齐后才开始跟踪。
+    val ready by remember(state.vm, state.conversationState) {
+        derivedStateOf {
+            state.vm.conversationReady &&
+                state.vm.conversation.value.messageNodes.isNotEmpty() == hasMessages
+        }
+    }
+    val messageEnterTracker = remember(state.conversationId, ready) { MessageEnterTracker() }
+    val enteringMessageIds = messageEnterTracker.track(ids = messageIds, animateAppends = ready)
     val consumeMessageEnter = remember(messageEnterTracker) { messageEnterTracker::consume }
 
     // —— 空会话里输入区的落点 ——
@@ -606,72 +603,19 @@ private fun ChatPageContent(
     // 之前拿「输入栏顶边」的实测值反推，读到的是上一帧的位置，
     // 收起和再展开时整块会被往回拽一帧，看起来就是闪一下。
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var inputBarBottomPx by remember { mutableFloatStateOf(0f) }
-    var emptyHeroBottomPx by remember { mutableFloatStateOf(0f) }
+    var inputBarBottomPx by remember(state.conversationId) { mutableFloatStateOf(0f) }
+    var emptyHeroBottomPx by remember(state.conversationId) { mutableFloatStateOf(0f) }
     // 英雄卡和输入栏都量到以后再显示空态：否则第一帧会按「没有输入框」的位置算，随后再跳一下
-    val emptyLayoutReady by remember {
+    val emptyLayoutReady by remember(state.conversationId) {
         derivedStateOf { emptyHeroBottomPx > 0f && inputBarBottomPx > 0f }
     }
-    // 只有「新会话还空着」才需要播这段滑动和英雄卡退场；打开已有会话时首帧也是空列表，
-    // 那是历史还在加载，直接切过去，不能让输入框从中间滑到底部
-    var animateEmptyExit by remember { mutableStateOf(false) }
-    LaunchedEffect(hasMessages, newConversation) {
-        if (!hasMessages) {
-            animateEmptyExit = newConversation
-            emptyWasHistoryLoad = !newConversation
-        } else {
-            emptyWasHistoryLoad = false
-        }
-    }
-    // 空态整块要等英雄卡退场播完才能拆；列表已经挂上来以后它只是浮在上面的退场层
-    val emptyHeroTransition = remember { MutableTransitionState(!hasMessages) }
-    LaunchedEffect(hasMessages) { emptyHeroTransition.targetState = !hasMessages }
-    val keepEmptyLayout = !hasMessages ||
-        (animateEmptyExit && (emptyHeroTransition.currentState || !emptyHeroTransition.isIdle))
-
-    val density = LocalDensity.current
-    // 底栏绘制期读同一个键盘 inset，和英雄卡的平移对齐
+    val animated = ready && motionAnimationsEnabled() && !state.setting.displaySetting.disableAnimations
+    val motion = key(state.conversationId) { rememberChatEmptyTransition(hasMessages, animated) }
+    // 清空首帧仍在键盘顶边。发送结束后才把键盘避让交还给底栏。
+    val lifted = !hasMessages || !motion.atBottom
     val imeInsets = WindowInsets.ime
-    val inputLiftSpec = rememberSlideSpec<Float>(animated = !state.setting.displaySetting.disableAnimations)
-    val emptyAnchorGapPx = with(density) { 16.dp.toPx() }
-    val animateInputToBottom = hasMessages && animateEmptyExit
-    // 首条消息发出后从空态位置滑到底部：空态落点每帧都是现算的，
-    // 这里只推一个 0→1 的进度，发送后的第一帧还是发送前的位置，
-    // 不会先落回底部、等下一帧再弹上来
-    val inputExitProgress = remember(state.conversationId) { Animatable(if (hasMessages) 1f else 0f) }
-    // 首条消息滑到底部期间保持「键盘 inset 交给页面平移」的布局，
-    // 等滑完再交回底栏；否则发送那一帧会把键盘高度加回底栏，输入区先跳一下
-    val inputExitRunning by remember(inputExitProgress) {
-        derivedStateOf { inputExitProgress.isRunning || inputExitProgress.value != 1f }
-    }
-    // 同一次组合切换绘制位移和布局 inset，避免两者相差一帧。
-    val slidingInput = animateInputToBottom && inputExitRunning
-    val inputScrimAlpha by animateFloatAsState(
-        targetValue = if (hasMessages) 1f else 0f,
-        animationSpec = if (animateInputToBottom) inputLiftSpec else snap(),
-        label = "chatInputScrim",
-    )
+    val emptyAnchorGapPx = with(LocalDensity.current) { 16.dp.toPx() }
     val inputBlurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
-    val inputBlur = remember { Animatable(0f) }
-    LaunchedEffect(hasMessages, inputExitProgress) {
-        if (!hasMessages) {
-            inputBlur.snapTo(0f)
-            // 仅首条消息的下滑被打断时反向；历史会话删空仍直接定位。
-            if (inputExitProgress.value != 0f && inputExitProgress.value != 1f) {
-                inputExitProgress.animateTo(0f, inputLiftSpec)
-            } else {
-                inputExitProgress.snapTo(0f)
-            }
-        } else if (animateInputToBottom) {
-            if (!state.setting.displaySetting.disableAnimations && emptyLayoutReady) {
-                inputBlur.snapTo(1f)
-                launch { inputBlur.animateTo(0f, inputLiftSpec) }
-            }
-            inputExitProgress.animateTo(1f, inputLiftSpec)
-        } else {
-            inputExitProgress.snapTo(1f)
-        }
-    }
 
     // 上下文占用取最近一次回复的真实用量, 到达模型的 MAX 门限后禁止再发送
     val contextLimitReached = isContextLimitReached(contextTokens, state.currentChatModel?.maxContextTokens)
@@ -971,7 +915,8 @@ private fun ChatPageContent(
             onStopVoiceMode = state.vm.voiceSession::stop,
             // 空会话里输入区顶边钉在英雄卡下面，高度变化从顶部往下长；
             // 贴底之后再换回底部对齐
-            pinContentToTop = !hasMessages,
+            pinContentToTop = lifted,
+            bottomFraction = { motion.fraction },
             state = editor,
             messageQueue = messageQueue,
             onRemoveQueuedMessage = state.vm::removeQueuedMessage,
@@ -1222,29 +1167,24 @@ private fun ChatPageContent(
                                         .roundToInt().toFloat()
                                     val keyboardLift = (navigation.getBottom(this) - imeInsets.getBottom(this))
                                         .coerceAtMost(0).toFloat()
-                                    val emptyLift = minOf(
-                                        (size.height + emptyHeroBottomPx + emptyAnchorGapPx - inputBarBottomPx)
-                                            .roundToInt() + heroShift,
-                                        keyboardLift,
-                                    )
+                                    val progress = motion.fraction
                                     translationY = when {
-                                        !emptyLayoutReady -> 0f
-                                        !hasMessages && inputExitProgress.value == 1f -> emptyLift
-                                        // 只有新会话发出首条消息时才从这里滑下去；
-                                        // 已有会话（或删空后重发）没有空态那一段，直接贴底
-                                        !hasMessages || slidingInput ->
-                                            // 交回 imePadding 前先滑到键盘顶边，而不是屏幕底边。
-                                            emptyLift + (keyboardLift - emptyLift) * inputExitProgress.value
-                                        else -> 0f
+                                        !lifted -> 0f
+                                        !emptyLayoutReady -> keyboardLift
+                                        else -> inputLiftPx(
+                                            size.height + emptyHeroBottomPx + emptyAnchorGapPx - inputBarBottomPx + heroShift,
+                                            keyboardLift,
+                                            progress,
+                                        )
                                     }
-                                    alpha = if (hasMessages || emptyLayoutReady) 1f else 0f
-                                    renderEffect = inputBlurSteps.at(inputBlur.value)
+                                    alpha = if (hasMessages || emptyLayoutReady || progress > 0f) 1f else 0f
+                                    renderEffect = inputBlurSteps.at(4f * progress * (1f - progress))
                                 },
                         ) {
                             ChatInputContent(
                                 todos = todos,
-                                deferImeInset = !hasMessages || slidingInput,
-                                scrimAlpha = { inputScrimAlpha },
+                                deferImeInset = lifted,
+                                scrimAlpha = { motion.fraction },
                             )
                         }
                     }
@@ -1259,7 +1199,7 @@ private fun ChatPageContent(
                 bottom = safeArea.calculateBottomPadding(),
             )
             Box(modifier = Modifier.fillMaxSize()) {
-                if (hasMessages) {
+                ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
                     // 普通消息和子代理通知共用同一段删除判断，生成中一律拦下
                     val deleteMessage: (UIMessage) -> Unit = { message ->
                         if (state.loadingJob != null) {
@@ -1363,13 +1303,13 @@ private fun ChatPageContent(
                 }
                 // 空会话的英雄卡：列表挂上来之后它只负责退场（淡出 + 模糊收掉），
                 // 输入框早在 bottomBar 上滑下去了，这里不再重复渲染输入区
-                if (keepEmptyLayout && !reading) {
+                if (ready && lifted && !reading) {
                     EmptyChatContent(
                         innerPadding = innerPadding,
                         assistant = state.assistant,
                         slogan = state.setting.displaySetting.emptyChatSlogan,
                         hazeState = state.backgroundHazeState,
-                        visibleState = emptyHeroTransition,
+                        motion = motion,
                         contentAlpha = if (archived || hasMessages || emptyLayoutReady) 1f else 0f,
                         scrollEnabled = !hasMessages,
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },

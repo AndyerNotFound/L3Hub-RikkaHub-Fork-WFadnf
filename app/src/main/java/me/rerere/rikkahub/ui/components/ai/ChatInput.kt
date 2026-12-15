@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.filter
 import me.rerere.ai.core.TokenUsage
@@ -186,6 +187,7 @@ fun ChatInput(
     // 底部对齐是给贴屏幕底部的常态用的，容器高度动画追不上卡片时，
     // 卡片顶边会先冲出去、再落回锚点，收起和再展开都能看到闪一下
     pinContentToTop: Boolean = false,
+    bottomFraction: () -> Float = { 0f },
     // 嵌在页面内容里时由外层负责键盘和导航栏 inset，避免重复留白
     applyWindowInsets: Boolean = true,
     topBarHeightPx: () -> Int = { 0 },
@@ -496,7 +498,9 @@ fun ChatInput(
                         } else {
                             0
                         }
-                        maxOf(cardHeightPx, floorPx)
+                        // 只收回多留的空白，不裁剪真实内容，也不在贴底帧突然撤掉槽位。
+                        val extra = (floorPx - cardHeightPx).coerceAtLeast(0)
+                        cardHeightPx + (extra * (1f - bottomFraction())).roundToInt()
                     }
                 }
                 Box(

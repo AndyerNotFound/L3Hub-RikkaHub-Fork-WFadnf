@@ -1,11 +1,5 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +39,6 @@ import me.rerere.rikkahub.ui.components.ai.chatInputHaze
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberMotionBlurSpec
 
 @Composable
 internal fun EmptyChatContent(
@@ -56,16 +46,13 @@ internal fun EmptyChatContent(
     assistant: Assistant,
     slogan: String,
     hazeState: HazeState,
-    visibleState: MutableTransitionState<Boolean>,
+    motion: ChatEmptyTransition,
     contentAlpha: Float,
     scrollEnabled: Boolean,
     // 英雄卡底边的窗口坐标：输入框的抬升量按它算，不靠屏幕高度和若干 dp 猜
     onHeroPlaced: (Float) -> Unit,
 ) {
     val heroBlur = rememberMotionBlurSteps(maxRadius = 8.dp)
-    // 模糊的收放跟随动态模糊设置里的时长，透明度仍走动画速度档位
-    val enterBlurSpec = rememberMotionBlurSpec()
-    val fadeSpec = rememberEffectsSpec<Float>()
     val imeInsets = WindowInsets.ime
     BoxWithConstraints(
         modifier = Modifier
@@ -81,36 +68,26 @@ internal fun EmptyChatContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // 首条消息进来时英雄卡不跟着硬切：淡出并糊掉，列表和输入框各自就位
-            AnimatedVisibility(
-                visibleState = visibleState,
-                enter = fadeIn(fadeSpec),
-                exit = fadeOut(fadeSpec),
+            Box(
+                modifier = Modifier
+                    .onGloballyPositioned { onHeroPlaced(it.boundsInRoot().bottom) }
+                    .graphicsLayer {
+                        // 键盘单独走绘制期位移：英雄卡和整页布局不跟着键盘每帧重排，
+                        // 输入区在下面读同一个 inset 一起上移，两者不会差一帧
+                        translationY = -(imeInsets.getBottom(this) / 2f)
+                            .roundToInt().toFloat()
+                        val hidden = (motion.fraction * 2f).coerceAtMost(1f)
+                        alpha = contentAlpha * (1f - hidden)
+                        scaleX = 1f - 0.04f * hidden
+                        scaleY = scaleX
+                        renderEffect = heroBlur.at(hidden)
+                    },
             ) {
-                val blur by transition.animateFloat(
-                    transitionSpec = { enterBlurSpec },
-                    label = "emptyHeroBlur",
-                ) { state ->
-                    if (state == EnterExitState.Visible) 0f else 1f
-                }
-                Box(
-                    modifier = Modifier
-                        .onGloballyPositioned { onHeroPlaced(it.boundsInRoot().bottom) }
-                        .graphicsLayer {
-                            // 键盘单独走绘制期位移：英雄卡和整页布局不跟着键盘每帧重排，
-                            // 输入区在下面读同一个 inset 一起上移，两者不会差一帧
-                            translationY = -(imeInsets.getBottom(this) / 2f)
-                                .roundToInt().toFloat()
-                            alpha = contentAlpha
-                            renderEffect = heroBlur.at(blur)
-                        },
-                ) {
-                    EmptyChatHero(
-                        assistant = assistant,
-                        slogan = slogan,
-                        hazeState = hazeState,
-                    )
-                }
+                EmptyChatHero(
+                    assistant = assistant,
+                    slogan = slogan,
+                    hazeState = hazeState,
+                )
             }
         }
     }
