@@ -30,6 +30,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SettingsFieldsTest {
+    @Test
+    fun `send quality defaults to 85 and preserves lossless zero`() {
+        assertEquals(85, emptyPreferences().toSettings().imageSendQuality)
+        for (value in listOf(-1, 0, 1, 85, 100, 101)) {
+            val preferences = mutablePreferencesOf(SettingsStore.IMAGE_SEND_QUALITY to value)
+            assertEquals(value.coerceIn(0, 100), preferences.toSettings().imageSendQuality)
+        }
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     @Test
     fun `every settings property has exactly one field`() {
@@ -214,6 +223,7 @@ private val SAMPLE = Settings(
     suggestionPrompt = "suggestion",
     ocrModelId = id(5),
     ocrPrompt = "ocr",
+    imageSendQuality = 0,
     assistantId = id(20),
     providers = listOf(ProviderSetting.OpenAI(id = id(31), name = "Provider")),
     deletedBuiltInProviderIds = setOf(id(32).toString()),
@@ -311,6 +321,7 @@ private val STORED_KEYS = setOf(
     "suggestion_prompt",
     "ocr_model",
     "ocr_prompt",
+    "image_send_quality",
     "providers",
     "deleted_builtin_providers",
     "provider_groups",

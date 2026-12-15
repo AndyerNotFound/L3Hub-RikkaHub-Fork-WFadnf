@@ -727,6 +727,8 @@
   <string name="setting_files_page_folder_upload">อัปโหลด</string>
   <string name="setting_files_page_no_files">ไม่มีไฟล์</string>
   <string name="setting_model_page_ocr_model_desc">โมเดลที่ใช้สำหรับการรู้จำอักขระด้วยแสงบนรูปภาพ</string>
+  <string name="setting_model_image_send_quality">คุณภาพรูปภาพเมื่อส่ง</string>
+  <string name="setting_model_image_send_quality_desc">0 คือการเข้ารหัสแบบไม่สูญเสียข้อมูล ส่วน 1–100 คือคุณภาพ WebP โดยยังจำกัดขนาดภาพตามเดิม</string>
   <string name="setting_model_page_ocr_prompt_vars">ตัวแปร: ข้อมูลรูปภาพ: {images}</string>
   <string name="setting_model_page_prompt">พรอมต์</string>
   <string name="setting_model_page_reset_to_default">รีเซ็ตเป็นค่าเริ่มต้น</string>

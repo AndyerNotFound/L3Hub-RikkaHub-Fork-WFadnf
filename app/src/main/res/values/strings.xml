@@ -991,6 +991,8 @@
   <string name="setting_model_page_fast_model_desc">Model used for titles, chat suggestions, and other fast or background tasks</string>
   <string name="setting_model_page_ocr_model">OCR Model</string>
   <string name="setting_model_page_ocr_model_desc">Model used for optical character recognition on images</string>
+  <string name="setting_model_image_send_quality">Image quality when sending</string>
+  <string name="setting_model_image_send_quality_desc">0 uses lossless encoding. 1–100 sets WebP quality. Image size limits still apply.</string>
   <string name="setting_model_page_ocr_model_missing">This model cannot read images, so it cannot be used for OCR</string>
   <string name="setting_model_page_ocr_prompt_vars">No variables: the image is sent to the model separately</string>
   <string name="setting_model_page_prompt">Prompt</string>

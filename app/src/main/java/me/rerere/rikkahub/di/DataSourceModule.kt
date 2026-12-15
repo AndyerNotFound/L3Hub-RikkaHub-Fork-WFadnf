@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.priceUnitTokens
+import me.rerere.ai.util.ImageSendEncoding
 import me.rerere.common.http.AcceptLanguageBuilder
 import me.rerere.mediagen.provider.MediaGenerationManager
 import me.rerere.rikkahub.AppScope
@@ -65,7 +66,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 val dataSourceModule = module {
     single {
-        SettingsStore(context = get(), scope = get())
+        SettingsStore(context = get(), scope = get()).also { store ->
+            ImageSendEncoding.qualityProvider = { store.settingsFlow.value.imageSendQuality }
+        }
     }
 
     single {

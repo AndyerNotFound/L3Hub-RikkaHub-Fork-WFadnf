@@ -753,6 +753,8 @@
   <string name="setting_model_page_chat_model_desc">Глобальная модель чата по умолчанию</string>
   <string name="setting_model_page_ocr_model">Модель OCR</string>
   <string name="setting_model_page_ocr_model_desc">Модель, используемая для оптического распознавания текста на изображениях</string>
+  <string name="setting_model_image_send_quality">Качество изображений при отправке</string>
+  <string name="setting_model_image_send_quality_desc">0 — сжатие без потерь, 1–100 — качество WebP. Ограничения на размеры изображения сохраняются.</string>
   <string name="setting_model_page_ocr_model_missing">Эта модель не читает изображения и не подходит для OCR</string>
   <string name="setting_model_page_ocr_prompt_vars">Без переменных: изображение отправляется модели отдельно</string>
   <string name="setting_model_page_prompt">Промпт</string>

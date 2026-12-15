@@ -15,6 +15,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import me.rerere.ai.util.isAnimatedUpload
 import java.io.File
 
 /**
@@ -186,26 +187,9 @@ object ImageUtils {
         }
     }
 
-    /**
-     * 读文件头判断是不是动图（GIF / 动画 WebP）。
-     *
-     * 聊天选图时用它决定要不要走裁剪：动图裁完整张就只剩一帧了，不如原样发出去。
-     * 只读前 64 字节，不会把整张图解码出来。
-     */
+    // 和发送端共用判断，避免裁剪时丢失动画帧。
     fun isAnimatedImage(context: Context, uri: Uri): Boolean = runCatching {
-        val header = ByteArray(64)
-        val read = context.contentResolver.openInputStream(uri)?.use { it.read(header) } ?: 0
-        if (read >= 6 && header.copyOfRange(0, 4).contentEquals("GIF8".toByteArray(Charsets.US_ASCII))) {
-            return true
-        }
-        if (read >= 21 &&
-            header.copyOfRange(0, 4).toString(Charsets.US_ASCII) == "RIFF" &&
-            header.copyOfRange(8, 12).toString(Charsets.US_ASCII) == "WEBP" &&
-            header.copyOfRange(12, 16).toString(Charsets.US_ASCII) == "VP8X"
-        ) {
-            return header[20].toInt() and 0x02 != 0
-        }
-        false
+        context.contentResolver.openInputStream(uri)?.use(::isAnimatedUpload) ?: false
     }.getOrDefault(false)
 
     /**

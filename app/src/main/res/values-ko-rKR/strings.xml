@@ -751,6 +751,8 @@
   <string name="setting_model_page_chat_model_desc">전역 기본 채팅 모델</string>
   <string name="setting_model_page_ocr_model">OCR 모델</string>
   <string name="setting_model_page_ocr_model_desc">이미지에서 광학 문자 인식에 사용되는 모델</string>
+  <string name="setting_model_image_send_quality">전송 이미지 변환 품질</string>
+  <string name="setting_model_image_send_quality_desc">0은 무손실 인코딩, 1–100은 WebP 손실 압축 품질입니다. 이미지 크기 제한은 계속 적용됩니다.</string>
   <string name="setting_model_page_ocr_model_missing">이 모델은 이미지를 읽을 수 없어 OCR에 사용할 수 없습니다</string>
   <string name="setting_model_page_ocr_prompt_vars">변수 없음: 이미지는 모델에 별도로 전송됩니다</string>
   <string name="setting_model_page_prompt">프롬프트</string>

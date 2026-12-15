@@ -177,6 +177,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(SUGGESTION_PROMPT, Settings::suggestionPrompt) { copy(suggestionPrompt = it) },
         uuid(OCR_MODEL, Settings::ocrModelId) { copy(ocrModelId = it) },
         plain(OCR_PROMPT, Settings::ocrPrompt) { copy(ocrPrompt = it) },
+        plain(IMAGE_SEND_QUALITY, Settings::imageSendQuality) { copy(imageSendQuality = it.coerceIn(0, 100)) },
 
         // 提供商
         jsonListLenient(PROVIDERS, Settings::providers) { copy(providers = it) },

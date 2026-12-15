@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Build
 import android.util.Base64
 import android.util.Base64OutputStream
 import androidx.core.net.toUri
@@ -12,13 +13,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max
 import kotlin.math.sqrt
-
-private val supportedTypes = setOf(
-    "image/jpeg",
-    "image/png",
-    "image/gif",
-    "image/webp",
-)
 
 data class EncodedImage(
     val base64: String,
@@ -156,26 +150,25 @@ private fun File.compressAndEncode(
     mimeType: String,
     maxDimension: Int = MAX_IMAGE_DIMENSION,
     maxPixels: Long = MAX_IMAGE_PIXELS,
-    quality: Int = 85
+    quality: Int = ImageSendEncoding.qualityProvider(),
 ): Pair<String, String> {
-    // GIF 保持原样（可能是动图）
-    if (mimeType == "image/gif") {
-        return Pair(encodeToBase64Streaming(), mimeType)
-    }
-
-    // 历史图片每轮请求都会重新编码，命中缓存时跳过解码和 JPEG 重编码
-    val cacheKey = "$absolutePath|${lastModified()}|${length()}|$maxDimension|$maxPixels|$quality"
-    // 缓存文件可能在命中后、读取前被系统清理，读取失败按未命中处理，继续从原图编码
+    val encoding = ImageEncoding(quality.coerceIn(0, 100), Build.VERSION.SDK_INT)
+    val cacheKey = "$absolutePath|${lastModified()}|${length()}|$maxDimension|$maxPixels|${encoding.cacheTag}"
     ImageEncodeCache.get(cacheKey)
         ?.let { cached -> runCatching { cached.encodeToBase64Streaming() }.getOrNull() }
-        ?.let { encoded -> return Pair(encoded, "image/jpeg") }
+        ?.let { encoded -> return Pair(encoded, encoding.mimeType) }
 
-    val jpegBytes = compressToJpeg(maxDimension = maxDimension, maxPixels = maxPixels, quality = quality)
-    ImageEncodeCache.put(cacheKey, jpegBytes)
-    return Pair(Base64.encodeToString(jpegBytes, Base64.NO_WRAP), "image/jpeg")
+    if (mimeType == "image/gif" ||
+        ((mimeType == "image/webp" || mimeType == "image/png") && inputStream().use(::isAnimatedUpload))
+    ) {
+        return Pair(encodeToBase64Streaming(), mimeType)
+    }
+    val bytes = compressForSend(maxDimension, maxPixels, encoding)
+    ImageEncodeCache.put(cacheKey, bytes)
+    return Pair(Base64.encodeToString(bytes, Base64.NO_WRAP), encoding.mimeType)
 }
 
-private fun File.compressToJpeg(maxDimension: Int, maxPixels: Long, quality: Int): ByteArray {
+private fun File.compressForSend(maxDimension: Int, maxPixels: Long, encoding: ImageEncoding): ByteArray {
     // 读取图片尺寸
     val options = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
@@ -211,8 +204,7 @@ private fun File.compressToJpeg(maxDimension: Int, maxPixels: Long, quality: Int
 
     return try {
         val outputStream = ByteArrayOutputStream()
-        // 强制使用 JPEG 格式，因为很多提供商不支持 webp
-        check(normalizedBitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream)) {
+        check(encoding.compress(normalizedBitmap, outputStream)) {
             "Failed to compress image: $absolutePath"
         }
         outputStream.toByteArray()

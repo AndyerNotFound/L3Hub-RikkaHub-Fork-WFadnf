@@ -751,6 +751,8 @@
   <string name="setting_model_page_chat_model_desc">グローバルデフォルトチャットモデル</string>
   <string name="setting_model_page_ocr_model">OCRモデル</string>
   <string name="setting_model_page_ocr_model_desc">画像の光学文字認識に使用されるモデル</string>
+  <string name="setting_model_image_send_quality">送信時の画像変換品質</string>
+  <string name="setting_model_image_send_quality_desc">0 は可逆圧縮、1～100 は WebP の非可逆圧縮の品質です。画像サイズの上限は適用されます。</string>
   <string name="setting_model_page_ocr_model_missing">このモデルは画像を読み取れないため、OCR には使えません</string>
   <string name="setting_model_page_ocr_prompt_vars">変数なし: 画像は個別にモデルへ送信されます</string>
   <string name="setting_model_page_prompt">プロンプト</string>

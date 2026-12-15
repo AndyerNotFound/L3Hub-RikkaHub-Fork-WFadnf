@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,6 +43,7 @@ import me.rerere.rikkahub.ui.components.ai.modelSettingItem
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.NumberSlider
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.switchItem
@@ -282,6 +286,24 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                         iconContainerColor = containerColor,
                         iconContentColor = contentColor,
                         warning = ocrWarning,
+                    )
+                }
+                formItem(
+                    headlineContent = { Text(stringResource(R.string.setting_model_image_send_quality)) },
+                    supportingContent = { Text(stringResource(R.string.setting_model_image_send_quality_desc)) },
+                ) {
+                    var quality by remember(settings.imageSendQuality) {
+                        mutableIntStateOf(settings.imageSendQuality.coerceIn(0, 100))
+                    }
+                    NumberSlider(
+                        value = quality,
+                        valueRange = 0..100,
+                        steps = 0,
+                        onValueChange = { quality = it },
+                        onValueChangeFinished = {
+                            val committed = quality
+                            vm.updateSettings { latest -> latest.copy(imageSendQuality = committed) }
+                        },
                     )
                 }
             }
