@@ -136,7 +136,6 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
@@ -888,8 +887,7 @@ private fun MessagePartsBlock(
                                     joinedToNext = joinedToNext,
                                     onClick = onUserMessageClick,
                                     // 用户气泡不占满整行，和助手的回复错开；全宽模式下贴到边。
-                                    // 高度由里层的裁切进度逐帧带动，外层再 animateContentSize 会多一层延迟，
-                                    // 文字已经停在半路、模糊却先收完了
+                                    // 高度由里层的裁切进度逐帧带动，外层再 animateContentSize 会多一层延迟。
                                     modifier = Modifier
                                         .padding(start = adaptiveHorizontalPaddingValue(24.dp)),
                                 ) {
@@ -1019,7 +1017,7 @@ private fun MessagePartsBlock(
         }
     }
 
-    // 折叠起来的那些块整段收放：高度、透明度与模糊一起过渡，展开时再整段落回来。
+    // 折叠起来的那些块整段收放：高度和透明度一起过渡，展开时再整段落回来。
     // 开关和收放层套进一个无间距的 Column：AnimatedVisibility 收起动画播完会把内容从组合里摘掉，
     // 它若直接作为 spacedBy 的子项，上下那两条 4dp 间距会在同一帧一起消失，下面的正文和统计行就硬跳 4dp。
     // 收放层自己的上间距放进内容里，跟着高度一起缩到零，收起、展开两头都不会再挪这一下。
@@ -1030,7 +1028,7 @@ private fun MessagePartsBlock(
                 count = collapsibleCount,
                 onToggle = { showEarlierSteps = !showEarlierSteps },
             )
-            MotionExpandCollapse(visible = earlierStepsVisible, maxBlurRadius = 6.dp) {
+            MotionExpandCollapse(visible = earlierStepsVisible) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1104,10 +1102,7 @@ private fun CollapsibleUserMessageText(
                         collapsedHeightPx = collapsedHeightPx,
                         collapsible = collapsible,
                         progress = { collapseProgress },
-                    )
-                    // 高度是逐帧裁出来的，光有位移会像被刀切；补一层随进度退掉的模糊。
-                    // 模糊与裁切高度共用同一条曲线，动画速度设置改了两边一起变
-                    .motionBlurOnToggle(expanded),
+                    ),
             ) {
                 MarkdownBlock(
                     content = text.replaceRegexes(

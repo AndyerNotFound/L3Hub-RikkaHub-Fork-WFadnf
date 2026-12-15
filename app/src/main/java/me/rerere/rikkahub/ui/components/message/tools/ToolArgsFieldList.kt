@@ -35,7 +35,6 @@ import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 
 /** 内联摘要里展开后最多显示的行数, 避免一张卡片吃掉整屏 */
@@ -129,8 +128,7 @@ private fun InlineValueField(field: ToolArgField, compact: Boolean) {
     val collapsible = field.isCollapsible()
     Column(
         modifier = Modifier
-            .motionContentSize()
-            .motionBlurOnToggle(expanded),
+            .motionContentSize(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ArgName(name = field.name, compact = compact)
@@ -159,8 +157,7 @@ private fun BlockValueField(field: ToolArgField, compact: Boolean) {
     var expanded by remember(field.name, field.value, compact) { mutableStateOf(false) }
     Column(
         modifier = Modifier
-            .motionContentSize()
-            .motionBlurOnToggle(expanded),
+            .motionContentSize(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(

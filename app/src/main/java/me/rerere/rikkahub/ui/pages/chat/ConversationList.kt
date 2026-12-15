@@ -170,8 +170,6 @@ internal fun CollapsibleSectionItem(
         modifier = modifier,
         enter = expandVertically(animationSpec = sizeSpec) + fadeIn(animationSpec = fadeSpec),
         exit = shrinkVertically(animationSpec = sizeSpec) + fadeOut(animationSpec = fadeSpec),
-        enterBlurSpec = rememberFixedSpec<Float>(SECTION_TOGGLE_DURATION_MS),
-        exitBlurSpec = rememberFixedSpec<Float>(SECTION_TOGGLE_DURATION_MS),
     ) {
         content()
     }

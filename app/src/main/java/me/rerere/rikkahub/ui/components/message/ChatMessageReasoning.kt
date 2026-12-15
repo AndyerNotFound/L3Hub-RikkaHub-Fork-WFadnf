@@ -49,7 +49,6 @@ import me.rerere.rikkahub.ui.components.ui.stepIconTint
 import me.rerere.rikkahub.ui.components.ui.stepLabelColor
 import me.rerere.rikkahub.ui.components.ui.stepLabelTextStyle
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.theme.fixedMotionSpec
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
@@ -271,7 +270,7 @@ private fun ReasoningTitleRow(
 }
 
 /**
- * 会滚动的标题：换一句时旧句向上滚出、新句从下方滚进来，两头各带一点模糊，
+ * 会滚动的标题：换一句时旧句向上滚出、新句从下方滚进来，
  * 像一行字被快速卷过去。
  *
  * 两条文字分开动画：旧句独立于新句的高度，换句过程中宽度变化交给
@@ -286,7 +285,6 @@ private fun ReasoningTitle(
     modifier: Modifier = Modifier,
 ) {
     val travel = with(LocalDensity.current) { 10.dp.toPx() }
-    val blur = rememberMotionBlurSteps(maxRadius = 3.dp, steps = 8)
 
     // 正在显示的标题和正在退场的标题分开存；中途又来了新句子就直接换，不排队
     var shown by remember { mutableStateOf(title) }
@@ -320,7 +318,6 @@ private fun ReasoningTitle(
                     val progress = roll.value
                     alpha = progress
                     translationY = travel * (1f - progress)
-                    renderEffect = blur.at(1f - progress)
                 },
         )
         leaving?.let { old ->
@@ -338,7 +335,6 @@ private fun ReasoningTitle(
                         val progress = roll.value
                         alpha = 1f - progress
                         translationY = -travel * progress
-                        renderEffect = blur.at(progress)
                     },
                 )
             }

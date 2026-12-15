@@ -375,7 +375,6 @@ private fun ResultCard(
                 visible = hasResult && !translating,
                 enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(),
                 exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkVertically(),
-                maxBlurRadius = 4.dp,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

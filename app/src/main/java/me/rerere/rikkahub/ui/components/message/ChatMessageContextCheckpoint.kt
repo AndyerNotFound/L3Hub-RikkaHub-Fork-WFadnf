@@ -87,7 +87,7 @@ fun ChatMessageContextCheckpoint(
         // 摘要预览和详情一进一出，两段都走收放，切换时不会有一截瞬间消失。
         // 两者套一层无间距的 Column：同一时刻只有一个占位置，外面那圈 8dp 不会被多算一份。
         Column {
-            MotionExpandCollapse(visible = !expanded, maxBlurRadius = 4.dp) {
+            MotionExpandCollapse(visible = !expanded) {
                 Text(
                     text = message.toText().trim(),
                     style = MaterialTheme.typography.bodySmall,

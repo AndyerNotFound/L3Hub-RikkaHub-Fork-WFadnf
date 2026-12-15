@@ -147,7 +147,6 @@ fun ConnectedChoiceLabel(
                 fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
             exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
                 fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-            maxBlurRadius = 4.dp,
         ) {
             Row {
                 Icon(

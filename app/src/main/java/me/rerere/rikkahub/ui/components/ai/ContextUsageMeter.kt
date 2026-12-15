@@ -59,7 +59,6 @@ import me.rerere.rikkahub.data.model.contextUsageFraction
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.rikkahub.utils.formatNumber
 import kotlinx.coroutines.Job
@@ -341,12 +340,8 @@ private const val CONTEXT_METER_SWIPE_THRESHOLD = 60f
 /** 甩动的判定速度(px/s)：够快就不必拖够距离，按方向直接落位 */
 private const val CONTEXT_METER_FLING_VELOCITY = 900f
 
-/** 滑动中两块视图各自叠的最大模糊半径（相对强度，按设置里的基准半径缩放） */
-private val ContextMeterSwipeBlur = 6.dp
-
 /**
- * 上下文占用的两种视图（直条 / 环形）叠在同一块位置上，左右滑动时两层跟着手指横向平移，
- * 各自按「离落位还有多远」叠动态模糊：滑动中两块都是虚的，滑到哪一端，那一端重新聚焦。
+ * 上下文占用的两种视图（直条 / 环形）叠在同一块位置上，左右滑动时两层跟着手指横向平移。
  *
  * 位移一比一跟手，松手按位移与速度吸附到最近的一端；落位之后才把样式写回设置，
  * 中途被打断就停在当前进度上，不会留下半程状态。
@@ -383,8 +378,6 @@ fun ContextMeterSwitcher(
     var dragStart by remember { mutableFloatStateOf(0f) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
     val slideSpec = rememberFastSpatialSpec<Float>()
-    val barBlur = rememberMotionBlurSteps(maxRadius = ContextMeterSwipeBlur)
-    val ringBlur = rememberMotionBlurSteps(maxRadius = ContextMeterSwipeBlur)
     // 屏外那一份不必跟着生成中的波浪动画重绘：它整块都被裁掉了
     val barOnScreen by remember { derivedStateOf { progress < 0.999f } }
 
@@ -452,7 +445,6 @@ fun ContextMeterSwitcher(
             modifier = Modifier.graphicsLayer {
                 val slide = progress.coerceIn(0f, 1f)
                 translationX = -(1f - slide) * size.width
-                renderEffect = ringBlur.at(1f - slide)
             },
             contentAlignment = Alignment.Center,
         ) {
@@ -470,7 +462,6 @@ fun ContextMeterSwitcher(
             modifier = Modifier.graphicsLayer {
                 val slide = progress.coerceIn(0f, 1f)
                 translationX = slide * size.width
-                renderEffect = barBlur.at(slide)
             },
             contentAlignment = Alignment.Center,
         ) {

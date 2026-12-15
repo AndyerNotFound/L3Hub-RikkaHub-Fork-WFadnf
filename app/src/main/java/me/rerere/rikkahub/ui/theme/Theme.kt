@@ -248,13 +248,6 @@ fun RikkahubTheme(
                         // 进出同一档：退场不再取更紧的快档，两端同时长同曲线
                         LocalDialogEnterSpec provides rememberSpatialSpec<Float>(),
                         LocalDialogExitSpec provides rememberSpatialSpec<Float>(),
-                        // 动态模糊的参数也在这一层下发：滚动、收放、入场都读同一份，
-                        // 关掉动效时连同模糊一起停掉，不用每个效果自己判断
-                        LocalMotionBlur provides if (animationsDisabled) {
-                            settings.displaySetting.motionBlur.copy(enabled = false)
-                        } else {
-                            settings.displaySetting.motionBlur
-                        },
                         // 手写的位移动画（侧边栏、菜单这类不走 MotionScheme 的）在关闭动效时也要停，
                         // 单独下发开关：档位那个 local 把关闭压成了 SYSTEM，读不出区别
                         LocalAnimationsEnabled provides !animationsDisabled,

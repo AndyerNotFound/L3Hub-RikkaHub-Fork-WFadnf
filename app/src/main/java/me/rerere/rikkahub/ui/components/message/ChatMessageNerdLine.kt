@@ -152,7 +152,7 @@ fun ChatMessageNerdLine(
     }
 
     // 生成结束拿到 usage 的一刻，这一行和加载图标的退场同时发生：
-    // 数字带模糊渐显、行高从上往下展开；重新生成清掉 usage 时反向收起
+    // 数字渐显、行高从上往下展开；重新生成清掉 usage 时反向收起
     MotionExpandCollapse(
         visibleState = visibility,
         modifier = modifier,

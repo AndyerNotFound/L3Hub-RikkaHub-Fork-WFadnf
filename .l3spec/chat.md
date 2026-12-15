@@ -173,7 +173,7 @@
 - 左：波形进度条（`WaveProgressBar`，`weight(1f)`），色 `secondary`（失败 `error`），轨道同色 `alpha 0.15`；运行中流动，完成后落成 100%，失败时停在失败比例（无比例则 0）。
 - 右：耗时文本 `labelSmall`，`widthIn(min = 40dp)`，右对齐，色 `secondary` / 失败 `error`，运行中 shimmer；格式 `spent.toString(DurationUnit.SECONDS, 1)`（例如 `3.4`）。推理卡同样格式。
 
-展开内容：`padding(start = 32dp, top = 4dp, bottom = 8dp)`（缩进与标题对齐），进入/退出 `expandVertically + fadeIn`，`maxBlurRadius = 5dp`。
+展开内容：`padding(start = 32dp, top = 4dp, bottom = 8dp)`（缩进与标题对齐），进入/退出 `expandVertically + fadeIn`。
 
 ### 3.3 工具标题文案（折叠头主文字）
 `renderer.title(context)`，未注册渲染器的工具走默认标题「调用工具 %1$s」（`chat_message_tool_call_generic`，`%1$s` 为 `tool.toolName`）。
@@ -206,7 +206,7 @@
 `ChatMessageReasoningStep`：
 - 折叠头图标：`HugeIcons.Idea01` 16dp，tint `secondary`。
 - 标题（`titleSmall`，`secondary`，`chatFontFamily`，运行中 shimmer）三种形态：
-  1. 开启「思考摘要」时：「深度思考 · 」固定前缀 + 会滚动的短句（新句从下往上滚入，`TITLE_ROLL_MILLIS = 420`，位移 `10dp`，模糊 `3dp`）；
+  1. 开启「思考摘要」时：「深度思考 · 」固定前缀 + 会滚动的短句（新句从下往上滚入，`TITLE_ROLL_MILLIS = 420`，位移 `10dp`）；
   2. 关闭摘要且正在写：整行加粗标题（`extractThinkingTitle()`）；
   3. 都拿不到：「深度思考」（`deep_thinking`）。
 - 状态行右侧：耗时（同上格式，`widthIn(min = 40dp)`），失败 `error`。
@@ -262,7 +262,7 @@
   - 头像：`UIAvatar(name = assistant.name, value = assistant.avatar, avatarSize = 88dp, shape = CircleShape)`。
   - 文案：`slogan`（助手配置的口号），空则「今天想聊点什么？」（`chat_empty_default_slogan`）；样式 `titleMedium`，`onSurface`，居中。
 - **没有任何快捷提示按钮/建议 chip**：`ChatEmptyState.kt` 里只有头像 + 一句口号。回复建议（`ChatSuggestionsColumn`）是会话产生后追加在列表尾部的，不属于空状态。
-- 动效：进场 `fadeIn`，首条消息进来时 `fadeOut` + 模糊（`maxRadius = 8dp`）；键盘弹起时整卡 `translationY = -(imeBottom / 2)` 上移。
+- 动效：进场 `fadeIn`，首条消息进来时 `fadeOut` + 缩小；键盘弹起时整卡 `translationY = -(imeBottom / 2)` 上移。
 
 ---
 
@@ -289,7 +289,7 @@
    - `Surface(shape = innerShape, color = surfaceContainerHigh)`，内边距 `h14 v4`：「编辑中」（`editing`）+ 右侧若存在思考则 `TextButton`「编辑思维过程」（`chat_input_edit_reasoning`）+ `Cancel01` 图标（`cancel_edit`）点击清空。
 4. **文字输入框**（`TextInputRow`）：
    - `TextField` fillMaxWidth，`shape = MaterialTheme.shapes.largeIncreased`（全宽 0dp），透明容器/指示线；`heightIn(max = 5 × 行高 + 24dp)`，`TextFieldLineLimits.MultiLine(maxHeightInLines = 5)`。
-   - placeholder：默认「输入消息与AI聊天」（`chat_input_placeholder`，`maxLines = 1`，省略号）；单行布局展开后「向 %1$s 描述你的想法…」（`chat_input_placeholder_expanded`，`%1$s` = 模型显示名）。单行布局的占位符是逐字渐变（旧字上浮模糊淡出、新字自下而上补位）。
+   - placeholder：默认「输入消息与AI聊天」（`chat_input_placeholder`，`maxLines = 1`，省略号）；单行布局展开后「向 %1$s 描述你的想法…」（`chat_input_placeholder_expanded`，`%1$s` = 模型显示名）。单行布局的占位符是逐字渐变（旧字上浮淡出、新字自下而上补位）。
    - `trailingIcon`：`Fullscreen` 图标按钮（有文本，或（单行布局下溢出 / 多行布局下聚焦）时）；`leadingIcon`：快捷消息按钮（`QuickMessageButton`，`HugeIcons.Zap` 18dp，容器 30dp；点击开快捷消息/引导菜单，长按把输入内容当引导发出去），条件 `showQuickMessageButton`。
    - 输入行 `spacedBy(4dp)`；`sendOnEnter` 开启时回车即发送。
 5. **按钮行**（两种布局，见 5.4）。
@@ -297,7 +297,7 @@
 按钮尺寸：`ActionIconButton` = `Surface(onClick)` + `size(30dp)`，形状 `CircleShape`（全宽 0dp），透明底色 + `appButtonShadow(shape, 2dp)`。
 
 ### 5.3 上下文计量条（单条 MAX 进度条）
-`ContextMeterSwitcher` 把「直条」和「环形」两种视图叠在同一位置，左右滑动切换（阈值：位移 `60px` 或速度 `900px/s`；切换时各自叠最多 `6dp` 动态模糊）。
+`ContextMeterSwitcher` 把「直条」和「环形」两种视图叠在同一位置，左右滑动切换（阈值：位移 `60px` 或速度 `900px/s`）。
 只有 MAX 一条；模型没有正的 MAX（留空或 0）时整块不画，`chatModel != null && contextMeterStyle != OFF` 只是外层条件。
 
 **直条样式（BAR，默认）** `ContextUsageMeter`：
@@ -351,13 +351,13 @@
   - 压缩上下文时：「正在压缩……」（`chat_page_compressing`）
   - 网络重试时：「%1$s，正在重试（%2$d/%3$d）…」（`chat_generation_network_retrying`；`%1$s` 为「无法解析服务器地址」`chat_generation_network_unknown_host` / 「连接超时」`chat_generation_network_timeout` / 不可达 / 已断网）
   - 其余时刻为空字符串（只有转圈）。
-- 显示条件：`loading`（整行用 `MotionExpandCollapse(visible = loading, maxBlurRadius = 6dp)` 收放，压缩中也复用这一行）。
+- 显示条件：`loading`（整行用 `MotionExpandCollapse(visible = loading)` 收放，压缩中也复用这一行）。
 
 ### 6.2 生成期间的界面行为
 - 停止按钮：见 5.4（输入框为空时发送位变 `Cancel01` + `errorContainer`）。
 - 输入框非空时多出「插话」按钮（`MessageAdd01`），打断当前回复立刻发送。
 - 列表自动贴底：`enableAutoScroll` 开时每帧按缺口 `scrollBy`；新助手消息追加时先 `animateScrollToItem`。
-- 为省帧：生成中撤掉列表的 `hazeSource`、顶部渐隐（`topFadingEdge(enabled = !loading)`）与滚动模糊（`followScrollBlurPaused`）；气泡与思考卡在流式期间改用静态底色（不重采样模糊）。
+- 为省帧：生成中撤掉列表的 `hazeSource`，保留顶部渐隐；气泡与思考卡在流式期间改用静态底色（不重采样模糊）。
 
 ### 6.3 错误提示
 `ErrorCardsDisplay`（`ui/components/ui/ErrorCard.kt`），挂在列表 Box 的 `BottomCenter`，`zIndex(5f)`，另有 `padding(horizontal = 16dp, vertical = 8dp)`；进入/退出 `slideInVertically + fadeIn`（反向）。

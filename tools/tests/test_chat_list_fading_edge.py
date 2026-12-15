@@ -67,12 +67,9 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertIn("endY = fadeHeight", fade)
         self.assertNotIn(".background(", fade)
 
-    def test_scroll_blur_and_generation_haze_optimization_are_preserved(self) -> None:
+    def test_list_keeps_generation_haze_guard_without_scroll_blur(self) -> None:
         modifier = message_list_modifier()
-        self.assertLess(
-            modifier.index(".scrollMotionBlur("), modifier.index(".topFadingEdge(")
-        )
-        self.assertIn("!followScrollBlurPaused", modifier)
+        self.assertNotIn(".scrollMotionBlur(", modifier)
         self.assertRegex(
             modifier,
             r"if \(contentSource != null && !loading && !compressing\)\s*\{\s*"

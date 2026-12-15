@@ -196,7 +196,7 @@ fun <T> ChainOfThought(
             LocalChainOfThoughtCollapsed provides (canCollapse && expandState == ChainExpandState.Collapsed)
         ) {
             Column {
-                // 折叠掉的步骤整段收放，点「展开/收起」时高度、透明度与模糊一起过渡，
+                // 折叠掉的步骤整段收放，点「展开/收起」时高度和透明度一起过渡，
                 // 不会像直接换列表那样一瞬间跳变。
                 if (hiddenSteps.isNotEmpty()) {
                     MotionExpandCollapse(visible = allVisible) {
@@ -745,7 +745,6 @@ private class ChainOfThoughtScopeImpl(
             if (hasContent) {
                 MotionExpandCollapse(
                     visible = showContent,
-                    maxBlurRadius = 5.dp,
                 ) {
                     Box(
                         modifier = Modifier
@@ -936,19 +935,13 @@ private class ChainOfThoughtScopeImpl(
             // 展开内容（缩进对齐 label）
             val expandableContent = content
             if (expandableContent != null) {
-                // 位移、淡出与模糊取同一条曲线：原先模糊是固定时长的 tween、位移是主题弹簧，
-                // 收尾那一段位移已经收住、模糊还在推，尾巴上就露出一下硬过渡。
                 // 进出共用同一组参数，收放两头手感一致。
                 val collapseSpec = rememberSpatialSpec<IntSize>()
-                val collapseBlurSpec = rememberSpatialSpec<Float>()
                 val collapseFadeSpec = rememberEffectsSpec<Float>()
                 MotionExpandCollapse(
                     visible = contentVisible,
                     enter = expandVertically(collapseSpec) + fadeIn(collapseFadeSpec),
                     exit = shrinkVertically(collapseSpec) + fadeOut(collapseFadeSpec),
-                    maxBlurRadius = 5.dp,
-                    enterBlurSpec = collapseBlurSpec,
-                    exitBlurSpec = collapseBlurSpec,
                 ) {
                     Box(
                         modifier = Modifier

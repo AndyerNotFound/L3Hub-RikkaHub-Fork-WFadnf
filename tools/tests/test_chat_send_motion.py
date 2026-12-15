@@ -25,7 +25,9 @@ class ChatSendMotionTest(unittest.TestCase):
                         item.index('if (animate)'))
         self.assertIn('fadeInSpec = null', item)
         self.assertIn('translationY = offsetAnim.value', item)
-        self.assertIn('durationMillis.coerceIn(1, 220)', item)
+        self.assertIn('durationMillis = 220', item)
+        self.assertIn('alpha = alphaAnim.value', item)
+        self.assertNotIn('renderEffect', item)
 
     def test_action_gaps_collapse_with_buttons(self):
         source = (UI / 'components/message/ChatMessageActions.kt').read_text()

@@ -107,7 +107,6 @@ fun TTSController() {
                     exit = shrinkHorizontally(
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
                     ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                    maxBlurRadius = 4.dp,
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

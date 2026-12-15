@@ -26,7 +26,6 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.Favicon
 import me.rerere.rikkahub.ui.components.ui.FaviconRow
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.urlDecode
@@ -43,8 +42,7 @@ internal fun ChatMessageCitations(annotations: List<UIMessageAnnotation>) {
     }
     Column(
         modifier = Modifier
-            .motionContentSize()
-            .motionBlurOnToggle(expand),
+            .motionContentSize(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ChatMessageFileChip(

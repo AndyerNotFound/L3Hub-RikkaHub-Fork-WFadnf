@@ -32,13 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
-import me.rerere.rikkahub.data.datastore.MotionBlurSetting
 
 /** 当前这一帧该用哪一档动画速度，由主题层（RikkahubTheme）写入；没有主题包着时按 SYSTEM 走。 */
 val LocalAnimationSpeed = compositionLocalOf { AnimationSpeed.SYSTEM }
-
-/** 当前生效的动态模糊参数，由主题层写入；没有主题包着时按默认值走。 */
-val LocalMotionBlur = compositionLocalOf { MotionBlurSetting() }
 
 /**
  * 动效是否开启，由主题层写入。
@@ -47,25 +43,6 @@ val LocalMotionBlur = compositionLocalOf { MotionBlurSetting() }
  * 手写的 spec 于是照常播完——侧边栏滑了 300ms 才停下。开关单独放一个 local，手写动画先读它。
  */
 val LocalAnimationsEnabled = compositionLocalOf { true }
-
-/**
- * 模糊自己的收放曲线：时长跟设置里的「过渡时长」走，和位移动画各用各的档位。
- *
- * 各处带模糊的过渡原先各拿各的 spec，用户调不了节奏；统一到这里以后，
- * 设置页一改，卡片收放、滚动过渡、消息入场的模糊一起变快或变慢。
- * 关了动态模糊时直接 snap，模糊不会拖在收放后面。
- *
- * 进出共用这一条：退场不再比进场收紧，两端的模糊同时长、同曲线。
- */
-@Composable
-fun rememberMotionBlurSpec(): FiniteAnimationSpec<Float> {
-    val setting = LocalMotionBlur.current
-    if (!setting.enabled) return snap()
-    return tween(
-        durationMillis = setting.durationMillis.coerceAtLeast(1),
-        easing = FastOutSlowInEasing,
-    )
-}
 
 /**
  * 档位到 MotionScheme 的映射：material3 自己的动效（底部抽屉的收放、菜单、对话框遮罩、
@@ -189,7 +166,7 @@ fun slideDurationMillis(): Int = when (LocalAnimationSpeed.current) {
 //                     motionDpAsState / motionColorAsState；容器高度用 Modifier.motionContentSize()
 //   4. 组合过渡    —— 整块内容的进出场：rememberRevealEnter / rememberRevealExit（含横向）、
 //                     rememberFadeEnter / rememberFadeExit、rememberContentTransition；
-//                     带模糊的收放走 ui/modifier/MotionBlur.kt 里的 MotionExpandCollapse 等
+//                     收放走 ui/modifier/MotionTransitions.kt 里的 MotionExpandCollapse 等
 //
 // 四条约束：
 //   - 档位统一从 MaterialTheme.motionScheme 读，关闭动效时主题把 scheme 换成全 snap，

@@ -98,6 +98,18 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `retired motion blur does not reset other display preferences`() {
+        val prefs = mutablePreferencesOf(
+            SettingsStore.DISPLAY_SETTING to """{"motionBlur":{"enabled":true,"radius":8},"userNickname":"L3"}""",
+        )
+        val settings = prefs.toSettings()
+        assertEquals("L3", settings.displaySetting.userNickname)
+        prefs.putSettings(settings)
+        assertFalse(prefs[SettingsStore.DISPLAY_SETTING].orEmpty().contains("motionBlur"))
+        assertEquals("L3", prefs.toSettings().displaySetting.userNickname)
+    }
+
+    @Test
     fun `legacy display settings default to list and changing layout preserves other fields`() {
         val prefs = mutablePreferencesOf(SettingsStore.DISPLAY_SETTING to """{"userNickname":"L3"}""")
         val legacy = prefs.toSettings()

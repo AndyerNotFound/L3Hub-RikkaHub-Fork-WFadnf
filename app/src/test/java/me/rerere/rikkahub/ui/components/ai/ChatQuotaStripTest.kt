@@ -22,10 +22,8 @@ import me.rerere.ai.provider.QuotaQuery
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.ProviderGateStatus
 import me.rerere.rikkahub.data.datastore.DisplaySetting
-import me.rerere.rikkahub.data.datastore.MotionBlurSetting
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
-import me.rerere.rikkahub.ui.theme.LocalMotionBlur
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -134,7 +132,6 @@ class ChatQuotaStripTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalAnimationsEnabled provides false,
-                LocalMotionBlur provides MotionBlurSetting(enabled = false),
             ) {
                 MaterialTheme(motionScheme = SnapTestMotionScheme) {
                     // Like ChatPage, keep a measured host even when the overlay is absent.

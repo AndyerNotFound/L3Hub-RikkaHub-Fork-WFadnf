@@ -90,7 +90,6 @@ import me.rerere.rikkahub.ui.components.ui.TextArea
 import me.rerere.rikkahub.ui.components.ui.cardGroupItemShape
 import me.rerere.rikkahub.ui.components.ui.glassFilterChipColors
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
@@ -530,8 +529,7 @@ private fun AssistantRegexCard(
         Column(
             modifier = Modifier
                 .padding(horizontal = 8.dp, vertical = 8.dp)
-                .motionContentSize()
-                .motionBlurOnToggle(expanded),
+                .motionContentSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(

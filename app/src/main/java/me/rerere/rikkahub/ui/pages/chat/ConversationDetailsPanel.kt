@@ -59,7 +59,6 @@ import me.rerere.rikkahub.ui.components.ai.workspacePermissionLabelRes
 import me.rerere.rikkahub.ui.components.ui.JsonTree
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.pages.extensions.workspace.statusLabel
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.motionContentSize
@@ -372,8 +371,7 @@ private fun ToolDescriptionRow(tool: ChatRequestPreviewTool) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(start = 20.dp)
-                .motionContentSize()
-                .motionBlurOnToggle(expanded),
+                .motionContentSize(),
         )
         MotionExpandCollapse(visible = expanded && tool.instructions.isNotBlank()) {
             Column(

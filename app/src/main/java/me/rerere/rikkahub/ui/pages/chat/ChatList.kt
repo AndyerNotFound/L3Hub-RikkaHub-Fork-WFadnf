@@ -2,11 +2,9 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -127,8 +125,6 @@ import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledIconButton
 import me.rerere.rikkahub.ui.hooks.ImeLazyListAutoScroller
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
-import me.rerere.rikkahub.ui.modifier.scrollMotionBlur
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
@@ -154,14 +150,14 @@ private val MESSAGE_GAP_ROLE_CHANGE = 16.dp
 
 @Composable
 private fun ReplyLoadingRow(loading: Boolean, processingStatus: String?) {
-    MotionExpandCollapse(visible = loading, maxBlurRadius = 6.dp) {
+    MotionExpandCollapse(visible = loading) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = MESSAGE_GAP_ROLE_CHANGE, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
-            MotionExpandCollapse(visible = processingStatus != null, maxBlurRadius = 4.dp) {
+            MotionExpandCollapse(visible = processingStatus != null) {
                 Text(
                     text = processingStatus ?: "",
                     style = MaterialTheme.typography.labelMedium,
@@ -484,8 +480,6 @@ private fun ChatListNormal(
         }
     }
 
-    val followScrollBlurPaused = loading && follow.locked
-
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
     val selectedItems = selectionState.selectedItems
     val selectionProgress = animateFloatAsState(
@@ -525,7 +519,7 @@ private fun ChatListNormal(
     val conversationId = conversation.id
 
     // 同一条节点里切换分支（编辑后重发、重新生成、点分支箭头）时，
-    // 旧的正文向下滑走、新的从下方滑入，两层都带模糊；流式输出 id 不变，不会走这里。
+    // 旧的正文向下滑走、新的从下方滑入；流式输出 id 不变，不会走这里。
     // 滑入 / 缩放走 ImageToolbox 同一条曲线（FancyTransitionEasing，尾段 3% 过冲），
     // 与页面转场同档位；fade 仍走 effects 档。三者同时开始、同时结束，进出共用同一组参数
     val foldSize = rememberFastSpatialSpec<IntSize>()
@@ -650,14 +644,6 @@ private fun ChatListNormal(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    // 滚动模糊放在渐隐带外面：模糊的是整块列表，上下边缘的渐隐也在里面
-                    .scrollMotionBlur(
-                        state = state,
-                        enabled = !settings.displaySetting.disableAnimations &&
-                            settings.displaySetting.motionBlur.scrollBlur &&
-                            !followScrollBlurPaused,
-                    )
-                    // Record the faded list above the wallpaper, without sampling scroll-motion blur.
                     // Drop it during generation or compression to avoid blurring every new token.
                     .then(
                         if (contentSource != null && !loading && !compressing) {
@@ -746,20 +732,7 @@ private fun ChatListNormal(
                                 val shownNode = remember(node, shownMessageId) {
                                     node.selectingMessage(shownMessageId)
                                 }
-                                val blurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
-                                val blurAmount by transition.animateFloat(
-                                    transitionSpec = { foldEnterFade },
-                                    label = "messageFoldBlur",
-                                ) { state ->
-                                    if (state == EnterExitState.Visible) 0f else 1f
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            renderEffect = blurSteps.at(blurAmount)
-                                        },
-                                ) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
                                     ChatMessage(
                                         node = shownNode,
                                         // 确认导出后集合仍保留；退出多选就应立即恢复角色描边。

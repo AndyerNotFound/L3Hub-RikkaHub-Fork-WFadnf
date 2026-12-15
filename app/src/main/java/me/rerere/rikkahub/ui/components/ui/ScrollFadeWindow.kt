@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
@@ -174,8 +173,6 @@ fun ScrollFadeWindow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // 容器变换时补一层模糊，和卡片收放的手感一致
-            .motionBlurOnToggle(windowed)
             // DstIn 只作用于本层：先把内容录进一张离屏纹理，再按渐变扣掉 alpha。
             // 和列表顶部的渐隐同一个做法，背景图和动态渐变不会被盖住。
             // 遮罩已经退场的帧不必再开这一层——流式期间每来一个 token 都要重录一整块内容

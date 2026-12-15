@@ -75,7 +75,6 @@ import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import org.koin.compose.koinInject
@@ -456,8 +455,7 @@ private fun CodeBlock(text: String, maxLines: Int, emphasized: Boolean = false) 
         Column(
             modifier = Modifier
                 .padding(8.dp)
-                .motionContentSize()
-                .motionBlurOnToggle(expanded),
+                .motionContentSize(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(

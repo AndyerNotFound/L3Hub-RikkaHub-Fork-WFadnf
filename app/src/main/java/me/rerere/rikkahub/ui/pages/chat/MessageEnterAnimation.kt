@@ -19,8 +19,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFastOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
@@ -145,32 +143,23 @@ private fun EnteringContent(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val displaySetting = LocalSettings.current.displaySetting
-    // 起点取窗口高度，再乘上设置里的行程倍率：要的是"从屏幕外进来"，不是"从自己头顶掉下来"。
-    // 32dp 记作 1.0（正好一整屏），调小就从更近的地方滑进来，调大则从更远处
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val fallbackHeight = with(density) { 720.dp.toPx() }
-    val travelScale = displaySetting.motionBlur.travel / 32f
-    val startOffset = (if (windowHeight > 0) windowHeight.toFloat() else fallbackHeight) * travelScale
+    val startOffset = if (windowHeight > 0) windowHeight.toFloat() else fallbackHeight
 
     // 名字不要叫 alpha / offset：graphicsLayer 的作用域里有同名属性，裸名会解析到那边去
     val offsetAnim = remember(messageId) { Animatable(startOffset) }
     val alphaAnim = remember(messageId) { Animatable(0f) }
-    // 整屏的位移速度很快，只做淡入看起来还是"凭空出现"；叠一层跟着位移一起收掉的模糊，
-    // 气泡入场的这一段才读得出是从下面上来的。起点在屏幕外，糊满也看不见，随后和位移同步聚焦
-    val blurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
-    val blurAnim = remember(messageId) { Animatable(1f) }
     // 起步即快速滑入，避免整屏行程的前半段都消耗在屏幕外。
     val spatialSpec = rememberFixedSpec<Float>(
-        displaySetting.motionBlur.durationMillis.coerceIn(1, 220),
-        LinearOutSlowInEasing,
+        durationMillis = 220,
+        easing = LinearOutSlowInEasing,
     )
     val effectsSpec = rememberEffectsSpec<Float>()
     val finish = rememberUpdatedState(onEnterFinished)
 
     LaunchedEffect(messageId) {
         launch { alphaAnim.animateTo(1f, effectsSpec) }
-        launch { blurAnim.animateTo(0f, spatialSpec) }
         offsetAnim.animateTo(0f, spatialSpec)
         finish.value(messageId)
     }
@@ -186,7 +175,6 @@ private fun EnteringContent(
             .graphicsLayer {
                 translationY = offsetAnim.value
                 alpha = alphaAnim.value
-                renderEffect = blurSteps.at(blurAnim.value)
             },
     ) {
         content()

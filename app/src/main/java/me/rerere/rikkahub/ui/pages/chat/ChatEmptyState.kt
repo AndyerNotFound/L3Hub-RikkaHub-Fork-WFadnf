@@ -38,7 +38,6 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 
 @Composable
 internal fun EmptyChatContent(
@@ -52,7 +51,6 @@ internal fun EmptyChatContent(
     // 英雄卡底边的窗口坐标：输入框的抬升量按它算，不靠屏幕高度和若干 dp 猜
     onHeroPlaced: (Float) -> Unit,
 ) {
-    val heroBlur = rememberMotionBlurSteps(maxRadius = 8.dp)
     val imeInsets = WindowInsets.ime
     BoxWithConstraints(
         modifier = Modifier
@@ -80,7 +78,6 @@ internal fun EmptyChatContent(
                         alpha = contentAlpha * (1f - hidden)
                         scaleX = 1f - 0.04f * hidden
                         scaleY = scaleX
-                        renderEffect = heroBlur.at(hidden)
                     },
             ) {
                 EmptyChatHero(

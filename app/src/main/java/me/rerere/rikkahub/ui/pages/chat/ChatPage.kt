@@ -128,7 +128,6 @@ import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
 import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.modifier.rememberMotionBlurSteps
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
@@ -612,7 +611,6 @@ private fun ChatPageContent(
     val lifted = !hasMessages || !motion.atBottom
     val imeInsets = WindowInsets.ime
     val emptyAnchorGapPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val inputBlurSteps = rememberMotionBlurSteps(maxRadius = 6.dp)
 
     // 上下文占用取最近一次回复的真实用量, 到达模型的 MAX 门限后禁止再发送
     val contextLimitReached = isContextLimitReached(contextTokens, state.currentChatModel?.maxContextTokens)
@@ -1168,7 +1166,6 @@ private fun ChatPageContent(
                                         )
                                     }
                                     alpha = if (hasMessages || emptyLayoutReady || progress > 0f) 1f else 0f
-                                    renderEffect = inputBlurSteps.at(4f * progress * (1f - progress))
                                 },
                         ) {
                             ChatInputContent(
@@ -1291,7 +1288,7 @@ private fun ChatPageContent(
                         onMessageEnterFinished = consumeMessageEnter,
                     )
                 }
-                // 空会话的英雄卡：列表挂上来之后它只负责退场（淡出 + 模糊收掉），
+                // 空会话的英雄卡：列表挂上来之后它只负责退场（淡出 + 缩小），
                 // 输入框早在 bottomBar 上滑下去了，这里不再重复渲染输入区
                 if (ready && lifted && !reading) {
                     EmptyChatContent(

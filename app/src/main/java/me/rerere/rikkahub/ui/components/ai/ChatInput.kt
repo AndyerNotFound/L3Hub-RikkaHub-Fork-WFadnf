@@ -109,7 +109,6 @@ import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.ChatInputState
-import me.rerere.rikkahub.ui.modifier.motionBlurOnToggle
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
@@ -392,10 +391,7 @@ fun ChatInput(
                 .then(
                     if (pinContentToTop || singleLine) Modifier
                     else Modifier.motionContentSize(alignment = Alignment.BottomStart)
-                )
-                // 进入/退出编辑时带上模糊：提示条收放和输入区变高变矮是一段动画，
-                // 不是提示条先消失、高度再慢慢弹回去
-                .motionBlurOnToggle(state.isEditing(), maxRadius = 4.dp),
+                ),
         ) {
             // 清单只在「还没做完」的时候占位置。全部完成后收起来；
             // 想再看回来（比如手动点错了、要取消完成）就关掉设置里的「完成后收起任务清单」。

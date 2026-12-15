@@ -281,7 +281,7 @@ object WorkspaceTestToolUI : ToolUIRenderer {
                             Text(test, style = MaterialTheme.typography.labelSmall)
                         }
                         Text(diagnostic.str("message").orEmpty(), style = MaterialTheme.typography.bodySmall)
-                        MotionExpandCollapse(visible = isExpanded, maxBlurRadius = 4.dp) {
+                        MotionExpandCollapse(visible = isExpanded) {
                             val code = snippet
                             if (code == null && snippetError != null) {
                                 Text(

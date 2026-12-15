@@ -58,7 +58,7 @@
 3. `Row { Box(chatWidth) { Scaffold } , 右栏 }`。
 4. `Scaffold(containerColor = Transparent)`：
    - `topBar = Column { TopBar; ChatQuotaStrip(条件显示) }`
-   - `bottomBar = Box(onGloballyPositioned 取底边) { Box(graphicsLayer 位移/alpha/模糊) { ChatInput } }`
+   - `bottomBar = Box(onGloballyPositioned 取底边) { Box(graphicsLayer 位移/alpha) { ChatInput } }`
    - `content = Box { ChatList | EmptyChatContent | 点击遮罩层 | 详情浮层 | 限额看板 }`
 5. 页外层浮层：`BackgroundTasksSheet`、各类对话框/弹层、`ModelListSheet`。
 
@@ -115,7 +115,7 @@
 
 【结构】`EmptyChatContent` 与输入区是**同一个组合实例**：输入框常驻 `bottomBar`，空态时用 `graphicsLayer.translationY` 把它抬到英雄卡下面；英雄卡在 `Scaffold` content 里另画。
 
-【尺寸/阈值】英雄卡：`padding(horizontal = 40.dp)`，圆角 `28.dp`，内部 `padding(h28, v24)`、间距 `12.dp`，头像 `88.dp` 圆形。抬升量 = `输入栏高 + (英雄卡底边 + 16.dp - 输入栏底边)`，键盘 inset 只上移一半（`imeBottom / 2`，取整）。首条消息发出后进度 `0→1` 滑回底部，模糊从 1 收到 0（`MotionBlur maxRadius 6.dp`）。
+【尺寸/阈值】英雄卡：`padding(horizontal = 40.dp)`，圆角 `28.dp`，内部 `padding(h28, v24)`、间距 `12.dp`，头像 `88.dp` 圆形。抬升量 = `输入栏高 + (英雄卡底边 + 16.dp - 输入栏底边)`，键盘 inset 只上移一半（`imeBottom / 2`，取整）。首条消息发出后进度 `0→1` 滑回底部。
 
 【文案】默认标语取 `chat_empty_default_slogan`（可被 `displaySetting.emptyChatSlogan` 覆盖）。
 

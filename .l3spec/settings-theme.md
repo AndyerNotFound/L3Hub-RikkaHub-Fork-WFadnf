@@ -121,7 +121,7 @@
 
 **常规**（`SettingPreferencesGeneralPage.kt`，9 张 `CardGroup`，顺序）：①资料行 ②语言（trailing 值胶囊） ③启动时新建对话 / 按Enter发送 / 消息队列（开关） ④消息导航按钮 / 消息导航按钮位置（依赖上一项）/ 自动滚动（开关） ⑤全局特效（分段：关闭/模糊/玻璃）+ 模糊不透明度/玻璃透明度（滑块，按特效类型择一显示）+ 全宽组件（开关）+ 输入框布局（分段：单行/双行）+ 消息生成触觉反馈（开关）+ 触感强度（分段：跟随系统/轻/重）+ 形状类型（FilterChip）、边角大小（滑块 %）、边角动画节流（数字滑块 ms）、开关类型（8 个 FilterChip）、滑块类型（4 个 FilterChip） ⑥跳过图片编辑 / 粘贴长文本为文件 / 文本长度阈值 ⑦音量键翻页 / 滚动幅度 ⑧「TTS设置」：默认播放速度 / TTS仅朗读引用内容 / TTS不朗读括号内的内容 / 生成后自动播放TTS / 语音模式回复时继续聆听 ⑨「隐私」：应用锁 / 离开后锁定（分段：立即 / 1 / 5 / 15 分钟）。
 
-**界面偏好**（`SettingPreferencesUIPage.kt`，8 张 `CardGroup`）：①显示模式（trailing 值胶囊 + 选择弹窗） ②「消息显示」：显示用户头像、显示助手消息气泡、按段落拆分气泡（依赖上一项）、新对话标语、气泡不透明度 ③：聊天列表模型图标、显示模型名称、按钮阴影、完成后收起任务清单、在消息中显示日期和时间、使用 L3Hub 思考强度图标、显示Token和上下文统计、限额显示、以二进制量计数、用量饼图、上下文预警 ④显示工具调用输出、界面圆角（数字滑块 0–32）、输入框左右内边距（滑块 0–16）、关闭所有动画、动画速度（跟随系统/轻快/柔和三选一，`optionGroup` 随「关闭所有动画」收起） ⑤「动态模糊」：启用/滚动动态模糊/模糊半径/过渡时长/滚动行程 ⑥「悬浮栏」：显示悬浮栏、自动隐藏、悬浮栏大小、槽位管理 ⑦聊天字体（四格 `ConnectedChoiceButtons`，`minHeight = 64.dp`）、应用到全局、自定义字体、界面缩放、聊天字体大小 ⑧「代码显示」：代码块自动换行、代码块自动折叠、显示行号。
+**界面偏好**（`SettingPreferencesUIPage.kt`，7 张 `CardGroup`）：①显示模式（trailing 值胶囊 + 选择弹窗） ②「消息显示」：显示用户头像、显示助手消息气泡、按段落拆分气泡（依赖上一项）、新对话标语、气泡不透明度 ③：聊天列表模型图标、显示模型名称、按钮阴影、完成后收起任务清单、在消息中显示日期和时间、使用 L3Hub 思考强度图标、显示Token和上下文统计、限额显示、以二进制量计数、用量饼图、上下文预警 ④显示工具调用输出、界面圆角（数字滑块 0–32）、输入框左右内边距（滑块 0–16）、关闭所有动画、动画速度（跟随系统/轻快/柔和三选一，`optionGroup` 随「关闭所有动画」收起） ⑤「悬浮栏」：显示悬浮栏、自动隐藏、悬浮栏大小、槽位管理 ⑥聊天字体（四格 `ConnectedChoiceButtons`，`minHeight = 64.dp`）、应用到全局、自定义字体、界面缩放、聊天字体大小 ⑦「代码显示」：代码块自动换行、代码块自动折叠、显示行号。
 
 ---
 
@@ -385,7 +385,6 @@ M3 五档来自 `MaterialTheme.shapes`，默认值：`extraSmall 4dp`、`small 8
 | 越界回弹 | `OverslideEasing = cubic-bezier(0.5, 0.5, 1, 0.25)` | `MotionEasing.kt:35` |
 | 旋转 | `RotationEasing = cubic-bezier(0.46, 0.03, 0.52, 0.96)` | `MotionEasing.kt` |
 | 长距离缓入缓出 | `SoftEasing = cubic-bezier(0.46, 0.41, 0.29, 0.92)` | `MotionEasing.kt` |
-| 动态模糊 | 默认 `enabled = true`、`radius = 6dp`、`durationMillis = 280`、`travel = 32dp`、`scrollBlur = true`；曲线 `FastOutSlowInEasing`；关掉即 `snap()` | `data/datastore/Settings.kt:343-353`、`MotionSpecs.kt:61-72` |
 | 换主题/拖对比度 | 全量颜色 `animateAllColors(tween(300))` | `ToolboxColorScheme.kt:84` |
 | `CardGroup` 展开/收起 | 尺寸 `defaultSpatialSpec<IntSize>()` + 淡入 `fastEffectsSpec<Float>()` + 模糊同档 | `CardGroup.kt:402-416` |
 
