@@ -78,6 +78,8 @@ import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -94,6 +96,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
+import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Assistant
@@ -219,6 +222,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     // 玻璃、模糊、英雄卡都要重新走一次；这里只订阅「已经收起」这一个信号
     LaunchedEffect(imeInsets, density) {
         snapshotFlow { imeInsets.getBottom(density) > 0 }
+            .drop(1) // A hardware keyboard may never open the IME.
             .filter { !it }
             .collect { focusManager.clearFocus(force = true) }
     }
@@ -613,7 +617,9 @@ private fun ChatPageContent(
     val animated = ready && motionAnimationsEnabled() && !state.setting.displaySetting.disableAnimations
     val motion = key(state.conversationId) { rememberChatEmptyTransition(hasMessages, animated) }
     // 清空首帧仍在键盘顶边。发送结束后才把键盘避让交还给底栏。
-    val lifted = !hasMessages || !motion.atBottom
+    val dynamicInput = state.setting.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
+    val showHero = !hasMessages || !motion.atBottom
+    val lifted = showHero && !dynamicInput
     val imeInsets = WindowInsets.ime
     val emptyAnchorGapPx = with(LocalDensity.current) { 16.dp.toPx() }
 
@@ -703,6 +709,7 @@ private fun ChatPageContent(
     // Keep the persistent draft (including selection and attachments) untouched during a queue edit.
     var queueEditor by remember(state.vm) { mutableStateOf<ChatInputState?>(null) }
     val editor = queueEditor ?: state.inputState
+    val userScroll = remember(editor) { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     fun finishQueueEdit(save: Boolean) {
         val input = queueEditor ?: return
         val id = input.editingMessage ?: return
@@ -909,7 +916,11 @@ private fun ChatPageContent(
             // 空会话里输入区顶边钉在英雄卡下面，高度变化从顶部往下长；
             // 贴底之后再换回底部对齐
             pinContentToTop = lifted,
-            bottomFraction = { motion.fraction },
+            userScroll = userScroll,
+            status = state.status.forDisplay(
+                awaiting = pending.any { it.conversationId == state.conversationId } || pendingAskUserSummaries.isNotEmpty(),
+                editing = false, // Keep running/failed visible alongside the local draft.
+            ),
             state = editor,
             messageQueue = messageQueue,
             onRemoveQueuedMessage = state.vm::removeQueuedMessage,
@@ -1170,7 +1181,9 @@ private fun ChatPageContent(
                                             progress,
                                         )
                                     }
-                                    alpha = if (hasMessages || emptyLayoutReady || progress > 0f) 1f else 0f
+                                    // A tall editor can leave zero space for the hero. Its placement
+                                    // must never gate visibility of the editor itself.
+                                    alpha = 1f
                                 },
                         ) {
                             ChatInputContent(
@@ -1201,6 +1214,7 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
+                        onUserScroll = { userScroll.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,
                         conversationState = state.conversationState,
@@ -1259,6 +1273,7 @@ private fun ChatPageContent(
                         onClickSuggestion = { suggestion ->
                             state.inputState.editingMessage = null
                             state.inputState.setMessageText(suggestion)
+                            if (dynamicInput) state.inputState.requestGuidanceFocus = true
                         },
                         onTranslate = { message, locale ->
                             state.vm.translateMessage(message, locale)
@@ -1295,15 +1310,16 @@ private fun ChatPageContent(
                 }
                 // 空会话的英雄卡：列表挂上来之后它只负责退场（淡出 + 缩小），
                 // 输入框早在 bottomBar 上滑下去了，这里不再重复渲染输入区
-                if (ready && lifted && !reading) {
+                if (ready && showHero && !reading) {
                     EmptyChatContent(
                         innerPadding = innerPadding,
                         assistant = state.assistant,
                         slogan = state.setting.displaySetting.emptyChatSlogan,
                         hazeState = state.backgroundHazeState,
                         motion = motion,
-                        contentAlpha = if (archived || hasMessages || emptyLayoutReady) 1f else 0f,
+                        contentAlpha = if (!lifted || archived || hasMessages || emptyLayoutReady) 1f else 0f,
                         scrollEnabled = !hasMessages,
+                        deferIme = lifted,
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
                 }

@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,12 +14,32 @@ class ComposerActionsTest {
     }
 
     @Test
-    fun collapsedLineCentersAtDifferentFontScalesAndExpandsToEightDp() {
-        assertEquals(12.dp, composerVerticalPadding(24.dp, 0f))
-        assertEquals(6.dp, composerVerticalPadding(36.dp, 0f))
-        assertEquals(0.dp, composerVerticalPadding(52.dp, 0f))
-        assertEquals(10.dp, composerVerticalPadding(24.dp, 0.5f))
-        assertEquals(8.dp, composerVerticalPadding(36.dp, 1f))
+    fun readingHidesDraftUntilExplicitlyReopened() {
+        assertEquals(45.dp, ComposerButtonSize)
+        assertEquals(64.dp, FabSize)
+        assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
+        assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))
+        assertEquals(true, showEditor(InputIntent.Automatic, false, false, true, false))
+        assertEquals(false, showEditor(InputIntent.Reading, false, false, true, false))
+        assertEquals(true, showEditor(InputIntent.Reading, false, true, true, false))
+    }
+
+    @Test
+    fun partialTranscriptsDoNotReplaceTheActiveMicrophone() {
+        assertEquals(false, showEditor(InputIntent.Dictating, false, false, true, true))
+        assertEquals(true, showEditor(InputIntent.Dictating, false, false, true, false))
+        assertEquals(false, showEditor(InputIntent.Dictating, false, false, false, false))
+        assertEquals(true, showEditor(InputIntent.Automatic, false, false, false, true))
+    }
+
+    @Test
+    fun draftAndRunningCoexistButAttentionAndRecordingTakePriority() {
+        assertEquals(FabAppearance(ChatStatus.Editing, true, false), fabAppearance(ChatStatus.Running, true, false))
+        assertEquals(FabAppearance(ChatStatus.Done, false, false), fabAppearance(ChatStatus.Done, false, false))
+        assertEquals(false, fabAppearance(ChatStatus.Running, true, true).ring)
+        for (status in listOf(ChatStatus.Failed, ChatStatus.Awaiting, ChatStatus.Archived)) {
+            assertEquals(FabAppearance(status, false, false), fabAppearance(status, true, false))
+        }
     }
 
     @Test

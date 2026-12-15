@@ -73,6 +73,9 @@ internal fun ConversationBadgeIcon(badge: ChatStatus, modifier: Modifier = Modif
 }
 
 @Composable
+internal fun editingOrange() = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFFE66A00) else Color(0xFFFFA64D)
+
+@Composable
 internal fun noticeBlue() = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
     Color(0xFF1565C0)
 } else Color(0xFF90CAF9)
@@ -101,7 +104,7 @@ internal fun ChatStatusIndicator(status: ChatStatus, modifier: Modifier = Modifi
     when (status) {
         ChatStatus.Editing -> Icon(
             HugeIcons.PencilEdit01, stringResource(R.string.editing), iconSize,
-            if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFFE66A00) else Color(0xFFFFA64D),
+            editingOrange(),
         )
         ChatStatus.Awaiting -> Icon(
             HugeIcons.Notification01, stringResource(R.string.approval_notices), iconSize, noticeBlue(),

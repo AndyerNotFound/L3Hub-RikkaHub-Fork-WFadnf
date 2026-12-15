@@ -8,15 +8,38 @@ UI = Path(__file__).resolve().parents[2] / 'app/src/main/java/me/rerere/rikkahub
 class ChatSendMotionTest(unittest.TestCase):
     def test_margin_does_not_snap_to_instantaneous_ime_height(self):
         source = (UI / 'components/ai/ChatInput.kt').read_text()
-        self.assertNotIn('minOf(imeProgress, expandProgress.value)', source)
-        self.assertIn('val marginProgress by animateFloatAsState(', source)
-        self.assertIn('if (compactMargin) 280 else 240, ChatInputExpandEasing', source)
+        container = (UI / 'components/ai/ChatInputContainer.kt').read_text()
+        self.assertNotIn('imeAnimationTarget', source)
+        self.assertIn('Modifier.fabInset(inset)', container)
+        self.assertIn('val child = measurable.measure(constraints)', container)
+        self.assertIn('animateFloatAsState(if (expanded)', container)
 
     def test_keyboard_lift_and_padding_switch_together(self):
         page = (UI / 'pages/chat/ChatPage.kt').read_text()
-        self.assertIn('deferImeInset = !hasMessages || slidingInput', page)
-        self.assertIn('slidingInput ->', page)
-        self.assertIn('emptyLift + (keyboardLift - emptyLift) * inputExitProgress.value', page)
+        self.assertIn('val lifted = showHero && !dynamicInput', page)
+        self.assertIn('deferImeInset = lifted', page)
+        self.assertIn('deferIme = lifted', page)
+        self.assertIn('!lifted -> 0f', page)
+        self.assertIn('else -> inputLiftPx(', page)
+
+    def test_long_drafts_scroll_in_a_bounded_editor(self):
+        fields = (UI / 'components/ai/ChatInputFields.kt').read_text()
+        editor = fields.split('state = state.textContent,', 1)[1]
+        self.assertIn('.heightIn(max = 200.dp)', editor)
+        self.assertIn('TextFieldLineLimits.MultiLine(maxHeightInLines = 6)', editor)
+        self.assertIn('scrollState = editorScroll', editor)
+        self.assertNotIn('Dp.Infinity', editor)
+
+    def test_only_consumed_user_scroll_reaches_composer(self):
+        listing = (UI / 'pages/chat/ChatList.kt').read_text()
+        post = listing.split('override fun onPostScroll(', 1)[1]
+        self.assertLess(post.index('source != NestedScrollSource.UserInput'),
+                        post.index('if (consumed.y != 0f) notifyScroll()'))
+        actions = (UI / 'components/ai/ComposerActions.kt').read_text()
+        self.assertIn('click = if (actions.stop) cancel else send', actions)
+        self.assertIn('enabled = actions.send && (!actions.stop || ready)', actions)
+        fab = (UI / 'components/ai/ChatInputFab.kt').read_text()
+        self.assertNotIn('onCancelClick', fab)
 
     def test_placement_is_independent_of_first_entry(self):
         source = (UI / 'pages/chat/MessageEnterAnimation.kt').read_text()

@@ -193,6 +193,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
+    onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
@@ -306,6 +307,7 @@ internal fun ChatList(
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
+                    onUserScroll = onUserScroll,
                     chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
                     innerPadding = innerPadding,
@@ -394,6 +396,7 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
+    onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
     innerPadding: PaddingValues,
@@ -575,6 +578,7 @@ private fun ChatListNormal(
     } else Modifier
 
     // 跟随回复和取消置顶不依赖上滑新建开关。
+    val notifyScroll by rememberUpdatedState(onUserScroll)
     val createPullConnection = remember(state, pull, scrollAnchor) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -600,7 +604,9 @@ private fun ChatListNormal(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (source != NestedScrollSource.UserInput || state.canScrollForward) return Offset.Zero
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                if (consumed.y != 0f) notifyScroll()
+                if (state.canScrollForward) return Offset.Zero
                 if (consumed.y < 0f) currentFollow.input(true)
                 return if (pullEnabled && available.y < 0f) {
                     Offset(0f, pull.drag(available.y))

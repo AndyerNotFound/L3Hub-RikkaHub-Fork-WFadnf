@@ -3,7 +3,6 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -12,20 +11,13 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
@@ -39,32 +31,24 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -73,9 +57,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.Flow
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Modality
@@ -84,11 +68,9 @@ import me.rerere.asr.ASRState
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
-import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.data.datastore.findModelProviderFromList
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
@@ -120,7 +102,6 @@ import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.SoundEffectPlayer
@@ -190,7 +171,8 @@ internal fun ChatInput(
     // 底部对齐是给贴屏幕底部的常态用的，容器高度动画追不上卡片时，
     // 卡片顶边会先冲出去、再落回锚点，收起和再展开都能看到闪一下
     pinContentToTop: Boolean = false,
-    bottomFraction: () -> Float = { 0f },
+    userScroll: Flow<Unit>,
+    status: ChatStatus,
     // 嵌在页面内容里时由外层负责键盘和导航栏 inset，避免重复留白
     applyWindowInsets: Boolean = true,
     topBarHeightPx: () -> Int = { 0 },
@@ -219,25 +201,11 @@ internal fun ChatInput(
         if (!state.isEditing()) isEditingReasoning = false
     }
     var showReasoningPicker by remember { mutableStateOf(false) }
-    // 单行输入框的展开状态提到卡片外面：空会话里要给卡片预留展开后的高度，
-    // 底栏总高度在收放时保持不变，英雄卡和页面其余部分就不用跟着每帧重新量一遍
-    val density = LocalDensity.current
-    var fieldFocused by remember { mutableStateOf(false) }
-    val hasContent by remember(state) {
-        derivedStateOf { state.textContent.text.isNotEmpty() || state.messageContent.isNotEmpty() }
-    }
-    // 唤起输入法（或框里已经有内容）时从一行展开成两行
-    val expanded = singleLine && (fieldFocused || hasContent)
-    val expandProgress = animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = rememberFixedSpec(if (expanded) 280 else 240, ChatInputExpandEasing),
-        label = "chatInputExpand",
-    )
-    val expansionHeight = 48.dp
-    // 收起时的卡片高度：只在完全收起时记录，给空会话预留展开后的卡片槽位
-    var collapsedCardHeightPx by remember { mutableIntStateOf(0) }
-    // 卡片当前的实际高度：多行文字、附件都会让它比「收起 + 一档展开」更高
-    var cardHeightPx by remember { mutableIntStateOf(0) }
+    var fieldFocused by remember(state) { mutableStateOf(false) }
+    val hasContent by remember(state) { derivedStateOf { state.textContent.text.isNotEmpty() } }
+    val draft = hasContent || state.isEditing() || editingQueue
+    var intent by remember(state, state.editingMessage, singleLine) { mutableStateOf(InputIntent.Automatic) }
+    val editorScroll = remember(state, state.editingMessage) { androidx.compose.foundation.ScrollState(0) }
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
@@ -247,12 +215,27 @@ internal fun ChatInput(
         !voiceState.isActive && !asrState.isRecording
     val (recorder, toggleRecording) = rememberAttachmentRecorder(state, audioInput)
     val recording = asrState.isRecording || recorder.active
+    // Permission prompts may precede the first recording frame. Keep a folded draft
+    // folded until the recorder actually starts, then hold the mic through partial results.
+    val dictating = recording && singleLine && intent != InputIntent.Automatic
+    val expanded = !singleLine || voiceState.isActive || showEditor(
+        intent, fieldFocused, state.requestGuidanceFocus, draft, recording,
+    )
+    LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
+        when {
+            state.requestGuidanceFocus -> intent = InputIntent.Automatic
+            dictating -> intent = InputIntent.Dictating
+            intent == InputIntent.Dictating -> intent = InputIntent.Automatic
+        }
+    }
 
     fun sendMessage() {
-        if (recorder.active) return
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-        if (!state.isEmpty()) onSendClick()
+        if (recorder.active || state.isEmpty()) return
+        if (!singleLine) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
+        onSendClick()
     }
 
     fun sendMessageWithoutAnswer() {
@@ -262,26 +245,10 @@ internal fun ChatInput(
         if (!state.isEmpty()) onLongSendClick()
     }
 
-    // 键盘动画期间 inset 每帧都在变；这里连带「是否可见」也不读进组合，
-    // 只在收起来的那一下交还焦点，输入区不跟着键盘动画重组
+    // IME dismissal is handled once by ChatPage. Read insets only at layout/draw time.
     val imeInsets = WindowInsets.ime
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars
-    // 键盘可能一帧消失，外边距仍沿用卡片的收放曲线，不由瞬时 inset 截断。
-    val imeEnd = WindowInsets.imeAnimationTarget
-    val compactMargin = expanded && imeEnd.getBottom(density) > 0
-    val marginProgress by animateFloatAsState(
-        targetValue = if (compactMargin) 1f else 0f,
-        animationSpec = rememberFixedSpec(if (compactMargin) 280 else 240, ChatInputExpandEasing),
-        label = "chatInputMargin",
-    )
-    val margin = 24.dp - 16.dp * marginProgress
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    LaunchedEffect(imeInsets, density) {
-        snapshotFlow { imeInsets.getBottom(density) > 0 }
-            .filter { !it }
-            .collect { focusManager.clearFocus() }
-    }
 
     // 关闭消息队列后，插话用的临时项只会停留几毫秒，别让它闪一下「待发送」。
     // 后台通知由页面单独展示，不能让它影响底部临时消息的显隐。
@@ -298,6 +265,21 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
+    if (singleLine && expanded && !recording && !voiceState.isActive &&
+        !showQueue && !showReasoningPicker && !isEditingReasoning
+    ) {
+        LaunchedEffect(userScroll, state, state.editingMessage) {
+            userScroll.collect {
+                if (intent != InputIntent.Reading) {
+                    intent = InputIntent.Reading
+                    fieldFocused = false
+                    state.requestGuidanceFocus = false
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                }
+            }
+        }
+    }
     if (showQueue) {
         MessageQueueSheet(
             state = visibleQueue,
@@ -316,7 +298,7 @@ internal fun ChatInput(
     }
     val asrPermission = rememberPermissionState(PermissionRecordAudio)
     PermissionManager(permissionState = asrPermission)
-    var asrBaseText by remember { mutableStateOf("") }
+    var asrBaseText by remember(state) { mutableStateOf("") }
     LaunchedEffect(asrState.status) {
         when (asrState.status) {
             ASRStatus.Listening -> {
@@ -338,6 +320,34 @@ internal fun ChatInput(
         }
     }
 
+    // 录音中熄屏会截断语音输入；两种情况共用一个，各放一个的话先结束的那个会清掉亮屏标记
+    if (loading || recording) {
+        KeepScreenOn()
+    }
+    val toggleAsr: () -> Unit = {
+        when (asrState.status) {
+            ASRStatus.Listening -> asr.stop()
+            ASRStatus.Idle, ASRStatus.Error -> {
+                if (!asrPermission.allRequiredPermissionsGranted) {
+                    asrPermission.requestPermissions()
+                } else {
+                    asrBaseText = state.textContent.text.toString()
+                    asr.start { transcript ->
+                        val spacer =
+                            if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
+                        state.setMessageText(asrBaseText + spacer + transcript)
+                    }
+                }
+            }
+            ASRStatus.Connecting, ASRStatus.Stopping -> {}
+        }
+    }
+    val toggleMic = if (audioInput) toggleRecording else toggleAsr
+    val mic = !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
+    val toggleFabMic: () -> Unit = {
+        if (!recording) intent = InputIntent.Reading
+        toggleMic()
+    }
     // 保留遮罩和键盘边界，滑动切页时不叠加主题底色。
     val scrimColor = Color.Transparent
     // 嵌在空会话页面中间时不需要底部渐变遮罩
@@ -362,10 +372,7 @@ internal fun ChatInput(
     } else {
         Modifier
     }
-    Surface(
-        color = Color.Transparent,
-        modifier = scrimModifier,
-    ) {
+    Box(modifier = scrimModifier) {
         Column(
             modifier = modifier
                 .then(
@@ -391,8 +398,8 @@ internal fun ChatInput(
                     val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
                     layout(child.width, child.height) { child.placeRelative(0, 0) }
                 }
-                .then(if (singleLine) Modifier.padding(horizontal = margin) else Modifier.adaptiveHorizontalPadding(8.dp))
-                .padding(bottom = (if (singleLine) margin else 8.dp) + liftedBy)
+                .then(if (singleLine) Modifier.padding(horizontal = 8.dp) else Modifier.adaptiveHorizontalPadding(8.dp))
+                .padding(bottom = 8.dp + liftedBy)
                 // 内容贴底对齐：输入框向上长高时按钮的屏幕位置不动。
                 // 空会话里输入区是顶部钉住、向下生长的，槽位已经是定值，容器高度不该再跟着
                 // 每一次测量走一段动画：animateContentSize 会把槽位里 1px 的抖动抹成一段
@@ -487,330 +494,218 @@ internal fun ChatInput(
                     },
                 )
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(),
+            val rowSlideSpec = rememberSlideSpec<IntOffset>()
+            val rowScaleSpec = rememberSlideSpec<Float>()
+            val rowFadeSpec = rememberEffectsSpec<Float>()
+            val rowEnter: EnterTransition =
+                expandVertically(rememberSlideSpec(easing = ChatInputExpandEasing), expandFrom = Alignment.Bottom) +
+                    slideInVertically(rowSlideSpec) { it / 2 } +
+                    fadeIn(rowFadeSpec) +
+                    scaleIn(rowScaleSpec, initialScale = 0.96f)
+            val rowExit: ExitTransition =
+                shrinkVertically(rememberSlideSpec(easing = ChatInputExpandEasing), shrinkTowards = Alignment.Bottom) +
+                    slideOutVertically(rowSlideSpec) { it / 2 } +
+                    fadeOut(rowFadeSpec) +
+                    scaleOut(rowScaleSpec, targetScale = 0.96f)
+            AnimatedVisibility(
+                visible = voiceState.phase != VoicePhase.Off,
+                enter = rowEnter,
+                exit = rowExit,
             ) {
-                // 空会话里输入区顶边钉在英雄卡下面，卡片向下展开；槽位不变，底栏总高度就不变，
-                // 英雄卡和 Scaffold 的底部内边距也不用跟着每帧重新布局。
-                //
-                // 槽位 = max(卡片实际高度, 收起高度 + 一档展开)：
-                // - 「收起高度 + 一档展开」是地板。收放动画全程卡片都不会低于它，
-                //   所以这段动画里底栏高度是个定值。
-                // - 卡片自己更高的那部分（文字折行、附件、编辑提示条）照样算进来。
-                //
-                // 这两个高度都是测量出来的，只能在测量阶段读：在组合阶段读它们，
-                // 收放动画的每一帧都会把整个 ChatInput（清单、按钮行）重组一遍。
-                val cardSlotMinPx: () -> Int = {
-                    with(density) {
-                        val floorPx = if (collapsedCardHeightPx > 0) {
-                            collapsedCardHeightPx + (if (singleLine) expansionHeight.roundToPx() else 0)
-                        } else {
-                            0
-                        }
-                        // 只收回多留的空白，不裁剪真实内容，也不在贴底帧突然撤掉槽位。
-                        val extra = (floorPx - cardHeightPx).coerceAtLeast(0)
-                        cardHeightPx + (extra * (1f - bottomFraction())).roundToInt()
-                    }
+                Column(Modifier.padding(bottom = 8.dp)) {
+                    VoiceModeRow(
+                        state = voiceState,
+                        onStop = onStopVoiceMode,
+                        onRetry = { onStartVoiceMode?.invoke() },
+                    )
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (pinContentToTop) {
-                                Modifier.cardSlotMinHeight(cardSlotMinPx)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val rowSlideSpec = rememberSlideSpec<IntOffset>()
-                        val rowScaleSpec = rememberSlideSpec<Float>()
-                        val rowFadeSpec = rememberEffectsSpec<Float>()
-                        val rowEnter: EnterTransition =
-                            expandVertically(rememberSlideSpec(easing = ChatInputExpandEasing), expandFrom = Alignment.Bottom) +
-                                slideInVertically(rowSlideSpec) { it / 2 } +
-                                fadeIn(rowFadeSpec) +
-                                scaleIn(rowScaleSpec, initialScale = 0.96f)
-                        val rowExit: ExitTransition =
-                            shrinkVertically(rememberSlideSpec(easing = ChatInputExpandEasing), shrinkTowards = Alignment.Bottom) +
-                                slideOutVertically(rowSlideSpec) { it / 2 } +
-                                fadeOut(rowFadeSpec) +
-                                scaleOut(rowScaleSpec, targetScale = 0.96f)
-                        AnimatedVisibility(
-                            visible = voiceState.phase != VoicePhase.Off,
-                            enter = rowEnter,
-                            exit = rowExit,
-                        ) {
-                            Column(Modifier.padding(bottom = 8.dp)) {
-                                VoiceModeRow(
-                                    state = voiceState,
-                                    onStop = onStopVoiceMode,
-                                    onRetry = { onStartVoiceMode?.invoke() },
-                                )
-                                androidx.compose.material3.HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            }
-                        }
-                        // 必须在 TextInputRow 外面：单行布局的按钮以 TextInputRow 整体高度居中，
-                        // 提示条排在 TextField 之前会把按钮顶到输入框上部
-                        AnimatedVisibility(
-                            visible = state.isEditing(),
-                            enter = rowEnter,
-                            exit = rowExit,
-                        ) {
-                            Box(Modifier.padding(bottom = 8.dp)) {
-                                EditingBanner(
-                                    state = state,
-                                    shape = innerShape,
-                                    onEditReasoning = { isEditingReasoning = true },
-                                    queueEdit = editingQueue,
-                                    onCancel = {
-                                        if (editingQueue) onCancelQueueEdit()
-                                        else if (state.isEditing()) state.clearInput()
-                                    },
-                                )
-                            }
-                        }
+            }
+            AnimatedVisibility(
+                visible = expanded && state.isEditing(),
+                enter = rowEnter,
+                exit = rowExit,
+            ) {
+                Box(Modifier.padding(bottom = 8.dp)) {
+                    EditingBanner(
+                        state = state,
+                        shape = innerShape,
+                        onEditReasoning = { isEditingReasoning = true },
+                        queueEdit = editingQueue,
+                        onCancel = {
+                            if (editingQueue) onCancelQueueEdit()
+                            else if (state.isEditing()) state.clearInput()
+                        },
+                    )
+                }
+            }
 
-                        Surface(
+            ChatInputContainer(
+                appearance = if (singleLine) fabAppearance(status, draft, dictating) else null,
+                expanded = expanded,
+                editorShape = containerShape,
+                color = containerColor,
+                haze = hazeState,
+                settings = settings.displaySetting,
+                audioInput = audioInput,
+                onClick = {
+                    if (dictating) toggleFabMic() else {
+                        intent = InputIntent.Automatic
+                        state.requestGuidanceFocus = true
+                    }
+                },
+                onHold = if (mic) toggleFabMic else null,
+            ) { ready ->
+                Column(
+                    modifier = if (singleLine) Modifier.padding(8.dp) else Modifier.padding(
+                        horizontal = settings.displaySetting.inputPadding.dp,
+                        vertical = 4.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
+                        settings.getQuickMessagesOfAssistant(assistant)
+                    }
+                    val asrButton: @Composable () -> Unit = {
+                        if (mic) AsrButton(
+                            state = if (audioInput) ASRState(
+                                status = if (recorder.active) ASRStatus.Listening else ASRStatus.Idle,
+                                isAvailable = true,
+                            ) else asrState,
+                            audioInput = audioInput,
+                            onClick = toggleMic,
+                        )
+                    }
+                    val interjectButton: @Composable () -> Unit = {
+                        if (actions.interject && !recorder.active) {
+                            InterjectAction(actions, 36.dp, true, onInterjectClick) { showQueue = true }
+                        }
+                    }
+                    val sendButton: @Composable () -> Unit = {
+                        AnimatedVisibility(
+                            visible = !recording,
+                            enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(animationSpec = rememberSpatialSpec<Float>()),
+                            exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(animationSpec = rememberSpatialSpec<Float>()),
+                        ) {
+                            SendButton(
+                                showStop = actions.stop,
+                                saving = editingQueue,
+                                empty = !actions.draft,
+                                onClick = { sendMessage() },
+                                onLongClick = if (actions.stop) onCancelClick else ::sendMessageWithoutAnswer,
+                            )
+                        }
+                    }
+                    val reasoningButton: @Composable () -> Unit = {
+                        if (chatModel?.abilities?.contains(ModelAbility.REASONING) == true) {
+                            ReasoningButton(
+                                modelName = chatModel.displayName,
+                                onOpenModelList = onOpenModelList,
+                                reasoningLevel = assistant.reasoningLevel,
+                                onUpdateReasoningLevel = {
+                                    onUpdateAssistant(assistant.copy(reasoningLevel = it))
+                                },
+                                onlyIcon = true,
+                                useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
+                            )
+                        }
+                    }
+
+                    if (singleLine) {
+                        val modelName = chatModel?.displayName
+                        val expandedPlaceholder = if (modelName != null) {
+                            stringResource(R.string.chat_input_placeholder_expanded, modelName)
+                        } else {
+                            stringResource(R.string.chat_input_placeholder)
+                        }
+                        val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
+                        TextInputRow(
+                            state = state,
+                            assistant = assistant,
+                            completionProviders = completionProviders,
+                            onSendMessage = { sendMessage() },
+                            modifier = Modifier.weight(1f, fill = false),
+                            showQuickMessageButton = false,
+                            compact = true,
+                            editorScroll = editorScroll,
+                            placeholder = { MorphingPlaceholder(expandedPlaceholder) },
+                            onFocusChange = { fieldFocused = it },
+                        )
+                        ComposerRow(
+                            actions = actions,
+                            ready = ready,
+                            mic = mic,
+                            recording = recording,
+                            audioInput = audioInput,
+                            toggleMic = toggleMic,
+                            cancel = onCancelClick,
+                            send = { sendMessage() },
+                            holdSend = { sendMessageWithoutAnswer() },
+                            interject = onInterjectClick,
+                            openQueue = { showQueue = true },
+                            more = { width ->
+                                AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
+                            },
+                            holdModel = onOpenModelList,
+                            tapModel = {
+                                if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
+                            },
+                            hasReasoning = reasoningSupported,
+                            model = {
+                                ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
+                            },
+                            quick = { width, last ->
+                                QuickMessageButton(
+                                    quickMessages, guideMessages, state, onAddGuidance,
+                                    onSendAsGuidance, width, last,
+                                )
+                            },
+                        )
+                    } else {
+                        TextInputRow(
+                            modifier = Modifier.weight(1f, fill = false),
+                            state = state,
+                            assistant = assistant,
+                            completionProviders = completionProviders,
+                            onSendMessage = { sendMessage() },
+                            guideMessages = guideMessages,
+                            onAddGuidance = onAddGuidance,
+                            onSendAsGuidance = onSendAsGuidance,
+                        )
+
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onSizeChanged { size ->
-                                    // 只记完全收起时的高度；展开到一半的高度不能当基准
-                                    if (expandProgress.value == 0f) collapsedCardHeightPx = size.height
-                                    cardHeightPx = size.height
-                                }
-                                .then(if (singleLine) Modifier.drawBehind {
-                                    val half = 0.75.dp.toPx()
-                                    drawRoundRect(
-                                        color = outline, topLeft = Offset(-half, -half),
-                                        size = Size(size.width + 2 * half, size.height + 2 * half),
-                                        cornerRadius = CornerRadius(32.dp.toPx() + half), style = Stroke(2 * half),
-                                    )
-                                } else Modifier)
-                                .clip(containerShape)
-                                .chatInputHaze(
-                                    hazeState = hazeState,
-                                    displaySetting = settings.displaySetting,
-                                    containerColor = containerColor,
-                                    shape = containerShape,
-                                ),
-                            shape = containerShape,
-                            tonalElevation = 0.dp,
-                            border = if (singleLine) null else BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            ),
-                            // 着色由材质层统一叠在模糊之上，这里保持透明，避免叠成两倍浓度
-                            color = if (settings.displaySetting.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
-                                containerColor
-                            } else {
-                                Color.Transparent
-                            },
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Column(
-                                modifier = if (singleLine) Modifier.padding(8.dp) else Modifier.padding(
-                                    horizontal = settings.displaySetting.inputPadding.dp,
-                                    vertical = 4.dp,
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
-                                    settings.getQuickMessagesOfAssistant(assistant)
+                                IconButton(
+                                    onClick = onOpenModelList,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    ChatInputModelIcon(chatModel)
                                 }
-                                // 录音中熄屏会截断语音输入；两种情况共用一个，各放一个的话先结束的那个会清掉亮屏标记
-                                if (loading || recording) {
-                                    KeepScreenOn()
-                                }
-                                val toggleAsr: () -> Unit = {
-                                    when (asrState.status) {
-                                        ASRStatus.Listening -> asr.stop()
-                                        ASRStatus.Idle, ASRStatus.Error -> {
-                                            if (!asrPermission.allRequiredPermissionsGranted) {
-                                                asrPermission.requestPermissions()
-                                            } else {
-                                                asrBaseText = state.textContent.text.toString()
-                                                asr.start { transcript ->
-                                                    val spacer =
-                                                        if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
-                                                    state.setMessageText(asrBaseText + spacer + transcript)
-                                                }
-                                            }
-                                        }
-                                        ASRStatus.Connecting, ASRStatus.Stopping -> {}
-                                    }
-                                }
-                                val toggleMic = if (audioInput) toggleRecording else toggleAsr
-                                val mic = !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
-                                val asrButton: @Composable () -> Unit = {
-                                    if (mic) AsrButton(
-                                        state = if (audioInput) ASRState(
-                                            status = if (recorder.active) ASRStatus.Listening else ASRStatus.Idle,
-                                            isAvailable = true,
-                                        ) else asrState,
-                                        audioInput = audioInput,
-                                        onClick = toggleMic,
-                                    )
-                                }
-                                val interjectButton: @Composable () -> Unit = {
-                                    if (actions.interject && !recorder.active) {
-                                        InterjectAction(actions, 36.dp, true, onInterjectClick) { showQueue = true }
-                                    }
-                                }
-                                val sendButton: @Composable () -> Unit = {
-                                    AnimatedVisibility(
-                                        visible = !recording,
-                                        enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(animationSpec = rememberSpatialSpec<Float>()),
-                                        exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(animationSpec = rememberSpatialSpec<Float>()),
-                                    ) {
-                                        SendButton(
-                                            showStop = actions.stop,
-                                            saving = editingQueue,
-                                            empty = !actions.draft,
-                                            onClick = { sendMessage() },
-                                            onLongClick = if (actions.stop) onCancelClick else ::sendMessageWithoutAnswer,
-                                        )
-                                    }
-                                }
-                                val reasoningButton: @Composable () -> Unit = {
-                                    if (chatModel?.abilities?.contains(ModelAbility.REASONING) == true) {
-                                        ReasoningButton(
-                                            modelName = chatModel.displayName,
-                                            onOpenModelList = onOpenModelList,
-                                            reasoningLevel = assistant.reasoningLevel,
-                                            onUpdateReasoningLevel = {
-                                                onUpdateAssistant(assistant.copy(reasoningLevel = it))
-                                            },
-                                            onlyIcon = true,
-                                            useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
-                                        )
-                                    }
-                                }
-
-                                if (singleLine) {
-                                    // 文字带升到上一行，下一行的按钮组留在原地不动
-                                    // 卡片左右内边距变大时，把输入框自己的内缩减回去，
-                                    // 文字可用宽度保持不变，行数就不会因为拖滑块而变
-                                    val collapsedPlaceholder = stringResource(R.string.chat_input_placeholder)
-                                    val modelName = chatModel?.displayName
-                                    val expandedPlaceholder = if (modelName != null) {
-                                        stringResource(R.string.chat_input_placeholder_expanded, modelName)
-                                    } else {
-                                        collapsedPlaceholder
-                                    }
-                                    val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
-                                    ComposerRow(
-                                        actions = actions,
-                                        progress = expandProgress,
-                                        mic = mic,
-                                        recording = recording,
-                                        audioInput = audioInput,
-                                        toggleMic = toggleMic,
-                                        cancel = onCancelClick,
-                                        send = { sendMessage() },
-                                        holdSend = { sendMessageWithoutAnswer() },
-                                        interject = onInterjectClick,
-                                        openQueue = { showQueue = true },
-                                        more = { width ->
-                                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
-                                        },
-                                        holdModel = onOpenModelList,
-                                        tapModel = {
-                                            if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
-                                        },
-                                        hasReasoning = reasoningSupported,
-                                        model = {
-                                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
-                                        },
-                                        quick = { width, last ->
-                                            QuickMessageButton(
-                                                quickMessages, guideMessages, state, onAddGuidance,
-                                                onSendAsGuidance, width, last,
-                                            )
-                                        },
-                                    ) { start, end ->
-                                        TextInputRow(
-                                            state = state,
-                                            assistant = assistant,
-                                            completionProviders = completionProviders,
-                                            onSendMessage = { sendMessage() },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            showQuickMessageButton = false,
-                                            guideMessages = guideMessages,
-                                            onAddGuidance = onAddGuidance,
-                                            onSendAsGuidance = onSendAsGuidance,
-                                            singleLineExpansion = SingleLineExpansion(
-                                                progress = expandProgress,
-                                                collapsedStart = start,
-                                                collapsedEnd = end,
-                                                bottom = expansionHeight,
-                                            ),
-                                            placeholder = {
-                                                MorphingPlaceholder(
-                                                    target = if (expanded) {
-                                                        expandedPlaceholder
-                                                    } else {
-                                                        collapsedPlaceholder
-                                                    },
-                                                )
-                                            },
-                                            onFocusChange = { focused ->
-                                                fieldFocused = focused
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    TextInputRow(
-                                        modifier = Modifier.weight(1f, fill = false),
-                                        state = state,
-                                        assistant = assistant,
-                                        completionProviders = completionProviders,
-                                        onSendMessage = { sendMessage() },
-                                        guideMessages = guideMessages,
-                                        onAddGuidance = onAddGuidance,
-                                        onSendAsGuidance = onSendAsGuidance,
-                                    )
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            IconButton(
-                                                onClick = onOpenModelList,
-                                                modifier = Modifier.size(48.dp),
-                                            ) {
-                                                ChatInputModelIcon(chatModel)
-                                            }
-                                            reasoningButton()
-                                        }
-
-                                        AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions)
-
-                                        asrButton()
-                                        interjectButton()
-                                        sendButton()
-                                    }
-                                }
+                                reasoningButton()
                             }
+
+                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions)
+
+                            asrButton()
+                            interjectButton()
+                            sendButton()
                         }
                     }
                 }
             }
-
         }
     }
 

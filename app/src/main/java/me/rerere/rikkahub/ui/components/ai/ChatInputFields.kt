@@ -7,6 +7,8 @@ import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,7 +43,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,18 +57,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
@@ -95,16 +92,6 @@ import me.rerere.ui.components.AnimatedBasicAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.compose.koinInject
 
-internal fun composerVerticalPadding(lineHeight: Dp, progress: Float): Dp =
-    lerp(((48.dp - lineHeight) / 2f).coerceAtLeast(0.dp), 8.dp, progress)
-
-internal data class SingleLineExpansion(
-    val progress: State<Float>,
-    val collapsedStart: Dp,
-    val collapsedEnd: Dp,
-    val bottom: Dp,
-)
-
 @Composable
 internal fun TextInputRow(
     state: ChatInputState,
@@ -116,10 +103,8 @@ internal fun TextInputRow(
     guideMessages: List<QuickMessage> = emptyList(),
     onAddGuidance: (QuickMessage) -> Unit = {},
     onSendAsGuidance: () -> Unit = {},
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    // 单行布局的内边距随展开进度逐帧变化。把进度放在这里读，
-    // 重组范围只到输入框，不会把整个 ChatInput（清单/按钮行）每帧重组
-    singleLineExpansion: SingleLineExpansion? = null,
+    editorScroll: ScrollState = rememberScrollState(),
+    compact: Boolean = false,
     placeholder: (@Composable () -> Unit)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
 ) {
@@ -231,14 +216,6 @@ internal fun TextInputRow(
             }
         }
 
-        val fieldContentPadding = singleLineExpansion?.let { expansion ->
-            val progress = expansion.progress.value
-            PaddingValues(
-                start = lerp(expansion.collapsedStart, 0.dp, progress),
-                end = lerp(expansion.collapsedEnd, 0.dp, progress),
-                bottom = expansion.bottom * progress,
-            )
-        } ?: contentPadding
         val defaultPlaceholder: @Composable () -> Unit = {
             Text(
                 text = stringResource(R.string.chat_input_placeholder),
@@ -246,21 +223,8 @@ internal fun TextInputRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val editorPadding = if (singleLineExpansion == null) {
-            TextFieldDefaults.contentPaddingWithoutLabel()
-        } else {
-            // Measure the empty editor line independently of draft wrapping and animation frames.
-            val style = LocalTextStyle.current
-            val measurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val lineHeight = remember(measurer, style, density) {
-                with(density) { measurer.measure(text = "", style = style).size.height.toDp() }
-            }
-            PaddingValues(
-                horizontal = 6.dp,
-                vertical = composerVerticalPadding(lineHeight, singleLineExpansion.progress.value),
-            )
-        }
+        val editorPadding = if (compact) PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            else TextFieldDefaults.contentPaddingWithoutLabel()
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(state, state.requestGuidanceFocus) {
@@ -276,11 +240,8 @@ internal fun TextInputRow(
             contentPadding = editorPadding,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(fieldContentPadding)
+                .heightIn(max = 200.dp)
                 .animateContentSize(animationSpec = spring(dampingRatio = 1f, stiffness = 1200f))
-                .then(if (singleLineExpansion == null) Modifier else Modifier.heightIn(
-                    max = if (singleLineExpansion.progress.value == 0f) 48.dp else Dp.Infinity,
-                ))
                 .testTag("chat_input")
                 .focusRequester(focusRequester)
                 .contentReceiver(receiveContentListener)
@@ -294,7 +255,8 @@ internal fun TextInputRow(
                 MaterialTheme.shapes.largeIncreased
             },
             placeholder = placeholder ?: defaultPlaceholder,
-            lineLimits = TextFieldLineLimits.MultiLine(),
+            scrollState = editorScroll,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default

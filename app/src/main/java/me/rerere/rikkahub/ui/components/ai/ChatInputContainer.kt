@@ -1,0 +1,126 @@
+package me.rerere.rikkahub.ui.components.ai
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.Dp
+import dev.chrisbanes.haze.HazeState
+import kotlin.math.roundToInt
+import me.rerere.rikkahub.data.datastore.BackgroundEffectType
+import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
+import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+
+// Measure the editor at its final width even while the material surface is changing
+// bounds. Rewrapping a long draft at every intermediate width is prohibitively expensive.
+@Composable
+internal fun ChatInputContainer(
+    appearance: FabAppearance?,
+    expanded: Boolean,
+    editorShape: Shape,
+    color: Color,
+    haze: HazeState,
+    settings: DisplaySetting,
+    audioInput: Boolean,
+    onClick: () -> Unit,
+    onHold: (() -> Unit)?,
+    editor: @Composable (Boolean) -> Unit,
+) {
+    val floating = appearance != null
+    val boundsSpec = rememberFixedSpec<Float>(if (expanded) 280 else 200, ChatInputExpandEasing)
+    val progress by animateFloatAsState(if (expanded) 1f else 0f, boundsSpec, label = "composerBounds")
+    val t = if (floating) progress.coerceIn(0f, 1f) else 1f
+    val side by animateDpAsState(when {
+        appearance?.microphone == true -> 72.dp
+        appearance?.ring == true -> 48.dp
+        else -> FabSize
+    }, rememberSpatialSpec(), label = "composerSide")
+    val radius by animateDpAsState(when {
+        appearance?.microphone == true -> 36.dp
+        appearance?.ring == true -> 24.dp
+        else -> 16.dp
+    }, rememberSpatialSpec(), label = "composerRadius")
+    val tint by animateColorAsState(if (appearance == null) color else fabColor(appearance), rememberEffectsSpec())
+    val shape = if (floating) RoundedCornerShape(lerp(radius, 32.dp, t)) else editorShape
+    val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) color else Color.Transparent
+    val background = if (floating) androidx.compose.ui.graphics.lerp(tint, editorColor, t) else editorColor
+    val border = MaterialTheme.colorScheme.outlineVariant
+    // Also guard against a double tap when the system disables animations.
+    var armed by remember(expanded) { mutableStateOf(!floating) }
+    LaunchedEffect(expanded, floating) {
+        if (expanded && floating) {
+            kotlinx.coroutines.delay(250)
+            armed = true
+        }
+    }
+    val mounted = expanded || t > 0f
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
+        val inset = ((80.dp - side) / 2f).coerceAtLeast(0.dp) * (1f - t)
+        // Reserve the ring outside the surface without narrowing the editor's constraints.
+        val bounds = if (!floating) Modifier else Modifier.fabInset(inset)
+        Surface(
+            modifier = bounds.clip(shape)
+                .then(if (mounted) Modifier.chatInputHaze(haze, settings, color, shape) else Modifier),
+            shape = shape,
+            border = if (floating) BorderStroke(1.5.dp, border.copy(alpha = t)) else BorderStroke(1.dp, border.copy(alpha = 0.5f)),
+            color = background,
+        ) {
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val child = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val start = side.toPx()
+                    val w = constraints.constrainWidth((start + (child.width - start) * t).roundToInt())
+                    val h = constraints.constrainHeight((start + (child.height - start) * t).roundToInt())
+                    layout(w, h) { child.placeRelative(w - child.width, h - child.height) }
+                },
+            ) {
+                if (mounted) {
+                    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
+                        editor(expanded && armed && progress == 1f)
+                    }
+                }
+            }
+        }
+        if (appearance != null && t < 1f) {
+            Box(Modifier.padding(8.dp)) {
+                ChatInputFab(appearance, tint, { t }, audioInput, onClick, onHold, !expanded)
+            }
+        }
+    }
+}
+
+private fun Modifier.fabInset(inset: Dp): Modifier = layout { measurable, constraints ->
+    val child = measurable.measure(constraints)
+    val gap = inset.roundToPx()
+    val width = constraints.constrainWidth(child.width + gap * 2)
+    val height = constraints.constrainHeight(child.height + gap * 2)
+    layout(width, height) {
+        child.placeRelative((width - child.width) / 2, (height - child.height) / 2)
+    }
+}

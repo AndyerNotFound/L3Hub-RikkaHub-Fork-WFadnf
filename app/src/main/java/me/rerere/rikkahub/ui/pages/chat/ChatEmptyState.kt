@@ -48,6 +48,7 @@ internal fun EmptyChatContent(
     motion: ChatEmptyTransition,
     contentAlpha: Float,
     scrollEnabled: Boolean,
+    deferIme: Boolean,
     // 英雄卡底边的窗口坐标：输入框的抬升量按它算，不靠屏幕高度和若干 dp 猜
     onHeroPlaced: (Float) -> Unit,
 ) {
@@ -72,7 +73,7 @@ internal fun EmptyChatContent(
                     .graphicsLayer {
                         // 键盘单独走绘制期位移：英雄卡和整页布局不跟着键盘每帧重排，
                         // 输入区在下面读同一个 inset 一起上移，两者不会差一帧
-                        translationY = -(imeInsets.getBottom(this) / 2f)
+                        translationY = if (!deferIme) 0f else -(imeInsets.getBottom(this) / 2f)
                             .roundToInt().toFloat()
                         val hidden = (motion.fraction * 2f).coerceAtMost(1f)
                         alpha = contentAlpha * (1f - hidden)

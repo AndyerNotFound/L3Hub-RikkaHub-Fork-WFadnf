@@ -36,6 +36,8 @@ import me.rerere.hugeicons.stroke.Voice
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 
+internal val ComposerButtonSize = 45.dp
+
 internal data class ComposerActions(
     val running: Boolean,
     val draft: Boolean,
@@ -81,8 +83,8 @@ internal fun JoinedAction(
         }
     }
     val motion = spring<Dp>(dampingRatio = 1f, stiffness = if (down) 1200f else 480f)
-    val start by animateDpAsState(if (first || down) 24.dp else 4.dp, motion)
-    val end by animateDpAsState(if (last || down) 24.dp else 4.dp, motion)
+    val start by animateDpAsState(if (first || down) ComposerButtonSize / 2 else 4.dp, motion)
+    val end by animateDpAsState(if (last || down) ComposerButtonSize / 2 else 4.dp, motion)
     val colors = MaterialTheme.colorScheme
     val (bg, fg) = when {
         stop -> colors.error to colors.onError
@@ -92,7 +94,7 @@ internal fun JoinedAction(
     val background by animateColorAsState(bg, tween(160))
     val foreground by animateColorAsState(fg, tween(160))
     Box(
-        modifier.width(width).height(48.dp)
+        modifier.width(width).height(ComposerButtonSize)
             .clip(RoundedCornerShape(start, end, end, start))
             .background(background.copy(alpha = if (primary) 1f else 0.64f))
             .semantics { if (toggled != null) selected = toggled }
@@ -115,7 +117,7 @@ private fun reveal(visible: Boolean): Float {
 @Composable
 internal fun ComposerRow(
     actions: ComposerActions,
-    progress: State<Float>,
+    ready: Boolean,
     mic: Boolean,
     recording: Boolean,
     audioInput: Boolean,
@@ -131,20 +133,18 @@ internal fun ComposerRow(
     hasReasoning: Boolean,
     model: @Composable () -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
-    field: @Composable (Dp, Dp) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val sending = reveal(actions.send && !recording)
         val recordingSlot = reveal(mic)
         val interrupt = reveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
-        val unit = 48.dp
+        val unit = ComposerButtonSize
         val right = unit + (unit + 2.dp) * extras
         val modelBase by animateDpAsState(if (hasReasoning) 72.dp else unit, tween(180))
         val left = unit + modelBase + 4.dp
         val rowWidth = maxOf(maxWidth, left + right)
         val spare = rowWidth - left - right
-        field(left, right + 2.dp)
         val overflow = if (rowWidth > maxWidth) {
             Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
         } else Modifier
@@ -152,7 +152,7 @@ internal fun ComposerRow(
             more(unit)
             Spacer(Modifier.width(2.dp))
             JoinedAction(
-                modelBase + spare * progress.value, false, true,
+                modelBase + spare, false, true,
                 click = tapModel, hold = holdModel,
             ) {
                 model()
@@ -173,10 +173,10 @@ internal fun ComposerRow(
             if (sending > 0f) {
                 Spacer(Modifier.width(2.dp * sending))
                 JoinedAction(
-                    unit * sending, false, true, click = { if (actions.tapSends) send() },
+                    unit * sending, false, true, click = if (actions.stop) cancel else send,
                     modifier = Modifier.testTag("chat_send_button"),
-                    hold = if (actions.stop) cancel else holdSend,
-                    enabled = actions.send, primary = true, stop = actions.stop,
+                    hold = if (actions.stop) null else holdSend,
+                    enabled = actions.send && (!actions.stop || ready), primary = true, stop = actions.stop,
                 ) {
                     AnimatedContent(actions.stop to actions.editingQueue, transitionSpec = {
                         slideInVertically(tween(180)) { it } togetherWith slideOutVertically(tween(180)) { -it }

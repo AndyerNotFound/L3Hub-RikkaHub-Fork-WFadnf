@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,27 +39,6 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.appButtonShadow
-
-/**
- * 空会话输入区的槽位最小高度。
- *
- * [minHeightPx] 会读到卡片和输入框的实测高度，这些值都是在测量阶段写回来的：放在组合阶段读，
- * 收放动画的每一帧都会让整个 [ChatInput] 重组一次（清单、按钮行全在内）；
- * 放到测量阶段读，最多多跑一次测量，组合不参与。
- *
- * 子项按原约束量，不把槽位当 minHeight 传下去：卡片顶边钉在槽位顶部，
- * 高出来的部分留在它下面，槽位高度不会反过来改变子项自己的测量结果。
- */
-internal fun Modifier.cardSlotMinHeight(minHeightPx: () -> Int): Modifier =
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-        val height = placeable.height
-            .coerceAtLeast(minHeightPx())
-            .coerceIn(constraints.minHeight, constraints.maxHeight)
-        layout(placeable.width, height) {
-            placeable.place(0, 0)
-        }
-    }
 
 @Composable
 internal fun SendButton(
