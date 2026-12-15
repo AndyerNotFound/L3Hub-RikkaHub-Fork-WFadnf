@@ -1,0 +1,11 @@
+<resources>
+    <string name="usage_group">用量与统计</string>
+    <string name="usage_gestures">点按查看会话用量，长按打开统计页面。</string>
+    <string name="usage_placement">统计栏位置</string>
+    <string name="usage_auto">自动</string>
+    <string name="usage_follow">跟随消息</string>
+    <string name="usage_fixed">固定底部</string>
+    <string name="usage_numbers">数字格式</string>
+    <string name="usage_full">完整</string>
+    <string name="usage_compact">紧凑</string>
+</resources>

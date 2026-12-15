@@ -1,6 +1,5 @@
 """Non-compiling guards for the shared conversation usage entrypoint."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -11,16 +10,16 @@ CALLBACK = "onShowConversationUsage"
 
 
 class ChatUsageEntrypointsTest(unittest.TestCase):
-    def test_page_passes_one_usage_action_to_input_and_message_list(self):
+    def test_page_passes_one_usage_action_to_meter_and_message_list(self):
         source = (CHAT / "ChatPage.kt").read_text()
         self.assertIn(
             f"val {CALLBACK} = {{ openPane(ChatSidePane.Usage) }}",
             source,
         )
         self.assertEqual(1, source.count("openPane(ChatSidePane.Usage)"))
-        input_content = source.split("ChatInput(", 1)[1].split("ChatList(", 1)[0]
+        meter = source.split("ContextUsageMeter(", 1)[1]
         message_list = source.split("ChatList(", 1)[1]
-        self.assertIn(f"onShowUsage = {CALLBACK},", input_content)
+        self.assertIn(f"onShowUsage = {CALLBACK},", meter)
         self.assertIn(f"{CALLBACK} = {CALLBACK}.takeUnless {{ reading }},", message_list)
         self.assertIn("val reading = view == ChatPageView.Reading", source)
 
@@ -47,19 +46,17 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
             rf"{CALLBACK}\(\)\s*\}} else \{{\s*showUsage = true",
         )
 
-    def test_long_press_routes_to_stats_and_current_model_test(self):
-        line = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
-        self.assertIn("onLongClick = { navController.navigate(Screen.Stats) }", line)
-        composer = (UI / "components/ai/ChatInput.kt").read_text()
-        self.assertIn("chatModel.findModelProviderFromList(settings.providers)", composer)
-        self.assertRegex(composer, r"onTestModel = .*showTestSheet = true")
-        sheet = composer.split("ProviderConnectionTestSheet(", 1)[1].split(")", 1)[0]
-        self.assertIn("visible = showTestSheet,", sheet)
-        self.assertIn("internalProvider = provider,", sheet)
-        self.assertIn("initialModel = chatModel,", sheet)
-        self.assertIn("onDismissRequest = { showTestSheet = false }", sheet)
-        tester = (UI / "pages/setting/components/ProviderConnectionTester.kt").read_text()
-        self.assertIn("initialModel ?: internalProvider.models.firstOrNull", tester)
+    def test_long_press_transforms_message_and_meter_to_stats(self):
+        host = (UI / 'activity/SettingsCardActivity.kt').read_text()
+        self.assertIn('STATS -> Screen.Stats', host)
+        self.assertIn('rememberContainerLauncher(STATS)', host)
+        self.assertIn('name == STATS', host)
+        self.assertIn('LocalStatsLauncher provides launchStats', (CHAT / 'ChatPage.kt').read_text())
+        for path in (MESSAGE / 'ChatMessageNerdLine.kt', UI / 'components/ai/ContextUsageMeter.kt'):
+            source = path.read_text()
+            self.assertIn('LocalStatsLauncher.current', source)
+            self.assertIn('.then(source.modifier)', source)
+            self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
 
     def test_standalone_previews_keep_the_existing_message_details(self):
         source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
@@ -90,10 +87,10 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertIn("messages = conversationState.value.currentMessages,", pane)
         self.assertIn("contextLength = chatModel?.effectiveContextWindow,", pane)
 
-    def test_bar_and_ring_keep_the_same_input_usage_action(self):
-        source = (UI / "components/ai/ContextUsageMeter.kt").read_text()
-        self.assertEqual(2, source.count("onTestModel = onTestModel,"))
-        self.assertEqual(2, len(re.findall(r"onShowUsage = onShowUsage,", source)))
+    def test_one_tap_action_and_no_model_test_on_hold(self):
+        source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
+        self.assertEqual(1, source.count('onClick = onShowUsage,'))
+        self.assertNotIn('onTestModel', source)
 
 
 if __name__ == "__main__":

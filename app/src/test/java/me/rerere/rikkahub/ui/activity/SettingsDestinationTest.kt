@@ -9,6 +9,7 @@ import org.junit.Test
 class SettingsDestinationTest {
     @Test
     fun `settings home and registered subpages are distinct destinations`() {
+        assertEquals(Screen.Stats, settingsDestination("chat.statistics"))
         assertEquals(Screen.Setting, settingsDestination("settings.home"))
         assertEquals(Screen.SettingPreferences, settingsDestination(SettingsEntry.Preferences.name))
         SettingsEntry.entries.forEach { entry ->

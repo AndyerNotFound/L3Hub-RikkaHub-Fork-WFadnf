@@ -34,14 +34,15 @@ import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.JsonInstant
 import org.koin.android.ext.android.inject
 
+private const val STATS = "chat.statistics"
 private const val HOME = "settings.home"
 private const val EXTRA_ENTRY = "settings.entry"
 private const val EXTRA_CHAT = "settings.chat"
 
-internal fun settingsDestination(name: String?): Screen? = if (name == HOME) {
-    Screen.Setting
-} else {
-    SettingsEntry.entries.firstOrNull { it.name == name }?.screen
+internal fun settingsDestination(name: String?): Screen? = when (name) {
+    HOME -> Screen.Setting
+    STATS -> Screen.Stats
+    else -> SettingsEntry.entries.firstOrNull { it.name == name }?.screen
 }
 
 /** 首页和卡片子页分别持有自己的窗口；仅允许打开已登记的站内入口。 */
@@ -55,7 +56,7 @@ class SettingsCardActivity : RouteActivity(), Navigator.ChildHost {
         super.onCreate(savedInstanceState)
         if (isFinishing) return
         val name = entryName ?: return
-        installContainerTransform(if (name == HOME) HOME else SettingsEntry.valueOf(name).transitionName)
+        installContainerTransform(if (name == HOME || name == STATS) name else SettingsEntry.valueOf(name).transitionName)
     }
 
     override fun close() {
@@ -92,6 +93,18 @@ internal fun rememberSettingsResultHandler(): (ActivityResult) -> Unit {
             if (chat != null) navigator.navigateToChat(chat)
             if (!activity.isFinishing && language != AppLanguage.currentTag(activity)) activity.recreate()
         }
+    }
+}
+
+// One launcher per chat window, not one ActivityResult registration per lazy item.
+internal val LocalStatsLauncher = androidx.compose.runtime.staticCompositionLocalOf<((ContainerSource) -> Unit)?> { null }
+
+@Composable
+internal fun rememberStatsLauncher(): (ContainerSource) -> Unit {
+    val activity = checkNotNull(LocalActivity.current)
+    val launch by androidx.compose.runtime.rememberUpdatedState(rememberContainerLauncher(STATS) {})
+    return remember(activity) {
+        { source: ContainerSource -> launch(Intent(activity, SettingsCardActivity::class.java).putExtra(EXTRA_ENTRY, STATS), source) }
     }
 }
 

@@ -213,9 +213,16 @@ enum class ConversationSortOrder {
 }
 
 @Serializable
+enum class UsagePlacement { FOLLOW, AUTO, FIXED }
+
+@Serializable
+enum class UsageNumberFormat { AUTO, FULL, COMPACT }
+
+@Serializable
 enum class ContextMeterStyle {
     OFF,
     BAR,
+    // Read existing preferences and imports as a linear meter; never write a new ring selection.
     RING,
 }
 
@@ -380,7 +387,10 @@ data class DisplaySetting(
     val showQuotaBar: Boolean = false,
     // 以二进制量级(Ki/Mi/Gi)显示数量，关闭时按十进制 K/M/B；模型计价的单位也随之切换
     val binaryUnits: Boolean = false,
-    // 输入框上方的上下文预警样式
+    val usagePlacement: UsagePlacement = UsagePlacement.AUTO,
+    val showGenerationSpeed: Boolean = true,
+    val usageNumberFormat: UsageNumberFormat = UsageNumberFormat.AUTO,
+    // OFF disables the meter; BAR and legacy RING both select the linear meter.
     val contextMeterStyle: ContextMeterStyle = ContextMeterStyle.BAR,
     // 使用 L3Hub 的思考强度图标和圆形滑块
     val useL3HubReasoningStyle: Boolean = false,

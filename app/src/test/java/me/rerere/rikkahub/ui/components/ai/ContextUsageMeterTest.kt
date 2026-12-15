@@ -46,38 +46,38 @@ class ContextUsageMeterTest {
         val input = compose.onNodeWithText("Input", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val output = compose.onNodeWithText("Output", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(output.top > input.top)
-        compose.onNodeWithText("250 / 1K · 25%", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("128 / 65.5K · 0%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("250 / 1000 · 25%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("128 / 65536 · 0%", useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun `ring keeps input and output side by side at narrow phone width`() {
+    fun `docked bars leave both numbers outside the FAB at narrow phone width`() {
         host(width = 320) {
-            ContextUsageRing(
+            ContextUsageMeter(
                 usage = usage,
                 maxTokens = 1_000,
                 onShowUsage = {},
+                fabOverlap = 1f,
                 speedIndicator = { Box(Modifier.size(30.dp)) },
             )
         }
 
         val input = compose.onNodeWithContentDescription(
-            "Input, 250 / 1K · 25%", useUnmergedTree = true,
+            "Input, 250 / 1000 · 25%", useUnmergedTree = true,
         ).getUnclippedBoundsInRoot()
         val output = compose.onNodeWithContentDescription(
-            "Output, 128 / 65.5K · 0%", useUnmergedTree = true,
+            "Output, 128 / 65536 · 0%", useUnmergedTree = true,
         ).getUnclippedBoundsInRoot()
-        assertEquals(input.top, output.top)
-        assertEquals(input.bottom, output.bottom)
-        assertTrue(input.right <= output.left)
-        compose.onNodeWithText("Input", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Output", useUnmergedTree = true).assertExists()
+        assertTrue(output.top > input.top)
+        assertTrue(input.right <= 240.dp && output.right <= 240.dp)
+        compose.onNodeWithText("Input", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("250 · 25%", useUnmergedTree = true).assertExists()
     }
 
     @Test
     fun `custom output limit changes output percentage without changing input`() {
         host {
-            ContextUsageRing(
+            ContextUsageMeter(
                 usage = usage,
                 maxTokens = 1_000,
                 maxOutputTokens = 512,
@@ -86,7 +86,7 @@ class ContextUsageMeterTest {
         }
 
         compose.onNodeWithContentDescription(
-            "Input, 250 / 1K · 25%", useUnmergedTree = true,
+            "Input, 250 / 1000 · 25%", useUnmergedTree = true,
         ).assertExists()
         compose.onNodeWithContentDescription(
             "Output, 128 / 512 · 25%", useUnmergedTree = true,
@@ -94,10 +94,10 @@ class ContextUsageMeterTest {
     }
 
     @Test
-    fun `clicking the paired rings opens usage once`() {
+    fun `clicking the meter opens usage once`() {
         var openings = 0
         host {
-            ContextUsageRing(usage = usage, maxTokens = 1_000, onShowUsage = { openings++ })
+            ContextUsageMeter(usage = usage, maxTokens = 1_000, onShowUsage = { openings++ })
         }
 
         compose.onNode(hasClickAction()).performClick()
@@ -105,16 +105,16 @@ class ContextUsageMeterTest {
     }
 
     @Test
-    fun `missing usage shows two empty rings`() {
+    fun `missing usage shows two empty bars`() {
         host {
-            ContextUsageRing(usage = null, maxTokens = 1_000, onShowUsage = {})
+            ContextUsageMeter(usage = null, maxTokens = 1_000, onShowUsage = {})
         }
 
         compose.onNodeWithContentDescription(
-            "Input, 0 / 1K · 0%", useUnmergedTree = true,
+            "Input, 0 / 1000 · 0%", useUnmergedTree = true,
         ).assertExists()
         compose.onNodeWithContentDescription(
-            "Output, 0 / 65.5K · 0%", useUnmergedTree = true,
+            "Output, 0 / 65536 · 0%", useUnmergedTree = true,
         ).assertExists()
     }
 
@@ -132,9 +132,10 @@ class ContextUsageMeterTest {
     }
 
     @Test
-    fun `ring does not show MAX warning when only input plus output reaches MAX`() {
+    fun `docked bar does not show MAX warning when only input plus output reaches MAX`() {
         host {
-            ContextUsageRing(
+            ContextUsageMeter(
+                fabOverlap = 1f,
                 usage = TokenUsage(promptTokens = 700, completionTokens = 400),
                 maxTokens = 1_000,
                 onShowUsage = {},
@@ -158,9 +159,10 @@ class ContextUsageMeterTest {
     }
 
     @Test
-    fun `ring shows MAX warning when input reaches MAX with no output`() {
+    fun `docked bar shows MAX warning when input reaches MAX with no output`() {
         host {
-            ContextUsageRing(
+            ContextUsageMeter(
+                fabOverlap = 1f,
                 usage = TokenUsage(promptTokens = 1_000),
                 maxTokens = 1_000,
                 onShowUsage = {},

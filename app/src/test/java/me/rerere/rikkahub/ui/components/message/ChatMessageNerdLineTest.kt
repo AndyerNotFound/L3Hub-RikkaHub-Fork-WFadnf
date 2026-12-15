@@ -82,6 +82,23 @@ class ChatMessageNerdLineTest {
     }
 
     @Test
+    fun `following tracks and token header share one click target`() {
+        var openings = 0
+        host {
+            ContextUsageMeter(
+                usage = message.usage,
+                maxTokens = 1_000,
+                latestMessage = message,
+                onShowUsage = { openings++ },
+            )
+        }
+        compose.onNodeWithText("Input", useUnmergedTree = true).assertExists()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        compose.onNode(hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(1, openings) }
+    }
+
+    @Test
     fun `recomposition uses the current conversation action`() {
         var firstOpenings = 0
         var currentOpenings = 0

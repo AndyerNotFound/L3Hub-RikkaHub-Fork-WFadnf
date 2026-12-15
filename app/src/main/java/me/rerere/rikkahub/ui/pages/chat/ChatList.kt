@@ -193,6 +193,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
+    usageAnchors: UsageAnchors?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
@@ -307,6 +308,7 @@ internal fun ChatList(
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
+                    usageAnchors = usageAnchors,
                     onUserScroll = onUserScroll,
                     chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
@@ -396,6 +398,7 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
+    usageAnchors: UsageAnchors?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
@@ -804,6 +807,7 @@ private fun ChatListNormal(
                                         onShowConversationUsage = onShowConversationUsage,
                                         hazeState = bubbleHazeState,
                                         conversationId = conversationId,
+                                        showUsageLine = index != lastMessageIndex || usageAnchors?.followsMessage != true,
                                         lastMessage = index == lastMessageIndex,
                                         joinedToPrevious = joinedToPrevious,
                                         joinedToNext = joinedToNext,
@@ -813,6 +817,7 @@ private fun ChatListNormal(
                         }
                         // 加载行计入内容高度，置顶所需的空白只补在它下方。
                         if (index == lastMessageIndex) {
+                            usageAnchors?.MessageSlot(node.currentMessage, onShowConversationUsage)
                             ReplyLoadingRow(loading, processingStatus)
                         }
                     }

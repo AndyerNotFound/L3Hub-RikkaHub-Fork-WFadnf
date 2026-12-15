@@ -20,78 +20,49 @@ class ChatTokenMeterTest(unittest.TestCase):
         cls.bar = cls.source.split("\nfun ContextUsageMeter(", 1)[1].split(
             "\n@Composable", 1
         )[0]
-        cls.ring = cls.source.split("\nfun ContextUsageRing(", 1)[1].split(
-            "\n@Composable", 1
-        )[0]
-        cls.switcher = cls.source.split("\nfun ContextMeterSwitcher(", 1)[1]
 
-    def test_bar_stacks_two_rows_with_separate_counts_and_limits(self):
-        column = self.bar.split("        Column(", 1)[1].split("if (limitReached)", 1)[0]
-        self.assertEqual(2, column.count("ContextMeterRow("))
-        self.assertIn("R.string.chat_page_context_meter_input", column)
-        self.assertIn("used = (usage?.promptTokens ?: 0).coerceAtLeast(0),", column)
-        self.assertIn("limit = maxTokens,", column)
-        self.assertIn("R.string.chat_page_context_meter_output", column)
-        self.assertIn("used = (usage?.completionTokens ?: 0).coerceAtLeast(0),", column)
-        self.assertIn("limit = maxOutputTokens,", column)
-        self.assertEqual(1, self.bar.count("speedIndicator?.invoke()"))
+    def test_tracks_keep_independent_checkpoint_aware_limits(self):
+        self.assertEqual(self.bar.count('ContextMeterRow('), 2)
+        self.assertIn('usage?.promptTokens ?: 0', self.bar)
+        self.assertIn('usage?.completionTokens ?: 0', self.bar)
+        self.assertIn('maxOutputTokens.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT_TOKENS', self.bar)
+        self.assertIn('isContextLimitReached(usage?.promptTokens, maxTokens)', self.bar)
+        self.assertIn('R.string.chat_page_context_limit_reached', self.bar)
+        self.assertIn('contextUsageFraction(used, limit)', self.source)
+        self.assertIn('contentDescription = description', self.source)
+        self.assertIn('$label, $used / $limit · $percent', self.source)
 
-    def test_ring_places_input_and_output_in_the_same_row_not_stacked(self):
-        row = self.ring.split("        Row(", 1)[1].split("if (limitReached)", 1)[0]
-        self.assertEqual(2, row.count("TokenUsageRingStat("))
-        self.assertEqual(2, row.count("modifier = Modifier.weight(1f),"))
-        self.assertNotIn("Column(", row)
-        self.assertIn("R.string.chat_page_context_meter_input", row)
-        self.assertIn("used = (usage?.promptTokens ?: 0).coerceAtLeast(0),", row)
-        self.assertIn("limit = maxTokens,", row)
-        self.assertIn("R.string.chat_page_context_meter_output", row)
-        self.assertIn("used = (usage?.completionTokens ?: 0).coerceAtLeast(0),", row)
-        self.assertIn("limit = maxOutputTokens,", row)
-        self.assertEqual(1, self.ring.count("speedIndicator?.invoke()"))
+    def test_single_linear_meter_replaces_swipe_and_legacy_ring(self):
+        self.assertNotIn('ContextUsageRing', self.source)
+        self.assertNotIn('draggable(', self.source)
+        self.assertIn('WaveProgressBar(', self.source)
+        self.assertIn('80.dp * overlap', self.source)
+        self.assertEqual(self.bar.count('speedIndicator()'), 1)
+        page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
+        self.assertEqual(page.count('ContextUsageMeter('), 1)
+        self.assertIn('display.contextMeterStyle != ContextMeterStyle.OFF', page)
+        self.assertIn('state.conversationState.value.lastContextUsage()', page)
+        self.assertIn('usage = contextUsage,', page)
+        self.assertIn('val contextTokens = contextUsage?.promptTokens', page)
+        self.assertIn('maxOutputTokens = state.currentChatModel?.maxOutputTokens', page)
+        self.assertIn('maxTokens = meterLimit,', page)
+        self.assertNotIn('ContextMeterSwitcher', (AI / 'ChatInput.kt').read_text())
 
-    def test_ring_keeps_animated_independent_progress_and_accessible_full_values(self):
-        stat = self.source.split("\nprivate fun TokenUsageRingStat(", 1)[1].split(
-            "/** 左右滑动", 1
-        )[0]
-        self.assertIn("val mainFraction = contextUsageFraction(used, limit)", stat)
-        self.assertIn("val animatedMain by animateFloatAsState(", stat)
-        self.assertIn("text = contextPercent(used, limit),", stat)
-        self.assertIn("text = contextMeterText(used, limit, includePercent = false),", stat)
-        self.assertIn("clearAndSetSemantics { contentDescription = description }", stat)
-        self.assertIn('val description = "$label, ${contextMeterText(used, limit)}"', stat)
+    def test_placement_uses_last_message_and_editor_bounds(self):
+        listing = (APP / 'ui/pages/chat/ChatList.kt').read_text()
+        self.assertRegex(listing, r'if \(index == lastMessageIndex\) \{\s*usageAnchors\?\.MessageSlot\(node.currentMessage, onShowConversationUsage\)')
+        self.assertIn('usageAnchors?.DockSlot(t)', (AI / 'ChatInputContainer.kt').read_text())
+        anchor = (APP / 'ui/pages/chat/UsageAnchors.kt').read_text()
+        self.assertIn('message?.owner === owner', anchor)
+        self.assertIn('messageY >= dockY', anchor)
+        self.assertNotIn('animateFloatAsState', anchor)
 
-    def test_both_views_use_input_only_warnings_and_one_shared_usage_action(self):
-        for section in (self.bar, self.ring):
-            self.assertIn("isContextLimitReached(usage?.promptTokens, maxTokens)", section)
-            self.assertNotIn("it.promptTokens + it.completionTokens", section)
-            self.assertIn("R.string.chat_page_context_limit_reached", section)
-            self.assertIn(".combinedClickable(", section)
-            self.assertIn("onClick = onShowUsage,", section)
-            self.assertIn("onLongClick = onTestModel,", section)
-            self.assertNotIn("chat_page_context_meter_max", section)
-
-    def test_switcher_passes_usage_and_output_limit_to_both_views(self):
-        self.assertIn("maxTokens?.takeIf { it > 0 } ?: return", self.switcher)
-        self.assertIn(
-            "maxOutputTokens.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT_TOKENS",
-            self.switcher,
-        )
-        self.assertEqual(2, self.switcher.count("usage = usage,"))
-        self.assertEqual(2, self.switcher.count("maxOutputTokens = outputLimit,"))
-        self.assertIn("orientation = Orientation.Horizontal,", self.switcher)
-        self.assertIn("running = running && barOnScreen,", self.switcher)
-
-    def test_chat_input_uses_checkpoint_aware_request_usage_not_accumulated_totals(self):
-        page = (APP / "ui/pages/chat/ChatPage.kt").read_text(encoding="utf-8")
-        self.assertIn("state.conversationState.value.lastContextUsage()", page)
-        self.assertIn("tokenUsage = contextUsage,", page)
-        self.assertIn("val contextTokens = contextUsage?.promptTokens", page)
-        self.assertNotIn("contextUsage?.let { it.promptTokens + it.completionTokens }", page)
-        chat_input = (AI / "ChatInput.kt").read_text(encoding="utf-8")
-        self.assertIn("tokenUsage: TokenUsage? = null,", chat_input)
-        self.assertIn("usage = tokenUsage,", chat_input)
-        self.assertIn("maxTokens = chatModel.maxContextTokens,", chat_input)
-        self.assertIn("maxOutputTokens = chatModel.maxOutputTokens,", chat_input)
+    def test_meter_handoff_keeps_one_interactive_surface(self):
+        anchor = (APP / 'ui/pages/chat/UsageAnchors.kt').read_text()
+        self.assertIn('if (pinned) meter.value(1f - progress, null)', anchor)
+        self.assertRegex(anchor, r'if \(pinned\) \{[^}]*Spacer\(Modifier.height\(MeterHeight\)\)\s*\} else \{\s*meter.value\(0f, latest\)')
+        self.assertIn('sharedInteraction = true', self.bar)
+        self.assertNotIn('usageAnchors.Overlay', (APP / 'ui/pages/chat/ChatPage.kt').read_text())
 
     def test_output_default_and_model_setting_preserve_input_settings(self):
         model = (ROOT / "ai/src/main/java/me/rerere/ai/provider/Model.kt").read_text(
@@ -134,19 +105,19 @@ class ChatTokenMeterTest(unittest.TestCase):
                 self.assertIn("Output", entries["setting_provider_page_output_max"])
                 self.assertIn("65536", entries["setting_provider_page_output_max_hint"])
 
-    def test_runtime_tests_cover_side_by_side_rings_and_independent_percentages(self):
+    def test_runtime_tests_cover_fab_clearance_and_independent_percentages(self):
         tests = ROOT / "app/src/test/java/me/rerere/rikkahub/ui/components"
         source = (tests / "ai/ContextUsageMeterTest.kt").read_text(encoding="utf-8")
         for case in (
             "bar places input and output on two lines",
-            "ring keeps input and output side by side at narrow phone width",
+            "docked bars leave both numbers outside the FAB at narrow phone width",
             "custom output limit changes output percentage without changing input",
-            "clicking the paired rings opens usage once",
-            "missing usage shows two empty rings",
+            "clicking the meter opens usage once",
+            "missing usage shows two empty bars",
         ):
             self.assertIn(case, source)
-        self.assertIn("assertEquals(input.top, output.top)", source)
-        self.assertIn("assertTrue(input.right <= output.left)", source)
+        self.assertIn("assertTrue(output.top > input.top)", source)
+        self.assertIn("assertTrue(input.right <= 240.dp && output.right <= 240.dp)", source)
         entrypoint = (tests / "message/ChatMessageNerdLineTest.kt").read_text(encoding="utf-8")
         self.assertIn("usage = message.usage,", entrypoint)
         self.assertNotIn("tokens = 120,", entrypoint)

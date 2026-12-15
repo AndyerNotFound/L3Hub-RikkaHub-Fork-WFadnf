@@ -60,7 +60,7 @@ import dev.chrisbanes.haze.HazeState
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
-import me.rerere.ai.core.TokenUsage
+import me.rerere.rikkahub.ui.pages.chat.UsageAnchors
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.ModelAbility
@@ -68,10 +68,8 @@ import me.rerere.asr.ASRState
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
-import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.findModelProviderFromList
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.FloatingBarItem
@@ -96,7 +94,6 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
-import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveShape
@@ -121,14 +118,8 @@ internal fun ChatInput(
     todos: List<TodoItem> = emptyList(),
     // 用户手动改清单（点完成、加一条、取消一条）; null 表示这张卡片只读
     onTodosChange: ((List<TodoItem>) -> Unit)? = null,
-    // 最近一次请求的真实用量，输入与输出分别显示，不用多步累计值
-    tokenUsage: TokenUsage? = null,
-    usageTokenSpeed: Float? = null,
-    // 本轮生成速度：上下文预警栏右侧的车速仪表盘读它取指针与满刻度
-    generationSpeed: GenerationSpeed,
-    onUpdateContextMeterStyle: (ContextMeterStyle) -> Unit = {},
+    usageAnchors: UsageAnchors?,
     injectedLorebookCount: Int = 0,
-    onShowUsage: () -> Unit = {},
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     completionProviders: List<ChatCompletionProvider> = emptyList(),
@@ -462,38 +453,6 @@ internal fun ChatInput(
                     modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
                 )
             }
-            if (chatModel != null && settings.displaySetting.contextMeterStyle != ContextMeterStyle.OFF) {
-                val provider = remember(chatModel.id, settings.providers) {
-                    chatModel.findModelProviderFromList(settings.providers)
-                }
-                var showTestSheet by remember(chatModel.id) { mutableStateOf(false) }
-                if (provider != null) {
-                    ProviderConnectionTestSheet(
-                        visible = showTestSheet,
-                        internalProvider = provider,
-                        initialModel = chatModel,
-                        onDismissRequest = { showTestSheet = false },
-                    )
-                }
-                ContextMeterSwitcher(
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    usage = tokenUsage,
-                    maxTokens = chatModel.maxContextTokens,
-                    maxOutputTokens = chatModel.maxOutputTokens,
-                    style = settings.displaySetting.contextMeterStyle,
-                    onStyleChange = onUpdateContextMeterStyle,
-                    onShowUsage = onShowUsage,
-                    onTestModel = if (provider != null) ({ showTestSheet = true }) else null,
-                    running = loading,
-                    speedIndicator = {
-                        TokenSpeedGauge(
-                            generationSpeed = generationSpeed,
-                            running = loading,
-                            fallbackSpeed = usageTokenSpeed,
-                        )
-                    },
-                )
-            }
             val rowSlideSpec = rememberSlideSpec<IntOffset>()
             val rowScaleSpec = rememberSlideSpec<Float>()
             val rowFadeSpec = rememberEffectsSpec<Float>()
@@ -543,6 +502,7 @@ internal fun ChatInput(
             }
 
             ChatInputContainer(
+                usageAnchors = usageAnchors,
                 appearance = if (singleLine) fabAppearance(status, draft, dictating) else null,
                 expanded = expanded,
                 editorShape = containerShape,

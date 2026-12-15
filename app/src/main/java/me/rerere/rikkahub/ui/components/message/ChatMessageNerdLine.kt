@@ -67,7 +67,10 @@ import me.rerere.hugeicons.stroke.Repeat
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.activity.ContainerSource
+import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.data.model.TokenBreakdown
@@ -98,6 +101,7 @@ fun ChatMessageNerdLine(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
     onShowConversationUsage: (() -> Unit)? = null,
+    sharedInteraction: Boolean = false,
 ) {
     val settings = LocalSettings.current
     val usage = message.usage
@@ -114,6 +118,8 @@ fun ChatMessageNerdLine(
     val keepLine = visible || visibility.currentState || !visibility.isIdle
     if (shownUsage == null || !keepLine) return
     val navController = LocalNavController.current
+    val launchStats = LocalStatsLauncher.current
+    val source = remember(message.id) { ContainerSource(RoundedCornerShape(8.dp)) }
 
     val stats = remember(message, shownUsage) { message.nerdStats(shownUsage) }
     // 消息里的模型快照不带上下文窗口，只能从设置里按 ID 找；模型被删了就不显示窗口大小
@@ -121,6 +127,9 @@ fun ChatMessageNerdLine(
         settings.findModelById(message.modelId)?.effectiveContextWindow
     }
     val binaryUnits = settings.displaySetting.binaryUnits
+    fun Int.statNumber() = if (settings.displaySetting.usageNumberFormat == UsageNumberFormat.FULL) {
+        toString()
+    } else formatNumber(binaryUnits)
     // 优先用每步入账时缓存的费用；旧消息没有快照时才按当前价目回退估算
     val cost = remember(
         settings.providers,
@@ -171,8 +180,9 @@ fun ChatMessageNerdLine(
             CompositionLocalProvider(LocalContentColor provides color) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                    modifier = (if (sharedInteraction) Modifier else Modifier
+                        .then(source.modifier)
+                        .clip(source.shape)
                         .combinedClickable(
                             onClick = {
                                 if (onShowConversationUsage != null) {
@@ -182,8 +192,10 @@ fun ChatMessageNerdLine(
                                 }
                             },
                             onLongClickLabel = stringResource(R.string.stats_page_title),
-                            onLongClick = { navController.navigate(Screen.Stats) },
-                        )
+                            onLongClick = {
+                                if (launchStats != null) launchStats(source) else navController.navigate(Screen.Stats)
+                            },
+                        ))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
                     StatsLine(minHeight = lineHeight) {
@@ -207,7 +219,7 @@ fun ChatMessageNerdLine(
                                 StatsText(
                                     stringResource(
                                         R.string.chat_message_usage_context_short,
-                                        stats.contextTokens.formatNumber(binaryUnits),
+                                        stats.contextTokens.statNumber(),
                                     )
                                 )
                                 val cached = stats.lastUsage.cachedTokens
@@ -215,7 +227,7 @@ fun ChatMessageNerdLine(
                                     StatsText(
                                         stringResource(
                                             R.string.chat_message_usage_cached_short,
-                                            cached.formatNumber(binaryUnits),
+                                            cached.statNumber(),
                                         )
                                     )
                                 }
@@ -229,7 +241,7 @@ fun ChatMessageNerdLine(
                                         stringResource(
                                             R.string.chat_message_usage_total_tokens,
                                             (stats.total.promptTokens + stats.total.completionTokens)
-                                                .formatNumber(binaryUnits),
+                                                .statNumber(),
                                         )
                                     )
                                 },

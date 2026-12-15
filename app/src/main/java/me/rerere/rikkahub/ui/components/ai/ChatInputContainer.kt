@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeState
+import me.rerere.rikkahub.data.datastore.UsagePlacement
+import me.rerere.rikkahub.ui.pages.chat.MeterHeight
+import me.rerere.rikkahub.ui.pages.chat.UsageAnchors
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
@@ -41,6 +44,7 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 // bounds. Rewrapping a long draft at every intermediate width is prohibitively expensive.
 @Composable
 internal fun ChatInputContainer(
+    usageAnchors: UsageAnchors?,
     appearance: FabAppearance?,
     expanded: Boolean,
     editorShape: Shape,
@@ -81,11 +85,19 @@ internal fun ChatInputContainer(
     }
     val mounted = expanded || t > 0f
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
+        // The pinned tracks and the button share a row. Reserve a separate row only
+        // while expanding; use the surface's own progress instead of a second clock.
+        val hasDock = usageAnchors != null && usageAnchors.placement != UsagePlacement.FOLLOW
+        if (hasDock) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp * (1f - t))) {
+                usageAnchors?.DockSlot(t)
+            }
+        }
         val inset = ((80.dp - side) / 2f).coerceAtLeast(0.dp) * (1f - t)
         // Reserve the ring outside the surface without narrowing the editor's constraints.
         val bounds = if (!floating) Modifier else Modifier.fabInset(inset)
         Surface(
-            modifier = bounds.clip(shape)
+            modifier = Modifier.padding(top = if (hasDock) MeterHeight * t else 0.dp).then(bounds).clip(shape)
                 .then(if (mounted) Modifier.chatInputHaze(haze, settings, color, shape) else Modifier),
             shape = shape,
             border = if (floating) BorderStroke(1.5.dp, border.copy(alpha = t)) else BorderStroke(1.dp, border.copy(alpha = 0.5f)),

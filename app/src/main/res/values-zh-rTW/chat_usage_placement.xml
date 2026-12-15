@@ -1,0 +1,11 @@
+<resources>
+    <string name="usage_group">用量與統計</string>
+    <string name="usage_gestures">點按查看對話用量，長按開啟統計頁面。</string>
+    <string name="usage_placement">統計列位置</string>
+    <string name="usage_auto">自動</string>
+    <string name="usage_follow">跟隨訊息</string>
+    <string name="usage_fixed">固定底部</string>
+    <string name="usage_numbers">數字格式</string>
+    <string name="usage_full">完整</string>
+    <string name="usage_compact">精簡</string>
+</resources>

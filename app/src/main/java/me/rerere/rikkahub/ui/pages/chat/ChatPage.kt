@@ -113,6 +113,12 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
+import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
+import me.rerere.rikkahub.ui.components.ai.TokenSpeedGauge
+import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
+import me.rerere.rikkahub.ui.activity.rememberStatsLauncher
+import me.rerere.rikkahub.data.datastore.ContextMeterStyle
+import me.rerere.rikkahub.data.datastore.UsagePlacement
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
 import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
@@ -528,7 +534,13 @@ private fun ChatPageContent(
     // 结果没变就不会让页面重组；逐 token 的正文留给 ChatList 自己读 State。
     // conversationId / folderId / messageCount 由 ChatPage 算一次传进来，不在这里再挂一份。
     // 本轮生成速度：消息列表下方的加载图标与输入区上方的表盘共用这一份采样
-    val generationSpeed = rememberGenerationSpeed(state.conversationState, state.loadingJob != null)
+    val display = state.setting.displaySetting
+    val meterLimit = state.currentChatModel?.maxContextTokens?.takeIf {
+        it > 0 && display.contextMeterStyle != ContextMeterStyle.OFF && canWrite
+    }
+    val generationSpeed = rememberGenerationSpeed(
+        state.conversationState, state.loadingJob != null && display.showGenerationSpeed && meterLimit != null,
+    )
     val conversationTitle by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.title }
     }
@@ -816,6 +828,26 @@ private fun ChatPageContent(
 
     // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
+    val placement = if (hasMessages) display.usagePlacement else UsagePlacement.FIXED
+    val usageAnchors = if (meterLimit != null && !reading && messagesVisible) {
+        val renderMeter: @Composable (Float, UIMessage?) -> Unit = { overlap, latest ->
+            ContextUsageMeter(
+                usage = contextUsage,
+                maxTokens = meterLimit,
+                maxOutputTokens = state.currentChatModel?.maxOutputTokens ?: 0,
+                onShowUsage = onShowConversationUsage,
+                running = generating,
+                fabOverlap = overlap,
+                latestMessage = latest,
+                speedIndicator = if (display.showGenerationSpeed) ({
+                    TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)
+                }) else null,
+            )
+        }
+        val meter = androidx.compose.runtime.rememberUpdatedState(renderMeter)
+        remember(state.conversationId, placement) { UsageAnchors(placement, meter) }
+    } else null
+    val launchStats = rememberStatsLauncher()
 
     // 收掉右栏当前的标签页
     fun closePane() {
@@ -966,16 +998,8 @@ private fun ChatPageContent(
             onTodosChange = state.vm::updateTodos,
             pendingAskUser = pendingAskUserSummaries,
             onOpenAskUserSheet = openAskUserSheet,
-            tokenUsage = contextUsage,
-            usageTokenSpeed = usageTokenSpeed,
-            generationSpeed = generationSpeed,
-            onUpdateContextMeterStyle = { style ->
-                state.vm.updateSettings { latest ->
-                    latest.copy(displaySetting = latest.displaySetting.copy(contextMeterStyle = style))
-                }
-            },
+            usageAnchors = usageAnchors,
             injectedLorebookCount = lorebookInjectionCount,
-            onShowUsage = onShowConversationUsage,
             hazeState = state.chromeHazeState,
             completionProviders = completionProviders,
             onCancelClick = {
@@ -1073,6 +1097,7 @@ private fun ChatPageContent(
         )
         // 横屏时清单与引导收进右栏，输入区不再重复渲染
         CompositionLocalProvider(
+            LocalStatsLauncher provides launchStats,
             LocalConversationStatusInSidePanel provides state.threePane,
         ) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -1214,6 +1239,7 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
+                        usageAnchors = usageAnchors,
                         onUserScroll = { userScroll.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,

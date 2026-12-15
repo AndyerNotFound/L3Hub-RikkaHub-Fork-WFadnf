@@ -1,0 +1,11 @@
+<resources>
+    <string name="usage_group">Usage and statistics</string>
+    <string name="usage_gestures">Tap for conversation usage. Hold to open statistics.</string>
+    <string name="usage_placement">Meter position</string>
+    <string name="usage_auto">Auto</string>
+    <string name="usage_follow">Follow</string>
+    <string name="usage_fixed">Fixed</string>
+    <string name="usage_numbers">Number format</string>
+    <string name="usage_full">Full</string>
+    <string name="usage_compact">Compact</string>
+</resources>
