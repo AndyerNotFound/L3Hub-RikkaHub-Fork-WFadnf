@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ui
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -125,9 +127,14 @@ fun TTSController(windowTag: String = "tts_controller") {
                         expand = !expand
                     }
                 ) {
+                    val arrowRotation = motionFloatAsState(
+                        targetValue = if (expand) 180f else 0f,
+                        label = "ttsExpandArrow",
+                    ).value
                     Icon(
-                        imageVector = if (expand) HugeIcons.ArrowLeft01 else HugeIcons.ArrowRight01,
+                        imageVector = HugeIcons.ArrowRight01,
                         contentDescription = null,
+                        modifier = Modifier.rotate(arrowRotation),
                     )
                 }
             }

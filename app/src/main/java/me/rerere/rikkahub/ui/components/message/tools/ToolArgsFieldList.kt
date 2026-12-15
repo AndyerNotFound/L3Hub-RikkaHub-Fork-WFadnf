@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.message.tools
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -233,11 +235,15 @@ private fun ExpandToggle(expanded: Boolean, compact: Boolean, onToggle: () -> Un
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val arrowRotation = motionFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            label = "toolArgsExpandArrow",
+        ).value
         Icon(
-            imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+            imageVector = HugeIcons.ArrowDown01,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.size(if (compact) 12.dp else 14.dp),
+            modifier = Modifier.size(if (compact) 12.dp else 14.dp).rotate(arrowRotation),
         )
         Text(
             text = stringResource(if (expanded) R.string.code_block_collapse else R.string.code_block_expand),

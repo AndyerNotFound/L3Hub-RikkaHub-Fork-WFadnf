@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.richtext
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -242,11 +244,15 @@ fun HighlightCodeBlock(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val arrowRotation = motionFloatAsState(
+                                    targetValue = if (isExpanded) 180f else 0f,
+                                    label = "codeBlockArrow",
+                                ).value
                                 Icon(
-                                    imageVector = if (isExpanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                                    imageVector = HugeIcons.ArrowDown01,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(textStyle.fontSize.toDp())
+                                    modifier = Modifier.size(textStyle.fontSize.toDp()).rotate(arrowRotation)
                                 )
                                 Text(
                                     text = if (isExpanded) {

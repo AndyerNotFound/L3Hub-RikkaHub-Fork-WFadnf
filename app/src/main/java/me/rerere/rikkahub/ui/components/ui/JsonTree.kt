@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ui
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -120,12 +122,17 @@ private fun JsonObjectNode(
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val arrowRotation = motionFloatAsState(
+                targetValue = if (expanded) 90f else 0f,
+                label = "jsonTreeArrow",
+            ).value
             Icon(
-                imageVector = if (expanded) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+                imageVector = HugeIcons.ArrowRight01,
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = (depth * 16).dp)
-                    .size(14.dp),
+                    .size(14.dp)
+                    .rotate(arrowRotation),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (key != null) {
@@ -179,12 +186,17 @@ private fun JsonArrayNode(
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val arrowRotation = motionFloatAsState(
+                targetValue = if (expanded) 90f else 0f,
+                label = "jsonTreeArrow",
+            ).value
             Icon(
-                imageVector = if (expanded) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+                imageVector = HugeIcons.ArrowRight01,
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = (depth * 16).dp)
-                    .size(14.dp),
+                    .size(14.dp)
+                    .rotate(arrowRotation),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (key != null) {

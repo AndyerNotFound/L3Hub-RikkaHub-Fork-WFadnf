@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.clickable
@@ -455,10 +457,14 @@ private fun ExpandRowHeader(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val arrowRotation = motionFloatAsState(
+            targetValue = if (expanded) 90f else 0f,
+            label = "conversationDetailsArrow",
+        ).value
         Icon(
-            imageVector = if (expanded) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+            imageVector = HugeIcons.ArrowRight01,
             contentDescription = null,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(14.dp).rotate(arrowRotation),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
         )
         Text(

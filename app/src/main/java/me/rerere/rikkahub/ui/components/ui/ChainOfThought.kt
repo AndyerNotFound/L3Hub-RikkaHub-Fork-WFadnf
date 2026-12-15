@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ui
 
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -351,10 +352,14 @@ private fun ChainOfThoughtCollapseControl(
             modifier = Modifier.width(iconColumnWidth),
             contentAlignment = Alignment.Center,
         ) {
+            val arrowRotation = motionFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chainOfThoughtCollapseArrow",
+            ).value
             Icon(
-                imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                imageVector = HugeIcons.ArrowDown01,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp).rotate(arrowRotation),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }

@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -185,10 +187,14 @@ internal fun DateHeaderItem(
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.weight(1f))
+        val arrowRotation = motionFloatAsState(
+            targetValue = if (collapsed) 0f else 180f,
+            label = "conversationSectionArrow",
+        ).value
         Icon(
-            imageVector = if (collapsed) HugeIcons.ArrowDown01 else HugeIcons.ArrowUp01,
+            imageVector = HugeIcons.ArrowDown01,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(16.dp).rotate(arrowRotation),
             tint = MaterialTheme.colorScheme.primary
         )
     }

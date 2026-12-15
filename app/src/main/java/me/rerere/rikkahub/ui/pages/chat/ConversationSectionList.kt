@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -336,10 +338,14 @@ private fun FolderSectionHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val arrowRotation = motionFloatAsState(
+                targetValue = if (collapsed) 0f else 180f,
+                label = "conversationFolderArrow",
+            ).value
             Icon(
-                imageVector = if (collapsed) HugeIcons.ArrowDown01 else HugeIcons.ArrowUp01,
+                imageVector = HugeIcons.ArrowDown01,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp).rotate(arrowRotation),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }

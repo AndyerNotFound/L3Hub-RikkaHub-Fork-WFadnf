@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -52,10 +54,14 @@ internal fun ProviderGroupHeader(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             )
+            val arrowRotation = motionFloatAsState(
+                targetValue = if (collapsed) 0f else 90f,
+                label = "providerGroupArrow",
+            ).value
             Icon(
-                imageVector = if (collapsed) HugeIcons.ArrowRight01 else HugeIcons.ArrowDown01,
+                imageVector = HugeIcons.ArrowRight01,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp).rotate(arrowRotation),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

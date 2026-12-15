@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting.components
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,9 +72,14 @@ fun SettingProviderQuotaQuery(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { expand = !expand }) {
+                        val arrowRotation = motionFloatAsState(
+                            targetValue = if (expand) 180f else 0f,
+                            label = "quotaQueryExpandArrow",
+                        ).value
                         Icon(
-                            imageVector = if (expand) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                            imageVector = HugeIcons.ArrowDown01,
                             contentDescription = null,
+                            modifier = Modifier.rotate(arrowRotation),
                         )
                     }
                     Switch(

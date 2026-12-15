@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.ui.draw.rotate
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -180,12 +182,16 @@ fun CollapsibleTranslationText(
                 onClick = { isCollapsed = !isCollapsed },
                 modifier = Modifier.size(32.dp)
             ) {
+                val arrowRotation = motionFloatAsState(
+                    targetValue = if (isCollapsed) 0f else 180f,
+                    label = "translationArrow",
+                ).value
                 Icon(
-                    imageVector = if (isCollapsed) HugeIcons.ArrowDown01 else HugeIcons.ArrowUp01,
+                    imageVector = HugeIcons.ArrowDown01,
                     contentDescription = if (isCollapsed) stringResource(R.string.expand_translation) else stringResource(
                         R.string.collapse_translation
                     ),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(16.dp).rotate(arrowRotation),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

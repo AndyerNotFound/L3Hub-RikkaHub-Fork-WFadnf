@@ -18,22 +18,59 @@ class MotionRevealContractTest {
         val violations = mutableListOf<String>()
         val call = Regex("""\b(expandVertically|shrinkVertically|expandHorizontally|shrinkHorizontally)\s*\(""")
 
-        for (sourceRoot in listOf("app/src/main", "ui/src/main", "datacenter/src/main")) {
-            File(root, sourceRoot)
-                .walkTopDown()
-                .filter { it.isFile && it.extension == "kt" }
-                .forEach { file ->
-                    val source = stripComments(file.readText())
-                    call.findAll(source).forEach { match ->
-                        val name = match.groupValues[1]
-                        val args = callArguments(source, match.range.last + 1)
-                        val alignment = if (name.startsWith("expand")) "expandFrom" else "shrinkTowards"
-                        if (!args.contains(alignment)) {
-                            violations += "${file.relativeTo(root)}:${lineOf(source, match.range.first)} " +
-                                "$name(${args.trim().replace('\n', ' ')}) 缺少 $alignment"
-                        }
-                    }
+        for (file in kotlinSources()) {
+            val source = stripComments(file.readText())
+            call.findAll(source).forEach { match ->
+                val name = match.groupValues[1]
+                val args = callArguments(source, match.range.last + 1)
+                val alignment = if (name.startsWith("expand")) "expandFrom" else "shrinkTowards"
+                if (!args.contains(alignment)) {
+                    violations += "${file.relativeTo(root)}:${lineOf(source, match.range.first)} " +
+                        "$name(${args.trim().replace('\n', ' ')}) 缺少 $alignment"
                 }
+            }
+        }
+
+        assertTrue(violations.joinToString("\n"), violations.isEmpty())
+    }
+
+    @Test
+    fun `paired expand and shrink anchors use the same side`() {
+        val violations = mutableListOf<String>()
+        val call = Regex("""\b(AnimatedVisibility|MotionExpandCollapse)\s*\(""")
+        val alignment = Regex("""(?:expandFrom|shrinkTowards)\s*=\s*Alignment\.(\w+)""")
+
+        kotlinSources().forEach { file ->
+            val source = stripComments(file.readText())
+            call.findAll(source).forEach { match ->
+                val block = callArguments(source, match.range.last + 1)
+                if (!block.contains("enter =")) return@forEach
+                val enter = block.substringAfter("enter =").substringBefore("exit =")
+                val exit = block.substringAfter("exit =")
+                val enterSides = alignment.findAll(enter).map { it.groupValues[1] }.toSet()
+                val exitSides = alignment.findAll(exit).map { it.groupValues[1] }.toSet()
+                if (enterSides.isNotEmpty() && exitSides.isNotEmpty() && enterSides != exitSides) {
+                    violations += "${file.relativeTo(root)}:${lineOf(source, match.range.first)} " +
+                        "进场 $enterSides 与退场 $exitSides 不在同一侧"
+                }
+            }
+        }
+
+        assertTrue(violations.joinToString("\n"), violations.isEmpty())
+    }
+
+    @Test
+    fun `chevron icons rotate instead of swapping vectors`() {
+        val violations = mutableListOf<String>()
+        val swap = Regex(
+            """imageVector\s*=\s*if\s*\([^)]*\)\s*HugeIcons\.Arrow\w+\s*else\s*HugeIcons\.Arrow\w+"""
+        )
+
+        kotlinSources().forEach { file ->
+            val source = stripComments(file.readText())
+            swap.findAll(source).forEach { match ->
+                violations += "${file.relativeTo(root)}:${lineOf(source, match.range.first)} 仍直接替换箭头图标"
+            }
         }
 
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
@@ -54,6 +91,13 @@ class MotionRevealContractTest {
         assertTrue("进场应从上方滑入", enter.contains("slideInVertically"))
         assertTrue("退场应沿进场路径滑回", exit.contains("slideOutVertically"))
     }
+
+    private fun kotlinSources(): Sequence<File> =
+        listOf("app/src/main", "ui/src/main", "datacenter/src/main")
+            .asSequence()
+            .map { File(root, it) }
+            .flatMap { it.walkTopDown() }
+            .filter { it.isFile && it.extension == "kt" }
 
     private fun repoRoot(): File {
         var dir: File? = File("").absoluteFile

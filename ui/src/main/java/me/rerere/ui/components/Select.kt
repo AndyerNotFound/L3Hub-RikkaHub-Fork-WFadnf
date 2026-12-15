@@ -1,5 +1,7 @@
 package me.rerere.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -81,9 +83,15 @@ fun <T> Select(
                     modifier = Modifier.weight(1f)
                 )
                 trailing()
+                val arrowRotation = animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    label = "selectArrow",
+                ).value
                 Icon(
-                    imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                    contentDescription = null
+                    imageVector = HugeIcons.ArrowDown01,
+                    contentDescription = null,
+                    modifier = Modifier.rotate(arrowRotation)
                 )
             }
         }
@@ -149,9 +157,15 @@ fun <T> SelectTextField(
                 .onGloballyPositioned { anchorWidth = it.size.width },
             trailingIcon = {
                 IconButton(onClick = { expanded = !expanded }) {
+                    val arrowRotation = animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        label = "selectFieldArrow",
+                    ).value
                     Icon(
-                        imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                        contentDescription = stringResource(R.string.select_toggle_options)
+                        imageVector = HugeIcons.ArrowDown01,
+                        contentDescription = stringResource(R.string.select_toggle_options),
+                        modifier = Modifier.rotate(arrowRotation)
                     )
                 }
             }
