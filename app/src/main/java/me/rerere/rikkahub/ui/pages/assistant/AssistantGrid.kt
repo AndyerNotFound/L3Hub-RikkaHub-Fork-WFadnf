@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
@@ -60,6 +61,7 @@ internal fun AssistantGrid(
     onMove: (Uuid, Uuid) -> Unit,
     modifier: Modifier = Modifier,
     reorderEnabled: Boolean = true,
+    itemGap: Dp = GridCardGap,
     header: LazyGridScope.() -> Unit = {},
     content: @Composable (Assistant, Modifier) -> Unit,
 ) {
@@ -78,8 +80,8 @@ internal fun AssistantGrid(
         state = state,
         modifier = modifier,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(GridCardGap),
-        verticalArrangement = Arrangement.spacedBy(GridCardGap),
+        horizontalArrangement = Arrangement.spacedBy(itemGap),
+        verticalArrangement = Arrangement.spacedBy(itemGap),
     ) {
         header()
         items(assistants, key = { it.id }) { assistant ->

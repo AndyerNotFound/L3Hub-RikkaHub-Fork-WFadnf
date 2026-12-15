@@ -44,7 +44,7 @@ import me.rerere.tts.model.PlaybackStatus
 import me.rerere.ui.toast.ToastType
 
 @Composable
-fun TTSController() {
+fun TTSController(windowTag: String = "tts_controller") {
     val ttsState = LocalTTSState.current
     val toaster = LocalToaster.current
 
@@ -67,7 +67,7 @@ fun TTSController() {
     }
 
     FloatingWindow(
-        tag = "tts_controller",
+        tag = windowTag,
         visibility = isVisible
     ) {
         val playbackState by ttsState.playbackState.collectAsState()

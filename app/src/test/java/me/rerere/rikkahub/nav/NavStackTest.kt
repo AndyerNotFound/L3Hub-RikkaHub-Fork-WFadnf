@@ -48,6 +48,22 @@ class NavStackTest {
     }
 
     @Test
+    fun `chat activity uses IM controls without a second home or settings theme`() {
+        val host = CardHost(chat)
+        val childStack = mutableListOf<NavKey>(host.root)
+        val child = Navigator(childStack, host)
+        assertTrue(child.isImMode)
+        assertEquals(chat, child.currentChat)
+        assertFalse(child.isSettingsSubpage(Screen.AssistantDetail("id")))
+        child.navigate(Screen.AssistantDetail("id"))
+        child.popBackStack()
+        assertEquals(0, host.closes)
+        child.popBackStack()
+        assertEquals(1, host.closes)
+        assertEquals(listOf(chat), childStack)
+    }
+
+    @Test
     fun `back inside a card pops its nested screen before closing the window`() {
         val host = CardHost(Screen.SettingPreferences)
         val childStack = mutableListOf<NavKey>(host.root)

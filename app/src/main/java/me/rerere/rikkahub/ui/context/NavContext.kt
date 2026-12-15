@@ -9,12 +9,14 @@ class Navigator(
     private val backStack: MutableList<NavKey>,
     private val childHost: ChildHost? = null,
 ) {
-    /** 独立窗口只持有自己的下钻栈；聊天和 IM 栈底归主窗口管理。 */
+    /** 独立窗口只持有自己的下钻栈。聊天窗口的首页保留在上一个 Activity。 */
     interface ChildHost {
         val root: Screen?
         fun close()
         fun openChat(chat: Screen.Chat)
     }
+
+    private val chatWindow = childHost?.root is Screen.Chat
 
     /** 设置专页也可由快捷入口直达。共用页面则只在设置首页下钻或卡片窗口内换肤。 */
     internal fun isSettingsSubpage(screen: Screen): Boolean = when (screen) {
@@ -32,7 +34,7 @@ class Navigator(
         Screen.Extensions, Screen.QuickMessages, Screen.Prompts, Screen.Skills, is Screen.SkillDetail,
         Screen.Workspaces, is Screen.WorkspaceDetail, is Screen.WorkspaceSshEditor,
         is Screen.WorkspaceFileEditor, Screen.Backup, Screen.Log, Screen.QuickStart, Screen.Debug ->
-            childHost != null || Screen.Setting in backStack
+            (childHost != null && !chatWindow) || Screen.Setting in backStack
 
         else -> false
     }
@@ -63,7 +65,7 @@ class Navigator(
     }
 
     /** IM 模式下 [Screen.Home] 固定在栈底，聊天页压在它上面；经典模式下聊天页本身就是栈底 */
-    val isImMode: Boolean get() = backStack.firstOrNull() == Screen.Home
+    val isImMode: Boolean get() = chatWindow || backStack.firstOrNull() == Screen.Home
 
     /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
     val currentChat: Screen.Chat? get() = backStack.lastOrNull() as? Screen.Chat

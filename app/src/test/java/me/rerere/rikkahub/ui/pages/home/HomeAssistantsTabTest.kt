@@ -61,7 +61,8 @@ class HomeAssistantsTabTest {
         )
     )
     private val chats = mutableListOf<Uuid>()
-    private val edits = mutableListOf<Pair<Uuid, Boolean>>()
+    private val edits = mutableListOf<Uuid>()
+    private val sourceWidths = mutableListOf<Int?>()
 
     private fun setCards(enabled: Boolean) {
         val current = settings.value
@@ -81,8 +82,11 @@ class HomeAssistantsTabTest {
                             settings = settings.value,
                             gridState = rememberLazyGridState(),
                             contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
-                            onStartChat = { chats += it.id },
-                            onEdit = { assistant, card -> edits += assistant.id to card },
+                            onStartChat = { assistant, source ->
+                                chats += assistant.id
+                                sourceWidths += source.bounds()?.width()
+                            },
+                            onEdit = { edits += it.id },
                             onMove = { from, to, ids -> settings.value = settings.value.moveAssistant(from, to, ids) },
                         )
                     }
@@ -98,49 +102,45 @@ class HomeAssistantsTabTest {
     )
 
     @Test
-    fun `three compact columns have two start aligned lines below the controls`() {
+    fun `rows span the full pane without gaps even with settings cards enabled`() {
         host()
-        val card = bounds(first)
-        assertEquals(104f, card.width, 0f)
-        assertEquals(card.bottom, bounds(second).bottom, 0f)
-        assertEquals(card.top, bounds(third).top, 0f)
-        assertEquals(card.right + 8f, bounds(second).left, 0f)
+        val row = bounds(first)
+        assertEquals(360f, row.width, 0f)
+        assertEquals(row.bottom, bounds(second).top, 0f)
+        assertEquals(bounds(second).bottom, bounds(third).top, 0f)
         val title = compose.onNodeWithText(first.name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val subtitle = compose.onNodeWithText(model.displayName, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(card.left + 8f, title.left, 0f)
         assertEquals(title.left, subtitle.left, 0f)
-        assertTrue(subtitle.top >= title.bottom)
-        assertTrue(subtitle.height > 0f && subtitle.bottom <= card.bottom)
+        assertTrue(subtitle.top >= title.bottom && subtitle.bottom <= row.bottom)
         val button = edit(first).fetchSemanticsNode().boundsInRoot
-        assertTrue(button.top >= card.top && button.right <= card.right)
-        assertTrue(button.center.x > card.center.x && button.bottom <= title.top)
+        assertTrue(button.left >= title.right && button.right <= row.right)
         edit(first).assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp)
     }
 
     @Test
-    fun `larger fonts reduce columns and let text grow instead of clipping the card`() {
+    fun `large fonts keep one column with room for both lines and edit`() {
         host(fontScale = 1.5f)
-        assertEquals(160f, bounds(first).width, 0f)
-        assertTrue(bounds(first).height > 96f)
-        assertTrue(bounds(third).top > bounds(second).bottom)
+        assertEquals(360f, bounds(first).width, 0f)
+        assertEquals(bounds(second).bottom, bounds(third).top, 0f)
+        compose.onNodeWithText(model.displayName, useUnmergedTree = true).assertIsDisplayed()
         edit(first).assertIsDisplayed()
     }
 
     @Test
-    fun `body and avatar start chats while only the grid editor requests a shared transition`() {
+    fun `avatar and body share the whole row as source but edit never opens chat`() {
         host()
         item(first).performTouchInput { click(Offset(28f, 28f)) }
-        item(first).performTouchInput { click(Offset(28f, 66f)) }
-        // 靠近 48dp 热区左边缘，在可见的编辑按钮之外。
-        item(first).performTouchInput { click(Offset(55f, 28f)) }
+        item(first).performTouchInput { click() }
+        edit(first).performTouchInput { click() }
         compose.runOnIdle { setCards(false) }
-        assertEquals(328f, bounds(first).width, 0f)
-        assertTrue(bounds(second).top > bounds(first).bottom)
+        assertEquals(360f, bounds(first).width, 0f)
+        assertEquals(bounds(first).bottom, bounds(second).top, 0f)
         item(second).performTouchInput { click() }
         edit(second).performTouchInput { click() }
         compose.runOnIdle {
             assertEquals(listOf(first.id, first.id, second.id), chats)
-            assertEquals(listOf(first.id to true, second.id to false), edits)
+            assertEquals(listOf(360, 360, 360), sourceWidths)
+            assertEquals(listOf(first.id, second.id), edits)
         }
     }
 
@@ -158,7 +158,7 @@ class HomeAssistantsTabTest {
     }
 
     @Test
-    fun `long press reorders filtered cards and rows without moving hidden assistants or opening chats`() {
+    fun `long press reorders filtered rows without moving hidden assistants or opening chats`() {
         host()
         compose.onNodeWithText(tag.name).performClick()
         item(second).assertDoesNotExist()

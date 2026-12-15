@@ -64,6 +64,7 @@ import com.moriafly.salt.ui.sheet.SheetDetent
 import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
@@ -140,7 +141,9 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         onMoveFolder = vm::moveConversationToFolder,
     )
     // 宽屏并排时高亮右侧正在显示的会话
-    val selectedId = if (isHomeTwoPane()) navController.currentChat?.id else null
+    val twoPane = isHomeTwoPane()
+    val openChat = rememberHomeChatLauncher(twoPane)
+    val selectedId = if (twoPane) navController.currentChat?.id else null
 
     // 每个 tab 各自记住滚动位置
     val conversationListState = rememberLazyListState()
@@ -228,7 +231,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         settings = settings,
                         listState = conversationListState,
                         contentPadding = contentPadding,
-                        onClick = { navigateToChatPage(navController, chatId = it.id) },
+                        onClick = { row, source -> openChat(Screen.Chat(row.id.toString()), source) },
                         onTogglePinned = vm::togglePinned,
                         onToggleArchive = vm::toggleArchive,
                         onRegenerateTitle = vm::regenerateTitle,
@@ -239,11 +242,11 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         settings = settings,
                         gridState = assistantGridState,
                         contentPadding = contentPadding,
-                        onStartChat = { assistant ->
-                            navigateToChatPage(navController, assistantId = assistant.id)
+                        onStartChat = { assistant, source ->
+                            openChat(Screen.Chat(Uuid.random().toString(), assistantId = assistant.id.toString()), source)
                         },
-                        onEdit = { assistant, fromHomeCard ->
-                            navController.navigate(Screen.AssistantDetail(assistant.id.toString(), fromHomeCard))
+                        onEdit = { assistant ->
+                            navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
                         },
                         onMove = vm::moveAssistant,
                     )

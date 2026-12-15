@@ -164,6 +164,11 @@ open class RouteActivity : ComponentActivity() {
     private var navStack: MutableList<NavKey>? = null
     private val pendingIntents = ArrayDeque<Intent>()
 
+    protected fun replaceChatRoot(chat: Screen.Chat) {
+        val stack = navStack ?: return
+        Navigator(stack).clearAndNavigate(chat)
+    }
+
     // Volume key listener registry — last registered handler wins
     internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
 
@@ -472,7 +477,12 @@ open class RouteActivity : ComponentActivity() {
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
             ) {
-                if (childHost == null) TTSController()
+                // FloatingX 同名窗口互相替换；聊天窗口退出不能把首页的播放控制器一并注销。
+                if (childHost == null) {
+                    TTSController()
+                } else if (childHost.root is Screen.Chat) {
+                    TTSController(windowTag = "home_chat_tts_controller")
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

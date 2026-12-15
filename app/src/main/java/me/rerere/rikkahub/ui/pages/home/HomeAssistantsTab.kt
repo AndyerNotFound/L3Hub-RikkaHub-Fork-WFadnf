@@ -18,31 +18,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.gridIconShape
 import me.rerere.rikkahub.ui.pages.assistant.AssistantGrid
-import me.rerere.rikkahub.utils.plus
 import kotlin.uuid.Uuid
 
 // 每个助手按 ID 固定分到一种形状，同一个助手在哪里看到都是同一个形状
 internal fun Assistant.expressiveShape() = gridIconShape(id.hashCode())
 
-/** IM 的两种布局共享滚动位置、标签选择和助手顺序。 */
+/** 首页固定为全宽单列，沿用管理页的拖排机制和稳定 ID。 */
 @Composable
-fun AssistantsTab(
+internal fun AssistantsTab(
     settings: Settings,
     gridState: LazyGridState,
     contentPadding: PaddingValues,
-    onStartChat: (Assistant) -> Unit,
-    onEdit: (Assistant, Boolean) -> Unit,
+    onStartChat: (Assistant, HomeRowSource) -> Unit,
+    onEdit: (Assistant) -> Unit,
     onMove: (Uuid, Uuid, Set<Uuid>?) -> Unit,
 ) {
     // 存 tag 的字符串形式，rememberSaveable 才能直接保存
     var selectedTagIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    // 编辑助手时没人用的标签会被删掉，去掉已不存在的选中项，否则网格为空且可能没有筛选栏来取消
+    // 编辑助手时没人用的标签会被删掉，去掉已不存在的选中项，否则列表为空且可能没有筛选栏来取消
     LaunchedEffect(settings.assistantTags, settings.init) {
         if (settings.init) return@LaunchedEffect
         val validIds = settings.assistantTags.map { it.id.toString() }.toSet()
@@ -55,19 +53,13 @@ fun AssistantsTab(
     val visibleIds = remember(assistants, selectedTagIds) {
         if (selectedTagIds.isEmpty()) null else assistants.mapTo(mutableSetOf()) { it.id }
     }
-    val cards = settings.displaySetting.settingsCardLayout
-    // 360dp 默认三列，每列 104dp。给像素取整留余量，大字时按比例增宽。
-    val columns = if (cards) {
-        GridCells.Adaptive(100.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
-    } else {
-        GridCells.Fixed(1)
-    }
     AssistantGrid(
         assistants = assistants,
         state = gridState,
-        columns = columns,
+        columns = GridCells.Fixed(1),
+        itemGap = 0.dp,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
+        contentPadding = contentPadding,
         onMove = { from, to -> onMove(from, to, visibleIds) },
         header = {
             if (settings.assistantTags.isNotEmpty()) {
@@ -75,6 +67,7 @@ fun AssistantsTab(
                     AssistantTagFilter(
                         settings = settings,
                         selectedTagIds = selectedTagIds,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         onChange = { selectedTagIds = it },
                     )
                 }
@@ -84,9 +77,8 @@ fun AssistantsTab(
         HomeAssistantItem(
             assistant = assistant,
             settings = settings,
-            cardLayout = cards,
-            onClick = { onStartChat(assistant) },
-            onEdit = { onEdit(assistant, cards) },
+            onClick = { onStartChat(assistant, it) },
+            onEdit = { onEdit(assistant) },
             modifier = dragModifier,
         )
     }

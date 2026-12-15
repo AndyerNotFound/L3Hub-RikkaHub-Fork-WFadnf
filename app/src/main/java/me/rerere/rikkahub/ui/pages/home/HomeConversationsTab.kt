@@ -81,7 +81,7 @@ internal fun ConversationsTab(
     settings: Settings,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    onClick: (Conversation) -> Unit,
+    onClick: (Conversation, HomeRowSource) -> Unit,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
@@ -143,7 +143,7 @@ internal fun ConversationsTab(
                         settings = settings,
                         generating = item.conversation.id in generatingIds,
                         selected = item.conversation.id.toString() == selectedId,
-                        onClick = { onClick(item.conversation) },
+                        onOpen = { onClick(item.conversation, it) },
                         selection = selection,
                         onTogglePinned = onTogglePinned,
                         onToggleArchive = onToggleArchive,
@@ -199,7 +199,7 @@ private fun ConversationRow(
     settings: Settings,
     generating: Boolean,
     selected: Boolean,
-    onClick: () -> Unit,
+    onOpen: (HomeRowSource) -> Unit,
     selection: ConversationSelection,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
@@ -211,10 +211,12 @@ private fun ConversationRow(
     val assistantName = assistant?.name?.ifBlank { null }
         ?: stringResource(R.string.assistant_page_default_assistant)
 
+    val source = remember(conversation.id) { HomeRowSource() }
+    val onClick = { onOpen(source) }
     val selecting = selection.active
     val checked = conversation.id in selection
     val toggle = { selection.toggle(conversation) }
-    Box(modifier = modifier) {
+    Box(modifier = modifier.then(source.modifier)) {
         ListItem(
             selected = if (selecting) checked else selected,
             onClick = if (selecting) toggle else onClick,

@@ -16,10 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
-import androidx.core.app.ActivityOptionsCompat
-import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.android.material.transition.platform.MaterialContainerTransform
-import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import me.rerere.rikkahub.IM_MODE_PREFERENCE
@@ -38,9 +34,6 @@ import me.rerere.rikkahub.utils.JsonInstant
 import org.koin.android.ext.android.inject
 
 private const val EXTRA_ENTRY = "settings.entry"
-private const val EXTRA_DURATION = "settings.duration"
-private const val EXTRA_CORNER = "settings.corner"
-private const val EXTRA_COLOR = "settings.color"
 private const val EXTRA_CHAT = "settings.chat"
 
 /** 只接受设置首页已登记的站内入口。下一级仍由 RouteActivity 的 NavDisplay 管理。 */
@@ -57,38 +50,14 @@ class SettingsCardActivity : RouteActivity(), Navigator.ChildHost {
         super.onCreate(savedInstanceState)
         if (isFinishing) return
         val destination = entry ?: return
-        val durationMs = intent.getLongExtra(EXTRA_DURATION, 0L)
-        if (durationMs == 0L) return
-
-        checkNotNull(findViewById<View>(android.R.id.content)).transitionName = destination.transitionName
-        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-        window.enterTransition = null
-        window.returnTransition = null
-        val card = ShapeAppearanceModel.builder().setAllCornerSizes(intent.getFloatExtra(EXTRA_CORNER, 0f)).build()
-        val page = ShapeAppearanceModel.builder().build()
-        fun transform(entering: Boolean) = MaterialContainerTransform(this, entering).apply {
-            addTarget(android.R.id.content)
-            duration = durationMs
-            setAllContainerColors(intent.getIntExtra(EXTRA_COLOR, 0))
-            startShapeAppearanceModel = if (entering) card else page
-            endShapeAppearanceModel = if (entering) page else card
-            fadeMode = MaterialContainerTransform.FADE_MODE_THROUGH
-        }
-        window.sharedElementEnterTransition = transform(entering = true)
-        window.sharedElementReturnTransition = transform(entering = false)
+        installContainerTransform(destination.transitionName)
     }
 
     override fun close() {
         if (closing) return
         closing = true
         val display = store.settingsFlow.value.displaySetting
-        val canReturn = display.settingsCardLayout && !display.disableAnimations &&
-            ValueAnimator.areAnimatorsEnabled() && window.sharedElementReturnTransition is MaterialContainerTransform
-        if (canReturn) {
-            finishAfterTransition()
-        } else {
-            finish()
-        }
+        finishContainer(display.settingsCardLayout && !display.disableAnimations)
     }
 
     override fun openChat(chat: Screen.Chat) {
@@ -123,9 +92,7 @@ internal fun rememberSettingsCardLauncher(): (SettingsEntry, View) -> Unit {
         launching = true
         val intent = Intent(activity, SettingsCardActivity::class.java).putExtra(EXTRA_ENTRY, entry.name)
         if (durationMs > 0 && ValueAnimator.areAnimatorsEnabled()) {
-            intent.putExtra(EXTRA_DURATION, durationMs).putExtra(EXTRA_CORNER, corner).putExtra(EXTRA_COLOR, color)
-            val options = ActivityOptionsCompat.makeSceneTransitionAnimation(activity, source, entry.transitionName)
-            launcher.launch(intent, options)
+            launcher.launch(intent, activity.containerOptions(intent, source, durationMs, color, corner))
         } else {
             launcher.launch(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
