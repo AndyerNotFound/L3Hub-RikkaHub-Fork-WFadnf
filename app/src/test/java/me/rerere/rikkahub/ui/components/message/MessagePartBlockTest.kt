@@ -72,4 +72,58 @@ class MessagePartBlockTest {
         assertTrue(steps[1] is ThinkingStep.ToolStep)
         assertTrue(steps[2] is ThinkingStep.ReasoningStep)
     }
+
+    @Test
+    fun `adjacent reasoning and tools keep order across streaming placeholders`() {
+        val first = reasoning("一", 1_000)
+        val second = reasoning("二", 2_000)
+        val tool = UIMessagePart.Tool("call-1", "search_web", "{}")
+        val blocks = listOf(
+            first, second, UIMessagePart.Text(""), tool, UIMessagePart.Text("\n\t"),
+        ).groupMessageParts()
+
+        assertEquals(
+            listOf(ThinkingStep.ReasoningStep(first), ThinkingStep.ReasoningStep(second), ThinkingStep.ToolStep(tool)),
+            stepsOf(blocks.single()),
+        )
+    }
+
+    @Test
+    fun `body and successful chart split the chain at original indices`() {
+        val first = reasoning("一", 1_000)
+        val second = reasoning("二", 2_000)
+        val third = reasoning("三", 3_000)
+        val body = UIMessagePart.Text("正文")
+        val chart = UIMessagePart.Tool(
+            toolCallId = "chart",
+            toolName = CHART_DISPLAY_TOOL_NAME,
+            input = "{}",
+            output = listOf(UIMessagePart.Text("""{"success":true}""")),
+        )
+        val blocks = listOf(first, UIMessagePart.Text(""), body, second, chart, third)
+            .groupMessageParts().mergeAdjacentThinkingBlocks()
+
+        assertEquals(
+            listOf(
+                MessagePartBlock.ThinkingBlock(listOf(ThinkingStep.ReasoningStep(first))),
+                MessagePartBlock.ContentBlock(body, 2),
+                MessagePartBlock.ThinkingBlock(listOf(ThinkingStep.ReasoningStep(second))),
+                MessagePartBlock.ChartBlock(chart, 4),
+                MessagePartBlock.ThinkingBlock(listOf(ThinkingStep.ReasoningStep(third))),
+            ),
+            blocks,
+        )
+    }
+
+    @Test
+    fun `pending and failed charts stay in the chain`() {
+        val pending = UIMessagePart.Tool("pending", CHART_DISPLAY_TOOL_NAME, "{}")
+        val failed = pending.copy(
+            toolCallId = "failed",
+            output = listOf(UIMessagePart.Text("""{"success":false}""")),
+        )
+        val blocks = listOf(pending, failed).groupMessageParts()
+
+        assertEquals(listOf(ThinkingStep.ToolStep(pending), ThinkingStep.ToolStep(failed)), stepsOf(blocks.single()))
+    }
 }

@@ -431,6 +431,7 @@ fun ChatMessage(
                                 annotations = message.annotations,
                                 loading = loading,
                                 reasoningStartedAt = message.createdAt.toInstant(TimeZone.currentSystemDefault()),
+                                reasoningFinishedAt = message.finishedAt?.toInstant(TimeZone.currentSystemDefault()),
                                 model = model,
                                 onToolApproval = onToolApproval,
                                 onToolAnswer = onToolAnswer,
@@ -589,6 +590,7 @@ private fun MessagePartsBlock(
     loading: Boolean,
     // 这条消息自己的开始时刻：从正文里抽出来的思考要用它当 createdAt，不能每次重组都取当前时间
     reasoningStartedAt: Instant,
+    reasoningFinishedAt: Instant?,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
@@ -662,11 +664,11 @@ private fun MessagePartsBlock(
     // 先把漏进正文的 <thinking> 收回思维链，再分组：这两步都在显示层做，不动消息数据本身。
     // 归一化会改变 part 数量与下标，后面的「最后一段正文」「是否正在流式」都要按它算。
     // 时间戳用这条消息自己的开始时刻：每次重组都换一个会把思考窗口的状态重置掉
-    val renderParts = remember(parts, role, loading, reasoningStartedAt) {
+    val renderParts = remember(parts, role, loading, reasoningStartedAt, reasoningFinishedAt) {
         if (role == MessageRole.ASSISTANT) {
             parts.restoreInlineThinkingTags(
                 startedAt = reasoningStartedAt,
-                finishedAt = if (loading) null else reasoningStartedAt,
+                finishedAt = if (loading) null else reasoningFinishedAt ?: reasoningStartedAt,
             )
         } else {
             parts
