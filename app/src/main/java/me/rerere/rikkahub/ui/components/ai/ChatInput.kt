@@ -99,6 +99,7 @@ import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.components.message.LocalConversationStatusInSidePanel
+import me.rerere.rikkahub.ui.components.message.StatusRows
 import me.rerere.rikkahub.ui.components.message.TodoReminderUi
 import me.rerere.rikkahub.ui.components.ui.KeepScreenOn
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionManager
@@ -395,22 +396,24 @@ fun ChatInput(
                 // 进入/退出编辑时带上模糊：提示条收放和输入区变高变矮是一段动画，
                 // 不是提示条先消失、高度再慢慢弹回去
                 .motionBlurOnToggle(state.isEditing(), maxRadius = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // 清单只在「还没做完」的时候占位置。全部完成后收起来；
             // 想再看回来（比如手动点错了、要取消完成）就关掉设置里的「完成后收起任务清单」。
             val hideCompletedTodos = LocalSettings.current.displaySetting.hideCompletedTodoCard &&
                 todos.isNotEmpty() && todos.all { it.status == TodoStatus.COMPLETED }
             val showTodoSection = todos.isNotEmpty() && !hideCompletedTodos
-            // 清单和引导共用一张卡片、一次折叠：两样都在时只有一颗展开箭头
-            if (!LocalConversationStatusInSidePanel.current &&
+            // 最后一项移除时保留完整卡片退场，间距也跟着收起。
+            val cards = if (!LocalConversationStatusInSidePanel.current &&
                 (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty())
             ) {
+                listOf(InputStatus(if (showTodoSection) todos else emptyList(), visibleQueue.guidances, pendingAskUser))
+            } else emptyList()
+            StatusRows(cards, id = { Unit }, cardOwner = state) { _, card ->
                 ConversationTodoCard(
                     hazeState = hazeState,
-                    todos = if (showTodoSection) todos else emptyList(),
+                    todos = card.todos,
                     onTodosChange = onTodosChange,
-                    reminder = if (showTodoSection) {
+                    reminder = if (card.todos.isNotEmpty()) {
                         TodoReminderUi(
                             enabled = assistant.todoReminderEnabled,
                             interval = assistant.todoReminderInterval,
@@ -426,16 +429,16 @@ fun ChatInput(
                             )
                         )
                     },
-                    guidances = visibleQueue.guidances,
+                    guidances = card.guidances,
                     onGuidanceToggleMode = onGuidanceToggleMode,
                     onGuidanceEdit = onGuidanceEdit,
                     onGuidanceRemove = onGuidanceRemove,
-                    pendingQuestions = pendingAskUser,
+                    pendingQuestions = card.questions,
                     onPendingQuestionClick = onOpenAskUserSheet,
                     running = loading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(top = 4.dp, bottom = 12.dp),
                 )
             }
             if (injectedLorebookCount > 0) {
@@ -443,7 +446,7 @@ fun ChatInput(
                     text = stringResource(R.string.chat_page_worldbook_injected, injectedLorebookCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
                 )
             }
             if (chatModel != null && settings.displaySetting.contextMeterStyle != ContextMeterStyle.OFF) {
@@ -460,6 +463,7 @@ fun ChatInput(
                     )
                 }
                 ContextMeterSwitcher(
+                    modifier = Modifier.padding(bottom = 8.dp),
                     usage = tokenUsage,
                     maxTokens = chatModel.maxContextTokens,
                     maxOutputTokens = chatModel.maxOutputTokens,
@@ -825,3 +829,9 @@ fun ChatInput(
 
 internal fun composerHeadroomPx(topBar: Int, safeTop: Int, gap: Int): Int =
     maxOf(topBar, safeTop) + gap
+
+private data class InputStatus(
+    val todos: List<TodoItem>,
+    val guidances: List<Guidance>,
+    val questions: List<AskUserPendingSummary>,
+)

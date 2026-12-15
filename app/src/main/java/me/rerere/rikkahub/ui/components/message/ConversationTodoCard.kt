@@ -212,14 +212,15 @@ internal fun ConversationTodoCard(
                 }
             }
             // 清单进度：折叠时也留着，做了一半的活一眼看得出还剩几项
-            if (hasTodos && countable > 0) {
+            val progress = if (countable > 0) completed.toFloat() / countable else null
+            StatusRows(listOfNotNull(progress), id = { Unit }) { _, fraction ->
                 WaveProgressBar(
-                    fraction = completed.toFloat() / countable,
+                    fraction = fraction,
                     running = running,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
-                    color = if (completed >= countable) {
+                    color = if (fraction >= 1f) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.primary
@@ -228,37 +229,35 @@ internal fun ConversationTodoCard(
                 )
             }
             // 待回答的问题：折叠时也可见，点击重新打开抽屉
-            if (pendingQuestions.isNotEmpty()) {
-                pendingQuestions.forEach { pending ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPendingQuestionClick(pending.toolCallId) }
-                            .padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.BubbleChatQuestion,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.ask_user_pending_todo),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = pending.title,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+            StatusRows(pendingQuestions, id = { it.toolCallId }) { _, pending ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPendingQuestionClick(pending.toolCallId) }
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = HugeIcons.BubbleChatQuestion,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.ask_user_pending_todo),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = pending.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             MotionExpandCollapse(visible = expanded) {
@@ -267,43 +266,44 @@ internal fun ConversationTodoCard(
                         if (initiallyExpanded) Modifier else Modifier.heightIn(max = 240.dp)
                             .verticalScroll(rememberScrollState())
                     ),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (hasTodos) {
-                        todos.forEachIndexed { index, item ->
+                    StatusRows(todos, id = { it.id ?: (Unit to it.content) }) { index, item ->
+                        Box(Modifier.padding(bottom = if (editable || reminder != null || index != todos.lastIndex) 4.dp else 0.dp)) {
                             TodoRow(
                                 item = item,
                                 editable = editable,
-                                onToggle = { onTodosChange?.invoke(todos.toggleTodoCompletedAt(index)) },
+                                onToggle = { if (index >= 0) onTodosChange?.invoke(todos.toggleTodoCompletedAt(index)) },
                                 onSetStatus = { status ->
-                                    onTodosChange?.invoke(todos.setTodoStatusAt(index, status))
+                                    if (index >= 0) onTodosChange?.invoke(todos.setTodoStatusAt(index, status))
                                 },
-                                onRemove = { onTodosChange?.invoke(todos.removeTodoAt(index)) },
+                                onRemove = { if (index >= 0) onTodosChange?.invoke(todos.removeTodoAt(index)) },
                             )
                         }
-                        if (editable) {
-                            TodoAddRow(
-                                adding = adding,
-                                onAddingChange = { adding = it },
-                                full = todos.size >= MAX_TODO_ITEMS,
-                                onAdd = { text -> onTodosChange?.invoke(todos.addTodo(text)) },
-                            )
-                        }
-                        if (reminder != null) {
+                    }
+                    MotionExpandCollapse(visible = hasTodos && editable) {
+                        TodoAddRow(
+                            adding = adding,
+                            onAddingChange = { adding = it },
+                            full = todos.size >= MAX_TODO_ITEMS,
+                            onAdd = { text -> onTodosChange?.invoke(todos.addTodo(text)) },
+                        )
+                    }
+                    StatusRows(listOfNotNull(reminder.takeIf { hasTodos }), id = { Unit }) { _, value ->
+                        Box(Modifier.padding(top = if (editable) 4.dp else 0.dp)) {
                             ReminderControls(
-                                reminder = reminder,
+                                reminder = value,
                                 onChange = { onReminderChange?.invoke(it) },
                             )
                         }
                     }
-                    if (guidances.isNotEmpty()) {
-                        if (hasTodos) {
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
-                            )
-                        }
-                        guidances.forEach { guidance ->
+                    MotionExpandCollapse(visible = hasTodos && guidances.isNotEmpty()) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
+                        )
+                    }
+                    StatusRows(guidances, id = { it.id }) { index, guidance ->
+                        Box(Modifier.padding(top = if (index == 0) 0.dp else 4.dp)) {
                             GuidanceRow(
                                 guidance = guidance,
                                 onEdit = onGuidanceEdit?.let { edit -> { edit(guidance) } },
