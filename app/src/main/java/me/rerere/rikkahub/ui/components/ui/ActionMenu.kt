@@ -30,7 +30,7 @@ internal fun ActionMenuSurface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
+            shadowElevation = 0.dp,
             content = content,
         )
     }

@@ -84,7 +84,6 @@ internal fun AnchoredActionMenu(
             dismissOnClickOutside = true,
         ),
     ) {
-        // 外面这层留白是给阴影的：popup 窗口会把边界外的绘制裁掉，不留白就没有阴影
         Box(
             modifier = Modifier
                 .padding(MessageMenuMargin)
@@ -122,8 +121,7 @@ private class ActionMenuPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        // popupContentSize 里已经含了外层那圈留给阴影的边距，这里再加一次
-        // 会让锚点和菜单之间的实际间隙变成两倍
+        // Popup 尺寸已含菜单外边距，定位时不再重复添加。
         val below = anchorBounds.bottom
         val above = anchorBounds.top - popupContentSize.height
         val bottomLimit = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)

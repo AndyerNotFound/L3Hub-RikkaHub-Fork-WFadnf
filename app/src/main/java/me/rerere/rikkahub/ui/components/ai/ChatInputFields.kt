@@ -419,53 +419,55 @@ internal fun QuickMessageButton(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
-    Box {
-        val click = { expanded = !expanded }
-        val hold = {
-            if (state.textContent.text.isBlank()) click() else {
-                expanded = false
-                onSendAsGuidance()
+    ComposerMenu(
+        expanded = expanded,
+        onDismiss = { expanded = false },
+        joinedEnd = joinedWidth != null && !last,
+        button = {
+            val click = { expanded = !expanded }
+            val hold = {
+                if (state.textContent.text.isBlank()) click() else {
+                    expanded = false
+                    onSendAsGuidance()
+                }
             }
+            val tag = Modifier.testTag("chat_quick_message_button")
+            if (joinedWidth != null) {
+                JoinedAction(joinedWidth, true, last, click, tag, hold) {
+                    Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages))
+                }
+            } else {
+                Box(
+                    tag.size(30.dp).clip(CircleShape).combinedClickable(onClick = click, onLongClick = hold),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages), Modifier.size(18.dp)) }
+            }
+        },
+    ) { afterClose ->
+        if (quickMessages.isEmpty() && guideMessages.isEmpty()) {
+            Text(
+                text = stringResource(R.string.quick_messages_page_empty_title),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        val tag = Modifier.testTag("chat_quick_message_button")
-        if (joinedWidth != null) {
-            JoinedAction(joinedWidth, true, last, click, tag, hold) {
-                Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages))
-            }
-        } else {
-            Box(
-                tag.size(30.dp).clip(CircleShape).combinedClickable(onClick = click, onLongClick = hold),
-                contentAlignment = Alignment.Center,
-            ) { Icon(HugeIcons.Zap, stringResource(R.string.quick_messages_tab_messages), Modifier.size(18.dp)) }
+        if (quickMessages.isNotEmpty()) {
+            PresetMenuGroup(
+                messages = quickMessages,
+                onClick = { message -> afterClose { state.appendText(message.content) } },
+                onLongClick = { message ->
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    afterClose { state.setMessageText(message.content) }
+                },
+            )
         }
-        if (expanded) {
-            ComposerMenu(joinedEnd = joinedWidth != null && !last, onDismiss = { expanded = false }) { afterClose ->
-                if (quickMessages.isEmpty() && guideMessages.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.quick_messages_page_empty_title),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (quickMessages.isNotEmpty()) {
-                    PresetMenuGroup(
-                        messages = quickMessages,
-                        onClick = { message -> afterClose { state.appendText(message.content) } },
-                        onLongClick = { message ->
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            afterClose { state.setMessageText(message.content) }
-                        },
-                    )
-                }
-                if (guideMessages.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.quick_messages_guide_section),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    PresetMenuGroup(guideMessages, onClick = { message -> afterClose { onAddGuidance(message) } })
-                }
-            }
+        if (guideMessages.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.quick_messages_guide_section),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PresetMenuGroup(guideMessages, onClick = { message -> afterClose { onAddGuidance(message) } })
         }
     }
 }

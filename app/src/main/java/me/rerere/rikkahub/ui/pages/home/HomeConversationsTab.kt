@@ -315,7 +315,7 @@ private fun ConversationMenu(
     onDelete: () -> Unit,
 ) {
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
+        DropdownMenuGroup(shadowElevation = 0.dp, shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
             val count = if (archived) 2 else 3
             DropdownMenuItem(
                 text = { Text(stringResource(if (pinned) R.string.unpin_chat else R.string.pin_chat)) },
@@ -349,7 +349,7 @@ private fun ConversationMenu(
             }
         }
         Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
+        DropdownMenuGroup(shadowElevation = 0.dp, shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
             val errorColor = MaterialTheme.colorScheme.error
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_page_delete)) },

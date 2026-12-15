@@ -33,4 +33,26 @@ class ComposerMenuPositionTest {
             ),
         )
     }
+
+    @Test
+    fun keyboardMotionKeepsTheSameLocalOriginInBothDirections() {
+        for (bottom in listOf(800, 640, 500, 640, 800)) {
+            val button = IntRect(332, bottom - 56, 380, bottom - 8)
+            var local = IntRect.Zero
+            val provider = ComposerMenuPosition(IntRect(12, 36, 388, bottom), 8) { local = it }
+            val offset = provider.calculatePosition(
+                button, IntSize(400, 800), LayoutDirection.Rtl, IntSize(316, 260),
+            )
+            assertEquals(IntOffset(72, bottom - 260), offset)
+            assertEquals(IntRect(252, 196, 300, 244), local)
+        }
+    }
+
+    @Test
+    fun reversingThroughFadeDoesNotOverlayButtonAndMenuText() {
+        val path = listOf(0f, 0.125f, 0.25f, 0.625f, 0.25f, 0.125f, 0f)
+        assertEquals(listOf(1f, 0.5f, 0f, 0f, 0f, 0.5f, 1f), path.map(::composerButtonAlpha))
+        assertEquals(listOf(0f, 0f, 0f, 0.5f, 0f, 0f, 0f), path.map(::composerContentAlpha))
+        assertEquals(1f, composerContentAlpha(1f), 0f)
+    }
 }

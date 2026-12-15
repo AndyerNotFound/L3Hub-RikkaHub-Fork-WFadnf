@@ -92,7 +92,7 @@ fun <T> Select(
             onDismissRequest = { expanded = false },
             containerColor = MenuDefaults.containerColor,
             tonalElevation = MenuDefaults.TonalElevation,
-
+            shadowElevation = 0.dp,
         ) {
             SeparateWindowContent {
                 options.fastForEach { option ->
@@ -177,7 +177,7 @@ fun <T> SelectTextField(
                 .heightIn(max = 240.dp),
             containerColor = MenuDefaults.containerColor,
             tonalElevation = MenuDefaults.TonalElevation,
-
+            shadowElevation = 0.dp,
         ) {
             SeparateWindowContent {
                 options.fastForEach { option ->

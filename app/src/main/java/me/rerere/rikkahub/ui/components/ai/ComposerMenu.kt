@@ -1,7 +1,9 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,7 +94,7 @@ internal class ComposerMenuPosition(
     }
 }
 
-/** Morph only the outline and its shadow. Text stays at its measured size throughout. */
+/** Clip the shared surface without remeasuring the menu rows. */
 private class ButtonMenuShape(
     val anchor: IntRect,
     val joinedEnd: Boolean,
@@ -122,11 +124,47 @@ private class ButtonMenuShape(
     }
 }
 
+internal fun composerButtonAlpha(progress: Float) = (1f - progress / 0.25f).coerceIn(0f, 1f)
+internal fun composerContentAlpha(progress: Float) = ((progress - 0.25f) / 0.75f).coerceIn(0f, 1f)
+
+/** Popup has a separate Compose root. Keep the source slot measured and share one
+ * bounded transform across both windows, including when reversing mid-flight. */
 @Composable
 internal fun ComposerMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
     joinedEnd: Boolean,
     square: Boolean = false,
-    onDismiss: () -> Unit,
+    button: @Composable () -> Unit,
+    content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
+) {
+    val progress = remember { Animatable(0f).apply { updateBounds(0f, 1f) } }
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    Box {
+        Box(Modifier.graphicsLayer { alpha = composerButtonAlpha(progress.value) }) { button() }
+        if (expanded) {
+            ComposerMenuPopup(joinedEnd, square, progress, { action ->
+                pending = action
+                onDismiss()
+            }, content)
+        } else {
+            // Launch from the composition that has already disposed the focusable popup.
+            LaunchedEffect(Unit) {
+                progress.snapTo(0f)
+                val action = pending
+                pending = null
+                action?.invoke()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerMenuPopup(
+    joinedEnd: Boolean,
+    square: Boolean,
+    progress: Animatable<Float, AnimationVector1D>,
+    onClosed: ((() -> Unit)?) -> Unit,
     content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -140,15 +178,13 @@ internal fun ComposerMenu(
     val margin = with(density) { MessageMenuMargin.roundToPx() }
     var anchor by remember { mutableStateOf<IntRect?>(null) }
     val position = remember(safe, margin) { ComposerMenuPosition(safe, margin) { anchor = it } }
-    val progress = remember { Animatable(0f) }
     val spec = rememberSpatialSpec<Float>()
     var closing by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(anchor != null, closing) {
         if (closing) {
-            progress.animateTo(0f, spec)
-            onDismiss()
-            pending?.invoke()
+            progress.animateTo(0f, spec, initialVelocity = 0f)
+            onClosed(pending)
         } else if (anchor != null) {
             progress.animateTo(1f, spec)
         }
@@ -161,11 +197,11 @@ internal fun ComposerMenu(
         properties = PopupProperties(focusable = true),
     ) {
         val origin = anchor
-        val fraction = progress.value.coerceIn(0f, 1f)
+        val fraction = if (origin == null) 0f else progress.value
         val target = MaterialTheme.shapes.extraLarge
         ActionMenuSurface(
             modifier = Modifier.padding(MessageMenuMargin).width(width).heightIn(max = height)
-                .graphicsLayer { alpha = (fraction * 5f).coerceAtMost(1f) },
+                .graphicsLayer { alpha = 1f - composerButtonAlpha(fraction) },
             shape = if (origin == null) target else ButtonMenuShape(origin, joinedEnd, square, target, fraction),
         ) {
             val afterClose: (() -> Unit) -> Unit = { action ->
@@ -175,8 +211,17 @@ internal fun ComposerMenu(
                 }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())
-                    .graphicsLayer { alpha = ((fraction - 0.25f) / 0.75f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = composerContentAlpha(fraction)
+                        // Follow the moving center of the container at full text size.
+                        if (origin != null) {
+                            translationX = (origin.center.x - size.width / 2f) * (1f - fraction)
+                            translationY = (origin.center.y - size.height / 2f) * (1f - fraction)
+                        }
+                    }
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 content(afterClose)

@@ -446,6 +446,7 @@ private fun ChatPageMenu(
             val color = MenuDefaults.groupStandardContainerColor
             SeparateWindowContent {
                 DropdownMenuGroup(
+                    shadowElevation = 0.dp,
                     shapes = MenuDefaults.groupShape(index = 0, count = if (onDelete == null) 1 else 2),
                     containerColor = color,
 
@@ -479,6 +480,7 @@ private fun ChatPageMenu(
                 if (onDelete != null) {
                     Spacer(Modifier.height(MenuDefaults.GroupSpacing))
                     DropdownMenuGroup(
+                        shadowElevation = 0.dp,
                         shapes = MenuDefaults.groupShape(index = 1, count = 2),
                         containerColor = color,
                     ) {

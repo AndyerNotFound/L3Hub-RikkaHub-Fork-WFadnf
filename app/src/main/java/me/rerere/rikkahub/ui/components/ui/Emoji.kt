@@ -303,7 +303,7 @@ private fun EmojiModifierPicker(
                     },
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
+                shadowElevation = 0.dp,
                 tonalElevation = 8.dp,
 
             ) {

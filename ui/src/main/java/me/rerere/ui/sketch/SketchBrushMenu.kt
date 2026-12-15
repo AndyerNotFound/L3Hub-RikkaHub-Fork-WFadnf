@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick02
 
@@ -30,7 +31,7 @@ internal fun SketchBrushMenu(state: SketchState) {
         ) {
             Icon(state.brush.icon, contentDescription = stringResource(state.brush.label))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shadowElevation = 0.dp) {
             SketchBrush.entries.forEach { brush ->
                 DropdownMenuItem(
                     text = { Text(stringResource(brush.label)) },

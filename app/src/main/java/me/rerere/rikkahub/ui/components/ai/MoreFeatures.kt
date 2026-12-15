@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -52,33 +51,32 @@ internal fun AttachmentButton(
     val icon: @Composable () -> Unit = {
         Icon(HugeIcons.Add01, stringResource(R.string.more_options))
     }
-    Box {
-        if (joinedWidth != null) {
-            JoinedAction(joinedWidth, true, false, click = onClick, hold = hold, content = icon)
-        } else {
-            ActionIconButton(onClick = onClick, onLongClick = hold, content = icon)
-        }
-        if (expanded) {
-            ComposerMenu(
-                joinedEnd = joinedWidth != null,
-                square = joinedWidth == null && LocalFullWidthComponents.current,
-                onDismiss = { expanded = false },
-            ) { afterClose ->
-                fixedActions?.invoke(afterClose)
-                if (items.isEmpty()) return@ComposerMenu
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    items.forEachIndexed { index, item ->
-                        ActionMenuItem(
-                            index = index,
-                            count = items.size,
-                            label = item.label(),
-                            icon = item.icon,
-                            onClick = { afterClose { onSelect(item) } },
-                        )
-                    }
-                }
+    ComposerMenu(
+        expanded = expanded,
+        onDismiss = { expanded = false },
+        joinedEnd = joinedWidth != null,
+        square = joinedWidth == null && LocalFullWidthComponents.current,
+        button = {
+            if (joinedWidth != null) {
+                JoinedAction(joinedWidth, true, false, click = onClick, hold = hold, content = icon)
+            } else {
+                ActionIconButton(onClick = onClick, onLongClick = hold, content = icon)
+            }
+        },
+    ) { afterClose ->
+        fixedActions?.invoke(afterClose)
+        if (items.isEmpty()) return@ComposerMenu
+        Column(
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            items.forEachIndexed { index, item ->
+                ActionMenuItem(
+                    index = index,
+                    count = items.size,
+                    label = item.label(),
+                    icon = item.icon,
+                    onClick = { afterClose { onSelect(item) } },
+                )
             }
         }
     }

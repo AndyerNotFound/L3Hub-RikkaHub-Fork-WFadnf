@@ -259,8 +259,6 @@ private fun NoticeActionMenu(
         ),
     ) {
         SeparateWindowContent {
-
-            // 外面这层留白给阴影，避免被 Popup 窗口边界裁掉。
             Box(modifier = Modifier.padding(NoticeMenuMargin)) {
                 Surface(
                     modifier = Modifier
@@ -278,7 +276,7 @@ private fun NoticeActionMenu(
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 3.dp,
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
 
                 ) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {

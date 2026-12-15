@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AspectRatio
 import me.rerere.hugeicons.stroke.Image02
@@ -53,7 +54,7 @@ internal fun SketchPaperMenu(state: SketchState, onChooseImage: () -> Unit) {
         IconButton(onClick = { expanded = true }) {
             Icon(HugeIcons.AspectRatio, contentDescription = stringResource(R.string.sketch_dialog_paper))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shadowElevation = 0.dp) {
             RatioItem(text = stringResource(R.string.sketch_dialog_paper_auto), ratio = null)
             SketchDefaults.AspectRatios.forEach { (width, height) ->
                 RatioItem(text = "$width:$height", ratio = width.toFloat() / height)

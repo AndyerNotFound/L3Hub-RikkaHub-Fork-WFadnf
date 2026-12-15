@@ -430,7 +430,7 @@ fun DropdownMenu(
         properties = properties,
         containerColor = MenuDefaults.containerColor,
         tonalElevation = MenuDefaults.TonalElevation,
-
+        shadowElevation = 0.dp,
     ) {
         SeparateWindowContent { content() }
     }
