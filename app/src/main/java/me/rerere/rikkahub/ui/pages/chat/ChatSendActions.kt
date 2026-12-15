@@ -1,11 +1,6 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.foundation.lazy.LazyListState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import me.rerere.rikkahub.ui.hooks.ChatInputState
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 点发送时的分支结果，见 [chatSendGate]。
@@ -64,7 +59,7 @@ internal fun contextAllowsSend(
  * 发送侧四个入口（发送、插话、长按不回答、编辑保存）共用的收尾动作。
  *
  * 门限判断在外面（[chatSendGate] / [contextAllowsSend]），这里只管交出去以后的事：
- * 受理了才清空输入框，然后等新消息进布局再滚到最新一条。没被受理
+ * 受理了才清空输入框，由列表锚点处理新消息定位。没被受理
  * （关闭队列后正在压缩上下文、队列暂停还压着旧消息）时输入框里的内容留着，这是原来的语义。
  *
  * 不做 remember：和改前的 lambda 一样每次重组重建，闭包读到的永远是当前状态。
@@ -72,10 +67,7 @@ internal fun contextAllowsSend(
 internal class ChatSendActions(
     private val inputState: ChatInputState,
     private val vm: ChatVM,
-    private val scope: CoroutineScope,
-    private val chatListState: LazyListState,
-    /** 真正发出去之前的准备：置顶模式下记下这一轮该把哪条用户消息停在顶部 */
-    private val onBeforeSend: () -> Unit = {},
+    private val anchor: ChatScrollAnchorState,
 ) {
     /** 编辑中的消息写回那条消息；不在编辑态时返回 false，交给 [send] */
     fun submitEdit(): Boolean {
@@ -91,29 +83,21 @@ internal class ChatSendActions(
      */
     fun send(answer: Boolean = true, interject: Boolean = false): Boolean {
         // 置顶的锚点要在消息写进会话之前记下，否则拿不到"发送前最后一条用户消息"
-        onBeforeSend()
+        val before = vm.conversation.value.messageNodes
         val accepted = vm.handleMessageSend(
             content = inputState.getContents(),
             answer = answer,
             interject = interject,
         )
-        if (accepted) afterAccepted()
+        if (accepted) {
+            anchor.anchorNextUserMessage(before)
+            inputState.clearInput()
+        }
         return accepted
     }
 
     /** 普通发送：编辑态写回消息，否则发一条新消息并等回复 */
     fun submit() {
         if (!submitEdit()) send()
-    }
-
-    // 清空之后等 100ms 再滚：新消息要先过一遍布局，否则算出来的最后一个下标还是旧的
-    private fun afterAccepted() {
-        inputState.clearInput()
-        scope.launch {
-            delay(100.milliseconds)
-            chatListState.animateScrollToItem(
-                index = (chatListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0),
-            )
-        }
     }
 }

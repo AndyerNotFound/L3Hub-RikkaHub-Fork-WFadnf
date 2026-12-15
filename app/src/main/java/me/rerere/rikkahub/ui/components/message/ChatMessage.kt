@@ -51,6 +51,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -1060,7 +1061,7 @@ private fun CollapsibleUserMessageText(
     onClickCitation: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember(text) { mutableStateOf(false) }
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current
     val markdownPaddingPx = with(LocalDensity.current) { 8.dp.roundToPx() }

@@ -99,7 +99,7 @@ class ChatVM(
     // 首帧的占位会话还没有归档标记，不应提前挂载可编辑输入栏。
     var conversationReady by mutableStateOf(false)
         private set
-    var chatListInitialized by mutableStateOf(false) // 聊天列表是否已经滚动到底部
+    internal var chatPosition: ChatPosition? = null
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()

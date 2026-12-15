@@ -313,18 +313,15 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     }
 
     val chatListState = rememberLazyListState()
-    LaunchedEffect(nodeId, conversationMessageCount) {
-        val conversation = conversationState.value
-        if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
-            if (nodeId != null) {
-                val index = conversation.messageNodes.indexOfFirst { it.id == nodeId }
-                if (index >= 0) {
-                    chatListState.scrollToItem(index)
-                }
-            } else {
-                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
-            }
-            vm.chatListInitialized = true
+    // 深链只在初次进入时定位，返回时由会话保存的阅读位置接管。
+    LaunchedEffect(vm, nodeId) {
+        snapshotFlow { vm.conversationReady && conversationMessageCount == vm.conversation.value.messageNodes.size }
+            .first { it }
+        // 首次打开的是空会话时，到这里就结束。首条消息由发送锚点独占定位。
+        if (vm.chatPosition == null && conversationMessageCount > 0) {
+            val index = conversationState.value.messageNodes.indexOfFirst { it.id == nodeId }
+            if (index >= 0) chatListState.requestScrollToItem(index)
+            else chatListState.requestScrollToItem(conversationMessageCount + 5)
         }
     }
 
@@ -670,20 +667,13 @@ private fun ChatPageContent(
 
     // 上下文已经爆了且开了自动压缩：点发送先确认，确认后由 ChatService 先压缩再发送
     var showCompressAndSendDialog by remember { mutableStateOf(false) }
-    // 四条发送路径共用的收尾动作（清空 + 100ms 后滚到底），见 ChatSendActions
-    // 发送后把用户消息停在顶部还是跟着回复滚，设置里选
-    val chatScrollAnchor = remember(state.setting.displaySetting.chatScrollMode) {
+    val chatScrollAnchor = remember(state.vm, state.setting.displaySetting.chatScrollMode) {
         ChatScrollAnchorState(
             followReply = state.setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY,
-        )
+        ).apply { restoringReading = state.vm.chatPosition is ChatPosition.Reading }
     }
-    val sendActions = ChatSendActions(
-        inputState = state.inputState,
-        vm = state.vm,
-        scope = scope,
-        chatListState = state.chatListState,
-        onBeforeSend = { chatScrollAnchor.anchorNextUserMessage(state.conversationState.value.messageNodes) },
-    )
+    RestoreChatPosition(state.vm, state.chatListState, chatScrollAnchor)
+    val sendActions = ChatSendActions(state.inputState, state.vm, chatScrollAnchor)
 
     val view = state.view
     val reading = view == ChatPageView.Reading

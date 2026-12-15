@@ -53,9 +53,18 @@ class ChatScrollAnchorState(val followReply: Boolean = false) {
     // 置顶后一直把锚点按在顶部，直到用户自己滚动
     internal var pinned = false
     internal var selfScrolling = false
+    internal var restoringReading = false
 
     // 从要求置顶到滚到位之间
-    internal var scrollPending = false
+    internal var scrollPending by mutableStateOf(false)
+    internal val awaitingSend get() = waitingForNewUserMessage || scrollPending
+
+    internal fun restorePin(id: Uuid) {
+        if (followReply || awaitingSend) return
+        if (nodeId != id) anchorMessageHeight = 0
+        nodeId = id
+        pinned = true
+    }
 
     // 置顶消息本身的高度（不含加载行和补的空白），没量到时是 0
     internal var anchorMessageHeight by mutableIntStateOf(0)
@@ -154,8 +163,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
         }
     }
 
-    LaunchedEffect(this, scrollRequest) {
-        if (scrollRequest == 0) return@LaunchedEffect
+    val request = scrollRequest
+    LaunchedEffect(this, request) {
+        if (request == 0 || !scrollPending || request != scrollRequest) return@LaunchedEffect
         try {
             // 等新消息排进列表、空白按新锚点算好，不然内容不够长滚不到顶
             withFrameNanos {}
@@ -181,7 +191,7 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
             // 滚动途中空白还在变，落点差一点的话下面会校正
             pinned = true
         } finally {
-            scrollPending = false
+            if (request == scrollRequest) scrollPending = false
         }
     }
 

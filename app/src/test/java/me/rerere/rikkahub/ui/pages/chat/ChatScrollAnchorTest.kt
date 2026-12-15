@@ -12,6 +12,39 @@ class ChatScrollAnchorTest {
     private val reply = MessageNode(messages = listOf(UIMessage.assistant("hello")))
 
     @Test
+    fun `send waits for a new user node and requests pin only once`() {
+        val state = ChatScrollAnchorState()
+        state.anchorNextUserMessage(listOf(user))
+        state.onMessagesChanged(listOf(user, reply))
+        assertEquals(0, state.scrollRequest)
+        val next = MessageNode(messages = listOf(UIMessage.user("next")))
+        repeat(2) { state.onMessagesChanged(listOf(user, reply, next)) }
+        assertEquals(next.id, state.nodeId)
+        assertEquals(1, state.scrollRequest)
+        assertFalse(state.allowsImeScroll(-10))
+    }
+
+    @Test
+    fun `restoring pin does not replay send or override follow mode`() {
+        val pin = ChatScrollAnchorState()
+        pin.restorePin(user.id)
+        assertEquals(user.id, pin.nodeId)
+        assertEquals(0, pin.scrollRequest)
+        assertFalse(pin.allowsImeScroll(-1))
+        val follow = ChatScrollAnchorState(followReply = true)
+        follow.restorePin(user.id)
+        assertNull(follow.nodeId)
+    }
+
+    @Test
+    fun `reading position tracks node across insertions and clamps after removal`() {
+        val position = ChatPosition.Reading(reply.id, 1, 42)
+        val earlier = MessageNode(messages = listOf(UIMessage.user("earlier")))
+        assertEquals(2, position.resolve(listOf(earlier, user, reply)))
+        assertEquals(0, position.resolve(listOf(user)))
+    }
+
+    @Test
     fun `restoring a short turn reserves space without requesting a scroll`() {
         val state = ChatScrollAnchorState()
         state.onMessagesChanged(listOf(user, reply))

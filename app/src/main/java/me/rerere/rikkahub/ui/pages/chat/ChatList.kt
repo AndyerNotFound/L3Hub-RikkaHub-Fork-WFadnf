@@ -441,7 +441,7 @@ private fun ChatListNormal(
     val scope = rememberCoroutineScope()
     val follow = remember(state, conversation.id, loading, scrollAnchor, scrollAnchor.scrollRequest) {
         ChatFollowLock(loading && scrollAnchor.followReply &&
-            (scrollAnchor.scrollPending || !state.canScrollForward))
+            (scrollAnchor.scrollPending || (!scrollAnchor.restoringReading && !state.canScrollForward)))
     }
     if (loading) {
         FollowStreamingReply(state, scrollAnchor, follow)
