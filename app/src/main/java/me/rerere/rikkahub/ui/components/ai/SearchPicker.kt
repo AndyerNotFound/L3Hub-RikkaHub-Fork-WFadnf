@@ -232,9 +232,15 @@ private fun SearchPicker(
                 ) {
                     MotionExpandCollapse(
                         visible = selected,
-                        enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                        enter = expandHorizontally(
+                            MaterialTheme.motionScheme.fastSpatialSpec(),
+                            expandFrom = Alignment.Start,
+                        ) +
                             fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                        exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                        exit = shrinkHorizontally(
+                            MaterialTheme.motionScheme.fastSpatialSpec(),
+                            shrinkTowards = Alignment.Start,
+                        ) +
                             fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                     ) {
                         Row {
@@ -264,9 +270,15 @@ private fun SearchPicker(
 
         MotionExpandCollapse(
             visible = currentMode == SearchMode.LOCAL,
-            enter = expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
+            enter = expandVertically(
+                MaterialTheme.motionScheme.fastSpatialSpec(),
+                expandFrom = Alignment.Top,
+            ) +
                 fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
+            exit = shrinkVertically(
+                MaterialTheme.motionScheme.fastSpatialSpec(),
+                shrinkTowards = Alignment.Top,
+            ) +
                 fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             SegmentedListItem(

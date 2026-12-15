@@ -93,10 +93,14 @@ fun HubCardGroup(
             val index = if (item.visible) visibleIndex++ else (count - 1).coerceAtLeast(0)
             AnimatedVisibility(
                 visible = item.visible,
-                enter = expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                    fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                    fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                enter = expandVertically(
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = shrinkVertically(
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 Column {
                     HubCardGroupItem(item = item, count = count, index = index)
@@ -371,10 +375,14 @@ fun HubPillTabs(
             ) {
                 AnimatedVisibility(
                     visible = isSelected,
-                    enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                        fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                        fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    enter = expandHorizontally(
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        expandFrom = Alignment.Start,
+                    ) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = shrinkHorizontally(
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        shrinkTowards = Alignment.Start,
+                    ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 ) {
                     Row {
                         Icon(

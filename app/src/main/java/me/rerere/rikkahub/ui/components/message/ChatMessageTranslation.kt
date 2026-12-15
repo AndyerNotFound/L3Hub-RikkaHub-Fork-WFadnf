@@ -6,10 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -196,11 +192,7 @@ fun CollapsibleTranslationText(
         }
 
         // Translation content (collapsible)
-        MotionExpandCollapse(
-            visible = !isCollapsed,
-            enter = expandVertically() + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            exit = shrinkVertically() + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())
-        ) {
+        MotionExpandCollapse(visible = !isCollapsed) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()

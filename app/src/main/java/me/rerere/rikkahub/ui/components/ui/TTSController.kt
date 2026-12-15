@@ -102,10 +102,12 @@ fun TTSController(windowTag: String = "tts_controller") {
                 MotionExpandCollapse(
                     visible = expand,
                     enter = expandHorizontally(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        expandFrom = Alignment.Start,
                     ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                     exit = shrinkHorizontally(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        shrinkTowards = Alignment.Start,
                     ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 ) {
                     Row(

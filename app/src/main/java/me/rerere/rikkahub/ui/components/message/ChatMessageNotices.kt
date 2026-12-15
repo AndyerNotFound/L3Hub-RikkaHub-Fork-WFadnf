@@ -1,9 +1,5 @@
 package me.rerere.rikkahub.ui.components.message
 
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,11 +74,7 @@ fun ChatMessageNotices(
                     )
                 }
             }
-            MotionExpandCollapse(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = shrinkVertically() + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            ) {
+            MotionExpandCollapse(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     notices.forEach { notice ->
                         Text(

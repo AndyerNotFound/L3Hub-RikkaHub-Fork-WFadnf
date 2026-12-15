@@ -154,8 +154,8 @@ internal fun CollapsibleSectionItem(
     MotionExpandCollapse(
         visible = visible,
         modifier = modifier,
-        enter = expandVertically(animationSpec = sizeSpec) + fadeIn(animationSpec = fadeSpec),
-        exit = shrinkVertically(animationSpec = sizeSpec) + fadeOut(animationSpec = fadeSpec),
+        enter = expandVertically(animationSpec = sizeSpec, expandFrom = Alignment.Top) + fadeIn(animationSpec = fadeSpec),
+        exit = shrinkVertically(animationSpec = sizeSpec, shrinkTowards = Alignment.Top) + fadeOut(animationSpec = fadeSpec),
     ) {
         content()
     }

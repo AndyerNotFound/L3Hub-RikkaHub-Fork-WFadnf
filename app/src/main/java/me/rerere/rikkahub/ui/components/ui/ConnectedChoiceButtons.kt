@@ -23,6 +23,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -143,9 +144,15 @@ fun ConnectedChoiceLabel(
     if (icon != null) {
         MotionExpandCollapse(
             visible = selected,
-            enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+            enter = expandHorizontally(
+                MaterialTheme.motionScheme.fastSpatialSpec(),
+                expandFrom = Alignment.Start,
+            ) +
                 fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-            exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) +
+            exit = shrinkHorizontally(
+                MaterialTheme.motionScheme.fastSpatialSpec(),
+                shrinkTowards = Alignment.Start,
+            ) +
                 fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             Row {

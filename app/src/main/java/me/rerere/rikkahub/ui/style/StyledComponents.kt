@@ -1,10 +1,5 @@
 package me.rerere.rikkahub.ui.style
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,6 +48,7 @@ import me.rerere.rikkahub.ui.components.ui.glassSwitchColors
 import me.rerere.rikkahub.ui.components.ui.pressedGridCardShape
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import me.rerere.rikkahub.ui.components.ui.subpageCardShape
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.ui.components.SeparateWindowContent
 
@@ -493,11 +489,7 @@ fun ExtendedFloatingActionButton(
         interactionSource = interactionSource,
         content = {
             icon()
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandHorizontally() + fadeIn(),
-                exit = shrinkHorizontally() + fadeOut(),
-            ) {
+            MotionExpandCollapseHorizontal(visible = expanded) {
                 Row {
                     Spacer(modifier = Modifier.width(8.dp))
                     text()

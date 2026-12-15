@@ -1,9 +1,5 @@
 package me.rerere.rikkahub.ui.components.message
 
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,11 +94,7 @@ fun ChatMessageContextCheckpoint(
                 )
             }
 
-            MotionExpandCollapse(
-                visible = expanded,
-                enter = expandVertically() + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = shrinkVertically() + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            ) {
+            MotionExpandCollapse(visible = expanded) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,

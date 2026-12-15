@@ -1,7 +1,5 @@
 package me.rerere.rikkahub.ui.components.ui
 
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -141,11 +139,7 @@ private fun JsonObjectNode(
             )
         }
 
-        MotionExpandCollapse(
-            visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
+        MotionExpandCollapse(visible = expanded) {
             Column {
                 entries.forEach { (childKey, childElement) ->
                     JsonNode(
@@ -204,11 +198,7 @@ private fun JsonArrayNode(
             )
         }
 
-        MotionExpandCollapse(
-            visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
+        MotionExpandCollapse(visible = expanded) {
             Column {
                 array.forEachIndexed { index, childElement ->
                     JsonNode(

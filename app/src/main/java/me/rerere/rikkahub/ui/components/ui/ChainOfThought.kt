@@ -940,8 +940,8 @@ private class ChainOfThoughtScopeImpl(
                 val collapseFadeSpec = rememberEffectsSpec<Float>()
                 MotionExpandCollapse(
                     visible = contentVisible,
-                    enter = expandVertically(collapseSpec) + fadeIn(collapseFadeSpec),
-                    exit = shrinkVertically(collapseSpec) + fadeOut(collapseFadeSpec),
+                    enter = expandVertically(collapseSpec, expandFrom = Alignment.Top) + fadeIn(collapseFadeSpec),
+                    exit = shrinkVertically(collapseSpec, shrinkTowards = Alignment.Top) + fadeOut(collapseFadeSpec),
                 ) {
                     Box(
                         modifier = Modifier

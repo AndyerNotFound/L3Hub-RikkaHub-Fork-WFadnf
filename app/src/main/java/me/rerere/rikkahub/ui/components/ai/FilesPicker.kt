@@ -206,8 +206,8 @@ internal fun FilesPicker(
 
                     MotionExpandCollapse(
                         visible = showWorkspace,
-                        enter = expandVertically(pickerExpandSpec) + fadeIn(pickerFadeSpec),
-                        exit = shrinkVertically(pickerExpandSpec) + fadeOut(pickerFadeSpec),
+                        enter = expandVertically(pickerExpandSpec, expandFrom = Alignment.Top) + fadeIn(pickerFadeSpec),
+                        exit = shrinkVertically(pickerExpandSpec, shrinkTowards = Alignment.Top) + fadeOut(pickerFadeSpec),
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -286,8 +286,8 @@ internal fun FilesPicker(
 
                     MotionExpandCollapse(
                         visible = showMcp,
-                        enter = expandVertically(pickerExpandSpec) + fadeIn(pickerFadeSpec),
-                        exit = shrinkVertically(pickerExpandSpec) + fadeOut(pickerFadeSpec),
+                        enter = expandVertically(pickerExpandSpec, expandFrom = Alignment.Top) + fadeIn(pickerFadeSpec),
+                        exit = shrinkVertically(pickerExpandSpec, shrinkTowards = Alignment.Top) + fadeOut(pickerFadeSpec),
                     ) {
                         McpPickerListItem(
                             assistant = assistant,
@@ -325,8 +325,8 @@ internal fun FilesPicker(
                     // Compress History Button
                     MotionExpandCollapse(
                         visible = showCompress,
-                        enter = expandVertically(pickerExpandSpec) + fadeIn(pickerFadeSpec),
-                        exit = shrinkVertically(pickerExpandSpec) + fadeOut(pickerFadeSpec),
+                        enter = expandVertically(pickerExpandSpec, expandFrom = Alignment.Top) + fadeIn(pickerFadeSpec),
+                        exit = shrinkVertically(pickerExpandSpec, shrinkTowards = Alignment.Top) + fadeOut(pickerFadeSpec),
                     ) {
                         SegmentedListItem(
                             onClick = { onShowCompressDialogChange(true) },
