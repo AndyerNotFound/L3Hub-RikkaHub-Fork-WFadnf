@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -60,7 +56,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ChartColumn
-import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.LanguageCircle
@@ -76,7 +71,6 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -93,12 +87,10 @@ import me.rerere.rikkahub.ui.hooks.readBooleanPreference
 import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceBoolean
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
-import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.Tooltip
 import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
@@ -133,6 +125,7 @@ fun ChatDrawerContent(
     hazeState: HazeState? = null,
     // 横屏三栏的左栏宽度由列宽决定，不再按窗口比例算
     widthOverride: Dp? = null,
+    drawerOpen: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -151,7 +144,9 @@ fun ChatDrawerContent(
     val windowHeight = LocalWindowInfo.current.containerDpSize.height
     val windowWidth = LocalWindowInfo.current.containerDpSize.width
     val drawerWidth = widthOverride ?: minOf(DRAWER_WIDTH_BASE * DRAWER_WIDTH_SCALE, windowWidth)
-    val scrollableHeader = windowHeight < 640.dp
+    // 滑动关闭抽屉也要退出多选，避免隐藏的操作栏拦截返回键。
+    val selection = remember(settings.assistantId, drawerOpen) { ConversationSelection() }
+    val scrollableHeader = windowHeight < 640.dp && !selection.active
     // header 是否占掉 LazyColumn 的第 0 位，决定保存/恢复滚动位置时要不要补一位
     val listHeaderCount = if (scrollableHeader) 1 else 0
 
@@ -179,13 +174,6 @@ fun ChatDrawerContent(
         }
     }
 
-    // 移动对话状态
-    var showMoveToAssistantSheet by remember { mutableStateOf(false) }
-    var conversationToMove by remember { mutableStateOf<Conversation?>(null) }
-
-    // 文件夹相关状态
-    var showMoveToFolderSheet by remember { mutableStateOf(false) }
-    var conversationToMoveFolder by remember { mutableStateOf<Conversation?>(null) }
     val folderSettings = remember { FolderSettingsState() }
 
     // 扁平与竖向两种列表共用同一批回调，省得两处各写一份后行为走样
@@ -194,26 +182,7 @@ fun ChatDrawerContent(
         navigateToChatPage(navController, conversation.id)
     }
 
-    val onDeleteConversation: (Conversation) -> Unit = { conversation ->
-        scope.launch {
-            vm.deleteConversation(conversation).join()
-            if (conversation.id == currentConversationId) {
-                navigateToChatPage(navController)
-            }
-        }
-    }
-    val onRenameConversation: (Conversation, String) -> Unit = { conversation, title ->
-        vm.updateTitle(conversation.id, title)
-    }
     val onPinConversation: (Conversation) -> Unit = { vm.updatePinnedStatus(it) }
-    val onMoveConversationToAssistant: (Conversation) -> Unit = {
-        conversationToMove = it
-        showMoveToAssistantSheet = true
-    }
-    val onMoveConversationToFolder: (Conversation) -> Unit = {
-        conversationToMoveFolder = it
-        showMoveToFolderSheet = true
-    }
     val onDeleteSelectedConversations: (List<Conversation>) -> Unit = { list ->
         scope.launch {
             list.forEach { vm.deleteConversation(it).join() }
@@ -221,11 +190,6 @@ fun ChatDrawerContent(
                 navigateToChatPage(navController)
             }
         }
-    }
-    val onPinSelectedConversations: (List<Conversation>) -> Unit = { list ->
-        // 有未置顶的就全部置顶，否则全部取消置顶
-        val target = list.any { !it.isPinned }
-        list.filter { it.isPinned != target }.forEach { vm.updatePinnedStatus(it) }
     }
 
     val updateCheckDisabledUntil = settings.displaySetting.updateCheckDisabledUntilEpochMillis
@@ -321,7 +285,9 @@ fun ChatDrawerContent(
             modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (!scrollableHeader) {
+            if (selection.active) {
+                ConversationSelectionBar(selection, conversationJobs.keys, onPinConversation, drawerVm::toggleArchive)
+            } else if (!scrollableHeader) {
                 drawerHeader()
             }
 
@@ -356,12 +322,9 @@ fun ChatDrawerContent(
                     openConversation(conversation)
                 },
                 onRegenerateTitle = { vm.generateTitle(it, true) },
-                onRename = onRenameConversation,
-                onDelete = onDeleteConversation,
+                selection = selection,
                 onPin = onPinConversation,
                 onToggleArchive = drawerVm::toggleArchive,
-                onMoveToAssistant = onMoveConversationToAssistant,
-                onMoveToFolder = onMoveConversationToFolder,
                 onRenameFolder = { folderId ->
                     folders.firstOrNull { it.id == folderId }?.let { folderSettings.rename = it }
                 },
@@ -371,8 +334,6 @@ fun ChatDrawerContent(
                 onBindFolderWorkspace = { folderId ->
                     folders.firstOrNull { it.id == folderId }?.let { folderSettings.bind = it }
                 },
-                onDeleteSelected = onDeleteSelectedConversations,
-                onPinSelected = onPinSelectedConversations,
             )
 
             memoryDreaming?.let { status ->
@@ -457,129 +418,16 @@ fun ChatDrawerContent(
         )
     }
 
-    // 移动到文件夹 Bottom Sheet
-    val doMove: (Uuid?) -> Unit = { folderId ->
-        conversationToMoveFolder?.let { conversation ->
-            drawerVm.moveConversationToFolder(conversation.id, folderId)
-            showMoveToFolderSheet = false
-            conversationToMoveFolder = null
-        }
-    }
-    SaltModalSheet(
-        visible = showMoveToFolderSheet,
-        onDismissRequest = {
-            showMoveToFolderSheet = false
-            conversationToMoveFolder = null
-        },
-        title = stringResource(R.string.chat_page_move_to_folder),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 400.dp)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-
-            // 移出文件夹（未归类）
-            Surface(
-                onClick = { doMove(null) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = if (conversationToMoveFolder?.folderId == null) {
-                    MaterialTheme.colorScheme.surfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(HugeIcons.Folder01, null)
-                    Text(
-                        text = stringResource(R.string.chat_page_remove_from_folder),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(folders, key = { it.id.toString() }) { folder ->
-                    val isCurrent = folder.id == conversationToMoveFolder?.folderId
-                    FolderSettingsAnchor(folder, folderSettings) { onLongClick ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                            tonalElevation = if (isCurrent) 2.dp else 0.dp,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(onClick = { doMove(folder.id) }, onLongClick = onLongClick)
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(HugeIcons.Folder01, null)
-                                Text(
-                                    text = folder.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     FolderSettingsDialogs(folderSettings)
-
-    // 移动到助手 Bottom Sheet
-    SaltModalSheet(
-        visible = showMoveToAssistantSheet,
-        onDismissRequest = {
-            showMoveToAssistantSheet = false
-            conversationToMove = null
-        },
-        title = stringResource(R.string.chat_page_move_to_assistant),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 400.dp)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(settings.assistants) { assistant ->
-                    AssistantItem(
-                        assistant = assistant,
-                        isCurrentAssistant = assistant.id == conversationToMove?.assistantId,
-                        onClick = {
-                            conversationToMove?.let { conversation ->
-                                vm.moveConversationToAssistant(conversation, assistant.id)
-                                showMoveToAssistantSheet = false
-                                conversationToMove = null
-                            }
-                        }
-                    )
-                }
-            }
-        }
-    }
+    ConversationDialogs(
+        selection = selection,
+        folders = folders,
+        folderSettings = folderSettings,
+        onRename = { row, title -> vm.updateTitle(row.id, title) },
+        onDelete = onDeleteSelectedConversations,
+        onMoveAssistant = vm::moveConversationToAssistant,
+        onMoveFolder = { row, id -> drawerVm.moveConversationToFolder(row.id, id) },
+    )
 }
 
 @Composable
@@ -898,57 +746,6 @@ private fun ConversationSortButton(
                         if (option != sortOrder) onSortOrderChange(option)
                     }
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AssistantItem(
-    assistant: Assistant,
-    isCurrentAssistant: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (isCurrentAssistant) {
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        tonalElevation = if (isCurrentAssistant) 2.dp else 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            UIAvatar(
-                name = assistant.name,
-                value = assistant.avatar,
-                onUpdate = {},
-                modifier = Modifier.size(40.dp),
-            )
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (isCurrentAssistant) {
-                    Text(
-                        text = stringResource(R.string.assistant_page_current_assistant),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }

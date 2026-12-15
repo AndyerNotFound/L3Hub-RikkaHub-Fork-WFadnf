@@ -477,6 +477,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                 gesturesEnabled = !reading,
                 drawerContent = {
                     ChatDrawerContent(
+                        drawerOpen = drawerState.isOpen,
                         navController = navController,
                         currentConversationId = conversationId,
                         vm = vm,

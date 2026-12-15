@@ -75,6 +75,12 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.pages.chat.ConversationDialogs
+import me.rerere.rikkahub.ui.pages.chat.ConversationRequest
+import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
+import me.rerere.rikkahub.ui.pages.chat.ConversationSelectionBar
+import me.rerere.rikkahub.ui.pages.chat.FolderSettingsDialogs
+import me.rerere.rikkahub.ui.pages.chat.FolderSettingsState
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerState
 import me.rerere.rikkahub.utils.navigateToChatPage
@@ -115,6 +121,24 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         onPauseOrDispose { job.cancel() }
     }
     val picker = remember { ChatFolderPickerState() }
+    val selection = remember { ConversationSelection() }
+    val selecting = selection.active
+    val folderSettings = remember { FolderSettingsState() }
+    val folderOwner = selection.pending?.takeIf { it.action == ConversationRequest.Folder }?.batch?.folderOwner
+    val moveFolders = if (folderOwner != null) {
+        remember(folderOwner) { vm.foldersOfAssistant(folderOwner) }
+            .collectAsStateWithLifecycle(initialValue = emptyList()).value
+    } else emptyList()
+    if (folderOwner != null) FolderSettingsDialogs(folderSettings)
+    ConversationDialogs(
+        selection = selection,
+        folders = moveFolders,
+        folderSettings = folderSettings,
+        onRename = vm::renameConversation,
+        onDelete = vm::deleteConversations,
+        onMoveAssistant = vm::moveConversationToAssistant,
+        onMoveFolder = vm::moveConversationToFolder,
+    )
     // 宽屏并排时高亮右侧正在显示的会话
     val selectedId = if (isHomeTwoPane()) navController.currentChat?.id else null
 
@@ -131,22 +155,24 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         floatingActionButton = {
-            val source = remember { MutableInteractionSource() }
-            FloatingActionButton(
-                onClick = {
-                    val only = settings.assistants.singleOrNull()
-                    if (only != null) {
-                        navigateToChatPage(navController, assistantId = only.id)
-                    } else {
-                        showAssistantPicker = true
-                    }
-                },
-                interactionSource = source,
-                shape = pressShape(source),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation))
+            if (!selecting) {
+                val source = remember { MutableInteractionSource() }
+                FloatingActionButton(
+                    onClick = {
+                        val only = settings.assistants.singleOrNull()
+                        if (only != null) {
+                            navigateToChatPage(navController, assistantId = only.id)
+                        } else {
+                            showAssistantPicker = true
+                        }
+                    },
+                    interactionSource = source,
+                    shape = pressShape(source),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation))
+                }
             }
         },
         topBar = {
@@ -155,37 +181,41 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                     settings = settings,
                     onProfile = { navController.navigate(Screen.Profile) },
                 )
-                SectionHeader(
-                    title = stringResource(tab.labelRes),
-                    actions = {
-                        if (tab == HomeTab.Conversations) {
-                            HomeSortButton(filter, vm::setFilter)
-                            FilterChip(
-                                selected = filter.unreadOnly,
-                                onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
-                                label = { Text(stringResource(R.string.home_page_unread)) },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            FilterChip(
-                                selected = filter.assistantId != null || filter.dates != null,
-                                onClick = picker::open,
-                                label = { Text(stringResource(R.string.home_page_filter)) },
-                            )
-                        }
-                        // 新建、复制和删除保留在助手管理页
-                        if (tab == HomeTab.Assistants) {
-                            IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
-                                Icon(HugeIcons.UserSettings01, stringResource(R.string.assistant_page_title))
+                if (selecting) {
+                    ConversationSelectionBar(selection, generatingIds, vm::togglePinned, vm::toggleArchive)
+                } else {
+                    SectionHeader(
+                        title = stringResource(tab.labelRes),
+                        actions = {
+                            if (tab == HomeTab.Conversations) {
+                                HomeSortButton(filter, vm::setFilter)
+                                FilterChip(
+                                    selected = filter.unreadOnly,
+                                    onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
+                                    label = { Text(stringResource(R.string.home_page_unread)) },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                FilterChip(
+                                    selected = filter.assistantId != null || filter.dates != null,
+                                    onClick = picker::open,
+                                    label = { Text(stringResource(R.string.home_page_filter)) },
+                                )
                             }
-                        }
-                    },
-                )
+                            // 新建、复制和删除保留在助手管理页
+                            if (tab == HomeTab.Assistants) {
+                                IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
+                                    Icon(HugeIcons.UserSettings01, stringResource(R.string.assistant_page_title))
+                                }
+                            }
+                        },
+                    )
+                }
             }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             val contentPadding = innerPadding + PaddingValues(bottom = ToolbarClearance)
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            HorizontalPager(state = pager, userScrollEnabled = !selecting, modifier = Modifier.fillMaxSize()) { page ->
                 when (HomeTab.entries[page]) {
                     HomeTab.Conversations -> ConversationsTab(
                         conversations = vm.conversations.collectAsLazyPagingItems(),
@@ -202,7 +232,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         onTogglePinned = vm::togglePinned,
                         onToggleArchive = vm::toggleArchive,
                         onRegenerateTitle = vm::regenerateTitle,
-                        onDelete = vm::deleteConversation,
+                        selection = selection,
                     )
 
                     HomeTab.Assistants -> AssistantsTab(
@@ -231,16 +261,18 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                     .height(innerPadding.calculateBottomPadding() + ToolbarClearance)
                     .background(Brush.verticalGradient(0f to clear, 0.7f to surface.copy(alpha = 0.9f), 1f to surface)),
             )
-            HomeToolbar(
-                pager = pager,
-                unreadCount = unreadCount,
-                onSelect = { item ->
-                    scope.launch { pager.animateScrollToPage(item.ordinal) }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = innerPadding.calculateBottomPadding() + FloatingToolbarDefaults.ScreenOffset),
-            )
+            if (!selecting) {
+                HomeToolbar(
+                    pager = pager,
+                    unreadCount = unreadCount,
+                    onSelect = { item ->
+                        scope.launch { pager.animateScrollToPage(item.ordinal) }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = innerPadding.calculateBottomPadding() + FloatingToolbarDefaults.ScreenOffset),
+                )
+            }
         }
     }
 

@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,14 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import me.rerere.rikkahub.ui.style.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -46,15 +41,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
-import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.Forward02
-import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Pin
-import me.rerere.hugeicons.stroke.PinOff
-import me.rerere.hugeicons.stroke.Refresh01
-import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import android.content.Context
 import androidx.paging.PagingData
@@ -66,7 +53,6 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
-import me.rerere.rikkahub.utils.mirrorForRtl
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.rikkahub.utils.toLocalString
@@ -240,25 +226,22 @@ internal fun ConversationItem(
     conversation: Conversation,
     selected: Boolean,
     loading: Boolean,
-    selectionMode: Boolean = false,
-    checked: Boolean = false,
-    onToggleSelection: () -> Unit = {},
-    onEnterSelection: () -> Unit = {},
+    selection: ConversationSelection,
     modifier: Modifier = Modifier,
-    onDelete: (Conversation) -> Unit = {},
     onRegenerateTitle: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
     onToggleArchive: (Conversation) -> Unit,
-    onMoveToAssistant: (Conversation) -> Unit = {},
-    onMoveToFolder: (Conversation) -> Unit = {},
-    onRename: (Conversation, String) -> Unit = { _, _ -> },
     onClick: (Conversation) -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focusManager = LocalFocusManager.current
     // 选中态是玻璃高亮：颜色还是原来那个高亮色，只把不透明度交给玻璃设置。
     // 这里不挂 hazeSource —— 列表每项都糊一遍会掉帧，抽屉底板自己那层玻璃够了。
-    val backgroundColor = if (selected) {
+    val selectionMode = selection.active
+    val checked = conversation.id in selection
+    val backgroundColor = if (selectionMode && checked) {
+        glassColor(MaterialTheme.colorScheme.secondaryContainer)
+    } else if (!selectionMode && selected) {
         glassColor(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
     } else {
         Color.Transparent
@@ -266,7 +249,6 @@ internal fun ConversationItem(
     var showDropdownMenu by remember {
         mutableStateOf(false)
     }
-    var showRename by remember(conversation.id, conversation.isArchived) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50f))
@@ -274,11 +256,11 @@ internal fun ConversationItem(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 onClick = {
-                    if (selectionMode) onToggleSelection() else onClick(conversation)
+                    if (selectionMode) selection.toggle(conversation) else onClick(conversation)
                 },
                 onLongClick = {
                     focusManager.clearFocus(force = true)
-                    if (selectionMode) onToggleSelection() else showDropdownMenu = true
+                    if (selectionMode) selection.toggle(conversation) else showDropdownMenu = true
                 }
             )
             .background(backgroundColor),
@@ -289,39 +271,8 @@ internal fun ConversationItem(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MotionExpandCollapse(
-                visible = selectionMode,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (checked) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.Transparent
-                            }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (checked) {
-                        Icon(
-                            imageVector = HugeIcons.Tick01,
-                            contentDescription = null,
-                            modifier = Modifier.size(10.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                        )
-                    }
-                }
+            MotionExpandCollapse(visible = selectionMode) {
+                ConversationToggle(checked) { selection.toggle(conversation) }
             }
             val badge = conversationBadge(conversation, loading)
             ConversationBadgeIcon(badge, Modifier.padding(end = 6.dp))
@@ -343,121 +294,17 @@ internal fun ConversationItem(
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            DropdownMenu(
+            ConversationMenu(
                 expanded = showDropdownMenu,
-                onDismissRequest = { showDropdownMenu = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.chat_page_select_multiple)) },
-                    onClick = {
-                        onEnterSelection()
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = { Icon(HugeIcons.Tick01, null) },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            if (conversation.isPinned) stringResource(R.string.unpin_chat) else stringResource(R.string.pin_chat)
-                        )
-                    },
-                    onClick = {
-                        onPin(conversation)
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = {
-                        Icon(
-                            if (conversation.isPinned) HugeIcons.PinOff else HugeIcons.Pin,
-                            null
-                        )
-                    }
-                )
-
-                DropdownMenuItem(
-                    text = { Text(stringResource(archiveActionLabel(conversation.isArchived, loading))) },
-                    enabled = !loading || conversation.isArchived,
-                    leadingIcon = { ArchiveMenuIcon(conversation.isArchived) },
-                    onClick = {
-                        showDropdownMenu = false
-                        onToggleArchive(conversation)
-                    },
-                )
-                if (!conversation.isArchived) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(R.string.chat_page_rename))
-                        },
-                        onClick = {
-                            showRename = true
-                            showDropdownMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(HugeIcons.PencilEdit01, null)
-                        }
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(id = R.string.chat_page_regenerate_title))
-                        },
-                        onClick = {
-                            onRegenerateTitle(conversation)
-                            showDropdownMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(HugeIcons.Refresh01, null)
-                        }
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(R.string.chat_page_move_to_assistant))
-                        },
-                        onClick = {
-                            onMoveToAssistant(conversation)
-                            showDropdownMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(HugeIcons.Forward02, null, modifier = Modifier.mirrorForRtl())
-                        }
-                    )
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(R.string.chat_page_move_to_folder))
-                        },
-                        onClick = {
-                            onMoveToFolder(conversation)
-                            showDropdownMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(HugeIcons.Folder01, null)
-                        }
-                    )
-                }
-
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(id = R.string.chat_page_delete))
-                    },
-                    onClick = {
-                        onDelete(conversation)
-                        showDropdownMenu = false
-                    },
-                    leadingIcon = {
-                        Icon(HugeIcons.Delete01, null)
-                    }
-                )
-            }
+                conversation = conversation,
+                generating = loading,
+                selection = selection,
+                onDismiss = { showDropdownMenu = false },
+                onPin = onPin,
+                onArchive = onToggleArchive,
+                onRegenerate = onRegenerateTitle,
+            )
         }
-    }
-
-    if (showRename) {
-        RenameConversationDialog(
-            initialTitle = conversation.title,
-            onSave = { onRename(conversation, it) },
-            onDismiss = { showRename = false },
-        )
     }
 }
 
@@ -499,60 +346,4 @@ internal fun RenameConversationDialog(
             }
         },
     )
-}
-
-@Composable
-internal fun SelectionBar(
-    count: Int,
-    onPin: () -> Unit,
-    onDelete: () -> Unit,
-    onClear: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = glassColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.chat_page_selected_count, count),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = HugeIcons.Pin,
-                contentDescription = stringResource(R.string.pin_chat),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onPin)
-                    .padding(6.dp)
-                    .size(18.dp),
-            )
-            Spacer(Modifier.size(4.dp))
-            Icon(
-                imageVector = HugeIcons.Delete01,
-                contentDescription = stringResource(R.string.chat_page_delete),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onDelete)
-                    .padding(6.dp)
-                    .size(18.dp),
-            )
-            Spacer(Modifier.size(4.dp))
-            Icon(
-                imageVector = HugeIcons.Cancel01,
-                contentDescription = stringResource(R.string.chat_page_cancel),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onClear)
-                    .padding(6.dp)
-                    .size(18.dp),
-            )
-        }
-    }
 }

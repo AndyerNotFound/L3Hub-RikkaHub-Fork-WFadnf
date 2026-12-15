@@ -15,19 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,10 +54,7 @@ import java.util.Locale
 import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
-import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Pin
-import me.rerere.hugeicons.stroke.PinOff
-import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
@@ -68,16 +62,17 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
-import me.rerere.rikkahub.ui.pages.chat.ArchiveMenuIcon
+import me.rerere.rikkahub.ui.pages.chat.ConversationMenu
+import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
+import me.rerere.rikkahub.ui.pages.chat.ConversationToggle
 import me.rerere.rikkahub.ui.pages.chat.ConversationBadgeIcon
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
-import me.rerere.rikkahub.ui.pages.chat.archiveActionLabel
 import me.rerere.rikkahub.ui.pages.chat.conversationBadge
 import me.rerere.rikkahub.utils.toLocalString
 
 /** 会话 tab：全部会话平铺成 IM 式的行，按置顶 / 日期加小标题 */
 @Composable
-fun ConversationsTab(
+internal fun ConversationsTab(
     conversations: LazyPagingItems<ConversationListItem>,
     filtered: Boolean,
     onLoadMore: (() -> Unit)?,
@@ -90,8 +85,15 @@ fun ConversationsTab(
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
-    onDelete: (Conversation) -> Unit,
+    selection: ConversationSelection,
 ) {
+    if (selection.active) {
+        val snapshot = conversations.itemSnapshotList
+        LaunchedEffect(snapshot) {
+            // 分页刷新时只更新已加载项，不把暂时离开窗口的会话当作取消选中。
+            selection.refresh(snapshot.items)
+        }
+    }
     // 首次加载完成前不显示空状态，避免一闪而过
     if (conversations.itemCount == 0 && conversations.loadState.refresh is LoadState.NotLoading) {
         EmptyConversations(contentPadding, filtered, onLoadMore)
@@ -142,10 +144,10 @@ fun ConversationsTab(
                         generating = item.conversation.id in generatingIds,
                         selected = item.conversation.id.toString() == selectedId,
                         onClick = { onClick(item.conversation) },
-                        onTogglePinned = { onTogglePinned(item.conversation) },
-                        onToggleArchive = { onToggleArchive(item.conversation) },
-                        onRegenerateTitle = { onRegenerateTitle(item.conversation) },
-                        onDelete = { onDelete(item.conversation) },
+                        selection = selection,
+                        onTogglePinned = onTogglePinned,
+                        onToggleArchive = onToggleArchive,
+                        onRegenerateTitle = onRegenerateTitle,
                         modifier = Modifier.animateItem(placementSpec = tween(300)),
                     )
                 }
@@ -198,10 +200,10 @@ private fun ConversationRow(
     generating: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onTogglePinned: () -> Unit,
-    onToggleArchive: () -> Unit,
-    onRegenerateTitle: () -> Unit,
-    onDelete: () -> Unit,
+    selection: ConversationSelection,
+    onTogglePinned: (Conversation) -> Unit,
+    onToggleArchive: (Conversation) -> Unit,
+    onRegenerateTitle: (Conversation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -209,25 +211,32 @@ private fun ConversationRow(
     val assistantName = assistant?.name?.ifBlank { null }
         ?: stringResource(R.string.assistant_page_default_assistant)
 
+    val selecting = selection.active
+    val checked = conversation.id in selection
+    val toggle = { selection.toggle(conversation) }
     Box(modifier = modifier) {
         ListItem(
-            selected = selected,
-            onClick = onClick,
-            onLongClick = { showMenu = true },
+            selected = if (selecting) checked else selected,
+            onClick = if (selecting) toggle else onClick,
+            onLongClick = { if (selecting) toggle() else showMenu = true },
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,
                 selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             ),
             leadingContent = {
-                // 正在回复时头像会变成旋转的饼干形状
-                UIAvatar(
-                    name = assistantName,
-                    value = assistant?.avatar ?: Avatar.Dummy,
-                    loading = generating,
-                    // 头像自己会吃掉点击，转发给整行
-                    onClick = onClick,
-                    modifier = Modifier.size(48.dp),
-                )
+                if (selecting) {
+                    ConversationToggle(checked, toggle)
+                } else {
+                    // 正在回复时头像会变成旋转的饼干形状
+                    UIAvatar(
+                        name = assistantName,
+                        value = assistant?.avatar ?: Avatar.Dummy,
+                        loading = generating,
+                        // 头像自己会吃掉点击，转发给整行
+                        onClick = onClick,
+                        modifier = Modifier.size(48.dp),
+                    )
+                }
             },
             supportingContent = {
                 // 「助手名: 最后一条消息」；正在回复时消息换成提示，还没有消息时只显示助手名
@@ -290,78 +299,14 @@ private fun ConversationRow(
 
         ConversationMenu(
             expanded = showMenu,
-            pinned = conversation.isPinned,
-            archived = conversation.isArchived,
+            conversation = conversation,
             generating = generating,
+            selection = selection,
             onDismiss = { showMenu = false },
-            onTogglePinned = onTogglePinned,
-            onToggleArchive = onToggleArchive,
-            onRegenerateTitle = onRegenerateTitle,
-            onDelete = onDelete,
+            onPin = onTogglePinned,
+            onArchive = onToggleArchive,
+            onRegenerate = onRegenerateTitle,
         )
-    }
-}
-
-@Composable
-private fun ConversationMenu(
-    expanded: Boolean,
-    pinned: Boolean,
-    archived: Boolean,
-    generating: Boolean,
-    onDismiss: () -> Unit,
-    onTogglePinned: () -> Unit,
-    onToggleArchive: () -> Unit,
-    onRegenerateTitle: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuGroup(shadowElevation = 0.dp, shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
-            val count = if (archived) 2 else 3
-            DropdownMenuItem(
-                text = { Text(stringResource(if (pinned) R.string.unpin_chat else R.string.pin_chat)) },
-                leadingIcon = { Icon(if (pinned) HugeIcons.PinOff else HugeIcons.Pin, null) },
-                shape = MenuDefaults.itemShape(index = 0, count = count).shape,
-                onClick = {
-                    onDismiss()
-                    onTogglePinned()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(archiveActionLabel(archived, generating))) },
-                leadingIcon = { ArchiveMenuIcon(archived) },
-                shape = MenuDefaults.itemShape(index = 1, count = count).shape,
-                enabled = !generating || archived,
-                onClick = {
-                    onDismiss()
-                    onToggleArchive()
-                },
-            )
-            if (!archived) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.chat_page_regenerate_title)) },
-                    leadingIcon = { Icon(HugeIcons.Refresh01, null) },
-                    shape = MenuDefaults.itemShape(index = 2, count = count).shape,
-                    onClick = {
-                        onDismiss()
-                        onRegenerateTitle()
-                    },
-                )
-            }
-        }
-        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-        DropdownMenuGroup(shadowElevation = 0.dp, shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
-            val errorColor = MaterialTheme.colorScheme.error
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_page_delete)) },
-                leadingIcon = { Icon(HugeIcons.Delete01, null) },
-                shape = MenuDefaults.itemShape(index = 0, count = 1).shape,
-                colors = MenuDefaults.itemColors(textColor = errorColor, leadingIconColor = errorColor),
-                onClick = {
-                    onDismiss()
-                    onDelete()
-                },
-            )
-        }
     }
 }
 

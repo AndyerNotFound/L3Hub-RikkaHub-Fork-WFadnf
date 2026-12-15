@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,7 +41,6 @@ import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import java.time.LocalDate
 import kotlin.uuid.Uuid
 
@@ -54,7 +52,7 @@ import kotlin.uuid.Uuid
  * 文件夹段与周分组都能收起：收起状态由 [ChatDrawerVM] 持有，本组件只负责渲染与回调。
  */
 @Composable
-fun ColumnScope.ConversationSectionList(
+internal fun ColumnScope.ConversationSectionList(
     currentConversationId: Uuid,
     items: List<ConversationListItem>,
     conversationJobs: Collection<Uuid> = emptyList(),
@@ -67,34 +65,22 @@ fun ColumnScope.ConversationSectionList(
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
     onClick: (Conversation) -> Unit = {},
-    onDelete: (Conversation) -> Unit = {},
+    selection: ConversationSelection,
     onRegenerateTitle: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
     onToggleArchive: (Conversation) -> Unit,
-    onMoveToAssistant: (Conversation) -> Unit = {},
-    onMoveToFolder: (Conversation) -> Unit = {},
-    onRename: (Conversation, String) -> Unit = { _, _ -> },
     onRenameFolder: (Uuid) -> Unit = {},
     onDeleteFolder: (Uuid) -> Unit = {},
     onBindFolderWorkspace: (Uuid) -> Unit = {},
-    onDeleteSelected: (List<Conversation>) -> Unit = {},
-    onPinSelected: (List<Conversation>) -> Unit = {},
 ) {
     var hasScrolledToCurrent by remember(currentConversationId) { mutableStateOf(false) }
-    var selectionMode by remember { mutableStateOf(false) }
-    val selectedIds = remember { mutableStateListOf<Uuid>() }
-    fun selectedConversations(): List<Conversation> = items
-        .filterIsInstance<ConversationListItem.Item>()
-        .map { it.conversation }
-        .filter { it.id in selectedIds }
     val headerCount = if (header != null) 1 else 0
 
     var lastScopeKey by remember { mutableStateOf(scopeKey) }
     LaunchedEffect(scopeKey) {
         if (lastScopeKey == scopeKey) return@LaunchedEffect
         lastScopeKey = scopeKey
-        selectionMode = false
-        selectedIds.clear()
+        selection.clear()
         hasScrolledToCurrent = true
     }
 
@@ -142,8 +128,8 @@ fun ColumnScope.ConversationSectionList(
     }
 
     // 折叠后看不见的会话不应该还留在选中集合里
-    LaunchedEffect(collapsedDates, collapsedFolders) {
-        if (selectedIds.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(items, collapsedDates, collapsedFolders) {
+        if (!selection.active) return@LaunchedEffect
         val hiddenIds = items.mapIndexedNotNull { index, item ->
             val conversation = (item as? ConversationListItem.Item)?.conversation
                 ?: return@mapIndexedNotNull null
@@ -152,9 +138,7 @@ fun ColumnScope.ConversationSectionList(
                 (meta.sectionKey in collapsedFolders || meta.date?.let { it in collapsedDates } == true)
             if (hidden) conversation.id else null
         }
-        if (hiddenIds.isNotEmpty()) {
-            selectedIds.removeAll(hiddenIds.toSet())
-        }
+        selection.refresh(items, hiddenIds.toSet(), prune = true)
     }
 
     LaunchedEffect(
@@ -190,25 +174,6 @@ fun ColumnScope.ConversationSectionList(
     }
 
     Column(modifier = modifier) {
-        MotionExpandCollapse(visible = selectionMode) {
-            SelectionBar(
-                count = selectedIds.size,
-                onPin = {
-                    onPinSelected(selectedConversations())
-                    selectedIds.clear()
-                    selectionMode = false
-                },
-                onDelete = {
-                    onDeleteSelected(selectedConversations())
-                    selectedIds.clear()
-                    selectionMode = false
-                },
-                onClear = {
-                    selectedIds.clear()
-                    selectionMode = false
-                },
-            )
-        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -294,40 +259,11 @@ fun ColumnScope.ConversationSectionList(
                                     conversation = item.conversation,
                                     selected = item.conversation.id == currentConversationId,
                                     loading = item.conversation.id in conversationJobs,
-                                    selectionMode = selectionMode,
-                                    checked = item.conversation.id in selectedIds,
-                                    onToggleSelection = {
-                                        if (item.conversation.id in selectedIds) {
-                                            selectedIds.remove(item.conversation.id)
-                                        } else {
-                                            selectedIds.add(item.conversation.id)
-                                        }
-                                    },
-                                    onEnterSelection = {
-                                        selectionMode = true
-                                        if (item.conversation.id !in selectedIds) {
-                                            selectedIds.add(item.conversation.id)
-                                        }
-                                    },
-                                    onClick = if (selectionMode) {
-                                        { conversation ->
-                                            if (conversation.id in selectedIds) {
-                                                selectedIds.remove(conversation.id)
-                                            } else {
-                                                selectedIds.add(conversation.id)
-                                            }
-                                            Unit
-                                        }
-                                    } else {
-                                        onClick
-                                    },
-                                    onDelete = onDelete,
+                                    selection = selection,
+                                    onClick = onClick,
                                     onRegenerateTitle = onRegenerateTitle,
                                     onPin = onPin,
                                     onToggleArchive = onToggleArchive,
-                                    onMoveToAssistant = onMoveToAssistant,
-                                    onMoveToFolder = onMoveToFolder,
-                                    onRename = onRename,
                                     modifier = Modifier.animateItem(),
                                 )
                             }

@@ -147,7 +147,21 @@ class HomeVM(
         viewModelScope.launch { chatService.generateTitle(conversation.id, force = true) }
     }
 
-    fun deleteConversation(conversation: Conversation) {
-        viewModelScope.launch { chatService.deleteConversation(conversation.id) }
+    fun renameConversation(conversation: Conversation, title: String) {
+        viewModelScope.launch { chatService.updateTitle(conversation.id, title) }
+    }
+
+    fun moveConversationToAssistant(conversation: Conversation, assistantId: Uuid) {
+        viewModelScope.launch { chatService.moveConversationToAssistant(conversation.id, assistantId) }
+    }
+
+    fun moveConversationToFolder(conversation: Conversation, folderId: Uuid?) {
+        viewModelScope.launch { chatService.moveConversationToFolder(conversation.id, folderId) }
+    }
+
+    fun deleteConversations(conversations: List<Conversation>) {
+        viewModelScope.launch {
+            conversations.forEach { chatService.deleteConversation(it.id) }
+        }
     }
 }
