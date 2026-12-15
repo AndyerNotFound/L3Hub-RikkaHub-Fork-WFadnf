@@ -88,6 +88,8 @@ import me.rerere.ai.provider.ModelType
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.activity.ContainerSource
+import me.rerere.rikkahub.ui.activity.rememberSettingsLauncher
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
@@ -282,11 +284,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         }
     }
 
-    val openSettingsFromDrawer: () -> Unit = {
+    val launchSettings = rememberSettingsLauncher()
+    val openSettings: (ContainerSource) -> Unit = { source ->
         // 不先收抽屉：设置页整屏盖上来时它跟着一起退场，
         // 先滑回去再推设置页等于两段动画，反而拖
         newChatRequest.cancel()
-        navController.navigate(Screen.Setting)
+        launchSettings(source)
     }
     val startNewChat: () -> Unit = {
         newChatRequest.submit(exit = {
@@ -376,6 +379,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         onViewChange = { currentView = it },
         onStartVoiceMode = startVoiceMode,
         onCreateNewChat = startNewChat,
+        onOpenSettings = openSettings,
         onDismissError = { vm.dismissError(it) },
         onClearAllErrors = { vm.clearAllErrors() },
     )
@@ -436,7 +440,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                                     vm = vm,
                                     settings = setting,
                                     onNewChat = startNewChat,
-                                    onOpenSettings = openSettingsFromDrawer,
+                                    onOpenSettings = openSettings,
                                     hazeState = backgroundHazeState,
                                     widthOverride = sidebarWidthDp.dp,
                                 )
@@ -483,7 +487,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                         vm = vm,
                         settings = setting,
                         onNewChat = startNewChat,
-                        onOpenSettings = openSettingsFromDrawer,
+                        onOpenSettings = openSettings,
                         hazeState = backgroundHazeState,
                     )
                 },
@@ -1000,7 +1004,7 @@ private fun ChatPageContent(
                 AttachmentActionList(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
-            onFloatingBarItemClick = { item ->
+            onFloatingBarItemClick = { item, source ->
                 when (item) {
                     // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
                     FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
@@ -1020,7 +1024,7 @@ private fun ChatPageContent(
                         showTerminalSheet = true
                     }
                     FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
-                    FloatingBarItem.SETTINGS -> state.navController.navigate(Screen.Setting)
+                    FloatingBarItem.SETTINGS -> actions.onOpenSettings(source ?: ContainerSource())
                     FloatingBarItem.NEW_CHAT -> actions.onCreateNewChat()
                     FloatingBarItem.DETAILS -> {
                         focusManager.clearFocus(force = true)

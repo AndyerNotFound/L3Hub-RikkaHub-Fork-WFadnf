@@ -81,6 +81,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.InputLayoutStyle
@@ -126,7 +127,7 @@ import org.koin.compose.koinInject
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChatInput(
+internal fun ChatInput(
     state: ChatInputState,
     loading: Boolean,
     settings: Settings,
@@ -153,7 +154,7 @@ fun ChatInput(
     onMoreClick: () -> Unit,
     fixedAttachmentActions: @Composable ((() -> Unit) -> Unit) -> Unit,
     floatingBarItems: List<FloatingBarItem> = emptyList(),
-    onFloatingBarItemClick: (FloatingBarItem) -> Unit = {},
+    onFloatingBarItemClick: (FloatingBarItem, ContainerSource?) -> Unit = { _, _ -> },
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
     onLongSendClick: () -> Unit,

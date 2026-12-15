@@ -13,6 +13,7 @@ internal object RetiredFeatureSettings {
     const val CLEANUP_KEY = "_retiredFeatureCleanup"
     private val localTypes = setOf("litert", "gguf", "onnx")
     private val displayKeys = setOf(
+        "settingsCardLayout",
         "showTopBarBackground", "enableTopBarBlur", "topBarBlurRadius", "topBarSurfaceOpacity",
         "inputBlurRadius", "inputSurfaceOpacity", "chatMessageBackgroundStyle",
         "userChatBubbleStyleOverrides", "assistantChatBubbleStyleOverrides",

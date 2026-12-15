@@ -693,8 +693,6 @@
   <string name="setting_display_page_enable_latex_rendering_title">LaTeX-Darstellung aktivieren</string>
   <string name="setting_display_page_show_updates_title">Updates anzeigen</string>
   <string name="setting_display_page_show_user_avatar_desc">Ob dein Avatar in Chat-Nachrichten angezeigt wird</string>
-  <string name="setting_display_page_settings_cards_title">Kartenansicht</string>
-  <string name="setting_display_page_settings_cards_desc">Die Einstellungsübersicht und den Tab „Assistenten“ auf der IM-Startseite als Kartenraster anzeigen</string>
   <string name="setting_display_page_show_user_avatar_title">Benutzeravatar anzeigen</string>
   <string name="setting_display_page_skip_crop_image_desc">Überspringe die Zuschneideoberfläche nach dem Importieren oder Aufnehmen von Bildern</string>
   <string name="setting_display_page_skip_crop_image_title">Bildbearbeitung überspringen</string>

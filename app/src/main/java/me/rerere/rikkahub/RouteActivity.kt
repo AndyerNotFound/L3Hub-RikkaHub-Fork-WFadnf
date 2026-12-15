@@ -196,13 +196,16 @@ open class RouteActivity : ComponentActivity() {
             finish()
             return
         }
-        if (childHost == null) {
+        // 单栏聊天和设置首页也可以继续打开下一级共享元素窗口。
+        if (childHost == null || childHost.root == Screen.Setting || childHost.root is Screen.Chat) {
             setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
             window.exitTransition = null
             window.reenterTransition = null
             // 缩回由子页的 Material 动画负责；首页卡片不再跑默认 Move 或切到 GhostView。
             window.sharedElementReenterTransition = null
             window.sharedElementsUseOverlay = false
+        }
+        if (childHost == null) {
             if (savedInstanceState == null) handleIntent(intent)
         } else if (childHost.root == null) {
             finish()

@@ -67,6 +67,7 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
@@ -114,13 +115,13 @@ private fun Int.toListItemIndex(headerCount: Int): Int =
     if (this <= 0) 0 else this + headerCount
 
 @Composable
-fun ChatDrawerContent(
+internal fun ChatDrawerContent(
     navController: Navigator,
     vm: ChatVM,
     settings: Settings,
     currentConversationId: Uuid,
     onNewChat: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    onOpenSettings: (ContainerSource) -> Unit = {},
     // 抽屉底板的玻璃取样源（聊天页的背景层）。没有源时 canGlassPane 返回 false，底板退回实色
     hazeState: HazeState? = null,
     // 横屏三栏的左栏宽度由列宽决定，不再按窗口比例算
@@ -574,7 +575,7 @@ private fun DrawerBottomBar(
     avatar: Avatar,
     name: String,
     onNewChat: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (ContainerSource) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -621,6 +622,7 @@ private fun DrawerBottomBar(
             }
         }
 
+        val settingsSource = remember { ContainerSource(CircleShape) }
         UIAvatar(
             name = name,
             value = avatar,
@@ -631,8 +633,9 @@ private fun DrawerBottomBar(
                     scaleX = DRAWER_AVATAR_SCALE
                     scaleY = DRAWER_AVATAR_SCALE
                     transformOrigin = TransformOrigin(1f, 1f)
-                },
-            onClick = onOpenSettings,
+                }
+                .then(settingsSource.modifier),
+            onClick = { onOpenSettings(settingsSource) },
         )
     }
 }

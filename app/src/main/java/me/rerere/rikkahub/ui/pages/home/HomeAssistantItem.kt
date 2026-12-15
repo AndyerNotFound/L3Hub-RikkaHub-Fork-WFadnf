@@ -25,6 +25,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Edit03
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.AvatarContent
@@ -33,11 +34,11 @@ import me.rerere.rikkahub.ui.components.ui.AvatarContent
 internal fun HomeAssistantItem(
     assistant: Assistant,
     settings: Settings,
-    onClick: (HomeRowSource) -> Unit,
+    onClick: (ContainerSource) -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val source = remember(assistant.id) { HomeRowSource() }
+    val source = remember(assistant.id) { ContainerSource() }
     val name = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) }
     val model = settings.findModelById(assistant.chatModelId ?: settings.chatModelId)
     val modelName = model?.let { it.displayName.ifBlank { it.modelId } }.orEmpty()

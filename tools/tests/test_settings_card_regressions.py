@@ -25,18 +25,24 @@ class SettingsCardRegressionsTest(unittest.TestCase):
 
     def test_source_window_does_not_reanimate_the_returning_card(self):
         source = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
-        main_window = source.split("if (childHost == null) {", 1)[1].split("} else if (childHost.root == null)", 1)[0]
+        main_window = source.split("if (childHost == null ||", 1)[1].split("if (childHost == null) {", 1)[0]
+        self.assertIn("childHost.root == Screen.Setting", main_window)
+        self.assertIn("childHost.root is Screen.Chat", main_window)
+        self.assertIn("setExitSharedElementCallback", main_window)
         self.assertIn("window.sharedElementReenterTransition = null", main_window)
         self.assertIn("window.sharedElementsUseOverlay = false", main_window)
 
     def test_child_window_keeps_the_material_container_transforms(self):
-        source = (UI / "activity/SettingsCardActivity.kt").read_text(encoding="utf-8")
+        settings = (UI / "activity/SettingsCardActivity.kt").read_text(encoding="utf-8")
+        self.assertIn("installContainerTransform(", settings)
+        self.assertIn("finishContainer(!display.disableAnimations)", settings)
+        source = (UI / "activity/ActivityContainerTransform.kt").read_text(encoding="utf-8")
         self.assertIn("setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())", source)
         self.assertIn("window.sharedElementEnterTransition = transform(entering = true)", source)
         self.assertIn("window.sharedElementReturnTransition = transform(entering = false)", source)
         self.assertIn("finishAfterTransition()", source)
 
-    def test_homepage_card_preference_does_not_restyle_settings_subpages(self):
+    def test_homepage_grid_does_not_restyle_settings_subpages(self):
         source = (UI / "theme/SettingsCards.kt").read_text(encoding="utf-8")
         self.assertIn("LocalSettingsCards provides false", source)
         self.assertNotIn("settingsCardLayout", source)
@@ -47,13 +53,17 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
-    def test_card_preference_applies_to_im_assistants_not_management(self):
+    def test_settings_are_always_a_grid_and_assistants_are_always_rows(self):
         tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
         settings = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
-        for source in (tab, settings):
-            self.assertIn("settings.displaySetting.settingsCardLayout", source)
-            self.assertIn("GridCells.Fixed(1)", source)
-        self.assertIn("GridCells.Adaptive(", tab)
+        preferences = (UI / "pages/setting/SettingPreferencesUIPage.kt").read_text(encoding="utf-8")
+        model = (UI.parent / "data/datastore/Settings.kt").read_text(encoding="utf-8")
+        for source in (tab, settings, preferences, model):
+            self.assertNotIn("settingsCardLayout", source)
+        self.assertNotIn("SettingsListGroup", settings)
+        self.assertIn("columns = SettingsGridColumns", settings)
+        self.assertIn("GridCells.Fixed(1)", tab)
+        self.assertIn("itemGap = 0.dp", tab)
         self.assertIn("GridItemSpan(maxLineSpan)", tab)
         page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
         self.assertIn("AssistantManagementList(", page)
@@ -76,19 +86,29 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
         self.assertIn("onMove(from, to, visibleIds)", tab)
 
-    def test_assistant_transform_pairs_only_the_im_card_with_its_detail(self):
-        assistant = UI / "pages/assistant"
-        source = (UI / "pages/home/HomeAssistantItem.kt").read_text(encoding="utf-8")
-        detail = (assistant / "detail/AssistantDetailPage.kt").read_text(encoding="utf-8")
-        transition = (assistant / "AssistantCardTransition.kt").read_text(encoding="utf-8")
-        activity = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
-        self.assertIn("assistantCardBounds(assistant.id.toString())", source)
-        self.assertIn("if (fromHomeCard) Modifier.assistantCardBounds(id)", detail)
-        self.assertNotIn("settingsCardLayout", detail)
-        self.assertIn("if (screen.fromHomeCard) assistantTransitions else emptyMap()", activity)
-        self.assertIn("if (!LocalAnimationsEnabled.current) return this", transition)
-        self.assertIn('rememberSharedContentState("assistant.card.$id")', transition)
-        self.assertIn("NavDisplay.predictivePopTransitionSpec", transition)
+    def test_im_rows_use_whole_row_sources_for_chat_not_edit(self):
+        home = UI / "pages/home"
+        for filename in ("HomeAssistantItem.kt", "HomeConversationsTab.kt"):
+            row = (home / filename).read_text(encoding="utf-8")
+            self.assertIn("source.modifier", row)
+            self.assertNotIn("assistantCardBounds(", row)
+        launcher = (home / "HomeChatLauncher.kt").read_text(encoding="utf-8")
+        self.assertIn("rememberContainerLauncher(HomeChatActivity.TRANSITION_NAME", launcher)
+        self.assertIn("if (twoPane) navigator.navigateToChat(chat)", launcher)
+
+    def test_settings_launch_sources_include_popup_and_scaled_drawer_avatar(self):
+        chat = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
+        drawer = (UI / "pages/chat/ChatDrawer.kt").read_text(encoding="utf-8")
+        profile = (UI / "pages/home/ProfilePage.kt").read_text(encoding="utf-8")
+        for page in (chat, profile):
+            self.assertIn("rememberSettingsLauncher()", page)
+            self.assertNotIn("navigate(Screen.Setting)", page)
+        self.assertIn("onOpenSettings(settingsSource)", drawer)
+        self.assertIn("FloatingBarItem.SETTINGS -> actions.onOpenSettings", chat)
+        popup = (UI / "components/ai/SettingsMenuSource.kt").read_text(encoding="utf-8")
+        self.assertIn("positionOnScreen()", popup)
+        self.assertIn("layer.toImageBitmap()", popup)
+        self.assertIn("ContainerSnapshot(bounds", popup)
 
     def test_home_grid_preserves_scaffold_and_bottom_insets(self):
         source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")

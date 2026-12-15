@@ -24,7 +24,7 @@ class RetiredFeatureSettingsTest {
     fun `remove only retired display fields while preserving theme effects and unrelated data`() {
         val result = clean("""{
             "advancedAppearanceSetting":{"enableAdvancedAppearance":true,"globalBackground":"upload/old.png"},
-            "displaySetting":{"chatMessageBackgroundStyle":"solid","showTopBarBackground":true,
+            "displaySetting":{"settingsCardLayout":true,"chatMessageBackgroundStyle":"solid","showTopBarBackground":true,
                 "enableTopBarBlur":false,"topBarBlurRadius":30,"topBarSurfaceOpacity":0.4,
                 "inputBlurRadius":10,"inputSurfaceOpacity":0.3,"userChatBubbleStyleOverrides":{"cornerRadius":2},
                 "assistantChatBubbleStyleOverrides":{},"thinkingToolCardStyleOverrides":{},"customizeThinkingToolCards":true,

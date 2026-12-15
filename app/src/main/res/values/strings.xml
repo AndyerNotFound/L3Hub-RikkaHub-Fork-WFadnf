@@ -915,8 +915,6 @@
   <string name="setting_display_page_show_updates_desc">Whether to display app update notifications</string>
   <string name="setting_display_page_show_updates_title">Show Updates</string>
   <string name="setting_display_page_show_user_avatar_desc">Whether to display user avatar in chat messages</string>
-  <string name="setting_display_page_settings_cards_title">Card layout</string>
-  <string name="setting_display_page_settings_cards_desc">Use a card grid on the main settings page and the Assistants tab on the IM home screen</string>
   <string name="setting_display_page_show_user_avatar_title">Show User Avatar</string>
   <string name="setting_display_page_skip_crop_image_desc">Skip crop interface after importing images or taking photos</string>
   <string name="setting_display_page_skip_crop_image_title">Skip Image Editing</string>

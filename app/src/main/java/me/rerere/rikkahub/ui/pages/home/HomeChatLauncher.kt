@@ -1,135 +1,20 @@
 package me.rerere.rikkahub.ui.pages.home
 
-import android.animation.ValueAnimator
-import android.app.Activity
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
-import android.view.PixelCopy
-import android.view.View
-import android.widget.FrameLayout
-import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onPlaced
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlin.math.roundToInt
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.ui.activity.HomeChatActivity
-import me.rerere.rikkahub.ui.activity.containerOptions
+import me.rerere.rikkahub.ui.activity.rememberContainerLauncher
+import me.rerere.rikkahub.ui.activity.rememberSettingsResultHandler
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
-import me.rerere.rikkahub.ui.theme.slideDurationMillis
-
-// 只在点击时读取当前窗口位置，不在滚动时写入 Compose 状态。
-internal class HomeRowSource {
-    private var coordinates: LayoutCoordinates? = null
-    val modifier = Modifier.onPlaced { coordinates = it }
-
-    fun bounds(): Rect? {
-        val box = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: return null
-        return Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
-            .takeUnless { it.isEmpty }
-    }
-}
-
-/** 只为点中的那一行建立共享元素，不给每个分页项套 AndroidView 或额外的 Compose 树。 */
-private class RowTransition {
-    var launching = false
-    private var source: ImageView? = null
-
-    fun clear() {
-        launching = false
-        source?.let { (it.parent as? FrameLayout)?.removeView(it) }
-        source = null
-    }
-
-    fun attach(activity: Activity, bounds: Rect, bitmap: Bitmap): View? {
-        val parent = activity.findViewById<View>(android.R.id.content) as? FrameLayout ?: return null
-        if (!parent.isAttachedToWindow) return null
-        val origin = IntArray(2)
-        parent.getLocationInWindow(origin)
-        val left = bounds.left - origin[0]
-        val top = bounds.top - origin[1]
-        val params = FrameLayout.LayoutParams(bounds.width(), bounds.height(), Gravity.TOP or Gravity.LEFT)
-        params.leftMargin = left
-        params.topMargin = top
-        // 放在首页下方，只参与系统的共享元素快照；返回时不会遮住已更新或移动的会话。
-        return ImageView(activity).also { view ->
-            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            view.transitionName = HomeChatActivity.TRANSITION_NAME
-            view.setImageBitmap(bitmap)
-            parent.addView(view, 0, params)
-            view.layout(left, top, left + bounds.width(), top + bounds.height())
-            source = view
-        }
-    }
-}
 
 @Composable
-internal fun rememberHomeChatLauncher(twoPane: Boolean): (Screen.Chat, HomeRowSource) -> Unit {
+internal fun rememberHomeChatLauncher(twoPane: Boolean): (Screen.Chat, ContainerSource) -> Unit {
     val activity = checkNotNull(LocalActivity.current)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val navigator = LocalNavController.current
-    val transition = remember(activity) { RowTransition() }
-    DisposableEffect(transition) { onDispose { transition.clear() } }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        transition.clear()
-    }
-    val duration = if (LocalAnimationsEnabled.current) slideDurationMillis().toLong() else 0L
-    val color = MaterialTheme.colorScheme.surface.toArgb()
-    return open@{ chat, row ->
-        if (twoPane) {
-            navigator.navigateToChat(chat)
-            return@open
-        }
-        if (transition.launching) return@open
-        transition.launching = true
-        val intent = HomeChatActivity.intentFor(activity, chat)
-        fun launch(source: View?) {
-            if (!transition.launching || activity.isFinishing || activity.isDestroyed ||
-                !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            ) {
-                transition.clear()
-                return
-            }
-            if (source != null) {
-                launcher.launch(intent, activity.containerOptions(intent, source, duration, color))
-            } else {
-                launcher.launch(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
-            }
-        }
-        val bounds = row.bounds()
-        if (bounds == null || duration == 0L || !ValueAnimator.areAnimatorsEnabled()) {
-            launch(null)
-            return@open
-        }
-        val bitmap = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888)
-        try {
-            PixelCopy.request(activity.window, Rect(bounds), bitmap, { result ->
-                if (transition.launching) {
-                    val source = if (result == PixelCopy.SUCCESS && row.bounds() == bounds) {
-                        transition.attach(activity, bounds, bitmap)
-                    } else null
-                    launch(source)
-                }
-            }, Handler(Looper.getMainLooper()))
-        } catch (_: IllegalArgumentException) {
-            // 窗口还没有可复制的 surface，仍然打开同一个聊天窗口。
-            launch(null)
-        }
+    val launch = rememberContainerLauncher(HomeChatActivity.TRANSITION_NAME, rememberSettingsResultHandler())
+    return { chat, row ->
+        if (twoPane) navigator.navigateToChat(chat) else launch(HomeChatActivity.intentFor(activity, chat), row)
     }
 }

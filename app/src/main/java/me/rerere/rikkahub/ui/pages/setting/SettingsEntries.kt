@@ -32,7 +32,7 @@ internal enum class SettingsSection(@StringRes val title: Int) {
     About(R.string.setting_page_about),
 }
 
-/** 两种布局共享入口顺序。只有站内页面带有 screen，其他操作在首页处理。 */
+/** 设置首页按声明顺序排列。只有站内页面带有 screen，其他操作在首页处理。 */
 internal enum class SettingsEntry(
     val section: SettingsSection,
     @StringRes val title: Int,

@@ -11,6 +11,7 @@ import com.google.android.material.transition.platform.MaterialContainerTransfor
 
 private const val EXTRA_DURATION = "settings.duration"
 private const val EXTRA_CORNER = "settings.corner"
+private const val EXTRA_CORNERS = "container.corners"
 private const val EXTRA_COLOR = "settings.color"
 
 internal fun Activity.containerOptions(
@@ -19,8 +20,10 @@ internal fun Activity.containerOptions(
     durationMs: Long,
     color: Int,
     corner: Float = 0f,
+    corners: FloatArray? = null,
 ): ActivityOptionsCompat {
     intent.putExtra(EXTRA_DURATION, durationMs).putExtra(EXTRA_CORNER, corner).putExtra(EXTRA_COLOR, color)
+    if (corners != null) intent.putExtra(EXTRA_CORNERS, corners)
     return ActivityOptionsCompat.makeSceneTransitionAnimation(this, source, requireNotNull(source.transitionName))
 }
 
@@ -31,7 +34,17 @@ internal fun Activity.installContainerTransform(name: String) {
     setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
     window.enterTransition = null
     window.returnTransition = null
-    val card = ShapeAppearanceModel.builder().setAllCornerSizes(intent.getFloatExtra(EXTRA_CORNER, 0f)).build()
+    val corners = intent.getFloatArrayExtra(EXTRA_CORNERS)
+    val card = ShapeAppearanceModel.builder().apply {
+        if (corners != null && corners.size == 4) {
+            setTopLeftCornerSize(corners[0])
+            setTopRightCornerSize(corners[1])
+            setBottomRightCornerSize(corners[2])
+            setBottomLeftCornerSize(corners[3])
+        } else {
+            setAllCornerSizes(intent.getFloatExtra(EXTRA_CORNER, 0f))
+        }
+    }.build()
     val page = ShapeAppearanceModel.builder().build()
     fun transform(entering: Boolean) = MaterialContainerTransform(this, entering).apply {
         addTarget(android.R.id.content)

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -57,8 +56,6 @@ import me.rerere.rikkahub.data.datastore.isNotConfigured
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.activity.rememberSettingsCardLauncher
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
@@ -73,7 +70,6 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.ColorMode
-import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.joinQQGroup
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
@@ -93,12 +89,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
     val localNetworkPermission = rememberLocalNetworkPermissionState()
     val notificationPermission = rememberNotificationPermissionState()
 
-    val cards = settings.displaySetting.settingsCardLayout
-    val barColors = if (cards) {
-        TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-    } else {
-        CustomColors.topBarColors
-    }
+    val barColors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     var colorMode by rememberColorMode()
     var showColorModeDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -141,11 +132,11 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         containerColor = barColors.containerColor,
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = if (cards) SettingsGridColumns else GridCells.Fixed(1),
+            columns = SettingsGridColumns,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(GridCardGap),
-            verticalArrangement = Arrangement.spacedBy(if (cards) GridCardGap else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(GridCardGap),
         ) {
             if (settings.isNotConfigured()) {
                 item("setup", span = { GridItemSpan(maxLineSpan) }) {
@@ -173,35 +164,18 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             settingsSections.forEach { (section, entries) ->
-                if (cards) {
-                    item(key = section, span = { GridItemSpan(maxLineSpan) }) {
-                        SettingsSectionHeader(section.title) {
-                            if (section == SettingsSection.About) CommunityActions()
-                        }
+                item(key = section, span = { GridItemSpan(maxLineSpan) }) {
+                    SettingsSectionHeader(section.title) {
+                        if (section == SettingsSection.About) CommunityActions()
                     }
-                    items(entries, key = { it }) { entry ->
-                        SettingsGridCard(
-                            entry = entry,
-                            icon = entry.icon ?: colorMode.icon(),
-                            subtitle = entry.subtitle(colorMode),
-                            onClick = { source -> openEntry(entry, source) },
-                        )
-                    }
-                } else {
-                    item(key = section) {
-                        SettingsListGroup(
-                            section = section,
-                            entries = entries,
-                            colorMode = colorMode,
-                            onColorModeChange = { mode ->
-                                colorMode = mode
-                                navController.navigate(Screen.Setting) {
-                                    popUpTo(Screen.Setting) { inclusive = true }
-                                }
-                            },
-                            onClick = { openEntry(it, null) },
-                        )
-                    }
+                }
+                items(entries, key = { it }) { entry ->
+                    SettingsGridCard(
+                        entry = entry,
+                        icon = entry.icon ?: colorMode.icon(),
+                        subtitle = entry.subtitle(colorMode),
+                        onClick = { source -> openEntry(entry, source) },
+                    )
                 }
             }
         }
@@ -227,38 +201,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun SettingsListGroup(
-    section: SettingsSection,
-    entries: List<SettingsEntry>,
-    colorMode: ColorMode,
-    onColorModeChange: (ColorMode) -> Unit,
-    onClick: (SettingsEntry) -> Unit,
-) {
-    val (background, foreground) = section.iconColors()
-    CardGroup(title = { Text(stringResource(section.title)) }) {
-        entries.forEach { entry ->
-            val leading: @Composable () -> Unit = {
-                CardGroupIcon(entry.icon ?: colorMode.icon(), containerColor = background, contentColor = foreground)
-            }
-            val headline: @Composable () -> Unit = { Text(stringResource(entry.title)) }
-            if (entry == SettingsEntry.Appearance) {
-                formItem(leadingContent = leading, headlineContent = headline) {
-                    ColorModeChoices(colorMode, onColorModeChange)
-                }
-            } else {
-                item(
-                    onClick = { onClick(entry) },
-                    leadingContent = leading,
-                    headlineContent = headline,
-                    supportingContent = { Text(entry.subtitle(colorMode)) },
-                    trailingContent = if (entry == SettingsEntry.About) ({ CommunityActions() }) else null,
-                )
-            }
-        }
     }
 }
 

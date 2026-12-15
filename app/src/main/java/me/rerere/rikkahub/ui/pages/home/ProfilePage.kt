@@ -66,6 +66,9 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.rikkahub.ui.components.ui.Greeting
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.UpdateCard
+import me.rerere.rikkahub.ui.activity.ContainerSource
+import me.rerere.rikkahub.ui.activity.rememberSettingsLauncher
+import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.EditStateContent
@@ -79,6 +82,7 @@ import org.koin.androidx.compose.koinViewModel
 fun ProfilePage(vm: ProfileVM = koinViewModel()) {
     val settings = LocalSettings.current
     val navController = LocalNavController.current
+    val openSettings = rememberSettingsLauncher()
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val onUpdateDisplaySetting = vm::updateDisplaySetting
     val nicknameEditState = useEditState<String> { nickname ->
@@ -165,10 +169,15 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
         }
 
         item(key = "settings") {
+            val shape = cardGroupShapes(0, 1).shape
+            val source = remember(shape) { ContainerSource(shape) }
             CardGroup {
-                entry(HugeIcons.Settings03, labelRes = R.string.settings) {
-                    navController.navigate(Screen.Setting)
-                }
+                item(
+                    modifier = source.modifier,
+                    onClick = { openSettings(source) },
+                    leadingContent = { CardGroupIcon(HugeIcons.Settings03) },
+                    headlineContent = { Text(stringResource(R.string.settings)) },
+                )
             }
         }
     }

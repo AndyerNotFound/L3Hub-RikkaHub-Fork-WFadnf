@@ -181,12 +181,6 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     supportingContent = { Text(displaySetting.displayMode.description) },
                     trailingContent = { CardGroupValue(displaySetting.displayMode.label) },
                 )
-                switchItem(
-                    checked = displaySetting.settingsCardLayout,
-                    onCheckedChange = { updateDisplaySetting(displaySetting.copy(settingsCardLayout = it)) },
-                    headlineContent = { Text(stringResource(R.string.setting_display_page_settings_cards_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_settings_cards_desc)) },
-                )
             }
             if (showDisplayModeDialog) {
                 DisplayModePickerDialog(

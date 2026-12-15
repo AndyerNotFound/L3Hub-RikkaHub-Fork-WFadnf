@@ -58,6 +58,7 @@ import me.rerere.hugeicons.stroke.Pin
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
@@ -81,7 +82,7 @@ internal fun ConversationsTab(
     settings: Settings,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    onClick: (Conversation, HomeRowSource) -> Unit,
+    onClick: (Conversation, ContainerSource) -> Unit,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
@@ -199,7 +200,7 @@ private fun ConversationRow(
     settings: Settings,
     generating: Boolean,
     selected: Boolean,
-    onOpen: (HomeRowSource) -> Unit,
+    onOpen: (ContainerSource) -> Unit,
     selection: ConversationSelection,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
@@ -211,7 +212,7 @@ private fun ConversationRow(
     val assistantName = assistant?.name?.ifBlank { null }
         ?: stringResource(R.string.assistant_page_default_assistant)
 
-    val source = remember(conversation.id) { HomeRowSource() }
+    val source = remember(conversation.id) { ContainerSource() }
     val onClick = { onOpen(source) }
     val selecting = selection.active
     val checked = conversation.id in selection

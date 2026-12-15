@@ -13,7 +13,8 @@ class HomeSearchTest(unittest.TestCase):
         self.assertIn("HomeSearchBar(", home)
         self.assertIn("ExpandedFullScreenSearchBar(", bar)
         self.assertEqual(bar.count("inputField = inputField"), 2)
-        self.assertIn("onClick = onProfile", bar)
+        self.assertIn("onClick = if (showExpanded) null else onProfile", bar)
+        self.assertIn("onProfile = { navController.navigate(Screen.Profile) }", home)
         self.assertIn("query.clearText()", bar)
 
     def test_icons_follow_native_progress_without_resizing_the_field(self):

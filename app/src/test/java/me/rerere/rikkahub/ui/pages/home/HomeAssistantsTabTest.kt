@@ -64,13 +64,7 @@ class HomeAssistantsTabTest {
     private val edits = mutableListOf<Uuid>()
     private val sourceWidths = mutableListOf<Int?>()
 
-    private fun setCards(enabled: Boolean) {
-        val current = settings.value
-        settings.value = current.copy(displaySetting = current.displaySetting.copy(settingsCardLayout = enabled))
-    }
-
     private fun host(fontScale: Float = 1f) {
-        setCards(true)
         compose.setContent {
             MaterialTheme(motionScheme = SnapTestMotionScheme) {
                 CompositionLocalProvider(
@@ -102,7 +96,7 @@ class HomeAssistantsTabTest {
     )
 
     @Test
-    fun `rows span the full pane without gaps even with settings cards enabled`() {
+    fun `rows span the full pane without gaps`() {
         host()
         val row = bounds(first)
         assertEquals(360f, row.width, 0f)
@@ -132,7 +126,6 @@ class HomeAssistantsTabTest {
         item(first).performTouchInput { click(Offset(28f, 28f)) }
         item(first).performTouchInput { click() }
         edit(first).performTouchInput { click() }
-        compose.runOnIdle { setCards(false) }
         assertEquals(360f, bounds(first).width, 0f)
         assertEquals(bounds(first).bottom, bounds(second).top, 0f)
         item(second).performTouchInput { click() }
@@ -165,7 +158,6 @@ class HomeAssistantsTabTest {
         drag(first, third)
         compose.runOnIdle {
             assertEquals(listOf(third, second, first), settings.value.assistants)
-            setCards(false)
         }
         item(second).assertDoesNotExist()
         drag(third, first)

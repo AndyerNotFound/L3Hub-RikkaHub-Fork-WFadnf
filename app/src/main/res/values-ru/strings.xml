@@ -689,8 +689,6 @@
   <string name="setting_display_page_show_updates_desc">Отображать ли уведомления об обновлениях приложения</string>
   <string name="setting_display_page_show_updates_title">Показывать обновления</string>
   <string name="setting_display_page_show_user_avatar_desc">Отображать аватар пользователя в сообщениях чата</string>
-  <string name="setting_display_page_settings_cards_title">Карточки</string>
-  <string name="setting_display_page_settings_cards_desc">Показывать сетку карточек на главной странице настроек и на вкладке «Ассистенты» главного экрана IM</string>
   <string name="setting_display_page_show_user_avatar_title">Показывать аватар пользователя</string>
   <string name="setting_display_page_skip_crop_image_desc">Пропустить обрезку после импорта изображений или съёмки</string>
   <string name="setting_display_page_skip_crop_image_title">Пропустить редактирование изображения</string>
