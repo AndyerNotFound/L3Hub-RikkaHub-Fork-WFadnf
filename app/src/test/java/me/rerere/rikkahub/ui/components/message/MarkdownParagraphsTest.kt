@@ -5,6 +5,19 @@ import org.junit.Test
 
 class MarkdownParagraphsTest {
     @Test
+    fun `single bubble keeps full markdown including blank lines and reference definitions`() {
+        val text = "第一段[说明][ref]\n\n第二段\n\n[ref]: https://example.org\n"
+        assertEquals(listOf(text), assistantMarkdownBlocks(text, splitByParagraph = false))
+    }
+
+    @Test
+    fun `only explicit paragraph bubbles split repeated paragraphs`() {
+        val text = "重复\n\n重复"
+        assertEquals(listOf(text), assistantMarkdownBlocks(text, splitByParagraph = false))
+        assertEquals(listOf("重复", "重复"), assistantMarkdownBlocks(text, splitByParagraph = true))
+    }
+
+    @Test
     fun `splits on blank lines`() {
         val text = "上午去超市。\n\n下午看电影。\n\n\n晚上吃饭。\n"
         assertEquals(listOf("上午去超市。", "下午看电影。", "晚上吃饭。"), splitMarkdownParagraphs(text))

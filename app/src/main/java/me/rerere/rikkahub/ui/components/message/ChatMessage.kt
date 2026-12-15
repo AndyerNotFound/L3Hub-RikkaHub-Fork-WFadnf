@@ -897,68 +897,30 @@ private fun MessagePartsBlock(
                                     )
                                 }
                             } else {
-                                if (settings.displaySetting.showAssistantBubble) {
-                                    val splitByParagraph = settings.displaySetting.splitAssistantBubbleByParagraph
-                                    if (splitByParagraph) {
-                                        // 拆成多个气泡只影响显示，消息本身还是一条；
-                                        // 已完成段落的 MarkdownBlock 参数不变，重组时直接跳过，只有最后一段重排
-                                        val paragraphs = remember(renderedText, splitByParagraph) {
-                                            splitMarkdownParagraphs(renderedText).ifEmpty { listOf(renderedText) }
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            paragraphs.fastForEachIndexed { index, paragraph ->
-                                                key(index) {
-                                                    ChatMessageBubble(
-                                                        role = role,
-                                                        color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                                        hazeState = hazeState,
-                                                        selected = selected,
-                                                        // 回归原版节奏：气泡高度随内容平滑伸缩（档位化的 animateContentSize），
-                                                        // 流式追加与生成结束的高度变化不再硬跳
-                                                        modifier = Modifier.motionContentSize(),
-                                                        // 拆段后首尾仍与相邻消息相连，中间各段自成一只气泡
-                                                        joinedToPrevious = joinedToPrevious && index == 0,
-                                                        joinedToNext = joinedToNext && index == paragraphs.lastIndex,
-                                                    ) {
-                                                        MarkdownBlock(
-                                                            content = paragraph,
-                                                            streaming = streamingText && index == paragraphs.lastIndex,
-                                                            onClickCitation = handleClickCitation,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        ChatMessageBubble(
-                                            role = role,
-                                            color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                            hazeState = hazeState,
-                                            selected = selected,
-                                            joinedToPrevious = joinedToPrevious,
-                                            joinedToNext = joinedToNext,
-                                        ) {
-                                            // 切换到完整 Markdown 时保留同一尺寸动画，背景和边框随正文一起伸缩。
-                                            Column(
-                                                modifier = Modifier.motionContentSize(),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                if (streamingText) {
-                                                    val paragraphs = remember(renderedText) {
-                                                        splitMarkdownParagraphs(renderedText).ifEmpty { listOf(renderedText) }
-                                                    }
-                                                    paragraphs.fastForEachIndexed { index, paragraph ->
-                                                        key(index) {
-                                                            MarkdownBlock(
-                                                                content = paragraph,
-                                                                streaming = index == paragraphs.lastIndex,
-                                                                onClickCitation = handleClickCitation,
-                                                            )
-                                                        }
-                                                    }
-                                                } else {
+                                val bubble = settings.displaySetting.showAssistantBubble
+                                val split = bubble && settings.displaySetting.splitAssistantBubbleByParagraph
+                                val paragraphs = remember(renderedText, split) {
+                                    assistantMarkdownBlocks(renderedText, split)
+                                }
+                                if (split) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        paragraphs.fastForEachIndexed { index, paragraph ->
+                                            key(index) {
+                                                ChatMessageBubble(
+                                                    role = role,
+                                                    color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                                    hazeState = hazeState,
+                                                    selected = selected,
+                                                    // 回归原版节奏：气泡高度随内容平滑伸缩（档位化的 animateContentSize），
+                                                    // 流式追加与生成结束的高度变化不再硬跳
+                                                    modifier = Modifier.motionContentSize(),
+                                                    // 拆段后首尾仍与相邻消息相连，中间各段自成一只气泡
+                                                    joinedToPrevious = joinedToPrevious && index == 0,
+                                                    joinedToNext = joinedToNext && index == paragraphs.lastIndex,
+                                                ) {
                                                     MarkdownBlock(
-                                                        content = renderedText,
+                                                        content = paragraph,
+                                                        streaming = streamingText && index == paragraphs.lastIndex,
                                                         onClickCitation = handleClickCitation,
                                                     )
                                                 }
@@ -966,29 +928,26 @@ private fun MessagePartsBlock(
                                         }
                                     }
                                 } else {
-                                    if (streamingText) {
-                                        // 无气泡模式同样流式增量：按段拆分，已完成段落跳过重组
-                                        val paragraphs = remember(renderedText) {
-                                            splitMarkdownParagraphs(renderedText).ifEmpty { listOf(renderedText) }
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            paragraphs.fastForEachIndexed { index, paragraph ->
-                                                key(paragraph) {
-                                                    MarkdownBlock(
-                                                        content = paragraph,
-                                                        streaming = index == paragraphs.lastIndex,
-                                                        onClickCitation = handleClickCitation,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
+                                    // 生成结束只关闭语法补全，不切换段落布局或重建 Markdown 节点。
+                                    val body = @Composable {
                                         MarkdownBlock(
-                                            content = renderedText,
+                                            content = paragraphs.single(),
+                                            streaming = streamingText,
                                             onClickCitation = handleClickCitation,
-                                            // 没有气泡时同样平滑伸缩（原版节奏）
                                             modifier = Modifier.motionContentSize(),
                                         )
+                                    }
+                                    if (bubble) {
+                                        ChatMessageBubble(
+                                            role = role,
+                                            color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                            hazeState = hazeState,
+                                            selected = selected,
+                                            joinedToPrevious = joinedToPrevious,
+                                            joinedToNext = joinedToNext,
+                                        ) { body() }
+                                    } else {
+                                        body()
                                     }
                                 }
                             }

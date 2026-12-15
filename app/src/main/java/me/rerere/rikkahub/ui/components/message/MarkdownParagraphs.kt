@@ -6,6 +6,10 @@ import me.rerere.rikkahub.ui.components.richtext.looksLikeStandaloneUnifiedDiff
 
 private val ListMarkerRegex = Regex("^ {0,3}([-*+]|\\d{1,9}[.)])\\s")
 
+// 分块只由显示设置决定，不能随流式生成状态变化。
+internal fun assistantMarkdownBlocks(text: String, splitByParagraph: Boolean): List<String> =
+    if (splitByParagraph) splitMarkdownParagraphs(text).ifEmpty { listOf(text) } else listOf(text)
+
 /**
  * 把 Markdown 按空行拆成段落，用于把一条助手回复拆成多个气泡显示。
  *
