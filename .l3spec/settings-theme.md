@@ -377,18 +377,12 @@ M3 五档来自 `MaterialTheme.shapes`，默认值：`extraSmall 4dp`、`small 8
 | **FAST 档** | spatial `spring(0.9, 900)` / fast `spring(0.95, 1400)` / slow `spring(0.9, 600)`；effects `tween(120)` / `90` / `180` | `MotionSpecs.kt:79-94` |
 | **GENTLE 档** | spatial `spring(0.8, 220)` / fast `spring(0.8, 420)` / slow `spring(0.75, 150)`；effects `tween(320)` / `240` / `420` | `MotionSpecs.kt:96-112` |
 | 关闭所有动画 | 整套 `MotionScheme` 换成全 `snap()`（一帧到位） | `Theme.kt:76-84` |
-| 页面位移时长 | SYSTEM **300ms** / FAST **180ms** / GENTLE **420ms** | `MotionSpecs.kt:172-176` |
-| 页面位移曲线 | `FancyTransitionEasing = cubic-bezier(0.48, 0.19, 0.05, 1.03)`（尾段 3% 过冲） | `MotionEasing.kt:27` |
-| 透明度/遮罩/模糊半径 | `AlphaEasing = cubic-bezier(0.4, 0.4, 0.17, 0.9)` | `MotionEasing.kt:29` |
-| 容器两点变形 | `PointToPointEasing = cubic-bezier(0.55, 0.55, 0, 1)` | `MotionEasing.kt:31` |
-| 跟手位移 | `FastInvokeEasing = cubic-bezier(0, 0, 0, 1)` | `MotionEasing.kt:33` |
-| 越界回弹 | `OverslideEasing = cubic-bezier(0.5, 0.5, 1, 0.25)` | `MotionEasing.kt:35` |
-| 旋转 | `RotationEasing = cubic-bezier(0.46, 0.03, 0.52, 0.96)` | `MotionEasing.kt` |
-| 长距离缓入缓出 | `SoftEasing = cubic-bezier(0.46, 0.41, 0.29, 0.92)` | `MotionEasing.kt` |
+| 页面位移时长 | SYSTEM **300ms** / FAST **180ms** / GENTLE **420ms** | `MotionSpecs.kt:147-151` |
+| 页面位移缓动 | 统一取 `FastOutSlowInEasing`（`MotionEasing.kt` 已移除） | `MotionSpecs.kt:138` |
 | 换主题/拖对比度 | 全量颜色 `animateAllColors(tween(300))` | `ToolboxColorScheme.kt:84` |
 | `CardGroup` 展开/收起 | 尺寸 `defaultSpatialSpec<IntSize>()` + 淡入 `fastEffectsSpec<Float>()` + 模糊同档 | `CardGroup.kt:402-416` |
 
-原型建议：位移用 `cubic-bezier(.48,.19,.05,1.03)` 300ms，透明度 240ms 用 `cubic-bezier(.4,.4,.17,.9)`，颜色 120ms `ease`；「关闭动画」开时全改 `0s`。
+原型建议里的自定义曲线已移除；当前统一走 `motionScheme` 档位，「关闭动画」开时全改 `snap()`。
 
 ---
 

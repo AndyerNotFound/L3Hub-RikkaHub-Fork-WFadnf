@@ -4,7 +4,6 @@ import androidx.compose.ui.draw.rotate
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -130,6 +129,8 @@ import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUrl
@@ -375,16 +376,18 @@ fun ChatMessage(
                     .fillMaxWidth()
                     .then(swipeModifier)
             ) {
+                val translationSlideSpec = rememberOffsetSpec()
+                val translationFadeSpec = rememberEffectsSpec<Float>()
                 AnimatedContent(
                     targetState = showTranslationPage && translation != null,
                     transitionSpec = {
                         // 进去从哪来、出来回哪去：退场沿进场那一侧反向运动
                         if (targetState) {
-                            (slideInHorizontally { it } + fadeIn()) togetherWith
-                                (slideOutHorizontally { it } + fadeOut())
+                            (slideInHorizontally(translationSlideSpec) { it } + fadeIn(translationFadeSpec)) togetherWith
+                                (slideOutHorizontally(translationSlideSpec) { it } + fadeOut(translationFadeSpec))
                         } else {
-                            (slideInHorizontally { -it } + fadeIn()) togetherWith
-                                (slideOutHorizontally { -it } + fadeOut())
+                            (slideInHorizontally(translationSlideSpec) { -it } + fadeIn(translationFadeSpec)) togetherWith
+                                (slideOutHorizontally(translationSlideSpec) { -it } + fadeOut(translationFadeSpec))
                         }
                     },
                     label = "messageTranslationPage",

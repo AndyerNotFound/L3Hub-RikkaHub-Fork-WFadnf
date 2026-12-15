@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -87,6 +85,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveShape
+import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.AnimatedBasicAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
@@ -241,7 +240,7 @@ internal fun TextInputRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 200.dp)
-                .animateContentSize(animationSpec = spring(dampingRatio = 1f, stiffness = 1200f))
+                .motionContentSize()
                 .testTag("chat_input")
                 .focusRequester(focusRequester)
                 .contentReceiver(receiveContentListener)

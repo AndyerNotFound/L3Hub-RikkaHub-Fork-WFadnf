@@ -56,7 +56,7 @@ internal fun ChatInputContainer(
     editor: @Composable (Boolean) -> Unit,
 ) {
     val floating = appearance != null
-    val boundsSpec = rememberFixedSpec<Float>(if (expanded) 280 else 200, ChatInputExpandEasing)
+    val boundsSpec = rememberFixedSpec<Float>(if (expanded) 280 else 200)
     val progress by animateFloatAsState(if (expanded) 1f else 0f, boundsSpec, label = "composerBounds")
     val t = if (floating) progress.coerceIn(0f, 1f) else 1f
     val side by animateDpAsState(when {

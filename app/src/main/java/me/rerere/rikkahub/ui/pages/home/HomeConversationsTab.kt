@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.home
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +68,8 @@ import me.rerere.rikkahub.ui.pages.chat.ConversationToggle
 import me.rerere.rikkahub.ui.pages.chat.ConversationBadgeIcon
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.conversationBadge
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.utils.toLocalString
 
 /** 会话 tab：全部会话平铺成 IM 式的行，按置顶 / 日期加小标题 */
@@ -88,6 +89,8 @@ internal fun ConversationsTab(
     onRegenerateTitle: (Conversation) -> Unit,
     selection: ConversationSelection,
 ) {
+    val itemFadeSpec = rememberEffectsSpec<Float>()
+    val itemPlacementSpec = rememberOffsetSpec()
     if (selection.active) {
         val snapshot = conversations.itemSnapshotList
         LaunchedEffect(snapshot) {
@@ -118,24 +121,29 @@ internal fun ConversationsTab(
             },
             contentType = conversations.itemContentType { it::class },
         ) { index ->
+            val itemModifier = Modifier.animateItem(
+                fadeInSpec = itemFadeSpec,
+                placementSpec = itemPlacementSpec,
+                fadeOutSpec = itemFadeSpec,
+            )
             when (val item = conversations[index]) {
                 is ConversationListItem.PinnedHeader -> GroupHeader(
                     label = stringResource(R.string.pinned_chats),
                     icon = HugeIcons.Pin,
                     first = index == 0,
-                    modifier = Modifier.animateItem(placementSpec = tween(300)),
+                    modifier = itemModifier,
                 )
 
                 is ConversationListItem.FolderHeader -> GroupHeader(
                     label = item.label,
                     first = index == 0,
-                    modifier = Modifier.animateItem(placementSpec = tween(300)),
+                    modifier = itemModifier,
                 )
 
                 is ConversationListItem.DateHeader -> GroupHeader(
                     label = item.label,
                     first = index == 0,
-                    modifier = Modifier.animateItem(placementSpec = tween(300)),
+                    modifier = itemModifier,
                 )
 
                 is ConversationListItem.Item -> {
@@ -149,7 +157,7 @@ internal fun ConversationsTab(
                         onTogglePinned = onTogglePinned,
                         onToggleArchive = onToggleArchive,
                         onRegenerateTitle = onRegenerateTitle,
-                        modifier = Modifier.animateItem(placementSpec = tween(300)),
+                        modifier = itemModifier,
                     )
                 }
 

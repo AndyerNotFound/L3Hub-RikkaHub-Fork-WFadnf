@@ -33,6 +33,7 @@ import me.rerere.hugeicons.stroke.Undo
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.theme.extendColors
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 
 internal enum class ChatStatus { Running, Done, Failed, Archived, Awaiting, Editing }
 
@@ -67,7 +68,8 @@ internal fun conversationBadge(chat: Conversation, running: Boolean): ChatStatus
 
 @Composable
 internal fun ConversationBadgeIcon(badge: ChatStatus, modifier: Modifier = Modifier) {
-    AnimatedContent(targetState = badge, label = "ConversationBadge") { status ->
+    val contentTransition = rememberContentTransition()
+    AnimatedContent(targetState = badge, transitionSpec = { contentTransition }, label = "ConversationBadge") { status ->
         ChatStatusIndicator(status, modifier)
     }
 }

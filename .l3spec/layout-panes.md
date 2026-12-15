@@ -292,13 +292,9 @@
 
 ## 5. 过渡动效
 
-### 5.1 三条基准曲线（全局）
+### 5.1 档位（全局）
 
-| 名称 | cubic-bezier | 用途 |
-| --- | --- | --- |
-| `AlphaEasing` | `(0.4, 0.4, 0.17, 0.9)` | 透明度、遮罩、模糊半径 |
-| `FancyTransitionEasing` | `(0.48, 0.19, 0.05, 1.03)` | 页面滑入滑出、整块滑入滑出（尾段约 3% 过冲） |
-| `PointToPointEasing` | `(0.55, 0.55, 0, 1)` | 两点之间的变形、缩放落位 |
+不再单独定义曲线组（`MotionEasing.kt` 已移除）。位移、透明度、缩放统一取当前 `MaterialTheme.motionScheme` 的档位 spec，页面滑入的默认缓动为 `FastOutSlowInEasing`。
 
 【时长档位】`slideDurationMillis()`：`SYSTEM → 300ms`、`FAST → 180ms`、`GENTLE → 420ms`。fade / slide / scale 三条取同一个值，同时开始同时结束。
 
@@ -306,7 +302,7 @@
 
 【结构】根栈 `l3HubStackAnimation` = `predictiveBackAnimation(fallback = fade + slide + scale)`；右列详情栈 `l3HubDetailAnimation` = 同样的 `fade + slide + scale`，但不接预测性返回（右列返回由 `BackHandler`/`NavPolicy` 接管）。
 
-【尺寸/阈值】`fade(tween(duration, AlphaEasing)) + slide(tween(duration, FancyTransitionEasing)) + scale(tween(duration, PointToPointEasing))`；`duration` 取 `slideDurationMillis()`（默认 300ms）。
+【尺寸/阈值】fade + slide + scale 三条都取 `MotionSpecs` 的 `rememberEffectsSpec / rememberOffsetSpec / rememberSpatialSpec`；`duration` 取 `slideDurationMillis()`（默认 300ms）。
 
 【触发】根栈任何页面进出；设置分栏的右列详情页进出。
 
@@ -317,7 +313,7 @@
 | 设置左栏宽度（0 ↔ 224dp） | `animateDpAsState` | `motionScheme.defaultSpatialSpec()` |
 | 设置中列宽度 | `animateDpAsState` | 同上 |
 | 设置右列比例 | `animateFloatAsState` | 同上；拖拽中 `snap()` |
-| 聊天三栏左栏宽度 | `animateDpAsState` | `rememberSlideSpec()` = `tween(slideDurationMillis, FancyTransitionEasing)`；拖拽中 `snap()` |
+| 聊天三栏左栏宽度 | `animateDpAsState` | `rememberSlideSpec()` = `tween(slideDurationMillis)`；拖拽中 `snap()` |
 | 聊天三栏中列宽度 | 直接按拖拽值 | 无动画 |
 | 消息多选工具栏 | `slideInVertically / slideOutVertically` | `spatialSpec`，`initialOffsetY = it × 2`（整块从两倍高度处上来） |
 | 消息跳转按钮 | `slideInHorizontally / slideOutHorizontally` | `spatialSpec`，`±it × 2` |

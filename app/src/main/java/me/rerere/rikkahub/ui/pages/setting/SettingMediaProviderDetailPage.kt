@@ -2,10 +2,6 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +61,8 @@ import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberScaleFadeEnter
+import me.rerere.rikkahub.ui.theme.rememberScaleFadeExit
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -198,8 +195,8 @@ fun SettingMediaProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = -ScreenOffset),
-                enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(initialScale = 0.8f),
-                exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(targetScale = 0.8f),
+                enter = rememberScaleFadeEnter(),
+                exit = rememberScaleFadeExit(),
             ) {
                 HorizontalFloatingToolbar(
                     expanded = expanded,

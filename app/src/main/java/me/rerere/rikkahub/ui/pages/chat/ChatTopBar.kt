@@ -68,6 +68,7 @@ import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
 import me.rerere.rikkahub.ui.theme.appButtonShadow
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.ui.components.SeparateWindowContent
 
 // 顶栏按钮统一尺寸：45dp 的按钮配 22.5dp 的图标（原来是 40dp/20dp，等比放大 12.5%），
@@ -318,7 +319,8 @@ private fun ChatTitlePill(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedContent(targetState = status, label = "ChatStatus") { ChatStatusIndicator(it) }
+        val statusTransition = rememberContentTransition()
+        AnimatedContent(targetState = status, transitionSpec = { statusTransition }, label = "ChatStatus") { ChatStatusIndicator(it) }
         Spacer(Modifier.width(4.dp))
         val motion = MaterialTheme.motionScheme
         AnimatedContent(

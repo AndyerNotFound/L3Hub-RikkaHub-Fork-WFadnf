@@ -17,6 +17,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
@@ -128,17 +130,13 @@ fun <T> rememberFastSpatialSpec(): FiniteAnimationSpec<T> {
 }
 
 /**
- * 侧边栏这类整块滑入滑出的位移动画：只做平移，不要 expressive 弹簧在落位时的那一下回弹。
+ * 侧边栏这类整块滑入滑出的位移动画：只做平移，按档位给固定时长。
  * 档位和页面转场共用，关掉动效时直接跳变。
  */
 @Composable
 fun <T> rememberSlideSpec(
     animated: Boolean = true,
-    // 曲线取 ImageToolbox 的 FancyTransitionEasing（尾段 3% 过冲）：整页滑到位以后
-    // 再"顿"一下才停，这是那个工程最好认的手感。档位只管时长，三档共用同一条曲线。
-    // 源工程那段转场是 fade + slide + scale 三条各一条曲线，所以曲线做成参数；
-    // 时长仍由同一档给，三者同时开始、同时结束。
-    easing: Easing = FancyTransitionEasing,
+    easing: Easing = FastOutSlowInEasing,
 ): FiniteAnimationSpec<T> {
     if (!animated || !LocalAnimationsEnabled.current) return snap()
     return tween(durationMillis = slideDurationMillis(), easing = easing)
@@ -299,6 +297,19 @@ fun rememberRevealExitHorizontal(
 @Composable
 fun rememberContentTransition(): ContentTransform =
     fadeIn(rememberEffectsSpec()) togetherWith fadeOut(rememberEffectsSpec())
+
+/**
+ * 缩放 + 淡入的进场：悬浮工具栏这类按钮组原地弹出，尺寸与透明度取同一档。
+ * 与 [rememberScaleFadeExit] 同参。
+ */
+@Composable
+fun rememberScaleFadeEnter(initialScale: Float = 0.8f): EnterTransition =
+    fadeIn(rememberEffectsSpec()) + scaleIn(rememberSpatialSpec(), initialScale = initialScale)
+
+/** 缩放 + 淡出的退场，与 [rememberScaleFadeEnter] 同参。 */
+@Composable
+fun rememberScaleFadeExit(targetScale: Float = 0.8f): ExitTransition =
+    fadeOut(rememberEffectsSpec()) + scaleOut(rememberSpatialSpec(), targetScale = targetScale)
 
 /**
  * [rememberFixedSpec] 的非组合版本：协程里 `animateTo(...)`、`snapTo(...)` 用。

@@ -97,7 +97,7 @@ fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool
     val loading = !tool.isFinished
     val failed = tool.status == ServerToolStatus.FAILED
     // 图标在「运行中 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
-    // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+    // 进出共用同一组参数，同参同档
     val iconSlideSpec = rememberSlideSpec<IntOffset>()
     val iconScaleSpec = rememberSlideSpec<Float>()
     val iconFadeSpec = rememberEffectsSpec<Float>()
@@ -325,7 +325,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     val alwaysShowContent = isPending || isDenied || images.isNotEmpty()
 
     // 图标在「运行中 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
-    // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+    // 进出共用同一组参数，同参同档
     val iconSlideSpec = rememberSlideSpec<IntOffset>()
     val iconScaleSpec = rememberSlideSpec<Float>()
     val iconFadeSpec = rememberEffectsSpec<Float>()
@@ -545,7 +545,7 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     val chainCollapsed = LocalChainOfThoughtCollapsed.current
 
     // 图标在「待回答 / 已结束」间切换：旧的向下滑走、新的从下方滑入，fade+scale 一起收，
-    // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+    // 进出共用同一组参数，同参同档
     val iconSlideSpec = rememberSlideSpec<IntOffset>()
     val iconScaleSpec = rememberSlideSpec<Float>()
     val iconFadeSpec = rememberEffectsSpec<Float>()

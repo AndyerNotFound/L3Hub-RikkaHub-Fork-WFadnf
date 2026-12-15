@@ -457,12 +457,12 @@ internal fun ChatInput(
             val rowScaleSpec = rememberSlideSpec<Float>()
             val rowFadeSpec = rememberEffectsSpec<Float>()
             val rowEnter: EnterTransition =
-                expandVertically(rememberSlideSpec(easing = ChatInputExpandEasing), expandFrom = Alignment.Bottom) +
+                expandVertically(rememberSlideSpec(), expandFrom = Alignment.Bottom) +
                     slideInVertically(rowSlideSpec) { it / 2 } +
                     fadeIn(rowFadeSpec) +
                     scaleIn(rowScaleSpec, initialScale = 0.96f)
             val rowExit: ExitTransition =
-                shrinkVertically(rememberSlideSpec(easing = ChatInputExpandEasing), shrinkTowards = Alignment.Bottom) +
+                shrinkVertically(rememberSlideSpec(), shrinkTowards = Alignment.Bottom) +
                     slideOutVertically(rowSlideSpec) { it / 2 } +
                     fadeOut(rowFadeSpec) +
                     scaleOut(rowScaleSpec, targetScale = 0.96f)

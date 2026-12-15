@@ -168,7 +168,7 @@ internal fun ChatSidePanelColumn(
                             onClose = onClose,
                         )
                         // 看板切换：旧的滑向右侧、新的从右侧滑入，fade+scale 一起收；
-                        // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+                        // 进出共用同一组参数，同参同档
                         val paneSlideSpec = rememberSlideSpec<IntOffset>()
                         val paneScaleSpec = rememberSlideSpec<Float>()
                         val paneFadeSpec = rememberEffectsSpec<Float>()

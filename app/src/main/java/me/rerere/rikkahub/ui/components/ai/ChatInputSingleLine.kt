@@ -1,15 +1,13 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -34,14 +32,10 @@ import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
-
-/**
- * 单行输入框从一行展开到两行用的曲线。
- *
- */
-internal val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 @Composable
 internal fun ChatInputModelIcon(model: Model?) {
@@ -61,15 +55,17 @@ internal fun ChatInputModelIcon(model: Model?) {
 @Composable
 internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expanded: Boolean) {
     val name = model?.displayName ?: stringResource(R.string.model_list_select_model)
+    val rollSlideSpec = rememberOffsetSpec()
+    val rollFadeSpec = rememberEffectsSpec<Float>()
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         ChatInputModelIcon(model)
         if (reasoning != null) {
-            val tint = animateColorAsState(reasoning.indicatorColor(), tween(160), label = "reasoningTint")
+            val tint = motionColorAsState(reasoning.indicatorColor(), label = "reasoningTint")
             AnimatedContent(
                 targetState = reasoning,
                 modifier = Modifier.width(24.dp),
                 contentAlignment = Alignment.CenterEnd,
-                transitionSpec = { modelRoll() },
+                transitionSpec = { modelRoll(rollSlideSpec, rollFadeSpec) },
                 label = "composerReasoning",
             ) { level ->
                 Icon(level.icon(), level.badgeText(), Modifier.size(16.dp), tint = tint.value)
@@ -79,7 +75,7 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expan
             targetState = name.takeIf { expanded },
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart,
-            transitionSpec = { modelRoll() },
+            transitionSpec = { modelRoll(rollSlideSpec, rollFadeSpec) },
             label = "composerModelName",
         ) { title ->
             if (title != null) {
@@ -92,15 +88,18 @@ internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expan
     }
 }
 
-private fun modelRoll(): ContentTransform =
-    (slideInVertically(tween(200)) { it } + fadeIn(tween(160))) togetherWith
-        (slideOutVertically(tween(200)) { -it } + fadeOut(tween(160)))
+private fun modelRoll(
+    slideSpec: FiniteAnimationSpec<IntOffset>,
+    fadeSpec: FiniteAnimationSpec<Float>,
+): ContentTransform =
+    (slideInVertically(slideSpec) { it } + fadeIn(fadeSpec)) togetherWith
+        (slideOutVertically(slideSpec) { -it } + fadeOut(fadeSpec))
 
 /**
  * 输入框占位文案的切换：旧文案向下滑走、新文案自下方滑入，fade+scale 一起收。
  *
  * 逐字渐变那套在文案长度变化时宽度会跳、动画被打断还容易停在半透明的中间态，
- * 换成与消息折叠同一套 slide+fade+scale（ImageToolbox 同款曲线），进出同参同档；
+ * 换成与消息折叠同一套 slide+fade+scale，进出同参同档；
  * 动画结束后退回普通 [Text]，不给静止状态留额外布局节点。
  */
 @Composable

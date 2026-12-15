@@ -3,10 +3,8 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -128,8 +126,10 @@ import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
+import me.rerere.rikkahub.ui.theme.fixedMotionSpec
 import me.rerere.rikkahub.ui.theme.fullWidthHorizontalInset
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
@@ -526,8 +526,7 @@ private fun ChatListNormal(
 
     // 同一条节点里切换分支（编辑后重发、重新生成、点分支箭头）时，
     // 旧的正文向下滑走、新的从下方滑入；流式输出 id 不变，不会走这里。
-    // 滑入 / 缩放走 ImageToolbox 同一条曲线（FancyTransitionEasing，尾段 3% 过冲），
-    // 与页面转场同档位；fade 仍走 effects 档。三者同时开始、同时结束，进出共用同一组参数
+    // 滑入 / 缩放与页面转场同档位；fade 仍走 effects 档。三者同时开始、同时结束，进出共用同一组参数
     val foldSize = rememberFastSpatialSpec<IntSize>()
     val foldEnterFade = rememberEffectsSpec<Float>()
     val foldSlide = rememberSlideSpec<IntOffset>()
@@ -542,8 +541,9 @@ private fun ChatListNormal(
     val createNewChat by rememberUpdatedState(onCreateNewChat)
     // 回弹只影响绘制，不把上一轮未完成的距离带到下一轮。
     var returning by remember(pull) { mutableFloatStateOf(0f) }
+    val animationsEnabled = LocalAnimationsEnabled.current
     val pullObserver = if (pullEnabled) {
-        Modifier.pointerInput(pull) {
+        Modifier.pointerInput(pull, animationsEnabled) {
             var settleJob: Job? = null
             try {
                 awaitEachGesture {
@@ -564,7 +564,7 @@ private fun ChatListNormal(
                             settleJob?.cancel()
                             returning = start
                             settleJob = scope.launch {
-                                animate(start, 0f, animationSpec = tween(240, easing = FastOutSlowInEasing)) { value, _ ->
+                                animate(start, 0f, animationSpec = fixedMotionSpec(animationsEnabled, 240)) { value, _ ->
                                     returning = value
                                 }
                             }

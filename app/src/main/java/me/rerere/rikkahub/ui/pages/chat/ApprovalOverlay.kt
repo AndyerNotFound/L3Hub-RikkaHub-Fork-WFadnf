@@ -56,11 +56,12 @@ internal fun ApprovalOverlay(
         }
     }
     val banner = notices.firstOrNull { it.key == head }
+    val bannerSlideSpec = rememberOffsetSpec()
     AnimatedVisibility(
         visible = banner != null && !expanded,
         modifier = modifier.statusBarsPadding().displayCutoutPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-        enter = slideInVertically { -it },
-        exit = slideOutVertically { -it },
+        enter = slideInVertically(bannerSlideSpec) { -it },
+        exit = slideOutVertically(bannerSlideSpec) { -it },
     ) {
         val item = banner ?: return@AnimatedVisibility
         Surface(shape = MaterialTheme.shapes.large, shadowElevation = 6.dp, tonalElevation = 4.dp) {

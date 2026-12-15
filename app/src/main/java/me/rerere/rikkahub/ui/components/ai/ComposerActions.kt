@@ -1,16 +1,12 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.delay
@@ -35,6 +31,10 @@ import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.motionColorAsState
+import me.rerere.rikkahub.ui.theme.motionDpAsState
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
+import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 
 internal val ComposerButtonSize = 45.dp
 
@@ -82,17 +82,16 @@ internal fun JoinedAction(
             }
         }
     }
-    val motion = spring<Dp>(dampingRatio = 1f, stiffness = if (down) 1200f else 480f)
-    val start by animateDpAsState(if (first || down) ComposerButtonSize / 2 else 4.dp, motion)
-    val end by animateDpAsState(if (last || down) ComposerButtonSize / 2 else 4.dp, motion)
+    val start by motionDpAsState(if (first || down) ComposerButtonSize / 2 else 4.dp, label = "joinedStart")
+    val end by motionDpAsState(if (last || down) ComposerButtonSize / 2 else 4.dp, label = "joinedEnd")
     val colors = MaterialTheme.colorScheme
     val (bg, fg) = when {
         stop -> colors.error to colors.onError
         primary || toggled == true -> colors.primary to colors.onPrimary
         else -> colors.surfaceContainerHigh to colors.onSurface
     }
-    val background by animateColorAsState(bg, tween(160))
-    val foreground by animateColorAsState(fg, tween(160))
+    val background by motionColorAsState(bg, label = "joinedBackground")
+    val foreground by motionColorAsState(fg, label = "joinedForeground")
     Box(
         modifier.width(width).height(ComposerButtonSize)
             .clip(RoundedCornerShape(start, end, end, start))
@@ -110,7 +109,7 @@ internal fun JoinedAction(
 
 @Composable
 private fun reveal(visible: Boolean): Float {
-    val fraction by animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 220 else 180, easing = ChatInputExpandEasing))
+    val fraction by motionFloatAsState(if (visible) 1f else 0f, label = "composerReveal")
     return fraction
 }
 
@@ -141,7 +140,8 @@ internal fun ComposerRow(
         val extras = sending + recordingSlot + interrupt
         val unit = ComposerButtonSize
         val right = unit + (unit + 2.dp) * extras
-        val modelBase by animateDpAsState(if (hasReasoning) 72.dp else unit, tween(180))
+        val modelBase by motionDpAsState(if (hasReasoning) 72.dp else unit, label = "composerModel")
+        val iconSlideSpec = rememberOffsetSpec()
         val left = unit + modelBase + 4.dp
         val rowWidth = maxOf(maxWidth, left + right)
         val spare = rowWidth - left - right
@@ -179,7 +179,7 @@ internal fun ComposerRow(
                     enabled = actions.send && (!actions.stop || ready), primary = true, stop = actions.stop,
                 ) {
                     AnimatedContent(actions.stop to actions.editingQueue, transitionSpec = {
-                        slideInVertically(tween(180)) { it } togetherWith slideOutVertically(tween(180)) { -it }
+                        slideInVertically(iconSlideSpec) { it } togetherWith slideOutVertically(iconSlideSpec) { -it }
                     }) { (stopping, saving) ->
                         when {
                             saving -> Icon(HugeIcons.Tick01, stringResource(R.string.chat_page_save))

@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
 internal enum class StepState { DONE, TODO, OPTIONAL }
 
@@ -98,9 +100,11 @@ private fun StepBadge(index: Int, state: StepState) {
         StepState.TODO -> MaterialTheme.colorScheme.onTertiaryContainer
         StepState.OPTIONAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val effects = rememberEffectsSpec<Float>()
+    val spatial = rememberSpatialSpec<Float>()
     AnimatedContent(
         targetState = state == StepState.DONE,
-        transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
+        transitionSpec = { (scaleIn(spatial) + fadeIn(effects)) togetherWith (scaleOut(spatial) + fadeOut(effects)) },
         label = "StepBadge",
     ) { done ->
         Box(
