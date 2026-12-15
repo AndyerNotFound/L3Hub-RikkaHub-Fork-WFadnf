@@ -117,8 +117,8 @@ import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
 import me.rerere.rikkahub.ui.components.ai.TokenSpeedGauge
 import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.ui.activity.rememberStatsLauncher
-import me.rerere.rikkahub.data.datastore.ContextMeterStyle
-import me.rerere.rikkahub.data.datastore.UsagePlacement
+import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
+import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
 import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
@@ -535,8 +535,9 @@ private fun ChatPageContent(
     // conversationId / folderId / messageCount 由 ChatPage 算一次传进来，不在这里再挂一份。
     // 本轮生成速度：消息列表下方的加载图标与输入区上方的表盘共用这一份采样
     val display = state.setting.displaySetting
+    val tokenStatsDisplay = display.effectiveTokenStatsDisplay
     val meterLimit = state.currentChatModel?.maxContextTokens?.takeIf {
-        it > 0 && display.contextMeterStyle != ContextMeterStyle.OFF && canWrite
+        it > 0 && tokenStatsDisplay != TokenStatsDisplay.OFF && canWrite
     }
     val generationSpeed = rememberGenerationSpeed(
         state.conversationState, state.loadingJob != null && display.showGenerationSpeed && meterLimit != null,
@@ -828,7 +829,6 @@ private fun ChatPageContent(
 
     // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
-    val placement = if (hasMessages) display.usagePlacement else UsagePlacement.FIXED
     val usageAnchors = if (meterLimit != null && !reading && messagesVisible) {
         val renderMeter: @Composable (Float, UIMessage?) -> Unit = { overlap, latest ->
             ContextUsageMeter(
@@ -839,13 +839,14 @@ private fun ChatPageContent(
                 running = generating,
                 fabOverlap = overlap,
                 latestMessage = latest,
+                detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
                 speedIndicator = if (display.showGenerationSpeed) ({
                     TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)
                 }) else null,
             )
         }
         val meter = androidx.compose.runtime.rememberUpdatedState(renderMeter)
-        remember(state.conversationId, placement) { UsageAnchors(placement, meter) }
+        remember(state.conversationId) { UsageAnchors(meter) }
     } else null
     val launchStats = rememberStatsLauncher()
 
@@ -1322,7 +1323,6 @@ private fun ChatPageContent(
                             state.vm.handleToolAnswer(toolCallId, answer)
                         },
                         onOpenAskUserSheet = openAskUserSheet,
-                        onShowConversationUsage = onShowConversationUsage.takeUnless { reading },
                         onToggleFavorite = { node ->
                             state.vm.toggleMessageFavorite(node)
                         },

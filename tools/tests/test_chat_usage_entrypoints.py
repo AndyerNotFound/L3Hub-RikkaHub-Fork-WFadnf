@@ -10,7 +10,7 @@ CALLBACK = "onShowConversationUsage"
 
 
 class ChatUsageEntrypointsTest(unittest.TestCase):
-    def test_page_passes_one_usage_action_to_meter_and_message_list(self):
+    def test_page_passes_one_usage_action_to_meter(self):
         source = (CHAT / "ChatPage.kt").read_text()
         self.assertIn(
             f"val {CALLBACK} = {{ openPane(ChatSidePane.Usage) }}",
@@ -18,55 +18,37 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         )
         self.assertEqual(1, source.count("openPane(ChatSidePane.Usage)"))
         meter = source.split("ContextUsageMeter(", 1)[1]
-        message_list = source.split("ChatList(", 1)[1]
         self.assertIn(f"onShowUsage = {CALLBACK},", meter)
-        self.assertIn(f"{CALLBACK} = {CALLBACK}.takeUnless {{ reading }},", message_list)
+        self.assertIn("latestMessage = latest,", meter)
+        message_list = source.split("ChatList(", 1)[1]
+        self.assertNotIn(CALLBACK, message_list)
         self.assertIn("val reading = view == ChatPageView.Reading", source)
 
-    def test_usage_action_reaches_the_message_statistics_line(self):
-        source = (CHAT / "ChatList.kt").read_text()
-        public_list, normal_list = source.split("private fun ChatListNormal(", 1)
-        for section in (public_list, normal_list):
-            self.assertIn(f"{CALLBACK}: (() -> Unit)?", section)
-            self.assertIn(f"{CALLBACK} = {CALLBACK},", section)
+    def test_generation_region_stats_are_owned_by_the_sticky_meter(self):
+        listing = (CHAT / "ChatList.kt").read_text()
+        self.assertIn("val lastAssistantIndex = conversation.messageNodes.indexOfLast", listing)
+        self.assertIn("if (index == lastAssistantIndex) {", listing)
+        self.assertIn("usageAnchors?.MessageSlot(node.currentMessage)", listing)
         message = (MESSAGE / "ChatMessage.kt").read_text()
-        nerd_line = message.split("ChatMessageNerdLine(", 1)[1].split(")", 1)[0]
-        self.assertIn(f"{CALLBACK}: (() -> Unit)? = null,", message)
-        self.assertIn(f"{CALLBACK} = {CALLBACK},", nerd_line)
+        self.assertNotIn("ChatMessageNerdLine", message)
+        self.assertNotIn(CALLBACK, message)
 
-    def test_chat_statistics_do_not_open_a_second_local_sheet(self):
+    def test_chat_metrics_line_does_not_open_a_second_local_sheet(self):
         source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
-        self.assertRegex(
-            source,
-            rf"if \({CALLBACK} == null\)\s*\{{\s*SaltModalSheet\(",
-        )
-        self.assertRegex(
-            source,
-            rf"onClick =\s*\{{\s*if \({CALLBACK} != null\)\s*\{{\s*"
-            rf"{CALLBACK}\(\)\s*\}} else \{{\s*showUsage = true",
-        )
+        self.assertNotIn("SaltModalSheet", source)
+        self.assertNotIn(CALLBACK, source)
+        self.assertNotIn("LocalStatsLauncher", source)
 
-    def test_long_press_transforms_message_and_meter_to_stats(self):
+    def test_long_press_transforms_the_meter_to_stats(self):
         host = (UI / 'activity/SettingsCardActivity.kt').read_text()
         self.assertIn('STATS -> Screen.Stats', host)
         self.assertIn('rememberContainerLauncher(STATS)', host)
         self.assertIn('name == STATS', host)
         self.assertIn('LocalStatsLauncher provides launchStats', (CHAT / 'ChatPage.kt').read_text())
-        for path in (MESSAGE / 'ChatMessageNerdLine.kt', UI / 'components/ai/ContextUsageMeter.kt'):
-            source = path.read_text()
-            self.assertIn('LocalStatsLauncher.current', source)
-            self.assertIn('.then(source.modifier)', source)
-            self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
-
-    def test_standalone_previews_keep_the_existing_message_details(self):
-        source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
-        self.assertIn(f"{CALLBACK}: (() -> Unit)? = null,", source)
-        self.assertIn("UsageDetails(stats, contextLength, cost)", source)
-        for relative_path in (
-            "pages/chat/SubAgentConversationWindow.kt",
-            "pages/assistant/detail/AssistantPromptPage.kt",
-        ):
-            self.assertNotIn(CALLBACK, (UI / relative_path).read_text())
+        source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
+        self.assertIn('LocalStatsLauncher.current', source)
+        self.assertIn('.then(source.modifier)', source)
+        self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
 
     def test_shared_usage_host_preserves_portrait_and_landscape_routing(self):
         source = (CHAT / "ChatPage.kt").read_text()

@@ -899,7 +899,7 @@
   <string name="setting_display_page_show_thinking_content_title">显示思考内容</string>
   <string name="setting_display_page_show_thinking_summary_title">思考标题取首句</string>
   <string name="setting_display_page_show_thinking_summary_desc">折叠时以思考内容的首句作为标题；关闭后仅显示思考时长</string>
-  <string name="setting_display_page_show_token_usage_desc">显示token用量和消息数量</string>
+  <string name="setting_display_page_show_token_usage_desc">关 / 简要只显示进度条 / 详细显示进度条与生成指标</string>
   <string name="setting_display_page_usage_pie_title">用量饼图</string>
   <string name="setting_display_page_usage_pie_desc">在用量看板中以饼图显示上下文占用</string>
   <string name="chat_message_usage_free">剩余</string>

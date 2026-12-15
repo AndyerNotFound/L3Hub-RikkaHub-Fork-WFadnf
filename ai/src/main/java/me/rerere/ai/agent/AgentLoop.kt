@@ -199,7 +199,7 @@ internal class AgentLoop(
     ): StepResult {
         // 多轮工具调用共用同一条助手消息，消息上已有的 usage 和耗时来自之前的步骤。
         // 本步从清空的统计开始（merge 只适合同一次请求内的快照），再与之前的步骤累加。
-        val stepStart = base.copy(usage = null, generationTimeMs = null)
+        val stepStart = base.copy(usage = null, generationTimeMs = null, firstTokenTimeMs = null)
         return try {
             withRetry(request.retry, onRetry = { events.emit(AgentEvent.Retrying(it)) }) {
                 // 每次重试都从本步开始时的消息重新合并，不会把重试的响应接在已经展示的半截回复后面；
@@ -207,11 +207,17 @@ internal class AgentLoop(
                 val handler = StreamChunkHandler(params.model)
                 var attempt = stepStart
                 var firstChunk: TimeMark? = null
+                // 首 token 延迟按每次尝试重新计时；重试的等待不算进这次请求的 TTFT
+                val requestMark = TimeSource.Monotonic.markNow()
+                var firstTokenTime: Duration? = null
                 // 回归 RikkaHub 原版节奏：逐 chunk 落帧，正文随每个 chunk 平滑增长，
                 // 气泡高度逐 token 变化，不出现一批文本突然跳出来的卡顿与硬过渡
                 request.provider.streamText(request.providerSetting, messages, params).collect { chunk ->
                     try {
-                        val mark = firstChunk ?: TimeSource.Monotonic.markNow().also { firstChunk = it }
+                        val mark = firstChunk ?: TimeSource.Monotonic.markNow().also {
+                            firstChunk = it
+                            firstTokenTime = requestMark.elapsedNow()
+                        }
                         attempt = try {
                             handler.handle(listOf(attempt), chunk).single()
                         } catch (e: InvalidToolCallIdentityException) {
@@ -224,6 +230,7 @@ internal class AgentLoop(
                                 params = params,
                                 atMillis = atMillis,
                                 includeCost = false,
+                                firstTokenTime = firstTokenTime,
                             ),
                             newPartsFrom = base.parts.size,
                         )
@@ -243,6 +250,7 @@ internal class AgentLoop(
                         params = params,
                         atMillis = atMillis,
                         includeCost = true,
+                        firstTokenTime = firstTokenTime,
                     ),
                     handler.finishReason,
                 )
@@ -544,6 +552,7 @@ private fun UIMessage.withStepStats(
     params: TextGenerationParams,
     atMillis: Long,
     includeCost: Boolean,
+    firstTokenTime: Duration? = null,
 ): UIMessage {
     val stepUsage = usage
     val stepCost = if (includeCost && stepUsage != null) {
@@ -564,6 +573,8 @@ private fun UIMessage.withStepStats(
     return copy(
         usage = stepBase.usage.sum(usage),
         generationTimeMs = (stepBase.generationTimeMs ?: 0L) + stepTime.inWholeMilliseconds,
+        firstTokenTimeMs = firstTokenTime?.let { (stepBase.firstTokenTimeMs ?: 0L) + it.inWholeMilliseconds }
+            ?: stepBase.firstTokenTimeMs,
         // 上下文占用只看最后一次请求，usage 是多步累计值；本步没返回 usage 时沿用之前步骤的
         lastUsage = usage ?: stepBase.lastUsage,
         cost = if (stepCost != null) (stepBase.cost ?: UsageCost()) + stepCost else cost,

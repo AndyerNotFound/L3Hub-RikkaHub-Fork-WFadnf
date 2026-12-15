@@ -213,11 +213,16 @@ enum class ConversationSortOrder {
 }
 
 @Serializable
-enum class UsagePlacement { FOLLOW, AUTO, FIXED }
-
-@Serializable
 enum class UsageNumberFormat { AUTO, FULL, COMPACT }
 
+@Serializable
+enum class TokenStatsDisplay {
+    OFF,
+    BRIEF,
+    DETAILED,
+}
+
+/** 旧版独立进度条开关的序列化枚举；只用于读取旧设置和旧归档，新设置写入 [TokenStatsDisplay]。 */
 @Serializable
 enum class ContextMeterStyle {
     OFF,
@@ -382,16 +387,18 @@ data class DisplaySetting(
     val showModelIcon: Boolean = false,
     val showModelName: Boolean = false,
     val showDateTimeInMessage: Boolean = false,
+    // 旧版「显示 Token 统计」开关，仅用于读取旧设置；新值见 tokenStatsDisplay
     val showTokenUsage: Boolean = true,
     // 限额看板：生成回复时常驻，结束时隐藏
     val showQuotaBar: Boolean = false,
     // 以二进制量级(Ki/Mi/Gi)显示数量，关闭时按十进制 K/M/B；模型计价的单位也随之切换
     val binaryUnits: Boolean = false,
-    val usagePlacement: UsagePlacement = UsagePlacement.AUTO,
     val showGenerationSpeed: Boolean = true,
     val usageNumberFormat: UsageNumberFormat = UsageNumberFormat.AUTO,
-    // OFF disables the meter; BAR and legacy RING both select the linear meter.
+    // 旧版上下文进度条开关，仅用于读取旧设置；BAR 与旧归档里的 RING 都按线性进度条读取
     val contextMeterStyle: ContextMeterStyle = ContextMeterStyle.BAR,
+    // 三态：关 / 简要（只显示进度条）/ 详细（进度条 + 生成指标）；null 表示旧设置，按两个旧字段换算
+    val tokenStatsDisplay: TokenStatsDisplay? = null,
     // 使用 L3Hub 的思考强度图标和圆形滑块
     val useL3HubReasoningStyle: Boolean = false,
     // 为按钮与开关显示阴影
@@ -526,6 +533,22 @@ data class BackupReminderConfig(
 
 val DisplaySetting.effectiveBackgroundEffect: BackgroundEffectType
     get() = if (enableBlurEffect) backgroundEffectType else BackgroundEffectType.OFF
+
+/** 旧设置没有三态字段，按旧版「Token 统计」和「上下文进度条」两个开关换算。 */
+val DisplaySetting.effectiveTokenStatsDisplay: TokenStatsDisplay
+    get() = tokenStatsDisplay ?: when {
+        contextMeterStyle == ContextMeterStyle.OFF && !showTokenUsage -> TokenStatsDisplay.OFF
+        contextMeterStyle == ContextMeterStyle.OFF -> TokenStatsDisplay.DETAILED
+        !showTokenUsage -> TokenStatsDisplay.BRIEF
+        else -> TokenStatsDisplay.DETAILED
+    }
+
+/** 写入三态选择时同步旧字段，回退到旧版本时仍保持大体一致的显示。 */
+fun DisplaySetting.withTokenStatsDisplay(display: TokenStatsDisplay): DisplaySetting = copy(
+    tokenStatsDisplay = display,
+    showTokenUsage = display == TokenStatsDisplay.DETAILED,
+    contextMeterStyle = if (display == TokenStatsDisplay.OFF) ContextMeterStyle.OFF else ContextMeterStyle.BAR,
+)
 
 /** 删除提供商。内置提供商删过后记住 id，读盘时不再自动补回 */
 fun Settings.removeProvider(id: Uuid): Settings = copy(

@@ -908,7 +908,7 @@
   <string name="setting_display_page_show_thinking_content_title">Show Thinking Content</string>
   <string name="setting_display_page_show_thinking_summary_title">Thinking title from first sentence</string>
   <string name="setting_display_page_show_thinking_summary_desc">Use the first sentence of the thinking as the title when collapsed; when off, only the thinking duration is shown</string>
-  <string name="setting_display_page_show_token_usage_desc">Display token usage and message count</string>
+  <string name="setting_display_page_show_token_usage_desc">Off / Brief shows only the meter / Detailed adds generation metrics</string>
   <string name="setting_display_page_usage_pie_title">Usage pie chart</string>
   <string name="setting_display_page_usage_pie_desc">Show context usage as a pie chart in the usage dashboard</string>
   <string name="chat_message_usage_free">Remaining</string>

@@ -49,6 +49,7 @@ fun ContextUsageMeter(
     running: Boolean = false,
     fabOverlap: Float = 0f,
     latestMessage: UIMessage? = null,
+    detailed: Boolean = false,
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
     if (maxTokens <= 0) return
@@ -65,11 +66,10 @@ fun ContextUsageMeter(
                 onLongClick = launch?.let { showStats -> { showStats(source) } },
             ),
     ) {
-        if (latestMessage != null) {
+        if (detailed && latestMessage != null) {
             ChatMessageNerdLine(
                 message = latestMessage,
-                onShowConversationUsage = onShowUsage,
-                sharedInteraction = true,
+                modifier = Modifier.padding(end = 80.dp * overlap),
             )
         }
         Box(Modifier.fillMaxWidth().height(MeterHeight), contentAlignment = Alignment.CenterStart) {

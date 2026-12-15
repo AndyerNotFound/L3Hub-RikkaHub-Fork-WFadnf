@@ -64,9 +64,10 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
 import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
-import me.rerere.rikkahub.data.datastore.ContextMeterStyle
+import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
-import me.rerere.rikkahub.data.datastore.UsagePlacement
+import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
+import me.rerere.rikkahub.data.datastore.withTokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.DisplayMode
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
@@ -295,40 +296,27 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
             }
 
             CardGroup(title = { Text(stringResource(R.string.usage_group)) }) {
-                switchItem(
-                    checked = displaySetting.showTokenUsage,
-                    onCheckedChange = { updateDisplaySetting(displaySetting.copy(showTokenUsage = it)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_show_token_usage_desc)) },
+                formItem(
                     headlineContent = { Text(stringResource(R.string.setting_display_page_show_token_usage_title)) },
-                )
-                switchItem(
-                    checked = displaySetting.contextMeterStyle != ContextMeterStyle.OFF,
-                    onCheckedChange = { enabled ->
-                        updateDisplaySetting(displaySetting.copy(
-                            contextMeterStyle = if (enabled) ContextMeterStyle.BAR else ContextMeterStyle.OFF,
-                        ))
-                    },
-                    supportingContent = { Text(stringResource(R.string.usage_gestures)) },
-                    headlineContent = { Text(stringResource(R.string.setting_display_page_context_meter_switch_title)) },
-                )
+                    supportingContent = { Text(stringResource(R.string.setting_display_page_show_token_usage_desc)) },
+                ) {
+                    ConnectedChoiceButtons(
+                        options = TokenStatsDisplay.entries,
+                        selected = displaySetting.effectiveTokenStatsDisplay,
+                        onSelect = { updateDisplaySetting(displaySetting.withTokenStatsDisplay(it)) },
+                    ) { mode, selected ->
+                        ConnectedChoiceLabel(text = stringResource(when (mode) {
+                            TokenStatsDisplay.OFF -> R.string.usage_display_off
+                            TokenStatsDisplay.BRIEF -> R.string.usage_display_brief
+                            TokenStatsDisplay.DETAILED -> R.string.usage_display_detailed
+                        }), selected = selected)
+                    }
+                }
                 switchItem(
                     checked = displaySetting.showGenerationSpeed,
                     onCheckedChange = { updateDisplaySetting(displaySetting.copy(showGenerationSpeed = it)) },
                     headlineContent = { Text(stringResource(R.string.chat_message_usage_speed)) },
                 )
-                formItem(headlineContent = { Text(stringResource(R.string.usage_placement)) }) {
-                    ConnectedChoiceButtons(
-                        options = UsagePlacement.entries,
-                        selected = displaySetting.usagePlacement,
-                        onSelect = { updateDisplaySetting(displaySetting.copy(usagePlacement = it)) },
-                    ) { mode, selected ->
-                        ConnectedChoiceLabel(text = stringResource(when (mode) {
-                            UsagePlacement.AUTO -> R.string.usage_auto
-                            UsagePlacement.FOLLOW -> R.string.usage_follow
-                            UsagePlacement.FIXED -> R.string.usage_fixed
-                        }), selected = selected)
-                    }
-                }
                 formItem(headlineContent = { Text(stringResource(R.string.usage_numbers)) }) {
                     ConnectedChoiceButtons(
                         options = UsageNumberFormat.entries,

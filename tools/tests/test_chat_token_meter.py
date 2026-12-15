@@ -40,7 +40,9 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertEqual(self.bar.count('speedIndicator()'), 1)
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertEqual(page.count('ContextUsageMeter('), 1)
-        self.assertIn('display.contextMeterStyle != ContextMeterStyle.OFF', page)
+        self.assertIn('val tokenStatsDisplay = display.effectiveTokenStatsDisplay', page)
+        self.assertIn('tokenStatsDisplay != TokenStatsDisplay.OFF', page)
+        self.assertIn('detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED', page)
         self.assertIn('state.conversationState.value.lastContextUsage()', page)
         self.assertIn('usage = contextUsage,', page)
         self.assertIn('val contextTokens = contextUsage?.promptTokens', page)
@@ -48,21 +50,62 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('maxTokens = meterLimit,', page)
         self.assertNotIn('ContextMeterSwitcher', (AI / 'ChatInput.kt').read_text())
 
-    def test_placement_uses_last_message_and_editor_bounds(self):
+    def test_placement_uses_generation_region_and_editor_bounds(self):
         listing = (APP / 'ui/pages/chat/ChatList.kt').read_text()
-        self.assertRegex(listing, r'if \(index == lastMessageIndex\) \{\s*usageAnchors\?\.MessageSlot\(node.currentMessage, onShowConversationUsage\)')
-        self.assertIn('usageAnchors?.DockSlot(t)', (AI / 'ChatInputContainer.kt').read_text())
+        self.assertIn('val lastAssistantIndex = conversation.messageNodes.indexOfLast', listing)
+        self.assertIn('if (index == lastAssistantIndex) {', listing)
+        self.assertIn('usageAnchors?.MessageSlot(node.currentMessage)', listing)
+        self.assertNotIn('ChatMessageNerdLine', (APP / 'ui/components/message/ChatMessage.kt').read_text())
+        container = (AI / 'ChatInputContainer.kt').read_text()
+        self.assertIn('usageAnchors?.DockSlot(t)', container)
+        self.assertIn('it.heightPx.toDp()', container)
         anchor = (APP / 'ui/pages/chat/UsageAnchors.kt').read_text()
         self.assertIn('message?.owner === owner', anchor)
-        self.assertIn('messageY >= dockY', anchor)
+        self.assertIn('pinnedAt(message?.y, dock?.y)', anchor)
+        self.assertIn('messageY == null || (dockY != null && messageY >= dockY)', anchor)
         self.assertNotIn('animateFloatAsState', anchor)
 
     def test_meter_handoff_keeps_one_interactive_surface(self):
         anchor = (APP / 'ui/pages/chat/UsageAnchors.kt').read_text()
-        self.assertIn('if (pinned) meter.value(1f - progress, null)', anchor)
-        self.assertRegex(anchor, r'if \(pinned\) \{[^}]*Spacer\(Modifier.height\(MeterHeight\)\)\s*\} else \{\s*meter.value\(0f, latest\)')
-        self.assertIn('sharedInteraction = true', self.bar)
+        self.assertIn('latest = latestMessage', anchor)
+        self.assertIn('Spacer(Modifier.height(placeholder))', anchor)
+        self.assertIn('meter.value(overlap, latestMessage)', anchor)
+        self.assertIn('Measured(overlap = 1f - progress, latestMessage = latest)', anchor)
+        self.assertNotIn('sharedInteraction', self.source)
+        self.assertIn('if (detailed && latestMessage != null)', self.bar)
         self.assertNotIn('usageAnchors.Overlay', (APP / 'ui/pages/chat/ChatPage.kt').read_text())
+
+    def test_detailed_metrics_and_three_state_setting(self):
+        metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()
+        for key in (
+            'chat_message_usage_ttft', 'chat_message_usage_tps',
+            'chat_message_usage_latency', 'chat_message_usage_intertoken',
+        ):
+            self.assertIn(key, metrics)
+        self.assertNotIn('chat_message_usage_context_short', metrics)
+        page = (APP / 'ui/pages/setting/SettingPreferencesUIPage.kt').read_text()
+        self.assertIn('options = TokenStatsDisplay.entries,', page)
+        self.assertNotIn('showTokenUsage', page)
+        self.assertNotIn('contextMeterStyle', page)
+        self.assertNotIn('UsagePlacement', page)
+        for locale in ('values', 'values-zh', 'values-zh-rTW'):
+            entries = {
+                entry.get('name'): entry.text
+                for entry in ET.parse(RES / locale / 'chat_usage_placement.xml').getroot()
+            }
+            for key in ('usage_display_off', 'usage_display_brief', 'usage_display_detailed'):
+                self.assertIn(key, entries)
+            self.assertNotIn('usage_placement', entries)
+            self.assertNotIn('usage_follow', entries)
+
+    def test_ai_records_first_token_latency_per_step(self):
+        message = (ROOT / 'ai/src/main/java/me/rerere/ai/ui/Message.kt').read_text()
+        self.assertIn('val firstTokenTimeMs: Long? = null,', message)
+        loop = (ROOT / 'ai/src/main/java/me/rerere/ai/agent/AgentLoop.kt').read_text()
+        self.assertIn('firstTokenTimeMs = null', loop)
+        self.assertIn('firstTokenTime = requestMark.elapsedNow()', loop)
+        self.assertIn('firstTokenTimeMs = firstTokenTime?.let', loop)
+        self.assertIn('firstTokenTime = firstTokenTime,', loop)
 
     def test_output_default_and_model_setting_preserve_input_settings(self):
         model = (ROOT / "ai/src/main/java/me/rerere/ai/provider/Model.kt").read_text(
@@ -114,12 +157,16 @@ class ChatTokenMeterTest(unittest.TestCase):
             "custom output limit changes output percentage without changing input",
             "clicking the meter opens usage once",
             "missing usage shows two empty bars",
+            "brief mode shows the tracks without detailed metrics",
+            "detailed mode keeps metrics inside the same clickable surface",
+            "docked detailed metrics stay left of the FAB",
         ):
             self.assertIn(case, source)
         self.assertIn("assertTrue(output.top > input.top)", source)
         self.assertIn("assertTrue(input.right <= 240.dp && output.right <= 240.dp)", source)
         entrypoint = (tests / "message/ChatMessageNerdLineTest.kt").read_text(encoding="utf-8")
-        self.assertIn("usage = message.usage,", entrypoint)
+        self.assertIn("firstTokenTimeMs = 840,", entrypoint)
+        self.assertIn("TTFT 420ms", entrypoint)
         self.assertNotIn("tokens = 120,", entrypoint)
 
     def test_output_reference_does_not_become_a_generation_or_compression_limit(self):

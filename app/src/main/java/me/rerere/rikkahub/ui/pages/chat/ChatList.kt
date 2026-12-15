@@ -247,7 +247,6 @@ internal fun ChatList(
     emptyHero: (@Composable () -> Unit)? = null,
     // 滚到最底部后继续上拉、松手时回调；不传就不启用这个手势
     onCreateNewChat: (() -> Unit)? = null,
-    onShowConversationUsage: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val currentView by rememberUpdatedState(view)
@@ -350,7 +349,6 @@ internal fun ChatList(
                     onConversationSystemPromptChange = onConversationSystemPromptChange.takeUnless { archived },
                     emptyHero = emptyHero,
                     onCreateNewChat = onCreateNewChat,
-                    onShowConversationUsage = onShowConversationUsage,
                     selectionState = selectionState,
                     enteringMessageIds = enteringMessageIds,
                     onMessageEnterFinished = onMessageEnterFinished,
@@ -437,7 +435,6 @@ private fun ChatListNormal(
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     emptyHero: (@Composable () -> Unit)? = null,
     onCreateNewChat: (() -> Unit)? = null,
-    onShowConversationUsage: (() -> Unit)?,
 ) {
     val conversation = conversationState.value
     val scope = rememberCoroutineScope()
@@ -521,6 +518,9 @@ private fun ChatListNormal(
             .associateBy { it.id }
     }
     val lastMessageIndex = conversation.messageNodes.lastIndex
+    val lastAssistantIndex = conversation.messageNodes.indexOfLast {
+        it.currentMessage.role == MessageRole.ASSISTANT
+    }
     // 捕获这个值而不是整份会话，消息条的 lambda 才能跨 chunk 复用
     val conversationId = conversation.id
 
@@ -804,10 +804,8 @@ private fun ChatListNormal(
                                         onToolApproval = onToolApproval,
                                         onToolAnswer = onToolAnswer,
                                         onOpenAskUserSheet = onOpenAskUserSheet,
-                                        onShowConversationUsage = onShowConversationUsage,
                                         hazeState = bubbleHazeState,
                                         conversationId = conversationId,
-                                        showUsageLine = index != lastMessageIndex || usageAnchors?.followsMessage != true,
                                         lastMessage = index == lastMessageIndex,
                                         joinedToPrevious = joinedToPrevious,
                                         joinedToNext = joinedToNext,
@@ -815,9 +813,12 @@ private fun ChatListNormal(
                                 }
                             }
                         }
-                        // 加载行计入内容高度，置顶所需的空白只补在它下方。
+                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，随它粘性滚动。
+                        if (index == lastAssistantIndex) {
+                            usageAnchors?.MessageSlot(node.currentMessage)
+                        }
+                        // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {
-                            usageAnchors?.MessageSlot(node.currentMessage, onShowConversationUsage)
                             ReplyLoadingRow(loading, processingStatus)
                         }
                     }

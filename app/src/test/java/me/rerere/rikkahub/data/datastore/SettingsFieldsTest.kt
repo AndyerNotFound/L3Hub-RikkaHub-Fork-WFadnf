@@ -22,6 +22,7 @@ import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.PaletteColors
 import me.rerere.rikkahub.ui.theme.PaletteSetting
+import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchServiceOptions
 import me.rerere.tts.provider.TTSProviderSetting
@@ -180,6 +181,38 @@ class SettingsFieldsTest {
         assertEquals("on disk", preferences[SettingsStore.TITLE_PROMPT])
     }
 
+
+
+    @Test
+    fun `legacy token and meter switches migrate to three-state display`() {
+        val cases = listOf(
+            """{"showTokenUsage":true,"contextMeterStyle":"BAR"}""" to TokenStatsDisplay.DETAILED,
+            """{"showTokenUsage":true,"contextMeterStyle":"RING"}""" to TokenStatsDisplay.DETAILED,
+            """{"showTokenUsage":false,"contextMeterStyle":"BAR"}""" to TokenStatsDisplay.BRIEF,
+            """{"showTokenUsage":true,"contextMeterStyle":"OFF"}""" to TokenStatsDisplay.DETAILED,
+            """{"showTokenUsage":false,"contextMeterStyle":"OFF"}""" to TokenStatsDisplay.OFF,
+        )
+        for ((json, expected) in cases) {
+            val preferences = mutablePreferencesOf(SettingsStore.DISPLAY_SETTING to json)
+            assertEquals(expected, preferences.toSettings().displaySetting.effectiveTokenStatsDisplay)
+        }
+    }
+
+    @Test
+    fun `choosing a display mode syncs legacy switches and round-trips`() {
+        for (mode in TokenStatsDisplay.entries) {
+            val display = DisplaySetting().withTokenStatsDisplay(mode)
+            assertEquals(mode == TokenStatsDisplay.DETAILED, display.showTokenUsage)
+            assertEquals(
+                if (mode == TokenStatsDisplay.OFF) ContextMeterStyle.OFF else ContextMeterStyle.BAR,
+                display.contextMeterStyle,
+            )
+            val preferences = mutablePreferencesOf(
+                SettingsStore.DISPLAY_SETTING to JsonInstant.encodeToString(display),
+            )
+            assertEquals(mode, preferences.toSettings().displaySetting.effectiveTokenStatsDisplay)
+        }
+    }
 
 }
 

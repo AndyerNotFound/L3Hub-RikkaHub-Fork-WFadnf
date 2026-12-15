@@ -731,7 +731,7 @@
   <string name="setting_display_page_show_model_name_title">顯示模型名稱</string>
   <string name="setting_display_page_show_thinking_content_desc">是否在生成時預設展開並顯示思考過程</string>
   <string name="setting_display_page_show_thinking_content_title">顯示思考內容</string>
-  <string name="setting_display_page_show_token_usage_desc">顯示token用量和消息數量</string>
+  <string name="setting_display_page_show_token_usage_desc">關 / 簡要只顯示進度條 / 詳細顯示進度條與生成指標</string>
   <string name="setting_display_page_usage_pie_title">用量餅圖</string>
   <string name="setting_display_page_usage_pie_desc">在用量看板中以餅圖顯示上下文佔用</string>
   <string name="chat_message_usage_free">剩餘</string>

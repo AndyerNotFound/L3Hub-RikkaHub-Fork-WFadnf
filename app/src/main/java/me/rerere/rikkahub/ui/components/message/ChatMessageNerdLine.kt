@@ -1,11 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -27,12 +23,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.takeOrElse
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toJavaLocalDateTime
@@ -64,11 +54,7 @@ import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.Repeat
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.ui.activity.ContainerSource
-import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.datastore.findModelById
@@ -77,55 +63,29 @@ import me.rerere.rikkahub.data.model.TokenBreakdown
 import me.rerere.rikkahub.data.model.TokenBucket
 import me.rerere.rikkahub.data.model.TokenDestination
 import me.rerere.rikkahub.data.model.buildTokenBreakdown
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.rikkahub.utils.formatCost
 import me.rerere.rikkahub.utils.formatNumber
-import me.rerere.rikkahub.utils.toDp
 import me.rerere.rikkahub.utils.toFixed
 import java.text.NumberFormat
 import java.time.Duration
 import kotlin.math.roundToInt
 
 /**
- * 显示消息的技术统计信息（如 token 使用量），点击查看详情
+ * 详细模式下的生成指标行，挂在生成区域的统计块里。
  *
- * 上下文取最后一次请求；多步工具调用时行内还会显示这一轮累计的 token 和费用，明细在详情里。
- * 行内固定两行：生成指标在上，token 与上下文在下，超宽时末尾省略，避免边生成边折行。
+ * 只保留进度条没有的信息：平均 TTFT、TPS、每轮耗时、词间延迟，以及步数、费用、
+ * 缓存命中和多步总计。输入/输出上下文占用已经由两条进度条表达，这里不再重复。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatMessageNerdLine(
     message: UIMessage,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
-    onShowConversationUsage: (() -> Unit)? = null,
-    sharedInteraction: Boolean = false,
 ) {
     val settings = LocalSettings.current
-    val usage = message.usage
-    // 重新生成/切分支时 usage 会先变成 null，收起的动画里还得有上一份数字可画，
-    // 否则统计行会在退场的第一帧塌成空白
-    var lastUsage by remember(message.id) { mutableStateOf(usage) }
-    SideEffect { if (usage != null) lastUsage = usage }
-    val shownUsage = usage ?: lastUsage
-    val visible = settings.displaySetting.showTokenUsage && usage != null
-    // 与英雄卡同一套收放：先按可见性滚动过渡，等动画收完再把这一行整体摘掉，
-    // 不然它会在气泡下面留一段 4dp 的空档
-    val visibility = remember(message.id) { MutableTransitionState(visible) }
-    LaunchedEffect(visible) { visibility.targetState = visible }
-    val keepLine = visible || visibility.currentState || !visibility.isIdle
-    if (shownUsage == null || !keepLine) return
-    val navController = LocalNavController.current
-    val launchStats = LocalStatsLauncher.current
-    val source = remember(message.id) { ContainerSource(RoundedCornerShape(8.dp)) }
-
-    val stats = remember(message, shownUsage) { message.nerdStats(shownUsage) }
-    // 消息里的模型快照不带上下文窗口，只能从设置里按 ID 找；模型被删了就不显示窗口大小
-    val contextLength = remember(settings.providers, message.modelId) {
-        settings.findModelById(message.modelId)?.effectiveContextWindow
-    }
+    val usage = message.usage ?: return
+    val stats = remember(message, usage) { message.nerdStats(usage) }
     val binaryUnits = settings.displaySetting.binaryUnits
     fun Int.statNumber() = if (settings.displaySetting.usageNumberFormat == UsageNumberFormat.FULL) {
         toString()
@@ -137,7 +97,7 @@ fun ChatMessageNerdLine(
         message.createdAt,
         message.cost,
         message.costTracked,
-        shownUsage,
+        usage,
         stats.lastUsage,
         stats.steps,
         binaryUnits,
@@ -148,57 +108,46 @@ fun ChatMessageNerdLine(
             message.estimatedCost(settings, binaryUnits)
         }
     }
-    var showUsage by remember(message.id) { mutableStateOf(false) }
-    // 会话内统计行复用页面级看板；预览等未提供页面回调的场景仍查看本条消息明细。
-    if (onShowConversationUsage == null) {
-        SaltModalSheet(
-            visible = showUsage,
-            onDismissRequest = { showUsage = false },
-            title = stringResource(R.string.chat_message_usage_title),
-        ) {
-            UsageDetails(stats, contextLength, cost)
-        }
-    }
+    val cached = stats.lastUsage.cachedTokens
+    val hasMetrics = stats.avgTtftMillis != null || stats.tps != null ||
+        stats.avgLatencyMillis != null || stats.interTokenMillis != null
+    val hasExtras = stats.steps > 1 || cost.total > 0 || cached > 0
+    if (!hasMetrics && !hasExtras) return
 
-    // 生成结束拿到 usage 的一刻，这一行和加载图标的退场同时发生：
-    // 数字渐显、行高从上往下展开；重新生成清掉 usage 时反向收起
-    MotionExpandCollapse(
-        visibleState = visibility,
-        modifier = modifier,
-    ) {
-        // 等宽数字：流式生成时数值逐位变长，同一行里的其他项不会跟着左右挪
-        val statsTextStyle = MaterialTheme.typography.labelSmall.copy(
-            color = color,
-            fontFeatureSettings = "tnum",
-        )
-        // 统计行固定两行，某一行暂时没有内容（费用要到生成结束才有）也占住行高，
-        // 否则整块统计会在生成过程中反复长高、塌陷
-        val lineHeight = statsTextStyle.lineHeight
-            .takeOrElse { statsTextStyle.fontSize * 1.4f }
-            .toDp()
-        ProvideTextStyle(statsTextStyle) {
-            CompositionLocalProvider(LocalContentColor provides color) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = (if (sharedInteraction) Modifier else Modifier
-                        .then(source.modifier)
-                        .clip(source.shape)
-                        .combinedClickable(
-                            onClick = {
-                                if (onShowConversationUsage != null) {
-                                    onShowConversationUsage()
-                                } else {
-                                    showUsage = true
-                                }
-                            },
-                            onLongClickLabel = stringResource(R.string.stats_page_title),
-                            onLongClick = {
-                                if (launchStats != null) launchStats(source) else navController.navigate(Screen.Stats)
-                            },
-                        ))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    StatsLine(minHeight = lineHeight) {
+    val statsTextStyle = MaterialTheme.typography.labelSmall.copy(
+        color = color,
+        fontFeatureSettings = "tnum",
+    )
+    ProvideTextStyle(statsTextStyle) {
+        CompositionLocalProvider(LocalContentColor provides color) {
+            Column(
+                modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (hasMetrics) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        stats.avgTtftMillis?.let {
+                            StatsText(stringResource(R.string.chat_message_usage_ttft, it.durationLabel()))
+                        }
+                        stats.tps?.let {
+                            StatsText(stringResource(R.string.chat_message_usage_tps, it.toFixed(1)))
+                        }
+                        stats.avgLatencyMillis?.let {
+                            StatsText(stringResource(R.string.chat_message_usage_latency, it.durationLabel()))
+                        }
+                        stats.interTokenMillis?.let {
+                            StatsText(stringResource(R.string.chat_message_usage_intertoken, "${it.toFixed(0)}ms"))
+                        }
+                    }
+                }
+                if (hasExtras) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         if (stats.steps > 1) {
                             StatsItem(
                                 icon = { StatsIcon(HugeIcons.Repeat, stringResource(R.string.chat_message_usage_step_count)) },
@@ -211,28 +160,14 @@ fun ChatMessageNerdLine(
                                 content = { StatsText(cost.total.formatCost()) },
                             )
                         }
-                    }
-                    StatsLine(minHeight = lineHeight) {
-                        StatsItem(
-                            icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_context)) },
-                            content = {
-                                StatsText(
-                                    stringResource(
-                                        R.string.chat_message_usage_context_short,
-                                        stats.contextTokens.statNumber(),
-                                    )
-                                )
-                                val cached = stats.lastUsage.cachedTokens
-                                if (cached > 0) {
-                                    StatsText(
-                                        stringResource(
-                                            R.string.chat_message_usage_cached_short,
-                                            cached.statNumber(),
-                                        )
-                                    )
-                                }
-                            },
-                        )
+                        if (cached > 0) {
+                            StatsItem(
+                                icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_cached)) },
+                                content = {
+                                    StatsText(stringResource(R.string.chat_message_usage_cached_inline, cached.statNumber()))
+                                },
+                            )
+                        }
                         if (stats.steps > 1) {
                             StatsItem(
                                 icon = { StatsIcon(HugeIcons.ChartColumn, stringResource(R.string.chat_message_usage_total)) },
@@ -254,29 +189,8 @@ fun ChatMessageNerdLine(
     }
 }
 
-@Composable
-private fun UsageDetails(stats: NerdStats, contextLength: Int?, cost: UsageCost) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        val total = stats.total
-        ContextUsageBar(
-            lastUsage = stats.lastUsage,
-            contextLength = contextLength,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (stats.steps > 1) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), stats.steps.toString())
-            UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), total.promptTokens.exact())
-            if (total.cachedTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), total.cachedTokens.exact())
-            UsageDetailRow(stringResource(R.string.chat_message_usage_total_output), total.completionTokens.exact())
-        }
-        UsageCostRows(cost)
-        if (stats.tps != null) UsageDetailRow(stringResource(R.string.chat_message_usage_speed), "${stats.tps.toFixed(1)} tok/s")
-        if (stats.durationMillis != null) UsageDetailRow(stringResource(R.string.chat_message_usage_duration), "${(stats.durationMillis / 1000f).toFixed(1)}s")
-    }
-}
+private fun Long.durationLabel(): String =
+    if (this < 1000) "${this}ms" else "${(this / 1000f).toFixed(1)}s"
 
 /**
  * 会话 Usage 看板：上下文取最近一次请求，其余数字按整段会话累计。
@@ -783,6 +697,10 @@ private data class NerdStats(
     val contextTokens: Int,
     val durationMillis: Long?,
     val tps: Float?,
+    // 多步消息按步数平均；旧消息没有首 token 记录时为空
+    val avgTtftMillis: Long?,
+    val avgLatencyMillis: Long?,
+    val interTokenMillis: Float?,
 )
 
 // 旧消息没有记录生成耗时，退回用创建到完成的总时长估算
@@ -796,13 +714,23 @@ private fun UIMessage.usageDurationMillis(): Long? = finishedAt?.let { finishedA
 private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
     val last = lastRequestUsage() ?: usage
     val durationMillis = usageDurationMillis()
+    val steps = (stepCount ?: 1).coerceAtLeast(1)
+    val ttftTotal = firstTokenTimeMs
+    val decodeMillis = generationTimeMs
     return NerdStats(
         total = usage,
         lastUsage = last,
-        steps = stepCount ?: 1,
+        steps = steps,
         contextTokens = last.promptTokens + last.completionTokens,
         durationMillis = durationMillis,
         tps = durationMillis?.let { usage.completionTokens.toFloat() / it * 1000 },
+        avgTtftMillis = ttftTotal?.let { it / steps },
+        avgLatencyMillis = ttftTotal?.let { ttft ->
+            decodeMillis?.let { decode -> (ttft + decode) / steps }
+        },
+        interTokenMillis = decodeMillis?.takeIf { it > 0 && usage.completionTokens > 0 }?.let {
+            it.toFloat() / usage.completionTokens
+        },
     )
 }
 

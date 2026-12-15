@@ -1,11 +1,15 @@
 <resources>
     <string name="usage_group">Usage and statistics</string>
-    <string name="usage_gestures">Tap for conversation usage. Hold to open statistics.</string>
-    <string name="usage_placement">Meter position</string>
     <string name="usage_auto">Auto</string>
-    <string name="usage_follow">Follow</string>
-    <string name="usage_fixed">Fixed</string>
     <string name="usage_numbers">Number format</string>
     <string name="usage_full">Full</string>
     <string name="usage_compact">Compact</string>
+    <string name="usage_display_off">Off</string>
+    <string name="usage_display_brief">Brief</string>
+    <string name="usage_display_detailed">Detailed</string>
+    <string name="chat_message_usage_ttft">TTFT %1$s</string>
+    <string name="chat_message_usage_tps">TPS %1$s tok/s</string>
+    <string name="chat_message_usage_latency">Latency %1$s</string>
+    <string name="chat_message_usage_intertoken">TPOT %1$s</string>
+    <string name="chat_message_usage_cached_inline">Cached %1$s</string>
 </resources>

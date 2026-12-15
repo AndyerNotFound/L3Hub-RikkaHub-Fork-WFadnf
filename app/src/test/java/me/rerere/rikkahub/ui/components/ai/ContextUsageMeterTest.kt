@@ -15,7 +15,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
@@ -35,6 +37,15 @@ class ContextUsageMeterTest {
     val compose = createComposeRule()
 
     private val usage = TokenUsage(promptTokens = 250, completionTokens = 128)
+    private val detailedMessage = UIMessage(
+        role = MessageRole.ASSISTANT,
+        parts = emptyList(),
+        usage = usage,
+        generationTimeMs = 2_000,
+        firstTokenTimeMs = 840,
+        stepCount = 2,
+        costTracked = true,
+    )
     private val limitWarning = "Input limit reached. Compress the history or start a new conversation"
 
     @Test
@@ -170,6 +181,59 @@ class ContextUsageMeterTest {
         }
 
         compose.onNodeWithText(limitWarning).assertExists()
+    }
+
+    @Test
+    fun `brief mode shows the tracks without detailed metrics`() {
+        host {
+            ContextUsageMeter(
+                usage = usage,
+                maxTokens = 1_000,
+                latestMessage = detailedMessage,
+                detailed = false,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText("Input", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("TTFT", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    fun `detailed mode keeps metrics inside the same clickable surface`() {
+        host {
+            ContextUsageMeter(
+                usage = usage,
+                maxTokens = 1_000,
+                latestMessage = detailedMessage,
+                detailed = true,
+                onShowUsage = {},
+            )
+        }
+
+        compose.onNodeWithText("TTFT 420ms", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("TPS 64.0 tok/s", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Latency 1.4s", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("TPOT 16ms", useUnmergedTree = true).assertExists()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    fun `docked detailed metrics stay left of the FAB`() {
+        host(width = 320) {
+            ContextUsageMeter(
+                usage = usage,
+                maxTokens = 1_000,
+                latestMessage = detailedMessage,
+                detailed = true,
+                fabOverlap = 1f,
+                onShowUsage = {},
+            )
+        }
+
+        val ttft = compose.onNodeWithText("TTFT 420ms", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(ttft.right <= 240.dp)
     }
 
     private fun host(width: Int = 360, content: @Composable () -> Unit) {

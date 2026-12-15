@@ -4,78 +4,92 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.platform.LocalDensity
-import me.rerere.ai.ui.UIMessage
-import me.rerere.rikkahub.ui.components.message.ChatMessageNerdLine
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.ui.UIMessage
 import kotlin.math.roundToInt
-import me.rerere.rikkahub.data.datastore.UsagePlacement
 
 internal val MeterHeight = 56.dp
 
-// Both hosts keep their footprint during handoff. Only the active host draws the meter.
+/**
+ * 生成区域末尾的统计块（进度条 + 详细指标）。
+ *
+ * 块随最后一条助手消息一起在列表里滚动；当它在列表里的落点越过底部锚点（被滚到底栏后面）时，
+ * 改由底部锚点绘制并让列表里的位置保留同样的高度。槽位消失（滚得更远）也保持贴底，不会消失。
+ */
 internal class UsageAnchors(
-    val placement: UsagePlacement,
-    private val meter: androidx.compose.runtime.State<@Composable (Float, UIMessage?) -> Unit>,
+    private val meter: State<@Composable (Float, UIMessage?) -> Unit>,
 ) {
     private data class Slot(val owner: Any, val y: Int)
     private var message by mutableStateOf<Slot?>(null)
     private var dock by mutableStateOf<Slot?>(null)
-    private val pinned by derivedStateOf { docked(placement, message?.y, dock?.y) }
-    val followsMessage get() = placement != UsagePlacement.FIXED
+    private var latest by mutableStateOf<UIMessage?>(null)
+    private var contentHeightPx by mutableIntStateOf(0)
+
+    val pinned by derivedStateOf { pinnedAt(message?.y, dock?.y) }
+    val heightPx: Int get() = contentHeightPx
 
     @Composable
-    fun MessageSlot(latest: UIMessage, onShowUsage: (() -> Unit)?) {
-        if (!followsMessage) return
-        // Measure the start of the tracks, excluding the token header even when pinned.
+    fun MessageSlot(latestMessage: UIMessage) {
+        // 槽位滚出组合后仍保留最后一条消息，贴底绘制时详细指标不会丢
+        SideEffect { latest = latestMessage }
         val owner = remember(this) { Any() }
         DisposableEffect(owner) {
             onDispose { if (message?.owner === owner) message = null }
         }
-        val trackHeight = with(LocalDensity.current) { MeterHeight.roundToPx() }
-        Column(Modifier.fillMaxWidth().onGloballyPositioned {
-            if (placement == UsagePlacement.AUTO) {
-                val bottom = it.positionInRoot().y + it.size.height
-                message = Slot(owner, (bottom - trackHeight).roundToInt())
-            }
+        Box(Modifier.fillMaxWidth().onGloballyPositioned {
+            message = Slot(owner, it.positionInRoot().y.roundToInt())
         }) {
             if (pinned) {
-                ChatMessageNerdLine(message = latest, onShowConversationUsage = onShowUsage)
-                Spacer(Modifier.height(MeterHeight))
+                val placeholder = with(LocalDensity.current) { contentHeightPx.toDp() }
+                Spacer(Modifier.height(placeholder))
             } else {
-                meter.value(0f, latest)
+                Measured(overlap = 0f, latestMessage = latestMessage)
             }
         }
     }
 
     @Composable
     fun DockSlot(progress: Float) {
-        if (placement == UsagePlacement.FOLLOW) return
         val owner = remember(this) { Any() }
         DisposableEffect(owner) {
             onDispose { if (dock?.owner === owner) dock = null }
         }
-        Box(Modifier.fillMaxWidth().height(MeterHeight).onGloballyPositioned {
-            if (placement == UsagePlacement.AUTO) dock = Slot(owner, it.positionInRoot().y.roundToInt())
+        Box(Modifier.fillMaxWidth().onGloballyPositioned {
+            dock = Slot(owner, it.positionInRoot().y.roundToInt())
         }) {
-            if (pinned) meter.value(1f - progress, null)
+            if (pinned) {
+                Measured(overlap = 1f - progress, latestMessage = latest)
+            } else if (contentHeightPx > 0) {
+                // 未贴底时占住和贴底后一样的高度，底栏高度不随吸附切换跳变
+                val placeholder = with(LocalDensity.current) { contentHeightPx.toDp() }
+                Spacer(Modifier.height(placeholder))
+            }
+        }
+    }
+
+    @Composable
+    private fun Measured(overlap: Float, latestMessage: UIMessage?) {
+        Box(Modifier.onGloballyPositioned {
+            if (it.size.height > 0) contentHeightPx = it.size.height
+        }) {
+            meter.value(overlap, latestMessage)
         }
     }
 }
 
-internal fun docked(mode: UsagePlacement, messageY: Int?, dockY: Int?): Boolean = when (mode) {
-    UsagePlacement.FOLLOW -> false
-    UsagePlacement.FIXED -> true
-    UsagePlacement.AUTO -> messageY == null || (dockY != null && messageY >= dockY)
-}
+internal fun pinnedAt(messageY: Int?, dockY: Int?): Boolean =
+    messageY == null || (dockY != null && messageY >= dockY)

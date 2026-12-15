@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -174,10 +173,8 @@ fun ChatMessage(
     conversationId: Uuid? = null,
     allowRegenerate: Boolean = true,
     onContinue: (() -> Unit)? = null,
-    onShowConversationUsage: (() -> Unit)? = null,
     selected: Boolean = false,
     avatarNavigationEnabled: Boolean = false,
-    showUsageLine: Boolean = true,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -494,13 +491,6 @@ fun ChatMessage(
                     onClearTranslation = onClearTranslation
                 )
             }
-        }
-
-        if (showUsageLine) ProvideTextStyle(textStyle) {
-            ChatMessageNerdLine(
-                message = message,
-                onShowConversationUsage = onShowConversationUsage,
-            )
         }
 
     }
