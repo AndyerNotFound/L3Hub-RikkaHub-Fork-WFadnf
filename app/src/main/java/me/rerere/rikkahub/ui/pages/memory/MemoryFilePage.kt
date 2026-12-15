@@ -1,11 +1,14 @@
 package me.rerere.rikkahub.ui.pages.memory
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +64,7 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.utils.toLocalDateTime
 import me.rerere.rikkahub.utils.rememberSaveableText
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -71,6 +75,10 @@ import java.time.Instant
 
 /** 记忆正文的长度上界：48KB 的 UTF-16 装载，正好覆盖 MemoryFile.MAX_BYTES 那一档。 */
 private const val MEMORY_BODY_MAX_CHARS = 48_000
+
+private enum class MemoryFilePageMode { Editing, Detail, Missing, Loading }
+
+private enum class MemoryFileTopBarAction { Save, Browse, None }
 
 /**
  * 记忆文件的详情页：查看时按「更新时间 / 摘要 / 别名 / 正文」分段展示，编辑时也是这几项各填各的，
@@ -93,8 +101,20 @@ fun MemoryFilePage(memoryId: String, path: String?) {
 
     val isNew = path == null
     val file = (state as? MemoryFileState.Loaded)?.file
+    val contentTransition = rememberContentTransition()
     // 新文件没有内容可看，直接进编辑
     var editing by rememberSaveable { mutableStateOf(isNew) }
+    val pageMode = when {
+        editing -> MemoryFilePageMode.Editing
+        file != null -> MemoryFilePageMode.Detail
+        state is MemoryFileState.Missing -> MemoryFilePageMode.Missing
+        else -> MemoryFilePageMode.Loading
+    }
+    val topBarAction = when {
+        editing -> MemoryFileTopBarAction.Save
+        file != null -> MemoryFileTopBarAction.Browse
+        else -> MemoryFileTopBarAction.None
+    }
     var draftPath by rememberSaveable { mutableStateOf("") }
     var draftTitle by rememberSaveable { mutableStateOf("") }
     var draftDescription by rememberSaveable { mutableStateOf("") }
@@ -161,58 +181,80 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                     }
                 },
                 navigationIcon = {
-                    if (editing && !isNew) {
-                        FilledTonalIconButton(
-                            onClick = { editing = false },
-                            shapes = IconButtonDefaults.shapes(),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = CustomColors.listItemColors.containerColor
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = HugeIcons.Cancel01,
-                                contentDescription = stringResource(R.string.cancel),
-                            )
+                    AnimatedContent(
+                        targetState = editing && !isNew,
+                        transitionSpec = {
+                            contentTransition.using(SizeTransform(clip = false))
+                        },
+                        label = "memoryFileNavIcon",
+                    ) { showCancel ->
+                        if (showCancel) {
+                            FilledTonalIconButton(
+                                onClick = { editing = false },
+                                shapes = IconButtonDefaults.shapes(),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = CustomColors.listItemColors.containerColor
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = HugeIcons.Cancel01,
+                                    contentDescription = stringResource(R.string.cancel),
+                                )
+                            }
+                        } else {
+                            BackButton()
                         }
-                    } else {
-                        BackButton()
                     }
                 },
                 actions = {
-                    if (editing) {
-                        TextButton(
-                            enabled = canSave,
-                            onClick = {
-                                if (isNew) {
-                                    vm.create(draftPath, draftContent, ::onSaved)
-                                } else {
-                                    vm.save(draftContent, ::onSaved)
+                    AnimatedContent(
+                        targetState = topBarAction,
+                        transitionSpec = {
+                            contentTransition.using(SizeTransform(clip = false))
+                        },
+                        label = "memoryFileTopBarAction",
+                    ) { action ->
+                        when (action) {
+                            MemoryFileTopBarAction.Save -> TextButton(
+                                enabled = canSave,
+                                onClick = {
+                                    if (isNew) {
+                                        vm.create(draftPath, draftContent, ::onSaved)
+                                    } else {
+                                        vm.save(draftContent, ::onSaved)
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.assistant_page_save))
+                            }
+
+                            MemoryFileTopBarAction.Browse -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        draftTitle = file?.title.orEmpty()
+                                        draftDescription = file?.description.orEmpty()
+                                        draftAliases = file?.aliases.orEmpty()
+                                        draftAliasInput = ""
+                                        draftBody = file?.editableBody.orEmpty()
+                                        editing = true
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = HugeIcons.PencilEdit01,
+                                        contentDescription = stringResource(R.string.edit),
+                                    )
                                 }
-                            },
-                        ) {
-                            Text(stringResource(R.string.assistant_page_save))
-                        }
-                    } else if (file != null) {
-                        IconButton(
-                            onClick = {
-                                draftTitle = file.title
-                                draftDescription = file.description
-                                draftAliases = file.aliases
-                                draftAliasInput = ""
-                                draftBody = file.editableBody
-                                editing = true
-                            },
-                        ) {
-                            Icon(
-                                imageVector = HugeIcons.PencilEdit01,
-                                contentDescription = stringResource(R.string.edit),
-                            )
-                        }
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                imageVector = HugeIcons.Delete01,
-                                contentDescription = stringResource(R.string.delete),
-                            )
+                                IconButton(onClick = { showDeleteDialog = true }) {
+                                    Icon(
+                                        imageVector = HugeIcons.Delete01,
+                                        contentDescription = stringResource(R.string.delete),
+                                    )
+                                }
+                            }
+
+                            MemoryFileTopBarAction.None -> Unit
                         }
                     }
                 },
@@ -223,39 +265,56 @@ fun MemoryFilePage(memoryId: String, path: String?) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
-        when {
-            editing -> MemoryFileEditor(
-                innerPadding = innerPadding,
-                path = draftPath.takeIf { isNew },
-                onPathChange = { draftPath = it },
-                pathValid = draftPathValid,
-                title = draftTitle,
-                onTitleChange = { draftTitle = it },
-                titlePlaceholder = memoryTitleOf(base.name),
-                description = draftDescription,
-                onDescriptionChange = { draftDescription = it },
-                aliases = draftAliases,
-                onAliasesChange = { draftAliases = it },
-                aliasInput = draftAliasInput,
-                onAliasInputChange = { draftAliasInput = it },
-                body = draftBody,
-                onBodyChange = { draftBody = it },
-                contentValid = draftContentValid,
-            )
+        AnimatedContent(
+            targetState = pageMode,
+            transitionSpec = {
+                contentTransition.using(SizeTransform(clip = false))
+            },
+            modifier = Modifier.fillMaxSize(),
+            label = "memoryFileContent",
+        ) { mode ->
+            when (mode) {
+                MemoryFilePageMode.Editing -> MemoryFileEditor(
+                    innerPadding = innerPadding,
+                    path = draftPath.takeIf { isNew },
+                    onPathChange = { draftPath = it },
+                    pathValid = draftPathValid,
+                    title = draftTitle,
+                    onTitleChange = { draftTitle = it },
+                    titlePlaceholder = memoryTitleOf(base.name),
+                    description = draftDescription,
+                    onDescriptionChange = { draftDescription = it },
+                    aliases = draftAliases,
+                    onAliasesChange = { draftAliases = it },
+                    aliasInput = draftAliasInput,
+                    onAliasInputChange = { draftAliasInput = it },
+                    body = draftBody,
+                    onBodyChange = { draftBody = it },
+                    contentValid = draftContentValid,
+                )
 
-            file != null -> MemoryFileDetail(innerPadding = innerPadding, file = file)
+                MemoryFilePageMode.Detail -> file?.let {
+                    MemoryFileDetail(innerPadding = innerPadding, file = it)
+                }
 
-            state is MemoryFileState.Missing -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.memory_file_page_missing),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                MemoryFilePageMode.Missing -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.memory_file_page_missing),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                MemoryFilePageMode.Loading -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
                 )
             }
         }

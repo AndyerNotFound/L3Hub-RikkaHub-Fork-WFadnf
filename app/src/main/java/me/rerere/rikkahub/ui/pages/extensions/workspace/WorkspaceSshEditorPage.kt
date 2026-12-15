@@ -203,62 +203,66 @@ fun WorkspaceSshEditorPage(id: String?) {
                             }
                         }
                     }
-                    when (state.authType) {
-                        SshAuthType.PASSWORD -> FormFieldRow(headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_password)) },) {
-                            SecretTextField(
-                                enabled = editable,
-                                value = state.password,
-                                onValueChange = { value -> vm.update { it.copy(password = value) } },
-                                placeholder = if (state.hasSavedPassword) stringResource(R.string.workspace_ssh_editor_saved_keep) else null,
+                    // 两种认证表单都留在 CardGroup 里，用 animatedVisible 的遮罩收放切换，
+                    // 不按 authType 直接从条目表里跳过。
+                    FormFieldRow(
+                        headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_password)) },
+                        animatedVisible = { state.authType == SshAuthType.PASSWORD },
+                    ) {
+                        SecretTextField(
+                            enabled = editable,
+                            value = state.password,
+                            onValueChange = { value -> vm.update { it.copy(password = value) } },
+                            placeholder = if (state.hasSavedPassword) stringResource(R.string.workspace_ssh_editor_saved_keep) else null,
+                        )
+                    }
+                    FormFieldRow(
+                        headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_private_key)) },
+                        supportingContent = { Text(stringResource(R.string.workspace_ssh_editor_private_key_desc)) },
+                        animatedVisible = { state.authType == SshAuthType.PRIVATE_KEY },
+                    ) {
+                        OutlinedTextField(
+                            enabled = editable,
+                            value = state.privateKey,
+                            onValueChange = { value -> vm.update { it.copy(privateKey = value) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text(
+                                    if (state.hasSavedPrivateKey) {
+                                        stringResource(R.string.workspace_ssh_editor_saved_keep)
+                                    } else {
+                                        "-----BEGIN OPENSSH PRIVATE KEY-----"
+                                    }
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            minLines = 3,
+                            maxLines = 8,
+                        )
+                        OutlinedButton(
+                            enabled = editable,
+                            onClick = { privateKeyPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                HugeIcons.FileImport,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
                             )
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text(stringResource(R.string.workspace_ssh_editor_import_key))
                         }
-
-                        SshAuthType.PRIVATE_KEY -> {
-                            FormFieldRow(
-                                headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_private_key)) },
-                                supportingContent = { Text(stringResource(R.string.workspace_ssh_editor_private_key_desc)) },
-                            ) {
-                                OutlinedTextField(
-                                    enabled = editable,
-                                    value = state.privateKey,
-                                    onValueChange = { value -> vm.update { it.copy(privateKey = value) } },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = {
-                                        Text(
-                                            if (state.hasSavedPrivateKey) {
-                                                stringResource(R.string.workspace_ssh_editor_saved_keep)
-                                            } else {
-                                                "-----BEGIN OPENSSH PRIVATE KEY-----"
-                                            }
-                                        )
-                                    },
-                                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                    minLines = 3,
-                                    maxLines = 8,
-                                )
-                                OutlinedButton(
-                                    enabled = editable,
-                                    onClick = { privateKeyPicker.launch(arrayOf("*/*")) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Icon(
-                                        HugeIcons.FileImport,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                                    )
-                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                    Text(stringResource(R.string.workspace_ssh_editor_import_key))
-                                }
-                            }
-                            FormFieldRow(headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_passphrase)) },) {
-                                SecretTextField(
-                                    enabled = editable,
-                                    value = state.passphrase,
-                                    onValueChange = { value -> vm.update { it.copy(passphrase = value) } },
-                                    placeholder = stringResource(R.string.workspace_ssh_editor_passphrase_placeholder),
-                                )
-                            }
-                        }
+                    }
+                    FormFieldRow(
+                        headlineContent = { Text(stringResource(R.string.workspace_ssh_editor_passphrase)) },
+                        animatedVisible = { state.authType == SshAuthType.PRIVATE_KEY },
+                    ) {
+                        SecretTextField(
+                            enabled = editable,
+                            value = state.passphrase,
+                            onValueChange = { value -> vm.update { it.copy(passphrase = value) } },
+                            placeholder = stringResource(R.string.workspace_ssh_editor_passphrase_placeholder),
+                        )
                     }
                 }
             }
@@ -375,12 +379,14 @@ private fun CardGroupScope.FormFieldRow(
     headlineContent: @Composable () -> Unit,
     supportingContent: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    animatedVisible: (() -> Boolean)? = null,
     content: @Composable () -> Unit,
 ) {
     formItem(
         headlineContent = headlineContent,
         supportingContent = supportingContent,
         trailingContent = trailing,
+        animatedVisible = animatedVisible,
     ) {
         content()
     }

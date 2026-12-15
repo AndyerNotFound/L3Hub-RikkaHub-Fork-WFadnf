@@ -2,6 +2,9 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -30,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +67,8 @@ import me.rerere.rikkahub.ui.components.ui.glassSurface
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.theme.appButtonShadow
+import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 
@@ -136,46 +142,58 @@ internal fun ChatSidePanelColumn(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            if (panes.isEmpty()) {
-                EmptyTabPage(
-                    availablePanes = availablePanes,
-                    onOpen = onOpen,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                ChatSidePanelTabStrip(
-                    availablePanes = availablePanes,
-                    panes = panes,
-                    selected = active,
-                    onSelect = onSelect,
-                    onOpen = onOpen,
-                    onClose = onClose,
-                )
-                // 看板切换：旧的滑向右侧、新的从右侧滑入，fade+scale 一起收；
-                // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
-                val paneSlideSpec = rememberSlideSpec<IntOffset>()
-                val paneScaleSpec = rememberSlideSpec<Float>()
-                val paneFadeSpec = rememberEffectsSpec<Float>()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    if (active != null) {
-                        AnimatedContent(
-                            targetState = active,
-                            transitionSpec = {
-                                (slideInHorizontally(paneSlideSpec) { it } +
-                                    fadeIn(paneFadeSpec) +
-                                    scaleIn(paneScaleSpec, initialScale = 0.97f)) togetherWith
-                                    (slideOutHorizontally(paneSlideSpec) { it } +
-                                        fadeOut(paneFadeSpec) +
-                                        scaleOut(paneScaleSpec, targetScale = 0.97f))
-                            },
-                            label = "sidePaneSwitch",
-                        ) { pane ->
-                            // 归档时退出动画仍持有旧标签，不能再挂载它的编辑控件。
-                            if (pane in availablePanes) content(pane)
+            val panelTransition = rememberContentTransition()
+            AnimatedContent(
+                targetState = panes.isNotEmpty(),
+                transitionSpec = {
+                    panelTransition.using(SizeTransform(clip = false))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "sidePanelBody",
+            ) { hasPanes ->
+                if (!hasPanes) {
+                    EmptyTabPage(
+                        availablePanes = availablePanes,
+                        onOpen = onOpen,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ChatSidePanelTabStrip(
+                            availablePanes = availablePanes,
+                            panes = panes,
+                            selected = active,
+                            onSelect = onSelect,
+                            onOpen = onOpen,
+                            onClose = onClose,
+                        )
+                        // 看板切换：旧的滑向右侧、新的从右侧滑入，fade+scale 一起收；
+                        // 进出共用同一组曲线（ImageToolbox 的 FancyTransitionEasing），同参同档
+                        val paneSlideSpec = rememberSlideSpec<IntOffset>()
+                        val paneScaleSpec = rememberSlideSpec<Float>()
+                        val paneFadeSpec = rememberEffectsSpec<Float>()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) {
+                            // 容器常驻：最后一个标签关闭时让旧看板的退场动画播完，只在内容侧判空。
+                            AnimatedContent(
+                                targetState = active,
+                                contentKey = { it },
+                                transitionSpec = {
+                                    (slideInHorizontally(paneSlideSpec) { it } +
+                                        fadeIn(paneFadeSpec) +
+                                        scaleIn(paneScaleSpec, initialScale = 0.97f)) togetherWith
+                                        (slideOutHorizontally(paneSlideSpec) { it } +
+                                            fadeOut(paneFadeSpec) +
+                                            scaleOut(paneScaleSpec, targetScale = 0.97f))
+                                },
+                                label = "sidePaneSwitch",
+                            ) { pane ->
+                                // 归档时退出动画仍持有旧标签，不能再挂载它的编辑控件。
+                                if (pane != null && pane in availablePanes) content(pane)
+                            }
                         }
                     }
                 }
@@ -195,7 +213,15 @@ private fun ChatSidePanelTabStrip(
     onClose: (ChatSidePane) -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val selectedIndex = panes.indexOf(selected).coerceAtLeast(0)
+    val animated = motionAnimationsEnabled()
+    var retained by remember { mutableStateOf(panes) }
+    val order = if (animated) sidePanelTabOrder(retained, panes) else panes
+    val selectedIndex = order.indexOf(selected).coerceAtLeast(0)
+    val tabFade = rememberEffectsSpec<Float>()
+    val tabScale = rememberSlideSpec<Float>()
+    val tabEnter = fadeIn(tabFade) + scaleIn(tabScale, initialScale = 0.92f)
+    val tabExit = fadeOut(tabFade) + scaleOut(tabScale, targetScale = 0.92f)
+    val next = mutableListOf<ChatSidePane>()
 
     Row(
         modifier = Modifier
@@ -208,23 +234,36 @@ private fun ChatSidePanelTabStrip(
             modifier = Modifier.weight(1f),
             minTabWidth = 112.dp,
         ) {
-            panes.forEach { pane ->
+            order.forEach { pane ->
                 key(pane) {
-                    TopTab(
-                        selected = pane == selected,
-                        onClick = { onSelect(pane) },
-                        label = stringResource(pane.titleRes),
-                        icon = pane.icon,
-                        trailingAction = {
-                            IconButton(onClick = { onClose(pane) }, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    imageVector = HugeIcons.Cancel01,
-                                    contentDescription = stringResource(R.string.chat_page_side_panel_close_tab),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        },
-                    )
+                    val live = pane in panes
+                    val visibility = remember(animated) {
+                        MutableTransitionState(!animated || pane in retained)
+                    }
+                    visibility.targetState = live
+                    if (!live && visibility.isIdle && !visibility.currentState) return@key
+                    next.add(pane)
+                    AnimatedVisibility(
+                        visibleState = visibility,
+                        enter = tabEnter,
+                        exit = tabExit,
+                    ) {
+                        TopTab(
+                            selected = pane == selected,
+                            onClick = { onSelect(pane) },
+                            label = stringResource(pane.titleRes),
+                            icon = pane.icon,
+                            trailingAction = {
+                                IconButton(onClick = { onClose(pane) }, modifier = Modifier.size(48.dp)) {
+                                    Icon(
+                                        imageVector = HugeIcons.Cancel01,
+                                        contentDescription = stringResource(R.string.chat_page_side_panel_close_tab),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -268,6 +307,18 @@ private fun ChatSidePanelTabStrip(
             }
         }
     }
+    SideEffect { retained = next }
+}
+
+private fun sidePanelTabOrder(
+    previous: List<ChatSidePane>,
+    current: List<ChatSidePane>,
+): List<ChatSidePane> {
+    val result = current.toMutableList()
+    previous.forEachIndexed { index, pane ->
+        if (pane !in current) result.add(index.coerceAtMost(result.size), pane)
+    }
+    return result
 }
 
 /** 一个标签都不剩时的「新标签页」：把能开的看板直接列出来，点一下就开 */

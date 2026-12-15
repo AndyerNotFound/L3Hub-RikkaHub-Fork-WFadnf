@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock3,
   Copy,
   Ellipsis,
@@ -574,49 +573,57 @@ const ChatMessageContextCheckpoint = React.memo(({
         <span className="h-px flex-1 bg-border" />
         <Package className="size-3.5" />
         <span>{t("chat_message.context_checkpoint")}</span>
-        {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+        <ChevronDown
+          className={cn("size-3.5 transition-transform duration-200", expanded && "rotate-180")}
+        />
         <span className="h-px flex-1 bg-border" />
       </button>
 
-      {expanded && (
-        <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3 text-sm">
-          <p className="text-xs text-muted-foreground">{t("chat_message.context_checkpoint_hint")}</p>
-          <MessageParts parts={message.parts} />
-          {(onEdit || onDelete) && (
-            <div className="flex justify-end gap-1">
-              {onEdit && (
-                <Button
-                  disabled={deleting}
-                  onClick={() => {
-                    void onEdit(message);
-                  }}
-                  size="xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Pencil className="size-3.5" />
-                  {t("chat_message.edit")}
-                </Button>
-              )}
-              {onDelete && (
-                <Button
-                  className="text-destructive hover:text-destructive"
-                  disabled={deleting}
-                  onClick={() => {
-                    void handleDelete();
-                  }}
-                  size="xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Trash2 className="size-3.5" />
-                  {t("chat_message.delete")}
-                </Button>
-              )}
-            </div>
-          )}
+      <div
+        aria-hidden={!expanded}
+        className="grid transition-all duration-200 ease-out"
+        style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}
+      >
+        <div className="overflow-hidden">
+          <div className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3 text-sm">
+            <p className="text-xs text-muted-foreground">{t("chat_message.context_checkpoint_hint")}</p>
+            <MessageParts parts={message.parts} />
+            {(onEdit || onDelete) && (
+              <div className="flex justify-end gap-1">
+                {onEdit && (
+                  <Button
+                    disabled={deleting}
+                    onClick={() => {
+                      void onEdit(message);
+                    }}
+                    size="xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Pencil className="size-3.5" />
+                    {t("chat_message.edit")}
+                  </Button>
+                )}
+                {onDelete && (
+                  <Button
+                    className="text-destructive hover:text-destructive"
+                    disabled={deleting}
+                    onClick={() => {
+                      void handleDelete();
+                    }}
+                    size="xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Trash2 className="size-3.5" />
+                    {t("chat_message.delete")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 });

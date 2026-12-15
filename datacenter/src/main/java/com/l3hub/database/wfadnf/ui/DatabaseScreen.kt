@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +40,10 @@ import com.l3hub.database.wfadnf.core.SyncEngine
 import com.l3hub.database.wfadnf.core.formatTime
 import com.l3hub.database.wfadnf.ui.components.HubCardGroup
 import com.l3hub.database.wfadnf.ui.components.HubCardIcon
+import com.l3hub.database.wfadnf.ui.components.HubModalSheet
 import com.l3hub.database.wfadnf.ui.components.HubNote
 import com.l3hub.database.wfadnf.ui.components.HubStatusPill
+import com.l3hub.database.wfadnf.ui.components.rememberHubSheetDismiss
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
@@ -392,7 +393,8 @@ private fun SourceSheet(
     onDismiss: () -> Unit,
     onSelect: (DbSelection) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
+        val dismissThen = rememberHubSheetDismiss()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -410,7 +412,7 @@ private fun SourceSheet(
                                 onClick = if (build.schema == null) {
                                     null
                                 } else {
-                                    { onSelect(DbSelection(build.packageName)) }
+                                    { dismissThen { onSelect(DbSelection(build.packageName)) } }
                                 },
                                 headlineContent = { Text("运行中的库") },
                                 supportingContent = {
@@ -436,7 +438,7 @@ private fun SourceSheet(
                             )
                             build.snapshots.forEach { snapshot ->
                                 item(
-                                    onClick = { onSelect(DbSelection(build.packageName, snapshot.id)) },
+                                    onClick = { dismissThen { onSelect(DbSelection(build.packageName, snapshot.id)) } },
                                     headlineContent = { Text("快照 · ${snapshot.createdAt.formatTime()}") },
                                     supportingContent = {
                                         Text(

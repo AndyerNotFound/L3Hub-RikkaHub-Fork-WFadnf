@@ -501,7 +501,7 @@ function useDraftInputController({
     });
     clearDraft(draftKey);
 
-    navigate(`/c/${conversationId}`);
+    navigate(`/c/${conversationId}`, { viewTransition: true });
     refreshList();
   }, [
     activeId,
@@ -814,7 +814,7 @@ function ConversationsPageInner() {
     (id: string) => {
       setActiveId(id);
       if (routeId !== id) {
-        navigate(`/c/${id}`);
+        navigate(`/c/${id}`, { viewTransition: true });
       }
     },
     [navigate, routeId, setActiveId],
@@ -830,7 +830,7 @@ function ConversationsPageInner() {
       setActiveId(null);
       resetDetail();
       if (routeId) {
-        navigate("/", { replace: true });
+        navigate("/", { replace: true, viewTransition: true });
       }
       refreshList();
     },
@@ -888,7 +888,7 @@ function ConversationsPageInner() {
         },
       );
       setActiveId(response.conversationId);
-      navigate(`/c/${response.conversationId}`);
+      navigate(`/c/${response.conversationId}`, { viewTransition: true });
       refreshList();
     },
     [activeId, navigate, refreshList, setActiveId],
@@ -972,7 +972,7 @@ function ConversationsPageInner() {
         resetDetail();
         setHomeDraftId(createHomeDraftId());
         if (routeId === conversationId) {
-          navigate("/", { replace: true });
+          navigate("/", { replace: true, viewTransition: true });
         }
       }
       refreshList();
@@ -998,7 +998,7 @@ function ConversationsPageInner() {
         resetDetail();
         setHomeDraftId(createHomeDraftId());
         if (routeId === conversationId) {
-          navigate("/", { replace: true });
+          navigate("/", { replace: true, viewTransition: true });
         }
       }
       refreshList();
@@ -1050,7 +1050,7 @@ function ConversationsPageInner() {
     setHomeDraftId(createHomeDraftId());
 
     if (routeId) {
-      navigate("/");
+      navigate("/", { viewTransition: true });
     }
   }, [closePanel, navigate, resetDetail, routeId, setActiveId]);
 

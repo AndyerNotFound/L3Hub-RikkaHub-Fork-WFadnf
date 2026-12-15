@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,12 +68,14 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupValue
 import me.rerere.rikkahub.ui.components.ui.JsonTree
 import me.rerere.rikkahub.ui.components.ui.SheetSlidePages
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.Button
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -549,7 +552,7 @@ private fun ToolOverrideEditor(
     }
     var definitionError by remember(entry.name) { mutableStateOf<String?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.motionContentSize()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -570,29 +573,36 @@ private fun ToolOverrideEditor(
             Switch(checked = descriptionOn, onCheckedChange = { descriptionOn = it })
         }
 
-        if (descriptionOn) {
-            OutlinedTextField(
-                value = descriptionDraft,
-                onValueChange = { descriptionDraft = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.tool_override_detail_description)) },
-                minLines = 4,
-                maxLines = 10,
-            )
-            OutlinedTextField(
-                value = instructionsDraft,
-                onValueChange = { instructionsDraft = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.tool_override_edit_instructions_label)) },
-                supportingText = { Text(stringResource(R.string.tool_override_edit_instructions_hint)) },
-                minLines = 3,
-                maxLines = 10,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetbrainsMono),
-            )
+        MotionExpandCollapse(visible = descriptionOn) {
+            Column(
+                modifier = Modifier.padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = descriptionDraft,
+                    onValueChange = { descriptionDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.tool_override_detail_description)) },
+                    minLines = 4,
+                    maxLines = 10,
+                )
+                OutlinedTextField(
+                    value = instructionsDraft,
+                    onValueChange = { instructionsDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.tool_override_edit_instructions_label)) },
+                    supportingText = { Text(stringResource(R.string.tool_override_edit_instructions_hint)) },
+                    minLines = 3,
+                    maxLines = 10,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetbrainsMono),
+                )
+            }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -611,30 +621,34 @@ private fun ToolOverrideEditor(
             Switch(checked = definitionOn, onCheckedChange = { definitionOn = it })
         }
 
-        if (definitionOn) {
-            OutlinedTextField(
-                value = definitionDraft,
-                onValueChange = {
-                    definitionDraft = it
-                    definitionError = null
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.tool_override_edit_definition_label)) },
-                isError = definitionError != null,
-                supportingText = {
-                    Text(
-                        text = definitionError
-                            ?: stringResource(R.string.tool_override_edit_definition_supporting)
-                    )
-                },
-                minLines = 8,
-                maxLines = 16,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetbrainsMono),
-            )
+        MotionExpandCollapse(visible = definitionOn) {
+            Box(modifier = Modifier.padding(top = 12.dp)) {
+                OutlinedTextField(
+                    value = definitionDraft,
+                    onValueChange = {
+                        definitionDraft = it
+                        definitionError = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.tool_override_edit_definition_label)) },
+                    isError = definitionError != null,
+                    supportingText = {
+                        Text(
+                            text = definitionError
+                                ?: stringResource(R.string.tool_override_edit_definition_supporting)
+                        )
+                    },
+                    minLines = 8,
+                    maxLines = 16,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+                )
+            }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,8 @@ import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.TodoReminderUi
+import me.rerere.rikkahub.ui.theme.rememberFadeEnter
+import me.rerere.rikkahub.ui.theme.rememberFadeExit
 
 /**
  * 右侧栏的「清单与引导」看板。
@@ -52,57 +55,72 @@ internal fun ConversationStatusPane(
         todos.isNotEmpty() && todos.all { it.status == TodoStatus.COMPLETED }
     val shownTodos = if (hideCompleted) emptyList() else todos
 
-    if (shownTodos.isEmpty() && guidances.isEmpty() && pendingQuestions.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.chat_page_status_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        return
-    }
+    val isEmpty = shownTodos.isEmpty() && guidances.isEmpty() && pendingQuestions.isEmpty()
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        ConversationTodoCard(
-            todos = shownTodos,
-            // 看板本身就是展开的那一栏，进来直接看全，不再点一次箭头
-            initiallyExpanded = true,
-            onTodosChange = onTodosChange,
-            reminder = if (shownTodos.isNotEmpty()) {
-                TodoReminderUi(
-                    enabled = assistant.todoReminderEnabled,
-                    interval = assistant.todoReminderInterval,
+    Box(modifier = modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = isEmpty,
+            enter = rememberFadeEnter(),
+            exit = rememberFadeExit(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_page_status_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                null
-            },
-            onReminderChange = { next ->
-                onUpdateAssistant(
-                    assistant.copy(
-                        todoReminderEnabled = next.enabled,
-                        todoReminderInterval = next.interval,
-                    )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = !isEmpty,
+            enter = rememberFadeEnter(),
+            exit = rememberFadeExit(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                ConversationTodoCard(
+                    todos = shownTodos,
+                    // 看板本身就是展开的那一栏，进来直接看全，不再点一次箭头
+                    initiallyExpanded = true,
+                    onTodosChange = onTodosChange,
+                    reminder = if (shownTodos.isNotEmpty()) {
+                        TodoReminderUi(
+                            enabled = assistant.todoReminderEnabled,
+                            interval = assistant.todoReminderInterval,
+                        )
+                    } else {
+                        null
+                    },
+                    onReminderChange = { next ->
+                        onUpdateAssistant(
+                            assistant.copy(
+                                todoReminderEnabled = next.enabled,
+                                todoReminderInterval = next.interval,
+                            )
+                        )
+                    },
+                    guidances = guidances,
+                    onGuidanceToggleMode = onGuidanceToggleMode,
+                    onGuidanceEdit = onGuidanceEdit,
+                    onGuidanceRemove = onGuidanceRemove,
+                    pendingQuestions = pendingQuestions,
+                    onPendingQuestionClick = onPendingQuestionClick,
+                    running = running,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            },
-            guidances = guidances,
-            onGuidanceToggleMode = onGuidanceToggleMode,
-            onGuidanceEdit = onGuidanceEdit,
-            onGuidanceRemove = onGuidanceRemove,
-            pendingQuestions = pendingQuestions,
-            onPendingQuestionClick = onPendingQuestionClick,
-            running = running,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            }
+        }
     }
 }

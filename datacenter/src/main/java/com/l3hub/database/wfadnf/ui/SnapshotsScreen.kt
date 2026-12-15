@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,8 +30,10 @@ import com.l3hub.database.wfadnf.core.SyncEngine
 import com.l3hub.database.wfadnf.core.formatTime
 import com.l3hub.database.wfadnf.ui.components.HubCardGroup
 import com.l3hub.database.wfadnf.ui.components.HubCardIcon
+import com.l3hub.database.wfadnf.ui.components.HubModalSheet
 import com.l3hub.database.wfadnf.ui.components.HubNote
 import com.l3hub.database.wfadnf.ui.components.HubStatusPill
+import com.l3hub.database.wfadnf.ui.components.rememberHubSheetDismiss
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.Delete01
@@ -131,7 +132,8 @@ private fun SnapshotSheet(
     onRollback: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
+        val dismissThen = rememberHubSheetDismiss()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -150,25 +152,33 @@ private fun SnapshotSheet(
             )
             HubCardGroup {
                 item(
-                    onClick = onOpenDatabase,
+                    onClick = { dismissThen(onOpenDatabase) },
                     headlineContent = { Text("查看数据库") },
                     supportingContent = { Text("表结构、会话、消息与附件清单。") },
                     leadingContent = { HubCardIcon(HugeIcons.File02) },
                 )
                 item(
-                    onClick = onExport,
+                    onClick = { dismissThen(onExport) },
                     headlineContent = { Text("导出数据库") },
                     supportingContent = { Text("把这份快照的 .db 复制到所选位置。") },
                     leadingContent = { HubCardIcon(HugeIcons.FileExport) },
                 )
                 item(
-                    onClick = if (target.build.supported && !busy) onRollback else null,
+                    onClick = if (target.build.supported && !busy) {
+                        { dismissThen(onRollback) }
+                    } else {
+                        null
+                    },
                     headlineContent = { Text("回滚到此") },
                     supportingContent = { Text("整库投递回原包，重启该应用后生效。") },
                     leadingContent = { HubCardIcon(HugeIcons.Refresh01) },
                 )
                 item(
-                    onClick = if (busy) null else onDelete,
+                    onClick = if (busy) {
+                        null
+                    } else {
+                        { dismissThen(onDelete) }
+                    },
                     headlineContent = { Text("删除快照") },
                     supportingContent = { Text("只删数据中心里的这份副本，不影响原应用。") },
                     leadingContent = { HubCardIcon(HugeIcons.Delete01) },

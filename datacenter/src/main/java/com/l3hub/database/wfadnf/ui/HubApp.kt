@@ -2,6 +2,17 @@ package com.l3hub.database.wfadnf.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,14 +36,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.l3hub.database.wfadnf.core.ExportRequest
 import com.l3hub.database.wfadnf.core.HubController
@@ -99,24 +113,40 @@ fun HubApp(controller: HubController) {
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scanFadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val scanScaleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val scanSizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val busyLabel = state.busyLabel
+    var shownBusyLabel by remember { mutableStateOf(busyLabel.orEmpty()) }
+    SideEffect { if (busyLabel != null) shownBusyLabel = busyLabel }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("数据中心") },
                 actions = {
-                    if (state.scanning) {
-                        CircularWavyProgressIndicator(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .size(24.dp),
-                        )
-                    } else {
-                        IconButton(
-                            onClick = controller::scan,
-                            enabled = state.busyLabel == null,
-                        ) {
-                            Icon(HugeIcons.Refresh01, contentDescription = "重新扫描")
+                    AnimatedContent(
+                        targetState = state.scanning,
+                        transitionSpec = {
+                            ((fadeIn(scanFadeSpec) + scaleIn(scanScaleSpec, initialScale = 0.8f)) togetherWith
+                                (fadeOut(scanFadeSpec) + scaleOut(scanScaleSpec, targetScale = 0.8f)))
+                                .using(SizeTransform(clip = false) { _, _ -> scanSizeSpec })
+                        },
+                        label = "hubScanAction",
+                    ) { scanning ->
+                        if (scanning) {
+                            CircularWavyProgressIndicator(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .size(24.dp),
+                            )
+                        } else {
+                            IconButton(
+                                onClick = controller::scan,
+                                enabled = state.busyLabel == null,
+                            ) {
+                                Icon(HugeIcons.Refresh01, contentDescription = "重新扫描")
+                            }
                         }
                     }
                 },
@@ -133,7 +163,8 @@ fun HubApp(controller: HubController) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .animateContentSize(scanSizeSpec),
         ) {
             HubPillTabs(
                 tabs = hubTabs,
@@ -141,14 +172,20 @@ fun HubApp(controller: HubController) {
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
                 modifier = Modifier.padding(vertical = 4.dp),
             )
-            if (state.busyLabel != null) {
-                Box(Modifier.fillMaxWidth()) {
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            AnimatedVisibility(
+                visible = busyLabel != null,
+                enter = expandVertically(scanSizeSpec, expandFrom = Alignment.Top) + fadeIn(scanFadeSpec),
+                exit = shrinkVertically(scanSizeSpec, shrinkTowards = Alignment.Top) + fadeOut(scanFadeSpec),
+            ) {
+                Column {
+                    Box(Modifier.fillMaxWidth()) {
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    HubNote(
+                        text = shownBusyLabel,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
                 }
-                HubNote(
-                    text = state.busyLabel.orEmpty(),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
             }
             HorizontalPager(
                 state = pagerState,

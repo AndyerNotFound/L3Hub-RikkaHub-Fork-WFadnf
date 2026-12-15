@@ -3,6 +3,10 @@ package me.rerere.rikkahub.ui.pages.mediacreation
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -61,7 +65,9 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -118,6 +124,11 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledIconButton
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseWhen
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
+import me.rerere.rikkahub.ui.theme.rememberRevealEnterHorizontal
+import me.rerere.rikkahub.ui.theme.rememberRevealExitHorizontal
 import me.rerere.rikkahub.ui.pages.setting.components.label
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import me.rerere.rikkahub.ui.style.IconButton
@@ -543,21 +554,70 @@ private fun AssetRow(
         )
     }
 
+    val contentTransition = rememberContentTransition()
+    val animated = LocalAnimationsEnabled.current
+    val referenceAssets = assets.filter {
+        it.type == MediaCreationAssetType.VIDEO || it.role == ImageRole.REFERENCE
+    }
+    var retained by remember { mutableStateOf(referenceAssets) }
+    val liveByPath = referenceAssets.associateBy { it.path }
+    val retainedByPath = retained.associateBy { it.path }
+    val order = buildList {
+        addAll(referenceAssets.map { it.path })
+        retained.forEachIndexed { index, asset ->
+            if (asset.path !in liveByPath) add(index.coerceAtMost(size), asset.path)
+        }
+    }
+    val next = mutableListOf<MediaCreationAsset>()
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         frameRoles.forEach { role ->
             val asset = assets.lastOrNull { it.type == MediaCreationAssetType.IMAGE && it.role == role }
-            if (asset != null) Tile(asset) else EmptyAssetTile(label = role.label, onClick = { onPick(role) })
+            key(role) {
+                AnimatedContent(
+                    targetState = asset,
+                    contentKey = { it?.path },
+                    transitionSpec = { contentTransition.using(SizeTransform(clip = false)) },
+                    label = "asset-slot-${role.name}",
+                ) { current ->
+                    if (current != null) {
+                        Tile(current)
+                    } else {
+                        EmptyAssetTile(label = role.label, onClick = { onPick(role) })
+                    }
+                }
+            }
         }
-        assets
-            .filter { it.type == MediaCreationAssetType.VIDEO || it.role == ImageRole.REFERENCE }
-            .forEach { Tile(it) }
-        if (showLabels && (ImageRole.REFERENCE in capabilities.imageRoles || capabilities.videoInput)) {
+        order.forEach { path ->
+            key(path) {
+                val live = path in liveByPath
+                val asset = liveByPath[path] ?: retainedByPath[path] ?: return@key
+                val visibility = remember(animated) {
+                    MutableTransitionState(!animated || path in retainedByPath)
+                }
+                visibility.targetState = live
+                if (!live && visibility.isIdle && !visibility.currentState) return@key
+                next.add(asset)
+                AnimatedVisibility(
+                    visibleState = visibility,
+                    enter = rememberRevealEnterHorizontal(),
+                    exit = rememberRevealExitHorizontal(),
+                ) {
+                    Tile(asset)
+                }
+            }
+        }
+        MotionExpandCollapseWhen(
+            visible = showLabels && (ImageRole.REFERENCE in capabilities.imageRoles || capabilities.videoInput),
+            enter = rememberRevealEnterHorizontal(),
+            exit = rememberRevealExitHorizontal(),
+        ) {
             EmptyAssetTile(label = ImageRole.REFERENCE.label, onClick = { onPick(ImageRole.REFERENCE) })
         }
     }
+    SideEffect { retained = next }
 }
 
 private val AssetTileSize = 60.dp

@@ -52,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -64,7 +65,6 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.ArrowDown01
-import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.FloppyDisk
 import me.rerere.hugeicons.stroke.Settings03
@@ -91,6 +91,7 @@ import me.rerere.rikkahub.ui.components.ui.glassSegmentedButtonColors
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseWhen
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.HorizontalDivider
@@ -99,6 +100,7 @@ import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.ui.theme.motionContentSize
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -734,6 +736,10 @@ private fun McpToolCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
+    val arrowRotation by motionFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "mcpToolExpandArrow",
+    )
     Card(
         colors = CardDefaults.cardColors(
             containerColor = CustomColors.listItemColors.containerColor
@@ -744,7 +750,6 @@ private fun McpToolCard(
                 .motionContentSize()
                 .fillMaxWidth()
                 .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // 第一行：工具名字和3个按钮
             Row(
@@ -807,14 +812,20 @@ private fun McpToolCard(
                     modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
-                        if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                        imageVector = HugeIcons.ArrowDown01,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier
+                            .size(16.dp)
+                            .rotate(arrowRotation)
                     )
                 }
             }
             // 展开后显示类型、描述和参数
-            if (expanded) {
+            MotionExpandCollapseWhen(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                 Text(stringResource(R.string.setting_mcp_tool_type))
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     McpToolType.entries.forEachIndexed { index, type ->
@@ -881,6 +892,7 @@ private fun McpToolCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                }
                 }
             }
         }

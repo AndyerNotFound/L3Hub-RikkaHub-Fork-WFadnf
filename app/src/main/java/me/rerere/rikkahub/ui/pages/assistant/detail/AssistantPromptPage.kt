@@ -90,6 +90,7 @@ import me.rerere.rikkahub.ui.components.ui.TextArea
 import me.rerere.rikkahub.ui.components.ui.cardGroupItemShape
 import me.rerere.rikkahub.ui.components.ui.glassFilterChipColors
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
@@ -530,7 +531,6 @@ private fun AssistantRegexCard(
             modifier = Modifier
                 .padding(horizontal = 8.dp, vertical = 8.dp)
                 .motionContentSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -585,9 +585,9 @@ private fun AssistantRegexCard(
                 )
             }
 
-            if (expanded) {
+            MotionExpandCollapse(visible = expanded) {
                 Column(
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(top = 12.dp, start = 8.dp, end = 8.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(

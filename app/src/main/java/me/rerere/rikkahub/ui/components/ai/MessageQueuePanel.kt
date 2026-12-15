@@ -51,6 +51,7 @@ import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.service.QueuedNotice
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.style.TextButton
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -196,6 +197,7 @@ internal fun QueuedNoticeOverlay(
         LazyColumn(Modifier.heightIn(max = 144.dp).padding(horizontal = 12.dp)) {
             items(notices, key = { it.id }) { item ->
                 Row(
+                    modifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

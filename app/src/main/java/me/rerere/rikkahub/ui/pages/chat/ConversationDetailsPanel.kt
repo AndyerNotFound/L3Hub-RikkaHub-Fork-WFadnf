@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,7 @@ import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.pages.extensions.workspace.statusLabel
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.motionContentSize
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.workspace.WorkspaceShellStatus
 
@@ -260,65 +263,76 @@ internal fun ConversationDetailsPanel(
 @Composable
 private fun RequestPreviewSections(state: RequestPreviewUiState) {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
-    when (state) {
-        RequestPreviewUiState.Idle,
-        RequestPreviewUiState.Loading -> DetailsSection(
-            title = stringResource(R.string.chat_page_details_tool_definitions),
-        ) {
-            PlaceholderText(stringResource(R.string.chat_page_details_preview_loading))
-        }
-
-        is RequestPreviewUiState.Failed -> DetailsSection(
-            title = stringResource(R.string.chat_page_details_tool_definitions),
-        ) {
-            PlaceholderText(
-                stringResource(R.string.chat_page_details_preview_failed, state.message),
-            )
-        }
-
-        is RequestPreviewUiState.Ready -> {
-            val preview = state.preview
-            DetailsSection(
-                title = stringResource(R.string.chat_page_details_tool_definitions),
-                trailing = preview.tools.size.takeIf { it > 0 }?.toString(),
-            ) {
-                if (preview.tools.isEmpty()) {
-                    PlaceholderText(stringResource(R.string.chat_page_details_tool_definitions_empty))
-                } else {
-                    preview.tools.forEach { tool ->
-                        key(tool.name) { ToolDefinitionRow(tool) }
-                    }
+    val contentTransition = rememberContentTransition()
+    AnimatedContent(
+        targetState = state,
+        transitionSpec = {
+            contentTransition.using(SizeTransform(clip = false))
+        },
+        label = "requestPreviewSections",
+    ) { previewState ->
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (previewState) {
+                RequestPreviewUiState.Idle,
+                RequestPreviewUiState.Loading -> DetailsSection(
+                    title = stringResource(R.string.chat_page_details_tool_definitions),
+                ) {
+                    PlaceholderText(stringResource(R.string.chat_page_details_preview_loading))
                 }
-            }
 
-            DetailsSection(
-                title = stringResource(R.string.chat_page_details_tool_description),
-                trailing = preview.tools.size.takeIf { it > 0 }?.toString(),
-            ) {
-                if (preview.tools.isEmpty()) {
-                    PlaceholderText(stringResource(R.string.chat_page_details_tool_description_empty))
-                } else {
-                    preview.tools.forEach { tool ->
-                        key(tool.name) { ToolDescriptionRow(tool) }
-                    }
+                is RequestPreviewUiState.Failed -> DetailsSection(
+                    title = stringResource(R.string.chat_page_details_tool_definitions),
+                ) {
+                    PlaceholderText(
+                        stringResource(R.string.chat_page_details_preview_failed, previewState.message),
+                    )
                 }
-            }
 
-            DetailsSection(
-                title = stringResource(R.string.chat_page_details_prompt),
-                trailing = preview.systemPrompt.length
-                    .takeIf { it > 0 }
-                    ?.let { stringResource(R.string.chat_page_details_prompt_length, it.formatNumber(binaryUnits)) },
-            ) {
-                if (preview.systemPrompt.isBlank()) {
-                    PlaceholderText(stringResource(R.string.chat_page_details_prompt_empty))
-                } else {
-                    SelectionContainer {
-                        Text(
-                            text = preview.systemPrompt,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetbrainsMono,
-                        )
+                is RequestPreviewUiState.Ready -> {
+                    val preview = previewState.preview
+                    DetailsSection(
+                        title = stringResource(R.string.chat_page_details_tool_definitions),
+                        trailing = preview.tools.size.takeIf { it > 0 }?.toString(),
+                    ) {
+                        if (preview.tools.isEmpty()) {
+                            PlaceholderText(stringResource(R.string.chat_page_details_tool_definitions_empty))
+                        } else {
+                            preview.tools.forEach { tool ->
+                                key(tool.name) { ToolDefinitionRow(tool) }
+                            }
+                        }
+                    }
+
+                    DetailsSection(
+                        title = stringResource(R.string.chat_page_details_tool_description),
+                        trailing = preview.tools.size.takeIf { it > 0 }?.toString(),
+                    ) {
+                        if (preview.tools.isEmpty()) {
+                            PlaceholderText(stringResource(R.string.chat_page_details_tool_description_empty))
+                        } else {
+                            preview.tools.forEach { tool ->
+                                key(tool.name) { ToolDescriptionRow(tool) }
+                            }
+                        }
+                    }
+
+                    DetailsSection(
+                        title = stringResource(R.string.chat_page_details_prompt),
+                        trailing = preview.systemPrompt.length
+                            .takeIf { it > 0 }
+                            ?.let { stringResource(R.string.chat_page_details_prompt_length, it.formatNumber(binaryUnits)) },
+                    ) {
+                        if (preview.systemPrompt.isBlank()) {
+                            PlaceholderText(stringResource(R.string.chat_page_details_prompt_empty))
+                        } else {
+                            SelectionContainer {
+                                Text(
+                                    text = preview.systemPrompt,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = JetbrainsMono,
+                                )
+                            }
+                        }
                     }
                 }
             }

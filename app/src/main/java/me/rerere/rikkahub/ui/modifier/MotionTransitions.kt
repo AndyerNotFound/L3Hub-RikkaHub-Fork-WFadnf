@@ -60,6 +60,32 @@ fun MotionExpandCollapse(
 }
 
 /**
+ * 与 [MotionExpandCollapse] 相同，但完全收起且退场播完后不再占位。
+ *
+ * 放进 `Column(verticalArrangement = Arrangement.spacedBy(...))` 时，一个隐藏的 0 高度
+ * 节点仍会多出一段间距；这一版收完就从布局里消失，展开时再重新加入。
+ */
+@Composable
+fun MotionExpandCollapseWhen(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    enter: EnterTransition = rememberRevealEnter(),
+    exit: ExitTransition = rememberRevealExit(),
+    content: @Composable AnimatedVisibilityScope.() -> Unit,
+) {
+    val state = remember { MutableTransitionState(visible) }
+    state.targetState = visible
+    if (state.isIdle && !state.currentState) return
+    AnimatedVisibility(
+        visibleState = state,
+        modifier = modifier,
+        enter = enter,
+        exit = exit,
+        content = content,
+    )
+}
+
+/**
  * [MotionExpandCollapse] 的 [MutableTransitionState] 版本：调用方要自己控制初始状态
  * （例如按消息 id 重置、避免切换内容时闪一次动画）时用它。
  * 其余行为与 Boolean 版完全一致，内部按 targetState 委托过去。

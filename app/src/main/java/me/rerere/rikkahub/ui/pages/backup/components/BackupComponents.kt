@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.pages.backup.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -63,6 +65,7 @@ import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.fileSizeToString
@@ -280,9 +283,18 @@ internal fun <T> BackupFilesSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            when (state) {
+            val contentTransition = rememberContentTransition()
+            AnimatedContent(
+                targetState = state,
+                transitionSpec = {
+                    contentTransition.using(SizeTransform(clip = false))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "backupFilesContent",
+            ) { current ->
+            when (current) {
                 is UiState.Success -> {
-                    val files = state.data
+                    val files = current.data
                     if (files.isEmpty()) {
                         ExtensionEmptyState(
                             message = stringResource(R.string.setting_files_page_no_files),
@@ -319,7 +331,7 @@ internal fun <T> BackupFilesSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(R.string.backup_page_loading_failed, state.error.message ?: ""),
+                            text = stringResource(R.string.backup_page_loading_failed, current.error.message ?: ""),
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                         )
@@ -336,6 +348,7 @@ internal fun <T> BackupFilesSheet(
                 }
 
                 UiState.Idle -> {}
+            }
             }
         }
     }

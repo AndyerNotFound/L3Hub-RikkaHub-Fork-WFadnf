@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
 import android.graphics.Typeface
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -63,6 +65,7 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
@@ -159,6 +162,7 @@ private fun WorkspaceTerminalContent(
         .takeIf { it >= 0 }
         ?: 0
     val selectedTab = state.tabs.getOrNull(selectedIndex)
+    val contentTransition = rememberContentTransition()
 
     Surface(
         modifier = Modifier
@@ -180,37 +184,46 @@ private fun WorkspaceTerminalContent(
             ) {
                 BackButton()
                 Box(modifier = Modifier.weight(1f)) {
-                    if (selectedTab != null) {
-                        TopTabRow(
-                            selectedIndex = selectedIndex,
-                            minTabWidth = 160.dp,
-                        ) {
-                            state.tabs.forEach { tab ->
-                                key(tab.id) {
-                                    val isSelected = selectedTab.id == tab.id
-                                    TopTab(
-                                        selected = isSelected,
-                                        onClick = { onSelectTab(tab.id) },
-                                        label = tab.title ?: stringResource(R.string.workspace_terminal_tab, tab.number),
-                                        icon = HugeIcons.ComputerTerminal01,
-                                        labelModifier = if (isSelected) {
-                                            Modifier.basicMarquee(iterations = Int.MAX_VALUE)
-                                        } else {
-                                            Modifier
-                                        },
-                                        labelOverflow = if (isSelected) TextOverflow.Clip else TextOverflow.Ellipsis,
-                                        trailingAction = {
-                                            IconButton(onClick = { onCloseTab(tab.id) }, modifier = Modifier.size(48.dp)) {
-                                                Icon(
-                                                    imageVector = HugeIcons.Cancel01,
-                                                    contentDescription = stringResource(
-                                                        R.string.workspace_terminal_close_tab, tab.number,
-                                                    ),
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        },
-                                    )
+                    AnimatedContent(
+                        targetState = selectedTab != null,
+                        transitionSpec = {
+                            contentTransition.using(SizeTransform(clip = false))
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        label = "workspaceTerminalTabs",
+                    ) { hasTabs ->
+                        if (hasTabs) {
+                            TopTabRow(
+                                selectedIndex = selectedIndex,
+                                minTabWidth = 160.dp,
+                            ) {
+                                state.tabs.forEach { item ->
+                                    key(item.id) {
+                                        val isSelected = item.id == selectedTab?.id
+                                        TopTab(
+                                            selected = isSelected,
+                                            onClick = { onSelectTab(item.id) },
+                                            label = item.title ?: stringResource(R.string.workspace_terminal_tab, item.number),
+                                            icon = HugeIcons.ComputerTerminal01,
+                                            labelModifier = if (isSelected) {
+                                                Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                                            } else {
+                                                Modifier
+                                            },
+                                            labelOverflow = if (isSelected) TextOverflow.Clip else TextOverflow.Ellipsis,
+                                            trailingAction = {
+                                                IconButton(onClick = { onCloseTab(item.id) }, modifier = Modifier.size(48.dp)) {
+                                                    Icon(
+                                                        imageVector = HugeIcons.Cancel01,
+                                                        contentDescription = stringResource(
+                                                            R.string.workspace_terminal_close_tab, item.number,
+                                                        ),
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -227,35 +240,44 @@ private fun WorkspaceTerminalContent(
                     Text(text = "+", fontSize = 24.sp)
                 }
             }
-            if (selectedTab != null) {
-                WorkspaceTerminalTabContent(
-                    tab = selectedTab,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = when {
-                            root == null || state.isCreating || state.readiness == WorkspaceTerminalReadiness.Loading -> {
-                                stringResource(R.string.workspace_terminal_loading)
-                            }
-                            state.readiness == WorkspaceTerminalReadiness.NotInstalled -> {
-                                stringResource(R.string.workspace_terminal_not_installed)
-                            }
-                            state.errorMessage != null -> state.errorMessage
-                            else -> stringResource(R.string.workspace_terminal_no_tabs)
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            AnimatedContent(
+                targetState = selectedTab,
+                contentKey = { it?.id },
+                transitionSpec = {
+                    contentTransition.using(SizeTransform(clip = false))
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                label = "workspaceTerminalContent",
+            ) { tab ->
+                if (tab != null) {
+                    WorkspaceTerminalTabContent(
+                        tab = tab,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = when {
+                                root == null || state.isCreating || state.readiness == WorkspaceTerminalReadiness.Loading -> {
+                                    stringResource(R.string.workspace_terminal_loading)
+                                }
+                                state.readiness == WorkspaceTerminalReadiness.NotInstalled -> {
+                                    stringResource(R.string.workspace_terminal_not_installed)
+                                }
+                                state.errorMessage != null -> state.errorMessage
+                                else -> stringResource(R.string.workspace_terminal_no_tabs)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        )
+                    }
                 }
             }
         }

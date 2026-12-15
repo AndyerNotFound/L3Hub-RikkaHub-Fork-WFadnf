@@ -45,6 +45,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
@@ -265,6 +266,7 @@ internal fun WorkspaceFilesPane(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier)
                                 .clickable {
                                     if (entry.isDirectory) {
                                         path = entry.path

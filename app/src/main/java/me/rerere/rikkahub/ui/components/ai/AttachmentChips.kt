@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,8 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,7 +40,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -52,6 +55,9 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
 import me.rerere.ui.sketch.SketchDialog
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.rememberRevealEnterHorizontal
+import me.rerere.rikkahub.ui.theme.rememberRevealExitHorizontal
 import org.koin.compose.koinInject
 
 @Composable
@@ -126,6 +132,88 @@ internal fun MediaFileInputRow(
         )
     }
 
+    @Composable
+    fun Chip(part: UIMessagePart) {
+        when (part) {
+            is UIMessagePart.Image -> {
+                AttachmentChip(
+                    title = attachmentNameFromUrl(
+                        url = part.url,
+                        fallback = "image",
+                        displayNameByRelativePath = displayNameByRelativePath,
+                        displayNameByFileName = displayNameByFileName
+                    ),
+                    leading = {
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            AsyncImage(
+                                model = part.url,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    },
+                    onRemove = { removePart(part, part.url) },
+                    onClick = { previewing = part },
+                )
+            }
+
+            is UIMessagePart.Video -> {
+                AttachmentChip(
+                    title = attachmentNameFromUrl(
+                        url = part.url,
+                        fallback = "video",
+                        displayNameByRelativePath = displayNameByRelativePath,
+                        displayNameByFileName = displayNameByFileName
+                    ),
+                    leading = { AttachmentLeadingIcon(icon = HugeIcons.Video01) },
+                    onRemove = { removePart(part, part.url) }
+                )
+            }
+
+            is UIMessagePart.Audio -> {
+                AttachmentChip(
+                    title = attachmentNameFromUrl(
+                        url = part.url,
+                        fallback = "audio",
+                        displayNameByRelativePath = displayNameByRelativePath,
+                        displayNameByFileName = displayNameByFileName
+                    ),
+                    leading = { AttachmentLeadingIcon(icon = HugeIcons.MusicNote03) },
+                    onRemove = { removePart(part, part.url) }
+                )
+            }
+
+            is UIMessagePart.Document -> {
+                AttachmentChip(
+                    title = attachmentNameFromUrl(
+                        url = part.url,
+                        fallback = part.fileName,
+                        displayNameByRelativePath = displayNameByRelativePath,
+                        displayNameByFileName = displayNameByFileName
+                    ),
+                    leading = { AttachmentLeadingIcon(icon = HugeIcons.Files02) },
+                    onRemove = { removePart(part, part.url) }
+                )
+            }
+
+            else -> Unit
+        }
+    }
+
+    val attachmentParts = state.messageContent.filter {
+        it is UIMessagePart.Image || it is UIMessagePart.Video ||
+            it is UIMessagePart.Audio || it is UIMessagePart.Document
+    }
+    val animated = motionAnimationsEnabled()
+    val keys = attachmentKeys(attachmentParts)
+    var retained by remember { mutableStateOf(keys) }
+    val order = if (animated) attachmentOrder(retained, keys) else keys
+    val next = mutableListOf<AttachmentKey>()
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -133,78 +221,48 @@ internal fun MediaFileInputRow(
             .padding(horizontal = 6.dp, vertical = 6.dp)
             .horizontalScroll(rememberScrollState())
     ) {
-        state.messageContent.fastForEach { part ->
-            when (part) {
-                is UIMessagePart.Image -> {
-                    AttachmentChip(
-                        title = attachmentNameFromUrl(
-                            url = part.url,
-                            fallback = "image",
-                            displayNameByRelativePath = displayNameByRelativePath,
-                            displayNameByFileName = displayNameByFileName
-                        ),
-                        leading = {
-                            Surface(
-                                modifier = Modifier.size(34.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                AsyncImage(
-                                    model = part.url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        },
-                        onRemove = { removePart(part, part.url) },
-                        onClick = { previewing = part },
-                    )
+        order.forEach { rowKey ->
+            key(rowKey) {
+                val live = rowKey in keys
+                val visibility = remember(animated) {
+                    MutableTransitionState(!animated || rowKey in retained)
                 }
-
-                is UIMessagePart.Video -> {
-                    AttachmentChip(
-                        title = attachmentNameFromUrl(
-                            url = part.url,
-                            fallback = "video",
-                            displayNameByRelativePath = displayNameByRelativePath,
-                            displayNameByFileName = displayNameByFileName
-                        ),
-                        leading = { AttachmentLeadingIcon(icon = HugeIcons.Video01) },
-                        onRemove = { removePart(part, part.url) }
-                    )
+                visibility.targetState = live
+                if (!live && visibility.isIdle && !visibility.currentState) return@key
+                next.add(rowKey)
+                AnimatedVisibility(
+                    visibleState = visibility,
+                    enter = rememberRevealEnterHorizontal(),
+                    exit = rememberRevealExitHorizontal(),
+                ) {
+                    Chip(rowKey.part)
                 }
-
-                is UIMessagePart.Audio -> {
-                    AttachmentChip(
-                        title = attachmentNameFromUrl(
-                            url = part.url,
-                            fallback = "audio",
-                            displayNameByRelativePath = displayNameByRelativePath,
-                            displayNameByFileName = displayNameByFileName
-                        ),
-                        leading = { AttachmentLeadingIcon(icon = HugeIcons.MusicNote03) },
-                        onRemove = { removePart(part, part.url) }
-                    )
-                }
-
-                is UIMessagePart.Document -> {
-                    AttachmentChip(
-                        title = attachmentNameFromUrl(
-                            url = part.url,
-                            fallback = part.fileName,
-                            displayNameByRelativePath = displayNameByRelativePath,
-                            displayNameByFileName = displayNameByFileName
-                        ),
-                        leading = { AttachmentLeadingIcon(icon = HugeIcons.Files02) },
-                        onRemove = { removePart(part, part.url) }
-                    )
-                }
-
-                else -> Unit
             }
         }
     }
+    SideEffect { retained = next }
+}
+
+private data class AttachmentKey(val part: UIMessagePart, val occurrence: Int)
+
+private fun attachmentKeys(parts: List<UIMessagePart>): List<AttachmentKey> {
+    val counts = mutableMapOf<UIMessagePart, Int>()
+    return parts.map { part ->
+        val occurrence = counts[part] ?: 0
+        counts[part] = occurrence + 1
+        AttachmentKey(part, occurrence)
+    }
+}
+
+private fun attachmentOrder(
+    previous: List<AttachmentKey>,
+    current: List<AttachmentKey>,
+): List<AttachmentKey> {
+    val result = current.toMutableList()
+    previous.forEachIndexed { index, key ->
+        if (key !in current) result.add(index.coerceAtMost(result.size), key)
+    }
+    return result
 }
 
 @Composable

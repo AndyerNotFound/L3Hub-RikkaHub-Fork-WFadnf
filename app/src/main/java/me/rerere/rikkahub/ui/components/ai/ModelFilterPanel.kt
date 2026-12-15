@@ -19,6 +19,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.Settings02
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 
 @Composable
 internal fun ModelFilterPanel(
@@ -54,12 +55,14 @@ internal fun ModelFilterPanel(
             sections.forEach { (group, members) ->
                 val folded = collapsed[group] == true
                 item(key = if (group == null) "none" else "group:$group", span = { GridItemSpan(maxLineSpan) }) {
-                    ProviderGroupHeader(group, members.size, folded, Modifier.fillMaxWidth()) {
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    ProviderGroupHeader(group, members.size, folded, itemModifier.fillMaxWidth()) {
                         collapsed[group] = !folded
                     }
                 }
                 if (!folded) {
                     items(members, key = { it.id.toString() }) { provider ->
+                        val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
                         ProviderPianoCard(
                             provider = provider,
                             group = group,
@@ -67,6 +70,7 @@ internal fun ModelFilterPanel(
                             maximum = maximum,
                             selected = provider.id in filters.providers,
                             onClick = { onChange(filters.toggleProvider(provider.id)) },
+                            modifier = itemModifier,
                             onLongClick = { onOpenProvider(provider) },
                         )
                     }

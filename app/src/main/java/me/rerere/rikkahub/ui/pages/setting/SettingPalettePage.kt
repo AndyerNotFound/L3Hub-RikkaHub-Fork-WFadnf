@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -68,7 +69,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Copy01
@@ -88,6 +88,7 @@ import me.rerere.rikkahub.ui.components.ui.glassAssistChipColors
 import me.rerere.rikkahub.ui.components.ui.SheetSlidePages
 import me.rerere.rikkahub.ui.components.ui.glassFilterChipColors
 import me.rerere.rikkahub.ui.components.ui.switchItem
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.ColorProbeState
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -107,6 +108,7 @@ import me.rerere.rikkahub.ui.theme.findPalettePreset
 import me.rerere.rikkahub.ui.theme.formatHexColor
 import me.rerere.rikkahub.ui.theme.hexDigitCount
 import me.rerere.rikkahub.ui.theme.isCompleteHexColor
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.parseHexColor
 import me.rerere.rikkahub.ui.theme.roleColors
 import me.rerere.rikkahub.ui.theme.uiSlotsFrom
@@ -503,32 +505,34 @@ private fun PaletteEditSheet(
 
             Spacer(Modifier.height(8.dp))
 
-            if (mode == 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(
-                        colors = glassAssistChipColors(),
-                        onClick = { colors = colors.probe() },
-                        label = { Text(stringResource(R.string.setting_palette_page_fill_probe)) },
-                    )
-                    AssistChip(
-                        colors = glassAssistChipColors(),
-                        onClick = { colors = colors.filledWith(0xFFFF00FFL) },
-                        label = { Text(stringResource(R.string.setting_palette_page_fill_magenta)) },
-                    )
-                    AssistChip(
-                        colors = glassAssistChipColors(),
-                        onClick = { colors = colors.filledWith(0xFF000000L) },
-                        label = { Text(stringResource(R.string.setting_palette_page_fill_black)) },
+            MotionExpandCollapse(visible = mode == 1) {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(
+                            colors = glassAssistChipColors(),
+                            onClick = { colors = colors.probe() },
+                            label = { Text(stringResource(R.string.setting_palette_page_fill_probe)) },
+                        )
+                        AssistChip(
+                            colors = glassAssistChipColors(),
+                            onClick = { colors = colors.filledWith(0xFFFF00FFL) },
+                            label = { Text(stringResource(R.string.setting_palette_page_fill_magenta)) },
+                        )
+                        AssistChip(
+                            colors = glassAssistChipColors(),
+                            onClick = { colors = colors.filledWith(0xFF000000L) },
+                            label = { Text(stringResource(R.string.setting_palette_page_fill_black)) },
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        text = stringResource(R.string.setting_palette_page_fill_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = stringResource(R.string.setting_palette_page_fill_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -565,9 +569,11 @@ private fun PaletteEditSheet(
                 }
             }
 
-            if (previewOpen) {
-                PaletteScreenPreview(slots = effectiveSlots)
-                Spacer(Modifier.height(8.dp))
+            MotionExpandCollapse(visible = previewOpen) {
+                Column {
+                    PaletteScreenPreview(slots = effectiveSlots)
+                    Spacer(Modifier.height(8.dp))
+                }
             }
 
             var advancedOpen by rememberSaveable { mutableStateOf(false) }
@@ -601,6 +607,10 @@ private fun PaletteEditSheet(
                         val header = stringResource(group.labelRes())
                         if (group == PaletteGroup.ADVANCED) {
                             // 这一组在本项目里几乎没人引用，收起来免得面板太长
+                            val arrowRotation by motionFloatAsState(
+                                targetValue = if (advancedOpen) 90f else 0f,
+                                label = "paletteAdvancedArrow",
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -615,28 +625,40 @@ private fun PaletteEditSheet(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Icon(
-                                    imageVector = if (advancedOpen) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+                                    imageVector = HugeIcons.ArrowRight01,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .rotate(arrowRotation),
                                 )
                             }
-                            if (!advancedOpen) return@forEach
+                            MotionExpandCollapse(visible = advancedOpen) {
+                                Column {
+                                    roles.forEach { role ->
+                                        PaletteColorRow(
+                                            role = role,
+                                            argb = colors[role] ?: 0xFF000000L,
+                                            onClick = { editingRole = role },
+                                        )
+                                    }
+                                }
+                            }
                         } else {
                             Text(
                                 text = header,
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
                             )
+                            roles.forEach { role ->
+                                PaletteColorRow(
+                                    role = role,
+                                    argb = colors[role] ?: 0xFF000000L,
+                                    onClick = { editingRole = role },
+                                )
+                            }
+                        }
                     }
-                    roles.forEach { role ->
-                        PaletteColorRow(
-                            role = role,
-                            argb = colors[role] ?: 0xFF000000L,
-                            onClick = { editingRole = role },
-                        )
-                    }
-                }
                     }
                 },
             )

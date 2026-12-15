@@ -111,6 +111,7 @@ import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
 import me.rerere.rikkahub.data.model.GenerationPhase
 import me.rerere.rikkahub.service.ChatError
+import me.rerere.rikkahub.ui.components.message.StatusRows
 import me.rerere.rikkahub.ui.components.richtext.MaterialMarkdown
 import me.rerere.rikkahub.ui.components.ui.drawAppLogo
 import me.rerere.rikkahub.ui.components.ui.logoMorphShape
@@ -118,6 +119,7 @@ import me.rerere.rikkahub.ui.components.ui.rememberAppLogoLayers
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledIconButton
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.rikkahub.ui.style.TextButton
@@ -505,45 +507,59 @@ fun ChatFloatingPanel(
                     // 多个审批、横屏或大字体时放不下，中间这段滚动，标题和输入栏始终可见
                     // 队列开关只决定新消息收不收；已经压着的旧消息仍要显示（暂停时还要能继续）
                     val showQueue = state.queuedCount > 0
-                    if (state.preview.isNotEmpty() || state.pendingTools.isNotEmpty() || showQueue) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                    val hasBody = state.preview.isNotEmpty() || state.pendingTools.isNotEmpty() || showQueue
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        MotionExpandCollapse(
+                            visible = hasBody,
+                            modifier = Modifier.weight(1f, fill = false),
                         ) {
-                            if (state.preview.isNotEmpty()) {
-                                MessagePreview(
-                                    text = state.preview,
-                                    isReasoning = state.previewIsReasoning,
-                                    generating = state.generating,
-                                    maxHeight = previewHeight.dp,
-                                )
-                            }
-                            state.pendingTools.forEach { tool ->
-                                PendingToolCard(
-                                    tool = tool,
-                                    onApproval = { approved -> onToolApproval(tool.toolCallId, approved) },
-                                    onOpenConversation = onOpenConversation,
-                                )
-                            }
-                            if (showQueue) {
-                                QueueRow(
-                                    count = state.queuedCount,
-                                    paused = state.queuePaused,
-                                    onResume = onResumeQueue,
-                                )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                MotionExpandCollapse(visible = state.preview.isNotEmpty()) {
+                                    Box(Modifier.padding(bottom = 12.dp)) {
+                                        MessagePreview(
+                                            text = state.preview,
+                                            isReasoning = state.previewIsReasoning,
+                                            generating = state.generating,
+                                            maxHeight = previewHeight.dp,
+                                        )
+                                    }
+                                }
+                                StatusRows(
+                                    items = state.pendingTools,
+                                    id = { it.toolCallId },
+                                ) { _, tool ->
+                                    Box(Modifier.padding(bottom = 12.dp)) {
+                                        PendingToolCard(
+                                            tool = tool,
+                                            onApproval = { approved -> onToolApproval(tool.toolCallId, approved) },
+                                            onOpenConversation = onOpenConversation,
+                                        )
+                                    }
+                                }
+                                MotionExpandCollapse(visible = showQueue) {
+                                    Box(Modifier.padding(bottom = 12.dp)) {
+                                        QueueRow(
+                                            count = state.queuedCount,
+                                            paused = state.queuePaused,
+                                            onResume = onResumeQueue,
+                                        )
+                                    }
+                                }
                             }
                         }
+                        ReplyBar(
+                            conversationId = state.conversationId,
+                            generating = state.generating,
+                            queueEnabled = queueEnabled,
+                            onSend = onSend,
+                            onStop = onStop,
+                            onReplyFocusChanged = onReplyFocusChanged,
+                        )
                     }
-                    ReplyBar(
-                        conversationId = state.conversationId,
-                        generating = state.generating,
-                        queueEnabled = queueEnabled,
-                        onSend = onSend,
-                        onStop = onStop,
-                        onReplyFocusChanged = onReplyFocusChanged,
-                    )
                 }
             }
             // 手柄固定在面板的物理右下角。窗口锚点钉的是物理左边缘，拖右边这一侧才不会

@@ -69,6 +69,7 @@ import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.ChatFloatingTracker
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.service.InboxState
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import kotlin.uuid.Uuid
 
@@ -435,7 +436,10 @@ class ChatFloatingWindows(
         // wrapContent：内容不许铺满父容器。铺满时 wrap_content 的系统窗口会被撑到整块屏幕，
         // 窗口就是触摸区，窗口外的滑动和点击全被浮窗接走（“滑哪都在拖悬浮球”就是这么来的）
         RikkahubTheme(wrapContent = true) {
-            CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+            CompositionLocalProvider(
+                LocalUriHandler provides uriHandler,
+                LocalSettings provides settings,
+            ) {
                 state?.let { content(it, settings) }
             }
         }

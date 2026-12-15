@@ -687,3 +687,32 @@
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
+
+/* Route switches cross-fade when the router enables a view transition. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: 180ms cubic-bezier(0.2, 0, 0, 1) both route-fade-out;
+  }
+
+  ::view-transition-new(root) {
+    animation: 180ms cubic-bezier(0.2, 0, 0, 1) both route-fade-in;
+  }
+}
+
+@keyframes route-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes route-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

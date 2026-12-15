@@ -84,6 +84,8 @@ import me.rerere.rikkahub.ui.components.ui.WeekdayPickerDialog
 import me.rerere.rikkahub.ui.components.ui.glassSegmentedButtonColors
 import me.rerere.rikkahub.ui.components.ui.weekdayListLabel
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
+import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseWhen
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
@@ -171,7 +173,7 @@ fun ProviderGuardSettings(
         },
     )
 
-    if (showQuotaRefresh) {
+    MotionExpandCollapseWhen(visible = showQuotaRefresh) {
         ProviderQuotaRefreshCard(
             guard = guard,
             onGuardChange = ::update,
@@ -999,43 +1001,50 @@ private fun QuotaWindowSheet(
                     }
                 }
             }
-            Text(
-                text = stringResource(
-                    when (mode) {
-                        ProviderQuotaWindowMode.ROLLING ->
-                            R.string.setting_provider_guard_window_mode_rolling_desc
+            Column {
+                Text(
+                    text = stringResource(
+                        when (mode) {
+                            ProviderQuotaWindowMode.ROLLING ->
+                                R.string.setting_provider_guard_window_mode_rolling_desc
 
-                        ProviderQuotaWindowMode.FIXED ->
-                            R.string.setting_provider_guard_window_mode_fixed_desc
+                            ProviderQuotaWindowMode.FIXED ->
+                                R.string.setting_provider_guard_window_mode_fixed_desc
 
-                        ProviderQuotaWindowMode.FIRST_REQUEST ->
-                            R.string.setting_provider_guard_window_mode_first_request_desc
+                            ProviderQuotaWindowMode.FIRST_REQUEST ->
+                                R.string.setting_provider_guard_window_mode_first_request_desc
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                MotionExpandCollapse(visible = mode == ProviderQuotaWindowMode.FIXED) {
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        PickerRow(
+                            label = stringResource(R.string.setting_provider_guard_window_anchor_date),
+                            value = anchorDate.format(LOCK_DATE_FORMAT),
+                            onClick = {
+                                pickDate(context, anchorDate) {
+                                    anchorDate = it
+                                    anchorTouched = true
+                                }
+                            },
+                        )
+                        PickerRow(
+                            label = stringResource(R.string.setting_provider_guard_window_anchor_time),
+                            value = anchorTime.format(LOCK_TIME_FORMAT),
+                            onClick = {
+                                pickTime(context, anchorTime) {
+                                    anchorTime = it
+                                    anchorTouched = true
+                                }
+                            },
+                        )
                     }
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (mode == ProviderQuotaWindowMode.FIXED) {
-                PickerRow(
-                    label = stringResource(R.string.setting_provider_guard_window_anchor_date),
-                    value = anchorDate.format(LOCK_DATE_FORMAT),
-                    onClick = {
-                        pickDate(context, anchorDate) {
-                            anchorDate = it
-                            anchorTouched = true
-                        }
-                    },
-                )
-                PickerRow(
-                    label = stringResource(R.string.setting_provider_guard_window_anchor_time),
-                    value = anchorTime.format(LOCK_TIME_FORMAT),
-                    onClick = {
-                        pickTime(context, anchorTime) {
-                            anchorTime = it
-                            anchorTouched = true
-                        }
-                    },
-                )
+                }
             }
             Text(
                 text = stringResource(R.string.setting_provider_guard_window_disabled),

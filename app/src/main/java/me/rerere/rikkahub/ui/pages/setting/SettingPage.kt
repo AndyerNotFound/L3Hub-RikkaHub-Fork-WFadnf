@@ -70,6 +70,7 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.ColorMode
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.utils.joinQQGroup
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
@@ -140,16 +141,20 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         ) {
             if (settings.isNotConfigured()) {
                 item("setup", span = { GridItemSpan(maxLineSpan) }) {
-                    ProviderConfigWarningCard(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        onClick = { navController.navigate(Screen.QuickStart) }
-                    )
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    Box(itemModifier.fillMaxWidth()) {
+                        ProviderConfigWarningCard(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            onClick = { navController.navigate(Screen.QuickStart) }
+                        )
+                    }
                 }
             }
 
             if (localNetworkPermission?.allRequiredPermissionsGranted == false) {
                 item("localNetworkPermission", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    Box(itemModifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         LocalNetworkPermissionCard(permissionState = localNetworkPermission)
                     }
                 }
@@ -157,7 +162,8 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
 
             if (notificationPermission?.allRequiredPermissionsGranted == false) {
                 item("notificationPermission", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    Box(itemModifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         NotificationPermissionCard(permissionState = notificationPermission)
                     }
                 }
@@ -165,17 +171,23 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
 
             settingsSections.forEach { (section, entries) ->
                 item(key = section, span = { GridItemSpan(maxLineSpan) }) {
-                    SettingsSectionHeader(section.title) {
-                        if (section == SettingsSection.About) CommunityActions()
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    Box(itemModifier.fillMaxWidth()) {
+                        SettingsSectionHeader(section.title) {
+                            if (section == SettingsSection.About) CommunityActions()
+                        }
                     }
                 }
                 items(entries, key = { it }) { entry ->
-                    SettingsGridCard(
-                        entry = entry,
-                        icon = entry.icon ?: colorMode.icon(),
-                        subtitle = entry.subtitle(colorMode),
-                        onClick = { source -> openEntry(entry, source) },
-                    )
+                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
+                    Box(itemModifier.fillMaxWidth()) {
+                        SettingsGridCard(
+                            entry = entry,
+                            icon = entry.icon ?: colorMode.icon(),
+                            subtitle = entry.subtitle(colorMode),
+                            onClick = { source -> openEntry(entry, source) },
+                        )
+                    }
                 }
             }
         }

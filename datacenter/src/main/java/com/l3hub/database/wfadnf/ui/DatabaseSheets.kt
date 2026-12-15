@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,7 @@ import com.l3hub.database.wfadnf.core.SyncEngine
 import com.l3hub.database.wfadnf.core.formatTime
 import com.l3hub.database.wfadnf.ui.components.HubCardGroup
 import com.l3hub.database.wfadnf.ui.components.HubCardIcon
+import com.l3hub.database.wfadnf.ui.components.HubModalSheet
 import com.l3hub.database.wfadnf.ui.components.HubNote
 import com.l3hub.database.wfadnf.ui.components.HubStatusPill
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +84,7 @@ internal fun TableSheet(sheet: DbSheet.Table, onDismiss: () -> Unit) {
                 .onFailure { failure = it.message ?: it.javaClass.simpleName }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,7 +179,7 @@ internal fun ConversationSheet(sheet: DbSheet.Conversation, onDismiss: () -> Uni
                 .onFailure { failure = it.message ?: it.javaClass.simpleName }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -234,7 +234,7 @@ internal fun ConversationSheet(sheet: DbSheet.Conversation, onDismiss: () -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ObjectsSheet(objects: List<DbObjectInfo>, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -278,7 +278,7 @@ internal fun MirrorSheet(
     LaunchedEffect(folder.name) {
         withContext(Dispatchers.IO) { entries = runCatching { files(folder.name) }.getOrDefault(emptyList()) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HubModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
@@ -52,6 +54,7 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.theme.fixedMotionSpec
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.extractLatestThinkingTitle
 import me.rerere.rikkahub.utils.extractThinkingSummary
@@ -132,6 +135,12 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     val chatFontFamily = LocalTextStyle.current.fontFamily
     val labelStyle = stepLabelTextStyle.copy(fontFamily = chatFontFamily)
     val labelColor = stepLabelColor()
+    val titleState = when {
+        thinkingTitle != null -> ReasoningTitleState(ReasoningTitleKind.Summary, thinkingTitle)
+        showBoldTitle -> ReasoningTitleState(ReasoningTitleKind.Bold, boldTitle.orEmpty())
+        else -> ReasoningTitleState(ReasoningTitleKind.Placeholder)
+    }
+    val titleTransition = rememberContentTransition()
 
     ControlledChainOfThoughtStep(
         // 内容露不露只跟整组的展开走，所以这一行恒为展开、且自己不可收放
@@ -147,28 +156,37 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
             )
         },
         label = {
-            when {
-                thinkingTitle != null -> ReasoningTitleRow(
-                    title = thinkingTitle,
-                    loading = running,
-                    style = labelStyle,
-                    color = labelColor,
-                    showPrefix = style == ChainOfThoughtStyle.CARD,
-                )
+            AnimatedContent(
+                targetState = titleState,
+                contentKey = { it.kind },
+                transitionSpec = {
+                    titleTransition.using(SizeTransform(clip = false))
+                },
+                label = "reasoningTitle",
+            ) { current ->
+                when (current.kind) {
+                    ReasoningTitleKind.Summary -> ReasoningTitleRow(
+                        title = current.title.orEmpty(),
+                        loading = running,
+                        style = labelStyle,
+                        color = labelColor,
+                        showPrefix = style == ChainOfThoughtStyle.CARD,
+                    )
 
-                showBoldTitle -> ReasoningTitle(
-                    title = boldTitle!!,
-                    loading = true,
-                    style = labelStyle,
-                    color = labelColor,
-                )
+                    ReasoningTitleKind.Bold -> ReasoningTitle(
+                        title = current.title.orEmpty(),
+                        loading = true,
+                        style = labelStyle,
+                        color = labelColor,
+                    )
 
-                else -> Text(
-                    text = stringResource(R.string.deep_thinking),
-                    style = labelStyle,
-                    color = labelColor,
-                    modifier = Modifier.shimmer(isLoading = running),
-                )
+                    ReasoningTitleKind.Placeholder -> Text(
+                        text = stringResource(R.string.deep_thinking),
+                        style = labelStyle,
+                        color = labelColor,
+                        modifier = Modifier.shimmer(isLoading = running),
+                    )
+                }
             }
         },
         progress = ChainOfThoughtProgress(
@@ -235,6 +253,13 @@ private fun ReasoningContent(
 
 /** 标题滚动切换用多长 */
 private const val TITLE_ROLL_MILLIS = 420
+
+private enum class ReasoningTitleKind { Summary, Bold, Placeholder }
+
+private data class ReasoningTitleState(
+    val kind: ReasoningTitleKind,
+    val title: String? = null,
+)
 
 /**
  * 思考卡标题行：卡片样式的「深度思考 · 」这个前缀固定，后面接一段会滚动的短句；

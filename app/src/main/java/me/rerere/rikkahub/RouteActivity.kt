@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +104,7 @@ import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
@@ -301,6 +304,20 @@ open class RouteActivity : ComponentActivity() {
                     if (locked) launchLockActivity()
                 }
 
+                val lockFadeSpec = rememberEffectsSpec<Float>()
+                val lockProgress = remember { Animatable(0f) }
+                var lockDialogShown by remember { mutableStateOf(locked) }
+                LaunchedEffect(locked) {
+                    if (locked) {
+                        lockDialogShown = true
+                        lockProgress.animateTo(1f, lockFadeSpec)
+                    } else if (lockDialogShown) {
+                        lockProgress.animateTo(0f, lockFadeSpec)
+                        lockDialogShown = false
+                    }
+                }
+
+                // 启动占位与正式内容底色相同，直接切换能更早挂载首屏，不再加过渡。
                 if (awaitingSettings) {
                     Box(
                         modifier = Modifier
@@ -320,7 +337,7 @@ open class RouteActivity : ComponentActivity() {
                         AppRoutes()
                     }
                 }
-                if (locked) {
+                if (locked || lockDialogShown) {
                     Dialog(
                         onDismissRequest = {},
                         properties = DialogProperties(
@@ -330,7 +347,19 @@ open class RouteActivity : ComponentActivity() {
                             decorFitsSystemWindows = false,
                         ),
                     ) {
-                        AppLockScreen(onUnlock = ::launchLockActivity)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val progress = lockProgress.value.coerceIn(0f, 1f)
+                                    alpha = progress
+                                    val scale = 0.94f + 0.06f * progress
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                        ) {
+                            AppLockScreen(onUnlock = ::launchLockActivity)
+                        }
                     }
                 }
             }

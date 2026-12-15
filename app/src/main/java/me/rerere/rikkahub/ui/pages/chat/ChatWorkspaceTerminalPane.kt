@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +43,7 @@ import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceTerminalTabsSta
 import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import org.koin.compose.koinInject
 
 /**
@@ -86,6 +89,7 @@ internal fun WorkspaceTerminalPane(
     }
     val selectedTab = state.tabs.firstOrNull { it.id == state.selectedTabId }
         ?: state.tabs.firstOrNull()
+    val contentTransition = rememberContentTransition()
     var tabMenuExpanded by remember { mutableStateOf(false) }
 
     Column(
@@ -167,40 +171,50 @@ internal fun WorkspaceTerminalPane(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            if (selectedTab != null) {
-                // 终端固定深色：外层主题可能是亮色，嵌套一层只换配色，不再叠一次界面缩放
-                RikkahubTheme(colorMode = ColorMode.DARK, applyUiScale = false) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = Color.Black,
-                    ) {
-                        WorkspaceTerminalTabContent(
-                            tab = selectedTab,
+            AnimatedContent(
+                targetState = selectedTab,
+                contentKey = { it?.id },
+                transitionSpec = {
+                    contentTransition.using(SizeTransform(clip = false))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "workspaceTerminalPaneContent",
+            ) { tab ->
+                if (tab != null) {
+                    // 终端固定深色：外层主题可能是亮色，嵌套一层只换配色，不再叠一次界面缩放
+                    RikkahubTheme(colorMode = ColorMode.DARK, applyUiScale = false) {
+                        Surface(
                             modifier = Modifier.fillMaxSize(),
+                            color = Color.Black,
+                        ) {
+                            WorkspaceTerminalTabContent(
+                                tab = tab,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = when {
+                                state.isCreating ||
+                                    state.readiness == WorkspaceTerminalReadiness.Loading ->
+                                    stringResource(R.string.workspace_terminal_loading)
+
+                                state.readiness == WorkspaceTerminalReadiness.NotInstalled ->
+                                    stringResource(R.string.workspace_terminal_not_installed)
+
+                                else -> stringResource(R.string.workspace_terminal_no_tabs)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = when {
-                            state.isCreating ||
-                                state.readiness == WorkspaceTerminalReadiness.Loading ->
-                                stringResource(R.string.workspace_terminal_loading)
-
-                            state.readiness == WorkspaceTerminalReadiness.NotInstalled ->
-                                stringResource(R.string.workspace_terminal_not_installed)
-
-                            else -> stringResource(R.string.workspace_terminal_no_tabs)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
