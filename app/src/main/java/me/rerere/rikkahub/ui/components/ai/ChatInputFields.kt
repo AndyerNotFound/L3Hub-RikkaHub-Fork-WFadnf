@@ -78,6 +78,7 @@ import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.files.importChatUpload
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionContext
@@ -145,11 +146,8 @@ internal fun TextInputRow(
                         transferableContent.consume { item ->
                             val uri = item.uri
                             if (uri != null) {
-                                state.addImages(
-                                    filesManager.createChatFilesByContents(
-                                        listOf(uri)
-                                    )
-                                )
+                                val part = filesManager.importChatUpload(uri) ?: return@consume false
+                                state.insertAttachments(listOf(part))
                             }
                             uri != null
                         }
@@ -274,6 +272,7 @@ internal fun TextInputRow(
         }
         TextField(
             state = state.textContent,
+            outputTransformation = attachmentTransformation(state),
             contentPadding = editorPadding,
             modifier = Modifier
                 .fillMaxWidth()

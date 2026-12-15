@@ -49,6 +49,7 @@ import me.rerere.ai.ui.metadataAs
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
+import me.rerere.ai.util.audioMimeType
 import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.encodeMedia
 import me.rerere.ai.util.json
@@ -449,7 +450,7 @@ internal class InteractionsAPI(
         is UIMessagePart.Audio -> encodeBase64(false).getOrNull()?.let { base64Data ->
             buildJsonObject {
                 put("type", "audio")
-                put("mime_type", "audio/mp3")
+                put("mime_type", audioMimeType())
                 put("data", base64Data)
             }
         }

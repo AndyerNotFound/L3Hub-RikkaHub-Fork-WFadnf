@@ -118,6 +118,7 @@ internal fun ComposerRow(
     progress: State<Float>,
     mic: Boolean,
     recording: Boolean,
+    audioInput: Boolean,
     toggleMic: () -> Unit,
     cancel: () -> Unit,
     send: () -> Unit,
@@ -133,9 +134,9 @@ internal fun ComposerRow(
     field: @Composable (Dp, Dp) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sending = reveal(actions.send)
+        val sending = reveal(actions.send && !recording)
         val recordingSlot = reveal(mic)
-        val interrupt = reveal(actions.interject)
+        val interrupt = reveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
         val unit = 48.dp
         val right = unit + (unit + 2.dp) * extras
@@ -167,7 +168,7 @@ internal fun ComposerRow(
                 JoinedAction(
                     unit * recordingSlot, false, sending == 0f, toggleMic,
                     hold = toggleMic, enabled = mic, toggled = recording,
-                ) { Icon(HugeIcons.Voice, stringResource(R.string.asr_button_content_description)) }
+                ) { Icon(HugeIcons.Voice, stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)) }
             }
             if (sending > 0f) {
                 Spacer(Modifier.width(2.dp * sending))

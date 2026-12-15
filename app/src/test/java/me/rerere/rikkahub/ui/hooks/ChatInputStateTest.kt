@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.hooks
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.text.TextRange
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import me.rerere.ai.ui.UIMessagePart
@@ -97,7 +98,7 @@ class ChatInputStateTest {
         assertEquals(state.getContents(), restored.getContents())
 
         val withAttachments = editing(listOf(UIMessagePart.Text("answer"), image))
-        withAttachments.messageContent = withAttachments.messageContent + added
+        withAttachments.insertAttachments(listOf(added))
         val draft = withAttachments.toDraft()
         val restoredAttachments = ChatInputState().apply { restoreDraft(draft) }
 
@@ -134,7 +135,7 @@ class ChatInputStateTest {
         val original = UIMessagePart.Image("file:///old.png")
         val added = UIMessagePart.Image("file:///new.png")
         val state = editing(listOf(UIMessagePart.Text("answer"), original))
-        state.messageContent = state.messageContent + added
+        state.insertAttachments(listOf(added))
 
         state.exitEditing()
         state.setMessageText("suggestion")
@@ -142,5 +143,35 @@ class ChatInputStateTest {
         assertFalse(state.isEditing())
         assertEquals(listOf(UIMessagePart.Text("suggestion"), added), state.getContents())
         assertEquals(setOf(added.url), state.toDraft().ownedFileUrls())
+    }
+
+    @Test
+    fun `insert replaces selection and preserves repeated files across drafts and editing`() {
+        val state = ChatInputState()
+        state.setMessageText("前🙂abc后")
+        state.textContent.edit { selection = TextRange(6, 3) }
+        val audio = UIMessagePart.Audio("file:///voice.wav")
+        val image = UIMessagePart.Image("file:///photo.png")
+        state.insertAttachments(listOf(audio, image, audio, image))
+        val expected = listOf(UIMessagePart.Text("前🙂"), audio, image, audio, image, UIMessagePart.Text("后"))
+        assertEquals(expected, state.getContents())
+        assertEquals(TextRange(7), state.textContent.selection)
+        assertEquals("前🙂后", state.toDraft().text)
+        val restored = ChatInputState()
+        restored.restoreDraft(JsonInstant.decodeFromString<ChatDraft>(JsonInstant.encodeToString(state.toDraft())))
+        assertEquals(expected, restored.getContents())
+        assertEquals(expected, editing(expected).getContents())
+        restored.textContent.edit { replace(4, 5, "") }
+        assertEquals(listOf(audio, audio, image), restored.messageContent)
+        restored.clearText()
+        assertEquals(listOf(audio, audio, image), restored.getContents())
+    }
+
+    @Test
+    fun `old draft without offsets and private use text round trip`() {
+        val image = UIMessagePart.Image("file:///photo.png")
+        val state = ChatInputState()
+        state.restoreDraft(ChatDraft(text = "\uE000hello", parts = listOf(image)))
+        assertEquals(listOf(UIMessagePart.Text("\uE000hello"), image), state.getContents())
     }
 }

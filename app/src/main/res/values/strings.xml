@@ -257,7 +257,8 @@
   <string name="chain_of_thought_show_more_steps">Show %d more steps</string>
   <string name="chat_input_placeholder">Chat with AI</string>
   <string name="chat_input_placeholder_expanded">Describe your idea to %1$s…</string>
-  <string name="chat_input_unsupported_file_type">Unsupported file type: %s</string>
+  <string name="chat_record_audio">Record audio attachment</string>
+  <string name="chat_record_failed">Could not record audio</string>
   <string name="chat_input_file_read_failed">Failed to read file: %s</string>
   <string name="chat_message_add_favorite">Add Favorite</string>
   <string name="chat_message_remove_favorite">Remove Favorite</string>

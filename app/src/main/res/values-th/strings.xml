@@ -182,7 +182,6 @@
   <string name="backup_page_s3_backup">การสำรองข้อมูล S3</string>
   <string name="chain_of_thought_show_more_steps">แสดงอีก %d ขั้นตอน</string>
   <string name="chat_input_placeholder">แชทกับ AI</string>
-  <string name="chat_input_unsupported_file_type">ไม่รองรับประเภทไฟล์: %s</string>
   <string name="chat_input_file_read_failed">ไม่สามารถอ่านไฟล์ได้: %s</string>
   <string name="chat_message_add_favorite">เพิ่มในรายการโปรด</string>
   <string name="chat_message_remove_favorite">นำออกจากรายการโปรด</string>

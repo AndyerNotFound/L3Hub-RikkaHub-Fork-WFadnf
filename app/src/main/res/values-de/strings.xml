@@ -208,7 +208,6 @@
   <string name="chain_of_thought_collapse">Einklappen</string>
   <string name="chain_of_thought_show_more_steps">%d weitere Schritte anzeigen</string>
   <string name="chat_input_placeholder">Mit KI chatten</string>
-  <string name="chat_input_unsupported_file_type">Nicht unterstützter Dateityp: %s</string>
   <string name="chat_input_file_read_failed">Datei konnte nicht gelesen werden: %s</string>
   <string name="chat_message_add_favorite">Zu Favoriten hinzufügen</string>
   <string name="chat_message_remove_favorite">Aus Favoriten entfernen</string>

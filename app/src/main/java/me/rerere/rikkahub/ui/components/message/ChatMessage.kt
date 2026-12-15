@@ -12,27 +12,20 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -42,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -73,14 +64,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
-import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
-import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -108,10 +96,9 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.File02
-import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.MusicNote03
-import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ai.InlineUserAttachments
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
@@ -1173,10 +1160,6 @@ private fun Modifier.collapsibleContentHeight(
     }
 }
 
-/**
- * 用户消息：附件和文本放在同一个气泡里，附件用和输入框预览一样的矩形卡片。
- * 超过三个时只画前三个，第三个后面标出还剩几个。
- */
 @Composable
 private fun UserMessageContent(
     parts: List<UIMessagePart>,
@@ -1191,13 +1174,10 @@ private fun UserMessageContent(
     selected: Boolean = false,
 ) {
     val settings = LocalSettings.current.displaySetting
-    val attachments = remember(parts) {
-        parts.filter { it.isAttachmentPart() }
-    }
-    val texts = remember(parts) {
-        parts.filterIsInstance<UIMessagePart.Text>().filter { it.text.isNotBlank() }
-    }
-    if (attachments.isEmpty() && texts.isEmpty()) return
+    // Keep formatted blocks in the Markdown renderer. Short prose and attachments
+    // share one text layout, so chips can wrap in the middle of a sentence.
+    val runs = remember(parts) { userMessageRuns(parts) }
+    if (runs.isEmpty()) return
 
     ChatMessageBubble(
         role = MessageRole.USER,
@@ -1214,19 +1194,22 @@ private fun UserMessageContent(
             .padding(start = adaptiveHorizontalPaddingValue(24.dp)),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (attachments.isNotEmpty()) {
-                // 卡片自带点击，会先把 down 事件消费掉，气泡外层就收不到长按了；
-                // 长按一并挂在卡片上，点图片消息也能拉出菜单
-                UserAttachmentTiles(attachments = attachments, onLongClick = onLongClick)
+            runs.forEach { run ->
+                if (run.any { it.isAttachmentPart() }) {
+                    InlineUserAttachments(run) { text ->
+                        text.replaceRegexes(assistant = assistant, scope = AssistantAffectScope.USER, visual = true)
+                    }
+                } else {
+                    run.filterIsInstance<UIMessagePart.Text>().forEach { text ->
+                        CollapsibleUserMessageText(
+                            text = text.text,
+                            assistant = assistant,
+                            onClickCitation = onClickCitation,
+                        )
+                    }
+                }
             }
             UserMessageOcrResults(parts = parts)
-            texts.forEach { text ->
-                CollapsibleUserMessageText(
-                    text = text.text,
-                    assistant = assistant,
-                    onClickCitation = onClickCitation,
-                )
-            }
         }
     }
 }
@@ -1331,141 +1314,23 @@ private fun UIMessagePart.attachmentUrl(): String? = when (this) {
 /** 是否为用户附件部件 */
 private fun UIMessagePart.isAttachmentPart(): Boolean = attachmentUrl() != null
 
-/** 附件卡片的标题：文档取文件名，其余取路径末段，再退化为类型名 */
-private fun UIMessagePart.attachmentTitle(url: String): String = when (this) {
-    is UIMessagePart.Document -> fileName.ifBlank { url.substringAfterLast('/') }
-    else -> url.substringAfterLast('/').ifBlank {
-        when (this) {
-            is UIMessagePart.Image -> "image"
-            is UIMessagePart.Video -> "video"
-            is UIMessagePart.Audio -> "audio"
-            else -> "file"
-        }
-    }
-}
 
-@Composable
-private fun UserAttachmentTiles(
-    attachments: List<UIMessagePart>,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val visible = attachments.take(3)
-    val hiddenCount = (attachments.size - visible.size).coerceAtLeast(0)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        visible.forEachIndexed { index, part ->
-            val more = if (index == visible.lastIndex) hiddenCount else 0
-            if (part is UIMessagePart.Video) {
-                ChatVideoAttachment(part.url) { play, thumbnail, _ ->
-                    UserAttachmentTile(
-                        part = part,
-                        moreCount = more,
-                        onClick = play,
-                        onLongClick = onLongClick,
-                        videoThumbnail = thumbnail,
-                    )
-                }
-            } else {
-                UserAttachmentTile(
-                    part = part,
-                    moreCount = more,
-                    onClick = {
-                        val url = part.attachmentUrl()
-                        if (!url.isNullOrBlank()) context.openLocalFile(url)
-                    },
-                    onLongClick = onLongClick,
-                )
+private fun userMessageRuns(parts: List<UIMessagePart>): List<List<UIMessagePart>> = buildList {
+    val inline = mutableListOf<UIMessagePart>()
+    fun flush() {
+        if (inline.isNotEmpty()) add(inline.toList())
+        inline.clear()
+    }
+    for (part in parts) {
+        when {
+            part.isAttachmentPart() -> inline.add(part)
+            part !is UIMessagePart.Text || part.text.isEmpty() -> continue
+            part.text.length > 256 || part.text.any { it in "\n`*[]<>#~" } || "://" in part.text -> {
+                flush()
+                add(listOf(part))
             }
+            else -> inline.add(part)
         }
     }
-}
-
-@Composable
-private fun UserAttachmentTile(
-    part: UIMessagePart,
-    moreCount: Int,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    videoThumbnail: File? = null,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val partUrl = part.attachmentUrl().orEmpty()
-    val title = part.attachmentTitle(partUrl)
-    Surface(
-        // 用带 onClick 的 Surface 时它自带 48dp 最小触控尺寸，换成分开挂手势后要自己补回来
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onLongClick = onLongClick,
-                onClick = onClick,
-            ),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-    ) {
-        Row(
-            modifier = Modifier
-                .height(44.dp)
-                .padding(start = 8.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                when (part) {
-                    is UIMessagePart.Image -> AsyncImage(
-                        model = part.url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    is UIMessagePart.Video -> if (videoThumbnail == null) {
-                        Icon(HugeIcons.Video01, null, Modifier.size(18.dp))
-                    } else {
-                        AsyncImage(
-                            model = videoThumbnail, contentDescription = null,
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                        )
-                    }
-                    is UIMessagePart.Audio -> Icon(HugeIcons.MusicNote03, null, Modifier.size(18.dp))
-                    else -> Icon(HugeIcons.Files02, null, Modifier.size(18.dp))
-                }
-                if (moreCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "+$moreCount",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.SansSerif,
-                            ),
-                            color = Color.White,
-                        )
-                    }
-                }
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 180.dp),
-            )
-        }
-    }
+    flush()
 }

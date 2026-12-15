@@ -935,7 +935,7 @@ private fun ChatPageContent(
             },
             onSendAsGuidance = {
                 if (queueEditor != null) return@ChatInput
-                val text = state.inputState.textContent.text.toString().trim()
+                val text = state.inputState.plainText().trim()
                 if (text.isNotEmpty()) {
                     state.vm.addGuidance(title = "", content = text, mode = GuidanceMode.SINGLE)
                     state.inputState.clearText()

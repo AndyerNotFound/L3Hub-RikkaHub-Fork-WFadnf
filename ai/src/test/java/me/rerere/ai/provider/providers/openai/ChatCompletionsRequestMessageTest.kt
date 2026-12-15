@@ -61,6 +61,18 @@ class ChatCompletionsRequestMessageTest {
         ) as JsonArray
     }
 
+    @Test
+    fun audioDoesNotDisappearInSingleTextFastPath() {
+        val message = UIMessage(
+            role = MessageRole.USER,
+            parts = listOf(UIMessagePart.Audio("file:///voice.wav"), UIMessagePart.Text("after")),
+        )
+        val content = invokeBuildMessages(listOf(message)).single().jsonObject.getValue("content").jsonArray
+        assertEquals(2, content.size)
+        assertEquals("[Audio attachment omitted]", content.first().jsonObject.getValue("text").jsonPrimitive.content)
+        assertEquals("after", content.last().jsonObject.getValue("text").jsonPrimitive.content)
+    }
+
     private fun invokeParseMessage(message: JsonObject): UIMessage {
         val method = ChatCompletionsAPI::class.java.getDeclaredMethod(
             "parseMessage",

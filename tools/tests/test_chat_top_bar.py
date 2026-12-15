@@ -183,8 +183,8 @@ class ChatTopBarTest(unittest.TestCase):
             ["Search", "TakePicture", "PickAlbum", "PickFile", "PickAudio"],
             [line.split(")", 1)[0] for line in row.split("launch(actions.on")[1:]],
         )
-        self.assertIn("is ProviderSetting.Google", row)
-        self.assertNotIn("Row(", row)
+        self.assertIn("model?.inputModalities?.contains(Modality.AUDIO)", row)
+        self.assertNotRegex(row, r"\bRow\(")
         self.assertIn("Column(verticalArrangement", row)
         self.assertEqual(row.count("ActionMenuItem("), 5)
 
@@ -194,8 +194,11 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("PickVisualMedia.ImageAndVideo", picker)
         self.assertIn("isOrderedSelection = true", picker)
         self.assertIn("ImageUtils.isAnimatedImage", picker)
-        self.assertIn("UIMessagePart.Video(", picker)
-        self.assertIn("UIMessagePart.Image(", picker)
+        self.assertIn("filesManager.importChatUpload(it)", picker)
+        upload = (UI.parent / "data/files/ChatUpload.kt").read_text()
+        self.assertIn("UIMessagePart.Video(", upload)
+        self.assertIn("UIMessagePart.Image(", upload)
+        self.assertIn("else -> UIMessagePart.Document(", upload)
         self.assertNotIn("onPickVideo", picker)
         self.assertNotIn("onPickImage", picker)
 

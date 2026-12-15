@@ -15,6 +15,8 @@ data class ChatDraft(
     val editingMessageId: Uuid? = null,
     val editingParts: List<UIMessagePart>? = null,
     val editingReasoning: String? = null,
+    // UTF-16 offsets in plain text. Older drafts have all attachments at the end.
+    val partOffsets: List<Int> = emptyList(),
 ) {
     fun isEmpty(): Boolean = text.isBlank() && parts.isEmpty() && editingMessageId == null
 
@@ -24,6 +26,10 @@ data class ChatDraft(
     /** 被编辑的消息已经不在了：保留输入的文字和新加的附件，退出编辑 */
     fun withoutEditing(): ChatDraft {
         val original = editingParts.orEmpty()
-        return ChatDraft(text = text, parts = parts.filter { it !in original })
+        return ChatDraft(
+            text = text,
+            parts = parts.filter { it !in original },
+            partOffsets = partOffsets.filterIndexed { index, _ -> parts.getOrNull(index) !in original },
+        )
     }
 }

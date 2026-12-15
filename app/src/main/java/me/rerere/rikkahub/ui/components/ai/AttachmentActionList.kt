@@ -6,17 +6,15 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.Modality
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
-import me.rerere.rikkahub.ui.context.LocalSettings
 
 /** The same fixed actions live in exactly one of the two attachment menus. */
 @Composable
@@ -27,9 +25,10 @@ internal fun AttachmentActionList(
     launch: (() -> Unit) -> Unit,
 ) {
     val search = searchModeOf(assistant.enableWebSearch, model)
-    val audio = model?.findProvider(LocalSettings.current.providers) is ProviderSetting.Google
+    val audio = model?.inputModalities?.contains(Modality.AUDIO) == true
     val count = if (audio) 5 else 4
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        if (actions.inputState.messageContent.isNotEmpty()) MediaFileInputRow(actions.inputState)
         ActionMenuItem(0, count, stringResource(R.string.search_ability_search), search.icon()) {
             launch(actions.onSearch)
         }

@@ -68,7 +68,7 @@ internal fun MediaFileInputRow(
     }
 
     fun removePart(part: UIMessagePart, url: String) {
-        state.messageContent = state.messageContent.filterNot { it == part }
+        state.removeAttachment(part)
         if (state.shouldDeleteFileOnRemove(part)) {
             filesManager.deleteChatFiles(listOf(url.toUri()))
         }
@@ -90,9 +90,7 @@ internal fun MediaFileInputRow(
                         filesManager.deleteChatFiles(listOf(uri))
                         return@launch
                     }
-                    state.messageContent = state.messageContent.map {
-                        if (it == part) UIMessagePart.Image(uri.toString()) else it
-                    }
+                    state.replaceAttachment(part, UIMessagePart.Image(uri.toString()))
                     if (state.shouldDeleteFileOnRemove(part)) {
                         filesManager.deleteChatFiles(listOf(part.url.toUri()))
                     }

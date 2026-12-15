@@ -119,6 +119,16 @@ fun UIMessagePart.Video.encodeMedia(withPrefix: Boolean = true): Result<EncodedM
     )
 }
 
+fun UIMessagePart.Audio.audioMimeType(): String = when (url.substringAfterLast('.', "").lowercase()) {
+    "wav" -> "audio/wav"
+    "mp3" -> "audio/mpeg"
+    "m4a" -> "audio/mp4"
+    "ogg" -> "audio/ogg"
+    "flac" -> "audio/flac"
+    "aac" -> "audio/aac"
+    else -> "application/octet-stream"
+}
+
 fun UIMessagePart.Audio.encodeBase64(withPrefix: Boolean = true): Result<String> = runCatching {
     when {
         this.url.startsWith("file://") -> {
@@ -129,7 +139,7 @@ fun UIMessagePart.Audio.encodeBase64(withPrefix: Boolean = true): Result<String>
                 throw IllegalArgumentException("File does not exist: ${this.url}")
             }
             val encoded = file.encodeToBase64Streaming()
-            if (withPrefix) "data:audio/mp3;base64,$encoded" else encoded
+            if (withPrefix) "data:${audioMimeType()};base64,$encoded" else encoded
         }
 
         else -> throw IllegalArgumentException("Unsupported URL format: $url")

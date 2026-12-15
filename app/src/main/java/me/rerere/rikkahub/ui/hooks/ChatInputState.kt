@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.hooks
 import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +14,18 @@ import kotlin.uuid.Uuid
 class ChatInputState {
     val textContent = TextFieldState()
     internal var requestGuidanceFocus by mutableStateOf(false)
-    var messageContent by mutableStateOf(listOf<UIMessagePart>())
+    // One UTF-16 unit per attachment so cursor movement, backspace and undo are atomic.
+    // Keep deleted entries until the session ends: undo may restore their markers.
+    internal var markers by mutableStateOf(emptyMap<Char, UIMessagePart>())
+        private set
+    val messageContent: List<UIMessagePart>
+        get() {
+            val lookup = markers
+            return if (lookup.isEmpty()) emptyList() else textContent.text.mapNotNull { lookup[it] }
+        }
+
+    fun plainText(): String = toDraft().text
+
     var editingMessage by mutableStateOf<Uuid?>(null)
 
     /** 编辑中的消息允许改思考内容时不为 null，见 [setContents] */
@@ -25,7 +37,7 @@ class ChatInputState {
     fun clearInput() {
         requestGuidanceFocus = false
         textContent.setTextAndPlaceCursorAtEnd("")
-        messageContent = emptyList()
+        markers = emptyMap()
         editingMessage = null
         editingReasoning = null
         editingParts = null
@@ -34,7 +46,7 @@ class ChatInputState {
 
     /** 只清文字，附件留在输入框里：引导只取文字，连着把图一块清掉等于悄悄丢了附件 */
     fun clearText() {
-        textContent.setTextAndPlaceCursorAtEnd("")
+        textContent.setTextAndPlaceCursorAtEnd(textContent.text.toString().filter { it in markers })
     }
 
     fun isEditing() = editingMessage != null
@@ -42,24 +54,51 @@ class ChatInputState {
     /** 退出编辑，保留输入的文字和新加的附件；原消息的附件仍归原消息 */
     fun exitEditing() {
         val original = editingParts.orEmpty()
-        messageContent = messageContent.filter { it !in original }
+        textContent.setTextAndPlaceCursorAtEnd(textContent.text.toString().filterNot { markers[it] in original })
+        markers = markers.filterValues { it !in original }
         editingMessage = null
         editingReasoning = null
         editingParts = null
         editingAttachmentUrls = emptySet()
     }
 
-    fun toDraft(): ChatDraft = ChatDraft(
-        text = textContent.text.toString(),
-        parts = messageContent,
-        editingMessageId = editingMessage,
-        editingParts = editingParts.takeIf { editingMessage != null },
-        editingReasoning = editingReasoning?.text?.toString(),
-    )
+    fun toDraft(): ChatDraft {
+        val parts = mutableListOf<UIMessagePart>()
+        val offsets = mutableListOf<Int>()
+        val lookup = markers
+        val text = if (lookup.isEmpty()) textContent.text.toString() else buildString {
+            for (ch in textContent.text) {
+                val part = lookup[ch]
+                if (part == null) append(ch) else {
+                    offsets.add(length)
+                    parts.add(part)
+                }
+            }
+        }
+        return ChatDraft(
+            text = text,
+            parts = parts,
+            partOffsets = offsets,
+            editingMessageId = editingMessage,
+            editingParts = editingParts.takeIf { editingMessage != null },
+            editingReasoning = editingReasoning?.text?.toString(),
+        )
+    }
 
     fun restoreDraft(draft: ChatDraft) {
-        textContent.setTextAndPlaceCursorAtEnd(draft.text)
-        messageContent = draft.parts
+        markers = emptyMap()
+        // Legacy editing drafts also carried tool calls and signed reasoning in parts.
+        val tokens = register(draft.parts.filter { it.attachmentUrlOrNull() != null }, draft.text)
+        textContent.setTextAndPlaceCursorAtEnd(buildString {
+            var last = 0
+            tokens.forEachIndexed { index, token ->
+                val offset = (draft.partOffsets.getOrNull(index) ?: draft.text.length).coerceIn(last, draft.text.length)
+                append(draft.text, last, offset)
+                append(token)
+                last = offset
+            }
+            append(draft.text, last, draft.text.length)
+        })
         editingMessage = draft.editingMessageId
         editingParts = draft.editingParts
         editingAttachmentUrls = draft.editingParts.orEmpty().mapNotNull { it.attachmentUrlOrNull() }.toSet()
@@ -67,7 +106,8 @@ class ChatInputState {
     }
 
     fun setMessageText(text: String) {
-        textContent.setTextAndPlaceCursorAtEnd(text)
+        val attachments = textContent.text.toString().filter { it in markers }
+        textContent.setTextAndPlaceCursorAtEnd(if (text.any { it in markers }) text else text + attachments)
     }
 
     // 追加到已有文本之后；已有内容且不以换行结尾时自动补一个换行
@@ -82,106 +122,101 @@ class ChatInputState {
     }
 
     fun setContents(contents: List<UIMessagePart>) {
-        val lastTextIndex = contents.indexOfLast { it is UIMessagePart.Text }
-        val text = if (lastTextIndex >= 0) {
-            (contents[lastTextIndex] as UIMessagePart.Text).text
-        } else {
-            ""
-        }
-        textContent.setTextAndPlaceCursorAtEnd(text)
         val reasoning = contents.editableReasoningOrNull()
+        // Keep signed reasoning and tool calls outside the editable buffer.
+        val complex = contents.any { it !is UIMessagePart.Text && it.attachmentUrlOrNull() == null }
+        val editable = if (complex) {
+            val lastText = contents.indexOfLast { it is UIMessagePart.Text }
+            contents.filterIndexed { index, part -> index == lastText || part.attachmentUrlOrNull() != null }
+        } else contents
+        markers = emptyMap()
+        val tokens = register(
+            editable.filterNot { it is UIMessagePart.Text },
+            editable.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text },
+        )
+        textContent.setTextAndPlaceCursorAtEnd(buildString {
+            var index = 0
+            editable.forEach {
+                if (it is UIMessagePart.Text) append(it.text) else tokens.getOrNull(index++)?.let { token -> append(token) }
+            }
+        })
         editingReasoning = reasoning?.let { TextFieldState(it.reasoning) }
-        messageContent =
-            contents.filter { it !is UIMessagePart.Text && (reasoning == null || it !is UIMessagePart.Reasoning) }
         editingParts = contents
         editingAttachmentUrls = contents.mapNotNull { it.attachmentUrlOrNull() }.toSet()
     }
 
     fun getContents(): List<UIMessagePart> {
-        val text = textContent.text.toString()
-        if (isEditing()) {
-            val originalParts = editingParts
-            if (originalParts != null) {
-                val editedTextIndex = originalParts.indexOfLast { it is UIMessagePart.Text }
-                val remainingAttachments = messageContent.toMutableList()
-                val merged = mutableListOf<UIMessagePart>()
-
-                originalParts.forEachIndexed { index, part ->
-                    when {
-                        index == editedTextIndex -> {
-                            if (text.isNotBlank()) {
-                                merged.add(UIMessagePart.Text(text))
-                            }
-                        }
-
-                        part is UIMessagePart.Text -> {
-                            if (part.text.isNotBlank()) {
-                                merged.add(part)
-                            }
-                        }
-
-                        part is UIMessagePart.Reasoning && editingReasoning != null -> {
-                            val reasoning = editingReasoning!!.text.toString()
-                            if (reasoning.isNotBlank()) {
-                                merged.add(part.copy(reasoning = reasoning))
-                            }
-                        }
-
-                        else -> {
-                            val currentIndex = remainingAttachments.indexOf(part)
-                            if (currentIndex >= 0) {
-                                merged.add(remainingAttachments.removeAt(currentIndex))
-                            }
-                        }
-                    }
-                }
-                if (editedTextIndex < 0 && text.isNotBlank()) {
-                    merged.add(0, UIMessagePart.Text(text))
-                }
-                // Newly added attachments are appended in insertion order.
-                merged.addAll(remainingAttachments)
-                return merged
+        val draft = toDraft()
+        val parts = buildList<UIMessagePart> {
+            var last = 0
+            draft.parts.forEachIndexed { index, part ->
+                val offset = draft.partOffsets[index]
+                if (offset > last) add(UIMessagePart.Text(draft.text.substring(last, offset)))
+                add(part)
+                last = offset
             }
-            return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
+            val tail = draft.text.substring(last)
+            if (tail.isNotEmpty() && (isNotEmpty() || tail.isNotBlank())) add(UIMessagePart.Text(tail))
         }
-        return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
+        val original = editingParts ?: return parts
+        if (original.all { it is UIMessagePart.Text || it.attachmentUrlOrNull() != null }) return parts
+        val lastText = original.indexOfLast { it is UIMessagePart.Text }
+        return buildList {
+            if (lastText < 0) addAll(parts)
+            original.forEachIndexed { index, part ->
+                when {
+                    index == lastText -> addAll(parts)
+                    part.attachmentUrlOrNull() != null -> Unit
+                    part is UIMessagePart.Reasoning && editingReasoning != null -> {
+                        val thought = editingReasoning!!.text.toString()
+                        if (thought.isNotBlank()) add(part.copy(reasoning = thought))
+                    }
+                    else -> add(part)
+                }
+            }
+        }
     }
 
-    fun isEmpty(): Boolean {
-        return textContent.text.isBlank() && messageContent.isEmpty()
+    fun isEmpty(): Boolean = textContent.text.isBlank()
+
+    private fun register(parts: List<UIMessagePart>, text: CharSequence): String {
+        if (parts.isEmpty()) return ""
+        val used = text.filter { it in '\uE000'..'\uF8FF' }.toSet()
+        val lookup = markers
+        val free = ('\uE000'..'\uF8FF').asSequence().filterNot { it in lookup || it in used }.iterator()
+        val additions = linkedMapOf<Char, UIMessagePart>()
+        for (part in parts) {
+            if (!free.hasNext()) break
+            additions[free.next()] = part
+        }
+        markers = lookup + additions
+        return additions.keys.joinToString("")
     }
 
-    fun addImages(uris: List<Uri>) {
-        val newMessage = messageContent.toMutableList()
-        uris.forEach { uri ->
-            newMessage.add(UIMessagePart.Image(uri.toString()))
+    fun insertAttachments(parts: List<UIMessagePart>) {
+        if (parts.isEmpty()) return
+        val tokens = register(parts, textContent.text)
+        if (tokens.isEmpty()) return
+        textContent.edit {
+            val start = selection.min
+            replace(start, selection.max, tokens)
+            selection = TextRange(start + tokens.length)
         }
-        messageContent = newMessage
     }
 
-    fun addVideos(uris: List<Uri>) {
-        val newMessage = messageContent.toMutableList()
-        uris.forEach { uri ->
-            newMessage.add(UIMessagePart.Video(uri.toString()))
-        }
-        messageContent = newMessage
+    fun removeAttachment(part: UIMessagePart) {
+        textContent.setTextAndPlaceCursorAtEnd(textContent.text.toString().filterNot { markers[it] == part })
+        markers = markers.filterValues { it != part }
     }
 
-    fun addAudios(uris: List<Uri>) {
-        val newMessage = messageContent.toMutableList()
-        uris.forEach { uri ->
-            newMessage.add(UIMessagePart.Audio(uri.toString()))
-        }
-        messageContent = newMessage
+    fun replaceAttachment(old: UIMessagePart, new: UIMessagePart) {
+        markers = markers.mapValues { if (it.value == old) new else it.value }
     }
 
-    fun addFiles(uris: List<UIMessagePart.Document>) {
-        val newMessage = messageContent.toMutableList()
-        uris.forEach {
-            newMessage.add(it)
-        }
-        messageContent = newMessage
-    }
+    fun addImages(uris: List<Uri>) = insertAttachments(uris.map { UIMessagePart.Image(it.toString()) })
+    fun addVideos(uris: List<Uri>) = insertAttachments(uris.map { UIMessagePart.Video(it.toString()) })
+    fun addAudios(uris: List<Uri>) = insertAttachments(uris.map { UIMessagePart.Audio(it.toString()) })
+    fun addFiles(uris: List<UIMessagePart.Document>) = insertAttachments(uris)
 
     /**
      * 仅删除当前输入组件临时新增的本地文件。

@@ -78,7 +78,9 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.filter
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.asr.ASRState
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
@@ -239,13 +241,22 @@ internal fun ChatInput(
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
+    val asr = LocalASRState.current
+    val asrState by asr.state.collectAsState()
+    val audioInput = chatModel?.inputModalities?.contains(Modality.AUDIO) == true &&
+        !voiceState.isActive && !asrState.isRecording
+    val (recorder, toggleRecording) = rememberAttachmentRecorder(state, audioInput)
+    val recording = asrState.isRecording || recorder.active
+
     fun sendMessage() {
+        if (recorder.active) return
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         if (!state.isEmpty()) onSendClick()
     }
 
     fun sendMessageWithoutAnswer() {
+        if (recorder.active) return
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         if (!state.isEmpty()) onLongSendClick()
@@ -298,8 +309,6 @@ internal fun ChatInput(
         )
     }
 
-    val asr = LocalASRState.current
-    val asrState by asr.state.collectAsState()
     val hapticFeedback = LocalHapticFeedback.current
     val soundEffectPlayer: SoundEffectPlayer = koinInject()
     LaunchedEffect(Unit) {
@@ -547,13 +556,6 @@ internal fun ChatInput(
                                 )
                             }
                         }
-                        AnimatedVisibility(
-                            visible = state.messageContent.isNotEmpty(),
-                            enter = rowEnter,
-                            exit = rowExit,
-                        ) {
-                            Box(Modifier.padding(bottom = 8.dp)) { MediaFileInputRow(state = state) }
-                        }
                         // 必须在 TextInputRow 外面：单行布局的按钮以 TextInputRow 整体高度居中，
                         // 提示条排在 TextField 之前会把按钮顶到输入框上部
                         AnimatedVisibility(
@@ -622,10 +624,10 @@ internal fun ChatInput(
                                     settings.getQuickMessagesOfAssistant(assistant)
                                 }
                                 // 录音中熄屏会截断语音输入；两种情况共用一个，各放一个的话先结束的那个会清掉亮屏标记
-                                if (loading || asrState.isRecording) {
+                                if (loading || recording) {
                                     KeepScreenOn()
                                 }
-                                val toggleMic: () -> Unit = {
+                                val toggleAsr: () -> Unit = {
                                     when (asrState.status) {
                                         ASRStatus.Listening -> asr.stop()
                                         ASRStatus.Idle, ASRStatus.Error -> {
@@ -643,18 +645,26 @@ internal fun ChatInput(
                                         ASRStatus.Connecting, ASRStatus.Stopping -> {}
                                     }
                                 }
-                                val mic = !voiceState.isActive && (asrState.isAvailable || asrState.isRecording)
+                                val toggleMic = if (audioInput) toggleRecording else toggleAsr
+                                val mic = !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
                                 val asrButton: @Composable () -> Unit = {
-                                    if (mic) AsrButton(state = asrState, onClick = toggleMic)
+                                    if (mic) AsrButton(
+                                        state = if (audioInput) ASRState(
+                                            status = if (recorder.active) ASRStatus.Listening else ASRStatus.Idle,
+                                            isAvailable = true,
+                                        ) else asrState,
+                                        audioInput = audioInput,
+                                        onClick = toggleMic,
+                                    )
                                 }
                                 val interjectButton: @Composable () -> Unit = {
-                                    if (actions.interject) {
+                                    if (actions.interject && !recorder.active) {
                                         InterjectAction(actions, 36.dp, true, onInterjectClick) { showQueue = true }
                                     }
                                 }
                                 val sendButton: @Composable () -> Unit = {
                                     AnimatedVisibility(
-                                        visible = !asrState.isRecording,
+                                        visible = !recording,
                                         enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(animationSpec = rememberSpatialSpec<Float>()),
                                         exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(animationSpec = rememberSpatialSpec<Float>()),
                                     ) {
@@ -698,7 +708,8 @@ internal fun ChatInput(
                                         actions = actions,
                                         progress = expandProgress,
                                         mic = mic,
-                                        recording = asrState.isRecording,
+                                        recording = recording,
+                                        audioInput = audioInput,
                                         toggleMic = toggleMic,
                                         cancel = onCancelClick,
                                         send = { sendMessage() },

@@ -83,7 +83,7 @@ class ChatMessageBubbleTest(unittest.TestCase):
 
     def test_selected_state_reaches_every_bubble_including_attachments_and_paragraphs(self):
         user = self.message.split("fun UserMessageContent(", 1)[1].split("\n}", 1)[0]
-        self.assertLess(user.index("ChatMessageBubble("), user.index("UserAttachmentTiles("))
+        self.assertLess(user.index("ChatMessageBubble("), user.index("InlineUserAttachments("))
         for name, count in (("MessagePartsBlock", 2), ("UserMessageContent", 2), ("ChatMessageBubble", 4)):
             calls = call_arguments(self.message, name)
             self.assertEqual(count, len(calls), name)
@@ -97,7 +97,22 @@ class ChatMessageBubbleTest(unittest.TestCase):
         self.assertIn("selected: Boolean = false,", parameters)
         parameters = self.message.split("fun ChatMessage(", 1)[1].split(") {", 1)[0]
         self.assertIn("selected: Boolean = false,", parameters)
-        self.assertIn("if (settings.displaySetting.showAssistantBubble)", self.message)
+        self.assertIn("val bubble = settings.displaySetting.showAssistantBubble", self.message)
+        self.assertIn("val split = bubble && settings.displaySetting.splitAssistantBubbleByParagraph", self.message)
+        self.assertIn("if (bubble)", self.message)
+
+    def test_inline_attachments_share_style_and_never_limit_count(self):
+        inline = (UI / "components/ai/InlineAttachments.kt").read_text()
+        self.assertIn("parts.forEachIndexed", inline)
+        self.assertNotIn(".take(3)", inline)
+        self.assertIn("val style = chipStyle()", inline)
+        self.assertIn("TextLinkStyles(style = chipStyle())", inline)
+        composer = (UI / "components/ai/ChatInput.kt").read_text()
+        self.assertNotIn("MediaFileInputRow(", composer)
+        self.assertIn("inputModalities?.contains(Modality.AUDIO)", composer)
+        self.assertIn("if (audioInput) toggleRecording", composer)
+        field = (UI / "components/ai/ChatInputFields.kt").read_text()
+        self.assertIn("outputTransformation = attachmentTransformation(state)", field)
 
     def test_global_effect_stays_active_while_streaming(self):
         setup = self.bubble.split("val effect =", 1)[1].split("val contentColor", 1)[0]

@@ -59,6 +59,7 @@ private enum class AsrDisplayState {
 @Composable
 internal fun AsrButton(
     state: ASRState,
+    audioInput: Boolean = false,
     onClick: () -> Unit,
 ) {
     val isIdle = state.status == ASRStatus.Idle
@@ -118,7 +119,7 @@ internal fun AsrButton(
                     ) {
                         Icon(
                             imageVector = HugeIcons.Voice,
-                            contentDescription = stringResource(R.string.asr_button_content_description),
+                            contentDescription = stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description),
                             tint = contentColor
                         )
                     }

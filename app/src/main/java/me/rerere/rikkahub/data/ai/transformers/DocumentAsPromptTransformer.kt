@@ -4,7 +4,11 @@ import androidx.core.net.toFile
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.rerere.ai.provider.Modality
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.util.audioMimeType
+import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.document.DocxParser
 import me.rerere.document.EpubParser
@@ -18,27 +22,30 @@ object DocumentAsPromptTransformer : InputMessageTransformer {
         messages: List<UIMessage>,
     ): List<UIMessage> {
         return withContext(Dispatchers.IO) {
+            val provider = ctx.model.findProvider(ctx.settings.providers)
+            val audio = Modality.AUDIO in ctx.model.inputModalities
             messages.map { message ->
-                message.copy(
-                    parts = message.parts.toMutableList().apply {
-                        val documents = filterIsInstance<UIMessagePart.Document>()
-                        if (documents.isNotEmpty()) {
-                            documents.forEach { document ->
-                                val content = readDocumentContent(document)
-                                val path = resolveWorkspacePath(document)
-                                val pathAttr = path?.let { " path=\"$it\"" } ?: ""
-                                val prompt = """
-                                  <UploadFile name="${document.fileName}"$pathAttr>
-                                  ```
-                                  $content
-                                  ```
-                                  </UploadFile>
-                                  """.trimMargin()
-                                add(0, UIMessagePart.Text(prompt))
-                            }
+                message.copy(parts = message.parts.map transformPart@{ part ->
+                    if (part is UIMessagePart.Audio) {
+                        val native = audio && when (provider) {
+                            is ProviderSetting.Google -> true
+                            is ProviderSetting.OpenAI -> !provider.useResponseApi &&
+                                part.audioMimeType() in setOf("audio/wav", "audio/mpeg")
+                            else -> false
                         }
+                        if (native) return@transformPart part
+                        val file = UIMessagePart.Document(part.url, part.url.substringAfterLast('/'), part.audioMimeType())
+                        val path = resolveWorkspacePath(file) ?: file.fileName
+                        return@transformPart UIMessagePart.Text("[Audio attachment: $path; audio not inlined]")
                     }
-                )
+                    if (part !is UIMessagePart.Document) return@transformPart part
+                    val path = resolveWorkspacePath(part)
+                    val pathAttr = path?.let { " path=\"$it\"" } ?: ""
+                    val content = readDocumentContent(part)
+                    UIMessagePart.Text(
+                        "<UploadFile name=\"${part.fileName}\"$pathAttr>\n```\n$content\n```\n</UploadFile>"
+                    )
+                })
             }
         }
     }
@@ -73,16 +80,38 @@ object DocumentAsPromptTransformer : InputMessageTransformer {
         if (!file.exists() || !file.isFile) {
             return "[ERROR, file not found: ${document.fileName}]"
         }
+        if (file.extension.lowercase() in setOf("dng", "jxl", "tta")) {
+            return "[Original media file, ${file.length()} bytes; contents not inlined]"
+        }
         return runCatching {
             when (document.mime) {
                 "application/pdf" -> parsePdfAsText(file)
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> parseDocxAsText(file)
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> parsePptxAsText(file)
                 "application/epub+zip" -> parseEpubAsText(file)
-                else -> file.readText()
+                else -> readUploadText(file) ?: "[File attached; contents not inlined, ${file.length()} bytes]"
             }
         }.getOrElse {
             "[ERROR, failed to read file: ${document.fileName}]"
         }
     }
+}
+
+// Unknown extensions may be source code or binary. Bound the read even if the file grows.
+internal fun readUploadText(file: File): String? {
+    val limit = 2 * 1024 * 1024
+    if (file.length() > limit) return null
+    val bytes = file.inputStream().use { input ->
+        val buffer = ByteArray(file.length().coerceIn(0L, limit.toLong()).toInt())
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = input.read(buffer, offset, buffer.size - offset)
+            if (read < 0) return null
+            offset += read
+        }
+        if (input.read() != -1) return null
+        buffer
+    }
+    if (bytes.any { it.toInt() in 0..8 || it.toInt() in 14..31 }) return null
+    return runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
 }

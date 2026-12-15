@@ -44,6 +44,7 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.files.importChatUpload
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.ChatDraft
 import me.rerere.rikkahub.data.model.Conversation
@@ -197,24 +198,9 @@ class ChatVM(
         viewModelScope.launch {
             if (draftRestored.await() || conversation.value.isArchived) return@launch
             if (files.isNotEmpty()) {
-                inputState.messageContent = withContext(Dispatchers.IO) { createIncomingParts(files) }
+                inputState.insertAttachments(withContext(Dispatchers.IO) { files.mapNotNull { filesManager.importChatUpload(it) } })
             }
             if (!text.isNullOrEmpty()) inputState.setMessageText(text)
-        }
-    }
-
-    private fun createIncomingParts(files: List<Uri>): List<UIMessagePart> {
-        val localFiles = filesManager.createChatFilesByContents(files)
-        val contentTypes = files.mapNotNull { file -> filesManager.getFileMimeType(file) }
-        return buildList {
-            localFiles.forEachIndexed { index, file ->
-                val type = contentTypes.getOrNull(index)
-                when {
-                    type?.startsWith("image/") == true -> add(UIMessagePart.Image(url = file.toString()))
-                    type?.startsWith("video/") == true -> add(UIMessagePart.Video(url = file.toString()))
-                    type?.startsWith("audio/") == true -> add(UIMessagePart.Audio(url = file.toString()))
-                }
-            }
         }
     }
 

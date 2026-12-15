@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +26,8 @@ import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.utils.ImageUtils
-import me.rerere.rikkahub.utils.isAllowedFileType
+import me.rerere.rikkahub.data.files.importChatUpload
+import me.rerere.rikkahub.data.files.chatUpload
 import me.rerere.ui.sketch.SketchDialog
 import me.rerere.ui.sketch.SketchResult
 import me.rerere.ui.toast.ToastType
@@ -36,6 +36,7 @@ import java.io.File
 import kotlin.uuid.Uuid
 
 internal data class ChatAttachmentPickerActions(
+    val inputState: ChatInputState,
     val onTakePicture: () -> Unit,
     val onPickAlbum: () -> Unit,
     val onSearch: () -> Unit,
@@ -109,6 +110,22 @@ internal fun rememberChatAttachmentPickerActions(
         },
     )
     val scope = rememberCoroutineScope()
+    suspend fun importSelection(uris: List<Uri>) {
+        val parts = withContext(Dispatchers.IO) {
+            uris.mapNotNull { filesManager.importChatUpload(it) }
+        }
+        if (parts.size != uris.size) {
+            toaster.show(
+                resources.getString(R.string.chat_input_file_read_failed, resources.getString(R.string.chat_files)),
+                type = ToastType.Error,
+            )
+        }
+        if (parts.isNotEmpty()) {
+            inputState.insertAttachments(parts)
+            onAttachmentAdded()
+        }
+    }
+
     val albumPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(),
     ) { uris ->
@@ -116,73 +133,24 @@ internal fun rememberChatAttachmentPickerActions(
         scope.launch {
             val single = uris.singleOrNull()
             if (single != null && !setting.displaySetting.skipCropImage && withContext(Dispatchers.IO) {
-                    filesManager.albumMime(single)?.startsWith("image/") == true &&
+                    chatUpload("", filesManager.getFileNameFromUri(single).orEmpty(), filesManager.getFileMimeType(single)) is UIMessagePart.Image &&
                         !ImageUtils.isAnimatedImage(context, single)
                 }
             ) {
                 launchImageCrop(single)
                 return@launch
             }
-            // 按选择顺序复制，避免某次读取失败导致后续附件的类型错位。
-            val parts = withContext(Dispatchers.IO) {
-                uris.mapNotNull { uri ->
-                    val mime = filesManager.albumMime(uri) ?: return@mapNotNull null
-                    val local = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull()
-                        ?: return@mapNotNull null
-                    if (mime.startsWith("video/")) UIMessagePart.Video(local.toString())
-                    else UIMessagePart.Image(local.toString())
-                }
-            }
-            if (parts.size != uris.size) {
-                toaster.show(
-                    resources.getString(R.string.chat_input_file_read_failed, resources.getString(R.string.chat_album)),
-                    type = ToastType.Error,
-                )
-            }
-            if (parts.isNotEmpty()) {
-                inputState.messageContent += parts
-                onAttachmentAdded()
-            }
+            importSelection(uris)
         }
     }
 
     val audioPickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
-            if (selectedUris.isNotEmpty()) {
-                inputState.addAudios(filesManager.createChatFilesByContents(selectedUris))
-                onAttachmentAdded()
-            }
+        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            scope.launch { importSelection(uris) }
         }
-
     val filePickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            if (uris.isNotEmpty()) {
-                val documents = uris.mapNotNull { uri ->
-                    val fileName = filesManager.getFileNameFromUri(uri) ?: "file"
-                    val mime = filesManager.getFileMimeType(uri) ?: "text/plain"
-                    if (isAllowedFileType(fileName, mime)) {
-                        val localUri = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull()
-                            ?: run {
-                                toaster.show(
-                                    resources.getString(R.string.chat_input_file_read_failed, fileName),
-                                    type = ToastType.Error
-                                )
-                                return@mapNotNull null
-                            }
-                        UIMessagePart.Document(url = localUri.toString(), fileName = fileName, mime = mime)
-                    } else {
-                        toaster.show(
-                            resources.getString(R.string.chat_input_unsupported_file_type, fileName),
-                            type = ToastType.Error
-                        )
-                        null
-                    }
-                }
-                if (documents.isNotEmpty()) {
-                    inputState.addFiles(documents)
-                    onAttachmentAdded()
-                }
-            }
+            scope.launch { importSelection(uris) }
         }
 
     var showSketch by remember { mutableStateOf(false) }
@@ -200,6 +168,7 @@ internal fun rememberChatAttachmentPickerActions(
     }
 
     return ChatAttachmentPickerActions(
+        inputState = inputState,
         onTakePicture = onTakePicture,
         onSearch = onSearch,
         onPickAlbum = {
@@ -214,13 +183,6 @@ internal fun rememberChatAttachmentPickerActions(
         onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
         onSketch = { showSketch = true },
     )
-}
-
-private fun FilesManager.albumMime(uri: Uri): String? {
-    fun String.isVisual() = startsWith("image/") || startsWith("video/")
-    getFileMimeType(uri)?.lowercase()?.takeIf { it.isVisual() }?.let { return it }
-    val extension = getFileNameFromUri(uri)?.substringAfterLast('.', "")?.lowercase() ?: return null
-    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)?.takeIf { it.isVisual() }
 }
 
 /** 把画板的结果存成聊天附件。 */
