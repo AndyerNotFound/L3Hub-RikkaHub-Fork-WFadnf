@@ -591,21 +591,24 @@ private fun AssetRow(
             }
         }
         order.forEach { path ->
-            key(path) {
-                val live = path in liveByPath
-                val asset = liveByPath[path] ?: retainedByPath[path] ?: return@key
-                val visibility = remember(animated) {
-                    MutableTransitionState(!animated || path in retainedByPath)
-                }
-                visibility.targetState = live
-                if (!live && visibility.isIdle && !visibility.currentState) return@key
-                next.add(asset)
-                AnimatedVisibility(
-                    visibleState = visibility,
-                    enter = rememberRevealEnterHorizontal(),
-                    exit = rememberRevealExitHorizontal(),
-                ) {
-                    Tile(asset)
+            val live = path in liveByPath
+            val asset = liveByPath[path] ?: retainedByPath[path]
+            if (asset != null) {
+                key(path) {
+                    val visibility = remember(animated) {
+                        MutableTransitionState(!animated || path in retainedByPath)
+                    }
+                    visibility.targetState = live
+                    if (live || !visibility.isIdle || visibility.currentState) {
+                        next.add(asset)
+                        AnimatedVisibility(
+                            visibleState = visibility,
+                            enter = rememberRevealEnterHorizontal(),
+                            exit = rememberRevealExitHorizontal(),
+                        ) {
+                            Tile(asset)
+                        }
+                    }
                 }
             }
         }

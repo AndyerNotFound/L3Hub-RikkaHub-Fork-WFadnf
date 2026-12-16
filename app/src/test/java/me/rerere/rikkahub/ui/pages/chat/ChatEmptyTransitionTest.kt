@@ -27,26 +27,39 @@ class ChatEmptyTransitionTest {
         compose.runOnIdle { assertTrue(motion.atBottom) }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { messages.value = false }
-        compose.mainClock.advanceTimeBy(128)
-        compose.runOnIdle { }
-        assertTrue(motion.fraction > 0f && motion.fraction < 1f)
-        compose.mainClock.advanceTimeBy(500)
-        assertEquals(0f, motion.fraction, 0f)
+        val reverse = List(30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { motion.fraction }
+        }
+        assertTrue("reverse=$reverse", reverse.any { it > 0f && it < 1f })
+        assertTrue("reverse endpoint=${reverse.last()}", reverse.last() == 0f)
         compose.runOnIdle { messages.value = true }
-        compose.mainClock.advanceTimeBy(128)
-        compose.runOnIdle { }
-        assertTrue(motion.fraction > 0f && motion.fraction < 1f)
+        val forward = List(30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { motion.fraction }
+        }
+        assertTrue("forward=$forward", forward.any { it > 0f && it < 1f })
+        assertTrue("forward endpoint=${forward.last()}", forward.last() == 1f)
         compose.runOnIdle { messages.value = false }
-        compose.mainClock.advanceTimeByFrame()
-        compose.runOnIdle { }
-        assertTrue(motion.fraction > 0f && motion.fraction < 1f)
+        val partial = List(6) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { motion.fraction }
+        }
+        assertTrue("partial=$partial", partial.last() > 0f && partial.last() < 1f)
+        compose.runOnIdle { messages.value = true }
+        val resumed = List(10) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { motion.fraction }
+        }
+        assertTrue(
+            "resumed=$resumed partial=${partial.last()}",
+            resumed.last() > partial.last() && resumed.last() <= 1f,
+        )
         compose.mainClock.advanceTimeBy(500)
-        assertEquals(0f, motion.fraction, 0f)
+        assertEquals(1f, motion.fraction, 0f)
         compose.runOnIdle {
             ready.value = false
-            messages.value = true
         }
-        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(motion.atBottom) }

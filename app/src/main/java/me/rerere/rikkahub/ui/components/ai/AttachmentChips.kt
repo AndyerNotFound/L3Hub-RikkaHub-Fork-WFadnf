@@ -228,14 +228,15 @@ internal fun MediaFileInputRow(
                     MutableTransitionState(!animated || rowKey in retained)
                 }
                 visibility.targetState = live
-                if (!live && visibility.isIdle && !visibility.currentState) return@key
-                next.add(rowKey)
-                AnimatedVisibility(
-                    visibleState = visibility,
-                    enter = rememberRevealEnterHorizontal(),
-                    exit = rememberRevealExitHorizontal(),
-                ) {
-                    Chip(rowKey.part)
+                if (live || !visibility.isIdle || visibility.currentState) {
+                    next.add(rowKey)
+                    AnimatedVisibility(
+                        visibleState = visibility,
+                        enter = rememberRevealEnterHorizontal(),
+                        exit = rememberRevealExitHorizontal(),
+                    ) {
+                        Chip(rowKey.part)
+                    }
                 }
             }
         }

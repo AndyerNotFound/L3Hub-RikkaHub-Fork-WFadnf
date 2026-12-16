@@ -241,28 +241,29 @@ private fun ChatSidePanelTabStrip(
                         MutableTransitionState(!animated || pane in retained)
                     }
                     visibility.targetState = live
-                    if (!live && visibility.isIdle && !visibility.currentState) return@key
-                    next.add(pane)
-                    AnimatedVisibility(
-                        visibleState = visibility,
-                        enter = tabEnter,
-                        exit = tabExit,
-                    ) {
-                        TopTab(
-                            selected = pane == selected,
-                            onClick = { onSelect(pane) },
-                            label = stringResource(pane.titleRes),
-                            icon = pane.icon,
-                            trailingAction = {
-                                IconButton(onClick = { onClose(pane) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(
-                                        imageVector = HugeIcons.Cancel01,
-                                        contentDescription = stringResource(R.string.chat_page_side_panel_close_tab),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            },
-                        )
+                    if (live || !visibility.isIdle || visibility.currentState) {
+                        next.add(pane)
+                        AnimatedVisibility(
+                            visibleState = visibility,
+                            enter = tabEnter,
+                            exit = tabExit,
+                        ) {
+                            TopTab(
+                                selected = pane == selected,
+                                onClick = { onSelect(pane) },
+                                label = stringResource(pane.titleRes),
+                                icon = pane.icon,
+                                trailingAction = {
+                                    IconButton(onClick = { onClose(pane) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(
+                                            imageVector = HugeIcons.Cancel01,
+                                            contentDescription = stringResource(R.string.chat_page_side_panel_close_tab),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }

@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -68,26 +67,37 @@ class ChatMotionInterruptionTest {
     @Test
     fun shrinkAfterStreamingGrowthNeverReportsStaleHeight() {
         val height = mutableStateOf(40.dp)
-        val frames = mutableListOf<Int>()
+        fun px(dp: Int): Int = with(compose.density) { dp.dp.roundToPx() }
+        val start = px(40)
+        val grown = px(200)
+        val shrunk = px(80)
+        val regrown = px(230)
         compose.setContent {
-            Box(Modifier.onSizeChanged { frames.add(it.height) }.motionStretchHeight(animationSpec = tween(300))) {
+            Box(Modifier.testTag("stretch").motionStretchHeight(animationSpec = tween(300))) {
                 Spacer(Modifier.fillMaxWidth().height(height.value))
             }
         }
+        fun measured(): Int = compose.onNodeWithTag("stretch").fetchSemanticsNode().size.height
+        assertEquals(start, measured())
         compose.runOnIdle { height.value = 200.dp }
-        compose.waitUntil(timeoutMillis = 5_000) { frames.lastOrNull() == 200 }
-        compose.runOnIdle { assertEquals(200, frames.last()) }
+        compose.waitForIdle()
+        assertEquals(grown, measured())
 
         compose.mainClock.autoAdvance = false
-        compose.runOnIdle { frames.clear() }
         compose.runOnIdle { height.value = 80.dp }
-        compose.mainClock.advanceTimeBy(96)
-        compose.waitForIdle()
-        compose.runOnIdle { assertTrue(frames.isNotEmpty() && frames.all { it in 80..200 }) }
+        compose.mainClock.advanceTimeByFrame()
+        val during = List(6) {
+            compose.mainClock.advanceTimeByFrame()
+            measured()
+        }
+        assertTrue(during.isNotEmpty() && during.all { it in shrunk..grown })
+        assertTrue(during.any { it in (shrunk + 1) until grown })
+        repeat(24) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals(shrunk, measured())
 
+        compose.mainClock.autoAdvance = true
         compose.runOnIdle { height.value = 230.dp }
-        compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        compose.runOnIdle { assertEquals(230, frames.last()) }
+        assertEquals(regrown, measured())
     }
 }
