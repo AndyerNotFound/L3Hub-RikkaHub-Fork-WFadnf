@@ -64,7 +64,8 @@ fun AnimatedDatePickerDialog(
             tonalElevation = tonalElevation,
         ) {
             Column(verticalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.weight(1f, fill = false)) { content() }
+                val contentScope = this
+                Box(Modifier.weight(1f, fill = false)) { contentScope.content() }
                 Box(
                     modifier = Modifier
                         .align(Alignment.End)

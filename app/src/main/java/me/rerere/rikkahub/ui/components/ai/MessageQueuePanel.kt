@@ -79,7 +79,7 @@ internal fun MessageQueueSheet(
     val sheetState = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
-    val hideThen: (() -> Unit)? -> Unit = { action ->
+    val hideThen: ((() -> Unit)?) -> Unit = { action ->
         if (!closing) {
             closing = true
             scope.launch {

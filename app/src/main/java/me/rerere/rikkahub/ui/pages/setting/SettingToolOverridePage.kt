@@ -640,7 +640,7 @@ private fun ToolOverrideEditor(
                     },
                     minLines = 8,
                     maxLines = 16,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetbrainsMono),
                 )
             }
         }
