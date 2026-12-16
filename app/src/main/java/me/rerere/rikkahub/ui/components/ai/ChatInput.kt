@@ -57,7 +57,6 @@ import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
-import me.rerere.rikkahub.ui.pages.chat.UsageAnchors
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.ModelAbility
@@ -116,7 +115,6 @@ internal fun ChatInput(
     todos: List<TodoItem> = emptyList(),
     // 用户手动改清单（点完成、加一条、取消一条）; null 表示这张卡片只读
     onTodosChange: ((List<TodoItem>) -> Unit)? = null,
-    usageAnchors: UsageAnchors?,
     injectedLorebookCount: Int = 0,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
@@ -493,7 +491,6 @@ internal fun ChatInput(
                         )
                     }
                 }
-                usageAnchors?.DockSlot()
             }
 
             ChatInputContainer(

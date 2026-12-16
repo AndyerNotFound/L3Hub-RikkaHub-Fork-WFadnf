@@ -16,7 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
@@ -68,6 +70,49 @@ fun WaveProgressBar(
                 modifier = Modifier.fillMaxWidth(),
                 color = color,
                 trackColor = trackColor,
+            )
+        }
+    }
+}
+
+/**
+ * 输入上下文进度条：命中缓存的部分用当前进度颜色，未命中部分用警告色。
+ *
+ * 两条 MD3 指示器叠在一起：底层画未命中色，上层同进度画缓存色并只在命中宽度内裁切。
+ * 运行中的波浪动画也留给原生指示器，不自己画波形。
+ */
+@Composable
+fun CacheWaveProgressBar(
+    fraction: Float,
+    cachedFraction: Float,
+    running: Boolean,
+    modifier: Modifier = Modifier,
+    cacheColor: Color = ProgressIndicatorDefaults.linearColor,
+    missColor: Color = ProgressIndicatorDefaults.linearColor,
+    trackColor: Color = ProgressIndicatorDefaults.linearTrackColor,
+) {
+    val fill = fraction.coerceIn(0f, 1f)
+    val cached = cachedFraction.coerceIn(0f, fill)
+    Box(
+        modifier = modifier.height(WaveProgressBarHeight),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        WaveProgressBar(
+            fraction = fill,
+            running = running,
+            modifier = Modifier.fillMaxWidth(),
+            color = missColor,
+            trackColor = trackColor,
+        )
+        if (cached > 0f) {
+            WaveProgressBar(
+                fraction = fill,
+                running = running,
+                modifier = Modifier.fillMaxWidth().drawWithContent {
+                    clipRect(right = size.width * cached) { drawContent() }
+                },
+                color = cacheColor,
+                trackColor = Color.Transparent,
             )
         }
     }

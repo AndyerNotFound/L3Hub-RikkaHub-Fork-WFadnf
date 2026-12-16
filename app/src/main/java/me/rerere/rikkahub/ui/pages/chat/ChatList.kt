@@ -193,7 +193,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
-    usageAnchors: UsageAnchors?,
+    usageMeter: (@Composable (UIMessage) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
@@ -307,7 +307,7 @@ internal fun ChatList(
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
-                    usageAnchors = usageAnchors,
+                    usageMeter = usageMeter,
                     onUserScroll = onUserScroll,
                     chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
@@ -396,7 +396,7 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
-    usageAnchors: UsageAnchors?,
+    usageMeter: (@Composable (UIMessage) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
@@ -813,9 +813,9 @@ private fun ChatListNormal(
                                 }
                             }
                         }
-                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，随它粘性滚动。
+                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，随消息一起滚动。
                         if (index == lastAssistantIndex) {
-                            usageAnchors?.MessageSlot(node.currentMessage)
+                            usageMeter?.invoke(node.currentMessage)
                         }
                         // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {

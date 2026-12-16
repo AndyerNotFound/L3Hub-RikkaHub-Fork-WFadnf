@@ -831,25 +831,24 @@ private fun ChatPageContent(
 
     // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
-    val usageAnchors = if (meterLimit != null && !reading && messagesVisible && contextUsage != null) {
-        val renderMeter: @Composable (Float, UIMessage?) -> Unit = { overlap, latest ->
-            ContextUsageMeter(
-                usage = contextUsage,
-                maxTokens = meterLimit,
-                maxOutputTokens = state.currentChatModel?.maxOutputTokens ?: 0,
-                onShowUsage = onShowConversationUsage,
-                running = generating,
-                fabOverlap = overlap,
-                latestMessage = latest,
-                detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
-                speedIndicator = if (display.showGenerationSpeed) ({
-                    TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)
-                }) else null,
-            )
-        }
-        val meter = androidx.compose.runtime.rememberUpdatedState(renderMeter)
-        remember(state.conversationId) { UsageAnchors(meter) }
-    } else null
+    // 进度条只跟着最后一条助手消息滚动，不再吸底
+    val usageMeter: (@Composable (UIMessage) -> Unit)? =
+        if (meterLimit != null && !reading && messagesVisible && contextUsage != null) {
+            { latest ->
+                ContextUsageMeter(
+                    usage = contextUsage,
+                    maxTokens = meterLimit,
+                    maxOutputTokens = state.currentChatModel?.maxOutputTokens ?: 0,
+                    onShowUsage = onShowConversationUsage,
+                    running = generating,
+                    latestMessage = latest,
+                    detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
+                    speedIndicator = if (display.showGenerationSpeed) ({
+                        TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)
+                    }) else null,
+                )
+            }
+        } else null
     val launchStats = rememberStatsLauncher()
 
     // 收掉右栏当前的标签页
@@ -1004,7 +1003,6 @@ private fun ChatPageContent(
             onTodosChange = state.vm::updateTodos,
             pendingAskUser = pendingAskUserSummaries,
             onOpenAskUserSheet = openAskUserSheet,
-            usageAnchors = usageAnchors,
             injectedLorebookCount = lorebookInjectionCount,
             hazeState = state.chromeHazeState,
             completionProviders = completionProviders,
@@ -1214,7 +1212,7 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
-                        usageAnchors = usageAnchors,
+                        usageMeter = usageMeter,
                         onUserScroll = { userScroll.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,

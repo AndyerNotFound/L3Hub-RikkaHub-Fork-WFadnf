@@ -39,7 +39,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.ui.components.message.ChatMessageNerdLine
-import me.rerere.rikkahub.ui.pages.chat.MeterHeight
 import androidx.compose.foundation.layout.height
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.DEFAULT_MAX_OUTPUT_TOKENS
@@ -50,10 +49,13 @@ import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.ui.activity.ContainerSnapshot
 import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
+import me.rerere.rikkahub.ui.components.ui.CacheWaveProgressBar
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.utils.formatNumber
+
+private val MeterHeight = 56.dp
 
 /** Only the tracks and values reserve the FAB footprint. The gauge remains in the underlay. */
 @Composable
@@ -140,6 +142,7 @@ fun ContextUsageMeter(
                 ContextMeterRow(
                     stringResource(R.string.chat_page_context_meter_input),
                     (usage?.promptTokens ?: 0).coerceAtLeast(0), maxTokens, running, overlap,
+                    cachedTokens = (usage?.cachedTokens ?: 0).coerceAtLeast(0),
                 )
                 ContextMeterRow(
                     stringResource(R.string.chat_page_context_meter_output),
@@ -172,13 +175,24 @@ private fun opaqueSnapshot(bounds: Rect, image: Bitmap?, color: Int): ContainerS
 }
 
 @Composable
-private fun ContextMeterRow(label: String, used: Int, limit: Int, running: Boolean, overlap: Float) {
+private fun ContextMeterRow(
+    label: String,
+    used: Int,
+    limit: Int,
+    running: Boolean,
+    overlap: Float,
+    cachedTokens: Int? = null,
+) {
     val fraction = contextUsageFraction(used, limit)
     val colors = MaterialTheme.colorScheme
     val color = when {
         fraction >= 1f -> colors.error
         fraction >= 0.8f -> colors.tertiary
         else -> colors.primary
+    }
+    val warnColor = colors.tertiary
+    val cachedFraction = cachedTokens?.let {
+        contextUsageFraction(it.coerceIn(0, used), limit).coerceAtMost(fraction)
     }
     val settings = LocalSettings.current.displaySetting
     val percent = "${(used.toDouble() * 100 / limit).roundToInt()}%"
@@ -199,7 +213,20 @@ private fun ContextMeterRow(label: String, used: Int, limit: Int, running: Boole
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (overlap == 0f && !narrow) Text(label, Modifier.width(48.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            WaveProgressBar(fraction, running, Modifier.weight(1f), color, colors.onSurface.copy(alpha = 0.18f))
+            val trackColor = colors.onSurface.copy(alpha = 0.18f)
+            if (cachedFraction != null) {
+                CacheWaveProgressBar(
+                    fraction = fraction,
+                    cachedFraction = cachedFraction,
+                    running = running,
+                    modifier = Modifier.weight(1f),
+                    cacheColor = color,
+                    missColor = warnColor,
+                    trackColor = trackColor,
+                )
+            } else {
+                WaveProgressBar(fraction, running, Modifier.weight(1f), color, trackColor)
+            }
             Text(value, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = if (fraction >= 0.8f) color else colors.onSurfaceVariant, maxLines = 1)
         }
