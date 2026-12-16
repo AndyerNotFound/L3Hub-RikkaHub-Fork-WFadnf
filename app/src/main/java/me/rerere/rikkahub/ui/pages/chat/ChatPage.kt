@@ -96,7 +96,6 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
-import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Assistant
@@ -630,9 +629,7 @@ private fun ChatPageContent(
     val animated = ready && motionAnimationsEnabled() && !state.setting.displaySetting.disableAnimations
     val motion = key(state.conversationId) { rememberChatEmptyTransition(hasMessages, animated) }
     // 清空首帧仍在键盘顶边。发送结束后才把键盘避让交还给底栏。
-    val dynamicInput = state.setting.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
     val showHero = !hasMessages || !motion.atBottom
-    val lifted = showHero && !dynamicInput
     val imeInsets = rememberChatImeInsets()
     val emptyAnchorGapPx = with(LocalDensity.current) { 16.dp.toPx() }
 
@@ -957,7 +954,6 @@ private fun ChatPageContent(
             onStopVoiceMode = state.vm.voiceSession::stop,
             // 空会话里输入区顶边钉在英雄卡下面，高度变化从顶部往下长；
             // 贴底之后再换回底部对齐
-            pinContentToTop = lifted,
             userScroll = userScroll,
             status = state.status.forDisplay(
                 awaiting = pending.any { it.conversationId == state.conversationId } || pendingAskUserSummaries.isNotEmpty(),
@@ -1180,7 +1176,6 @@ private fun ChatPageContent(
             },
             bottomBar = {
                 if (canWrite && showChrome) {
-                    val navigation = WindowInsets.navigationBars
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
                     // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
@@ -1192,41 +1187,11 @@ private fun ChatPageContent(
                             .onGloballyPositioned { inputBarBottomPx = it.boundsInRoot().bottom }
                             .messagePageMotion(previewProgress, direction),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    // 空态：输入区顶边钉在英雄卡下面。栏高在绘制阶段现取，
-                                    // 高度动画的每一帧都能同一帧对齐，不会往回拽一帧。
-                                    // 离开空态时按同一份落点乘进度收回去，第一帧与发送前完全一致。
-                                    // 键盘 inset 不再进底栏高度，空态的输入区随英雄卡一起
-                                    // 只上移键盘高度的一半，这里在绘制期读同一个 inset 对齐。
-                                    // 位移取整：半像素平移会让玻璃和文字在每帧重新采样，出现轻微闪烁
-                                    val heroShift = -(imeInsets.getBottom(this) / 2f)
-                                        .roundToInt().toFloat()
-                                    val keyboardLift = (navigation.getBottom(this) - imeInsets.getBottom(this))
-                                        .coerceAtMost(0).toFloat()
-                                    val progress = motion.fraction
-                                    translationY = when {
-                                        !lifted -> 0f
-                                        !emptyLayoutReady -> keyboardLift
-                                        else -> inputLiftPx(
-                                            size.height + emptyHeroBottomPx + emptyAnchorGapPx - inputBarBottomPx + heroShift,
-                                            keyboardLift,
-                                            progress,
-                                        ).let { it + (keyboardLift - it) * editorProgress }
-                                    }
-                                    // A tall editor can leave zero space for the hero. Its placement
-                                    // must never gate visibility of the editor itself.
-                                    alpha = 1f
-                                },
-                        ) {
-                            ChatInputContent(
-                                todos = todos,
-                                deferImeInset = lifted,
-                                scrimAlpha = { motion.fraction },
-                            )
-                        }
+                        ChatInputContent(
+                            todos = todos,
+                            deferImeInset = false,
+                            scrimAlpha = { motion.fraction },
+                        )
                     }
                 }
             },
@@ -1309,7 +1274,7 @@ private fun ChatPageContent(
                         onClickSuggestion = { suggestion ->
                             state.inputState.editingMessage = null
                             state.inputState.setMessageText(suggestion)
-                            if (dynamicInput) state.inputState.requestGuidanceFocus = true
+                            state.inputState.requestGuidanceFocus = true
                         },
                         onTranslate = { message, locale ->
                             state.vm.translateMessage(message, locale)
@@ -1353,9 +1318,9 @@ private fun ChatPageContent(
                         slogan = state.setting.displaySetting.emptyChatSlogan,
                         hazeState = state.backgroundHazeState,
                         motion = motion,
-                        contentAlpha = if (!lifted || archived || hasMessages || emptyLayoutReady) 1f else 0f,
+                        contentAlpha = 1f,
                         scrollEnabled = !hasMessages,
-                        deferIme = lifted,
+                        deferIme = false,
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
                 }

@@ -2138,12 +2138,12 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_display_page_full_width_title">全幅コンポーネント</string>
   <string name="setting_display_page_glass_opacity_desc">設定項目、タブ、トップバーのボタンのガラス下地の濃度です。値が低いほど透けて見えます。ブラー効果をオフにすると実色に戻ります</string>
   <string name="setting_display_page_glass_opacity_title">ガラスの不透明度</string>
-  <string name="setting_display_page_input_layout_desc">1 行モードではモデル選択を思考強度メニューにまとめ、入力関連のボタンを同じ行に並べます</string>
-  <string name="setting_display_page_input_layout_double">2 行</string>
-  <string name="setting_display_page_input_layout_single">1 行</string>
-  <string name="setting_display_page_input_layout_title">入力バーのレイアウト</string>
-  <string name="setting_display_page_input_padding_desc">入力バーの内容の左右の余白は %1$d dp です。小さくすると内側の角丸がより自然に合います</string>
-  <string name="setting_display_page_input_padding_title">入力バーの左右パディング</string>
+
+
+
+
+
+
   <string name="setting_display_page_message_queue_desc">返信中に送信したメッセージは順番待ちになります。オフにすると現在の返信を中断してすぐに送信します</string>
   <string name="setting_display_page_message_queue_title">メッセージキュー</string>
   <string name="setting_display_page_show_context_meter_desc">入力バーの上にコンテキスト使用量のバーを表示します</string>

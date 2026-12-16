@@ -34,10 +34,13 @@ private fun UIMessagePart.source(): String? = when (this) {
 }
 
 @Composable
-private fun chipStyle() = SpanStyle(
-    background = MaterialTheme.colorScheme.secondaryContainer,
-    color = MaterialTheme.colorScheme.onSecondaryContainer,
+private fun attachmentTextStyle() = SpanStyle(
+    color = MaterialTheme.colorScheme.primary,
+    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
 )
+
+internal fun attachmentDisplayName(name: String): String =
+    name.replace(Regex("[\\r\\n\\t]+"), " ").trim().ifEmpty { "…" }
 
 @Composable
 private fun attachmentLabels(parts: List<UIMessagePart>): Map<UIMessagePart, String> {
@@ -55,17 +58,9 @@ private fun attachmentLabels(parts: List<UIMessagePart>): Map<UIMessagePart, Str
     return remember(parts, names) {
         parts.associateWith { part ->
             val url = part.source().orEmpty()
-            val icon = when (part) {
-                is UIMessagePart.Image -> "🖼"
-                is UIMessagePart.Audio -> "♫"
-                is UIMessagePart.Video -> "▶"
-                else -> "📎"
-            }
             val name = (part as? UIMessagePart.Document)?.fileName ?: names[url]
-                ?: url.substringAfterLast('/').takeLast(32)
-            val clean = name.replace(Regex("\\s+"), " ").trim()
-            val title = if (clean.length <= 22) clean else clean.take(12) + "…" + clean.takeLast(8)
-            " $icon $title "
+                ?: url.substringBefore('?').substringAfterLast('/')
+            attachmentDisplayName(name)
         }
     }
 }
@@ -75,7 +70,7 @@ internal fun attachmentTransformation(state: ChatInputState): OutputTransformati
     val markers = state.markers
     if (markers.isEmpty()) return null
     val labels = attachmentLabels(remember(markers) { markers.values.toList() })
-    val style = chipStyle()
+    val style = attachmentTextStyle()
     return remember(markers, labels, style) {
         OutputTransformation {
             val ranges = mutableListOf<TextRange>()
@@ -102,7 +97,7 @@ internal fun InlineUserAttachments(parts: List<UIMessagePart>, displayText: (Str
     val failure = stringResource(R.string.chat_input_file_read_failed, stringResource(R.string.chat_files))
     val context = LocalContext.current
     val labels = attachmentLabels(remember(parts) { parts.filter { it.source() != null } })
-    val styles = TextLinkStyles(style = chipStyle())
+    val styles = TextLinkStyles(style = attachmentTextStyle())
     val players = remember(parts) { mutableMapOf<String, () -> Unit>() }
     parts.filterIsInstance<UIMessagePart.Video>().forEach { video ->
         ChatVideoAttachment(video.url) { play, _, _ -> players[video.url] = play }

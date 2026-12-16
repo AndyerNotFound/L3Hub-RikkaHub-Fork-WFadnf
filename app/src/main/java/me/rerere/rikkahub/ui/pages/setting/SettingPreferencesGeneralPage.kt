@@ -41,7 +41,6 @@ import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.CornerStyle
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.HapticsStrength
-import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.SliderType
 import me.rerere.rikkahub.data.datastore.SwitchType
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
@@ -361,26 +360,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                     supportingContent = { Text(stringResource(R.string.setting_display_page_full_width_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_full_width_title)) },
                 )
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_input_layout_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_input_layout_desc)) },
-                ) {
-                    ConnectedChoiceButtons(
-                        options = InputLayoutStyle.entries,
-                        selected = displaySetting.inputLayoutStyle,
-                        onSelect = { layout ->
-                            updateDisplaySetting(displaySetting.copy(inputLayoutStyle = layout))
-                        },
-                    ) { layout, selected ->
-                        ConnectedChoiceLabel(
-                            text = when (layout) {
-                                InputLayoutStyle.SINGLE -> stringResource(R.string.setting_display_page_input_layout_single)
-                                InputLayoutStyle.DOUBLE -> stringResource(R.string.setting_display_page_input_layout_double)
-                            },
-                            selected = selected,
-                        )
-                    }
-                }
                 switchItem(
                     checked = displaySetting.enableMessageGenerationHapticEffect,
                     onCheckedChange = {

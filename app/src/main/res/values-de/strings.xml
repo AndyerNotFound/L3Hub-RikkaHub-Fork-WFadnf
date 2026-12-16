@@ -2139,12 +2139,12 @@
   <string name="setting_display_page_full_width_title">Komponenten in voller Breite</string>
   <string name="setting_display_page_glass_opacity_desc">Deckkraft der Glas-Grundfarbe von Einstellungszeilen, Tabs und Schaltflächen der oberen Leiste; niedrigere Werte wirken transparenter, ohne Unschärfeeffekt erscheinen wieder Volltöne</string>
   <string name="setting_display_page_glass_opacity_title">Glas-Deckkraft</string>
-  <string name="setting_display_page_input_layout_desc">Die einzeilige Variante verschiebt die Modellauswahl in das Menü der Denkintensität und ordnet die eingabebezogenen Schaltflächen in einer Zeile an</string>
-  <string name="setting_display_page_input_layout_double">Zweizeilig</string>
-  <string name="setting_display_page_input_layout_single">Einzeilig</string>
-  <string name="setting_display_page_input_layout_title">Layout des Eingabefelds</string>
-  <string name="setting_display_page_input_padding_desc">Seitlicher Innenabstand des Eingabefeldinhalts, %1$d dp; ein kleinerer Wert lässt die inneren Ecken besser anschließen</string>
-  <string name="setting_display_page_input_padding_title">Seitlicher Innenabstand des Eingabefelds</string>
+
+
+
+
+
+
   <string name="setting_display_page_message_queue_desc">Während einer Antwort gesendete Nachrichten warten in der Warteschlange; wenn aus, wird die laufende Antwort unterbrochen und sofort gesendet</string>
   <string name="setting_display_page_message_queue_title">Nachrichtenwarteschlange</string>
   <string name="setting_display_page_show_context_meter_desc">Kontextnutzung als Fortschrittsbalken über dem Eingabefeld anzeigen</string>

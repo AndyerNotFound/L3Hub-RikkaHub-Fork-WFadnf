@@ -3,8 +3,6 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -15,7 +13,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +28,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,7 +65,6 @@ import me.rerere.asr.ASRState
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
-import me.rerere.rikkahub.data.datastore.InputLayoutStyle
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.model.Assistant
@@ -97,9 +91,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
-import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.adaptiveShape
-import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
@@ -167,7 +159,6 @@ internal fun ChatInput(
     // 输入区顶边被钉住时（新会话里抬到英雄卡下面），高度变化要从顶部往下展开：
     // 底部对齐是给贴屏幕底部的常态用的，容器高度动画追不上卡片时，
     // 卡片顶边会先冲出去、再落回锚点，收起和再展开都能看到闪一下
-    pinContentToTop: Boolean = false,
     userScroll: Flow<Unit>,
     status: ChatStatus,
     // 嵌在页面内容里时由外层负责键盘和导航栏 inset，避免重复留白
@@ -188,8 +179,7 @@ internal fun ChatInput(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    val singleLine = settings.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
-    val containerShape = if (singleLine) RoundedCornerShape(32.dp) else adaptiveShape(settings.displaySetting.uiCornerRadius.dp)
+    val containerShape = RoundedCornerShape(32.dp)
     // 内层圆角按固定的 8dp 内缩算，左右内边距怎么调都不会影响上下观感
     val innerShape = adaptiveShape((settings.displaySetting.uiCornerRadius - 8).coerceAtLeast(2).dp)
     var isEditingReasoning by remember { mutableStateOf(false) }
@@ -201,14 +191,14 @@ internal fun ChatInput(
     var fieldFocused by remember(state) { mutableStateOf(false) }
     val hasContent by remember(state) { derivedStateOf { state.textContent.text.isNotEmpty() } }
     val draft = hasContent || state.isEditing() || editingQueue
-    var intent by remember(state, state.editingMessage, singleLine) { mutableStateOf(InputIntent.Automatic) }
+    var intent by remember(state, state.editingMessage) { mutableStateOf(InputIntent.Automatic) }
     val editorScroll = remember(state, state.editingMessage) { androidx.compose.foundation.ScrollState(0) }
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
     // Keep both anchors mounted through the last frame of the popup exit.
-    val moreMenu = remember(state, singleLine, enabledActions != null) { mutableStateOf(false) }
-    val quickMenu = remember(state, singleLine) { mutableStateOf(false) }
+    val moreMenu = remember(state, enabledActions != null) { mutableStateOf(false) }
+    val quickMenu = remember(state) { mutableStateOf(false) }
     val menuOpen = moreMenu.value || quickMenu.value
     val asr = LocalASRState.current
     val asrState by asr.state.collectAsState()
@@ -218,8 +208,8 @@ internal fun ChatInput(
     val recording = asrState.isRecording || recorder.active
     // Permission prompts may precede the first recording frame. Keep a folded draft
     // folded until the recorder actually starts, then hold the mic through partial results.
-    val dictating = recording && singleLine && intent != InputIntent.Automatic
-    val expanded = fullscreen || fullscreenProgress > 0f || !singleLine || voiceState.isActive || showEditor(
+    val dictating = recording && intent != InputIntent.Automatic
+    val expanded = fullscreen || fullscreenProgress > 0f || voiceState.isActive || showEditor(
         intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
     )
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
@@ -233,10 +223,6 @@ internal fun ChatInput(
     fun sendMessage() {
         if (recorder.active || state.isEmpty()) return
         onFullscreen(false)
-        if (!singleLine) {
-            focusManager.clearFocus(force = true)
-            keyboardController?.hide()
-        }
         onSendClick()
     }
 
@@ -267,7 +253,7 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
-    if (singleLine && expanded && !recording && !voiceState.isActive &&
+    if (expanded && !recording && !voiceState.isActive &&
         !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     ) {
         LaunchedEffect(userScroll, state, state.editingMessage) {
@@ -400,18 +386,8 @@ internal fun ChatInput(
                     val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
                     layout(child.width, child.height) { child.placeRelative(0, 0) }
                 }
-                .then(if (singleLine) Modifier.padding(horizontal = 8.dp * (1f - fullscreenProgress))
-                    else Modifier.adaptiveHorizontalPadding(8.dp * (1f - fullscreenProgress)))
-                .padding(bottom = (8.dp + liftedBy) * (1f - fullscreenProgress))
-                // 内容贴底对齐：输入框向上长高时按钮的屏幕位置不动。
-                // 空会话里输入区是顶部钉住、向下生长的，槽位已经是定值，容器高度不该再跟着
-                // 每一次测量走一段动画：animateContentSize 会把槽位里 1px 的抖动抹成一段
-                // 300ms 的高矮动画，底栏高度逐帧变，英雄卡和输入区抬升量就跟着逐帧重排。
-                // 贴底以后才需要这段平滑：清单、消息队列、编辑提示条进出都靠它。
-                .then(
-                    if (pinContentToTop || singleLine || fullscreenProgress > 0f) Modifier
-                    else Modifier.motionContentSize(alignment = Alignment.BottomStart)
-                ),
+                .padding(horizontal = 8.dp * (1f - fullscreenProgress))
+                .padding(bottom = (8.dp + liftedBy) * (1f - fullscreenProgress)),
         ) {
             Column(Modifier.clipToBounds().layout { measurable, constraints ->
                 val child = measurable.measure(constraints.copy(minHeight = 0))
@@ -522,7 +498,7 @@ internal fun ChatInput(
 
             ChatInputContainer(
                 fullscreenProgress = fullscreenProgress,
-                appearance = if (singleLine) fabAppearance(status, draft, dictating) else null,
+                appearance = fabAppearance(status, draft, dictating),
                 expanded = expanded,
                 editorShape = containerShape,
                 color = containerColor,
@@ -539,158 +515,62 @@ internal fun ChatInput(
                 onWheelAction = { onFloatingBarItemClick(it, null) },
             ) { ready ->
                 Column(
-                    modifier = if (singleLine) Modifier.padding(8.dp) else Modifier.padding(
-                        horizontal = settings.displaySetting.inputPadding.dp,
-                        vertical = 4.dp,
-                    ),
+                    modifier = Modifier.padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
                         settings.getQuickMessagesOfAssistant(assistant)
                     }
-                    val asrButton: @Composable () -> Unit = {
-                        if (mic) AsrButton(
-                            state = if (audioInput) ASRState(
-                                status = if (recorder.active) ASRStatus.Listening else ASRStatus.Idle,
-                                isAvailable = true,
-                            ) else asrState,
-                            audioInput = audioInput,
-                            onClick = toggleMic,
-                        )
-                    }
-                    val interjectButton: @Composable () -> Unit = {
-                        if (actions.interject && !recorder.active) {
-                            InterjectAction(actions, 36.dp, true, onInterjectClick) { showQueue = true }
-                        }
-                    }
-                    val sendButton: @Composable () -> Unit = {
-                        AnimatedVisibility(
-                            visible = !recording,
-                            enter = fadeIn(rememberEffectsSpec()) + expandHorizontally(rememberFixedSpec(200)),
-                            exit = fadeOut(rememberEffectsSpec()) + shrinkHorizontally(rememberFixedSpec(200)),
-                        ) {
-                            SendButton(
-                                showStop = actions.stop,
-                                saving = editingQueue,
-                                empty = !actions.draft,
-                                onClick = { sendMessage() },
-                                onLongClick = if (actions.stop) onCancelClick else ::sendMessageWithoutAnswer,
-                            )
-                        }
-                    }
-                    val reasoningButton: @Composable () -> Unit = {
-                        if (chatModel?.abilities?.contains(ModelAbility.REASONING) == true) {
-                            ReasoningButton(
-                                modelName = chatModel.displayName,
-                                onOpenModelList = onOpenModelList,
-                                reasoningLevel = assistant.reasoningLevel,
-                                onUpdateReasoningLevel = {
-                                    onUpdateAssistant(assistant.copy(reasoningLevel = it))
-                                },
-                                onlyIcon = true,
-                                useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
-                            )
-                        }
-                    }
-
-                    if (singleLine) {
-                        val modelName = chatModel?.displayName
-                        val expandedPlaceholder = if (modelName != null) {
-                            stringResource(R.string.chat_input_placeholder_expanded, modelName)
-                        } else {
-                            stringResource(R.string.chat_input_placeholder)
-                        }
-                        val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
-                        TextInputRow(
-                            state = state,
-                            assistant = assistant,
-                            completionProviders = completionProviders,
-                            onSendMessage = { sendMessage() },
-                            modifier = Modifier.weight(1f, fill = false),
-                            showQuickMessageButton = false,
-                            compact = true,
-                            fullscreen = fullscreen,
-                            fullscreenProgress = fullscreenProgress,
-                            onFullscreen = onFullscreen,
-                            editorScroll = editorScroll,
-                            placeholder = { MorphingPlaceholder(expandedPlaceholder) },
-                            onFocusChange = { fieldFocused = it },
-                        )
-                        ComposerRow(
-                            actions = actions,
-                            ready = ready,
-                            mic = mic,
-                            recording = recording,
-                            audioInput = audioInput,
-                            toggleMic = toggleMic,
-                            cancel = onCancelClick,
-                            send = { sendMessage() },
-                            holdSend = { sendMessageWithoutAnswer() },
-                            interject = onInterjectClick,
-                            openQueue = { showQueue = true },
-                            more = { width ->
-                                AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width, moreMenu)
-                            },
-                            holdModel = onOpenModelList,
-                            tapModel = {
-                                if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
-                            },
-                            hasReasoning = reasoningSupported,
-                            model = {
-                                ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
-                            },
-                            quick = { width, last ->
-                                QuickMessageButton(
-                                    quickMessages, guideMessages, state, onAddGuidance,
-                                    onSendAsGuidance, width, last, quickMenu,
-                                )
-                            },
-                        )
+                    val modelName = chatModel?.displayName
+                    val expandedPlaceholder = if (modelName != null) {
+                        stringResource(R.string.chat_input_placeholder_expanded, modelName)
                     } else {
-                        TextInputRow(
-                            fullscreen = fullscreen,
-                            fullscreenProgress = fullscreenProgress,
-                            onFullscreen = onFullscreen,
-                            editorScroll = editorScroll,
-                            modifier = Modifier.weight(1f, fill = false),
-                            state = state,
-                            assistant = assistant,
-                            completionProviders = completionProviders,
-                            onSendMessage = { sendMessage() },
-                            guideMessages = guideMessages,
-                            onAddGuidance = onAddGuidance,
-                            onSendAsGuidance = onSendAsGuidance,
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                IconButton(
-                                    onClick = onOpenModelList,
-                                    modifier = Modifier.size(48.dp),
-                                ) {
-                                    ChatInputModelIcon(chatModel)
-                                }
-                                reasoningButton()
-                            }
-
-                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions)
-
-                            asrButton()
-                            interjectButton()
-                            sendButton()
-                        }
+                        stringResource(R.string.chat_input_placeholder)
                     }
+                    val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
+                    TextInputRow(
+                        state = state,
+                        assistant = assistant,
+                        completionProviders = completionProviders,
+                        onSendMessage = { sendMessage() },
+                        modifier = Modifier.weight(1f, fill = false),
+                        fullscreen = fullscreen,
+                        fullscreenProgress = fullscreenProgress,
+                        onFullscreen = onFullscreen,
+                        editorScroll = editorScroll,
+                        placeholder = { MorphingPlaceholder(expandedPlaceholder) },
+                        onFocusChange = { fieldFocused = it },
+                    )
+                    ComposerRow(
+                        actions = actions,
+                        ready = ready,
+                        mic = mic,
+                        recording = recording,
+                        audioInput = audioInput,
+                        toggleMic = toggleMic,
+                        cancel = onCancelClick,
+                        send = { sendMessage() },
+                        holdSend = { sendMessageWithoutAnswer() },
+                        interject = onInterjectClick,
+                        openQueue = { showQueue = true },
+                        more = { width ->
+                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width, moreMenu)
+                        },
+                        holdModel = onOpenModelList,
+                        tapModel = {
+                            if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
+                        },
+                        hasReasoning = reasoningSupported,
+                        model = {
+                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
+                        },
+                        quick = { width, last ->
+                            QuickMessageButton(
+                                quickMessages, guideMessages, state, onAddGuidance,
+                                onSendAsGuidance, width, last, quickMenu,
+                            )
+                        },
+                    )
                 }
             }
         }

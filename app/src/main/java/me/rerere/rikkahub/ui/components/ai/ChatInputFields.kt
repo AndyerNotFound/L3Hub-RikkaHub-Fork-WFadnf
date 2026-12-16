@@ -72,7 +72,6 @@ import kotlinx.coroutines.flow.filter
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.importChatUpload
 import me.rerere.rikkahub.data.model.Assistant
@@ -99,12 +98,7 @@ internal fun TextInputRow(
     completionProviders: List<ChatCompletionProvider>,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier,
-    showQuickMessageButton: Boolean = true,
-    guideMessages: List<QuickMessage> = emptyList(),
-    onAddGuidance: (QuickMessage) -> Unit = {},
-    onSendAsGuidance: () -> Unit = {},
     editorScroll: ScrollState = rememberScrollState(),
-    compact: Boolean = false,
     fullscreen: Boolean,
     fullscreenProgress: Float,
     onFullscreen: (Boolean) -> Unit,
@@ -114,10 +108,6 @@ internal fun TextInputRow(
     val settings = LocalSettings.current
     val fullWidth = LocalFullWidthComponents.current
     val filesManager: FilesManager = koinInject()
-    val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
-        settings.getQuickMessagesOfAssistant(assistant)
-    }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -226,8 +216,7 @@ internal fun TextInputRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val editorPadding = if (compact) PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-            else TextFieldDefaults.contentPaddingWithoutLabel()
+        val editorPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(state, state.requestGuidanceFocus) {
@@ -277,17 +266,6 @@ internal fun TextInputRow(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
             ),
-            leadingIcon = if (showQuickMessageButton) {
-                {
-                    QuickMessageButton(
-                        quickMessages = quickMessages,
-                        guideMessages = guideMessages,
-                        state = state,
-                        onAddGuidance = onAddGuidance,
-                        onSendAsGuidance = onSendAsGuidance,
-                    )
-                }
-            } else null,
         )
     }
 }

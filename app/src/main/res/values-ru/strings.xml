@@ -2144,12 +2144,12 @@
   <string name="setting_display_page_full_width_title">Компоненты во всю ширину</string>
   <string name="setting_display_page_glass_opacity_desc">Насыщенность стеклянной подложки пунктов настроек, вкладок и кнопок верхней панели; чем меньше значение, тем прозрачнее, а при выключенном размытии цвета снова становятся сплошными</string>
   <string name="setting_display_page_glass_opacity_title">Прозрачность стекла</string>
-  <string name="setting_display_page_input_layout_desc">В однострочном режиме выбор модели переходит в меню силы рассуждения, а связанные с вводом кнопки выстраиваются в один ряд</string>
-  <string name="setting_display_page_input_layout_double">Две строки</string>
-  <string name="setting_display_page_input_layout_single">Одна строка</string>
-  <string name="setting_display_page_input_layout_title">Раскладка поля ввода</string>
-  <string name="setting_display_page_input_padding_desc">Отступ содержимого поля ввода от боковых границ, %1$d dp; при уменьшении внутренние скругления подходят плотнее</string>
-  <string name="setting_display_page_input_padding_title">Боковые отступы поля ввода</string>
+
+
+
+
+
+
   <string name="setting_display_page_message_queue_desc">Сообщения, отправленные во время ответа, встают в очередь; если выключить, текущий ответ прерывается и сообщение отправляется сразу</string>
   <string name="setting_display_page_message_queue_title">Очередь сообщений</string>
   <string name="setting_display_page_show_context_meter_desc">Показывать индикатор занятости контекста над полем ввода</string>

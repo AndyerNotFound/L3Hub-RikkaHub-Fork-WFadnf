@@ -366,25 +366,6 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                         valueRange = 0..32,
                     )
                 }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_input_padding_title)) },
-                    supportingContent = {
-                        Text(text = stringResource(
-                                R.string.setting_display_page_input_padding_desc,
-                                displaySetting.inputPadding,
-                            ))
-                    },
-                ) {
-                    AppSlider(
-                        value = displaySetting.inputPadding.toFloat(),
-                        onValueChange = {
-                            updateDisplaySetting(displaySetting.copy(inputPadding = it.roundToInt()))
-                        },
-                        valueRange = 0f..16f,
-                        steps = 15,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
                 switchItem(
                     checked = displaySetting.disableAnimations,
                     onCheckedChange = { updateDisplaySetting(displaySetting.copy(disableAnimations = it)) },

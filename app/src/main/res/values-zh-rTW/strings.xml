@@ -1994,8 +1994,8 @@
   <string name="heartbeat_page_prompt_placeholder">例如：看看現在幾點，說點什麼</string>
   <string name="heartbeat_page_model_title">心跳模型</string>
   <string name="heartbeat_page_model_desc">僅鬧鐘（未選擇模型）</string>
-  <string name="setting_display_page_input_padding_title">輸入框左右內邊距</string>
-  <string name="setting_display_page_input_padding_desc">輸入框內容距左右邊框 %1$d dp；調小可使內部圓角更貼合</string>
+
+
   <string name="model_list_filters">模型篩選</string>
   <string name="model_list_clear_filters">清除篩選</string>
   <string name="model_list_results">查看 %1$d 個模型</string>
@@ -2296,10 +2296,10 @@
   <string name="setting_display_page_full_width_title">全寬元件</string>
   <string name="setting_display_page_glass_opacity_desc">設定項、選項卡與頂欄按鈕的玻璃底色濃度，數值越低越通透；關閉模糊效果後恢復實色</string>
   <string name="setting_display_page_glass_opacity_title">玻璃透明度</string>
-  <string name="setting_display_page_input_layout_desc">單行模式將模型選擇收入思考強度選單，輸入相關按鈕排列在同一行</string>
-  <string name="setting_display_page_input_layout_double">雙行</string>
-  <string name="setting_display_page_input_layout_single">單行</string>
-  <string name="setting_display_page_input_layout_title">輸入框佈局</string>
+
+
+
+
   <string name="setting_display_page_message_queue_desc">回覆過程中傳送的訊息將排隊等待；關閉後直接打斷當前回覆並立即傳送</string>
   <string name="setting_display_page_message_queue_title">訊息佇列</string>
   <string name="setting_display_page_show_context_meter_desc">在輸入框上方顯示上下文佔用進度條</string>

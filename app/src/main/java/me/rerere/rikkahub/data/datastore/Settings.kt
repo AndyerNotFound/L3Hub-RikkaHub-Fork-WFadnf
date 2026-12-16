@@ -195,14 +195,7 @@ enum class BackgroundEffectType {
     GLASS,
 }
 
-@Serializable
-enum class InputLayoutStyle {
-    @SerialName("single")
-    SINGLE,
 
-    @SerialName("double")
-    DOUBLE,
-}
 
 @Serializable
 enum class ConversationSortOrder {
@@ -474,11 +467,8 @@ data class DisplaySetting(
     val enableQuoteHighlight: Boolean = false,
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,
-    val inputLayoutStyle: InputLayoutStyle = InputLayoutStyle.SINGLE,
     val showToolCallOutput: Boolean = true,
     val uiCornerRadius: Int = 24,
-    // 输入框卡片的内边距，和圆角一起决定内部元素是否和外框同心
-    val inputPadding: Int = 8,
     // 全宽组件：气泡/卡片撑满父宽、圆角收成直角、贴边组件去掉左右内边距
     val fullWidthComponents: Boolean = false,
     // 模糊特效下气泡/输入框/顶栏的底色不透明度

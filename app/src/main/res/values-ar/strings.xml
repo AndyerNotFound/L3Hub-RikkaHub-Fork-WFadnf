@@ -2136,12 +2136,12 @@
   <string name="setting_display_page_full_width_title">مكوّنات بعرض كامل</string>
   <string name="setting_display_page_glass_opacity_desc">شدة اللون الزجاجي لعناصر الإعدادات والتبويبات وأزرار الشريط العلوي؛ وكلما انخفضت القيمة زاد الشفافية، وتعود الألوان الصلبة عند إيقاف الضبابية</string>
   <string name="setting_display_page_glass_opacity_title">شفافية الزجاج</string>
-  <string name="setting_display_page_input_layout_desc">وضع السطر الواحد ينقل اختيار النموذج إلى قائمة شدة التفكير ويضع أزرار الإدخال في سطر واحد</string>
-  <string name="setting_display_page_input_layout_double">سطران</string>
-  <string name="setting_display_page_input_layout_single">سطر واحد</string>
-  <string name="setting_display_page_input_layout_title">تخطيط حقل الإدخال</string>
-  <string name="setting_display_page_input_padding_desc">الحشو الأفقي لمحتوى حقل الإدخال، %1$d dp؛ وتقليله يجعل الزوايا الداخلية أكثر تلاؤمًا</string>
-  <string name="setting_display_page_input_padding_title">الحشو الأفقي لحقل الإدخال</string>
+
+
+
+
+
+
   <string name="setting_display_page_message_queue_desc">الرسائل المرسلة أثناء الرد تنتظر في القائمة؛ وعند الإيقاف يُقطع الرد الحالي وتُرسل فورًا</string>
   <string name="setting_display_page_message_queue_title">قائمة انتظار الرسائل</string>
   <string name="setting_display_page_show_context_meter_desc">إظهار شريط استخدام السياق أعلى حقل الإدخال</string>

@@ -1940,10 +1940,10 @@
   <string name="setting_display_page_background_effect_blur">Blur</string>
   <string name="setting_display_page_background_effect_glass">Glass</string>
   <string name="setting_display_page_background_effect_off">Off</string>
-  <string name="setting_display_page_input_layout_title">Input bar layout</string>
-  <string name="setting_display_page_input_layout_desc">Single-line mode moves the model picker into the reasoning menu and puts input-related buttons on one row</string>
-  <string name="setting_display_page_input_layout_single">Single line</string>
-  <string name="setting_display_page_input_layout_double">Double line</string>
+
+
+
+
   <string name="skills_page_search_placeholder">Search skills</string>
   <string name="skills_page_search_no_result">No matching skills</string>
   <string name="assistant_page_local_tools_chart_display_title">Chart Display</string>
@@ -2581,8 +2581,8 @@
   <string name="heartbeat_page_prompt_placeholder">e.g. Check the time and say something</string>
   <string name="heartbeat_page_model_title">Heartbeat model</string>
   <string name="heartbeat_page_model_desc">Alarm only (no model selected)</string>
-  <string name="setting_display_page_input_padding_title">Input bar horizontal padding</string>
-  <string name="setting_display_page_input_padding_desc">Horizontal padding of the input bar content, %1$d dp; lowering it makes the inner corners fit better</string>
+
+
   <string name="model_list_filters">Model filters</string>
   <string name="model_list_clear_filters">Clear filters</string>
   <string name="model_list_results">Show models (%1$d)</string>
