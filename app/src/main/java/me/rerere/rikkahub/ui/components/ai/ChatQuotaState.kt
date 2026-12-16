@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.rikkahub.data.ai.ProviderGate
 import me.rerere.rikkahub.data.ai.ProviderGateStatus
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import org.koin.compose.koinInject
 
 private const val STATUS_REFRESH_MILLIS = 5_000L
@@ -35,16 +35,16 @@ internal fun ProviderGateStatus.forChatQuota(guard: ProviderGuard) = copy(
     windows = windows.filter { it.window.isEnabled },
 )
 
-/** 轮询跟随渠道而非卡片的可见性，摘要和展开区共用一份数据。 */
+/** 可见时轮询，摘要和展开区共用一份数据，折叠不重新查询。 */
 @Composable
-internal fun rememberChatQuotaStripData(provider: ProviderSetting): ChatQuotaStripData {
+internal fun rememberChatQuotaStripData(provider: ProviderSetting, enabled: Boolean): ChatQuotaStripData {
     val guard = provider.guard
     val hasLocks = guard.locks.any { it.enabled }
     var status by remember(guard) { mutableStateOf<ProviderGateStatus?>(null) }
     var lockState by remember(guard.locks) { mutableStateOf<ProviderLockState?>(null) }
     if (guard.hasRateLimit || hasLocks) {
         val gate = koinInject<ProviderGate>()
-        LaunchedEffect(guard) {
+        VisibleLaunchedEffect(provider.id, guard, enabled = enabled) {
             while (true) {
                 if (hasLocks) lockState = gate.lockState(provider)
                 if (guard.hasRateLimit) {
@@ -59,6 +59,7 @@ internal fun rememberChatQuotaStripData(provider: ProviderSetting): ChatQuotaStr
     val quota = if (provider.supportsQuota) {
         rememberProviderQuota(
             providerSetting = provider,
+            enabled = enabled,
             refreshIntervalMillis = guard.quotaRefreshSeconds * 1_000L,
         )
     } else {

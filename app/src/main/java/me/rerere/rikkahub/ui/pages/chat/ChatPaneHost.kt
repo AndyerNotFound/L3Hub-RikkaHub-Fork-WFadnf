@@ -158,6 +158,7 @@ internal fun ChatSidePanes(
     modifier: Modifier = Modifier,
 ) {
     ColumnResizeHandle(onDrag = onResize)
+    val activePane = selected?.takeIf { it in panes } ?: panes.firstOrNull()
     ChatSidePanelColumn(
         availablePanes = availablePanes,
         panes = panes,
@@ -188,6 +189,7 @@ internal fun ChatSidePanes(
                 // 关闭当前标签由 ChatPage 的 onOpenConversation 统一处理，不能在这里再关一层
                 onOpenConversation = onOpenConversation,
                 modifier = Modifier.fillMaxSize(),
+                visible = pane == activePane,
             )
 
             ChatSidePane.Status -> ConversationStatusPane(
@@ -256,6 +258,7 @@ internal fun ChatSidePanes(
             ChatSidePane.BackgroundTasks -> BackgroundTasksContent(
                 tasks = backgroundTasks,
                 onStop = vm::stopBackgroundTask,
+                visible = pane == activePane,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)

@@ -91,7 +91,7 @@ internal fun ChatQuotaStrip(
     displaySetting: DisplaySetting,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    data: ChatQuotaStripData = rememberChatQuotaStripData(provider),
+    data: ChatQuotaStripData = rememberChatQuotaStripData(provider, enabled = running && !obscured),
 ) {
     val slideSpec = rememberSlideSpec<IntOffset>()
     val effectsSpec = rememberEffectsSpec<Float>()

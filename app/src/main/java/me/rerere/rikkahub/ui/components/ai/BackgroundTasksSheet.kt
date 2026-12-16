@@ -23,10 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -56,6 +54,7 @@ import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.compose.koinInject
 import java.io.IOException
@@ -80,6 +79,7 @@ fun BackgroundTasksSheet(
         BackgroundTasksContent(
             tasks = tasks,
             onStop = onStop,
+            visible = visible,
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.8f)
@@ -95,15 +95,18 @@ fun BackgroundTasksContent(
     tasks: List<BackgroundShellTask>,
     onStop: suspend (String) -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     var selectedId by remember { mutableStateOf<String?>(null) }
     // 终止要等宽限期，等待期间按钮显示进行中
     var stopping by remember { mutableStateOf(emptySet<String>()) }
-    val now by produceState(System.currentTimeMillis()) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val hasRunningTasks = tasks.any { it.status == BackgroundShellStatus.RUNNING }
+    VisibleLaunchedEffect(enabled = visible && hasRunningTasks) {
         while (true) {
+            now = System.currentTimeMillis()
             delay(1_000)
-            value = System.currentTimeMillis()
         }
     }
     val stop: (String) -> Unit = { id ->
@@ -127,6 +130,7 @@ fun BackgroundTasksContent(
                 stopping = selected.id in stopping,
                 onBack = { selectedId = null },
                 onStop = { stop(selected.id) },
+                visible = visible,
             )
         } else {
             TaskList(
@@ -199,6 +203,7 @@ private fun ColumnScope.TaskDetail(
     stopping: Boolean,
     onBack: () -> Unit,
     onStop: () -> Unit,
+    visible: Boolean,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -244,6 +249,7 @@ private fun ColumnScope.TaskDetail(
             }
             BackgroundTaskLog(
                 task = task,
+                visible = visible,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -286,11 +292,12 @@ private fun StopButton(stopping: Boolean, onClick: () -> Unit) {
 fun BackgroundTaskLog(
     task: BackgroundShellTask,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     val manager = koinInject<BackgroundShellManager>()
     val running = task.status == BackgroundShellStatus.RUNNING
     var log by remember(task.id) { mutableStateOf<BackgroundShellLogTail?>(null) }
-    LaunchedEffect(task.id, running) {
+    VisibleLaunchedEffect(task.id, running, enabled = visible) {
         while (true) {
             try {
                 manager.readLogTail(task.id)?.let { log = it }

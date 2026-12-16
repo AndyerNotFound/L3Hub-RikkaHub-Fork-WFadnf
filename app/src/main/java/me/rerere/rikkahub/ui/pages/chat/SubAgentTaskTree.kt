@@ -24,7 +24,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -71,6 +71,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
+import me.rerere.rikkahub.ui.hooks.VisibleLaunchedEffect
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
@@ -93,19 +94,20 @@ internal fun SubAgentTaskTree(
     onOpenConversation: (Uuid) -> Unit,
     modifier: Modifier = Modifier,
     innerPadding: PaddingValues? = null,
+    visible: Boolean = true,
 ) {
     val repository: ConversationRepository = koinInject()
     var previewId by remember(conversationId) { mutableStateOf<Uuid?>(null) }
     val chatService: ChatService = koinInject()
     val settingsStore: SettingsStore = koinInject()
-    val settings by settingsStore.settingsFlow.collectAsState()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val assistantNames = remember(settings.assistants) {
         settings.assistants.associate { it.id to it.name }
     }
     var tree by remember(conversationId) { mutableStateOf<TaskNode?>(null) }
     val jobs = remember(conversationId) { chatService.getGenerationJobStateFlow(conversationId) }
-    val generating by jobs.collectAsState(initial = null)
-    LaunchedEffect(conversationId, settings.subAgentMaxDepth, generating) {
+    val generating by jobs.collectAsStateWithLifecycle(initialValue = null)
+    VisibleLaunchedEffect(conversationId, settings.subAgentMaxDepth, generating, enabled = visible) {
         var attempts = 0
         while (true) {
             val loaded = runCatching {

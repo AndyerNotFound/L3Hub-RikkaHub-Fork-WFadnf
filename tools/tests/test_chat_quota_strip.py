@@ -91,6 +91,9 @@ class ChatQuotaStripTest(unittest.TestCase):
     def test_polling_is_independent_of_expansion_and_does_not_trigger_preview(self):
         state = (AI / "ChatQuotaState.kt").read_text(encoding="utf-8")
         self.assertLess(self.card.index("rememberChatQuotaStripData("), self.card.index("MotionExpandCollapse("))
+        self.assertIn("rememberChatQuotaStripData(provider, enabled = running && !obscured)", self.card)
+        self.assertIn("VisibleLaunchedEffect(provider.id, guard, enabled = enabled)", state)
+        self.assertIn("enabled = enabled,", state.split("rememberProviderQuota(", 1)[1])
         self.assertEqual(1, state.count("rememberProviderQuota("))
         self.assertIn("guard.quotaRefreshSeconds * 1_000L", state)
         self.assertNotIn("quotaRefreshId", state)

@@ -23,16 +23,10 @@ import me.rerere.rikkahub.data.event.AppEventBus
 import me.rerere.rikkahub.data.event.ChatStatus
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.model.GenerationPhase
-import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.generationPhase
 import me.rerere.rikkahub.utils.cancelNotification
 import me.rerere.rikkahub.utils.sendNotification
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
-
-// Live Update 通知节流间隔：流式输出每个chunk都会触发一次更新，
-// notify() 是 binder IPC 且系统本身会对高频更新限流，必须在应用侧节流
-private const val LIVE_UPDATE_NOTIFICATION_THROTTLE_MS = 1000L
 
 /**
  * 订阅 [AppEventBus] 上的聊天生成事件，负责后台生成相关的系统通知
@@ -42,11 +36,15 @@ class ChatNotificationManager(
     private val context: Application,
     appScope: AppScope,
     eventBus: AppEventBus,
-    private val settingsStore: SettingsStore,
-    private val conversationRepository: ConversationRepository,
+    settingsStore: SettingsStore,
+    conversationRepository: ConversationRepository,
 ) {
     private val isForeground = MutableStateFlow(false)
-    private val liveUpdateLastSentAt = ConcurrentHashMap<Uuid, Long>()
+    private val policy = ChatNotificationPolicy(
+        settings = { settingsStore.settingsFlow.value },
+        loadSummary = conversationRepository::getConversationSummary,
+        clock = SystemClock::elapsedRealtime,
+    )
 
     init {
         // ProcessLifecycleOwner 要求在主线程注册观察者
@@ -74,29 +72,17 @@ class ChatNotificationManager(
     }
 
     private suspend fun handleGenerationUpdate(event: AppEvent.ChatGenerationUpdate) {
-        if (isForeground.value) return
-        val displaySetting = settingsStore.settingsFlow.value.displaySetting
-        if (!displaySetting.enableNotificationOnMessageGeneration) return
-        if (!displaySetting.enableLiveUpdateNotification) return
-
-        // 先按节流窗口过滤，再去查会话对应的助手，避免每个流式 chunk 都读一次库
-        val now = SystemClock.elapsedRealtime()
-        val lastSentAt = liveUpdateLastSentAt[event.conversationId]
-        if (lastSentAt != null && now - lastSentAt < LIVE_UPDATE_NOTIFICATION_THROTTLE_MS) return
-        if (!assistantAllowsNotifications(event.conversationId)) return
-        liveUpdateLastSentAt[event.conversationId] = now
-
+        if (!policy.allowsLiveUpdate(event.conversationId, isForeground.value)) return
         sendLiveUpdateNotification(event.conversationId, event.lastMessage, event.senderName)
     }
 
     private suspend fun handleGenerationStatus(event: AppEvent.ChatGenerationStatus) {
-        if (isForeground.value) return
-        if (!assistantAllowsNotifications(event.conversationId)) return
-        val displaySetting = settingsStore.settingsFlow.value.displaySetting
-        if (!displaySetting.enableNotificationOnMessageGeneration) return
-        if (!displaySetting.enableLiveUpdateNotification) return
-
-        liveUpdateLastSentAt[event.conversationId] = SystemClock.elapsedRealtime()
+        if (!policy.allowsLiveUpdate(
+                conversationId = event.conversationId,
+                foreground = isForeground.value,
+                statusChange = true,
+            )
+        ) return
         val (chipRes, titleRes) = when (event.status) {
             ChatStatus.COMPRESSING -> R.string.notification_live_update_chip_compressing to
                 R.string.notification_live_update_compressing
@@ -117,9 +103,7 @@ class ChatNotificationManager(
         cancelLiveUpdateNotification(event.conversationId)
 
         val contentPreview = event.contentPreview ?: return
-        if (isForeground.value) return
-        if (!assistantAllowsNotifications(event.conversationId)) return
-        if (!settingsStore.settingsFlow.value.displaySetting.enableNotificationOnMessageGeneration) return
+        if (!policy.allowsCompletion(event.conversationId, isForeground.value)) return
         sendGenerationDoneNotification(event.conversationId, event.senderName, contentPreview)
     }
 
@@ -203,16 +187,8 @@ class ChatNotificationManager(
             )
         }
 
-    /** 助手设置里关掉「启用通知」后，这个助手的所有系统通知都不发 */
-    private suspend fun assistantAllowsNotifications(conversationId: Uuid): Boolean = runCatching {
-        val settings = settingsStore.settingsFlow.value
-        val conversation = conversationRepository.getConversationById(conversationId)
-            ?: return@runCatching true
-        settings.getAssistantOf(conversation).enableNotification
-    }.getOrDefault(true)
-
     private fun cancelLiveUpdateNotification(conversationId: Uuid) {
-        liveUpdateLastSentAt.remove(conversationId)
+        policy.clear(conversationId)
         // 前台服务持有通知时系统会保留它；启动失败时则清理普通 ongoing 通知。
         context.cancelNotification(ChatGenerationForegroundService.NOTIFICATION_ID)
     }
