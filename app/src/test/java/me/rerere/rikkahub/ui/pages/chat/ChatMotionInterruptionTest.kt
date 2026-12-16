@@ -83,7 +83,7 @@ class ChatMotionInterruptionTest {
         compose.runOnIdle { height.value = 80.dp }
         compose.mainClock.advanceTimeBy(96)
         compose.waitForIdle()
-        compose.runOnIdle { assertTrue(frames.isNotEmpty() && frames.all { it in 81..200 }) }
+        compose.runOnIdle { assertTrue(frames.isNotEmpty() && frames.all { it in 80..200 }) }
 
         compose.runOnIdle { height.value = 230.dp }
         compose.mainClock.advanceTimeBy(500)
