@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.model.FAB_WHEEL_LIMIT
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.moveFeature
 import me.rerere.rikkahub.data.model.setFeatureEnabled
@@ -44,13 +45,15 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun MoreFeaturesSheet(
     visible: Boolean,
     configured: List<FloatingBarItem>,
+    wheel: Boolean = false,
     onDismiss: (List<FloatingBarItem>) -> Unit,
 ) {
+    val limit = if (wheel) FAB_WHEEL_LIMIT else Int.MAX_VALUE
     // Keep one draft per opening. Never write the full settings store on each drag step.
     var enabled by rememberSaveable(visible) { mutableStateOf(ArrayList(configured.distinct())) }
     SaltModalSheet(
         visible = visible,
-        title = stringResource(R.string.manage_more_features),
+        title = stringResource(if (wheel) R.string.fab_wheel_title else R.string.manage_more_features),
         onDismissRequest = { onDismiss(enabled) },
     ) {
         // Salt retains hidden sheets. Dispose the drag session even when dismissed mid-gesture.
@@ -72,7 +75,10 @@ internal fun MoreFeaturesSheet(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 item(key = "enabled") {
-                    FeatureHeading(stringResource(R.string.more_features_enabled, selected.size))
+                    FeatureHeading(
+                        if (wheel) stringResource(R.string.fab_wheel_summary, selected.size, limit)
+                        else stringResource(R.string.more_features_enabled, selected.size),
+                    )
                 }
                 itemsIndexed(selected, key = { _, feature -> feature }) { index, feature ->
                     ReorderableItem(state = reorder, key = feature) { dragging ->
@@ -106,7 +112,8 @@ internal fun MoreFeaturesSheet(
                         FeatureRow(
                             feature, index, available.size, checked = false,
                             modifier = Modifier.animateItem(),
-                            onChange = { enabled = ArrayList(enabled.setFeatureEnabled(feature, it)) },
+                            available = selected.size < limit,
+                            onChange = { enabled = ArrayList(enabled.setFeatureEnabled(feature, it, limit)) },
                         )
                     }
                 }
@@ -133,18 +140,20 @@ private fun FeatureRow(
     checked: Boolean,
     modifier: Modifier,
     onChange: (Boolean) -> Unit,
+    available: Boolean = true,
     handle: @Composable () -> Unit = {},
 ) {
     SegmentedListItem(
         checked = checked,
         onCheckedChange = onChange,
+        enabled = available,
         modifier = modifier,
         shapes = ListItemDefaults.segmentedShapes(index, count),
         leadingContent = { Icon(feature.icon, null) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 handle()
-                AppSwitch(checked = checked, onCheckedChange = null)
+                AppSwitch(checked = checked, onCheckedChange = null, enabled = available)
             }
         },
     ) { Text(feature.label()) }

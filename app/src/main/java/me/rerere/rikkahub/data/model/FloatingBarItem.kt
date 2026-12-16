@@ -55,12 +55,22 @@ val DEFAULT_FLOATING_BAR_ITEMS: List<FloatingBarItem> = listOf(
     FloatingBarItem.MEDIA_CREATION,
 )
 
+internal const val FAB_WHEEL_LIMIT = 8
+
+internal val DEFAULT_FAB_WHEEL_ITEMS = listOf(
+    FloatingBarItem.CHAT, FloatingBarItem.SEARCH, FloatingBarItem.NEW_CHAT,
+    FloatingBarItem.ASSISTANT, FloatingBarItem.SETTINGS,
+)
+
+internal fun List<FloatingBarItem>.wheelItems() = distinct().take(FAB_WHEEL_LIMIT)
+
 internal fun List<FloatingBarItem>.setFeatureEnabled(
     feature: FloatingBarItem,
     enabled: Boolean,
+    limit: Int = Int.MAX_VALUE,
 ): List<FloatingBarItem> = when {
     !enabled -> filterNot { it == feature }
-    feature in this -> this
+    feature in this || size >= limit -> this
     else -> this + feature
 }
 

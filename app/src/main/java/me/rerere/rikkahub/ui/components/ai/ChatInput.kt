@@ -521,6 +521,7 @@ internal fun ChatInput(
                     }
                 },
                 onHold = if (mic) toggleFabMic else null,
+                onWheelAction = { onFloatingBarItemClick(it, null) },
             ) { ready ->
                 Column(
                     modifier = if (singleLine) Modifier.padding(8.dp) else Modifier.padding(

@@ -16,6 +16,7 @@ import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
+import me.rerere.rikkahub.data.model.DEFAULT_FAB_WHEEL_ITEMS
 import me.rerere.rikkahub.data.model.DEFAULT_FLOATING_BAR_ITEMS
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.FloatingBubbleIcon
@@ -446,6 +447,7 @@ data class DisplaySetting(
     val floatingBarAutoHide: Boolean = true,
     // 更多功能菜单项，按列表顺序显示
     val floatingBarItems: List<FloatingBarItem> = DEFAULT_FLOATING_BAR_ITEMS,
+    val fabWheelItems: List<FloatingBarItem> = DEFAULT_FAB_WHEEL_ITEMS,
     // 仅保留旧版缩放设置以兼容备份，菜单不读取
     val floatingBarScale: Float = 1.0f,
     // 面板宽度占屏幕宽度的比例，设置里的滑块和面板右下角的拖动改的是同一个值

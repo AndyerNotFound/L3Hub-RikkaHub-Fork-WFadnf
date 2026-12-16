@@ -3031,6 +3031,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_album">相册</string>
   <string name="chat_camera">拍照</string>
   <string name="chat_files">文件</string>
+  <string name="fab_wheel_title">悬浮按钮轮盘</string>
+  <string name="fab_wheel_summary">%1$d/%2$d · 长按滑动选择，滑回中心取消</string>
   <string name="manage_more_features">管理功能</string>
   <string name="more_features_enabled">已启用 %1$d 项</string>
   <string name="more_features_available">未启用</string>

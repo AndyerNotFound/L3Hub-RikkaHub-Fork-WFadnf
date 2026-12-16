@@ -61,6 +61,8 @@ import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Delete02
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.model.FAB_WHEEL_LIMIT
+import me.rerere.rikkahub.data.model.wheelItems
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
 import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
@@ -113,6 +115,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
         vm.updateSettings { it.copy(displaySetting = setting) }
     }
 
+    var showWheelManager by rememberSaveable { mutableStateOf(false) }
     var showFeatureManager by rememberSaveable { mutableStateOf(false) }
 
     // 自定义字体回退链：优先用列表；旧配置只有单字体时退化为单元素列表
@@ -466,6 +469,15 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                     headlineContent = { Text(stringResource(R.string.setting_display_page_floating_bar_switch)) },
                 )
                 item(
+                    onClick = { showWheelManager = true },
+                    leadingContent = { CardGroupIcon(HugeIcons.Sorting01) },
+                    headlineContent = { Text(stringResource(R.string.fab_wheel_title)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.fab_wheel_summary, displaySetting.fabWheelItems.wheelItems().size, FAB_WHEEL_LIMIT))
+                    },
+                    trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
+                )
+                item(
                     onClick = { showFeatureManager = true },
                     leadingContent = { CardGroupIcon(HugeIcons.Sorting01) },
                     headlineContent = { Text(stringResource(R.string.manage_more_features)) },
@@ -656,6 +668,17 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
 
         }
     }
+    MoreFeaturesSheet(
+        visible = showWheelManager,
+        configured = displaySetting.fabWheelItems.wheelItems(),
+        wheel = true,
+        onDismiss = { items ->
+            showWheelManager = false
+            if (items != displaySetting.fabWheelItems) {
+                updateDisplaySetting(displaySetting.copy(fabWheelItems = items))
+            }
+        },
+    )
     MoreFeaturesSheet(
         visible = showFeatureManager,
         configured = displaySetting.floatingBarItems,

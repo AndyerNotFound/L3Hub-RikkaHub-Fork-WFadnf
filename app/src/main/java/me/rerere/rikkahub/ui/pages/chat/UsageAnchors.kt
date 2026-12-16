@@ -40,7 +40,6 @@ internal class UsageAnchors(
     private var contentHeightPx by mutableIntStateOf(0)
 
     val pinned by derivedStateOf { pinnedAt(message?.y, dock?.y) }
-    val heightPx: Int get() = contentHeightPx
 
     @Composable
     fun MessageSlot(latestMessage: UIMessage) {
@@ -63,7 +62,7 @@ internal class UsageAnchors(
     }
 
     @Composable
-    fun DockSlot(progress: Float) {
+    fun DockSlot() {
         val owner = remember(this) { Any() }
         DisposableEffect(owner) {
             onDispose { if (dock?.owner === owner) dock = null }
@@ -72,7 +71,7 @@ internal class UsageAnchors(
             dock = Slot(owner, it.positionInRoot().y.roundToInt())
         }) {
             if (pinned) {
-                Measured(overlap = 1f - progress, latestMessage = latest)
+                Measured(overlap = 0f, latestMessage = latest)
             } else if (contentHeightPx > 0) {
                 // 未贴底时占住和贴底后一样的高度，底栏高度不随吸附切换跳变
                 val placeholder = with(LocalDensity.current) { contentHeightPx.toDp() }

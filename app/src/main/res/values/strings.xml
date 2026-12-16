@@ -3037,6 +3037,8 @@
   <string name="chat_album">Album</string>
   <string name="chat_camera">Camera</string>
   <string name="chat_files">Files</string>
+  <string name="fab_wheel_title">FAB action wheel</string>
+  <string name="fab_wheel_summary">%1$d/%2$d · Hold and slide to select, return to center to cancel</string>
   <string name="manage_more_features">Manage features</string>
   <string name="more_features_enabled">Enabled: %1$d</string>
   <string name="more_features_available">Available</string>

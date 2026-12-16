@@ -18,6 +18,16 @@ class MoreFeaturesTest {
     }
 
     @Test
+    fun wheelCapsOnlyItsOwnListAndKeepsTheFirstOccurrence() {
+        val full = (listOf(all.first()) + all).wheelItems()
+        assertEquals(all.take(8), full)
+        assertEquals(full, full.setFeatureEnabled(all.last(), true, FAB_WHEEL_LIMIT))
+        val shorter = full.setFeatureEnabled(full.first(), false, FAB_WHEEL_LIMIT)
+        assertEquals(shorter + all.last(), shorter.setFeatureEnabled(all.last(), true, FAB_WHEEL_LIMIT))
+        assertEquals(full + all.last(), full.setFeatureEnabled(all.last(), true))
+    }
+
+    @Test
     fun disabledItemCannotParticipateInDragAndRejoinsAtEnd() {
         val feature = all[1]
         val remaining = all.setFeatureEnabled(feature, false)

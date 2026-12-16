@@ -19,7 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert02
 import me.rerere.hugeicons.stroke.Notification01
@@ -54,6 +56,10 @@ internal fun ChatInputFab(
     onClick: () -> Unit,
     onHold: (() -> Unit)?,
     interactive: Boolean,
+    wheel: List<FloatingBarItem>,
+    wheelRadius: Dp,
+    onWheelAction: (FloatingBarItem) -> Unit,
+    onHolding: (Boolean) -> Unit,
 ) {
     val mic = appearance.microphone
     val icon = when {
@@ -74,9 +80,13 @@ internal fun ChatInputFab(
     val hit = if (interactive) Modifier.testTag("chat_input_fab")
         .clip(RoundedCornerShape(16.dp))
         .semantics { stateDescription = description }
-        .combinedClickable(
-            role = Role.Button, onClick = onClick, onLongClick = onHold,
-            onLongClickLabel = if (mic) description else voiceLabel,
+        .then(
+            if (!mic && wheel.isNotEmpty()) {
+                fabWheelGesture(wheel, wheelRadius, voiceLabel, onClick, onHold, onWheelAction, onHolding)
+            } else Modifier.combinedClickable(
+                role = Role.Button, onClick = onClick, onLongClick = onHold,
+                onLongClickLabel = if (mic) description else voiceLabel,
+            ),
         ) else Modifier
     Box(Modifier.size(FabSize).graphicsLayer { alpha = (1f - progress() * 3f).coerceIn(0f, 1f) }.then(hit),
         contentAlignment = Alignment.Center,
