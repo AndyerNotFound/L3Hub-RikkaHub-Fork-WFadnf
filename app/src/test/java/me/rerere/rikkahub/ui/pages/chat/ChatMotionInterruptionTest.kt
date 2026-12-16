@@ -67,7 +67,6 @@ class ChatMotionInterruptionTest {
     fun shrinkAfterStreamingGrowthNeverReportsStaleHeight() {
         val height = mutableStateOf(40.dp)
         val frames = mutableListOf<Int>()
-        compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(
                 Modifier.onSizeChanged { frames.add(it.height) }
@@ -75,22 +74,20 @@ class ChatMotionInterruptionTest {
                     .height(height.value),
             )
         }
-        fun resize(dp: Int) {
-            compose.runOnIdle { height.value = dp.dp }
-            compose.mainClock.advanceTimeByFrame()
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
-            compose.runOnIdle { }
-        }
-        resize(200)
-        assertEquals(200, frames.last())
+        compose.runOnIdle { height.value = 200.dp }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(200, frames.last()) }
+
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle { frames.clear() }
-        resize(80)
+        compose.runOnIdle { height.value = 80.dp }
         compose.mainClock.advanceTimeBy(96)
         compose.waitForIdle()
-        assertTrue(frames.isNotEmpty() && frames.all { it in 81..200 })
-        resize(230)
+        compose.runOnIdle { assertTrue(frames.isNotEmpty() && frames.all { it in 81..200 }) }
+
+        compose.runOnIdle { height.value = 230.dp }
         compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
         compose.runOnIdle { assertEquals(230, frames.last()) }
     }
 }
