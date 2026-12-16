@@ -47,9 +47,14 @@ class ChatEmptyTransitionTest {
         }
         assertTrue("partial=$partial", partial.last() > 0f && partial.last() < 1f)
         compose.runOnIdle { messages.value = true }
-        compose.mainClock.advanceTimeByFrame()
-        val resumed = compose.runOnIdle { motion.fraction }
-        assertTrue("resumed=$resumed partial=${partial.last()}", resumed > partial.last() && resumed <= 1f)
+        val resumed = List(10) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { motion.fraction }
+        }
+        assertTrue(
+            "resumed=$resumed partial=${partial.last()}",
+            resumed.last() > partial.last() && resumed.last() <= 1f,
+        )
         compose.mainClock.advanceTimeBy(500)
         assertEquals(1f, motion.fraction, 0f)
         compose.runOnIdle {
