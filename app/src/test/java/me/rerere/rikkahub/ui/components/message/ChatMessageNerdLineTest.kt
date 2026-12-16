@@ -24,8 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunnerClass)
-@Config(sdk = [35], application = ApplicationClass)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
 class ChatMessageNerdLineTest {
     @get:Rule
     val compose = createComposeRule()
