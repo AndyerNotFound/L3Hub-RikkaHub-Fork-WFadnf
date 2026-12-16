@@ -49,7 +49,8 @@ import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.motionColorAsState
-import me.rerere.rikkahub.ui.theme.motionContentSize
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import androidx.compose.ui.unit.IntSize
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
 
 private enum class AsrDisplayState {
@@ -96,18 +97,18 @@ internal fun AsrButton(
         onClick = onClick,
         modifier = Modifier
             .height(36.dp)
-            .widthIn(min = 36.dp)
-            .motionContentSize(),
+            .widthIn(min = 36.dp),
         shape = CircleShape,
         tonalElevation = if (isIdle) 0.dp else 2.dp,
         color = containerColor,
     ) {
         // transitionSpec 不是 @Composable，共用过渡要在组合层先算好
         val contentTransition = rememberContentTransition()
+        val widthSpec = rememberFixedSpec<IntSize>(200)
         AnimatedContent(
             targetState = displayState,
             transitionSpec = {
-                contentTransition.using(SizeTransform(clip = false))
+                contentTransition.using(SizeTransform(clip = false) { _, _ -> widthSpec })
             },
             label = "asr_content_switch"
         ) { display ->

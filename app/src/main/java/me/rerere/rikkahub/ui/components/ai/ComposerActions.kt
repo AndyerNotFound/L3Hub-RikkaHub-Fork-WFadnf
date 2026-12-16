@@ -33,7 +33,8 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.motionDpAsState
-import me.rerere.rikkahub.ui.theme.motionFloatAsState
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import androidx.compose.animation.core.animateFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 
 internal val ComposerButtonSize = 45.dp
@@ -109,7 +110,10 @@ internal fun JoinedAction(
 
 @Composable
 private fun reveal(visible: Boolean): Float {
-    val fraction by motionFloatAsState(if (visible) 1f else 0f, label = "composerReveal")
+    // Slot widths also determine the model pill's remaining width. Never overshoot.
+    val fraction by animateFloatAsState(
+        if (visible) 1f else 0f, rememberFixedSpec(200), label = "composerReveal",
+    )
     return fraction
 }
 

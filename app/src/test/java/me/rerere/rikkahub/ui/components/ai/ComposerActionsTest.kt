@@ -7,6 +7,15 @@ import org.junit.Test
 
 class ComposerActionsTest {
     @Test
+    fun popupKeepsUnfocusedEmptyEditorMountedUntilDismissed() {
+        fun visible(open: Boolean, draft: Boolean = false) =
+            showEditor(InputIntent.Automatic, false, false, draft, false, menuOpen = open)
+        assertEquals(true, visible(true))
+        assertEquals(false, visible(false))
+        assertEquals(true, visible(false, draft = true))
+    }
+
+    @Test
     fun topBarIncludesStatusInsetAndFallsBackToSafeAreaBeforeMeasurement() {
         assertEquals(96, composerHeadroomPx(88, 24, 8))
         assertEquals(32, composerHeadroomPx(0, 24, 8))

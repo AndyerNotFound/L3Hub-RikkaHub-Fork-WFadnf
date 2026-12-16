@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +40,7 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 
 @Composable
 internal fun EmptyChatContent(
+    imeInsets: WindowInsets,
     innerPadding: PaddingValues,
     assistant: Assistant,
     slogan: String,
@@ -52,7 +52,6 @@ internal fun EmptyChatContent(
     // 英雄卡底边的窗口坐标：输入框的抬升量按它算，不靠屏幕高度和若干 dp 猜
     onHeroPlaced: (Float) -> Unit,
 ) {
-    val imeInsets = WindowInsets.ime
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()

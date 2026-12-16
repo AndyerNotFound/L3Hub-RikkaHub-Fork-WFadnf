@@ -633,7 +633,7 @@ private fun ChatPageContent(
     val dynamicInput = state.setting.displaySetting.inputLayoutStyle == InputLayoutStyle.SINGLE
     val showHero = !hasMessages || !motion.atBottom
     val lifted = showHero && !dynamicInput
-    val imeInsets = WindowInsets.ime
+    val imeInsets = rememberChatImeInsets()
     val emptyAnchorGapPx = with(LocalDensity.current) { 16.dp.toPx() }
 
     // 上下文占用取最近一次回复的真实用量, 到达模型的 MAX 门限后禁止再发送
@@ -943,6 +943,7 @@ private fun ChatPageContent(
     ) {
         val voiceState by state.vm.voiceSession.state.collectAsStateWithLifecycle()
         ChatInput(
+            imeInsets = imeInsets,
             onStartVoiceMode = actions.onStartVoiceMode,
             voiceState = voiceState,
             onStopVoiceMode = state.vm.voiceSession::stop,
@@ -1338,6 +1339,7 @@ private fun ChatPageContent(
                 // 输入框早在 bottomBar 上滑下去了，这里不再重复渲染输入区
                 if (ready && showHero && !reading) {
                     EmptyChatContent(
+                        imeInsets = imeInsets,
                         innerPadding = innerPadding,
                         assistant = state.assistant,
                         slogan = state.setting.displaySetting.emptyChatSlogan,

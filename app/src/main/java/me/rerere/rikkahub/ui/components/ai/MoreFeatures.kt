@@ -7,6 +7,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,8 +47,9 @@ internal fun AttachmentButton(
     onSelect: (FloatingBarItem, ContainerSource?) -> Unit,
     fixedActions: (@Composable ((() -> Unit) -> Unit) -> Unit)?,
     joinedWidth: Dp? = null,
+    menuOpen: MutableState<Boolean> = remember(fixedActions != null) { mutableStateOf(false) },
 ) {
-    var expanded by remember(fixedActions != null) { mutableStateOf(false) }
+    var expanded by menuOpen
     var pendingSettings by remember { mutableStateOf<ContainerSource?>(null) }
     val onClick: () -> Unit = if (fixedActions == null) openAttachments else ({ expanded = true })
     val hold = openAttachments.takeIf { fixedActions != null }
@@ -96,7 +98,7 @@ internal fun AttachmentButton(
         }
     }
     pendingSettings?.let { source ->
-        // 在可聚焦的 Popup 已经离开组合后再启动窗口。
+        // 在 Popup 已经离开组合后再启动窗口。
         LaunchedEffect(source) {
             pendingSettings = null
             onSelect(FloatingBarItem.SETTINGS, source)

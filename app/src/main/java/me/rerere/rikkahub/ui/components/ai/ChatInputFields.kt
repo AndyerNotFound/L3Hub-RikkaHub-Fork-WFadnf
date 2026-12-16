@@ -42,6 +42,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -376,8 +377,9 @@ internal fun QuickMessageButton(
     onSendAsGuidance: () -> Unit,
     joinedWidth: Dp? = null,
     last: Boolean = true,
+    menuOpen: MutableState<Boolean> = remember { mutableStateOf(false) },
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by menuOpen
     val hapticFeedback = LocalHapticFeedback.current
     ComposerMenu(
         expanded = expanded,

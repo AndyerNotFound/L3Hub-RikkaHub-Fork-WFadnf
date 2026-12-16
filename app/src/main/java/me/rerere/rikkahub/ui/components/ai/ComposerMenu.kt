@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,7 @@ import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuSurface
 import me.rerere.rikkahub.ui.components.ui.MessageMenuMargin
 import me.rerere.rikkahub.ui.components.ui.MessageMenuMaxWidth
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 @Composable
 internal fun PresetMenuGroup(
@@ -148,7 +149,7 @@ internal fun ComposerMenu(
                 onDismiss()
             }, content)
         } else {
-            // Launch from the composition that has already disposed the focusable popup.
+            // Launch from the composition that has already disposed the popup.
             LaunchedEffect(Unit) {
                 progress.snapTo(0f)
                 val action = pending
@@ -178,8 +179,8 @@ private fun ComposerMenuPopup(
     val margin = with(density) { MessageMenuMargin.roundToPx() }
     var anchor by remember { mutableStateOf<IntRect?>(null) }
     val position = remember(safe, margin) { ComposerMenuPosition(safe, margin) { anchor = it } }
-    val spec = rememberSpatialSpec<Float>()
     var closing by remember { mutableStateOf(false) }
+    val spec = rememberFixedSpec<Float>(if (closing) 200 else 280)
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(anchor != null, closing) {
         if (closing) {
@@ -191,10 +192,12 @@ private fun ComposerMenuPopup(
     }
     val width = with(density) { minOf(MessageMenuMaxWidth, (safe.width - 2 * margin).coerceAtLeast(1).toDp()) }
     val height = with(density) { minOf(window.height.toDp() * 0.6f, (safe.height - 2 * margin).coerceAtLeast(1).toDp()) }
+    // Keep the IME attached to the editor. Back now belongs to the host window.
+    BackHandler { closing = true }
     Popup(
         popupPositionProvider = position,
         onDismissRequest = { closing = true },
-        properties = PopupProperties(focusable = true),
+        properties = PopupProperties(focusable = false),
     ) {
         val origin = anchor
         val fraction = if (origin == null) 0f else progress.value

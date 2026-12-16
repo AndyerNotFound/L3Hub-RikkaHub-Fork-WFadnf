@@ -11,7 +11,9 @@ internal fun showEditor(
     requested: Boolean,
     draft: Boolean,
     recording: Boolean,
+    menuOpen: Boolean = false,
 ): Boolean = when {
+    menuOpen -> true
     requested -> true
     recording -> intent == InputIntent.Automatic
     focused -> true

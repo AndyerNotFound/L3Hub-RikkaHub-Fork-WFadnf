@@ -3,6 +3,8 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -25,8 +27,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -100,7 +100,7 @@ import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
@@ -108,6 +108,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatInput(
+    imeInsets: WindowInsets,
     state: ChatInputState,
     loading: Boolean,
     settings: Settings,
@@ -200,6 +201,10 @@ internal fun ChatInput(
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
+    // Keep both anchors mounted through the last frame of the popup exit.
+    val moreMenu = remember(state, singleLine, enabledActions != null) { mutableStateOf(false) }
+    val quickMenu = remember(state, singleLine) { mutableStateOf(false) }
+    val menuOpen = moreMenu.value || quickMenu.value
     val asr = LocalASRState.current
     val asrState by asr.state.collectAsState()
     val audioInput = chatModel?.inputModalities?.contains(Modality.AUDIO) == true &&
@@ -210,7 +215,7 @@ internal fun ChatInput(
     // folded until the recorder actually starts, then hold the mic through partial results.
     val dictating = recording && singleLine && intent != InputIntent.Automatic
     val expanded = !singleLine || voiceState.isActive || showEditor(
-        intent, fieldFocused, state.requestGuidanceFocus, draft, recording,
+        intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
     )
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
         when {
@@ -237,7 +242,6 @@ internal fun ChatInput(
     }
 
     // IME dismissal is handled once by ChatPage. Read insets only at layout/draw time.
-    val imeInsets = WindowInsets.ime
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars
 
@@ -257,7 +261,7 @@ internal fun ChatInput(
     )
     var showQueue by remember(state) { mutableStateOf(false) }
     if (singleLine && expanded && !recording && !voiceState.isActive &&
-        !showQueue && !showReasoningPicker && !isEditingReasoning
+        !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     ) {
         LaunchedEffect(userScroll, state, state.editingMessage) {
             userScroll.collect {
@@ -371,7 +375,7 @@ internal fun ChatInput(
                         if (deferImeInset) {
                             Modifier.navigationBarsPadding()
                         } else {
-                            Modifier.imePadding().navigationBarsPadding()
+                            Modifier.windowInsetsPadding(imeInsets).navigationBarsPadding()
                         }
                     } else {
                         Modifier
@@ -546,8 +550,8 @@ internal fun ChatInput(
                     val sendButton: @Composable () -> Unit = {
                         AnimatedVisibility(
                             visible = !recording,
-                            enter = fadeIn(rememberEffectsSpec<Float>()) + scaleIn(animationSpec = rememberSpatialSpec<Float>()),
-                            exit = fadeOut(rememberEffectsSpec<Float>()) + scaleOut(animationSpec = rememberSpatialSpec<Float>()),
+                            enter = fadeIn(rememberEffectsSpec()) + expandHorizontally(rememberFixedSpec(200)),
+                            exit = fadeOut(rememberEffectsSpec()) + shrinkHorizontally(rememberFixedSpec(200)),
                         ) {
                             SendButton(
                                 showStop = actions.stop,
@@ -606,7 +610,7 @@ internal fun ChatInput(
                             interject = onInterjectClick,
                             openQueue = { showQueue = true },
                             more = { width ->
-                                AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width)
+                                AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width, moreMenu)
                             },
                             holdModel = onOpenModelList,
                             tapModel = {
@@ -619,7 +623,7 @@ internal fun ChatInput(
                             quick = { width, last ->
                                 QuickMessageButton(
                                     quickMessages, guideMessages, state, onAddGuidance,
-                                    onSendAsGuidance, width, last,
+                                    onSendAsGuidance, width, last, quickMenu,
                                 )
                             },
                         )
