@@ -831,10 +831,10 @@ private fun ChatPageContent(
 
     // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
-    // 进度条只跟着最后一条助手消息滚动，不再吸底
-    val usageMeter: (@Composable (UIMessage) -> Unit)? =
+    // 进度条容器固定在列表里，位置随最后一条助手消息粘性吸底
+    val usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)? =
         if (meterLimit != null && !reading && messagesVisible && contextUsage != null) {
-            { latest ->
+            { latest, messages ->
                 ContextUsageMeter(
                     usage = contextUsage,
                     maxTokens = meterLimit,
@@ -842,6 +842,7 @@ private fun ChatPageContent(
                     onShowUsage = onShowConversationUsage,
                     running = generating,
                     latestMessage = latest,
+                    statsMessages = messages,
                     detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
                     speedIndicator = if (display.showGenerationSpeed) ({
                         TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)

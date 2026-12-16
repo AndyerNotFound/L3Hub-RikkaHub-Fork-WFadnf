@@ -68,6 +68,7 @@ fun ContextUsageMeter(
     running: Boolean = false,
     fabOverlap: Float = 0f,
     latestMessage: UIMessage? = null,
+    statsMessages: List<UIMessage>? = null,
     detailed: Boolean = false,
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
@@ -126,7 +127,7 @@ fun ContextUsageMeter(
     ) {
         if (detailed && latestMessage != null) {
             ChatMessageNerdLine(
-                message = latestMessage,
+                messages = statsMessages ?: listOf(latestMessage),
                 modifier = Modifier.padding(end = 80.dp * overlap),
             )
         }

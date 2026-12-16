@@ -24,11 +24,13 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertNotIn(CALLBACK, message_list)
         self.assertIn("val reading = view == ChatPageView.Reading", source)
 
-    def test_generation_region_stats_scroll_with_the_meter(self):
+    def test_generation_region_stats_are_owned_by_the_meter(self):
         listing = (CHAT / "ChatList.kt").read_text()
         self.assertIn("val lastAssistantIndex = conversation.messageNodes.indexOfLast", listing)
-        self.assertIn("if (index == lastAssistantIndex) {", listing)
-        self.assertIn("usageMeter?.invoke(node.currentMessage)", listing)
+        self.assertIn("if (index == lastAssistantIndex && usageMeter != null) {", listing)
+        self.assertNotIn("if (index == lastAssistantIndex) {", listing)
+        self.assertIn("meterPlacement.SlotPlaceholder()", listing)
+        self.assertIn("usageMeter(latestMessage, statsMessages)", listing)
         message = (MESSAGE / "ChatMessage.kt").read_text()
         self.assertNotIn("ChatMessageNerdLine", message)
         self.assertNotIn(CALLBACK, message)

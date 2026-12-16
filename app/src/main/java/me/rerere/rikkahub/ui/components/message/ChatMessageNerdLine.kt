@@ -79,36 +79,34 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun ChatMessageNerdLine(
-    message: UIMessage,
+    messages: List<UIMessage>,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
 ) {
     val settings = LocalSettings.current
-    val usage = message.usage ?: return
-    val stats = remember(message, usage) { message.nerdStats(usage) }
+    val usageMessages = messages.filter { it.usage != null }
+    if (usageMessages.isEmpty()) return
+    val stats = remember(usageMessages) { usageMessages.conversationNerdStats() } ?: return
     val binaryUnits = settings.displaySetting.binaryUnits
     fun Int.statNumber() = if (settings.displaySetting.usageNumberFormat == UsageNumberFormat.FULL) {
         toString()
     } else formatNumber(binaryUnits)
     // 优先用每步入账时缓存的费用；旧消息没有快照时才按当前价目回退估算
     val cost = remember(
+        usageMessages,
         settings.providers,
-        message.modelId,
-        message.createdAt,
-        message.cost,
-        message.costTracked,
-        usage,
-        stats.lastUsage,
-        stats.steps,
         binaryUnits,
     ) {
-        message.cost ?: if (message.costTracked) {
-            UsageCost()
-        } else {
-            message.estimatedCost(settings, binaryUnits)
+        usageMessages.fold(UsageCost()) { acc, message ->
+            val messageCost = message.cost ?: if (message.costTracked) {
+                UsageCost()
+            } else {
+                message.estimatedCost(settings, binaryUnits)
+            }
+            acc + messageCost
         }
     }
-    val cached = stats.lastUsage.cachedTokens
+    val cached = stats.total.cachedTokens
     val hasMetrics = stats.avgTtftMillis != null || stats.tps != null ||
         stats.avgLatencyMillis != null || stats.interTokenMillis != null
     val hasExtras = stats.steps > 1 || cost.total > 0 || cached > 0
@@ -188,6 +186,14 @@ fun ChatMessageNerdLine(
         }
     }
 }
+
+/** 单条消息的兼容入口；会话统计行走 [ChatMessageNerdLine] 的多消息重载。 */
+@Composable
+fun ChatMessageNerdLine(
+    message: UIMessage,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+) = ChatMessageNerdLine(messages = listOf(message), modifier = modifier, color = color)
 
 private fun Long.durationLabel(): String =
     if (this < 1000) "${this}ms" else "${(this / 1000f).toFixed(1)}s"
@@ -740,6 +746,62 @@ private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
         interTokenMillis = avgTpot?.toFloat()
             ?: decodeMillis?.takeIf { it > 0 && usage.completionTokens > 0 }?.let {
                 it.toFloat() / usage.completionTokens
+            },
+    )
+}
+
+/** 会话口径：Token 与费用按历史消息累加，耗时类率值仍按各步取平均。 */
+private fun List<UIMessage>.conversationNerdStats(): NerdStats? {
+    val usageMessages = filter { it.usage != null }
+    if (usageMessages.isEmpty()) return null
+    val total = usageMessages.fold(null as TokenUsage?) { acc, message -> acc.sum(message.usage) }
+        ?: TokenUsage()
+    val last = usageMessages.last().lastRequestUsage() ?: total
+    val steps = usageMessages.sumOf { (it.stepCount ?: 1).coerceAtLeast(1) }
+    val durations = usageMessages.mapNotNull { it.usageDurationMillis() }
+    val durationMillis = durations.takeIf { it.isNotEmpty() }?.sum()
+    val timed = usageMessages.filter { it.generationTimeMs != null }
+    val decodeMillis = if (timed.size == usageMessages.size) {
+        timed.sumOf { it.generationTimeMs!! }
+    } else {
+        null
+    }
+    val ttftTotal = usageMessages.mapNotNull { it.firstTokenTimeMs }
+        .takeIf { it.isNotEmpty() }?.sum()
+    val ttftSteps = usageMessages.sumOf { message ->
+        if (message.firstTokenTimeMs != null) {
+            message.firstTokenSteps?.takeIf { it > 0 } ?: (message.stepCount ?: 1).coerceAtLeast(1)
+        } else {
+            0
+        }
+    }
+    val avgTtftMillis = if (ttftTotal != null && ttftSteps > 0) ttftTotal / ttftSteps else null
+    val allRated = usageMessages.all {
+        it.stepRateCount != null && it.stepTpsSum != null && it.stepTpotSum != null
+    }
+    val rateCount = usageMessages.sumOf { it.stepRateCount ?: 0 }
+    val avgTps = if (allRated && rateCount > 0) {
+        usageMessages.sumOf { it.stepTpsSum!! } / rateCount
+    } else null
+    val avgTpot = if (allRated && rateCount > 0) {
+        usageMessages.sumOf { it.stepTpotSum!! } / rateCount
+    } else null
+    return NerdStats(
+        total = total,
+        lastUsage = last,
+        steps = steps,
+        contextTokens = last.promptTokens + last.completionTokens,
+        durationMillis = durationMillis,
+        tps = avgTps?.toFloat() ?: decodeMillis?.takeIf { it > 0 }?.let {
+            total.completionTokens.toFloat() / it * 1000
+        },
+        avgTtftMillis = avgTtftMillis,
+        avgLatencyMillis = avgTtftMillis?.let { ttft ->
+            decodeMillis?.let { decode -> ttft + decode / steps }
+        },
+        interTokenMillis = avgTpot?.toFloat()
+            ?: decodeMillis?.takeIf { it > 0 && total.completionTokens > 0 }?.let {
+                it.toFloat() / total.completionTokens
             },
     )
 }

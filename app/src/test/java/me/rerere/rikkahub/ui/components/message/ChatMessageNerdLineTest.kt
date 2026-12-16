@@ -78,6 +78,42 @@ class ChatMessageNerdLineTest {
     }
 
     @Test
+    fun `token stats accumulate across conversation history`() {
+        val first = message.copy(
+            usage = TokenUsage(promptTokens = 100, completionTokens = 10, cachedTokens = 20),
+            generationTimeMs = 1_000,
+            firstTokenTimeMs = 200,
+            firstTokenSteps = 1,
+            stepTpsSum = 10.0,
+            stepTpotSum = 100.0,
+            stepRateCount = 1,
+            stepCount = 1,
+            costTracked = true,
+        )
+        val second = message.copy(
+            usage = TokenUsage(promptTokens = 50, completionTokens = 20, cachedTokens = 5),
+            generationTimeMs = 1_000,
+            firstTokenTimeMs = 400,
+            firstTokenSteps = 1,
+            stepTpsSum = 20.0,
+            stepTpotSum = 50.0,
+            stepRateCount = 1,
+            stepCount = 1,
+            costTracked = true,
+        )
+        host {
+            ChatMessageNerdLine(messages = listOf(first, second))
+        }
+
+        compose.onNodeWithText("TTFT 300ms").assertExists()
+        compose.onNodeWithText("TPS 15.0 tok/s").assertExists()
+        compose.onNodeWithText("Latency 1.3s").assertExists()
+        compose.onNodeWithText("TPOT 75ms").assertExists()
+        compose.onNodeWithText("Cached 25").assertExists()
+        compose.onNodeWithText("Total 180").assertExists()
+    }
+
+    @Test
     fun `old messages without first token timing keep decode metrics only`() {
         host {
             ChatMessageNerdLine(message = message.copy(firstTokenTimeMs = null))

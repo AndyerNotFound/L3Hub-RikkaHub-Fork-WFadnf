@@ -84,6 +84,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
@@ -136,6 +139,7 @@ import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.Tooltip
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.uuid.Uuid
 
@@ -193,7 +197,7 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
-    usageMeter: (@Composable (UIMessage) -> Unit)?,
+    usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
@@ -396,7 +400,7 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
-    usageMeter: (@Composable (UIMessage) -> Unit)?,
+    usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
@@ -449,6 +453,8 @@ private fun ChatListNormal(
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
+    val meterPlacement = remember { UsageMeterPlacement() }
+    val dockInsetPx = with(density) { innerPadding.calculateBottomPadding().toPx() }.roundToInt()
     val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
     // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
     val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
@@ -625,7 +631,8 @@ private fun ChatListNormal(
 
     Box(
         modifier = Modifier
-            .fillMaxSize(),
+            .fillMaxSize()
+            .onGloballyPositioned { meterPlacement.updateRoot(it.boundsInRoot()) },
     ) {
         // 顶部留白放进 contentPadding，让消息可以滚动到透明标题栏下面
         // 全宽组件：左右不再留白，气泡/卡片的边缘直接对齐屏幕；
@@ -813,9 +820,9 @@ private fun ChatListNormal(
                                 }
                             }
                         }
-                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，随消息一起滚动。
-                        if (index == lastAssistantIndex) {
-                            usageMeter?.invoke(node.currentMessage)
+                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，由同一个容器粘性定位。
+                        if (index == lastAssistantIndex && usageMeter != null) {
+                            meterPlacement.SlotPlaceholder()
                         }
                         // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {
@@ -871,6 +878,19 @@ private fun ChatListNormal(
                         .height(5.dp)
                 )
             }
+            }
+            if (usageMeter != null && lastAssistantIndex >= 0 && meterPlacement.width > 0) {
+                val latestMessage = conversation.messageNodes[lastAssistantIndex].currentMessage
+                val statsMessages = conversation.currentMessages
+                val meterWidth = with(density) { meterPlacement.width.toDp() }
+                Box(
+                    modifier = Modifier
+                        .offset { meterPlacement.offset(dockInsetPx) }
+                        .width(meterWidth)
+                        .onSizeChanged { meterPlacement.contentHeight = it.height },
+                ) {
+                    usageMeter(latestMessage, statsMessages)
+                }
             }
         }
 
