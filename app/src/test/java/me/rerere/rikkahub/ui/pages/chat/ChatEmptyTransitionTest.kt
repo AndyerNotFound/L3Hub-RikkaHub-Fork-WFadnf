@@ -24,27 +24,34 @@ class ChatEmptyTransitionTest {
         lateinit var motion: ChatEmptyTransition
         compose.setContent { motion = rememberChatEmptyTransition(messages.value, ready.value) }
         compose.mainClock.autoAdvance = false
-        messages.value = true
-        ready.value = true
+        compose.runOnIdle {
+            messages.value = true
+            ready.value = true
+        }
         compose.mainClock.advanceTimeByFrame()
-        assertTrue(motion.atBottom)
-        messages.value = false
+        compose.runOnIdle { assertTrue(motion.atBottom) }
+        compose.runOnIdle { messages.value = false }
         compose.mainClock.advanceTimeBy(128)
+        compose.runOnIdle { }
         assertTrue(motion.fraction > 0f && motion.fraction < 1f)
         compose.mainClock.advanceTimeBy(500)
         assertEquals(0f, motion.fraction, 0f)
-        messages.value = true
+        compose.runOnIdle { messages.value = true }
         compose.mainClock.advanceTimeBy(128)
+        compose.runOnIdle { }
         assertTrue(motion.fraction > 0f && motion.fraction < 1f)
-        messages.value = false
+        compose.runOnIdle { messages.value = false }
         compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { }
         assertTrue(motion.fraction > 0f && motion.fraction < 1f)
         compose.mainClock.advanceTimeBy(500)
         assertEquals(0f, motion.fraction, 0f)
-        ready.value = false
-        messages.value = true
+        compose.runOnIdle {
+            ready.value = false
+            messages.value = true
+        }
         compose.mainClock.advanceTimeByFrame()
-        assertTrue(motion.atBottom)
+        compose.runOnIdle { assertTrue(motion.atBottom) }
     }
 
     @Test

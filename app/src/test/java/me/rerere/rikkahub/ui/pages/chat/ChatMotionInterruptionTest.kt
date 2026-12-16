@@ -77,12 +77,12 @@ class ChatMotionInterruptionTest {
         }
         fun resize(dp: Int) {
             compose.runOnIdle { height.value = dp.dp }
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(32)
+            compose.runOnIdle { }
         }
         resize(200)
         assertEquals(200, frames.last())
-        frames.clear()
+        compose.runOnIdle { frames.clear() }
         resize(80)
         compose.mainClock.advanceTimeBy(96)
         compose.waitForIdle()

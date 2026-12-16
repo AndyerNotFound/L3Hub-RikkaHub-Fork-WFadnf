@@ -67,19 +67,23 @@ internal fun <T : Any> StatusRows(
             val live = index >= 0
             val visibility = remember(animated) { MutableTransitionState(!animated || rowKey in retained) }
             visibility.targetState = live
-            if (!live && visibility.isIdle && !visibility.currentState) return@key
-            next.add(rowKey)
-            AnimatedVisibility(visibleState = visibility, enter = enter, exit = exit) {
-                // 仅保留最后实际显示过的值，不把失效下标传给操作回调。
-                val last = remember { mutableStateOf(items.getOrNull(index)) }
-                if (live) SideEffect { last.value = items[index] }
-                val value = if (live) items[index] else last.value ?: return@AnimatedVisibility
-                val modifier = if (live) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            val keepInComposition = live || !visibility.isIdle || visibility.currentState
+            if (keepInComposition) {
+                next.add(rowKey)
+                AnimatedVisibility(visibleState = visibility, enter = enter, exit = exit) {
+                    // 仅保留最后实际显示过的值，不把失效下标传给操作回调。
+                    val last = remember { mutableStateOf(items.getOrNull(index)) }
+                    if (live) SideEffect { last.value = items[index] }
+                    val value = if (live) items[index] else last.value
+                    if (value != null) {
+                        val modifier = if (live) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
+                        Box(modifier) { content(index, value) }
                     }
                 }
-                Box(modifier) { content(index, value) }
             }
         }
     }

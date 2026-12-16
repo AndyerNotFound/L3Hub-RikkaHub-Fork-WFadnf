@@ -723,7 +723,7 @@ private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
         steps = steps,
         contextTokens = last.promptTokens + last.completionTokens,
         durationMillis = durationMillis,
-        tps = durationMillis?.let { usage.completionTokens.toFloat() / it * 1000 },
+        tps = decodeMillis?.takeIf { it > 0 }?.let { usage.completionTokens.toFloat() / it * 1000 },
         avgTtftMillis = ttftTotal?.let { it / steps },
         avgLatencyMillis = ttftTotal?.let { ttft ->
             decodeMillis?.let { decode -> (ttft + decode) / steps }
