@@ -117,17 +117,18 @@ class ContextUsageMeterTest {
     }
 
     @Test
-    fun `missing usage shows two empty bars`() {
+    fun `missing usage hides the meter`() {
         host {
             ContextUsageMeter(usage = null, maxTokens = 1_000, onShowUsage = {})
         }
 
         compose.onNodeWithContentDescription(
             "Input, 0 / 1000 · 0%", useUnmergedTree = true,
-        ).assertExists()
+        ).assertDoesNotExist()
         compose.onNodeWithContentDescription(
             "Output, 0 / 65536 · 0%", useUnmergedTree = true,
-        ).assertExists()
+        ).assertDoesNotExist()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 
     @Test

@@ -831,7 +831,7 @@ private fun ChatPageContent(
 
     // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
-    val usageAnchors = if (meterLimit != null && !reading && messagesVisible) {
+    val usageAnchors = if (meterLimit != null && !reading && messagesVisible && contextUsage != null) {
         val renderMeter: @Composable (Float, UIMessage?) -> Unit = { overlap, latest ->
             ContextUsageMeter(
                 usage = contextUsage,

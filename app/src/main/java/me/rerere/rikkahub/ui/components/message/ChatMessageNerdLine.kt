@@ -697,7 +697,7 @@ private data class NerdStats(
     val contextTokens: Int,
     val durationMillis: Long?,
     val tps: Float?,
-    // 多步消息按步数平均；旧消息没有首 token 记录时为空
+    // 多步消息的率值均取各步算术平均；旧消息没有逐步数据时回退到累计值。没有首 token 记录时为空
     val avgTtftMillis: Long?,
     val avgLatencyMillis: Long?,
     val interTokenMillis: Float?,
@@ -717,20 +717,30 @@ private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
     val steps = (stepCount ?: 1).coerceAtLeast(1)
     val ttftTotal = firstTokenTimeMs
     val decodeMillis = generationTimeMs
+    val rateCount = stepRateCount?.takeIf { it > 0 }
+    val ttftSteps = firstTokenSteps?.takeIf { it > 0 } ?: steps
+    val tpsSum = stepTpsSum
+    val tpotSum = stepTpotSum
+    val avgTps = if (rateCount != null && tpsSum != null) tpsSum / rateCount else null
+    val avgTpot = if (rateCount != null && tpotSum != null) tpotSum / rateCount else null
+    val avgTtftMillis = ttftTotal?.let { it / ttftSteps }
     return NerdStats(
         total = usage,
         lastUsage = last,
         steps = steps,
         contextTokens = last.promptTokens + last.completionTokens,
         durationMillis = durationMillis,
-        tps = decodeMillis?.takeIf { it > 0 }?.let { usage.completionTokens.toFloat() / it * 1000 },
-        avgTtftMillis = ttftTotal?.let { it / steps },
-        avgLatencyMillis = ttftTotal?.let { ttft ->
-            decodeMillis?.let { decode -> (ttft + decode) / steps }
+        tps = avgTps?.toFloat() ?: decodeMillis?.takeIf { it > 0 }?.let {
+            usage.completionTokens.toFloat() / it * 1000
         },
-        interTokenMillis = decodeMillis?.takeIf { it > 0 && usage.completionTokens > 0 }?.let {
-            it.toFloat() / usage.completionTokens
+        avgTtftMillis = avgTtftMillis,
+        avgLatencyMillis = avgTtftMillis?.let { ttft ->
+            decodeMillis?.let { decode -> ttft + decode / steps }
         },
+        interTokenMillis = avgTpot?.toFloat()
+            ?: decodeMillis?.takeIf { it > 0 && usage.completionTokens > 0 }?.let {
+                it.toFloat() / usage.completionTokens
+            },
     )
 }
 

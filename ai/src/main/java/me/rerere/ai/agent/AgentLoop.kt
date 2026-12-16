@@ -570,11 +570,30 @@ private fun UIMessage.withStepStats(
     } else {
         null
     }
+    val stepMillis = stepTime.inWholeMilliseconds
+    val stepCompletion = stepUsage?.completionTokens?.takeIf { it > 0 }
+    val hasRateSample = stepCompletion != null && stepMillis > 0
+    val stepTps = if (hasRateSample) stepCompletion!! * 1000.0 / stepMillis else null
+    val stepTpot = if (hasRateSample) stepMillis.toDouble() / stepCompletion!! else null
+    val rateCount = stepBase.stepRateCount ?: 0
+    val ttftSteps = stepBase.firstTokenSteps ?: 0
     return copy(
         usage = stepBase.usage.sum(usage),
-        generationTimeMs = (stepBase.generationTimeMs ?: 0L) + stepTime.inWholeMilliseconds,
+        generationTimeMs = (stepBase.generationTimeMs ?: 0L) + stepMillis,
         firstTokenTimeMs = firstTokenTime?.let { (stepBase.firstTokenTimeMs ?: 0L) + it.inWholeMilliseconds }
             ?: stepBase.firstTokenTimeMs,
+        firstTokenSteps = if (firstTokenTime != null) ttftSteps + 1 else stepBase.firstTokenSteps,
+        stepTpsSum = if (stepTps != null) {
+            (stepBase.stepTpsSum ?: 0.0) + stepTps
+        } else {
+            stepBase.stepTpsSum
+        },
+        stepTpotSum = if (stepTpot != null) {
+            (stepBase.stepTpotSum ?: 0.0) + stepTpot
+        } else {
+            stepBase.stepTpotSum
+        },
+        stepRateCount = if (stepTps != null) rateCount + 1 else stepBase.stepRateCount,
         // 上下文占用只看最后一次请求，usage 是多步累计值；本步没返回 usage 时沿用之前步骤的
         lastUsage = usage ?: stepBase.lastUsage,
         cost = if (stepCost != null) (stepBase.cost ?: UsageCost()) + stepCost else cost,

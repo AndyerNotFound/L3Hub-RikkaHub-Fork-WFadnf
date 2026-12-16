@@ -25,6 +25,7 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertEqual(self.bar.count('ContextMeterRow('), 2)
         self.assertIn('usage?.promptTokens ?: 0', self.bar)
         self.assertIn('usage?.completionTokens ?: 0', self.bar)
+        self.assertIn('if (maxTokens <= 0 || usage == null) return', self.bar)
         self.assertIn('maxOutputTokens.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT_TOKENS', self.bar)
         self.assertIn('isContextLimitReached(usage?.promptTokens, maxTokens)', self.bar)
         self.assertIn('R.string.chat_page_context_limit_reached', self.bar)
@@ -57,8 +58,8 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('usageAnchors?.MessageSlot(node.currentMessage)', listing)
         self.assertNotIn('ChatMessageNerdLine', (APP / 'ui/components/message/ChatMessage.kt').read_text())
         container = (AI / 'ChatInputContainer.kt').read_text()
-        self.assertIn('usageAnchors?.DockSlot(t)', container)
-        self.assertIn('it.heightPx.toDp()', container)
+        self.assertNotIn('usageAnchors', container)
+        self.assertIn('usageAnchors?.DockSlot()', (AI / 'ChatInput.kt').read_text())
         anchor = (APP / 'ui/pages/chat/UsageAnchors.kt').read_text()
         self.assertIn('message?.owner === owner', anchor)
         self.assertIn('pinnedAt(message?.y, dock?.y)', anchor)
@@ -70,7 +71,8 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('latest = latestMessage', anchor)
         self.assertIn('Spacer(Modifier.height(placeholder))', anchor)
         self.assertIn('meter.value(overlap, latestMessage)', anchor)
-        self.assertIn('Measured(overlap = 1f - progress, latestMessage = latest)', anchor)
+        self.assertIn('Measured(overlap = 0f, latestMessage = latestMessage)', anchor)
+        self.assertIn('Measured(overlap = 0f, latestMessage = latest)', anchor)
         self.assertNotIn('sharedInteraction', self.source)
         self.assertIn('if (detailed && latestMessage != null)', self.bar)
         self.assertNotIn('usageAnchors.Overlay', (APP / 'ui/pages/chat/ChatPage.kt').read_text())
@@ -101,11 +103,16 @@ class ChatTokenMeterTest(unittest.TestCase):
     def test_ai_records_first_token_latency_per_step(self):
         message = (ROOT / 'ai/src/main/java/me/rerere/ai/ui/Message.kt').read_text()
         self.assertIn('val firstTokenTimeMs: Long? = null,', message)
+        self.assertIn('val firstTokenSteps: Int? = null,', message)
+        self.assertIn('val stepTpsSum: Double? = null,', message)
+        self.assertIn('val stepTpotSum: Double? = null,', message)
+        self.assertIn('val stepRateCount: Int? = null,', message)
         loop = (ROOT / 'ai/src/main/java/me/rerere/ai/agent/AgentLoop.kt').read_text()
         self.assertIn('firstTokenTimeMs = null', loop)
         self.assertIn('firstTokenTime = requestMark.elapsedNow()', loop)
         self.assertIn('firstTokenTimeMs = firstTokenTime?.let', loop)
         self.assertIn('firstTokenTime = firstTokenTime,', loop)
+        self.assertIn('stepTpsSum = if (stepTps != null)', loop)
 
     def test_output_default_and_model_setting_preserve_input_settings(self):
         model = (ROOT / "ai/src/main/java/me/rerere/ai/provider/Model.kt").read_text(
@@ -156,7 +163,7 @@ class ChatTokenMeterTest(unittest.TestCase):
             "docked bars leave both numbers outside the FAB at narrow phone width",
             "custom output limit changes output percentage without changing input",
             "clicking the meter opens usage once",
-            "missing usage shows two empty bars",
+            "missing usage hides the meter",
             "brief mode shows the tracks without detailed metrics",
             "detailed mode keeps metrics inside the same clickable surface",
             "docked detailed metrics stay left of the FAB",

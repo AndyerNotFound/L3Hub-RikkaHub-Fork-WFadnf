@@ -52,7 +52,8 @@ fun ContextUsageMeter(
     detailed: Boolean = false,
     speedIndicator: (@Composable () -> Unit)? = null,
 ) {
-    if (maxTokens <= 0) return
+    // 还没有拿到用量数据时不占位置：空会话和首轮生成完成前都不显示
+    if (maxTokens <= 0 || usage == null) return
     val source = remember { ContainerSource(RoundedCornerShape(8.dp)) }
     val launch = LocalStatsLauncher.current
     val warning = isContextLimitReached(usage?.promptTokens, maxTokens)

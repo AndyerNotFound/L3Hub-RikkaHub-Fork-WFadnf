@@ -33,6 +33,14 @@ data class UIMessage(
     val generationTimeMs: Long? = null,
     // 各步从请求开始到收到首个 chunk 的累计首 token 延迟（TTFT）；非流式请求与旧消息为空
     val firstTokenTimeMs: Long? = null,
+    // 记录到首 token 延迟的步数；非流式步骤不参与平均 TTFT
+    val firstTokenSteps: Int? = null,
+    // 各步输出速度（tok/s）的累计和；多步消息显示算术平均值
+    val stepTpsSum: Double? = null,
+    // 各步词间延迟（ms/token）的累计和；与 stepTpsSum 共用有效步数
+    val stepTpotSum: Double? = null,
+    // 计入 TPS / TPOT 平均值的有效步数
+    val stepRateCount: Int? = null,
     // 最后一次请求自己的 usage；usage 是多步累计值，看上下文占用和缓存命中要用这个
     val lastUsage: TokenUsage? = null,
     // 这条消息各步累计的费用；旧消息没有快照时为空，界面按当前价目回退估算

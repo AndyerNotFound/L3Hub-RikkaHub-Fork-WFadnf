@@ -56,6 +56,28 @@ class ChatMessageNerdLineTest {
     }
 
     @Test
+    fun `multi step rates are arithmetic averages over steps`() {
+        host {
+            ChatMessageNerdLine(
+                message = message.copy(
+                    usage = TokenUsage(promptTokens = 100, completionTokens = 30),
+                    generationTimeMs = 3_000,
+                    firstTokenTimeMs = 300,
+                    firstTokenSteps = 1,
+                    stepTpsSum = 40.0,
+                    stepTpotSum = 150.0,
+                    stepRateCount = 2,
+                )
+            )
+        }
+
+        compose.onNodeWithText("TTFT 300ms").assertExists()
+        compose.onNodeWithText("TPS 20.0 tok/s").assertExists()
+        compose.onNodeWithText("Latency 1.8s").assertExists()
+        compose.onNodeWithText("TPOT 75ms").assertExists()
+    }
+
+    @Test
     fun `old messages without first token timing keep decode metrics only`() {
         host {
             ChatMessageNerdLine(message = message.copy(firstTokenTimeMs = null))
