@@ -47,6 +47,8 @@ class ChatEmptyTransitionTest {
             messages.value = true
         }
         compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
         compose.runOnIdle { assertTrue(motion.atBottom) }
     }
 

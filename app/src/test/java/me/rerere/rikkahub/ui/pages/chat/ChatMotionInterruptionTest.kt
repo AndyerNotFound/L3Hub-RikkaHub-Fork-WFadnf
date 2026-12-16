@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
@@ -68,11 +70,9 @@ class ChatMotionInterruptionTest {
         val height = mutableStateOf(40.dp)
         val frames = mutableListOf<Int>()
         compose.setContent {
-            Box(
-                Modifier.onSizeChanged { frames.add(it.height) }
-                    .motionStretchHeight(animationSpec = tween(300))
-                    .height(height.value),
-            )
+            Box(Modifier.onSizeChanged { frames.add(it.height) }.motionStretchHeight(animationSpec = tween(300))) {
+                Spacer(Modifier.fillMaxWidth().height(height.value))
+            }
         }
         compose.runOnIdle { height.value = 200.dp }
         compose.waitUntil(timeoutMillis = 5_000) { frames.lastOrNull() == 200 }
