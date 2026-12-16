@@ -72,10 +72,6 @@ internal class UsageAnchors(
         }) {
             if (pinned) {
                 Measured(overlap = 0f, latestMessage = latest)
-            } else if (contentHeightPx > 0) {
-                // 未贴底时占住和贴底后一样的高度，底栏高度不随吸附切换跳变
-                val placeholder = with(LocalDensity.current) { contentHeightPx.toDp() }
-                Spacer(Modifier.height(placeholder))
             }
         }
     }

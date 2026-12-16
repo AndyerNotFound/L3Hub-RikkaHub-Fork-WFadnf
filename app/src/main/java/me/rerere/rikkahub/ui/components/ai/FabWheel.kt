@@ -51,6 +51,7 @@ internal fun fabWheelGesture(
     select: (FloatingBarItem) -> Unit,
     holding: (Boolean) -> Unit,
 ): Modifier {
+    val capture = rememberHeldCapture()
     val onTap by rememberUpdatedState(tap)
     val onVoice by rememberUpdatedState(voice)
     val onSelect by rememberUpdatedState(select)
@@ -61,7 +62,7 @@ internal fun fabWheelGesture(
     var open by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Int?>(null) }
     val progress by animateFloatAsState(if (open) 1f else 0f, rememberFixedSpec(170), label = "fabWheel")
-    if (open || progress > 0f) {
+    if (items.isNotEmpty() && (open || progress > 0f)) {
         WheelTargets(items, centers, radius, selected, progress)
     }
     val actions = items.map { item ->
@@ -98,13 +99,16 @@ internal fun fabWheelGesture(
             open = true
             onHolding(true)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            var leftCenter = false
+            var cancelCapture = if (onVoice != null) capture() else null
             try {
                 while (true) {
                     val change = awaitPointerEvent().changes.singleOrNull() ?: break
                     if (change.id != down.id || change.isConsumed) break
                     val point = change.position - Offset(size.width / 2f, size.height / 2f)
-                    if (point.getDistance() >= pixels * 0.45f) leftCenter = true
+                    if (point.getDistance() >= pixels * 0.45f) {
+                        cancelCapture?.invoke()
+                        cancelCapture = null
+                    }
                     val index = wheelTarget(centers, point, pixels)
                     if (index != selected && index != null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -112,11 +116,12 @@ internal fun fabWheelGesture(
                     selected = index
                     change.consume()
                     if (!change.pressed) {
-                        if (index != null) onSelect(items[index]) else if (!leftCenter) onVoice?.invoke()
+                        if (index != null) onSelect(items[index])
                         break
                     }
                 }
             } finally {
+                cancelCapture?.invoke()
                 open = false
                 selected = null
                 onHolding(false)

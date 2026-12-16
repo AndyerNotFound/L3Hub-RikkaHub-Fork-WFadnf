@@ -722,6 +722,11 @@ private fun ChatPageContent(
     // Keep the persistent draft (including selection and attachments) untouched during a queue edit.
     var queueEditor by remember(state.vm) { mutableStateOf<ChatInputState?>(null) }
     val editor = queueEditor ?: state.inputState
+    var fullscreen by remember(editor, state.conversationId, view, canWrite) { mutableStateOf(false) }
+    val editorProgress by androidx.compose.animation.core.animateFloatAsState(
+        if (fullscreen) 1f else 0f, me.rerere.rikkahub.ui.theme.rememberFixedSpec(280), label = "editorFullscreen",
+    )
+    BackHandler(fullscreen) { fullscreen = false }
     val userScroll = remember(editor) { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     fun finishQueueEdit(save: Boolean) {
         val input = queueEditor ?: return
@@ -943,6 +948,9 @@ private fun ChatPageContent(
     ) {
         val voiceState by state.vm.voiceSession.state.collectAsStateWithLifecycle()
         ChatInput(
+            fullscreen = fullscreen,
+            fullscreenProgress = editorProgress,
+            onFullscreen = { fullscreen = it },
             imeInsets = imeInsets,
             onStartVoiceMode = actions.onStartVoiceMode,
             voiceState = voiceState,
@@ -1112,7 +1120,7 @@ private fun ChatPageContent(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 if (showChrome) Box(
-                    Modifier.readingBar(fraction, top = true, inset = insets.getTop(densityForInsets))
+                    Modifier.readingBar(fraction * (1f - editorProgress), top = true, inset = insets.getTop(densityForInsets))
                         .onSizeChanged { topBarHeightPx = it.height },
                 ) {
                     TopBar(
@@ -1206,7 +1214,7 @@ private fun ChatPageContent(
                                             size.height + emptyHeroBottomPx + emptyAnchorGapPx - inputBarBottomPx + heroShift,
                                             keyboardLift,
                                             progress,
-                                        )
+                                        ).let { it + (keyboardLift - it) * editorProgress }
                                     }
                                     // A tall editor can leave zero space for the hero. Its placement
                                     // must never gate visibility of the editor itself.

@@ -60,10 +60,11 @@ internal fun ChatInputFab(
     wheelRadius: Dp,
     onWheelAction: (FloatingBarItem) -> Unit,
     onHolding: (Boolean) -> Unit,
+    holding: Boolean,
 ) {
     val mic = appearance.microphone
     val icon = when {
-        mic -> HugeIcons.Voice
+        mic || (holding && onHold != null) -> HugeIcons.Voice
         appearance.status == ChatStatus.Failed -> HugeIcons.Alert02
         appearance.status == ChatStatus.Awaiting -> HugeIcons.Notification01
         else -> HugeIcons.PencilEdit01
@@ -81,7 +82,7 @@ internal fun ChatInputFab(
         .clip(RoundedCornerShape(16.dp))
         .semantics { stateDescription = description }
         .then(
-            if (!mic && wheel.isNotEmpty()) {
+            if (!mic && (wheel.isNotEmpty() || onHold != null)) {
                 fabWheelGesture(wheel, wheelRadius, voiceLabel, onClick, onHold, onWheelAction, onHolding)
             } else Modifier.combinedClickable(
                 role = Role.Button, onClick = onClick, onLongClick = onHold,

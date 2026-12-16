@@ -105,6 +105,9 @@ internal fun TextInputRow(
     onSendAsGuidance: () -> Unit = {},
     editorScroll: ScrollState = rememberScrollState(),
     compact: Boolean = false,
+    fullscreen: Boolean,
+    fullscreenProgress: Float,
+    onFullscreen: (Boolean) -> Unit,
     placeholder: (@Composable () -> Unit)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
 ) {
@@ -240,7 +243,8 @@ internal fun TextInputRow(
             contentPadding = editorPadding,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 200.dp)
+                .editorEdgeDrag(editorScroll, fullscreen, onFullscreen)
+                .editorBounds(editorScroll, fullscreenProgress)
                 .motionContentSize()
                 .testTag("chat_input")
                 .focusRequester(focusRequester)
@@ -256,7 +260,8 @@ internal fun TextInputRow(
             },
             placeholder = placeholder ?: defaultPlaceholder,
             scrollState = editorScroll,
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+            lineLimits = if (fullscreenProgress > 0f) TextFieldLineLimits.MultiLine()
+                else TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (settings.displaySetting.sendOnEnter) ImeAction.Send else ImeAction.Default

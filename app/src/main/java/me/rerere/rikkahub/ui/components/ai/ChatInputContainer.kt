@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeState
-import me.rerere.rikkahub.ui.pages.chat.UsageAnchors
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
@@ -47,7 +46,7 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 // bounds. Rewrapping a long draft at every intermediate width is prohibitively expensive.
 @Composable
 internal fun ChatInputContainer(
-    usageAnchors: UsageAnchors?,
+    fullscreenProgress: Float,
     appearance: FabAppearance?,
     expanded: Boolean,
     editorShape: Shape,
@@ -78,9 +77,14 @@ internal fun ChatInputContainer(
         else -> 16.dp
     }, rememberSpatialSpec(), label = "composerRadius")
     val tint by animateColorAsState(if (appearance == null) color else fabColor(appearance), rememberEffectsSpec())
-    val shape = if (floating) RoundedCornerShape(lerp(radius, 32.dp, t)) else editorShape
+    val shape = when {
+        floating -> RoundedCornerShape(lerp(radius, 32.dp * (1f - fullscreenProgress), t))
+        fullscreenProgress > 0f -> RoundedCornerShape(settings.uiCornerRadius.dp * (1f - fullscreenProgress))
+        else -> editorShape
+    }
     val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) color else Color.Transparent
-    val background = if (floating) androidx.compose.ui.graphics.lerp(tint, editorColor, t) else editorColor
+    val base = if (floating) androidx.compose.ui.graphics.lerp(tint, editorColor, t) else editorColor
+    val background = androidx.compose.ui.graphics.lerp(base, color.copy(alpha = 1f), fullscreenProgress)
     val border = MaterialTheme.colorScheme.outlineVariant
     // Also guard against a double tap when the system disables animations.
     var armed by remember(expanded) { mutableStateOf(!floating) }
@@ -92,7 +96,6 @@ internal fun ChatInputContainer(
     }
     val mounted = expanded || t > 0f
     Column(Modifier.fillMaxWidth()) {
-        usageAnchors?.DockSlot()
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             val wheelRadius = minOf(132.dp, (maxWidth - FabSize) / 2).coerceAtLeast(1.dp)
             val inset = ((80.dp - side) / 2f).coerceAtLeast(0.dp) * (1f - t)
@@ -125,7 +128,7 @@ internal fun ChatInputContainer(
                 Box(Modifier.padding(8.dp).size(FabSize)) {
                     ChatInputFab(
                         appearance, tint, { t }, audioInput, onClick, onHold, !expanded,
-                        wheel, wheelRadius, onWheelAction, { holding = it },
+                        wheel, wheelRadius, onWheelAction, { holding = it }, holding,
                     )
                 }
             }

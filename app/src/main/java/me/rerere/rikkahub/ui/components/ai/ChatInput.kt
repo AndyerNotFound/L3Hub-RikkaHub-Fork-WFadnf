@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
@@ -108,6 +110,9 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatInput(
+    fullscreen: Boolean,
+    fullscreenProgress: Float,
+    onFullscreen: (Boolean) -> Unit,
     imeInsets: WindowInsets,
     state: ChatInputState,
     loading: Boolean,
@@ -214,7 +219,7 @@ internal fun ChatInput(
     // Permission prompts may precede the first recording frame. Keep a folded draft
     // folded until the recorder actually starts, then hold the mic through partial results.
     val dictating = recording && singleLine && intent != InputIntent.Automatic
-    val expanded = !singleLine || voiceState.isActive || showEditor(
+    val expanded = fullscreen || fullscreenProgress > 0f || !singleLine || voiceState.isActive || showEditor(
         intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
     )
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
@@ -227,6 +232,7 @@ internal fun ChatInput(
 
     fun sendMessage() {
         if (recorder.active || state.isEmpty()) return
+        onFullscreen(false)
         if (!singleLine) {
             focusManager.clearFocus(force = true)
             keyboardController?.hide()
@@ -236,6 +242,7 @@ internal fun ChatInput(
 
     fun sendMessageWithoutAnswer() {
         if (recorder.active) return
+        onFullscreen(false)
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         if (!state.isEmpty()) onLongSendClick()
@@ -261,7 +268,7 @@ internal fun ChatInput(
     )
     var showQueue by remember(state) { mutableStateOf(false) }
     if (singleLine && expanded && !recording && !voiceState.isActive &&
-        !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
+        !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     ) {
         LaunchedEffect(userScroll, state, state.editingMessage) {
             userScroll.collect {
@@ -388,125 +395,133 @@ internal fun ChatInput(
                         (imeInsets.getBottom(this) - nav.getBottom(this)).coerceAtLeast(0)
                     } else 0
                     // The measured top bar already includes its status bar inset.
-                    val headroom = composerHeadroomPx(topBarHeightPx(), safe.getTop(this), 8.dp.roundToPx())
+                    val headroom = composerHeadroomPx(topBarHeightPx(), safe.getTop(this), (8.dp * (1f - fullscreenProgress)).roundToPx())
                     val cap = constraints.maxHeight - headroom - deferred
                     val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
                     layout(child.width, child.height) { child.placeRelative(0, 0) }
                 }
-                .then(if (singleLine) Modifier.padding(horizontal = 8.dp) else Modifier.adaptiveHorizontalPadding(8.dp))
-                .padding(bottom = 8.dp + liftedBy)
+                .then(if (singleLine) Modifier.padding(horizontal = 8.dp * (1f - fullscreenProgress))
+                    else Modifier.adaptiveHorizontalPadding(8.dp * (1f - fullscreenProgress)))
+                .padding(bottom = (8.dp + liftedBy) * (1f - fullscreenProgress))
                 // 内容贴底对齐：输入框向上长高时按钮的屏幕位置不动。
                 // 空会话里输入区是顶部钉住、向下生长的，槽位已经是定值，容器高度不该再跟着
                 // 每一次测量走一段动画：animateContentSize 会把槽位里 1px 的抖动抹成一段
                 // 300ms 的高矮动画，底栏高度逐帧变，英雄卡和输入区抬升量就跟着逐帧重排。
                 // 贴底以后才需要这段平滑：清单、消息队列、编辑提示条进出都靠它。
                 .then(
-                    if (pinContentToTop || singleLine) Modifier
+                    if (pinContentToTop || singleLine || fullscreenProgress > 0f) Modifier
                     else Modifier.motionContentSize(alignment = Alignment.BottomStart)
                 ),
         ) {
-            // 清单只在「还没做完」的时候占位置。全部完成后收起来；
-            // 想再看回来（比如手动点错了、要取消完成）就关掉设置里的「完成后收起任务清单」。
-            val hideCompletedTodos = LocalSettings.current.displaySetting.hideCompletedTodoCard &&
-                todos.isNotEmpty() && todos.all { it.status == TodoStatus.COMPLETED }
-            val showTodoSection = todos.isNotEmpty() && !hideCompletedTodos
-            // 最后一项移除时保留完整卡片退场，间距也跟着收起。
-            val cards = if (!LocalConversationStatusInSidePanel.current &&
-                (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty())
-            ) {
-                listOf(InputStatus(if (showTodoSection) todos else emptyList(), visibleQueue.guidances, pendingAskUser))
-            } else emptyList()
-            StatusRows(cards, id = { Unit }, cardOwner = state) { _, card ->
-                ConversationTodoCard(
-                    hazeState = hazeState,
-                    todos = card.todos,
-                    onTodosChange = onTodosChange,
-                    reminder = if (card.todos.isNotEmpty()) {
-                        TodoReminderUi(
-                            enabled = assistant.todoReminderEnabled,
-                            interval = assistant.todoReminderInterval,
-                        )
-                    } else {
-                        null
-                    },
-                    onReminderChange = { next ->
-                        onUpdateAssistant(
-                            assistant.copy(
-                                todoReminderEnabled = next.enabled,
-                                todoReminderInterval = next.interval,
+            Column(Modifier.clipToBounds().layout { measurable, constraints ->
+                val child = measurable.measure(constraints.copy(minHeight = 0))
+                val h = (child.height * (1f - fullscreenProgress)).roundToInt()
+                layout(child.width, h) { child.placeRelativeWithLayer(0, h - child.height) { alpha = 1f - fullscreenProgress } }
+            }) {
+                // 清单只在「还没做完」的时候占位置。全部完成后收起来；
+                // 想再看回来（比如手动点错了、要取消完成）就关掉设置里的「完成后收起任务清单」。
+                val hideCompletedTodos = LocalSettings.current.displaySetting.hideCompletedTodoCard &&
+                    todos.isNotEmpty() && todos.all { it.status == TodoStatus.COMPLETED }
+                val showTodoSection = todos.isNotEmpty() && !hideCompletedTodos
+                // 最后一项移除时保留完整卡片退场，间距也跟着收起。
+                val cards = if (!LocalConversationStatusInSidePanel.current &&
+                    (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty())
+                ) {
+                    listOf(InputStatus(if (showTodoSection) todos else emptyList(), visibleQueue.guidances, pendingAskUser))
+                } else emptyList()
+                StatusRows(cards, id = { Unit }, cardOwner = state) { _, card ->
+                    ConversationTodoCard(
+                        hazeState = hazeState,
+                        todos = card.todos,
+                        onTodosChange = onTodosChange,
+                        reminder = if (card.todos.isNotEmpty()) {
+                            TodoReminderUi(
+                                enabled = assistant.todoReminderEnabled,
+                                interval = assistant.todoReminderInterval,
                             )
-                        )
-                    },
-                    guidances = card.guidances,
-                    onGuidanceToggleMode = onGuidanceToggleMode,
-                    onGuidanceEdit = onGuidanceEdit,
-                    onGuidanceRemove = onGuidanceRemove,
-                    pendingQuestions = card.questions,
-                    onPendingQuestionClick = onOpenAskUserSheet,
-                    running = loading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 12.dp),
-                )
-            }
-            if (injectedLorebookCount > 0) {
-                Text(
-                    text = stringResource(R.string.chat_page_worldbook_injected, injectedLorebookCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
-                )
-            }
-            val rowSlideSpec = rememberSlideSpec<IntOffset>()
-            val rowScaleSpec = rememberSlideSpec<Float>()
-            val rowFadeSpec = rememberEffectsSpec<Float>()
-            val rowEnter: EnterTransition =
-                expandVertically(rememberSlideSpec(), expandFrom = Alignment.Bottom) +
-                    slideInVertically(rowSlideSpec) { it / 2 } +
-                    fadeIn(rowFadeSpec) +
-                    scaleIn(rowScaleSpec, initialScale = 0.96f)
-            val rowExit: ExitTransition =
-                shrinkVertically(rememberSlideSpec(), shrinkTowards = Alignment.Bottom) +
-                    slideOutVertically(rowSlideSpec) { it / 2 } +
-                    fadeOut(rowFadeSpec) +
-                    scaleOut(rowScaleSpec, targetScale = 0.96f)
-            AnimatedVisibility(
-                visible = voiceState.phase != VoicePhase.Off,
-                enter = rowEnter,
-                exit = rowExit,
-            ) {
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    VoiceModeRow(
-                        state = voiceState,
-                        onStop = onStopVoiceMode,
-                        onRetry = { onStartVoiceMode?.invoke() },
-                    )
-                    androidx.compose.material3.HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    )
-                }
-            }
-            AnimatedVisibility(
-                visible = expanded && state.isEditing(),
-                enter = rowEnter,
-                exit = rowExit,
-            ) {
-                Box(Modifier.padding(bottom = 8.dp)) {
-                    EditingBanner(
-                        state = state,
-                        shape = innerShape,
-                        onEditReasoning = { isEditingReasoning = true },
-                        queueEdit = editingQueue,
-                        onCancel = {
-                            if (editingQueue) onCancelQueueEdit()
-                            else if (state.isEditing()) state.clearInput()
+                        } else {
+                            null
                         },
+                        onReminderChange = { next ->
+                            onUpdateAssistant(
+                                assistant.copy(
+                                    todoReminderEnabled = next.enabled,
+                                    todoReminderInterval = next.interval,
+                                )
+                            )
+                        },
+                        guidances = card.guidances,
+                        onGuidanceToggleMode = onGuidanceToggleMode,
+                        onGuidanceEdit = onGuidanceEdit,
+                        onGuidanceRemove = onGuidanceRemove,
+                        pendingQuestions = card.questions,
+                        onPendingQuestionClick = onOpenAskUserSheet,
+                        running = loading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 8.dp),
                     )
                 }
+                if (injectedLorebookCount > 0) {
+                    Text(
+                        text = stringResource(R.string.chat_page_worldbook_injected, injectedLorebookCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
+                    )
+                }
+                val rowSlideSpec = rememberSlideSpec<IntOffset>()
+                val rowScaleSpec = rememberSlideSpec<Float>()
+                val rowFadeSpec = rememberEffectsSpec<Float>()
+                val rowEnter: EnterTransition =
+                    expandVertically(rememberSlideSpec(), expandFrom = Alignment.Bottom) +
+                        slideInVertically(rowSlideSpec) { it / 2 } +
+                        fadeIn(rowFadeSpec) +
+                        scaleIn(rowScaleSpec, initialScale = 0.96f)
+                val rowExit: ExitTransition =
+                    shrinkVertically(rememberSlideSpec(), shrinkTowards = Alignment.Bottom) +
+                        slideOutVertically(rowSlideSpec) { it / 2 } +
+                        fadeOut(rowFadeSpec) +
+                        scaleOut(rowScaleSpec, targetScale = 0.96f)
+                AnimatedVisibility(
+                    visible = voiceState.phase != VoicePhase.Off,
+                    enter = rowEnter,
+                    exit = rowExit,
+                ) {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        VoiceModeRow(
+                            state = voiceState,
+                            onStop = onStopVoiceMode,
+                            onRetry = { onStartVoiceMode?.invoke() },
+                        )
+                        androidx.compose.material3.HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = expanded && state.isEditing(),
+                    enter = rowEnter,
+                    exit = rowExit,
+                ) {
+                    Box(Modifier.padding(bottom = 8.dp)) {
+                        EditingBanner(
+                            state = state,
+                            shape = innerShape,
+                            onEditReasoning = { isEditingReasoning = true },
+                            queueEdit = editingQueue,
+                            onCancel = {
+                                if (editingQueue) onCancelQueueEdit()
+                                else if (state.isEditing()) state.clearInput()
+                            },
+                        )
+                    }
+                }
+                usageAnchors?.DockSlot()
             }
 
             ChatInputContainer(
-                usageAnchors = usageAnchors,
+                fullscreenProgress = fullscreenProgress,
                 appearance = if (singleLine) fabAppearance(status, draft, dictating) else null,
                 expanded = expanded,
                 editorShape = containerShape,
@@ -594,6 +609,9 @@ internal fun ChatInput(
                             modifier = Modifier.weight(1f, fill = false),
                             showQuickMessageButton = false,
                             compact = true,
+                            fullscreen = fullscreen,
+                            fullscreenProgress = fullscreenProgress,
+                            onFullscreen = onFullscreen,
                             editorScroll = editorScroll,
                             placeholder = { MorphingPlaceholder(expandedPlaceholder) },
                             onFocusChange = { fieldFocused = it },
@@ -630,6 +648,10 @@ internal fun ChatInput(
                         )
                     } else {
                         TextInputRow(
+                            fullscreen = fullscreen,
+                            fullscreenProgress = fullscreenProgress,
+                            onFullscreen = onFullscreen,
+                            editorScroll = editorScroll,
                             modifier = Modifier.weight(1f, fill = false),
                             state = state,
                             assistant = assistant,
