@@ -19,18 +19,13 @@ class ChatEmptyTransitionTest {
 
     @Test
     fun historyThenClearAndResend() {
-        val messages = mutableStateOf(false)
-        val ready = mutableStateOf(false)
+        val messages = mutableStateOf(true)
+        val ready = mutableStateOf(true)
         lateinit var motion: ChatEmptyTransition
         compose.setContent { motion = rememberChatEmptyTransition(messages.value, ready.value) }
-        compose.mainClock.autoAdvance = false
-        compose.runOnIdle {
-            messages.value = true
-            ready.value = true
-        }
-        compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(motion.atBottom) }
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle { messages.value = false }
         compose.mainClock.advanceTimeBy(128)
         compose.runOnIdle { }

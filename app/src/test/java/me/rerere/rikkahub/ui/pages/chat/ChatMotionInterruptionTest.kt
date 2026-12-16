@@ -75,7 +75,7 @@ class ChatMotionInterruptionTest {
             )
         }
         compose.runOnIdle { height.value = 200.dp }
-        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 5_000) { frames.lastOrNull() == 200 }
         compose.runOnIdle { assertEquals(200, frames.last()) }
 
         compose.mainClock.autoAdvance = false
