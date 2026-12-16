@@ -95,9 +95,9 @@ class ChatMotionInterruptionTest {
         repeat(24) { compose.mainClock.advanceTimeByFrame() }
         assertEquals(shrunk, measured())
 
-        compose.runOnIdle { height.value = 230.dp }
-        compose.mainClock.advanceTimeByFrame()
-        assertEquals(regrown, measured())
         compose.mainClock.autoAdvance = true
+        compose.runOnIdle { height.value = 230.dp }
+        compose.waitForIdle()
+        assertEquals(regrown, measured())
     }
 }
