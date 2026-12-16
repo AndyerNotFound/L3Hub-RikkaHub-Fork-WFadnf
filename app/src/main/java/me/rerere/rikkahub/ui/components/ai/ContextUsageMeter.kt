@@ -1,5 +1,9 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,15 +17,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.ui.components.message.ChatMessageNerdLine
 import me.rerere.rikkahub.ui.pages.chat.MeterHeight
@@ -33,9 +48,11 @@ import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.model.contextUsageFraction
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.ui.activity.ContainerSource
+import me.rerere.rikkahub.ui.activity.ContainerSnapshot
 import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.utils.formatNumber
 
 /** Only the tracks and values reserve the FAB footprint. The gauge remains in the underlay. */
@@ -54,17 +71,55 @@ fun ContextUsageMeter(
 ) {
     // 还没有拿到用量数据时不占位置：空会话和首轮生成完成前都不显示
     if (maxTokens <= 0 || usage == null) return
-    val source = remember { ContainerSource(RoundedCornerShape(8.dp)) }
+    val shape = remember { RoundedCornerShape(8.dp) }
+    val source = remember { ContainerSource(shape) }
     val launch = LocalStatsLauncher.current
+    val layer = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    val slots = LocalUiSlots.current
+    val opaqueColor = slots.topBar.toArgb()
+    var capturing by remember { mutableStateOf(false) }
+    // 长按进入统计页的容器变换直接拿不透明底面渲染的快照，不跨窗口采样背景像素
+    val onLongClick: (() -> Unit)? = launch?.let { showStats ->
+        {
+            if (!capturing) {
+                val bounds = source.bounds()
+                if (bounds == null) {
+                    showStats(source)
+                } else {
+                    capturing = true
+                    scope.launch {
+                        try {
+                            val image = try {
+                                layer.toImageBitmap().asAndroidBitmap()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: RuntimeException) {
+                                null
+                            }
+                            showStats(ContainerSource(shape, opaqueSnapshot(bounds, image, opaqueColor)))
+                        } finally {
+                            capturing = false
+                        }
+                    }
+                }
+            }
+        }
+    }
     val warning = isContextLimitReached(usage?.promptTokens, maxTokens)
     val warningText = stringResource(R.string.chat_page_context_limit_reached)
     val overlap = fabOverlap.coerceIn(0f, 1f)
     Column(
-        modifier.fillMaxWidth().then(source.modifier).clip(source.shape)
+        modifier.fillMaxWidth().then(source.modifier).clip(shape)
+            .background(slots.scrim.copy(alpha = 0.16f))
+            .drawWithContent {
+                layer.record { drawContent() }
+                drawLayer(layer)
+            }
             .combinedClickable(
                 onClick = onShowUsage,
                 onLongClickLabel = stringResource(R.string.stats_page_title),
-                onLongClick = launch?.let { showStats -> { showStats(source) } },
+                onLongClick = onLongClick,
             ),
     ) {
         if (detailed && latestMessage != null) {
@@ -97,6 +152,23 @@ fun ContextUsageMeter(
             }
         }
     }
+}
+
+private fun opaqueSnapshot(bounds: Rect, image: Bitmap?, color: Int): ContainerSnapshot {
+    val output = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(output)
+    canvas.drawColor(color)
+    image?.let { source ->
+        val drawable = if (source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            source
+        }
+        if (drawable != null) {
+            canvas.drawBitmap(drawable, null, Rect(0, 0, output.width, output.height), null)
+        }
+    }
+    return ContainerSnapshot(bounds, output)
 }
 
 @Composable

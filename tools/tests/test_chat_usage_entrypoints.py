@@ -48,6 +48,10 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
         self.assertIn('LocalStatsLauncher.current', source)
         self.assertIn('.then(source.modifier)', source)
+        self.assertIn('.background(slots.scrim.copy(alpha = 0.16f))', source)
+        self.assertIn('layer.toImageBitmap()', source)
+        self.assertIn('opaqueSnapshot(bounds, image, opaqueColor)', source)
+        self.assertIn('ContainerSnapshot(bounds, output)', source)
         self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
 
     def test_shared_usage_host_preserves_portrait_and_landscape_routing(self):
