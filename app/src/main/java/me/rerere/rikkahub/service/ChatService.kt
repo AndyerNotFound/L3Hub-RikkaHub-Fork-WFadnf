@@ -1659,6 +1659,39 @@ class ChatService(
         )
     }
 
+    suspend fun moveConversations(
+        rows: List<Conversation>,
+        assistantId: Uuid,
+        folderId: Uuid?,
+        newFolderName: String?,
+        activeConversationId: Uuid? = null,
+    ) {
+        if (rows.isEmpty() || rows.any { it.isArchived }) return
+        try {
+            check(settingsStore.awaitLoaded().assistants.any { it.id == assistantId }) {
+                context.getString(R.string.chat_page_details_no_assistant)
+            }
+            val destination = if (newFolderName == null) folderId else {
+                val name = newFolderName.trim()
+                if (name.isEmpty()) return
+                folderRepository.createFolder(assistantId, name).id
+            }
+            for (row in rows) {
+                if (row.assistantId == assistantId && row.folderId == destination) continue
+                check(updateConversationFolder(row.id, assistantId, destination)) {
+                    context.getString(R.string.error_title_operation)
+                }
+                if (row.id == activeConversationId && row.assistantId != assistantId) {
+                    settingsStore.selectAssistant(assistantId)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            addError(e)
+        }
+    }
+
     /**
      * 聊天页的文件夹选择可跨助手。内存和数据库都一次更新两项归属；已落库的会话不重写消息，
      * 没内容的新会话仍留在内存中。目标已失效时保留原归属。

@@ -34,7 +34,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Folder01
-import me.rerere.hugeicons.stroke.Forward02
 import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Pin
@@ -43,7 +42,6 @@ import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.utils.mirrorForRtl
 
 @Composable
 internal fun ConversationToggle(checked: Boolean, onToggle: () -> Unit) {
@@ -104,14 +102,10 @@ private fun archiveAction(batch: ConversationBatch, blocked: Boolean, onArchive:
     enabled = !blocked,
 ) { batch.archiveChanges().forEach(onArchive) }
 
-private fun moveActions(batch: ConversationBatch, selection: ConversationSelection) = listOf(
-    MenuAction(R.string.chat_page_move_to_assistant, { Icon(HugeIcons.Forward02, null, Modifier.mirrorForRtl()) }, batch.movable) {
-        selection.request(ConversationRequest.Assistant, batch)
-    },
-    MenuAction(R.string.chat_page_move_to_folder, { Icon(HugeIcons.Folder01, null) }, batch.folderOwner != null) {
+private fun moveAction(batch: ConversationBatch, selection: ConversationSelection) =
+    MenuAction(R.string.chat_page_move_to_folder, { Icon(HugeIcons.Folder01, null) }, batch.movable) {
         selection.request(ConversationRequest.Folder, batch)
-    },
-)
+    }
 
 private fun deleteAction(batch: ConversationBatch, selection: ConversationSelection) =
     MenuAction(R.string.chat_page_delete, { Icon(HugeIcons.Delete01, null) }, destructive = true) {
@@ -145,7 +139,7 @@ internal fun ConversationMenu(
                     onRegenerate(conversation)
                 },
             ))
-            add(moveActions(batch, selection))
+            add(listOf(moveAction(batch, selection)))
         }
         add(listOf(deleteAction(batch, selection)))
     }
@@ -189,22 +183,23 @@ internal fun ConversationSelectionBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!compact) ActionButton(pin, selection::clear)
-            Box {
-                IconButton(enabled = compact || batch.movable, onClick = { expanded = true }) {
-                    Icon(
-                        if (compact) HugeIcons.MoreVertical else HugeIcons.Forward02,
-                        stringResource(R.string.more_options),
-                        Modifier.mirrorForRtl(),
-                    )
+            val move = moveAction(batch, selection)
+            if (compact) {
+                Box {
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(HugeIcons.MoreVertical, stringResource(R.string.more_options))
+                    }
+                    ActionMenu(expanded, { expanded = false }) {
+                        add(listOf(MenuAction(pin.label, pin.icon) {
+                            pin.perform()
+                            selection.clear()
+                        }))
+                        add(listOf(move))
+                    }
                 }
-                ActionMenu(expanded, { expanded = false }) {
-                    if (compact) add(listOf(MenuAction(pin.label, pin.icon) {
-                        pin.perform()
-                        selection.clear()
-                    }))
-                    add(moveActions(batch, selection))
-                }
+            } else {
+                ActionButton(pin, selection::clear)
+                ActionButton(move)
             }
             ActionButton(archive, selection::clear)
             ActionButton(deleteAction(batch, selection))

@@ -424,12 +424,10 @@ internal fun ChatDrawerContent(
     FolderSettingsDialogs(folderSettings)
     ConversationDialogs(
         selection = selection,
-        folders = folders,
-        folderSettings = folderSettings,
+        foldersOfAssistant = vm::foldersOfAssistant,
         onRename = { row, title -> vm.updateTitle(row.id, title) },
         onDelete = onDeleteSelectedConversations,
-        onMoveAssistant = vm::moveConversationToAssistant,
-        onMoveFolder = { row, id -> drawerVm.moveConversationToFolder(row.id, id) },
+        onMove = vm::moveConversations,
     )
 }
 

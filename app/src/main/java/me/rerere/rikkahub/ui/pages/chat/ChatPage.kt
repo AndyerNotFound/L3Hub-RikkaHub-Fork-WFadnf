@@ -1570,20 +1570,16 @@ private fun ChatPageContent(
             onDismiss = { renameTitle = null },
             wrapContentHeight = true,
         ) {
-            if (hasMessages && !archived) {
-                androidx.compose.material3.TextButton(
-                    enabled = renameTitle != null,
-                    onClick = {
-                        val conversation = state.conversationState.value
-                        renameTitle = null
-                        state.vm.generateTitle(conversation, force = true)
-                    },
-                ) {
-                    androidx.compose.material3.Text(stringResource(R.string.chat_page_regenerate_title))
-                }
-            }
             RenameConversationForm(
                 initialTitle = renameTitle.orEmpty(),
+                onRegenerate = if (hasMessages && !archived) {
+                    {
+                        if (renameTitle != null) {
+                            renameTitle = null
+                            state.vm.generateTitle(state.conversationState.value, force = true)
+                        }
+                    }
+                } else null,
                 onSave = { title -> if (renameTitle != null) state.vm.updateTitle(title) },
                 onDismiss = { renameTitle = null },
             )

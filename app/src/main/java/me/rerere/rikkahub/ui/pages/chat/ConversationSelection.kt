@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.data.model.Conversation
 
-internal enum class ConversationRequest { Assistant, Folder, Delete, Rename }
+internal enum class ConversationRequest { Folder, Delete, Rename }
 
 internal data class PendingConversationAction(val action: ConversationRequest, val batch: ConversationBatch)
 
@@ -18,7 +18,9 @@ internal data class ConversationBatch(val rows: List<Conversation>) {
     val pinned = rows.all { it.isPinned }
     val archived = rows.all { it.isArchived }
     val movable = rows.none { it.isArchived }
-    val folderOwner = rows.first().assistantId.takeIf { id -> movable && rows.all { it.assistantId == id } }
+    val commonLocation = rows.first().takeIf { first ->
+        rows.all { it.assistantId == first.assistantId && it.folderId == first.folderId }
+    }
 
     fun blockedBy(generating: Collection<Uuid>) = rows.any { !it.isArchived && it.id in generating }
     fun pinChanges() = rows.filter { it.isPinned == pinned }
@@ -26,6 +28,7 @@ internal data class ConversationBatch(val rows: List<Conversation>) {
 }
 
 internal class ConversationSelection {
+    val folderPicker = ChatFolderPickerState()
     private val selected = mutableStateMapOf<Uuid, Conversation>()
     val active get() = selected.isNotEmpty()
     val batch get() = if (active) ConversationBatch(selected.values.toList()) else null
@@ -53,9 +56,13 @@ internal class ConversationSelection {
 
     fun request(action: ConversationRequest, targets: ConversationBatch) {
         pending = PendingConversationAction(action, targets)
+        if (action == ConversationRequest.Folder) folderPicker.open()
     }
 
-    fun dismiss() { pending = null }
+    fun dismiss() {
+        folderPicker.dismiss()
+        pending = null
+    }
     fun clear() {
         dismiss()
         selected.clear()

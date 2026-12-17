@@ -557,12 +557,9 @@ class ChatVM(
         }
     }
 
-    fun moveConversationToAssistant(conversation: Conversation, targetAssistantId: Uuid) {
+    fun moveConversations(rows: List<Conversation>, assistantId: Uuid, folderId: Uuid?, newFolderName: String?) {
         viewModelScope.launch {
-            chatService.moveConversationToAssistant(conversation.id, targetAssistantId)
-            if (conversation.id == _conversationId) {
-                settingsStore.selectAssistant(targetAssistantId)
-            }
+            chatService.moveConversations(rows, assistantId, folderId, newFolderName, _conversationId)
         }
     }
 

@@ -89,10 +89,12 @@ internal fun ChatFolderPickerSheet(
     foldersOfAssistant: (Uuid) -> Flow<List<Folder>>,
     onSelectFolder: (Uuid, Uuid?) -> Unit,
     onCreateFolder: (Uuid, String) -> Unit,
+    selectedAssistantId: Uuid? = currentAssistantId,
+    onDismiss: () -> Unit = state::dismiss,
 ) {
     SaltModalSheet(
         visible = state.visible,
-        onDismissRequest = state::dismiss,
+        onDismissRequest = onDismiss,
         title = stringResource(R.string.chat_page_move_to_folder),
         // 切助手时不随列表长度移动 Tab；小屏由 Salt 限制到安全区内。
         detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
@@ -113,6 +115,7 @@ internal fun ChatFolderPickerSheet(
             state = state,
             assistants = assistants,
             currentAssistantId = currentAssistantId,
+            selectedAssistantId = selectedAssistantId,
             currentFolderId = currentFolderId,
             foldersOfAssistant = foldersOfAssistant,
             onSelectFolder = onSelectFolder,

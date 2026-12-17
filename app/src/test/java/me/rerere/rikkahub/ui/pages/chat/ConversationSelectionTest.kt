@@ -52,12 +52,35 @@ class ConversationSelectionTest {
     }
 
     @Test
-    fun folderMoveRequiresOneAssistantAndWritableRows() {
-        assertEquals(first.assistantId, ConversationBatch(listOf(first, second)).folderOwner)
+    fun folderPickerHighlightsOnlySharedLocations() {
+        assertEquals(first, ConversationBatch(listOf(first, second)).commonLocation)
         val cross = ConversationBatch(listOf(first, second.copy(assistantId = Uuid.random())))
         assertTrue(cross.movable)
-        assertNull(cross.folderOwner)
-        assertNull(ConversationBatch(listOf(first.copy(isArchived = true))).folderOwner)
+        assertNull(cross.commonLocation)
+        assertNull(ConversationBatch(listOf(first, second.copy(folderId = Uuid.random()))).commonLocation)
+    }
+
+    @Test
+    fun cancellingFolderMoveKeepsSelectionAndCommitClearsItOnce() {
+        val selection = ConversationSelection()
+        selection.toggle(first)
+        selection.toggle(second)
+        val targets = requireNotNull(selection.batch)
+        selection.request(ConversationRequest.Folder, targets)
+        val picker = selection.folderPicker
+        assertTrue(picker.visible)
+        picker.creatingFor = first.assistantId
+        selection.dismiss()
+        assertFalse(picker.visible)
+        assertNull(picker.creatingFor)
+        assertNull(selection.pending)
+        assertEquals(targets, selection.batch)
+        selection.request(ConversationRequest.Folder, targets)
+        picker.commit { selection.clear() }
+        picker.commit { error("duplicate move") }
+        assertFalse(selection.active)
+        assertFalse(picker.visible)
+        assertNull(selection.pending)
     }
 
     @Test

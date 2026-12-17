@@ -151,12 +151,10 @@ class HomeVM(
         viewModelScope.launch { chatService.updateTitle(conversation.id, title) }
     }
 
-    fun moveConversationToAssistant(conversation: Conversation, assistantId: Uuid) {
-        viewModelScope.launch { chatService.moveConversationToAssistant(conversation.id, assistantId) }
-    }
-
-    fun moveConversationToFolder(conversation: Conversation, folderId: Uuid?) {
-        viewModelScope.launch { chatService.moveConversationToFolder(conversation.id, folderId) }
+    fun moveConversations(rows: List<Conversation>, assistantId: Uuid, folderId: Uuid?, newFolderName: String?) {
+        viewModelScope.launch {
+            chatService.moveConversations(rows, assistantId, folderId, newFolderName)
+        }
     }
 
     fun deleteConversations(conversations: List<Conversation>) {

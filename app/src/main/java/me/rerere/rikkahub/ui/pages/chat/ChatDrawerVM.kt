@@ -268,13 +268,6 @@ class ChatDrawerVM(
         viewModelScope.launch { chatService.setConversationArchived(conversation.id, !conversation.isArchived) }
     }
 
-    fun moveConversationToFolder(conversationId: Uuid, folderId: Uuid?) {
-        viewModelScope.launch {
-            // 经 ChatService 移动：活跃会话会先同步内存态，避免后续整对象保存覆盖 folder_id
-            chatService.moveConversationToFolder(conversationId, folderId)
-        }
-    }
-
     private fun Conversation.sortDate(sortOrder: ConversationSortOrder): LocalDate {
         val instant = when (sortOrder) {
             ConversationSortOrder.UPDATE_TIME -> updateAt

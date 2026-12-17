@@ -70,11 +70,8 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerState
 import me.rerere.rikkahub.ui.pages.chat.ConversationDialogs
-import me.rerere.rikkahub.ui.pages.chat.ConversationRequest
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelectionBar
-import me.rerere.rikkahub.ui.pages.chat.FolderSettingsDialogs
-import me.rerere.rikkahub.ui.pages.chat.FolderSettingsState
 import me.rerere.rikkahub.ui.pages.stats.StatsPage
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
@@ -115,21 +112,12 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val picker = remember { ChatFolderPickerState() }
     val selection = remember { ConversationSelection() }
     val selecting = selection.active
-    val folderSettings = remember { FolderSettingsState() }
-    val folderOwner = selection.pending?.takeIf { it.action == ConversationRequest.Folder }?.batch?.folderOwner
-    val moveFolders = if (folderOwner != null) {
-        remember(folderOwner) { vm.foldersOfAssistant(folderOwner) }
-            .collectAsStateWithLifecycle(initialValue = emptyList()).value
-    } else emptyList()
-    if (folderOwner != null) FolderSettingsDialogs(folderSettings)
     ConversationDialogs(
         selection = selection,
-        folders = moveFolders,
-        folderSettings = folderSettings,
+        foldersOfAssistant = vm::foldersOfAssistant,
         onRename = vm::renameConversation,
         onDelete = vm::deleteConversations,
-        onMoveAssistant = vm::moveConversationToAssistant,
-        onMoveFolder = vm::moveConversationToFolder,
+        onMove = vm::moveConversations,
     )
     // 宽屏并排时高亮右侧正在显示的会话
     val twoPane = isHomeTwoPane()
