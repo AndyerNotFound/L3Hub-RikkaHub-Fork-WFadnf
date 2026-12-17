@@ -240,7 +240,7 @@ private fun StatsContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawWithContent {
-                    graphicsLayer.record { drawContent() }
+                    graphicsLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(graphicsLayer)
                 }
                 .background(CustomColors.topBarColors.containerColor)

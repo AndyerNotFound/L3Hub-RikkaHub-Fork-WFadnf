@@ -116,7 +116,7 @@ fun ContextUsageMeter(
         modifier.fillMaxWidth().then(source.modifier).clip(shape)
             .background(slots.scrim.copy(alpha = 0.16f))
             .drawWithContent {
-                layer.record { drawContent() }
+                layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             }
             .combinedClickable(
