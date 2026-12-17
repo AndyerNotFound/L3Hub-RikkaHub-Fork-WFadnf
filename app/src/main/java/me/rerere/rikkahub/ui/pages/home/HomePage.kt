@@ -260,11 +260,14 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             val contentPadding = innerPadding + PaddingValues(bottom = 96.dp)
-            HorizontalPager(state = pager, userScrollEnabled = !selecting, modifier = Modifier.fillMaxSize()) { page ->
+            HorizontalPager(
+                state = pager,
+                userScrollEnabled = !selecting,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+            ) { page ->
                 when (HomeTab.entries[page]) {
-                    HomeTab.Stats -> Box(Modifier.fillMaxSize().padding(innerPadding)) {
-                        StatsPage(embedded = true)
-                    }
+                    HomeTab.Stats -> StatsPage(embedded = true)
 
                     HomeTab.Conversations -> ConversationsTab(
                         conversations = vm.conversations.collectAsLazyPagingItems(),
@@ -297,19 +300,19 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         onMove = vm::moveAssistant,
                     )
 
-                    HomeTab.Profile -> Box(Modifier.fillMaxSize().padding(innerPadding)) {
-                        ProfilePage(embedded = true)
-                    }
+                    HomeTab.Profile -> ProfilePage(embedded = true)
                 }
             }
 
             // 搜索栏下面那截内容往上滚时淡出去
-            val surface = MaterialTheme.colorScheme.surface
-            val clear = surface.copy(alpha = 0f)
-            Spacer(
-                Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 12.dp)
-                    .background(Brush.verticalGradient(0f to surface, 0.75f to surface, 1f to clear)),
-            )
+            if (tab == HomeTab.Conversations || tab == HomeTab.Assistants) {
+                val surface = MaterialTheme.colorScheme.surface
+                val clear = surface.copy(alpha = 0f)
+                Spacer(
+                    Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 12.dp)
+                        .background(Brush.verticalGradient(0f to surface, 0.75f to surface, 1f to clear)),
+                )
+            }
         }
     }
 

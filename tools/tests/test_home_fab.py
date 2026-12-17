@@ -40,6 +40,9 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("Assistants(R.string.home_page_tab_assistants", page)
         self.assertIn("Profile(R.string.home_page_tab_mine", page)
         self.assertIn("initialPage = HomeTab.Conversations.ordinal", page)
-        self.assertIn("HomeTab.Stats -> Box(Modifier.fillMaxSize().padding(innerPadding))", page)
-        self.assertIn("HomeTab.Profile -> Box(Modifier.fillMaxSize().padding(innerPadding))", page)
+        # 四个 tab 都是铺满整页的完整视图，不再给 Stats/Profile 单独套 padding 小窗
+        self.assertIn("HomeTab.Stats -> StatsPage(embedded = true)", page)
+        self.assertIn("HomeTab.Profile -> ProfilePage(embedded = true)", page)
+        self.assertNotIn("Box(Modifier.fillMaxSize().padding(innerPadding))", page)
+        self.assertIn("beyondViewportPageCount = 1", page)
         self.assertNotIn("HomeToolbar(", page)
