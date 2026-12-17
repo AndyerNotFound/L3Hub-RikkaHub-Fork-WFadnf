@@ -169,7 +169,7 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     private val fallbackOwner = Any()
 
     /** 页面没声明自己的 FAB 时兜底用这一条（设置、搜索等页面也有 FAB）。 */
-    fun setFallback(spec: AppFabSpec) { fallback = spec }
+    fun presentFallback(spec: AppFabSpec) { fallback = spec }
 
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it, null, null) }

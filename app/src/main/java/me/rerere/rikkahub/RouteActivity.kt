@@ -561,7 +561,7 @@ open class RouteActivity : ComponentActivity() {
                 AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
             ),
         )
-        SideEffect { appFab.setFallback(fallbackFab) }
+        SideEffect { appFab.presentFallback(fallbackFab) }
         val fabHider = rememberAppFabHider()
         val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
