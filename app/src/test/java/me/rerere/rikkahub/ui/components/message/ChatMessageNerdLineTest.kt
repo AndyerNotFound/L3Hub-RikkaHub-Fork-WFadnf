@@ -114,6 +114,27 @@ class ChatMessageNerdLineTest {
     }
 
     @Test
+    fun `usage board puts token destination beside stats and shows performance`() {
+        host {
+            ConversationUsageDetails(
+                messages = listOf(message),
+                contextLength = 1_000,
+            )
+        }
+
+        compose.onNodeWithText("Token usage").assertExists()
+        compose.onNodeWithText("Stats").assertExists()
+        compose.onNodeWithText("TTFT").assertExists()
+        compose.onNodeWithText("TPS").assertExists()
+        compose.onNodeWithText("Latency").assertExists()
+        compose.onNodeWithText("TPOT").assertExists()
+        compose.onNodeWithText("420ms").assertExists()
+        compose.onNodeWithText("10.0 tok/s").assertExists()
+        compose.onNodeWithText("1.4s").assertExists()
+        compose.onNodeWithText("100ms").assertExists()
+    }
+
+    @Test
     fun `old messages without first token timing keep decode metrics only`() {
         host {
             ChatMessageNerdLine(message = message.copy(firstTokenTimeMs = null))

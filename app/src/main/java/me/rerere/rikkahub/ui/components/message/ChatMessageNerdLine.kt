@@ -229,18 +229,9 @@ fun ConversationUsageDetails(
             acc + messageCost
         }
     }
-    val lastMessage = usageMessages.last()
-    val lastStats = remember(lastMessage) { lastMessage.nerdStats(lastMessage.usage!!) }
-    val breakdown = remember(messages, lastMessage) {
-        buildTokenBreakdown(messages, lastStats.lastUsage)
-    }
-    val total = usageMessages.fold(null as TokenUsage?) { acc, message -> acc.sum(message.usage) }
-        ?: TokenUsage()
-    val steps = usageMessages.sumOf { it.stepCount ?: 1 }
-    val durations = usageMessages.mapNotNull { it.usageDurationMillis() }
-    val durationMillis = durations.takeIf { it.isNotEmpty() }?.sum()
-    val tps = durationMillis?.takeIf { it > 0 }?.let {
-        total.completionTokens.toFloat() / it * 1000
+    val stats = remember(usageMessages) { usageMessages.conversationNerdStats() } ?: return
+    val breakdown = remember(messages, stats.lastUsage) {
+        buildTokenBreakdown(messages, stats.lastUsage)
     }
 
     Column(
@@ -248,25 +239,78 @@ fun ConversationUsageDetails(
         modifier = modifier.padding(vertical = 4.dp),
     ) {
         ContextUsageBar(
-            lastUsage = lastStats.lastUsage,
+            lastUsage = stats.lastUsage,
             contextLength = contextLength,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         if (breakdown.hasUsage) {
-            TokenDestinationSection(breakdown = breakdown)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TokenDestinationSection(
+                    breakdown = breakdown,
+                    modifier = Modifier.weight(1f),
+                )
+                ConversationStatsSection(
+                    stats = stats,
+                    cost = cost,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            ConversationStatsSection(
+                stats = stats,
+                cost = cost,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+            )
         }
-        UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), steps.toString())
-        UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), total.promptTokens.exact())
-        if (total.cachedTokens > 0) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), total.cachedTokens.exact())
+    }
+}
+
+/** 右列：会话累计的 Token、费用与性能指标。 */
+@Composable
+private fun ConversationStatsSection(
+    stats: NerdStats,
+    cost: UsageCost,
+    modifier: Modifier = Modifier,
+) {
+    val fallbackTps = stats.tps ?: stats.durationMillis?.takeIf { it > 0 }?.let {
+        stats.total.completionTokens.toFloat() / it * 1000
+    }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.chat_message_usage_stats),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), stats.steps.toString())
+        UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), stats.total.promptTokens.exact())
+        if (stats.total.cachedTokens > 0) {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), stats.total.cachedTokens.exact())
         }
-        UsageDetailRow(stringResource(R.string.chat_message_usage_total_output), total.completionTokens.exact())
+        UsageDetailRow(stringResource(R.string.chat_message_usage_total_output), stats.total.completionTokens.exact())
         UsageCostRows(cost)
-        if (tps != null) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_speed), "${tps.toFixed(1)} tok/s")
+        stats.avgTtftMillis?.let {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_ttft_label), it.durationLabel())
         }
-        if (durationMillis != null) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_duration), "${(durationMillis / 1000f).toFixed(1)}s")
+        fallbackTps?.let {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_tps_label), "${it.toFixed(1)} tok/s")
+        }
+        stats.avgLatencyMillis?.let {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_latency_label), it.durationLabel())
+        }
+        stats.interTokenMillis?.let {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_tpot_label), "${it.toFixed(0)}ms")
+        }
+        stats.durationMillis?.let {
+            UsageDetailRow(stringResource(R.string.chat_message_usage_duration), it.durationLabel())
         }
     }
 }
@@ -487,13 +531,11 @@ private fun TokenDestinationSection(
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp),
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = stringResource(R.string.chat_message_usage_destination),
@@ -504,8 +546,6 @@ private fun TokenDestinationSection(
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = LocalContentColor.current.copy(alpha = 0.6f),
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
             )
         }
         if (breakdown.promptBuckets.isNotEmpty()) {
@@ -641,15 +681,20 @@ private fun UsageCostRows(cost: UsageCost) {
 @Composable
 private fun UsageDetailRow(label: String, value: String) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
             text = label,
+            style = MaterialTheme.typography.labelSmall,
             color = LocalContentColor.current.copy(alpha = 0.7f),
             modifier = Modifier.weight(1f),
         )
-        Text(text = value)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.End,
+        )
     }
 }
 

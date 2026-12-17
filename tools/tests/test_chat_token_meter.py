@@ -81,6 +81,37 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('statsMessages = messages,', page)
         self.assertNotIn('usageAnchors.Overlay', page)
 
+    def test_usage_board_uses_two_columns_with_performance_stats(self):
+        metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()
+        board = metrics.split('fun ConversationUsageDetails(', 1)[1].split(
+            '/** 最近一次请求的输出速度', 1
+        )[0]
+        self.assertIn('ConversationStatsSection(', board)
+        self.assertIn('horizontalArrangement = Arrangement.spacedBy(16.dp),', board)
+        self.assertIn('modifier = Modifier.weight(1f),', board)
+        self.assertIn('chat_message_usage_stats', board)
+        stats_section = metrics.split('private fun ConversationStatsSection(', 1)[1]
+        for key in (
+            'stats.avgTtftMillis',
+            'fallbackTps',
+            'stats.avgLatencyMillis',
+            'stats.interTokenMillis',
+        ):
+            self.assertIn(key, stats_section)
+        for locale in ('values', 'values-zh', 'values-zh-rTW'):
+            entries = {
+                entry.get('name'): entry.text
+                for entry in ET.parse(RES / locale / 'chat_usage_placement.xml').getroot()
+            }
+            for key in (
+                'chat_message_usage_stats',
+                'chat_message_usage_ttft_label',
+                'chat_message_usage_tps_label',
+                'chat_message_usage_latency_label',
+                'chat_message_usage_tpot_label',
+            ):
+                self.assertIn(key, entries)
+
     def test_input_bar_segments_cached_tokens_from_misses(self):
         bar_source = (APP / 'ui/components/ui/WaveProgressBar.kt').read_text()
         self.assertIn('fun CacheWaveProgressBar(', bar_source)
