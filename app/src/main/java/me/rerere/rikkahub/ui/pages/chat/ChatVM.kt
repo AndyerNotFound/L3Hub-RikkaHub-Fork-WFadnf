@@ -66,10 +66,7 @@ import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.service.visibleInConversation
-import me.rerere.rikkahub.IM_MODE_PREFERENCE
 import me.rerere.rikkahub.ui.hooks.ChatInputState
-import me.rerere.rikkahub.ui.hooks.readBooleanPreference
-import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.UpdateChecker
@@ -215,13 +212,8 @@ class ChatVM(
         if (!draftRestored.isCompleted) return
         val draft = inputState.toDraft()
         draftStore.publishEditing(_conversationId, draft)
-        // 没落库的新会话只有“启动时打开上次的会话”才回得去；IM 模式启动进首页，列表里也没有它
-        val reachable = chatService.isConversationPersisted(_conversationId) ||
-            (
-                !context.readBooleanPreference(IM_MODE_PREFERENCE, false) &&
-                    !context.readBooleanPreference("create_new_conversation_on_start", true) &&
-                    context.readStringPreference("lastConversationId") == _conversationId.toString()
-                )
+        // 启动永远落在 IM 首页，没落库的新会话在会话列表里也找不到
+        val reachable = chatService.isConversationPersisted(_conversationId)
         appScope.launch {
             if (reachable) {
                 saveDraft(draft)

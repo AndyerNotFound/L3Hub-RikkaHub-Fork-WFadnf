@@ -1957,8 +1957,6 @@
   <string name="home_page_detail_placeholder">เลือกแชทเพื่อเริ่มต้น</string>
   <string name="home_page_choose_assistant">เลือกผู้ช่วย</string>
   <string name="profile_page_tools">เครื่องมือ</string>
-  <string name="setting_page_im_mode">โหมด IM</string>
-  <string name="setting_page_im_mode_desc">แสดงแชททั้งหมดบนหน้าจอหลักแทนการแยกตามผู้ช่วย</string>
   <string name="chat_page_select_messages_to_export">เลือกข้อความที่จะส่งออก</string>
   <string name="chat_page_open_conversation_list">รายการบทสนทนา</string>
   <string name="chat_reading_mode">เข้าสู่โหมดอ่าน</string>

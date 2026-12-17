@@ -2710,8 +2710,6 @@
   <string name="home_page_detail_placeholder">Wähle einen Chat aus, um zu beginnen</string>
   <string name="home_page_choose_assistant">Wähle einen Assistenten</string>
   <string name="profile_page_tools">Tools</string>
-  <string name="setting_page_im_mode">IM-Modus</string>
-  <string name="setting_page_im_mode_desc">Alle Chats auf dem Startbildschirm anzeigen, statt sie nach Assistent zu trennen</string>
   <string name="chat_page_select_messages_to_export">Nachrichten zum Exportieren auswählen</string>
   <string name="chat_page_open_conversation_list">Unterhaltungsliste</string>
   <string name="chat_reading_mode">Lesemodus aktivieren</string>

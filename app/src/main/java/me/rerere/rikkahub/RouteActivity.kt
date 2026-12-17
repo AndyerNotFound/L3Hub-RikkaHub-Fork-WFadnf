@@ -91,8 +91,6 @@ import me.rerere.rikkahub.ui.context.LocalSharedTransitionScope
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
-import me.rerere.rikkahub.ui.hooks.readBooleanPreference
-import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.ScreenContent
@@ -464,21 +462,8 @@ open class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        // IM 模式开关放在 SharedPreferences 里：启动时 Settings 可能还没读完，栈底要同步决定
-        val startScreen = childHost?.root ?: if (readBooleanPreference(IM_MODE_PREFERENCE, false)) {
-            Screen.Home
-        } else {
-            Screen.Chat(
-                id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                    Uuid.random().toString()
-                } else {
-                    readStringPreference(
-                        "lastConversationId",
-                        Uuid.random().toString()
-                    ) ?: Uuid.random().toString()
-                }
-            )
-        }
+        // LWA 只有 IM 一种形态：主窗口永远从首页起步，聊天页压在它上面
+        val startScreen = childHost?.root ?: Screen.Home
 
         val backStack = rememberNavBackStack(startScreen)
         val navigator = remember(backStack) { Navigator(backStack, childHost) }
@@ -615,4 +600,3 @@ open class RouteActivity : ComponentActivity() {
     }
 }
 
-const val IM_MODE_PREFERENCE = "im_mode"

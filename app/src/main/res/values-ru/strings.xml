@@ -2712,8 +2712,6 @@
   <string name="home_page_detail_placeholder">Выберите чат, чтобы начать</string>
   <string name="home_page_choose_assistant">Выберите ассистента</string>
   <string name="profile_page_tools">Инструменты</string>
-  <string name="setting_page_im_mode">Режим IM</string>
-  <string name="setting_page_im_mode_desc">Показывать все чаты на главном экране, не разделяя их по ассистентам</string>
   <string name="chat_page_select_messages_to_export">Выберите сообщения для экспорта</string>
   <string name="chat_page_open_conversation_list">Список чатов</string>
   <string name="chat_reading_mode">Включить режим чтения</string>

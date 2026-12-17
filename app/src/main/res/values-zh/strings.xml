@@ -3209,8 +3209,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="home_page_detail_placeholder">选择一个会话开始聊天</string>
   <string name="home_page_choose_assistant">选择助手</string>
   <string name="profile_page_tools">工具</string>
-  <string name="setting_page_im_mode">IM 模式</string>
-  <string name="setting_page_im_mode_desc">首页显示会话列表，不再按助手区分会话</string>
   <string name="chat_page_select_messages_to_export">选择要导出的消息</string>
   <string name="chat_page_open_conversation_list">对话列表</string>
   <string name="chat_reading_mode">进入阅读模式</string>

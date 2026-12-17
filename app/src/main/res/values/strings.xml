@@ -3223,8 +3223,6 @@
   <string name="home_page_detail_placeholder">Select a chat to start</string>
   <string name="home_page_choose_assistant">Choose an assistant</string>
   <string name="profile_page_tools">Tools</string>
-  <string name="setting_page_im_mode">IM mode</string>
-  <string name="setting_page_im_mode_desc">Show all chats on the home screen instead of separating them by assistant</string>
   <string name="chat_page_select_messages_to_export">Select messages to export</string>
   <string name="chat_page_open_conversation_list">Conversation list</string>
   <string name="chat_reading_mode">Enter reading mode</string>
