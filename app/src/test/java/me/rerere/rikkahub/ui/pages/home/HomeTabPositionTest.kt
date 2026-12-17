@@ -13,8 +13,8 @@ class HomeTabPositionTest {
     }
 
     @Test
-    fun staysInsideTabStripAtEdges() {
+    fun staysInsideTheFourHomePagesAtEdges() {
         assertEquals(0f, homeTabPosition(0, -0.1f), 0f)
-        assertEquals(1f, homeTabPosition(1, 0.1f), 0f)
+        assertEquals(3f, homeTabPosition(3, 0.1f), 0f)
     }
 }

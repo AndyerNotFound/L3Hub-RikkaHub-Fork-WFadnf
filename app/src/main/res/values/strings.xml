@@ -3206,6 +3206,7 @@
   <string name="setting_swipe_up_new_chat_desc">At the bottom of a chat, pull up until the bar fills, then release.</string>
   <string name="home_page_tab_conversations">Chats</string>
   <string name="home_page_tab_assistants">Assistants</string>
+  <string name="home_page_tab_mine">Me</string>
   <string name="home_page_edit_assistant">Edit %1$s</string>
   <string name="home_page_replying">Replying…</string>
   <string name="home_page_more">Load more</string>

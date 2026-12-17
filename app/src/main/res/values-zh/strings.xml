@@ -3192,6 +3192,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_swipe_up_new_chat_desc">在会话底部继续上滑，进度条满后松手即可开启新会话</string>
   <string name="home_page_tab_conversations">会话</string>
   <string name="home_page_tab_assistants">助手</string>
+  <string name="home_page_tab_mine">我的</string>
   <string name="home_page_edit_assistant">编辑助手「%1$s」</string>
   <string name="home_page_replying">正在回复…</string>
   <string name="home_page_more">加载更多</string>

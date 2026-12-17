@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -79,9 +81,9 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 
-/** IM 模式的个人页（从首页搜索栏的头像进入）：头像大标题、常用入口磁贴、工具和设置 */
+/** IM 模式的个人页（首页最后一页，也可以从搜索栏头像进来）：头像大标题、常用入口磁贴、工具和设置 */
 @Composable
-fun ProfilePage(vm: ProfileVM = koinViewModel()) {
+fun ProfilePage(vm: ProfileVM = koinViewModel(), embedded: Boolean = false) {
     val settings = LocalSettings.current
     val navController = LocalNavController.current
     val openSettings = rememberSettingsLauncher()
@@ -95,13 +97,16 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = { BackButton() },
-                colors = CustomColors.topBarColors,
-            )
+            if (!embedded) {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = { BackButton() },
+                    colors = CustomColors.topBarColors,
+                )
+            }
         },
         containerColor = CustomColors.topBarColors.containerColor,
+        contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
     ) { contentPadding ->
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

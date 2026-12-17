@@ -23,7 +23,16 @@ class AppFabHostTest(unittest.TestCase):
         fab = APP_FAB.read_text(encoding="utf-8")
         self.assertIn("val spec = state.current ?: return", fab)
         self.assertIn("navigationBarsPadding()", fab)
-        self.assertIn("if (current === spec) current = null", fab)
+        self.assertIn("if (this.owner !== owner) return", fab)
+
+    def test_fab_keeps_its_place_and_rolls_its_icon_across_pages(self):
+        fab = APP_FAB.read_text(encoding="utf-8")
+        self.assertIn("label = \"appFabIconRoll\"", fab)
+        self.assertIn("slideInVertically { it }", fab)
+        self.assertIn("slideOutVertically { -it }", fab)
+        self.assertIn("SideButton(spec.sides[0], lit = nearest == 0)", fab)
+        self.assertIn("SideButton(spec.sides[3], lit = nearest == 3)", fab)
+        self.assertIn("app_fab_highlight", fab)
 
     def test_pages_hand_their_primary_action_to_the_global_fab(self):
         pages = [

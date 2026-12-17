@@ -18,26 +18,29 @@ class AppFabStateTest {
     private fun spec(label: String) = AppFabSpec(icon = icon, label = label, onClick = {})
 
     @Test
-    fun `only the page that claimed the fab can release it`() {
+    fun `same page updates its own fab while other pages take over`() {
         val state = AppFabState()
-        val first = spec("first")
+        val firstPage = Any()
+        val secondPage = Any()
         val second = spec("second")
-        val releaseFirst = state.claim(first)
-        val releaseSecond = state.claim(second)
+        state.present(firstPage, spec("first"))
+        state.present(firstPage, spec("updated"))
+        assertEquals("updated", state.current?.label)
+        state.present(secondPage, second)
         assertEquals(second, state.current)
-        releaseFirst()
-        assertEquals(second, state.current)
-        releaseSecond()
-        assertNull(state.current)
     }
 
     @Test
-    fun `releasing the same fab twice leaves it cleared`() {
+    fun `leaving page only clears the fab it still owns`() {
         val state = AppFabState()
-        val release = state.claim(spec("only"))
-        release()
-        assertNull(state.current)
-        release()
+        val firstPage = Any()
+        val secondPage = Any()
+        val second = spec("second")
+        state.present(firstPage, spec("first"))
+        state.present(secondPage, second)
+        state.release(firstPage)
+        assertEquals(second, state.current)
+        state.release(secondPage)
         assertNull(state.current)
     }
 }

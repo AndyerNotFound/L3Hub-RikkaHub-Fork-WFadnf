@@ -6,17 +6,39 @@ HOME = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkah
 
 
 class HomeFabTest(unittest.TestCase):
-    def test_new_chat_lives_in_the_global_fab_strip(self):
+    def test_new_chat_lives_on_the_global_fab_with_four_sides(self):
         page = HOME.read_text(encoding="utf-8")
         scaffold = page.split("Scaffold(", 1)[1].split(") { innerPadding ->", 1)[0]
         self.assertNotIn("floatingActionButton", scaffold)
         self.assertEqual(page.count("ProvideAppFab("), 1)
         fab = page.split("ProvideAppFab(", 1)[1].split("Scaffold(", 1)[0]
         self.assertIn("HugeIcons.MessageAdd01", fab)
-        self.assertIn("R.string.history_page_new_conversation", fab)
         self.assertIn("showAssistantPicker = true", fab)
-        self.assertIn("navigateToChatPage(navController, assistantId = only.id)", fab)
-        self.assertNotIn("floatingActionButton", page.split("private fun HomeToolbar(")[1])
-        toolbar = page.split("HomeToolbar(", 1)[1].split("HomeDateDialog(", 1)[0]
-        self.assertIn(".align(Alignment.BottomCenter)", toolbar)
-        self.assertIn("innerPadding.calculateBottomPadding()", toolbar)
+        self.assertIn("highlight = highlight", fab)
+
+        sides = fab.split("sides = listOf(", 1)[1].split("wheel = listOf(", 1)[0]
+        self.assertEqual(sides.count("AppFabSide("), 4)
+        order = [
+            "R.string.stats_page_title",
+            "R.string.home_page_tab_conversations",
+            "R.string.home_page_tab_assistants",
+            "R.string.home_page_tab_mine",
+        ]
+        positions = [sides.index(token) for token in order]
+        self.assertEqual(positions, sorted(positions))
+
+        wheel = fab.split("wheel = listOf(", 1)[1]
+        self.assertEqual(wheel.count("AppFabWheelItem("), 7)
+        self.assertIn("SpectrumColors[0]", wheel)
+        self.assertIn("SpectrumColors[6]", wheel)
+
+    def test_home_is_four_swipeable_pages(self):
+        page = HOME.read_text(encoding="utf-8")
+        self.assertIn("Stats(R.string.stats_page_title", page)
+        self.assertIn("Conversations(R.string.home_page_tab_conversations", page)
+        self.assertIn("Assistants(R.string.home_page_tab_assistants", page)
+        self.assertIn("Profile(R.string.home_page_tab_mine", page)
+        self.assertIn("initialPage = HomeTab.Conversations.ordinal", page)
+        self.assertIn("HomeTab.Stats -> Box(Modifier.fillMaxSize().padding(innerPadding))", page)
+        self.assertIn("HomeTab.Profile -> Box(Modifier.fillMaxSize().padding(innerPadding))", page)
+        self.assertNotIn("HomeToolbar(", page)
