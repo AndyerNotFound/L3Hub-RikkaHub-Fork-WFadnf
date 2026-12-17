@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +82,7 @@ import me.rerere.hugeicons.stroke.Upload02
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.UsageSource
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
@@ -146,7 +149,7 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
         }
     }
 
-    val content: @Composable (Modifier) -> Unit = { modifier ->
+    val content: @Composable (Modifier, Dp) -> Unit = { modifier, bottomInset ->
         StatsContent(
             stats = stats,
             usage = usage,
@@ -156,11 +159,19 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
             onRangeChange = vm::setRange,
             onCustomRangeChange = vm::setCustomRange,
             graphicsLayer = graphicsLayer,
+            bottomInset = bottomInset,
             modifier = modifier,
         )
     }
     if (embedded) {
-        content(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding())
+        // 嵌在首页 Pager 里时也要让页面自己的底色铺到导航栏和 FAB 条后面，避免切换 tab 露出色带。
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(CustomColors.topBarColors.containerColor),
+        ) {
+            content(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), FabStripHeight)
+        }
     } else {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -194,6 +205,7 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
         ) { padding ->
             content(
                 Modifier.fillMaxSize().padding(padding),
+                0.dp,
             )
         }
     }
@@ -240,6 +252,7 @@ private fun StatsContent(
     onRangeChange: (UsageRange) -> Unit,
     onCustomRangeChange: (ClosedRange<LocalDate>) -> Unit,
     graphicsLayer: GraphicsLayer,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -277,6 +290,9 @@ private fun StatsContent(
                     usage = current,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (bottomInset > 0.dp) {
+                Spacer(Modifier.height(bottomInset))
             }
         }
     }

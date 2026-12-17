@@ -40,9 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -59,7 +56,6 @@ import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.ModelAbility
-import me.rerere.asr.ASRState
 import me.rerere.asr.ASRStatus
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
@@ -164,12 +160,6 @@ internal fun ChatInput(
     // 空会话把键盘位移交给页面层做绘制期平移：底栏不再随输入法每帧改高度，
     // 英雄卡、Scaffold 的底部内边距和整页布局都不会跟着键盘动画重排
     deferImeInset: Boolean = false,
-    // 输入区上方的底部渐变遮罩；横屏三栏里消息本来就有边界，不再压这一层
-    showScrim: Boolean = true,
-    // 遮罩浓淡：空会话里输入框被抬到页面中间，遮罩要跟着淡出，
-    // 否则一张卡片周围先多出一圈底色带。用取值函数而不是数值：
-    // 滑动那几百毫秒里它每帧都在变，读在绘制阶段，别让整页跟着重组
-    scrimAlpha: () -> Float = { 1f },
 ) {
     val toaster = LocalToaster.current
     val containerColor = LocalUiSlots.current.inputBar
@@ -282,7 +272,6 @@ internal fun ChatInput(
     }
     val asrPermission = rememberPermissionState(PermissionRecordAudio)
     PermissionManager(permissionState = asrPermission)
-    var asrBaseText by remember(state) { mutableStateOf("") }
     LaunchedEffect(asrState.status) {
         when (asrState.status) {
             ASRStatus.Listening -> {
@@ -308,57 +297,43 @@ internal fun ChatInput(
     if (loading || recording) {
         KeepScreenOn()
     }
+    fun startAsr() {
+        val asrBaseText = state.textContent.text.toString()
+        asr.start { transcript ->
+            val spacer = if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
+            state.setMessageText(asrBaseText + spacer + transcript)
+        }
+    }
     val toggleAsr: () -> Unit = {
-        when (asrState.status) {
-            ASRStatus.Listening -> asr.stop()
+        when (asr.state.value.status) {
+            ASRStatus.Connecting, ASRStatus.Listening -> asr.stop()
             ASRStatus.Idle, ASRStatus.Error -> {
-                if (!asrPermission.allRequiredPermissionsGranted) {
-                    asrPermission.requestPermissions()
-                } else {
-                    asrBaseText = state.textContent.text.toString()
-                    asr.start { transcript ->
-                        val spacer =
-                            if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
-                        state.setMessageText(asrBaseText + spacer + transcript)
-                    }
-                }
+                if (asrPermission.allRequiredPermissionsGranted) startAsr() else asrPermission.requestPermissions()
             }
-            ASRStatus.Connecting, ASRStatus.Stopping -> {}
+            ASRStatus.Stopping -> {}
         }
     }
     val toggleMic = if (audioInput) toggleRecording else toggleAsr
     val archived = status == ChatStatus.Archived
     val mic = !archived && !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
     val archivedHint = stringResource(R.string.chat_archived_read_only) + " · " + stringResource(R.string.chat_unarchive)
-    val toggleFabMic: () -> Unit = {
-        if (!recording) intent = InputIntent.Reading
-        toggleMic()
-    }
-    // 底部渐变遮罩：从输入区顶部透明过渡到页面底色，消息不会透到导航栏。
-    val scrimColor = LocalUiSlots.current.pageBackground
-    // 嵌在空会话页面中间时不需要底部渐变遮罩
-    val scrimModifier = if (applyWindowInsets && showScrim) {
-        Modifier.drawBehind {
-            val endY = if (deferImeInset) {
-                // 空态底栏本来就不含键盘 inset，不必再读它，免得跟着键盘每帧重画遮罩
-                size.height.toFloat()
-            } else {
-                (size.height - imeInsets.getBottom(this)).coerceAtLeast(1f)
-            }
-            val brush = Brush.verticalGradient(
-                colors = listOf(
-                    scrimColor.copy(alpha = 0f),
-                    scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha()),
-                ),
-                startY = 0f,
-                endY = endY,
-            )
-            drawRect(brush)
+    // 手势只结束自己启动的那次录音。授权对话框会打断按压，授权后必须重新上划。
+    fun startFabVoice(): (() -> Unit)? {
+        if (recorder.active || asr.state.value.isRecording) return null
+        asrPermission.updatePermissionStates()
+        if (!asrPermission.allRequiredPermissionsGranted) {
+            asrPermission.requestPermissions()
+            return null
         }
-    } else {
-        Modifier
+        intent = InputIntent.Reading
+        if (audioInput) {
+            recorder.start()
+            return recorder::finish
+        }
+        startAsr()
+        return asr::stop
     }
-    Box(modifier = scrimModifier) {
+    Box {
         Column(
             modifier = modifier
                 .then(
@@ -504,12 +479,12 @@ internal fun ChatInput(
                 onClick = {
                     if (archived) {
                         toaster.show(archivedHint, type = ToastType.Info)
-                    } else if (dictating) toggleFabMic() else {
+                    } else if (dictating) toggleMic() else {
                         intent = InputIntent.Automatic
                         state.requestGuidanceFocus = true
                     }
                 },
-                onHold = if (mic) toggleFabMic else null,
+                startVoice = if (mic) ::startFabVoice else null,
                 onWheelAction = { onFloatingBarItemClick(it, null) },
             ) { ready ->
                 Column(

@@ -23,7 +23,7 @@ import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -109,7 +109,7 @@ fun SkillDetailPage(skillName: String) {
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(innerPadding + PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp)),
+                .padding(innerPadding + PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)),
         ) {
             // 整棵文件树放在一个圆角容器里，行的点击水波纹跟着容器的圆角裁剪
             if (tree.isNotEmpty()) {

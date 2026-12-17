@@ -22,7 +22,6 @@ import me.rerere.hugeicons.stroke.Alert02
 import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Notification01
-import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
@@ -36,6 +35,7 @@ import me.rerere.rikkahub.ui.components.fab.FabAnchor
 import me.rerere.rikkahub.ui.components.fab.FabComposer
 import me.rerere.rikkahub.ui.components.fab.PublishFab
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.components.fab.StartFabVoice
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.rikkahub.ui.pages.chat.editingOrange
 import me.rerere.rikkahub.ui.pages.chat.noticeBlue
@@ -69,7 +69,7 @@ internal fun ChatInputContainer(
     settings: DisplaySetting,
     audioInput: Boolean,
     onClick: () -> Unit,
-    onHold: (() -> Unit)?,
+    startVoice: StartFabVoice?,
     onWheelAction: (FloatingBarItem) -> Unit,
     editor: @Composable (Boolean) -> Unit,
 ) {
@@ -97,7 +97,8 @@ internal fun ChatInputContainer(
     val voiceLabel = stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)
     val dark = LocalDarkMode.current
     val archived = appearance.status == ChatStatus.Archived
-    val items = if (mic || archived) emptyList() else wheel.mapIndexed { index, item ->
+    // 录音图标变化不能清空手势的轮盘列表，否则 pointerInput 会在手指松开前重启。
+    val items = if (archived) emptyList() else wheel.mapIndexed { index, item ->
         // 月之暗面：首项是入射光，后面依次为红、橙、黄、绿、青、蓝、紫。
         val accent = if (index == 0) {
             if (dark) Color.White else Color.Black
@@ -120,11 +121,9 @@ internal fun ChatInputContainer(
             opaqueColor = color,
             ring = appearance.ring,
             microphone = mic,
-            heldIcon = HugeIcons.Voice,
             noticeCount = LocalNoticeCount.current,
             voiceLabel = voiceLabel,
-            onHold = onHold,
-            capture = rememberHeldCapture(),
+            startVoice = startVoice,
             onAnchor = { coords, tint -> transform?.anchor(coords, tint) },
             onBounds = { surfaceBounds.rect = it },
             decoration = { shape -> Modifier.chatInputHaze(haze, settings, color, shape) },

@@ -22,7 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -141,7 +141,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val appFab = LocalAppFab.current
     // 从 FAB 轮盘打开的页面从 FAB 的矩形展开，不用硬切
     fun openFromFab(screen: Screen) {
-        fabReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
+        fabReveal.start(screen, appFab.takeTransitionSource())
         navController.navigate(screen)
     }
 
@@ -247,7 +247,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            val contentPadding = innerPadding + PaddingValues(bottom = 96.dp)
+            val contentPadding = innerPadding
             HorizontalPager(
                 state = pager,
                 userScrollEnabled = !selecting,

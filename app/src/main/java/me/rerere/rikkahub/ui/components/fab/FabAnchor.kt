@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,9 +34,10 @@ internal class FabAnchor(val density: Density? = null) {
     var editorHeight by mutableIntStateOf(0)
     var expansion by mutableFloatStateOf(0f)
 
-    fun slot(compact: Boolean = false): Modifier = Modifier.layout { measurable, constraints ->
+    fun slot(): Modifier = Modifier.layout { measurable, constraints ->
         heightLimit = constraints.maxHeight
-        val start = (if (compact) ChatFabSize else ChatFabSize + 16.dp).toPx()
+        // 输入区底部 8dp/预览条底部 8dp 加上这一槽，正好等于整条 FAB 栏高。
+        val start = (FabStripHeight - 8.dp).toPx()
         val height = (start + (editorHeight - start) * expansion).roundToInt()
             .coerceIn(constraints.minHeight, constraints.maxHeight)
         val child = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
@@ -52,8 +53,11 @@ internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Uni
     val density = LocalDensity.current
     val anchor = remember(density) { FabAnchor(density) }
     PublishFab(AppFabSpec(icon, label, onClick), anchor)
-    Spacer(Modifier.size(ChatFabSize).then(anchor.slot(compact = true)))
+    Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))
 }
+
+/** Start only after crossing the wheel. A non-null result stops that session on release. */
+internal typealias StartFabVoice = () -> (() -> Unit)?
 
 /** Editor-specific behavior is supplied by the page; no chat view model lives in the host. */
 internal class FabComposer(
@@ -63,11 +67,9 @@ internal class FabComposer(
     val opaqueColor: Color,
     val ring: Boolean,
     val microphone: Boolean,
-    val heldIcon: ImageVector,
     val noticeCount: Int,
     val voiceLabel: String,
-    val onHold: (() -> Unit)?,
-    val capture: () -> (() -> Unit)?,
+    val startVoice: StartFabVoice?,
     val onAnchor: (LayoutCoordinates, Color) -> Unit,
     val onBounds: (Rect) -> Unit,
     val decoration: @Composable (Shape) -> Modifier,

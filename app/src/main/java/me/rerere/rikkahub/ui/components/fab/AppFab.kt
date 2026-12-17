@@ -89,6 +89,8 @@ private val HighlightDotSize = DOT_DP.dp
 internal val FabDotGap = 6.dp
 // FAB 中心离导航栏上沿的距离：底距 + 高亮点 + 点间距 + 半个 FAB。所有页面都用这一个位置。
 internal val FabDockOffset = FabStripPadding + HighlightDotSize + FabDotGap + AppFabSize / 2
+// 从导航栏上沿到 FAB 条顶部：所有页面统一留这么高，滚动隐藏 FAB 时也不改变。
+internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding
 
 internal fun fabSideCenterDp(index: Int): Float = when (index) {
     0 -> SIDE_BUTTON_DP / 2f
@@ -190,6 +192,13 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
 
     /** 刚从轮盘里点中的那一格在窗口里的矩形；容器变换从它开始，不再从 FAB 开始。 */
     var wheelPick: Rect? by mutableStateOf(null)
+
+    /** 取一次页面展开的起点；用完清掉轮盘格，避免下一次普通导航误用旧矩形。 */
+    internal fun takeTransitionSource(): Rect? {
+        val source = wheelPick ?: fabBounds
+        wheelPick = null
+        return source
+    }
 
     internal fun present(
         owner: Any, spec: AppFabSpec, screen: Any = Unit,

@@ -524,7 +524,7 @@ open class RouteActivity : ComponentActivity() {
         }
 
         fun openScreenFromFab(screen: Screen) {
-            newChatReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
+            newChatReveal.start(screen, appFab.takeTransitionSource())
             navigator.navigate(screen)
         }
 
@@ -609,7 +609,8 @@ open class RouteActivity : ComponentActivity() {
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
                                 transitionSpec = {
                                     // 新会话页自己从 FAB 展开时，路由不滑不切：新页当场换上，旧页在后面淡出。
-                                    if (newChatReveal.revealing) {
+                                    val destination = targetState.entries.lastOrNull()?.key
+                                    if (newChatReveal.reveals(destination)) {
                                         EnterTransition.None togetherWith fadeOut(routeMotion.effects)
                                     } else {
                                         routeEnter(targetState.previousEntries.isEmpty(), routeMotion)

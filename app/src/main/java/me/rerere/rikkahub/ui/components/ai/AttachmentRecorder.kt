@@ -9,8 +9,6 @@ import android.media.MediaRecorder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,31 +32,6 @@ import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
-
-// The wheel shares the long press with voice. Keep this provisional capture local:
-// cancellation must never enqueue a file or submit samples to a transcription provider.
-@Composable
-internal fun rememberHeldCapture(): () -> (() -> Unit)? {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    return {
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            null
-        } else {
-            val job = scope.launch(Dispatchers.IO) {
-                try {
-                    recordWav(context, AtomicBoolean(false), discard = true)
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (_: Exception) {
-                    // A failed provisional capture must not interrupt wheel selection.
-                }
-            }
-            val cancel: () -> Unit = { job.cancel() }
-            cancel
-        }
-    }
-}
 
 internal class AttachmentRecorder {
     var stop by mutableStateOf<AtomicBoolean?>(null)
@@ -84,11 +57,11 @@ internal fun rememberAttachmentRecorder(state: ChatInputState, enabled: Boolean)
         LaunchedEffect(recorder, stop) {
             try {
                 val uris = withContext(Dispatchers.IO) {
-                    val wav = recordWav(context, stop)
+                    val wav = recordWav(context, stop) ?: return@withContext null
                     currentCoroutineContext().ensureActive()
                     files.createChatFilesByByteArrays(listOf(wav), "voice.wav", "audio/wav")
                 }
-                state.addAudios(uris)
+                if (uris != null) state.addAudios(uris)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -108,7 +81,9 @@ internal fun rememberAttachmentRecorder(state: ChatInputState, enabled: Boolean)
 }
 
 // Bound memory and request size to five minutes of mono PCM (~9.6 MB).
-private suspend fun recordWav(context: Context, stop: AtomicBoolean, discard: Boolean = false): ByteArray {
+private suspend fun recordWav(context: Context, stop: AtomicBoolean): ByteArray? {
+    // 刚越过阈值就松手，可能早于 LaunchedEffect 启动。
+    if (stop.get()) return null
     val rate = 16000
     val channel = AudioFormat.CHANNEL_IN_MONO
     val encoding = AudioFormat.ENCODING_PCM_16BIT
@@ -120,21 +95,19 @@ private suspend fun recordWav(context: Context, stop: AtomicBoolean, discard: Bo
     val pcm = ByteArrayOutputStream()
     val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, rate, channel, encoding, maxOf(8192, minimum * 2))
     try {
+        if (stop.get()) return null
         recorder.startRecording()
         check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
         val buffer = ByteArray(3200)
-        var bytes = 0
-        while (!stop.get() && bytes < rate * 2 * 300) {
+        while (!stop.get() && pcm.size() < rate * 2 * 300) {
             currentCoroutineContext().ensureActive()
             val count = recorder.read(buffer, 0, buffer.size, AudioRecord.READ_NON_BLOCKING)
             check(count >= 0)
-            bytes += count
-            if (count == 0) delay(20) else if (!discard) pcm.write(buffer, 0, count)
+            if (count == 0) delay(20) else pcm.write(buffer, 0, count)
         }
     } finally {
         recorder.release()
     }
-    if (discard) return ByteArray(0)
-    check(pcm.size() > 0)
+    if (pcm.size() == 0) return null
     return pcmToWav(pcm.toByteArray(), rate)
 }

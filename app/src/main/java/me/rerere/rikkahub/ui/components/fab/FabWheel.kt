@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import kotlin.math.roundToInt
 
@@ -56,27 +58,25 @@ internal class FabWheelState {
 internal fun fabWheelGesture(
     owner: Any?,
     items: List<AppFabWheelItem>,
-    buttonSize: Dp,
     radius: Dp,
     voiceLabel: String,
     tap: () -> Unit,
-    voice: (() -> Unit)?,
-    capture: (() -> (() -> Unit)?)?,
-    holding: (Boolean) -> Unit,
+    startVoice: StartFabVoice?,
     wheel: FabWheelState,
     onPick: (Offset) -> Unit = {},
+    onPickEnd: () -> Unit = {},
     recording: Boolean = false,
 ): Modifier {
-    val latestCapture by rememberUpdatedState(capture)
     val onTap by rememberUpdatedState(tap)
-    val onVoice by rememberUpdatedState(voice)
+    val onVoice by rememberUpdatedState(startVoice)
     val latestItems by rememberUpdatedState(items)
-    val onHolding by rememberUpdatedState(holding)
+    val pick by rememberUpdatedState(onPick)
+    val pickEnd by rememberUpdatedState(onPickEnd)
     val isRecording by rememberUpdatedState(recording)
     val haptic = LocalHapticFeedback.current
     val pixels = with(LocalDensity.current) { radius.toPx() }
     val centers = remember(items.size, pixels) { wheelCenters(items.size, pixels) }
-    val actions = items.map { item ->
+    val actions = if (recording) emptyList() else items.map { item ->
         CustomAccessibilityAction(item.label) {
             item.onClick()
             true
@@ -88,9 +88,9 @@ internal fun fabWheelGesture(
             onTap()
             true
         }
-        if (voice != null) onLongClick(voiceLabel) {
-            onVoice?.invoke()
-            true
+        if (startVoice != null && !recording) onLongClick(voiceLabel) {
+            // 无障碍操作没有按住/松手事件，再点一次 FAB 停止。
+            onVoice?.invoke() != null
         }
         customActions = actions
     }.pointerInput(owner, items.map { it.icon }, pixels) {
@@ -101,81 +101,57 @@ internal fun fabWheelGesture(
             val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 val up = waitForUpOrCancellation()
                 up?.consume()
-                up != null
+                up?.id == down.id
             }
             if (early != null) {
                 if (early) onTap()
                 return@awaitEachGesture
             }
-            if (isRecording) {
-                // 已经在录：按住不弹轮盘也不重复触发，等松手时按普通点击收住
-                while (true) {
-                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                    if (change.id != down.id) break
-                    change.consume()
-                    if (!change.pressed) break
-                }
-                return@awaitEachGesture
-            }
-            if (onVoice != null) {
-                // 长按后往上划触发语音，轮盘收起，松手停止
-                wheel.open = false
-                onHolding(true)
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                var started = false
-                try {
-                    while (true) {
-                        val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                        if (change.id != down.id || change.isConsumed) break
-                        val point = change.position - Offset(size.width / 2f, size.height / 2f)
-                        if (!started && -point.y >= pixels * 0.9f) {
-                            started = true
-                            onVoice?.invoke()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        change.consume()
-                        if (!change.pressed) break
-                    }
-                } finally {
-                    if (started) onVoice?.invoke()
-                    wheel.open = false
-                    wheel.selected = null
-                    onHolding(false)
-                }
-                return@awaitEachGesture
-            }
-            wheel.open = true
-            onHolding(true)
+            if (isRecording) return@awaitEachGesture
+            wheel.open = centers.isNotEmpty()
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            var cancelCapture = if (onVoice != null) latestCapture?.invoke() else null
+            var stopVoice: (() -> Unit)? = null
             try {
                 while (true) {
                     val change = awaitPointerEvent().changes.singleOrNull() ?: break
                     if (change.id != down.id || change.isConsumed) break
+                    change.consume()
+                    // 一旦进入语音，仍用原指针等松手，划回菜单也不会误选或重复启动。
+                    if (stopVoice != null) {
+                        if (!change.pressed) break
+                        continue
+                    }
                     val point = change.position - Offset(size.width / 2f, size.height / 2f)
-                    if (point.getDistance() >= pixels * 0.45f) {
-                        cancelCapture?.invoke()
-                        cancelCapture = null
+                    val start = onVoice
+                    if (start != null && isVoiceTarget(point, pixels, centers.isNotEmpty())) {
+                        wheel.open = false
+                        wheel.selected = null
+                        if (!change.pressed) break
+                        stopVoice = start() ?: break
+                        haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        continue
                     }
                     val index = wheelTarget(centers, point, pixels)
                     if (index != wheel.selected && index != null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     wheel.selected = index
-                    change.consume()
                     if (!change.pressed) {
                         if (index != null) {
-                            onPick(centers[index])
-                            latestItems.getOrNull(index)?.onClick?.invoke()
+                            pick(centers[index])
+                            try {
+                                latestItems.getOrNull(index)?.onClick?.invoke()
+                            } finally {
+                                pickEnd()
+                            }
                         }
                         break
                     }
                 }
             } finally {
-                cancelCapture?.invoke()
                 wheel.open = false
                 wheel.selected = null
-                onHolding(false)
+                stopVoice?.invoke()
             }
         }
     }
@@ -194,7 +170,7 @@ internal fun FabWheelTargets(
     selected: Int?,
     progress: Float,
     skip: Set<Int>,
-    buttonSize: Dp,
+    showVoiceHint: Boolean,
 ) {
     val density = LocalDensity.current
     val diameterPx = with(density) { diameter.toPx() }
@@ -228,14 +204,16 @@ internal fun FabWheelTargets(
                 )
             }
         }
-        selected?.let { items.getOrNull(it) }?.let { item ->
-            val buttonPx = with(density) { buttonSize.toPx() }
+        val label = selected?.let { items.getOrNull(it)?.label }
+            ?: if (showVoiceHint) stringResource(R.string.fab_wheel_voice_hint) else null
+        if (label != null) {
+            val top = centers.minOf { it.y } - diameterPx / 2f
             Box(
                 Modifier
                     .fillMaxWidth()
                     .layout { measurable, limits ->
                         val placeable = measurable.measure(limits)
-                        val y = (fabCenter.y - buttonPx / 2f - 8.dp.toPx() - placeable.height).roundToInt()
+                        val y = (fabCenter.y + top - 8.dp.toPx() - placeable.height).roundToInt().coerceAtLeast(0)
                         layout(placeable.width, placeable.height) {
                             placeable.place(0, y)
                         }
@@ -248,7 +226,7 @@ internal fun FabWheelTargets(
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 ) {
                     Text(
-                        item.label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

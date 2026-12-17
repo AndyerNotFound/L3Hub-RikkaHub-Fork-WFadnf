@@ -41,7 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -159,7 +160,9 @@ fun ImageGenPage(
             )
         },
         bottomBar = {
-            BottomBar(pagerState, scope)
+            Box(Modifier.padding(bottom = FabStripHeight)) {
+                BottomBar(pagerState, scope)
+            }
         },
     ) { innerPadding ->
         Column(

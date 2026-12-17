@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
@@ -106,10 +105,10 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val progress by animateFloatAsState(if (expanded) 1f else 0f,
         rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
     val t = if (composer == null) 0f else progress.coerceIn(0f, 1f)
-    var holding by remember(claim?.owner) { mutableStateOf(false) }
     val wheelState = remember(claim?.owner) { FabWheelState() }
+    val holding = wheelState.open
     val lastSides = remember { arrayOfNulls<AppFabSpec>(1) }
-    val round = (holding && composer != null) || composer?.microphone == true
+    val round = composer?.microphone == true
     val side by animateDpAsState(when {
         round -> 72.dp
         composer?.ring == true -> 48.dp
@@ -143,9 +142,9 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         val wheelPx = with(density) { wheelRadius.toPx() }
         val wheelItems = spec?.wheel.orEmpty()
         val wheelTargets = remember(wheelItems.size, wheelPx) { wheelCenters(wheelItems.size, wheelPx) }
-        val wheelProgress by animateFloatAsState(
-            if (wheelState.open) 1f else 0f, rememberFixedSpec(170), label = "fabWheel",
-        )
+        val wheelProgress by key(wheelState) {
+            animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabWheel")
+        }
         val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
         // 轮盘上跟四个侧键是同一个格子的那几格，交给侧键自己滑过去画。
         val sideSlots = spec?.sides?.map { side ->
@@ -167,7 +166,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             if (sideSpec != null && sideSpec.sides.size == 4) {
                 StripWithSides(
                     sideSpec,
-                    enabled = interactive,
+                    enabled = interactive && hasSides,
                     holding = holding,
                     wheelCenters = wheelTargets,
                     wheelDiameterPx = with(density) { wheelDiameter.toPx() },
@@ -198,7 +197,9 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         }.testTag(APP_FAB_TAG)
             .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
             .shadow(elevation.coerceAtLeast(0.dp), shape, clip = false)
-            .then(decoration).background(background)
+            .clip(shape)
+            .then(decoration)
+            .background(background)
             .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
             .onGloballyPositioned { coordinates ->
                 val pos = coordinates.positionInWindow()
@@ -215,24 +216,24 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         Box(placement, contentAlignment = Alignment.Center) {
             Box(body.fabBounds(anchor, side, width, height, t, extended), contentAlignment = Alignment.Center) {
                 if (ready && composer != null && (expanded || t > 0f)) {
-                    key(claim?.owner) { Box(Modifier.clip(shape)) { EditorSlot(composer, t) } }
+                    key(claim?.owner) { EditorSlot(composer, t) }
                 }
                 if (spec != null && t < 1f) {
-                    val displayed = if (holding && composer?.onHold != null) spec.copy(icon = composer.heldIcon) else spec
                     val foreground = if (composer == null) contentColorFor(target)
                         else if (tint.luminance() > 0.18f) Color.Black else Color.White
                     CompositionLocalProvider(LocalContentColor provides foreground) {
-                        FabFace(displayed, fabSize, composer, t) {
+                        FabFace(spec, side, composer, t) {
                             key(claim?.owner) {
                                 if (!interactive) Modifier else fabHit(
-                                    claim?.owner, spec, composer, fabSize, wheelRadius, wheelState,
+                                    claim?.owner, spec, composer, wheelRadius, wheelState,
                                     onPick = wheelPick@{ offset ->
                                         val bounds = state.fabBounds ?: return@wheelPick
                                         val half = with(density) { wheelDiameter.toPx() } / 2f
                                         val c = bounds.center + offset
                                         state.wheelPick = Rect(c.x - half, c.y - half, c.x + half, c.y + half)
                                     },
-                                ) { holding = it }
+                                    onPickEnd = { state.wheelPick = null },
+                                )
                             }
                         }
                     }
@@ -246,6 +247,16 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                     strokeWidth = 4.dp,
                 )
             }
+            // 角标跟着按钮或进度环，不参与表面裁剪，也不跟着展开中的编辑器拉到屏幕边缘。
+            val count = composer?.noticeCount ?: 0
+            if (count > 0 && t < 1f / 3f) {
+                Box(Modifier.size(if (composer?.ring == true) ChatFabSize else side)) {
+                    Badge(
+                        Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)
+                            .graphicsLayer { alpha = (1f - t * 3f) * (1f - hide) },
+                    ) { Text(if (count > 99) "99+" else count.toString()) }
+                }
+            }
         }
         // 轮盘画在宿主这一层，和 FAB、侧键同一套坐标；侧键自己占的格子留空给侧键。
         if (wheelProgress > 0f && wheelItems.isNotEmpty()) {
@@ -257,7 +268,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 selected = wheelState.selected,
                 progress = wheelProgress,
                 skip = carriedBySides,
-                buttonSize = fabSize,
+                showVoiceHint = holding && composer?.startVoice != null,
             )
         }
     }
@@ -298,7 +309,6 @@ private fun EditorSlot(composer: FabComposer, t: Float) {
 private fun FabFace(
     spec: AppFabSpec, size: Dp, composer: FabComposer?, t: Float, hit: @Composable () -> Modifier,
 ) {
-    val iconSize by animateDpAsState(24.dp, rememberSpatialSpec(), label = "fabIconSize")
     Box(Modifier.graphicsLayer { alpha = (1f - t * 3f).coerceIn(0f, 1f) }
         .then(if (composer != null) Modifier.testTag("chat_input_fab") else Modifier)
         .semantics { contentDescription = spec.label }.then(hit()), contentAlignment = Alignment.Center) {
@@ -306,22 +316,21 @@ private fun FabFace(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
-            FabIcon(spec, iconSize)
+            FabIcon(spec, 24.dp)
             if (spec.expanded) Text(spec.label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
-        val count = composer?.noticeCount ?: 0
-        if (count > 0) Badge(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)) { Text(if (count > 99) "99+" else count.toString()) }
     }
 }
 
 @Composable
 private fun fabHit(
-    owner: Any?, spec: AppFabSpec, composer: FabComposer?, size: Dp, radius: Dp,
-    wheel: FabWheelState, onPick: (Offset) -> Unit = {}, holding: (Boolean) -> Unit,
-): Modifier = if (spec.wheel.isNotEmpty() || composer?.onHold != null) {
-    fabWheelGesture(owner, spec.wheel, size, radius, composer?.voiceLabel.orEmpty(), spec.onClick,
-        composer?.onHold, composer?.capture, holding, wheel, onPick,
-        recording = composer?.microphone == true)
+    owner: Any?, spec: AppFabSpec, composer: FabComposer?, radius: Dp,
+    wheel: FabWheelState, onPick: (Offset) -> Unit, onPickEnd: () -> Unit = {},
+): Modifier = if (spec.wheel.isNotEmpty() || composer?.startVoice != null) {
+    fabWheelGesture(
+        owner, spec.wheel, radius, composer?.voiceLabel.orEmpty(), spec.onClick,
+        composer?.startVoice, wheel, onPick, onPickEnd, recording = composer?.microphone == true,
+    )
 } else {
-    Modifier.combinedClickable(role = Role.Button, onClick = spec.onClick, onLongClick = composer?.onHold)
+    Modifier.combinedClickable(role = Role.Button, onClick = spec.onClick)
 }

@@ -192,6 +192,7 @@ internal fun ChatList(
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
+    imeInsets: WindowInsets,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
     // 就会跟着整页重组。把读取留在列表自己的作用域里，流式输出只重组列表。
     conversationState: State<Conversation>,
@@ -280,6 +281,7 @@ internal fun ChatList(
                     chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
                     innerPadding = innerPadding,
+                    imeInsets = imeInsets,
                     conversationState = displayedState,
                     state = state,
                     scrollAnchor = scrollAnchor,
@@ -366,6 +368,7 @@ private fun ChatListNormal(
     chromeFraction: Float,
     onShareStart: () -> Unit,
     innerPadding: PaddingValues,
+    imeInsets: WindowInsets,
     conversationState: State<Conversation>,
     state: LazyListState,
     scrollAnchor: ChatScrollAnchorState,
@@ -628,8 +631,14 @@ private fun ChatListNormal(
                     // 渐隐带按它算会把上半屏消息整片吃掉，所以封顶到顶栏本体的量级。
                     // 生成与空闲时保持同一条渐隐带，避免消息透到透明顶栏下。
                     .then(
-                        if (chromeFraction == 0f) Modifier else Modifier.topFadingEdge(
-                            height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp) * chromeFraction,
+                        if (chromeFraction == 0f) Modifier else Modifier.messageFadingEdges(
+                            top = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp) * chromeFraction,
+                            bottom = {
+                                // 底栏高度包含 IME；扣掉键盘后剩下的才是覆盖在消息上的输入区高度。
+                                val bottomBar = with(density) { innerPadding.calculateBottomPadding().toPx() }
+                                (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction
+                            },
+                            bottomOffset = { imeInsets.getBottom(density).toFloat() },
                         )
                     )
                     .then(pullObserver)

@@ -2723,6 +2723,7 @@
   <string name="chat_camera">拍照</string>
   <string name="chat_files">檔案</string>
   <string name="fab_wheel_title">懸浮按鈕輪盤</string>
+  <string name="fab_wheel_voice_hint">向上滑出輪盤錄音，放開停止</string>
   <string name="fab_wheel_summary">%1$d/%2$d · 長按滑動選擇，滑回中心取消</string>
   <string name="manage_more_features">管理功能</string>
   <string name="more_features_enabled">已啟用 %1$d 項</string>

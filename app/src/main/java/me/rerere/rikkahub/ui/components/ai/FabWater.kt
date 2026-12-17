@@ -46,6 +46,6 @@ internal fun Modifier.fabWater(data: FabUsage?, expansion: Float): Modifier {
         }
         path.lineTo(size.width, size.height)
         path.close()
-        drawPath(path, accent.copy(alpha = 0.42f * shown * (1f - 4f * expansion)))
+        drawPath(path, accent.copy(alpha = 0.42f * shown * (1f - 4f * expansion).coerceIn(0f, 1f)))
     }
 }

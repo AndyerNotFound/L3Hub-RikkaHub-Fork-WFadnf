@@ -61,8 +61,8 @@ class AppFabIdentityTest {
                                     AppFabSpec(icon, "write", { clicks += "chat" }), anchor,
                                     FabComposer(
                                         expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
-                                        opaqueColor = Color.White, ring = false, microphone = false, heldIcon = icon,
-                                        noticeCount = 0, voiceLabel = "voice", onHold = null, capture = { null },
+                                        opaqueColor = Color.White, ring = false, microphone = false,
+                                        noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                         onAnchor = { _, _ -> }, onBounds = {}, decoration = { Modifier }, water = { Modifier },
                                         editor = { Spacer(Modifier.height(96.dp).testTag("editor")) },
                                     ),

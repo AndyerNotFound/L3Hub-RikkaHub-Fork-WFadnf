@@ -149,6 +149,7 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.fab.withAppFabStrip
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatTransform
 import me.rerere.rikkahub.ui.components.ai.NewChatTransform
 import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
@@ -985,9 +986,6 @@ private fun ChatPageContent(
         applyWindowInsets: Boolean = true,
         // 空会话把输入法位移交给页面绘制期平移，底栏不再随键盘改高度
         deferImeInset: Boolean = false,
-        // 底部渐变遮罩的浓淡：空会话里输入框被抬到页面中间，遮罩跟着淡出，
-        // 免得跟着滑下来之前先在卡片周围显出一条底色带
-        scrimAlpha: () -> Float = { 1f },
     ) {
         val voiceState by state.vm.voiceSession.state.collectAsStateWithLifecycle()
         ChatInput(
@@ -1092,7 +1090,7 @@ private fun ChatPageContent(
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item, source ->
                 fun open(screen: Screen) {
-                    wheelReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
+                    wheelReveal.start(screen, appFab.takeTransitionSource())
                     state.navController.navigate(screen)
                 }
                 when (item) {
@@ -1140,10 +1138,6 @@ private fun ChatPageContent(
             topBarHeightPx = { topBarHeightPx },
             applyWindowInsets = applyWindowInsets,
             deferImeInset = deferImeInset,
-            // 横屏三栏去掉输入区上方的渐变遮罩
-            showScrim = !state.threePane,
-            // 绘制阶段才读，滑动时只重画遮罩，不带着整页重组
-            scrimAlpha = scrimAlpha,
         )
     }
 
@@ -1169,6 +1163,7 @@ private fun ChatPageContent(
         val fraction = state.chromeFraction
         val showChrome = fraction > 0f
         val insets = ScaffoldDefaults.contentWindowInsets
+        val scaffoldInsets = remember(insets) { insets.withAppFabStrip() }
         val densityForInsets = LocalDensity.current
         Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
         Scaffold(
@@ -1244,12 +1239,12 @@ private fun ChatPageContent(
                         ChatInputContent(
                             todos = todos,
                             deferImeInset = false,
-                            scrimAlpha = { motion.fraction },
                         )
                     }
                 }
             },
             containerColor = Color.Transparent,
+            contentWindowInsets = scaffoldInsets,
         ) { innerPadding ->
             // 浏览页为返回 FAB 和系统栏保留空间。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()
@@ -1271,6 +1266,7 @@ private fun ChatPageContent(
                         onUserScroll = { userScroll.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,
+                        imeInsets = imeInsets,
                         conversationState = state.conversationState,
                         state = state.chatListState,
                         previewListState = previewListState,

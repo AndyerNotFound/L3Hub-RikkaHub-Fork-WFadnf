@@ -34,6 +34,87 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("navigationBars.getBottom(density)", host)
         self.assertIn("claims[screen]?.owner === owner", fab)
 
+    def test_clipped_surface_keeps_badge_and_ring_outside(self):
+        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        body = host.split("val body = Modifier.graphicsLayer", 1)[1].split("Box(placement,", 1)[0]
+        self.assertLess(body.index(".shadow("), body.index(".clip(shape)"))
+        for layer in (".then(decoration)", ".background(background)", "composer.water(t)"):
+            self.assertLess(body.index(".clip(shape)"), body.index(layer))
+        placement = host.split("Box(placement,", 1)[1].split("FabWheelTargets(", 1)[0]
+        self.assertIn("EditorSlot(composer, t)", placement)
+        self.assertIn("\n                CircularProgressIndicator(", placement)
+        self.assertIn("\n                    Badge(", placement)
+        self.assertNotIn("Badge(", host.split("private fun FabFace(", 1)[1])
+        water = (APP_FAB.parents[1] / "ai/FabWater.kt").read_text()
+        self.assertIn("(1f - 4f * expansion).coerceIn(0f, 1f)", water)
+
+    def test_every_page_scaffold_reserves_the_real_fab_strip_through_insets(self):
+        fab = APP_FAB.read_text(encoding="utf-8")
+        scaffold = (APP_FAB.with_name("FabScaffold.kt")).read_text(encoding="utf-8")
+        self.assertIn("internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding", fab)
+        self.assertIn("contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets", scaffold)
+        self.assertIn("contentWindowInsets = insets", scaffold)
+        self.assertIn("base.getBottom(density) + with(density) { extra.roundToPx() }", scaffold)
+        self.assertNotIn(".padding(", scaffold.split("internal fun FabScaffold", 1)[1].split("internal fun WindowInsets", 1)[0])
+        chat = PAGES / "chat/ChatPage.kt"
+        for page in sorted(PAGES.rglob("*.kt")):
+            if page == chat:
+                continue
+            source = page.read_text(encoding="utf-8")
+            if "import androidx.compose.material3.Scaffold\n" in source:
+                self.fail(f"{page.relative_to(PAGES)} still uses raw Scaffold")
+            if "FabScaffold as Scaffold" in source:
+                self.assertRegex(source, r"\bScaffold\s*[({]", page)
+        route = ROUTE.read_text(encoding="utf-8")
+        self.assertNotIn("FabStripHeight", route)
+        chat_source = chat.read_text(encoding="utf-8")
+        self.assertIn("val scaffoldInsets = remember(insets) { insets.withAppFabStrip() }", chat_source)
+        self.assertIn("contentWindowInsets = scaffoldInsets,", chat_source)
+        self.assertIn("if (view == ChatPageView.Messages && canWrite && showChrome)", chat_source)
+
+    def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
+        anchor = APP_FAB.with_name("FabAnchor.kt").read_text(encoding="utf-8")
+        self.assertIn("(FabStripHeight - 8.dp).toPx()", anchor)
+        self.assertNotIn("compact", anchor)
+        self.assertIn("Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))", anchor)
+        history = (PAGES / "history/HistoryPage.kt").read_text(encoding="utf-8")
+        self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", history)
+        imggen = (PAGES / "imggen/ImgGenPage.kt").read_text(encoding="utf-8")
+        self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", imggen)
+        stats = (PAGES / "stats/StatsPage.kt").read_text(encoding="utf-8")
+        self.assertIn("bottomInset: Dp = 0.dp", stats)
+        self.assertIn("Spacer(Modifier.height(bottomInset))", stats)
+        home = (PAGES / "home/HomePage.kt").read_text(encoding="utf-8")
+        self.assertIn("val contentPadding = innerPadding", home)
+        for name in ("extensions/QuickMessagesPage.kt", "extensions/skills/SkillDetailPage.kt",
+                     "extensions/workspace/WorkspacePage.kt",
+                     "mediacreation/MediaCreationSessionsPage.kt", "setting/SettingWebPage.kt"):
+            self.assertNotIn("bottom = 96.dp", (PAGES / name).read_text(encoding="utf-8"), name)
+        skills = (PAGES / "extensions/skills/SkillsPage.kt").read_text(encoding="utf-8")
+        self.assertNotIn("16.dp + 72.dp", skills)
+
+    def test_reveal_transition_only_yields_for_its_own_destination(self):
+        reveal = APP / "ui/components/ai/NewChatTransform.kt"
+        text = reveal.read_text(encoding="utf-8")
+        self.assertIn("val revealing: Boolean get() = target != null", text)
+        self.assertIn("fun reveals(destination: Any?): Boolean", text)
+        self.assertIn("destination is Screen.Chat && destination.id == target.toString()", text)
+        self.assertLess(text.index("try {\n            if (progress.value == 1f)"),
+                        text.index("snapshotFlow { placed }"))
+        route = ROUTE.read_text(encoding="utf-8")
+        self.assertIn("val destination = targetState.entries.lastOrNull()?.key", route)
+        self.assertIn("if (newChatReveal.reveals(destination))", route)
+        self.assertIn("appFab.takeTransitionSource()", route)
+        for page in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt"):
+            self.assertIn("takeTransitionSource()", page.read_text(encoding="utf-8"), page)
+        host = APP_FAB.with_name("AppFabHost.kt").read_text(encoding="utf-8")
+        self.assertIn("onPickEnd = { state.wheelPick = null }", host)
+        wheel = APP_FAB.with_name("FabWheel.kt").read_text(encoding="utf-8")
+        self.assertIn("pickEnd()", wheel)
+        fab = APP_FAB.read_text(encoding="utf-8")
+        self.assertIn("val source = wheelPick ?: fabBounds", fab)
+        self.assertIn("wheelPick = null", fab)
+
     def test_scrolling_hides_the_fab_until_it_settles(self):
         fab = APP_FAB.read_text(encoding="utf-8")
         route = ROUTE.read_text(encoding="utf-8")

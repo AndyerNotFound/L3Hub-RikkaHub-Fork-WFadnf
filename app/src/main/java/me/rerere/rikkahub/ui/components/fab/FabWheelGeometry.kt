@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -9,6 +10,12 @@ import kotlin.math.sin
 internal fun wheelCenters(count: Int, radius: Float): List<Offset> = List(count) { index ->
     val angle = (index - (count - 1) / 2.0) * PI / maxOf(5, count - 1)
     Offset((radius * sin(angle)).toFloat(), (-radius * cos(angle)).toFloat())
+}
+
+// 正上方也是菜单项。越过放大后的按钮外缘再留一段容错，斜向划出仍是取消。
+internal fun isVoiceTarget(point: Offset, radius: Float, hasItems: Boolean): Boolean {
+    val threshold = if (hasItems) 1.4f else 0.9f
+    return -point.y >= radius * threshold && abs(point.x) <= radius * 0.34f
 }
 
 internal fun wheelTarget(centers: List<Offset>, point: Offset, radius: Float): Int? {

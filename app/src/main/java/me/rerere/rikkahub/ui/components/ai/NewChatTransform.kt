@@ -27,6 +27,7 @@ import androidx.compose.ui.util.lerp
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val LocalNewChatTransform = staticCompositionLocalOf<NewChatTransform?> { null }
@@ -40,14 +41,20 @@ internal class NewChatReveal {
     var accent: Color = Color.Transparent
     /** 目标：新建会话时是新会话的 id，从轮盘打开页面时是那张 Screen。 */
     var target: Any? = null
-    var revealing: Boolean = false
+    val revealing: Boolean get() = target != null
 
     /** 从 FAB 的矩形把目标页面展开出来；[source] 是 FAB 在窗口里的矩形。 */
     fun start(target: Any, source: Rect?, accent: Color = Color.Transparent) {
         this.source = source?.takeIf { !it.isEmpty }
         this.accent = accent
         this.target = target
-        revealing = true
+    }
+
+    /** 路由转场让位只针对这次展开的目标页；别的页面照常走自己的转场。 */
+    fun reveals(destination: Any?): Boolean {
+        val target = target ?: return false
+        return target == destination ||
+            (target is Uuid && destination is Screen.Chat && destination.id == target.toString())
     }
 }
 
@@ -82,16 +89,17 @@ internal fun rememberNewChatRevealModifier(key: Any): Modifier {
     var placed by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (reveal.target != id) return@LaunchedEffect
-        snapshotFlow { placed }.filter { it }.first()
         try {
+            if (progress.value == 1f) progress.snapTo(0f)
+            snapshotFlow { placed }.filter { it }.first()
             progress.animateTo(1f, spec)
         } finally {
-            progress.snapTo(1f)
+            // 先清目标再收动画：即使协程已取消，下一次页面转场也不会继续误判为展开中。
             if (reveal.target == id) {
                 reveal.target = null
                 reveal.source = null
-                reveal.revealing = false
             }
+            progress.snapTo(1f)
         }
     }
     return Modifier

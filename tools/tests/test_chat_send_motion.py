@@ -21,7 +21,8 @@ class ChatSendMotionTest(unittest.TestCase):
         page = (UI / 'pages/chat/ChatPage.kt').read_text()
         # 单行输入布局保留后不再切换两套避让：输入区与英雄卡共用同一份动画过的 IME inset
         self.assertIn('val imeInsets = rememberChatImeInsets()', page)
-        self.assertEqual(page.count('imeInsets = imeInsets,'), 2)
+        # 输入区、消息列表底部渐隐和空会话英雄卡共用同一份动画后的 IME inset。
+        self.assertEqual(page.count('imeInsets = imeInsets,'), 3)
         self.assertIn('deferImeInset = false', page)
         self.assertIn('deferIme = false', page)
         self.assertNotIn('dynamicInput', page)

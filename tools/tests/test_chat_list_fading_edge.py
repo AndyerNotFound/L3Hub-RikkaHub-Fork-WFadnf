@@ -26,25 +26,27 @@ def message_list_modifier() -> str:
 class ChatListFadingEdgeTest(unittest.TestCase):
     def test_message_list_does_not_disable_the_fade_during_generation(self) -> None:
         modifier = message_list_modifier()
-        self.assertEqual(1, modifier.count(".topFadingEdge("))
+        self.assertEqual(1, modifier.count(".messageFadingEdges("))
         self.assertRegex(
             modifier,
-            r"\.then\(\s*if \(chromeFraction == 0f\) Modifier else Modifier\.topFadingEdge\(\s*"
-            r"height = minOf\(innerPadding\.calculateTopPadding\(\) \+ 24\.dp, 160\.dp\) \* chromeFraction,?\s*\)\s*\)",
+            r"\.then\(\s*if \(chromeFraction == 0f\) Modifier else Modifier\.messageFadingEdges\(\s*"
+            r"top = minOf\(innerPadding\.calculateTopPadding\(\) \+ 24\.dp, 160\.dp\) \* chromeFraction,\s*"
+            r"bottom = \{",
         )
-        fade = modifier.split(".topFadingEdge(", 1)[1]
+        fade = modifier.split(".messageFadingEdges(", 1)[1]
         self.assertNotRegex(fade, r"\b(?:enabled|loading|loadingState|compressing)\b")
 
     def test_fading_modifier_has_no_disable_branch(self) -> None:
-        fade = source("ChatListFadingEdge.kt")
-        self.assertRegex(fade, r"fun Modifier\.topFadingEdge\(height: Dp\): Modifier")
+        text = source("ChatListFadingEdge.kt")
+        fade = "internal fun Modifier.topFadingEdge" + text.split("internal fun Modifier.topFadingEdge", 1)[1].split("/**", 1)[0]
+        self.assertRegex(fade, r"Modifier\.topFadingEdge\(height: Dp\): Modifier")
         self.assertNotRegex(fade, r"\b(?:enabled|loading|compressing)\b")
         self.assertNotRegex(fade, r"\bif\s*\(")
         self.assertRegex(fade, r": Modifier\s*\{\s*return this\s*\.graphicsLayer")
 
     def test_top_inset_and_details_panel_height_cap_are_preserved(self) -> None:
         self.assertIn(
-            "height = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp)",
+            "minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp)",
             message_list_modifier(),
         )
         self.assertIn(
@@ -52,7 +54,8 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         )
 
     def test_transparent_mask_only_affects_the_list_not_the_background(self) -> None:
-        fade = source("ChatListFadingEdge.kt")
+        text = source("ChatListFadingEdge.kt")
+        fade = "internal fun Modifier.topFadingEdge" + text.split("internal fun Modifier.topFadingEdge", 1)[1].split("/**", 1)[0]
         self.assertIn("compositingStrategy = CompositingStrategy.Offscreen", fade)
         self.assertLess(fade.index(".graphicsLayer {"), fade.index(".drawWithCache {"))
         draw = fade.split("onDrawWithContent {", 1)[1]
@@ -66,6 +69,29 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertIn("startY = 0f", fade)
         self.assertIn("endY = fadeHeight", fade)
         self.assertNotIn(".background(", fade)
+
+
+    def test_bottom_fade_masks_content_alpha_over_the_input_bar_without_color(self) -> None:
+        source_text = source("ChatListFadingEdge.kt")
+        combined = source_text.split("internal fun Modifier.messageFadingEdges", 1)[1]
+        self.assertIn("compositingStrategy = CompositingStrategy.Offscreen", combined)
+        self.assertIn("BlendMode.DstIn", combined)
+        self.assertIn("bottom().coerceIn(0f, bottomEdge)", combined)
+        self.assertIn("bottomOffset().coerceAtLeast(0f)", combined)
+        self.assertIn("size = Size(size.width, bottomHeight)", combined)
+        listing = source("ChatList.kt")
+        self.assertIn("bottomOffset = { imeInsets.getBottom(density).toFloat() }", listing)
+        self.assertNotIn(".background(", combined)
+        chat_input = (ROOT / "app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt").read_text(encoding="utf-8")
+        self.assertNotIn("drawBehind", chat_input)
+        self.assertNotIn("scrimColor", chat_input)
+        self.assertNotIn("showScrim", chat_input)
+        self.assertNotIn("scrimAlpha", chat_input)
+        self.assertIn("imeInsets: WindowInsets", listing)
+        self.assertIn("(bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction", listing)
+        page = source("ChatPage.kt")
+        self.assertIn("imeInsets = imeInsets,", page)
+        self.assertIn("contentWindowInsets = scaffoldInsets,", page)
 
     def test_list_keeps_generation_haze_guard_without_scroll_blur(self) -> None:
         modifier = message_list_modifier()
