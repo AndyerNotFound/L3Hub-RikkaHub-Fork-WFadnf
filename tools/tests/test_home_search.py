@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -6,31 +7,25 @@ PAGES = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikka
 
 
 class HomeSearchTest(unittest.TestCase):
-    def test_shared_catalog_input(self):
+    def test_search_moves_to_fifth_wheel_slot(self):
         home = (PAGES / "home/HomePage.kt").read_text()
-        bar = (PAGES / "home/HomeSearchBar.kt").read_text()
-        self.assertNotIn("Screen.MessageSearch", home + bar)
-        self.assertIn("HomeSearchBar(", home)
-        self.assertIn("ExpandedFullScreenSearchBar(", bar)
-        self.assertEqual(bar.count("inputField = inputField"), 2)
-        self.assertIn("onClick = if (showExpanded) null else onProfile", bar)
-        self.assertIn("onProfile = { showTab(HomeTab.Profile) }", home)
-        self.assertIn("query.clearText()", bar)
+        self.assertNotIn("SearchBar(", home)
+        items = home.split("AppFabWheelItem(")[1:]
+        self.assertEqual(len(items), 7)
+        fifth = items[4].split("}", 1)[0]
+        self.assertIn("R.string.floating_bar_item_search", fifth)
+        self.assertIn("navController.navigate(Screen.MessageSearch)", fifth)
 
-    def test_icons_follow_native_progress_without_resizing_the_field(self):
-        bar = (PAGES / "home/HomeSearchBar.kt").read_text()
-        self.assertNotIn("state.currentValue", bar)
-        self.assertEqual(bar.count("Box(Modifier.size(48.dp)"), 2)
-        self.assertEqual(bar.count("alpha = 1f - state.progress"), 2)
-        self.assertEqual(bar.count("alpha = state.progress"), 2)
-        self.assertIn("state.progress < 1f", bar)
-        self.assertIn("state.progress > 0f", bar)
+    def test_home_sides_match_outer_wheel_colors(self):
+        home = (PAGES / "home/HomePage.kt").read_text()
+        sides, wheel = home.split("wheel = listOf(", 1)
+        pattern = r"SpectrumColors\[(\d+)\]"
+        self.assertEqual(re.findall(pattern, wheel), list("0123456"))
+        self.assertEqual(re.findall(pattern, sides), list("0156"))
 
-    def test_search_entry_points_keep_message_position(self):
-        for path in ("home/HomeSearchBar.kt", "search/SearchPage.kt"):
-            with self.subTest(path=path):
-                source = (PAGES / path).read_text()
-                self.assertIn("MessageSearchActions(vm)", source)
-                self.assertIn("MessageSearchResults(vm)", source)
-                self.assertIn("chatId = Uuid.parse(result.conversationId)", source)
-                self.assertIn("nodeId = Uuid.parse(result.nodeId)", source)
+    def test_search_results_keep_message_position(self):
+        source = (PAGES / "search/SearchPage.kt").read_text()
+        self.assertIn("MessageSearchActions(vm)", source)
+        self.assertIn("MessageSearchResults(vm)", source)
+        self.assertIn("chatId = Uuid.parse(result.conversationId)", source)
+        self.assertIn("nodeId = Uuid.parse(result.nodeId)", source)

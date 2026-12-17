@@ -53,7 +53,7 @@ import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.MessageAdd01
-import me.rerere.hugeicons.stroke.Settings03
+import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.hugeicons.stroke.UserSettings01
 import me.rerere.rikkahub.R
@@ -62,7 +62,6 @@ import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
-import me.rerere.rikkahub.ui.components.fab.spectrumColor
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
@@ -161,16 +160,16 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             }
         },
         sides = listOf(
-            AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), spectrumColor(0f)) {
+            AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
                 showTab(HomeTab.Stats)
             },
-            AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), spectrumColor(1f / 3f)) {
+            AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) {
                 showTab(HomeTab.Conversations)
             },
-            AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), spectrumColor(2f / 3f)) {
+            AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
                 showTab(HomeTab.Assistants)
             },
-            AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), spectrumColor(1f)) {
+            AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
             },
         ),
@@ -188,8 +187,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
                 navController.navigate(Screen.MediaCreationSessions)
             },
-            AppFabWheelItem(HugeIcons.Settings03, stringResource(R.string.settings), SpectrumColors[4]) {
-                navController.navigate(Screen.Setting)
+            AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+                navController.navigate(Screen.MessageSearch)
             },
             AppFabWheelItem(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
                 showTab(HomeTab.Assistants)
@@ -204,10 +203,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
-                HomeSearchBar(
-                    settings = settings,
-                    onProfile = { showTab(HomeTab.Profile) },
-                )
                 if (selecting) {
                     ConversationSelectionBar(selection, generatingIds, vm[IP]togglePinned, vm[IP]toggleArchive)
                 } else if (tab == HomeTab.Conversations || tab == HomeTab.Assistants) {

@@ -121,8 +121,12 @@ internal fun fabHighlightDp(highlight: Float): Float {
 }
 
 /** 高亮点的颜色跟着位置走：最左是红，最右是紫，中间按七色过渡。 */
-internal fun fabHighlightColor(highlight: Float): Color =
-    spectrumColor(highlight / (SIDE_COUNT - 1).toFloat())
+internal fun fabHighlightColor(highlight: Float): Color {
+    // 两侧各占一个色阶，跨过中央 FAB 时走完橙到蓝之间的色阶。
+    val last = SpectrumColors.lastIndex.toFloat()
+    val step = highlight + (highlight - 1f).coerceIn(0f, 1f) * (last - (SIDE_COUNT - 1))
+    return spectrumColor(step / last)
+}
 
 /** 左右各两个的常驻按钮，顺序就是从左到右的顺序。 */
 @Immutable

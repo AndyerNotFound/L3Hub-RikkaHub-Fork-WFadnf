@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.components.fab
 
-import androidx.compose.ui.graphics.lerp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,15 +45,9 @@ class FabStripGeometryTest {
 
     @Test
     fun highlightColorStartsRedEndsPurpleAndFollowsTheSpectrum() {
-        val start = fabHighlightColor(0f)
-        assertEquals(SpectrumColors[0].red, start.red, 0.001f)
-        assertEquals(SpectrumColors[0].blue, start.blue, 0.001f)
-        val end = fabHighlightColor(3f)
-        assertEquals(SpectrumColors[6].red, end.red, 0.001f)
-        assertEquals(SpectrumColors[6].blue, end.blue, 0.001f)
-        val middle = fabHighlightColor(1.5f)
-        val expected = lerp(SpectrumColors[3], SpectrumColors[4], 0.5f)
-        assertEquals(expected.green, middle.green, 0.001f)
-        assertEquals(expected.blue, middle.blue, 0.001f)
+        listOf(0, 1, 5, 6).forEachIndexed { tab, index ->
+            assertEquals(SpectrumColors[index], fabHighlightColor(tab.toFloat()))
+        }
+        assertEquals(SpectrumColors[3], fabHighlightColor(1.5f))
     }
 }
