@@ -155,7 +155,7 @@ class ChatTopBarTest(unittest.TestCase):
         source = (ai / "ChatInput.kt").read_text()
         self.assertNotIn("ChatFloatingBar(", source)
         self.assertNotIn("floatingBarFullHeight", source)
-        self.assertEqual(source.count("AttachmentButton(onMoreClick, floatingBarItems,"), 2)
+        self.assertEqual(source.count("AttachmentButton(onMoreClick, floatingBarItems,"), 1)
         self.assertIn("if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null", source)
         more = (ai / "MoreFeatures.kt").read_text()
         self.assertIn("if (fixedActions == null) openAttachments else ({ expanded = true })", more)
@@ -231,11 +231,12 @@ class ChatTopBarTest(unittest.TestCase):
 
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
-        self.assertIn("ChatInputModelPill(", source)
+        self.assertIn("ChatInputModelPill(chatModel,", source)
         self.assertIn("if (reasoningSupported) showReasoningPicker = true else onOpenModelList()", source)
-        self.assertIn("ChatInputModelIcon(chatModel)", source)
-        self.assertIn("onClick = onOpenModelList,", source)
-        self.assertEqual(source.count("onOpenModelList = onOpenModelList,"), 2)
+        self.assertIn("holdModel = onOpenModelList,", source)
+        self.assertEqual(source.count("onOpenModelList = onOpenModelList,"), 1)
+        single = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
+        self.assertIn("ChatInputModelIcon(model)", single)
         self.assertNotIn("ModelListSheet(", source)
 
     def test_single_line_model_hold_bypasses_reasoning(self):
