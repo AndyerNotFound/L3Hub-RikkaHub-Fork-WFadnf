@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +38,7 @@ import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.rikkahub.ui.pages.chat.editingOrange
 import me.rerere.rikkahub.ui.pages.chat.noticeBlue
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.extendColors
 
 internal val LocalNoticeCount = androidx.compose.runtime.compositionLocalOf { 0 }
@@ -129,9 +133,17 @@ internal fun ChatInputContainer(
         ),
     )
     Box(Modifier.fillMaxWidth().then(anchor.slot()), contentAlignment = Alignment.Center) {
-        if (usage != null && anchor.expansion < 1f) {
-            Box(Modifier.fillMaxWidth().height(64.dp)) {
-                ContextUsageMeter(usage, interactive = !expanded && anchor.expansion == 0f)
+        // 切换视图 / 进出阅读态时读数淡入淡出，不再瞬间硬切掉
+        val meterSpec = rememberEffectsSpec<Float>()
+        AnimatedVisibility(
+            visible = usage != null && anchor.expansion < 1f,
+            enter = fadeIn(meterSpec),
+            exit = fadeOut(meterSpec),
+        ) {
+            if (usage != null) {
+                Box(Modifier.fillMaxWidth().height(64.dp)) {
+                    ContextUsageMeter(usage, interactive = !expanded && anchor.expansion == 0f)
+                }
             }
         }
     }

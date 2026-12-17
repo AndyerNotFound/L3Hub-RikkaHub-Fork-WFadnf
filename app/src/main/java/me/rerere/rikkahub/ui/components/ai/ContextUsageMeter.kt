@@ -114,7 +114,7 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
             val fraction = data.fraction
             if (fraction != null) {
                 Text(
-                    text = "${stringResource(R.string.chat_message_usage_context)} ${(fraction * 100).toInt()}%" +
+                    text = "${stringResource(R.string.chat_message_usage_input)} ${(fraction * 100).toInt()}%" +
                         (data.input?.let {
                             " · ${formatUsageNumber(it, display.usageNumberFormat, binaryUnits)} / " +
                                 formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits)
