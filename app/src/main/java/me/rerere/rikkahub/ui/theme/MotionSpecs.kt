@@ -179,7 +179,8 @@ fun slideDurationMillis(): Int = when (LocalAnimationSpeed.current) {
 /** 高度 / 宽度收放的空间曲线。省掉调用点写 `defaultSpatialSpec<IntSize>()` 这种泛型猜测。 */
 @Composable
 fun rememberSizeSpec(): FiniteAnimationSpec<IntSize> =
-    MaterialTheme.motionScheme.defaultSpatialSpec()
+    // 高度收放不要弹簧过冲：输入栏折叠时弹一下会很突兀，用定时长缓动
+    rememberFixedSpec<IntSize>(240)
 
 /** 滑入滑出的位移曲线。 */
 @Composable

@@ -241,7 +241,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             if (composer?.ring == true && t < 1f) {
                 CircularProgressIndicator(
                     Modifier.size(ChatFabSize).graphicsLayer { alpha = (1f - t * 3f).coerceIn(0f, 1f) },
-                    color = MaterialTheme.extendColors.green6,
+                    color = tint,
                     strokeWidth = 4.dp,
                 )
             }

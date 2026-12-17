@@ -357,7 +357,7 @@ private fun ContextUsageBar(
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.chat_message_usage_context),
+                text = stringResource(R.string.chat_message_usage_input),
                 color = LocalContentColor.current.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
             )
