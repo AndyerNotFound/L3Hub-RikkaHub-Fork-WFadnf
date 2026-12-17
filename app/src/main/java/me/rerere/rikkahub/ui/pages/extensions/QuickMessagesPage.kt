@@ -9,10 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
-import me.rerere.rikkahub.ui.style.FloatingActionButton
-import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +68,12 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
     val isGuideTab = selectedTab == TAB_GUIDES
     val messages = if (isGuideTab) settings.guideMessages else settings.quickMessages
 
+    ProvideAppFab(
+        icon = HugeIcons.Add01,
+        label = stringResource(R.string.quick_messages_page_add_title),
+        onClick = { showAddDialog = true },
+    )
+
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
@@ -77,11 +82,6 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(HugeIcons.Add01, contentDescription = null)
-            }
         },
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->

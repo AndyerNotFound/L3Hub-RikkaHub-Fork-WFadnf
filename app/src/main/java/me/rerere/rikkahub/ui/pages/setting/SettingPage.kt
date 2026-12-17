@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -54,11 +53,9 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.isNotConfigured
 import me.rerere.rikkahub.data.files.FilesManager
-import me.rerere.rikkahub.ui.activity.rememberSettingsCardLauncher
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
-import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.permission.LocalNetworkPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.NotificationPermissionCard
 import me.rerere.rikkahub.ui.components.ui.permission.rememberLocalNetworkPermissionState
@@ -75,9 +72,7 @@ import me.rerere.rikkahub.utils.joinQQGroup
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.writeClipboardText
-import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
-import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.icons.DiscordIcon
 import me.rerere.ui.icons.TencentQQIcon
 import org.koin.androidx.compose.koinViewModel
@@ -92,13 +87,10 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
 
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     var colorMode by rememberColorMode()
-    var showColorModeDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val launchCard = rememberSettingsCardLauncher()
 
-    fun openEntry(entry: SettingsEntry, source: View?) {
+    fun openEntry(entry: SettingsEntry) {
         when (entry) {
-            SettingsEntry.Appearance -> showColorModeDialog = true
             SettingsEntry.Documentation -> {
                 val language = if (java.util.Locale.getDefault().language == "zh") "zh/" else ""
                 context.openUrl("https://docs.rikka-ai.com/${language}introduction")
@@ -114,7 +106,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                     Toast.makeText(context, R.string.setting_page_no_share_app, Toast.LENGTH_SHORT).show()
                 }
             }
-            else -> if (source != null) launchCard(entry, source) else navController.navigate(requireNotNull(entry.screen))
+            else -> navController.navigate(requireNotNull(entry.screen))
         }
     }
 
@@ -132,15 +124,13 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         },
         containerColor = barColors.containerColor,
     ) { innerPadding ->
-        LazyVerticalGrid(
-            columns = SettingsGridColumns,
+        LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(GridCardGap),
-            verticalArrangement = Arrangement.spacedBy(GridCardGap),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (settings.isNotConfigured()) {
-                item("setup", span = { GridItemSpan(maxLineSpan) }) {
+                item("setup") {
                     val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
                     Box(itemModifier.fillMaxWidth()) {
                         ProviderConfigWarningCard(
@@ -152,7 +142,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             if (localNetworkPermission?.allRequiredPermissionsGranted == false) {
-                item("localNetworkPermission", span = { GridItemSpan(maxLineSpan) }) {
+                item("localNetworkPermission") {
                     val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
                     Box(itemModifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         LocalNetworkPermissionCard(permissionState = localNetworkPermission)
@@ -161,7 +151,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             if (notificationPermission?.allRequiredPermissionsGranted == false) {
-                item("notificationPermission", span = { GridItemSpan(maxLineSpan) }) {
+                item("notificationPermission") {
                     val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
                     Box(itemModifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         NotificationPermissionCard(permissionState = notificationPermission)
@@ -170,49 +160,43 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             }
 
             settingsSections.forEach { (section, entries) ->
-                item(key = section, span = { GridItemSpan(maxLineSpan) }) {
-                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
-                    Box(itemModifier.fillMaxWidth()) {
-                        SettingsSectionHeader(section.title) {
-                            if (section == SettingsSection.About) CommunityActions()
-                        }
-                    }
-                }
-                items(entries, key = { it }) { entry ->
-                    val itemModifier = if (LocalAnimationsEnabled.current) Modifier.animateItem() else Modifier
-                    Box(itemModifier.fillMaxWidth()) {
-                        SettingsGridCard(
-                            entry = entry,
-                            icon = entry.icon ?: colorMode.icon(),
-                            subtitle = entry.subtitle(colorMode),
-                            onClick = { source -> openEntry(entry, source) },
-                        )
-                    }
+                item(key = section) {
+                    SettingsListGroup(section, entries, colorMode, { colorMode = it }, ::openEntry)
                 }
             }
         }
     }
+}
 
-    if (showColorModeDialog) {
-        AnimatedAlertDialog(
-            onDismissRequest = { showColorModeDialog = false },
-            title = { Text(stringResource(R.string.setting_page_color_mode)) },
-            text = {
-                val dismissThen = rememberDialogDismiss()
-                ColorModeChoices(colorMode) {
-                    dismissThen {
-                        colorMode = it
-                        showColorModeDialog = false
-                    }
+@Composable
+private fun SettingsListGroup(
+    section: SettingsSection,
+    entries: List<SettingsEntry>,
+    colorMode: ColorMode,
+    onColorModeChange: (ColorMode) -> Unit,
+    onClick: (SettingsEntry) -> Unit,
+) {
+    val (background, foreground) = section.iconColors()
+    CardGroup(title = { Text(stringResource(section.title)) }) {
+        entries.forEach { entry ->
+            val leading: @Composable () -> Unit = {
+                CardGroupIcon(entry.icon ?: colorMode.icon(), containerColor = background, contentColor = foreground)
+            }
+            val headline: @Composable () -> Unit = { Text(stringResource(entry.title)) }
+            if (entry == SettingsEntry.Appearance) {
+                formItem(leadingContent = leading, headlineContent = headline) {
+                    ColorModeChoices(colorMode, onColorModeChange)
                 }
-            },
-            confirmButton = {
-                val dismissThen = rememberDialogDismiss()
-                TextButton(onClick = { dismissThen { showColorModeDialog = false } }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            } else {
+                item(
+                    onClick = { onClick(entry) },
+                    leadingContent = leading,
+                    headlineContent = headline,
+                    supportingContent = { Text(entry.subtitle(colorMode)) },
+                    trailingContent = if (entry == SettingsEntry.About) ({ CommunityActions() }) else null,
+                )
+            }
+        }
     }
 }
 

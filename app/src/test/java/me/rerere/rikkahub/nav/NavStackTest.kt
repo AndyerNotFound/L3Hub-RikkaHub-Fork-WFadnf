@@ -36,8 +36,8 @@ class NavStackTest {
 
     @Test
     fun `IM keeps home below the selected chat and cannot pop past home`() {
+        stack.add(0, Screen.Home)
         navigator.navigate(Screen.Setting)
-        navigator.applyImMode(true)
         assertEquals(listOf(Screen.Home, chat, Screen.Setting), stack)
         val selected = Screen.Chat("chat-2", assistantId = "assistant")
         navigator.navigateToChat(selected)
@@ -69,7 +69,6 @@ class NavStackTest {
         val childStack = mutableListOf<NavKey>(host.root)
         val child = Navigator(childStack, host)
         child.navigate(Screen.SettingPreferencesUI)
-        child.applyImMode(true)
         child.popBackStack()
         assertEquals(listOf(host.root), childStack)
         assertEquals(0, host.closes)
@@ -124,18 +123,5 @@ class NavStackTest {
         override fun openChat(chat: Screen.Chat) {
             requestedChat = chat
         }
-    }
-
-    @Test
-    fun `leaving IM from profile restores a chat root and preserves settings`() {
-        navigator.clearAndNavigate(Screen.Home)
-        navigator.navigate(Screen.Profile)
-        navigator.navigate(Screen.Setting)
-        navigator.applyImMode(false)
-        assertTrue(stack.first() is Screen.Chat)
-        assertEquals(listOf(Screen.Profile, Screen.Setting), stack.drop(1))
-        navigator.navigateToChat(chat)
-        navigator.popBackStack()
-        assertEquals(listOf(chat), stack)
     }
 }

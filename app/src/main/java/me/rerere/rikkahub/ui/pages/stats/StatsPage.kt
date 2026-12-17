@@ -104,7 +104,7 @@ import java.time.format.FormatStyle
 private const val RANKING_LIMIT = 8
 
 @Composable
-fun StatsPage(vm: StatsVM = koinViewModel()) {
+fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val range by vm.range.collectAsStateWithLifecycle()
@@ -144,36 +144,7 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.stats_page_title)) },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-                actions = {
-                    IconButton(
-                        onClick = { showExportDialog = true },
-                        enabled = !stats.isLoading && !exporting,
-                    ) {
-                        if (exporting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = HugeIcons.Download04,
-                                contentDescription = stringResource(R.string.stats_page_export),
-                            )
-                        }
-                    }
-                },
-            )
-        },
-        containerColor = CustomColors.topBarColors.containerColor,
-    ) { padding ->
+    val content: @Composable (Modifier) -> Unit = { modifier ->
         StatsContent(
             stats = stats,
             usage = usage,
@@ -183,10 +154,46 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
             onRangeChange = vm::setRange,
             onCustomRangeChange = vm::setCustomRange,
             graphicsLayer = graphicsLayer,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+            modifier = modifier,
         )
+    }
+    if (embedded) {
+        content(Modifier.fillMaxSize())
+    } else {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.stats_page_title)) },
+                    navigationIcon = { BackButton() },
+                    scrollBehavior = scrollBehavior,
+                    colors = CustomColors.topBarColors,
+                    actions = {
+                        IconButton(
+                            onClick = { showExportDialog = true },
+                            enabled = !stats.isLoading && !exporting,
+                        ) {
+                            if (exporting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = HugeIcons.Download04,
+                                    contentDescription = stringResource(R.string.stats_page_export),
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+            containerColor = CustomColors.topBarColors.containerColor,
+        ) { padding ->
+            content(
+                Modifier.fillMaxSize().padding(padding),
+            )
+        }
     }
 
     if (showExportDialog) {

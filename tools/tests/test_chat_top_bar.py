@@ -24,108 +24,24 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertNotIn("chatModel =", call)
         self.assertNotIn("onShowModelPicker =", call)
 
-    def test_title_pill_does_not_depend_on_a_selected_model(self):
-        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
-        title = source.split("title = {", 1)[1].split("navigationIcon =", 1)[0]
-        self.assertRegex(title, r"if \(!threePane\)\s*\{\s*ChatTitlePill\(")
-        self.assertIn("conversationTitle = conversationTitle,", title)
-        self.assertIn("onClick = onRename,", title)
-        self.assertIn("onLongClick = onShowFolderPicker,", title)
-        self.assertNotIn("onClick = onShowFolderPicker,", title)
+    def test_title_owns_toolbar_and_keeps_conversation_actions(self):
+        bar = (CHAT / 'ChatTopBar.kt').read_text().split('internal fun TopBar(', 1)[1]
+        self.assertNotIn('navigationIcon =', bar)
+        self.assertNotIn('TopBarConnectedIconButton(', bar)
+        self.assertNotIn('topBarButtonDecoration(', bar)
+        self.assertIn('Modifier.fillMaxWidth()', bar)
+        for action in ('onRename', 'onShowFolderPicker', 'onDoubleClick = openMenu', 'onDelete'):
+            self.assertIn(action, bar)
 
-    def test_title_segment_has_no_leftover_separator(self) -> None:
-        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
-        pill = source.split("private fun ChatTitlePill(", 1)[1].split("\n}", 1)[0]
-        shape, clickable = pill.split(".combinedClickable(", 1)
-        self.assertIn("position = TopBarButtonPosition.Trailing,", shape)
-        self.assertRegex(
-            shape,
-            r"Row\(\s*modifier = modifier\s*\.height\(TopBarButtonSize\)\s*"
-            r"\.topBarButtonDecoration\(settings, hazeState, shape, border\)",
-        )
-        self.assertNotIn("ChatCapsuleDivider()", pill)
-        self.assertIn(".padding(horizontal = 12.dp)", pill)
-        self.assertLess(
-            pill.index(".combinedClickable("),
-            pill.index(".padding(horizontal = 12.dp)"),
-        )
-        self.assertIn("val enabled = status != ChatStatus.Archived", shape)
-        for target in (shape, clickable):
-            self.assertIn("enabled = enabled,", target)
-            self.assertIn("interactionSource = interactionSource,", target)
-        self.assertIn("role = Role.Button,", clickable)
-        self.assertIn("onClick = onClick,", clickable)
-        self.assertIn("onLongClick = onLongClick,", clickable)
-        self.assertIn("ChatStatusIndicator(it)", pill)
-        self.assertNotIn("HugeIcons.Folder01", pill)
-        self.assertIn("conversationTitle.ifBlank { stringResource(R.string.chat_page_new_message) }", pill)
-        self.assertIn("maxLines = 1,", pill)
-        self.assertIn("overflow = TextOverflow.Ellipsis,", pill)
-        self.assertNotIn("DropdownMenu", pill)
-        self.assertNotIn("ChatFolderMenu(", source)
-
-    def test_all_top_bar_controls_share_an_always_on_one_dp_border(self) -> None:
-        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
-        setup = source.split("internal fun TopBar(", 1)[1].split("TopAppBar(", 1)[0]
-        self.assertRegex(
-            setup,
-            r"val topBarBorder = BorderStroke\(\s*1\.dp,\s*"
-            r"MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.64f\),?\s*\)",
-        )
-        self.assertNotRegex(setup, r"if \(effect == BackgroundEffectType\.BLUR\)")
-
-        title = source.split("title = {", 1)[1].split("navigationIcon =", 1)[0]
-        self.assertIn("border = topBarBorder,", title)
-        navigation = source.split("navigationIcon = {", 1)[1].split("actions =", 1)[0]
-        self.assertIn("border = topBarBorder,", navigation)
-        actions = source.split("actions = {", 1)[1].split("private fun ChatTitlePill(", 1)[0]
-        buttons, menu_call = actions.split("ChatPageMenu(", 1)
-        calls = buttons.split("TopBarConnectedIconButton(")[1:]
-        callbacks = ("onNewChat",)
-        self.assertEqual(len(calls), len(callbacks))
-        for call, callback in zip(calls, callbacks):
-            with self.subTest(callback=callback):
-                self.assertIn(f"onClick = {callback},", call)
-                self.assertIn("border = topBarBorder,", call)
-        self.assertIn("border = topBarBorder,", menu_call)
-        self.assertIn("onToggleDetails = onToggleDetails.takeUnless { threePane }", menu_call)
-        self.assertIn("onShowOverview = onShowOverview", menu_call)
-        menu = source.split("private fun ChatPageMenu(", 1)[1]
-        self.assertIn("border = border,", menu.split("TopBarConnectedIconButton(", 1)[1].split(") {", 1)[0])
-        for component in ("ChatTitlePill", "TopBarConnectedIconButton"):
-            body = source.split(f"private fun {component}(", 1)[1].split("\n}", 1)[0]
-            self.assertIn("border: BorderStroke,", body)
-            self.assertIn(".topBarButtonDecoration(settings, hazeState, shape, border)", body)
-        decoration = source.split("private fun Modifier.topBarButtonDecoration(", 1)[1].split("\n}", 1)[0]
-        self.assertIn(".clip(shape)", decoration)
-        self.assertLess(decoration.index(".chatInputHaze("), decoration.index(".border(border, shape)"))
-        self.assertNotRegex(decoration, r"\.(?:padding|size|height|width)\(|BackgroundEffectType\.BLUR")
-
-    def test_top_bar_borders_follow_connected_button_bounds_and_shapes(self) -> None:
-        source = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
-        self.assertIn("private val TopBarButtonSize = 45.dp", source)
-        self.assertIn("private val TopBarButtonIconSize = 22.5.dp", source)
-        self.assertIn("TopBarConnectedButtonSpacing = 2.dp", source)
-        self.assertIn("TopBarConnectedButtonInnerCorner = 4.dp", source)
-        shape = source.split("internal fun topBarButtonShape(", 1)[1].split("\n}", 1)[0]
-        self.assertIn("pressed -> TopBarConnectedButtonInnerCorner", shape)
-        self.assertIn("fullWidth -> 0.dp", shape)
-        self.assertIn("else -> TopBarButtonSize / 2", shape)
-        morph = source.split("private fun rememberTopBarButtonShape(", 1)[1].split("\n}", 1)[0]
-        self.assertIn("val fullWidth = LocalFullWidthComponents.current", morph)
-        self.assertIn("shape = topBarButtonShape(position, fullWidth, pressed = false)", morph)
-        self.assertIn("pressedShape = topBarButtonShape(position, fullWidth, pressed = true)", morph)
-        navigation = source.split("navigationIcon = {", 1)[1].split("actions =", 1)[0]
-        self.assertIn("position = TopBarButtonPosition.Leading,", navigation)
-        self.assertIn("onClick = onOpenSidebar,", navigation)
-        self.assertIn("onLongClick = onShowNotices,", navigation)
-        self.assertIn("adaptiveHorizontalPaddingValue(12.dp)", navigation)
-        actions = source.split("actions = {", 1)[1].split("private fun ChatTitlePill(", 1)[0]
-        self.assertIn("Arrangement.spacedBy(TopBarConnectedButtonSpacing)", actions)
-        self.assertIn("adaptiveHorizontalPaddingValue(8.dp)", actions)
-        button = source.split("private fun TopBarConnectedIconButton(", 1)[1].split("\n}", 1)[0]
-        self.assertIn(".size(TopBarButtonSize)", button)
-        self.assertIn("rememberTopBarButtonShape(position, interactionSource)", button)
+    def test_wheel_actions_have_labels_icons_and_handlers(self):
+        features = (UI / 'components/ai/MoreFeatures.kt').read_text()
+        page = (CHAT / 'ChatPage.kt').read_text()
+        for action in ('READING', 'EXPORT', 'TASK_TREE', 'MAP', 'NOTICES'):
+            key = 'FloatingBarItem.' + action + ' ->'
+            self.assertIn(key + ' HugeIcons.', features)
+            self.assertIn(key + ' R.string.', features)
+            self.assertIn(key, page)
+        self.assertIn('LocalNoticeCount provides notices.size', page)
 
     def test_capsule_border_override_preserves_default_shape_and_border(self):
         capsule = (UI / "components/ai/ChatCapsule.kt").read_text(encoding="utf-8")

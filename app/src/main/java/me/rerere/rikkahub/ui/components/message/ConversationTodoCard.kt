@@ -1,5 +1,12 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.heightIn
@@ -149,17 +156,19 @@ internal fun ConversationTodoCard(
         else -> guidances.firstOrNull()?.displayTitle.orEmpty()
     }
 
-    val shape = adaptiveShape(14.dp)
+    val body = adaptiveShape(14.dp)
+    val shape = remember(body, hasTodos) { if (hasTodos) TodoBubbleShape(body) else body }
     val baseColor = LocalUiSlots.current.inputBar
     val effects = LocalSettings.current.displaySetting.effectiveBackgroundEffect != BackgroundEffectType.OFF
     Surface(
-        modifier = modifier.fillMaxWidth().clip(shape).effectSurface(shape, baseColor, hazeState),
+        modifier = modifier.fillMaxWidth().clip(shape).effectSurface(shape, baseColor, hazeState, displaySetting = LocalSettings.current.displaySetting),
         shape = shape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         color = if (effects) Color.Transparent else baseColor,
     ) {
         Column(
             modifier = Modifier
+                .padding(bottom = if (hasTodos) 7.dp else 0.dp)
                 .clickable(enabled = !adding) { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
@@ -725,5 +734,29 @@ private fun TodoAddRow(
             contentDescription = stringResource(R.string.common_cancel),
             onClick = { onAddingChange(false) },
         )
+    }
+}
+
+/** 让尖角、描边和背景特效共用一个轮廓，尖角朝向下方输入按钮。 */
+private class TodoBubbleShape(private val body: Shape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val bottom = (size.height - with(density) { 7.dp.toPx() }).coerceAtLeast(0f)
+        val outline = body.createOutline(Size(size.width, bottom), layoutDirection, density)
+        val card = Path().apply {
+            when (outline) {
+                is Outline.Rectangle -> addRect(outline.rect)
+                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                is Outline.Generic -> addPath(outline.path)
+            }
+        }
+        val center = size.width / 2f
+        val half = minOf(center, with(density) { 9.dp.toPx() })
+        val tail = Path().apply {
+            moveTo(center - half, bottom - 1f)
+            lineTo(center, size.height)
+            lineTo(center + half, bottom - 1f)
+            close()
+        }
+        return Outline.Generic(Path.combine(PathOperation.Union, card, tail))
     }
 }

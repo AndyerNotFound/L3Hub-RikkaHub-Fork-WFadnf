@@ -19,14 +19,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import me.rerere.rikkahub.IM_MODE_PREFERENCE
 import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.ui.components.ui.GridCardCorner
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.Navigator
-import me.rerere.rikkahub.ui.hooks.readBooleanPreference
 import me.rerere.rikkahub.ui.pages.setting.SettingsEntry
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
@@ -81,18 +79,10 @@ internal fun rememberSettingsResultHandler(): (ActivityResult) -> Unit {
     val navigator = LocalNavController.current
     val language = remember(activity) { AppLanguage.currentTag(activity) }
     return { result ->
-        val imMode = activity.readBooleanPreference(IM_MODE_PREFERENCE)
         val chat = result.data?.getStringExtra(EXTRA_CHAT)?.takeIf { result.resultCode == Activity.RESULT_OK }
             ?.let { JsonInstant.decodeFromString<Screen.Chat>(it) }
-        if (activity is HomeChatActivity && !imMode) {
-            // 在独立聊天窗口内关闭 IM 时，把当前会话交还主窗口，不创建空会话。
-            (chat ?: navigator.currentChat ?: activity.root)?.let { activity.setResult(Activity.RESULT_OK, chatResult(it)) }
-            activity.finish()
-        } else {
-            navigator.applyImMode(imMode)
-            if (chat != null) navigator.navigateToChat(chat)
-            if (!activity.isFinishing && language != AppLanguage.currentTag(activity)) activity.recreate()
-        }
+        if (chat != null) navigator.navigateToChat(chat)
+        if (!activity.isFinishing && language != AppLanguage.currentTag(activity)) activity.recreate()
     }
 }
 

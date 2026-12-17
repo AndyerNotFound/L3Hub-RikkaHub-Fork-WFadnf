@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import me.rerere.hugeicons.stroke.Notification01
+import me.rerere.hugeicons.stroke.LeftToRightListBullet
+import me.rerere.hugeicons.stroke.Layers01
+import me.rerere.hugeicons.stroke.Share04
+import me.rerere.hugeicons.stroke.PencilEdit01
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
@@ -122,6 +127,11 @@ internal val FloatingBarItem.icon: ImageVector
         FloatingBarItem.PROMPTS -> HugeIcons.Book03
         FloatingBarItem.QUICK_MESSAGES -> HugeIcons.Zap
         FloatingBarItem.PROVIDERS -> HugeIcons.ServerStack01
+        FloatingBarItem.READING -> HugeIcons.PencilEdit01
+        FloatingBarItem.EXPORT -> HugeIcons.Share04
+        FloatingBarItem.TASK_TREE -> HugeIcons.Layers01
+        FloatingBarItem.MAP -> HugeIcons.LeftToRightListBullet
+        FloatingBarItem.NOTICES -> HugeIcons.Notification01
         FloatingBarItem.MCP -> HugeIcons.McpServer
     }
 
@@ -145,6 +155,11 @@ internal fun FloatingBarItem.label(): String = stringResource(
         FloatingBarItem.PROMPTS -> R.string.extensions_page_prompts
         FloatingBarItem.QUICK_MESSAGES -> R.string.manage_quick_messages
         FloatingBarItem.PROVIDERS -> R.string.setting_page_providers
+        FloatingBarItem.READING -> R.string.chat_reading_mode
+        FloatingBarItem.EXPORT -> R.string.export_title
+        FloatingBarItem.TASK_TREE -> R.string.chat_task_tree_button
+        FloatingBarItem.MAP -> R.string.chat_page_conversation_map
+        FloatingBarItem.NOTICES -> R.string.chat_notice_list
         FloatingBarItem.MCP -> R.string.setting_page_mcp
     }
 )

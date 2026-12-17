@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
-import me.rerere.rikkahub.IM_MODE_PREFERENCE
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
@@ -57,7 +56,6 @@ import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceBoolean
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
@@ -209,22 +207,11 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                 )
             }
 
-            var imMode by rememberSharedPreferenceBoolean(IM_MODE_PREFERENCE, false)
-            val navController = LocalNavController.current
             var createNewConversationOnStart by rememberSharedPreferenceBoolean(
                 "create_new_conversation_on_start",
                 true
             )
             CardGroup {
-                switchItem(
-                    checked = imMode,
-                    onCheckedChange = {
-                        imMode = it
-                        navController.applyImMode(it)
-                    },
-                    supportingContent = { Text(stringResource(R.string.setting_page_im_mode_desc)) },
-                    headlineContent = { Text(stringResource(R.string.setting_page_im_mode)) },
-                )
                 switchItem(
                     checked = createNewConversationOnStart,
                     onCheckedChange = { createNewConversationOnStart = it },
@@ -279,12 +266,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                         )
                     }
                 }
-                switchItem(
-                    checked = displaySetting.swipeToConversationMap,
-                    onCheckedChange = { updateDisplaySetting(displaySetting.copy(swipeToConversationMap = it)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_desc)) },
-                    headlineContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_title)) },
-                )
                 switchItem(
                     checked = displaySetting.swipeUpToNewChat,
                     onCheckedChange = { updateDisplaySetting(displaySetting.copy(swipeUpToNewChat = it)) },

@@ -1,5 +1,12 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import me.rerere.hugeicons.stroke.BubbleChat
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
+import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
+import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -19,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -52,13 +58,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,7 +80,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +117,9 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
-import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
-import me.rerere.rikkahub.ui.components.ai.TokenSpeedGauge
+import me.rerere.rikkahub.ui.components.ai.FabUsage
+import me.rerere.rikkahub.ui.components.ai.LocalFabUsage
+import me.rerere.rikkahub.ui.components.message.conversationNerdStats
 import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.ui.activity.rememberStatsLauncher
 import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
@@ -126,7 +130,6 @@ import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.hasChatQuota
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
-import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
@@ -135,7 +138,6 @@ import me.rerere.rikkahub.ui.components.message.LocalConversationStatusInSidePan
 import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
 import me.rerere.rikkahub.ui.components.message.tools.LocalToolDetailHost
 import me.rerere.rikkahub.ui.components.message.tools.ToolDetailHostState
-import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import me.rerere.rikkahub.ui.components.ui.ColumnResizeHandle
 import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -145,6 +147,10 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
+import me.rerere.rikkahub.ui.components.ai.LocalNewChatTransform
+import me.rerere.rikkahub.ui.components.ai.NewChatTransform
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -302,9 +308,15 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         newChatRequest.cancel()
         launchSettings(source)
     }
+    val transform = remember(id) { NewChatTransform() }
+    val animateNewChat = LocalAnimationsEnabled.current
+    val transformSpec = rememberFixedSpec<Float>(340)
     val startNewChat: () -> Unit = {
         newChatRequest.submit(exit = {
-            if (threePaneLayout || imMode) return@submit true
+            if (threePaneLayout || imMode) {
+                if (animateNewChat) transform.expand(transformSpec)
+                return@submit true
+            }
             if (drawerState.targetValue != DrawerValue.Closed) {
                 drawerState.close()
             } else if (drawerState.isAnimationRunning) {
@@ -312,7 +324,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
                 snapshotFlow { drawerState.isAnimationRunning && drawerState.targetValue == DrawerValue.Closed }
                     .first { !it }
             }
-            drawerState.isClosed && !drawerState.isAnimationRunning && drawerState.targetValue == DrawerValue.Closed
+            if (!drawerState.isClosed || drawerState.isAnimationRunning || drawerState.targetValue != DrawerValue.Closed) {
+                return@submit false
+            }
+            if (animateNewChat) transform.expand(transformSpec)
+            true
         }) { navigateToChatPage(navController, Uuid.random()) }
     }
 
@@ -344,7 +360,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     // 不再把二十多个实参各写一遍。
     var currentView by rememberSaveable(conversationId.toString()) { mutableStateOf(ChatPageView.Messages) }
     val hasMessages = conversationMessageCount > 0
-    val view = if (hasMessages) currentView.forLayout(threePaneLayout) else ChatPageView.Messages
+    val view = if (hasMessages) currentView else ChatPageView.Messages
     val reading = view == ChatPageView.Reading
     LaunchedEffect(threePaneLayout, hasMessages, vm.conversationReady) {
         if (vm.conversationReady) currentView = view
@@ -396,6 +412,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     )
 
     CompositionLocalProvider(
+        LocalNewChatTransform provides transform,
         LocalToolDetailHost provides toolDetailHost,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -540,9 +557,6 @@ private fun ChatPageContent(
     val meterLimit = state.currentChatModel?.maxContextTokens?.takeIf {
         it > 0 && tokenStatsDisplay != TokenStatsDisplay.OFF && canWrite
     }
-    val generationSpeed = rememberGenerationSpeed(
-        state.conversationState, state.loadingJob != null && display.showGenerationSpeed && meterLimit != null,
-    )
     val conversationTitle by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.title }
     }
@@ -592,9 +606,6 @@ private fun ChatPageContent(
         derivedStateOf { state.conversationState.value.lastContextUsage() }
     }
     val contextTokens = contextUsage?.promptTokens
-    val lastUsageMessage by remember(state.conversationState) {
-        derivedStateOf { state.conversationState.value.currentMessages.lastOrNull { it.usage != null } }
-    }
     val lastAssistantMessageId by remember(state.conversationState) {
         derivedStateOf {
             state.conversationState.value.currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }?.id
@@ -654,7 +665,6 @@ private fun ChatPageContent(
     val quotaModal = generating && quotaProvider != null && quotaExpanded
 
     // Usage 看板里的最近一次请求速度
-    val usageTokenSpeed = remember(lastUsageMessage) { lastUsageMessage?.usageTokenSpeed() }
     // 每个 chunk 都会重建消息列表，世界书匹配要扫最近几轮的全文，不能放在组合里做。
     // 键只取节点数：流式正文每来一个 token 都重启一次扫描，前一次永远跑不完，
     // 派发到 Default 的工作全成了白跑。注入数只在下一轮请求前有意义，条数变化再算就够。
@@ -831,27 +841,26 @@ private fun ChatPageContent(
         }
     }
 
-    // 消息统计行与上下文进度条共用同一个会话用量入口。
     val onShowConversationUsage = { openPane(ChatSidePane.Usage) }
-    // 进度条容器固定在列表里，位置随最后一条助手消息粘性吸底
-    val usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)? =
-        if (meterLimit != null && !reading && messagesVisible && contextUsage != null) {
-            { latest, messages ->
-                ContextUsageMeter(
-                    usage = contextUsage,
-                    maxTokens = meterLimit,
-                    maxOutputTokens = state.currentChatModel?.maxOutputTokens ?: 0,
-                    onShowUsage = onShowConversationUsage,
-                    running = generating,
-                    latestMessage = latest,
-                    statsMessages = messages,
-                    detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
-                    speedIndicator = if (display.showGenerationSpeed) ({
-                        TokenSpeedGauge(generationSpeed, generating, usageTokenSpeed)
-                    }) else null,
-                )
-            }
-        } else null
+    val historyStats by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.messageNodes
+                .flatMap { it.messages }
+                .distinctBy { it.id }
+                .conversationNerdStats() }
+    }
+    val fabUsage = if (canWrite && hasMessages && view == ChatPageView.Messages) {
+        FabUsage(
+            input = contextTokens.takeIf { meterLimit != null },
+            limit = meterLimit ?: 0,
+            stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,
+            onMap = { selectionState.cancel(); actions.onViewChange(ChatPageView.Map) },
+            onTree = { selectionState.cancel(); actions.onViewChange(ChatPageView.TaskTree) },
+            running = generating,
+            detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
+            showSpeed = display.showGenerationSpeed,
+            onShowUsage = onShowConversationUsage,
+        )
+    } else null
     val launchStats = rememberStatsLauncher()
 
     // 收掉右栏当前的标签页
@@ -930,7 +939,32 @@ private fun ChatPageContent(
     TTSAutoPlay(vm = state.vm, setting = state.setting)
 
     BackHandler(view != ChatPageView.Messages) {
-        actions.onViewChange(view.back())
+        actions.onViewChange(ChatPageView.Messages)
+    }
+
+    fun wheelRead() {
+        if (!hasMessages) return
+        selectionState.cancel()
+        showDetails = false
+        actions.onViewChange(if (view.showsPreview) ChatPageView.Messages else ChatPageView.Reading)
+    }
+
+    fun wheelExport() {
+        if (!hasMessages) return
+        // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
+        actions.onViewChange(ChatPageView.Messages)
+        selectionState.start(state.conversationState.value.messageNodes.map { it.id })
+    }
+
+    fun wheelShowOverview() {
+        if (!hasMessages) return
+        selectionState.cancel()
+        actions.onViewChange(ChatPageView.Map)
+    }
+
+    fun wheelShowNotices() {
+        focusManager.clearFocus(force = true)
+        showApprovals = true
     }
 
     @Composable
@@ -1076,6 +1110,14 @@ private fun ChatPageContent(
                     FloatingBarItem.PROMPTS -> state.navController.navigate(Screen.Prompts)
                     FloatingBarItem.QUICK_MESSAGES -> state.navController.navigate(Screen.QuickMessages)
                     FloatingBarItem.PROVIDERS -> state.navController.navigate(Screen.SettingProvider)
+                    FloatingBarItem.READING -> wheelRead()
+                    FloatingBarItem.EXPORT -> wheelExport()
+                    FloatingBarItem.MAP -> wheelShowOverview()
+                    FloatingBarItem.NOTICES -> wheelShowNotices()
+                    FloatingBarItem.TASK_TREE -> if (hasMessages) {
+                        selectionState.cancel()
+                        actions.onViewChange(ChatPageView.TaskTree)
+                    }
                     FloatingBarItem.MCP -> state.navController.navigate(Screen.SettingMcp)
                 }
             },
@@ -1105,6 +1147,8 @@ private fun ChatPageContent(
         // 横屏时清单与引导收进右栏，输入区不再重复渲染
         CompositionLocalProvider(
             LocalStatsLauncher provides launchStats,
+            LocalFabUsage provides fabUsage,
+            me.rerere.rikkahub.ui.components.ai.LocalNoticeCount provides notices.size,
             LocalConversationStatusInSidePanel provides state.threePane,
         ) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -1114,38 +1158,29 @@ private fun ChatPageContent(
         val densityForInsets = LocalDensity.current
         Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(LocalNewChatTransform.current?.container() ?: Modifier),
             topBar = {
                 if (showChrome) Box(
                     Modifier.readingBar(fraction * (1f - editorProgress), top = true, inset = insets.getTop(densityForInsets))
                         .onSizeChanged { topBarHeightPx = it.height },
                 ) {
+                    val folders by state.vm.folders.collectAsStateWithLifecycle()
+                    val folderName = folders.firstOrNull { it.id == state.folderId }?.name
+                        ?: stringResource(R.string.chat_title_uncategorized)
+                    val model = state.currentChatModel
+                    val provider = model?.findProvider(state.setting.providers)
+                    val modelName = model?.displayName?.ifBlank { model.modelId } ?: "—"
+                    val assistantName = state.assistant.name.ifBlank { "—" }
+                    val providerName = provider?.name?.ifBlank { "—" } ?: "—"
                     TopBar(
-                        hazeState = overlayHazeState,
-                        settings = state.setting,
                         conversationTitle = conversationTitle,
+                        subtitle = "$folderName--$assistantName-$modelName-$providerName",
                         status = state.status.forDisplay(
                             awaiting = pending.any { it.conversationId == state.conversationId },
                             editing = editing,
                         ),
-                        noticeCount = notices.size,
-                        onShowNotices = {
-                            focusManager.clearFocus(force = true)
-                            showApprovals = true
-                        },
                         hasMessages = hasMessages,
                         threePane = state.threePane,
-                        sidebarOpen = state.sidebarOpen,
-                        imMode = state.navController.isImMode,
-                        onOpenSidebar = actions.onOpenSidebar,
-                        onNewChat = {
-                            navigateToChatPage(state.navController)
-                        },
-                        onRead = {
-                            selectionState.cancel()
-                            showDetails = false
-                            actions.onViewChange(ChatPageView.Reading)
-                        },
                         onRename = {
                             focusManager.clearFocus(force = true)
                             renameTitle = state.conversationState.value.title
@@ -1155,15 +1190,8 @@ private fun ChatPageContent(
                             keyboardController?.hide()
                             folderPicker.open()
                         },
-                        onShowOverview = {
-                            selectionState.cancel()
-                            actions.onViewChange(ChatPageView.Map)
-                        },
-                        onExport = {
-                            // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                            actions.onViewChange(ChatPageView.Messages)
-                            selectionState.start(state.conversationState.value.messageNodes.map { it.id })
-                        },
+                        onShowOverview = ::wheelShowOverview,
+                        onExport = ::wheelExport,
                         onDelete = { showDeleteConfirm = true },
                         // 横屏的详情在右侧栏里，而侧栏是模态的、整高盖住顶栏：
                         // 这个提亮只在竖屏（顶栏底下展开）时看得见
@@ -1176,7 +1204,22 @@ private fun ChatPageContent(
                 }
             },
             bottomBar = {
-                if (canWrite && showChrome) {
+                if (view.showsPreview) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 8.dp),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        androidx.compose.material3.FloatingActionButton(
+                            onClick = { actions.onViewChange(ChatPageView.Messages) },
+                            modifier = Modifier.size(64.dp),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                me.rerere.hugeicons.HugeIcons.BubbleChat,
+                                stringResource(R.string.home_page_tab_conversations),
+                            )
+                        }
+                    }
+                } else if (view == ChatPageView.Messages && canWrite && showChrome) {
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
                     // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
@@ -1198,11 +1241,11 @@ private fun ChatPageContent(
             },
             containerColor = Color.Transparent,
         ) { innerPadding ->
-            // 底栏保持挂载以保存编辑状态；另两页只避让系统栏和搜索键盘。
+            // 浏览页为返回 FAB 和系统栏保留空间。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()
             val browsePadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = safeArea.calculateBottomPadding(),
+                bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding()),
             )
             Box(modifier = Modifier.fillMaxSize()) {
                 ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
@@ -1215,7 +1258,6 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
-                        usageMeter = usageMeter,
                         onUserScroll = { userScroll.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,
@@ -1232,7 +1274,6 @@ private fun ChatPageContent(
                         browsePadding = browsePadding,
                         previewProgress = previewProgress,
                         view = view,
-                        canOpenTree = !state.threePane && !detailsOverlayVisible && !quotaModal,
                         onViewChange = actions.onViewChange,
                         onOpenConversation = { id ->
                             actions.onViewChange(ChatPageView.Messages)
@@ -1519,6 +1560,18 @@ private fun ChatPageContent(
             onDismiss = { renameTitle = null },
             wrapContentHeight = true,
         ) {
+            if (hasMessages && !archived) {
+                androidx.compose.material3.TextButton(
+                    enabled = renameTitle != null,
+                    onClick = {
+                        val conversation = state.conversationState.value
+                        renameTitle = null
+                        state.vm.generateTitle(conversation, force = true)
+                    },
+                ) {
+                    androidx.compose.material3.Text(stringResource(R.string.chat_page_regenerate_title))
+                }
+            }
             RenameConversationForm(
                 initialTitle = renameTitle.orEmpty(),
                 onSave = { title -> if (renameTitle != null) state.vm.updateTitle(title) },

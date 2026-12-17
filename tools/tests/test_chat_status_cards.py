@@ -15,7 +15,7 @@ class ChatStatusCardsTest(unittest.TestCase):
         self.assertNotIn('adaptiveHorizontalPadding', card)
         source = (UI / 'components/message/ConversationTodoCard.kt').read_text()
         self.assertIn('border = BorderStroke(1.dp', source)
-        self.assertIn('.effectSurface(shape, baseColor, hazeState)', source)
+        self.assertIn('.effectSurface(shape, baseColor, hazeState, displaySetting = LocalSettings.current.displaySetting)', source)
         self.assertIn('if (effects) Color.Transparent else baseColor', source)
         self.assertIn('onClick = onToggleMode', source)
         self.assertIn('onLongClick = onEdit', source)

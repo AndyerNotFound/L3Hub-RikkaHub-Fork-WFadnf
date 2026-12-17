@@ -53,15 +53,15 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
-    def test_settings_are_always_a_grid_and_assistants_are_always_rows(self):
+    def test_settings_and_assistants_are_lists(self):
         tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
         settings = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
         preferences = (UI / "pages/setting/SettingPreferencesUIPage.kt").read_text(encoding="utf-8")
         model = (UI.parent / "data/datastore/Settings.kt").read_text(encoding="utf-8")
         for source in (tab, settings, preferences, model):
             self.assertNotIn("settingsCardLayout", source)
-        self.assertNotIn("SettingsListGroup", settings)
-        self.assertIn("columns = SettingsGridColumns", settings)
+        self.assertIn("SettingsListGroup", settings)
+        self.assertNotIn("LazyVerticalGrid(", settings)
         self.assertIn("GridCells.Fixed(1)", tab)
         self.assertIn("itemGap = 0.dp", tab)
         self.assertIn("GridItemSpan(maxLineSpan)", tab)
@@ -110,11 +110,11 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("layer.toImageBitmap()", popup)
         self.assertIn("ContainerSnapshot(bounds", popup)
 
-    def test_home_grid_preserves_scaffold_and_bottom_insets(self):
+    def test_settings_list_preserves_scaffold_and_bottom_insets(self):
         source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
-        self.assertIn("LazyVerticalGrid(", source)
+        self.assertIn("LazyColumn(", source)
         self.assertIn("contentPadding = innerPadding + PaddingValues(", source)
-        self.assertIn("GridItemSpan(maxLineSpan)", source)
+        self.assertIn("ColorModeChoices(colorMode, onColorModeChange)", source)
 
     def test_reveal_does_not_use_an_overshooting_spatial_spring(self):
         source = (UI / "components/ui/CardGroup.kt").read_text(encoding="utf-8")

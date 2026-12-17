@@ -1,5 +1,19 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.surfaceColorAtElevation
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.util.fastCoerceAtLeast
+import me.rerere.rikkahub.utils.plus
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -9,20 +23,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,18 +50,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -63,12 +67,10 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,22 +86,15 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -123,7 +118,6 @@ import me.rerere.rikkahub.service.canContinueMessage
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
-import me.rerere.rikkahub.ui.components.ui.shadow.FilledIconButton
 import me.rerere.rikkahub.ui.hooks.ImeLazyListAutoScroller
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
@@ -137,8 +131,6 @@ import me.rerere.rikkahub.ui.theme.fullWidthHorizontalInset
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
-import me.rerere.rikkahub.utils.plus
-import me.rerere.ui.components.Tooltip
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.uuid.Uuid
@@ -197,7 +189,6 @@ private fun MessageNode.selectingMessage(messageId: Uuid): MessageNode {
 
 @Composable
 internal fun ChatList(
-    usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     innerPadding: PaddingValues,
@@ -220,7 +211,6 @@ internal fun ChatList(
     browsePadding: PaddingValues,
     previewProgress: Animatable<Float, *>,
     view: ChatPageView,
-    canOpenTree: Boolean,
     onViewChange: (ChatPageView) -> Unit,
     onOpenConversation: (Uuid) -> Unit,
     settings: Settings,
@@ -255,7 +245,6 @@ internal fun ChatList(
     val scope = rememberCoroutineScope()
     val currentView by rememberUpdatedState(view)
     val currentOnViewChange by rememberUpdatedState(onViewChange)
-    val treeEnabled by rememberUpdatedState(canOpenTree)
     val conversationId by remember(conversationState) { derivedStateOf { conversationState.value.id } }
     val treeProgress = key(conversationId) { rememberPreviewSwipeProgress(view == ChatPageView.TaskTree) }
     val savedPages = key(conversationId) { rememberSaveableStateHolder() }
@@ -266,7 +255,6 @@ internal fun ChatList(
     } else null
     val displayedState = archivePreview ?: conversationState
     val currentConversationState by rememberUpdatedState(displayedState)
-    val swipeToConversationMap by rememberUpdatedState(settings.displaySetting.swipeToConversationMap)
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
     val showNormal by remember(previewProgress) { derivedStateOf { previewProgress.value < 1f } }
@@ -276,7 +264,6 @@ internal fun ChatList(
     LaunchedEffect(showPreview, view) {
         if (!showPreview && !view.showsPreview) savedPages.removeState("map")
     }
-    // 拖到整页宽时也要保留手势宿主，等松手完成判定再卸载。
     val showTree by remember(treeProgress) {
         derivedStateOf { currentView == ChatPageView.TaskTree || treeProgress.value > 0f }
     }
@@ -284,34 +271,11 @@ internal fun ChatList(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clipToBounds()
-            .previewSwipeGesture(
-                progress = treeProgress,
-                scope = scope,
-                layoutDirection = layoutDirection,
-                view = view,
-                canEnterPreview = { treeEnabled && currentView == ChatPageView.Map },
-                isPreviewMode = { currentView == ChatPageView.TaskTree },
-                onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.TaskTree else ChatPageView.Map) },
-            )
-            .previewSwipeGesture(
-                progress = previewProgress,
-                scope = scope,
-                layoutDirection = layoutDirection,
-                view = view,
-                canEnterPreview = {
-                    currentView == ChatPageView.Messages && swipeToConversationMap &&
-                        currentConversationState.value.messageNodes.isNotEmpty()
-                },
-                isPreviewMode = { currentView.showsPreview },
-                canExitPreview = { currentView == ChatPageView.Map },
-                onPreviewModeChange = { currentOnViewChange(if (it) ChatPageView.Map else ChatPageView.Messages) },
-            ),
+            .clipToBounds(),
     ) {
         if (showNormal) {
             Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, layoutDirection)) {
                 ChatListNormal(
-                    usageMeter = usageMeter,
                     onUserScroll = onUserScroll,
                     chromeFraction = chromeFraction,
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
@@ -389,9 +353,7 @@ internal fun ChatList(
                         val p = treeProgress.value
                         translationX = (1f - p) * size.width * layoutDirectionSign
                         alpha = 0.4f + p * 0.6f
-                    }.windowInsetsPadding(sideInsets).treeEdgeSwipe(treeProgress, currentView == ChatPageView.TaskTree) {
-                        currentOnViewChange(ChatPageView.Map)
-                    },
+                    }.windowInsetsPadding(sideInsets),
                 )
             }
         }
@@ -400,7 +362,6 @@ internal fun ChatList(
 
 @Composable
 private fun ChatListNormal(
-    usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)?,
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
@@ -453,8 +414,6 @@ private fun ChatListNormal(
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
-    val meterPlacement = remember { UsageMeterPlacement() }
-    val dockInsetPx = with(density) { innerPadding.calculateBottomPadding().toPx() }.roundToInt()
     val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
     // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
     val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
@@ -524,9 +483,6 @@ private fun ChatListNormal(
             .associateBy { it.id }
     }
     val lastMessageIndex = conversation.messageNodes.lastIndex
-    val lastAssistantIndex = conversation.messageNodes.indexOfLast {
-        it.currentMessage.role == MessageRole.ASSISTANT
-    }
     // 捕获这个值而不是整份会话，消息条的 lambda 才能跨 chunk 复用
     val conversationId = conversation.id
 
@@ -631,8 +587,7 @@ private fun ChatListNormal(
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { meterPlacement.updateRoot(it.boundsInRoot()) },
+            .fillMaxSize(),
     ) {
         // 顶部留白放进 contentPadding，让消息可以滚动到透明标题栏下面
         // 全宽组件：左右不再留白，气泡/卡片的边缘直接对齐屏幕；
@@ -822,9 +777,6 @@ private fun ChatListNormal(
                             }
                         }
                         // 进度条和指标挂在生成区域（最后一条助手消息）末尾，由同一个容器粘性定位。
-                        if (index == lastAssistantIndex && usageMeter != null) {
-                            meterPlacement.SlotPlaceholder()
-                        }
                         // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {
                             ReplyLoadingRow(loading, processingStatus)
@@ -879,30 +831,6 @@ private fun ChatListNormal(
                         .height(5.dp)
                 )
             }
-            }
-            if (usageMeter != null && lastAssistantIndex >= 0) {
-                val latestMessage = conversation.messageNodes[lastAssistantIndex].currentMessage
-                val anchorNodeId = conversation.messageNodes[lastAssistantIndex].id
-                val statsMessages = conversation.currentMessages
-                Box(Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset {
-                                val info = state.layoutInfo
-                                val visible = info.visibleItemsInfo.any { it.key == anchorNodeId }
-                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                                meterPlacement.offset(
-                                    dockInsetPx = dockInsetPx,
-                                    anchorVisible = visible,
-                                    anchorBelow = !visible && lastAssistantIndex > lastVisible,
-                                )
-                            }
-                            .onSizeChanged { meterPlacement.contentHeight = it.height },
-                    ) {
-                        usageMeter(latestMessage, statsMessages)
-                    }
-                }
             }
         }
 

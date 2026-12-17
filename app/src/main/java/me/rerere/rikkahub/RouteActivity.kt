@@ -20,7 +20,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -83,6 +88,11 @@ import me.rerere.rikkahub.ui.activity.AppLockActivity
 import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
+import me.rerere.rikkahub.ui.components.fab.AppFabHost
+import me.rerere.rikkahub.ui.components.fab.AppFabState
+import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
+import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -91,8 +101,6 @@ import me.rerere.rikkahub.ui.context.LocalSharedTransitionScope
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
-import me.rerere.rikkahub.ui.hooks.readBooleanPreference
-import me.rerere.rikkahub.ui.hooks.readStringPreference
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.ScreenContent
@@ -464,21 +472,8 @@ open class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        // IM 模式开关放在 SharedPreferences 里：启动时 Settings 可能还没读完，栈底要同步决定
-        val startScreen = childHost?.root ?: if (readBooleanPreference(IM_MODE_PREFERENCE, false)) {
-            Screen.Home
-        } else {
-            Screen.Chat(
-                id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                    Uuid.random().toString()
-                } else {
-                    readStringPreference(
-                        "lastConversationId",
-                        Uuid.random().toString()
-                    ) ?: Uuid.random().toString()
-                }
-            )
-        }
+        // LWA 只有 IM 一种形态：主窗口永远从首页起步，聊天页压在它上面
+        val startScreen = childHost?.root ?: Screen.Home
 
         val backStack = rememberNavBackStack(startScreen)
         val navigator = remember(backStack) { Navigator(backStack, childHost) }
@@ -501,6 +496,9 @@ open class RouteActivity : ComponentActivity() {
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
         val chatTransitions = rememberChatRouteTransitions()
+        val appFab = remember { AppFabState() }
+        val fabHider = rememberAppFabHider()
+        val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides navigator,
@@ -510,6 +508,7 @@ open class RouteActivity : ComponentActivity() {
                 LocalToaster provides toastState,
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
+                LocalAppFab provides appFab,
             ) {
                 // FloatingX 同名窗口互相替换；聊天窗口退出不能把首页的播放控制器一并注销。
                 if (childHost == null) {
@@ -523,46 +522,64 @@ open class RouteActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true }
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    NavDisplay(
-                        backStack = backStack,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        entryDecorators = listOf(
-                            rememberSaveableStateHolderNavEntryDecorator(),
-                            rememberViewModelStoreNavEntryDecorator(),
-                        ),
-                        modifier = Modifier.fillMaxSize(),
-                        sceneStrategies = listOf(listDetailStrategy),
-                        // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                        // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
-                        transitionSpec = { routeEnter(targetState.previousEntries.isEmpty(), routeMotion) },
-                        popTransitionSpec = { routeReturn(routeMotion) },
-                        predictivePopTransitionSpec = { routeReturn(routeMotion) },
-                        entryProvider = { key ->
-                            val screen = key as Screen
-                            val metadata = when (screen) {
-                                is Screen.AssistantDetail -> if (screen.fromHomeCard) assistantTransitions else emptyMap()
-                                Screen.Home -> ListDetailSceneStrategy.listPane(
-                                    detailPlaceholder = { HomeDetailPlaceholder() },
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .nestedScroll(fabScroll)
+                                .then(
+                                    // 底栏自己吃掉了导航栏安全区，上面这页就不用再留一次
+                                    if (appFab.current != null) {
+                                        Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                                    } else {
+                                        Modifier
+                                    }
                                 )
-                                is Screen.Chat -> if (imMode) {
-                                    ListDetailSceneStrategy.detailPane()
-                                } else {
-                                    chatTransitions
-                                }
-                                else -> emptyMap()
-                            }
-                            NavEntry<NavKey>(screen, metadata = metadata) {
-                                // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
-                                val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
-                                if (settingsPage) {
-                                    SettingsSubpageTheme { ScreenContent(screen) }
-                                } else {
-                                    ScreenContent(screen)
-                                }
-                            }
-                        },
-                    )
+                        ) {
+                            NavDisplay(
+                                backStack = backStack,
+                                sharedTransitionScope = this@SharedTransitionLayout,
+                                entryDecorators = listOf(
+                                    rememberSaveableStateHolderNavEntryDecorator(),
+                                    rememberViewModelStoreNavEntryDecorator(),
+                                ),
+                                modifier = Modifier.fillMaxSize(),
+                                sceneStrategies = listOf(listDetailStrategy),
+                                // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
+                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
+                                transitionSpec = { routeEnter(targetState.previousEntries.isEmpty(), routeMotion) },
+                                popTransitionSpec = { routeReturn(routeMotion) },
+                                predictivePopTransitionSpec = { routeReturn(routeMotion) },
+                                entryProvider = { key ->
+                                    val screen = key as Screen
+                                    val metadata = when (screen) {
+                                        is Screen.AssistantDetail -> if (screen.fromHomeCard) assistantTransitions else emptyMap()
+                                        Screen.Home -> ListDetailSceneStrategy.listPane(
+                                            detailPlaceholder = { HomeDetailPlaceholder() },
+                                        )
+                                        is Screen.Chat -> if (imMode) {
+                                            ListDetailSceneStrategy.detailPane()
+                                        } else {
+                                            chatTransitions
+                                        }
+                                        else -> emptyMap()
+                                    }
+                                    NavEntry<NavKey>(screen, metadata = metadata) {
+                                        // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
+                                        val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
+                                        if (settingsPage) {
+                                            SettingsSubpageTheme { ScreenContent(screen) }
+                                        } else {
+                                            ScreenContent(screen)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        AppFabHost(appFab, hidden = fabHider.hidden)
+                    }
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",
@@ -615,4 +632,3 @@ open class RouteActivity : ComponentActivity() {
     }
 }
 
-const val IM_MODE_PREFERENCE = "im_mode"

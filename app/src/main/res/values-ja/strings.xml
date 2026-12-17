@@ -2700,8 +2700,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_display_page_chain_of_thought_style_text">テキスト</string>
   <string name="chain_of_thought_summary_tools">使用したツール: %1$d</string>
   <string name="chain_of_thought_summary_steps">ステップ: %1$d</string>
-  <string name="setting_display_page_swipe_to_conversation_map_title">左スワイプで会話マップ</string>
-  <string name="setting_display_page_swipe_to_conversation_map_desc">チャットページを左にスワイプすると、会話マップが開きます。数式やコードのスクロール中に誤って開かないようにするには、オフにしてください</string>
   <string name="setting_swipe_up_new_chat_title">上にスワイプして新しいチャットを開始</string>
   <string name="setting_swipe_up_new_chat_desc">チャットの末尾で上にスワイプし、バーがいっぱいになったら指を離します。</string>
   <string name="home_page_tab_conversations">チャット</string>
@@ -2712,8 +2710,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="home_page_detail_placeholder">チャットを選択して開始</string>
   <string name="home_page_choose_assistant">アシスタントを選択</string>
   <string name="profile_page_tools">ツール</string>
-  <string name="setting_page_im_mode">IMモード</string>
-  <string name="setting_page_im_mode_desc">アシスタントごとに分けず、すべてのチャットをホーム画面に表示します</string>
   <string name="chat_page_select_messages_to_export">エクスポートするメッセージを選択</string>
   <string name="chat_page_open_conversation_list">会話一覧</string>
   <string name="chat_reading_mode">読書モードに切り替える</string>

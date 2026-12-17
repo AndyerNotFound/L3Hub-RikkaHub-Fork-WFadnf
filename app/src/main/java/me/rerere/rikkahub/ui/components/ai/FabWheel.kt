@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +39,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import me.rerere.rikkahub.data.model.FloatingBarItem
+import androidx.compose.ui.graphics.Color
+import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.components.fab.spectrumFill
+import me.rerere.rikkahub.ui.components.fab.spectrumIcon
+import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 /** The original pointer stays on the FAB. The popup only draws the targets. */
@@ -155,6 +161,9 @@ private fun WheelTargets(
                 }
             }
             items.forEachIndexed { index, item ->
+                val accent = if (index == 0) {
+                    if (LocalDarkMode.current) Color.White else Color.Black
+                } else SpectrumColors[(index - 1) % SpectrumColors.size]
                 val active = selected == index
                 val emphasis by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(90), label = "wheelTarget")
                 val center = centers[index]
@@ -167,10 +176,12 @@ private fun WheelTargets(
                         scaleY = scaleX
                     },
                     shape = CircleShape,
-                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = if (active) 6.dp else 2.dp,
                 ) {
-                    Box(contentAlignment = Alignment.Center) { Icon(item.icon, item.label(), Modifier.size(24.dp)) }
+                    Box(Modifier.fillMaxSize().spectrumFill(accent, emphasis), contentAlignment = Alignment.Center) {
+                        Icon(item.icon, item.label(), Modifier.size(24.dp), tint = spectrumIcon(accent, emphasis))
+                    }
                 }
             }
         }

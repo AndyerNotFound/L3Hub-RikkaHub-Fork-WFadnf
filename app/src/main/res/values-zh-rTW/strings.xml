@@ -2849,12 +2849,11 @@
   <string name="setting_display_page_chain_of_thought_style_text">文字</string>
   <string name="chain_of_thought_summary_tools">調用了 %1$d 個工具</string>
   <string name="chain_of_thought_summary_steps">%1$d 個步驟</string>
-  <string name="setting_display_page_swipe_to_conversation_map_title">左滑進入對話地圖</string>
-  <string name="setting_display_page_swipe_to_conversation_map_desc">在聊天頁面向左滑動即可開啟對話地圖。關閉此功能可避免在捲動公式或程式碼時不小心開啟</string>
   <string name="setting_swipe_up_new_chat_title">上滑開啟新對話</string>
   <string name="setting_swipe_up_new_chat_desc">在對話底部繼續上滑，進度條滿後放開即可開啟新對話</string>
   <string name="home_page_tab_conversations">聊天</string>
   <string name="home_page_tab_assistants">助理</string>
+  <string name="home_page_tab_mine">我的</string>
   <string name="home_page_edit_assistant">編輯助理「%1$s」</string>
   <string name="home_page_replying">回覆中…</string>
   <string name="home_page_more">載入更多</string>
@@ -2872,8 +2871,6 @@
   <string name="home_page_detail_placeholder">選擇對話以開始</string>
   <string name="home_page_choose_assistant">選擇助理</string>
   <string name="profile_page_tools">工具</string>
-  <string name="setting_page_im_mode">IM 模式</string>
-  <string name="setting_page_im_mode_desc">在主畫面顯示所有對話，而不依助理分開顯示</string>
   <string name="chat_page_select_messages_to_export">選擇要匯出的訊息</string>
   <string name="chat_page_open_conversation_list">對話列表</string>
   <string name="chat_reading_mode">進入閱讀模式</string>
@@ -2891,4 +2888,5 @@
   <string name="media_creation_page_add_reference_image">新增參考圖片</string>
   <string name="setting_provider_page_remove_provider_override">移除提供商覆寫</string>
   <string name="error_card_copy_message">複製錯誤訊息</string>
+  <string name="chat_title_uncategorized">未分類</string>
 </resources>
