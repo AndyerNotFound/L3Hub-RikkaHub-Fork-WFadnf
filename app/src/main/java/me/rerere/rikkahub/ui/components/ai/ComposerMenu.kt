@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -25,9 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -165,12 +167,12 @@ private class MenuGrowShape(
         val endCorner = (target.createOutline(size, layoutDirection, density) as? Outline.Rounded)
             ?.roundRect?.topLeftCornerRadius?.x ?: 0f
         val rect = Rect(
-            androidx.compose.ui.geometry.lerp(origin.left, 0f, t),
-            androidx.compose.ui.geometry.lerp(origin.top, 0f, t),
-            androidx.compose.ui.geometry.lerp(origin.right, size.width, t),
-            androidx.compose.ui.geometry.lerp(origin.bottom, size.height, t),
+            androidx.compose.ui.util.lerp(origin.left, 0f, t),
+            androidx.compose.ui.util.lerp(origin.top, 0f, t),
+            androidx.compose.ui.util.lerp(origin.right, size.width, t),
+            androidx.compose.ui.util.lerp(origin.bottom, size.height, t),
         )
-        val radius = androidx.compose.ui.geometry.lerp(origin.height.coerceAtMost(origin.width) / 2f, endCorner, t)
+        val radius = androidx.compose.ui.util.lerp(origin.height.coerceAtMost(origin.width) / 2f, endCorner, t)
         return Outline.Rounded(RoundRect(rect, CornerRadius(radius)))
     }
 }
@@ -195,7 +197,7 @@ internal fun ComposerMenu(
     val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     panel.onClosed = { action ->
         if (action != null) pending = action
-        latestDismiss.value()
+        latestDismiss()
     }
     panel.content = latestContent
     panel.buttonRect = buttonRect
@@ -223,7 +225,10 @@ internal fun ComposerMenu(
             if (overlay?.panel === panel) overlay?.panel = null
         }
     }
-    Box(Modifier.onGloballyPositioned { buttonRect = it.boundsInWindow() }) {
+    Box(Modifier.onGloballyPositioned {
+        val pos = it.positionInWindow()
+        buttonRect = Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height)
+    }) {
         button()
     }
 }
