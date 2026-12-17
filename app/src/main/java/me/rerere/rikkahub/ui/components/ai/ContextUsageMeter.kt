@@ -219,7 +219,7 @@ private fun UsagePanel(
     Column(
         modifier = modifier.height(56.dp).then(source.modifier)
             .drawWithContent {
-                layer.record { drawContent() }
+                layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             }.then(hit),
         horizontalAlignment = Alignment.End,
@@ -238,7 +238,7 @@ private fun opaqueSnapshot(bounds: Rect, image: Bitmap?, color: Int): ContainerS
             source
         }
         if (drawable != null) {
-            canvas.drawBitmap(drawable, null, Rect(0, 0, output.width(), output.height()), null)
+            canvas.drawBitmap(drawable, null, Rect(0, 0, output.width, output.height), null)
         }
     }
     return ContainerSnapshot(bounds, output)

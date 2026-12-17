@@ -14,7 +14,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundedRect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -117,7 +117,7 @@ internal fun rememberNewChatRevealModifier(key: Any): Modifier {
             val bottom0 = source.bottom - paneOrigin.y
             val path = Path().apply {
                 addRoundRect(
-                    RoundedRect(
+                    RoundRect(
                         Rect(
                             lerp(left0, 0f, t),
                             lerp(top0, 0f, t),
