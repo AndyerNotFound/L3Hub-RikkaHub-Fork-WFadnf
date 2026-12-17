@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -53,12 +53,14 @@ class ChatArchiveTest {
             }
         }
         compose.onNodeWithText("Work").performTouchInput { click() }
-        compose.onNodeWithText("Work").performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(600L)
+        compose.runOnIdle { assertEquals(listOf("title"), actions) }
+        compose.onNodeWithText("Work").performTouchInput { advanceEventTime(600L); longClick() }
         compose.runOnIdle {
             assertEquals(listOf("title", "folder"), actions)
             status.value = ChatStatus.Archived
         }
-        compose.onNodeWithText("Achieve").assertIsNotEnabled().performTouchInput { longClick() }
+        compose.onNodeWithText("Achieve").assertIsEnabled().performTouchInput { advanceEventTime(600L); longClick() }
         compose.runOnIdle { assertEquals(listOf("title", "folder"), actions) }
     }
 

@@ -87,7 +87,13 @@ class MotionTierContractTest {
                 listOf("MaterialTheme.motionScheme.fastSpatialSpec()"),
             "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt" to
                 listOf("fixedMotionSpec(animationsEnabled, 240)"),
-        ) + toolbarFiles.map { it to listOf("rememberScaleFadeEnter", "rememberScaleFadeExit") }
+        ) + toolbarFiles.map { path ->
+            path to if (path.endsWith("/SkillDetailPage.kt")) {
+                listOf("MaterialTheme.motionScheme.fastSpatialSpec()")
+            } else {
+                listOf("rememberScaleFadeEnter", "rememberScaleFadeExit")
+            }
+        }
 
         val violations = mutableListOf<String>()
         for ((path, tokens) in required) {
