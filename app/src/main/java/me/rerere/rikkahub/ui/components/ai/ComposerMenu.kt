@@ -149,7 +149,7 @@ private class MenuGrowShape(
             val frame = target.createOutline(Size(size.width, size.height - top), layoutDirection, density)
             return Outline.Generic(Path().apply {
                 addOutline(frame)
-                translate(0f, top)
+                translate(Offset(0f, top))
             })
         }
         val finish = if (end is Outline.Rounded) end.roundRect else RoundRect(Rect(Offset.Zero, size), CornerRadius.Zero)

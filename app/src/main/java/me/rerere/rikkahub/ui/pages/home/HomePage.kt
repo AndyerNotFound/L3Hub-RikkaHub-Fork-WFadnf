@@ -123,10 +123,10 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         selection = selection,
         folders = moveFolders,
         folderSettings = folderSettings,
-        onRename = vm[IP]renameConversation,
-        onDelete = vm[IP]leteConversations,
-        onMoveAssistant = vm[IP]moveConversationToAssistant,
-        onMoveFolder = vm[IP]moveConversationToFolder,
+        onRename = vm::renameConversation,
+        onDelete = vm::deleteConversations,
+        onMoveAssistant = vm::moveConversationToAssistant,
+        onMoveFolder = vm::moveConversationToFolder,
     )
     // 宽屏并排时高亮右侧正在显示的会话
     val twoPane = isHomeTwoPane()
@@ -204,13 +204,13 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
                 if (selecting) {
-                    ConversationSelectionBar(selection, generatingIds, vm[IP]togglePinned, vm[IP]toggleArchive)
+                    ConversationSelectionBar(selection, generatingIds, vm::togglePinned, vm::toggleArchive)
                 } else if (tab == HomeTab.Conversations || tab == HomeTab.Assistants) {
                     SectionHeader(
                         title = stringResource(tab.labelRes),
                         actions = {
                             if (tab == HomeTab.Conversations) {
-                                HomeSortButton(filter, vm[IP]setFilter)
+                                HomeSortButton(filter, vm::setFilter)
                                 FilterChip(
                                     selected = filter.unreadOnly,
                                     onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
@@ -219,7 +219,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                                 Spacer(Modifier.width(8.dp))
                                 FilterChip(
                                     selected = filter.assistantId != null || filter.dates != null,
-                                    onClick = picker[IP]open,
+                                    onClick = picker::open,
                                     label = { Text(stringResource(R.string.home_page_filter)) },
                                 )
                             }
@@ -255,9 +255,9 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         listState = conversationListState,
                         contentPadding = contentPadding,
                         onClick = { row, source -> openChat(Screen.Chat(row.id.toString()), source) },
-                        onTogglePinned = vm[IP]togglePinned,
-                        onToggleArchive = vm[IP]toggleArchive,
-                        onRegenerateTitle = vm[IP]regenerateTitle,
+                        onTogglePinned = vm::togglePinned,
+                        onToggleArchive = vm::toggleArchive,
+                        onRegenerateTitle = vm::regenerateTitle,
                         selection = selection,
                     )
 
@@ -271,7 +271,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         onEdit = { assistant ->
                             navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
                         },
-                        onMove = vm[IP]moveAssistant,
+                        onMove = vm::moveAssistant,
                     )
 
                     HomeTab.Profile -> Box(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -292,7 +292,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
 
     SaltModalSheet(
         visible = picker.visible,
-        onDismissRequest = picker[IP]ismiss,
+        onDismissRequest = picker::dismiss,
         title = stringResource(R.string.home_page_filter),
         detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
         actions = {
@@ -311,7 +311,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             selectedAssistantId = filter.assistantId,
             currentFolderId = filter.folderId,
             allFolders = filter.folderId == null && !filter.unfiledOnly,
-            foldersOfAssistant = vm[IP]oldersOfAssistant,
+            foldersOfAssistant = vm::foldersOfAssistant,
             onSelectAssistant = { id ->
                 applyFilter(filter.copy(assistantId = id, folderId = null, unfiledOnly = false))
             },

@@ -30,7 +30,9 @@ class AppFabHostTest(unittest.TestCase):
         route = ROUTE.read_text(encoding="utf-8")
         self.assertIn("FAB_IDLE_REVEAL_MILLIS", fab)
         self.assertIn("rememberAppFabHider()", route)
-        self.assertIn("nestedScroll(fabScroll)", route)
+        self.assertIn(".then(fabScroll)", route)
+        fab_source = (Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/components/fab/AppFab.kt").read_text()
+        self.assertIn("Modifier.nestedScroll(connection)", fab_source)
         self.assertIn("AppFabHost(appFab, hidden = fabHider.hidden)", route)
         self.assertIn("if (consumed.y != 0f) hider.onScroll()", fab)
 
