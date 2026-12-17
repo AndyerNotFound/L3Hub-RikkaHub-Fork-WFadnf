@@ -112,7 +112,6 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val side by animateDpAsState(when {
         round -> 72.dp
         composer?.ring == true -> 48.dp
-        anchor != null -> ChatFabSize
         else -> APP_FAB_DP.dp
     }, rememberSpatialSpec(), label = "fabSide")
     val radius by animateDpAsState(when {
@@ -137,7 +136,8 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         val interactive = visible && !expanded && hide < 1f && t == 0f
         val width = slot?.width?.roundToInt()?.coerceIn(1, constraints.maxWidth.coerceAtLeast(1)) ?: constraints.maxWidth
         val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
-        val fabSize = if (anchor == null) APP_FAB_DP.dp else ChatFabSize
+        // 首页和聊天页同一个 FAB 尺寸/阴影/图标；聊天页只是点开时变成输入栏
+        val fabSize = APP_FAB_DP.dp
         val wheelRadius = minOf(132.dp, (with(density) { width.toDp() } - fabSize) / 2).coerceAtLeast(1.dp)
         val wheelPx = with(density) { wheelRadius.toPx() }
         val wheelItems = spec?.wheel.orEmpty()
@@ -174,7 +174,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 )
             }
         }
-        val elevation by animateDpAsState(if (composer == null) 6.dp else 0.dp, rememberEffectsSpec(), label = "fabShadow")
+        val elevation by animateDpAsState(if (composer == null || t == 0f) 6.dp else 0.dp, rememberEffectsSpec(), label = "fabShadow")
         val decoration = if (composer != null && (expanded || t > 0f)) composer.decoration(shape) else Modifier
         val extended = spec?.expanded == true
         // 位置固定：不跟随页面、不插值滑动。锚点只在输入栏展开时把表面从固定位置带过去。
@@ -297,7 +297,7 @@ private fun EditorSlot(composer: FabComposer, t: Float) {
 private fun FabFace(
     spec: AppFabSpec, size: Dp, composer: FabComposer?, t: Float, hit: @Composable () -> Modifier,
 ) {
-    val iconSize by animateDpAsState(if (composer == null) 24.dp else 28.dp, rememberSpatialSpec(), label = "fabIconSize")
+    val iconSize by animateDpAsState(24.dp, rememberSpatialSpec(), label = "fabIconSize")
     Box(Modifier.graphicsLayer { alpha = (1f - t * 3f).coerceIn(0f, 1f) }
         .then(if (composer != null) Modifier.testTag("chat_input_fab") else Modifier)
         .semantics { contentDescription = spec.label }.then(hit()), contentAlignment = Alignment.Center) {
