@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -60,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal const val APP_FAB_TAG = "app_fab"
@@ -294,6 +297,17 @@ internal fun StripWithSides(
     val nearest = spec.highlight.roundToInt().coerceIn(0, SIDE_COUNT - 1)
     // 轮盘拉起来时四个侧键直接滑到轮盘上属于自己的那一格，不是收起。
     val travel by animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabSidesToWheel")
+    // 点了侧键之后立即把高亮放在它身上，等 pager 的高亮点滑到同一格再交回去；
+    // 不然按压→松开→到位会连播两遍开关动画。
+    var picked by remember { mutableStateOf<Int?>(null) }
+    val latestNearest by rememberUpdatedState(nearest)
+    LaunchedEffect(picked) {
+        val target = picked ?: return@LaunchedEffect
+        withTimeoutOrNull(700) {
+            snapshotFlow { latestNearest }.first { it == target }
+        }
+        if (picked == target) picked = null
+    }
     val rowCenter = fabRowWidthDp() / 2f
     val sidePx = with(density) { SideButtonSize.toPx() }
     val sideEnabled = enabled && !holding
@@ -326,7 +340,7 @@ internal fun StripWithSides(
 
     fun lit(index: Int): Boolean {
         val slot = slots[index]
-        return nearest == index || (slot >= 0 && selectedWheel == slot)
+        return (picked ?: nearest) == index || (slot >= 0 && selectedWheel == slot)
     }
 
     Column(
@@ -337,11 +351,19 @@ internal fun StripWithSides(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(StripGap),
         ) {
-            SideButton(spec.sides[0], lit = lit(0), enabled = sideEnabled, modifier = travelTo(0))
-            SideButton(spec.sides[1], lit = lit(1), enabled = sideEnabled, modifier = travelTo(1))
+            SideButton(spec.sides[0], lit = lit(0), enabled = sideEnabled, modifier = travelTo(0)) {
+                picked = 0; spec.sides[0].onClick()
+            }
+            SideButton(spec.sides[1], lit = lit(1), enabled = sideEnabled, modifier = travelTo(1)) {
+                picked = 1; spec.sides[1].onClick()
+            }
             Spacer(Modifier.size(AppFabSize))
-            SideButton(spec.sides[2], lit = lit(2), enabled = sideEnabled, modifier = travelTo(2))
-            SideButton(spec.sides[3], lit = lit(3), enabled = sideEnabled, modifier = travelTo(3))
+            SideButton(spec.sides[2], lit = lit(2), enabled = sideEnabled, modifier = travelTo(2)) {
+                picked = 2; spec.sides[2].onClick()
+            }
+            SideButton(spec.sides[3], lit = lit(3), enabled = sideEnabled, modifier = travelTo(3)) {
+                picked = 3; spec.sides[3].onClick()
+            }
         }
         Box(Modifier.width(fabRowWidthDp().dp).height(HighlightDotSize).graphicsLayer {
             alpha = 1f - travel
@@ -360,6 +382,7 @@ internal fun StripWithSides(
 @Composable
 private fun SideButton(
     side: AppFabSide, lit: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
+    onClick: () -> Unit = side.onClick,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -372,7 +395,7 @@ private fun SideButton(
         modifier = modifier.size(SideButtonSize),
         enabled = enabled,
         interactionSource = source,
-        onClick = side.onClick,
+        onClick = onClick,
     )
 }
 
