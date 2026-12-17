@@ -9,11 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
-import me.rerere.rikkahub.ui.style.FloatingActionButton
-import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +65,12 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
 
+    ProvideAppFab(
+        icon = HugeIcons.Add01,
+        label = stringResource(R.string.workspace_page_create),
+        onClick = { showTypeSheet = true },
+    )
+
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
@@ -74,11 +79,6 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showTypeSheet = true }) {
-                Icon(HugeIcons.Add01, contentDescription = null)
-            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.topBarColors.containerColor,

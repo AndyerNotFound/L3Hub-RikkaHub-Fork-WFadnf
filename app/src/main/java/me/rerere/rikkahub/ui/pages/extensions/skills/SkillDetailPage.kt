@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.extensions.skills
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import me.rerere.rikkahub.ui.components.ui.subpageCardShape
-import me.rerere.rikkahub.ui.style.FloatingActionButton
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -30,9 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,8 +60,6 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.rememberScaleFadeEnter
-import me.rerere.rikkahub.ui.theme.rememberScaleFadeExit
 import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.rememberSaveableText
@@ -89,13 +84,13 @@ fun SkillDetailPage(skillName: String) {
     val deleteFailedMsg = stringResource(R.string.skill_detail_page_delete_failed)
 
     val scrollState = rememberScrollState()
-    var previousScrollOffset by remember { mutableIntStateOf(0) }
-    val fabVisible by remember {
-        derivedStateOf {
-            val delta = scrollState.value - previousScrollOffset
-            previousScrollOffset = scrollState.value
-            delta <= 0
-        }
+
+    if (!readOnly) {
+        ProvideAppFab(
+            icon = HugeIcons.Add01,
+            label = stringResource(R.string.skill_detail_page_new_file),
+            onClick = { showAddDialog = true },
+        )
     }
 
     Scaffold(
@@ -106,17 +101,6 @@ fun SkillDetailPage(skillName: String) {
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
             )
-        },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = fabVisible && !readOnly,
-                enter = rememberScaleFadeEnter(initialScale = 0f),
-                exit = rememberScaleFadeExit(targetScale = 0f),
-            ) {
-                FloatingActionButton(onClick = { showAddDialog = true }) {
-                    Icon(HugeIcons.Add01, contentDescription = null)
-                }
-            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.topBarColors.containerColor,

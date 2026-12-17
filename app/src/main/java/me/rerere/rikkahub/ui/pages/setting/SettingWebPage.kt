@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -169,6 +167,44 @@ fun SettingWebPage() {
         toaster.show(copiedText)
     }
 
+    ProvideAppFab(
+        icon = if (serverState.isRunning) HugeIcons.Stop else HugeIcons.Play,
+        label = stringResource(
+            if (serverState.isRunning) {
+                R.string.setting_page_web_server_stop
+            } else {
+                R.string.setting_page_web_server_start
+            }
+        ),
+        loading = serverState.isLoading,
+        expanded = true,
+        containerColor = if (serverState.isRunning) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        onClick = {
+            if (!serverState.isLoading) {
+                if (!serverState.isRunning) {
+                    if (permissionState.allPermissionsGranted) {
+                        startWebServer()
+                    } else {
+                        pendingStart = true
+                        permissionState.requestPermissions()
+                    }
+                } else {
+                    val intent = Intent(context, WebServerService::class.java).apply {
+                        action = WebServerService.ACTION_STOP_WEB
+                    }
+                    context.startService(intent)
+                    scope.launch {
+                        settingsStore.update { it.copy(webServerEnabled = false) }
+                    }
+                }
+            }
+        },
+    )
+
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
@@ -176,56 +212,6 @@ fun SettingWebPage() {
                 navigationIcon = { BackButton() },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    if (serverState.isLoading) return@ExtendedFloatingActionButton
-                    if (!serverState.isRunning) {
-                        if (permissionState.allPermissionsGranted) {
-                            startWebServer()
-                        } else {
-                            pendingStart = true
-                            permissionState.requestPermissions()
-                        }
-                    } else {
-                        val intent = Intent(context, WebServerService::class.java).apply {
-                            action = WebServerService.ACTION_STOP_WEB
-                        }
-                        context.startService(intent)
-                        scope.launch {
-                            settingsStore.update { it.copy(webServerEnabled = false) }
-                        }
-                    }
-                },
-                icon = {
-                    if (serverState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 3.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (serverState.isRunning) HugeIcons.Stop else HugeIcons.Play,
-                            contentDescription = null,
-                        )
-                    }
-                },
-                text = {
-                    Text(
-                        if (serverState.isRunning) {
-                            stringResource(R.string.setting_page_web_server_stop)
-                        } else {
-                            stringResource(R.string.setting_page_web_server_start)
-                        }
-                    )
-                },
-                containerColor = if (serverState.isRunning) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                },
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),

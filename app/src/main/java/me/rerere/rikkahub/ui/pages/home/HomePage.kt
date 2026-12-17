@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.UserSettings01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.chat.ConversationDialogs
@@ -155,29 +155,23 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         vm.setFilter(next)
     }
 
+    if (!selecting) {
+        ProvideAppFab(
+            icon = HugeIcons.MessageAdd01,
+            label = stringResource(R.string.history_page_new_conversation),
+            onClick = {
+                val only = settings.assistants.singleOrNull()
+                if (only != null) {
+                    navigateToChatPage(navController, assistantId = only.id)
+                } else {
+                    showAssistantPicker = true
+                }
+            },
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
-        floatingActionButton = {
-            if (!selecting) {
-                val source = remember { MutableInteractionSource() }
-                FloatingActionButton(
-                    onClick = {
-                        val only = settings.assistants.singleOrNull()
-                        if (only != null) {
-                            navigateToChatPage(navController, assistantId = only.id)
-                        } else {
-                            showAssistantPicker = true
-                        }
-                    },
-                    interactionSource = source,
-                    shape = pressShape(source),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation))
-                }
-            }
-        },
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
                 HomeSearchBar(

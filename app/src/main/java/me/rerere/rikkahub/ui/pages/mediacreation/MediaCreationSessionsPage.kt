@@ -14,8 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ContainedLoadingIndicator
-import me.rerere.rikkahub.ui.style.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItem
@@ -79,6 +79,13 @@ fun MediaCreationSessionsPage(vm: MediaCreationSessionsVM = koinViewModel()) {
         navController.navigate(Screen.MediaCreation(id.toString())) { launchSingleTop = true }
     }
 
+    ProvideAppFab(
+        icon = HugeIcons.Add01,
+        label = stringResource(R.string.media_creation_page_new_session),
+        onClick = { vm.newSession(open) },
+        expanded = fabExpanded,
+    )
+
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
@@ -86,14 +93,6 @@ fun MediaCreationSessionsPage(vm: MediaCreationSessionsVM = koinViewModel()) {
                 navigationIcon = { BackButton() },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                text = { Text(stringResource(R.string.media_creation_page_new_session)) },
-                icon = { Icon(HugeIcons.Add01, contentDescription = null) },
-                onClick = { vm.newSession(open) },
-                expanded = fabExpanded,
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
