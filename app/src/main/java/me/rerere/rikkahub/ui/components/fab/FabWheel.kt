@@ -65,12 +65,14 @@ internal fun fabWheelGesture(
     holding: (Boolean) -> Unit,
     wheel: FabWheelState,
     onPick: (Offset) -> Unit = {},
+    recording: Boolean = false,
 ): Modifier {
     val latestCapture by rememberUpdatedState(capture)
     val onTap by rememberUpdatedState(tap)
     val onVoice by rememberUpdatedState(voice)
     val latestItems by rememberUpdatedState(items)
     val onHolding by rememberUpdatedState(holding)
+    val isRecording by rememberUpdatedState(recording)
     val haptic = LocalHapticFeedback.current
     val pixels = with(LocalDensity.current) { radius.toPx() }
     val centers = remember(items.size, pixels) { wheelCenters(items.size, pixels) }
@@ -103,6 +105,43 @@ internal fun fabWheelGesture(
             }
             if (early != null) {
                 if (early) onTap()
+                return@awaitEachGesture
+            }
+            if (isRecording) {
+                // 已经在录：按住不弹轮盘也不重复触发，等松手时按普通点击收住
+                while (true) {
+                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                    if (change.id != down.id) break
+                    change.consume()
+                    if (!change.pressed) break
+                }
+                return@awaitEachGesture
+            }
+            if (onVoice != null) {
+                // 长按后往上划触发语音，轮盘收起，松手停止
+                wheel.open = false
+                onHolding(true)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                var started = false
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed) break
+                        val point = change.position - Offset(size.width / 2f, size.height / 2f)
+                        if (!started && -point.y >= pixels * 0.9f) {
+                            started = true
+                            onVoice?.invoke()
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        change.consume()
+                        if (!change.pressed) break
+                    }
+                } finally {
+                    if (started) onVoice?.invoke()
+                    wheel.open = false
+                    wheel.selected = null
+                    onHolding(false)
+                }
                 return@awaitEachGesture
             }
             wheel.open = true

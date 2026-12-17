@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert02
+import me.rerere.hugeicons.stroke.Package01
+import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Voice
@@ -51,6 +53,7 @@ private fun fabColor(appearance: FabAppearance): Color {
         appearance.status == ChatStatus.Failed -> MaterialTheme.extendColors.red6
         appearance.status == ChatStatus.Awaiting -> noticeBlue()
         appearance.status == ChatStatus.Editing -> editingOrange()
+        appearance.status == ChatStatus.Archived -> colors.surfaceContainerHighest
         else -> colors.primaryContainer
     }
 }
@@ -79,7 +82,8 @@ internal fun ChatInputContainer(
         mic -> HugeIcons.Voice
         appearance.status == ChatStatus.Failed -> HugeIcons.Alert02
         appearance.status == ChatStatus.Awaiting -> HugeIcons.Notification01
-        else -> HugeIcons.PencilEdit01
+        appearance.status == ChatStatus.Archived -> HugeIcons.Package01
+        else -> HugeIcons.BubbleChat
     }
     val description = stringResource(when {
         mic -> R.string.stop
@@ -87,11 +91,13 @@ internal fun ChatInputContainer(
         appearance.status == ChatStatus.Failed -> R.string.floating_chat_status_failed
         appearance.status == ChatStatus.Awaiting -> R.string.approval_notices
         appearance.status == ChatStatus.Editing -> R.string.editing
+        appearance.status == ChatStatus.Archived -> R.string.chat_archived_read_only
         else -> R.string.chat_input_placeholder
     })
     val voiceLabel = stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)
     val dark = LocalDarkMode.current
-    val items = if (mic) emptyList() else wheel.mapIndexed { index, item ->
+    val archived = appearance.status == ChatStatus.Archived
+    val items = if (mic || archived) emptyList() else wheel.mapIndexed { index, item ->
         // 月之暗面：首项是入射光，后面依次为红、橙、黄、绿、青、蓝、紫。
         val accent = if (index == 0) {
             if (dark) Color.White else Color.Black

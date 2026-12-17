@@ -327,7 +327,9 @@ internal fun ChatInput(
         }
     }
     val toggleMic = if (audioInput) toggleRecording else toggleAsr
-    val mic = !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
+    val archived = status == ChatStatus.Archived
+    val mic = !archived && !voiceState.isActive && (audioInput || asrState.isAvailable || recording)
+    val archivedHint = stringResource(R.string.chat_archived_read_only) + " · " + stringResource(R.string.chat_unarchive)
     val toggleFabMic: () -> Unit = {
         if (!recording) intent = InputIntent.Reading
         toggleMic()
@@ -500,7 +502,9 @@ internal fun ChatInput(
                 settings = settings.displaySetting,
                 audioInput = audioInput,
                 onClick = {
-                    if (dictating) toggleFabMic() else {
+                    if (archived) {
+                        toaster.show(archivedHint, type = ToastType.Info)
+                    } else if (dictating) toggleFabMic() else {
                         intent = InputIntent.Automatic
                         state.requestGuidanceFocus = true
                     }

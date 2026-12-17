@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -196,7 +197,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             translationY = hide * size.height
         }.testTag(APP_FAB_TAG)
             .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
-            .shadow(elevation.coerceAtLeast(0.dp), shape, clip = false).clip(shape)
+            .shadow(elevation.coerceAtLeast(0.dp), shape, clip = false)
             .then(decoration).background(background)
             .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
             .onGloballyPositioned { coordinates ->
@@ -214,7 +215,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         Box(placement, contentAlignment = Alignment.Center) {
             Box(body.fabBounds(anchor, side, width, height, t, extended), contentAlignment = Alignment.Center) {
                 if (ready && composer != null && (expanded || t > 0f)) {
-                    key(claim?.owner) { EditorSlot(composer, t) }
+                    key(claim?.owner) { Box(Modifier.clip(shape)) { EditorSlot(composer, t) } }
                 }
                 if (spec != null && t < 1f) {
                     val displayed = if (holding && composer?.onHold != null) spec.copy(icon = composer.heldIcon) else spec
@@ -309,7 +310,7 @@ private fun FabFace(
             if (spec.expanded) Text(spec.label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
         val count = composer?.noticeCount ?: 0
-        if (count > 0) Badge(Modifier.align(Alignment.TopEnd)) { Text(if (count > 99) "99+" else count.toString()) }
+        if (count > 0) Badge(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)) { Text(if (count > 99) "99+" else count.toString()) }
     }
 }
 
@@ -317,9 +318,10 @@ private fun FabFace(
 private fun fabHit(
     owner: Any?, spec: AppFabSpec, composer: FabComposer?, size: Dp, radius: Dp,
     wheel: FabWheelState, onPick: (Offset) -> Unit = {}, holding: (Boolean) -> Unit,
-): Modifier = if (spec.wheel.isNotEmpty() || (composer?.onHold != null && !composer.microphone)) {
+): Modifier = if (spec.wheel.isNotEmpty() || composer?.onHold != null) {
     fabWheelGesture(owner, spec.wheel, size, radius, composer?.voiceLabel.orEmpty(), spec.onClick,
-        composer?.onHold, composer?.capture, holding, wheel, onPick)
+        composer?.onHold, composer?.capture, holding, wheel, onPick,
+        recording = composer?.microphone == true)
 } else {
     Modifier.combinedClickable(role = Role.Button, onClick = spec.onClick, onLongClick = composer?.onHold)
 }
