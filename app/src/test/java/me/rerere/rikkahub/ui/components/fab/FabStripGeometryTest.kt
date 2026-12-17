@@ -32,16 +32,29 @@ class FabStripGeometryTest {
     }
 
     @Test
-    fun highlightBlendsNeighbouringSpectrumColors() {
-        val start = fabHighlightColor(SpectrumColors, 0f)
+    fun spectrumRunsFromRedToPurple() {
+        val start = spectrumColor(0f)
         assertEquals(SpectrumColors[0].red, start.red, 0.001f)
         assertEquals(SpectrumColors[0].blue, start.blue, 0.001f)
-        val end = fabHighlightColor(SpectrumColors, 6f)
+        val end = spectrumColor(1f)
         assertEquals(SpectrumColors[6].red, end.red, 0.001f)
-        val between = fabHighlightColor(SpectrumColors, 1.5f)
-        val expected = lerp(SpectrumColors[1], SpectrumColors[2], 0.5f)
-        assertEquals(expected.red, between.red, 0.001f)
-        assertEquals(expected.green, between.green, 0.001f)
-        assertEquals(expected.blue, between.blue, 0.001f)
+        assertEquals(SpectrumColors[6].blue, end.blue, 0.001f)
+        val third = spectrumColor(1f / 3f)
+        assertEquals(SpectrumColors[2].green, third.green, 0.001f)
+        assertEquals(SpectrumColors[2].red, third.red, 0.001f)
+    }
+
+    @Test
+    fun highlightColorStartsRedEndsPurpleAndFollowsTheSpectrum() {
+        val start = fabHighlightColor(0f)
+        assertEquals(SpectrumColors[0].red, start.red, 0.001f)
+        assertEquals(SpectrumColors[0].blue, start.blue, 0.001f)
+        val end = fabHighlightColor(3f)
+        assertEquals(SpectrumColors[6].red, end.red, 0.001f)
+        assertEquals(SpectrumColors[6].blue, end.blue, 0.001f)
+        val middle = fabHighlightColor(1.5f)
+        val expected = lerp(SpectrumColors[3], SpectrumColors[4], 0.5f)
+        assertEquals(expected.green, middle.green, 0.001f)
+        assertEquals(expected.blue, middle.blue, 0.001f)
     }
 }

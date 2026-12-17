@@ -62,6 +62,7 @@ import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.components.fab.spectrumColor
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerContent
@@ -160,16 +161,16 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             }
         },
         sides = listOf(
-            AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
+            AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), spectrumColor(0f)) {
                 showTab(HomeTab.Stats)
             },
-            AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) {
+            AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), spectrumColor(1f / 3f)) {
                 showTab(HomeTab.Conversations)
             },
-            AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
+            AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), spectrumColor(2f / 3f)) {
                 showTab(HomeTab.Assistants)
             },
-            AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
+            AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), spectrumColor(1f)) {
                 showTab(HomeTab.Profile)
             },
         ),

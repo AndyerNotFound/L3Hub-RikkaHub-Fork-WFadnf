@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +91,8 @@ import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
 import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
+import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -494,6 +497,8 @@ open class RouteActivity : ComponentActivity() {
         val routeMotion = rememberRouteMotionSpecs()
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember { AppFabState() }
+        val fabHider = rememberAppFabHider()
+        val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides navigator,
@@ -522,6 +527,7 @@ open class RouteActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .nestedScroll(fabScroll)
                                 .then(
                                     // 底栏自己吃掉了导航栏安全区，上面这页就不用再留一次
                                     if (appFab.current != null) {
@@ -572,7 +578,7 @@ open class RouteActivity : ComponentActivity() {
                                 },
                             )
                         }
-                        AppFabHost(appFab)
+                        AppFabHost(appFab, hidden = fabHider.hidden)
                     }
                     if (BuildConfig.DEBUG) {
                         Text(

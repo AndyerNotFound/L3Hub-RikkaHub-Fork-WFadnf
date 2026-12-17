@@ -13,17 +13,26 @@ class AppFabHostTest(unittest.TestCase):
     def test_route_hosts_the_fab_and_reserves_its_height(self):
         route = ROUTE.read_text(encoding="utf-8")
         self.assertIn("LocalAppFab provides appFab", route)
-        self.assertIn("AppFabHost(appFab)", route)
+        self.assertIn("AppFabHost(appFab, hidden = fabHider.hidden)", route)
         self.assertIn("Column(modifier = Modifier.fillMaxSize())", route)
         self.assertIn(".weight(1f)", route)
         self.assertIn("consumeWindowInsets(WindowInsets.navigationBars)", route)
-        self.assertLess(route.index("NavDisplay("), route.index("AppFabHost(appFab)"))
+        self.assertLess(route.index("NavDisplay("), route.index("AppFabHost(appFab"))
 
     def test_fab_strip_is_only_drawn_while_a_page_claims_it(self):
         fab = APP_FAB.read_text(encoding="utf-8")
         self.assertIn("val spec = state.current ?: return", fab)
         self.assertIn("navigationBarsPadding()", fab)
         self.assertIn("if (this.owner !== owner) return", fab)
+
+    def test_scrolling_hides_the_fab_until_it_settles(self):
+        fab = APP_FAB.read_text(encoding="utf-8")
+        route = ROUTE.read_text(encoding="utf-8")
+        self.assertIn("FAB_IDLE_REVEAL_MILLIS", fab)
+        self.assertIn("rememberAppFabHider()", route)
+        self.assertIn("nestedScroll(fabScroll)", route)
+        self.assertIn("AppFabHost(appFab, hidden = fabHider.hidden)", route)
+        self.assertIn("if (consumed.y != 0f) hider.onScroll()", fab)
 
     def test_fab_keeps_its_place_and_rolls_its_icon_across_pages(self):
         fab = APP_FAB.read_text(encoding="utf-8")

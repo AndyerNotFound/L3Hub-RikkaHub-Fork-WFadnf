@@ -37,14 +37,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,9 +55,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,9 +77,14 @@ import me.rerere.rikkahub.ui.components.ai.wheelTarget
 import me.rerere.rikkahub.ui.style.ExtendedFloatingActionButton
 import me.rerere.rikkahub.ui.style.FloatingActionButton
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 internal const val APP_FAB_TAG = "app_fab"
+
+/** 滚完停手多久把 FAB 放回来。 */
+internal const val FAB_IDLE_REVEAL_MILLIS = 450L
 
 /** 这一条单独占住屏幕底部的高度，页面内容压在它上面，不会被 FAB 挡住。 */
 private val FabStripPadding = 10.dp
@@ -109,13 +120,9 @@ internal fun fabHighlightDp(highlight: Float): Float {
     return lerp(fabSideCenterDp(index), fabSideCenterDp(index + 1), fraction)
 }
 
-internal fun fabHighlightColor(colors: List<Color>, highlight: Float): Color {
-    if (colors.isEmpty()) return FabStrokeIdle
-    val clamped = highlight.coerceIn(0f, (colors.lastIndex).toFloat())
-    val index = clamped.toInt().coerceAtMost((colors.size - 2).coerceAtLeast(0))
-    val next = colors.getOrElse(index + 1) { colors[index] }
-    return lerp(colors[index], next, clamped - index)
-}
+/** 高亮点的颜色跟着位置走：最左是红，最右是紫，中间按七色过渡。 */
+internal fun fabHighlightColor(highlight: Float): Color =
+    spectrumColor(highlight / (SIDE_COUNT - 1).toFloat())
 
 /** 左右各两个的常驻按钮，顺序就是从左到右的顺序。 */
 @Immutable
@@ -215,21 +222,83 @@ fun ProvideAppFab(
     }
 }
 
+/**
+ * 页面滚动时把 FAB 收下去，手停下来一会儿再放回来。
+ * 收下去的那段高度照旧留着，滚动的列表不会跟着跳。
+ */
+@Stable
+class AppFabHider {
+    var hidden by mutableStateOf(false)
+        private set
+
+    internal var tick by mutableIntStateOf(0)
+        private set
+
+    internal fun onScroll() {
+        hidden = true
+        tick++
+    }
+
+    internal fun reveal() {
+        hidden = false
+    }
+}
+
+@Composable
+fun rememberAppFabHider(): AppFabHider {
+    val hider = remember { AppFabHider() }
+    LaunchedEffect(hider) {
+        // 每次滚动都把倒计时重新拉起，安静够久才放回来
+        snapshotFlow { hider.tick }.collectLatest {
+            delay(FAB_IDLE_REVEAL_MILLIS)
+            hider.reveal()
+        }
+    }
+    return hider
+}
+
+/** 挂在装着页面的那一层上：只看纵向滚动，横划翻页不算。 */
+@Composable
+fun rememberAppFabScrollModifier(hider: AppFabHider): Modifier {
+    val connection = remember(hider) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y != 0f) hider.onScroll()
+                return Offset.Zero
+            }
+        }
+    }
+    return Modifier.nestedScroll(connection)
+}
+
 /** 没有页面认领时不占高度；认领了就长出一条自己的底栏。 */
 @Composable
-fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier) {
+fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier, hidden: Boolean = false) {
     val spec = state.current ?: return
+    val hiddenProgress by animateFloatAsState(if (hidden) 1f else 0f, rememberFixedSpec(240), label = "appFabHide")
+    val withSides = spec.sides.size == SIDE_COUNT
+    val contentHeight = if (withSides) (APP_FAB_DP + 6f + DOT_DP).dp else AppFabSize
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(vertical = FabStripPadding),
+            .padding(vertical = FabStripPadding)
+            .height(contentHeight),
         contentAlignment = Alignment.Center,
     ) {
-        if (spec.sides.size == SIDE_COUNT) {
-            StripWithSides(spec)
-        } else {
-            FabButton(spec, Modifier.testTag(APP_FAB_TAG))
+        if (hiddenProgress < 1f) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    translationY = hiddenProgress * size.height
+                    alpha = 1f - hiddenProgress
+                },
+            ) {
+                if (withSides) {
+                    StripWithSides(spec)
+                } else {
+                    FabButton(spec, Modifier.testTag(APP_FAB_TAG))
+                }
+            }
         }
     }
 }
@@ -238,7 +307,7 @@ fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier) {
 private fun StripWithSides(spec: AppFabSpec) {
     val density = LocalDensity.current
     val dotCenter = with(density) { fabHighlightDp(spec.highlight).dp.toPx() }
-    val dotColor = fabHighlightColor(spec.sides.map { it.color }, spec.highlight)
+    val dotColor = fabHighlightColor(spec.highlight)
     val nearest = spec.highlight.roundToInt().coerceIn(0, SIDE_COUNT - 1)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
