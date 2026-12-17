@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import me.rerere.rikkahub.ui.components.fab.AnchoredAppFab
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DrawerValue
@@ -1209,15 +1209,11 @@ private fun ChatPageContent(
                         Modifier.fillMaxWidth().padding(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 8.dp),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) {
-                        androidx.compose.material3.FloatingActionButton(
+                        AnchoredAppFab(
+                            icon = me.rerere.hugeicons.HugeIcons.BubbleChat,
+                            label = stringResource(R.string.home_page_tab_conversations),
                             onClick = { actions.onViewChange(ChatPageView.Messages) },
-                            modifier = Modifier.size(64.dp),
-                        ) {
-                            androidx.compose.material3.Icon(
-                                me.rerere.hugeicons.HugeIcons.BubbleChat,
-                                stringResource(R.string.home_page_tab_conversations),
-                            )
-                        }
+                        )
                     }
                 } else if (view == ChatPageView.Messages && canWrite && showChrome) {
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，

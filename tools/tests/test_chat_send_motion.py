@@ -10,9 +10,12 @@ class ChatSendMotionTest(unittest.TestCase):
         source = (UI / 'components/ai/ChatInput.kt').read_text()
         container = (UI / 'components/ai/ChatInputContainer.kt').read_text()
         self.assertNotIn('imeAnimationTarget', source)
-        self.assertIn('Modifier.fabInset(inset)', container)
-        self.assertIn('val child = measurable.measure(constraints)', container)
-        self.assertIn('animateFloatAsState(if (expanded)', container)
+        host = (UI / 'components/fab/AppFabHost.kt').read_text()
+        self.assertIn('PublishFab(', container)
+        self.assertIn('anchor.slot()', container)
+        self.assertIn('animateFloatAsState(if (expanded)', host)
+        self.assertIn('Constraints(maxWidth = width, maxHeight = height)', host)
+        self.assertNotIn('ChatInputFab(', container)
 
     def test_keyboard_lift_and_padding_switch_together(self):
         page = (UI / 'pages/chat/ChatPage.kt').read_text()
@@ -44,7 +47,7 @@ class ChatSendMotionTest(unittest.TestCase):
         actions = (UI / 'components/ai/ComposerActions.kt').read_text()
         self.assertIn('click = if (actions.stop) cancel else send', actions)
         self.assertIn('enabled = actions.send && (!actions.stop || ready)', actions)
-        fab = (UI / 'components/ai/ChatInputFab.kt').read_text()
+        fab = (UI / 'components/fab/AppFabHost.kt').read_text()
         self.assertNotIn('onCancelClick', fab)
 
     def test_placement_is_independent_of_first_entry(self):

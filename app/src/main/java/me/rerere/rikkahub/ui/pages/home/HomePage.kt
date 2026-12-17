@@ -130,7 +130,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     )
     // 宽屏并排时高亮右侧正在显示的会话
     val twoPane = isHomeTwoPane()
-    val openChat = rememberHomeChatLauncher(twoPane)
     val selectedId = if (twoPane) navController.currentChat?.id else null
 
     // 每个 tab 各自记住滚动位置
@@ -254,7 +253,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         settings = settings,
                         listState = conversationListState,
                         contentPadding = contentPadding,
-                        onClick = { row, source -> openChat(Screen.Chat(row.id.toString()), source) },
+                        onClick = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
                         onTogglePinned = vm::togglePinned,
                         onToggleArchive = vm::toggleArchive,
                         onRegenerateTitle = vm::regenerateTitle,
@@ -265,8 +264,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         settings = settings,
                         gridState = assistantGridState,
                         contentPadding = contentPadding,
-                        onStartChat = { assistant, source ->
-                            openChat(Screen.Chat(Uuid.random().toString(), assistantId = assistant.id.toString()), source)
+                        onStartChat = { assistant ->
+                            navController.navigateToChat(Screen.Chat(Uuid.random().toString(), assistantId = assistant.id.toString()))
                         },
                         onEdit = { assistant ->
                             navController.navigate(Screen.AssistantDetail(assistant.id.toString()))

@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.ai
+package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI

@@ -21,9 +21,14 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_fab_strip_is_only_drawn_while_a_page_claims_it(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        self.assertIn("val spec = state.current ?: return", fab)
+        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        self.assertNotIn("?: return", host)
+        self.assertEqual(host.count(".testTag(APP_FAB_TAG)"), 1)
+        self.assertIn("if (state.reservesStrip)", fab)
+        self.assertIn("StripWithSides(spec, enabled = interactive)", host)
+        self.assertNotIn("FloatingActionButton(", fab + host)
         self.assertIn("navigationBarsPadding()", fab)
-        self.assertIn("if (this.owner !== owner) return", fab)
+        self.assertIn("claims[screen]?.owner === owner", fab)
 
     def test_scrolling_hides_the_fab_until_it_settles(self):
         fab = APP_FAB.read_text(encoding="utf-8")
@@ -41,8 +46,8 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("label = \"appFabIconRoll\"", fab)
         self.assertIn("slideInVertically { it }", fab)
         self.assertIn("slideOutVertically { -it }", fab)
-        self.assertIn("SideButton(spec.sides[0], lit = nearest == 0)", fab)
-        self.assertIn("SideButton(spec.sides[3], lit = nearest == 3)", fab)
+        self.assertIn("SideButton(spec.sides[0], lit = nearest == 0, enabled = enabled)", fab)
+        self.assertIn("SideButton(spec.sides[3], lit = nearest == 3, enabled = enabled)", fab)
         self.assertIn("app_fab_highlight", fab)
 
     def test_pages_hand_their_primary_action_to_the_global_fab(self):

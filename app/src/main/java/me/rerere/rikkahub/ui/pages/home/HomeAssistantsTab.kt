@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.gridIconShape
 import me.rerere.rikkahub.ui.pages.assistant.AssistantGrid
@@ -35,7 +34,7 @@ internal fun AssistantsTab(
     settings: Settings,
     gridState: LazyGridState,
     contentPadding: PaddingValues,
-    onStartChat: (Assistant, ContainerSource) -> Unit,
+    onStartChat: (Assistant) -> Unit,
     onEdit: (Assistant) -> Unit,
     onMove: (Uuid, Uuid, Set<Uuid>?) -> Unit,
 ) {
@@ -78,7 +77,7 @@ internal fun AssistantsTab(
         HomeAssistantItem(
             assistant = assistant,
             settings = settings,
-            onClick = { onStartChat(assistant, it) },
+            onClick = { onStartChat(assistant) },
             onEdit = { onEdit(assistant) },
             modifier = dragModifier,
         )

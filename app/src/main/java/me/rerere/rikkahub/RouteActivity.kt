@@ -90,6 +90,8 @@ import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
 import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
+import me.rerere.rikkahub.ui.components.fab.FabStripSpace
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
@@ -495,7 +497,7 @@ open class RouteActivity : ComponentActivity() {
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
         val chatTransitions = rememberChatRouteTransitions()
-        val appFab = remember { AppFabState() }
+        val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val fabHider = rememberAppFabHider()
         val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
@@ -529,7 +531,7 @@ open class RouteActivity : ComponentActivity() {
                                 .then(fabScroll)
                                 .then(
                                     // 底栏自己吃掉了导航栏安全区，上面这页就不用再留一次
-                                    if (appFab.current != null) {
+                                    if (appFab.reservesStrip) {
                                         Modifier.consumeWindowInsets(WindowInsets.navigationBars)
                                     } else {
                                         Modifier
@@ -568,17 +570,20 @@ open class RouteActivity : ComponentActivity() {
                                     NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
-                                        if (settingsPage) {
-                                            SettingsSubpageTheme { ScreenContent(screen) }
-                                        } else {
-                                            ScreenContent(screen)
+                                        CompositionLocalProvider(LocalFabRoute provides screen) {
+                                            if (settingsPage) {
+                                                SettingsSubpageTheme { ScreenContent(screen) }
+                                            } else {
+                                                ScreenContent(screen)
+                                            }
                                         }
                                     }
                                 },
                             )
                         }
-                        AppFabHost(appFab, hidden = fabHider.hidden)
+                        FabStripSpace(appFab)
                     }
+                    AppFabHost(appFab, hidden = fabHider.hidden)
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",

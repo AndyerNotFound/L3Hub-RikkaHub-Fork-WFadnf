@@ -57,7 +57,6 @@ import me.rerere.hugeicons.stroke.Pin
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
@@ -83,7 +82,7 @@ internal fun ConversationsTab(
     settings: Settings,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    onClick: (Conversation, ContainerSource) -> Unit,
+    onClick: (Conversation) -> Unit,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
@@ -152,7 +151,7 @@ internal fun ConversationsTab(
                         settings = settings,
                         generating = item.conversation.id in generatingIds,
                         selected = item.conversation.id.toString() == selectedId,
-                        onOpen = { onClick(item.conversation, it) },
+                        onOpen = { onClick(item.conversation) },
                         selection = selection,
                         onTogglePinned = onTogglePinned,
                         onToggleArchive = onToggleArchive,
@@ -208,7 +207,7 @@ private fun ConversationRow(
     settings: Settings,
     generating: Boolean,
     selected: Boolean,
-    onOpen: (ContainerSource) -> Unit,
+    onOpen: () -> Unit,
     selection: ConversationSelection,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
@@ -220,12 +219,11 @@ private fun ConversationRow(
     val assistantName = assistant?.name?.ifBlank { null }
         ?: stringResource(R.string.assistant_page_default_assistant)
 
-    val source = remember(conversation.id) { ContainerSource() }
-    val onClick = { onOpen(source) }
+    val onClick = onOpen
     val selecting = selection.active
     val checked = conversation.id in selection
     val toggle = { selection.toggle(conversation) }
-    Box(modifier = modifier.then(source.modifier)) {
+    Box(modifier = modifier) {
         ListItem(
             selected = if (selecting) checked else selected,
             onClick = if (selecting) toggle else onClick,

@@ -62,7 +62,6 @@ class HomeAssistantsTabTest {
     )
     private val chats = mutableListOf<Uuid>()
     private val edits = mutableListOf<Uuid>()
-    private val sourceWidths = mutableListOf<Int?>()
 
     private fun host(fontScale: Float = 1f) {
         compose.setContent {
@@ -76,9 +75,8 @@ class HomeAssistantsTabTest {
                             settings = settings.value,
                             gridState = rememberLazyGridState(),
                             contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
-                            onStartChat = { assistant, source ->
+                            onStartChat = { assistant ->
                                 chats += assistant.id
-                                sourceWidths += source.bounds()?.width()
                             },
                             onEdit = { edits += it.id },
                             onMove = { from, to, ids -> settings.value = settings.value.moveAssistant(from, to, ids) },
@@ -121,7 +119,7 @@ class HomeAssistantsTabTest {
     }
 
     @Test
-    fun `avatar and body share the whole row as source but edit never opens chat`() {
+    fun `avatar and body open the same chat but edit never opens chat`() {
         host()
         item(first).performTouchInput { click(Offset(28f, 28f)) }
         item(first).performTouchInput { click() }
@@ -132,7 +130,6 @@ class HomeAssistantsTabTest {
         edit(second).performTouchInput { click() }
         compose.runOnIdle {
             assertEquals(listOf(first.id, first.id, second.id), chats)
-            assertEquals(listOf(360, 360, 360), sourceWidths)
             assertEquals(listOf(first.id, second.id), edits)
         }
     }

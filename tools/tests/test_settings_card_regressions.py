@@ -86,15 +86,13 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
         self.assertIn("onMove(from, to, visibleIds)", tab)
 
-    def test_im_rows_use_whole_row_sources_for_chat_not_edit(self):
+    def test_im_rows_keep_the_same_window_and_fab_host(self):
         home = UI / "pages/home"
-        for filename in ("HomeAssistantItem.kt", "HomeConversationsTab.kt"):
-            row = (home / filename).read_text(encoding="utf-8")
-            self.assertIn("source.modifier", row)
-            self.assertNotIn("assistantCardBounds(", row)
-        launcher = (home / "HomeChatLauncher.kt").read_text(encoding="utf-8")
-        self.assertIn("rememberContainerLauncher(HomeChatActivity.TRANSITION_NAME", launcher)
-        self.assertIn("if (twoPane) navigator.navigateToChat(chat)", launcher)
+        page = (home / "HomePage.kt").read_text()
+        self.assertIn("navController.navigateToChat(Screen.Chat(row.id.toString()", page)
+        self.assertIn("navController.navigateToChat(Screen.Chat(Uuid.random()", page)
+        for source in home.glob("*.kt"):
+            self.assertNotIn("HomeChatActivity.intentFor", source.read_text())
 
     def test_settings_launch_sources_include_popup_and_scaled_drawer_avatar(self):
         chat = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")

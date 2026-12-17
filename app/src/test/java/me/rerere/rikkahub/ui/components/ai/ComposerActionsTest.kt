@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.components.fab.ChatFabSize
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -25,7 +26,7 @@ class ComposerActionsTest {
     @Test
     fun readingHidesDraftUntilExplicitlyReopened() {
         assertEquals(45.dp, ComposerButtonSize)
-        assertEquals(64.dp, FabSize)
+        assertEquals(64.dp, ChatFabSize)
         assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, false, false, true, false))

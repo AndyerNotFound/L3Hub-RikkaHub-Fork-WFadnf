@@ -20,6 +20,26 @@ class AppFabStateTest {
     private fun spec(label: String) = AppFabSpec(icon = icon, label = label, onClick = {})
 
     @Test
+    fun `outgoing recomposition cannot steal the active route or its space`() {
+        val route = androidx.compose.runtime.mutableStateOf("home")
+        val state = AppFabState { route.value }
+        val home = Any()
+        val chat = Any()
+        state.present(home, spec("home"), "home")
+        assertTrue(state.reservesStrip)
+        route.value = "chat"
+        assertNull(state.current)
+        state.present(chat, spec("chat"), "chat", FabAnchor())
+        state.present(home, spec("updated"), "home")
+        assertEquals("chat", state.current?.label)
+        assertFalse(state.reservesStrip)
+        route.value = "home"
+        state.release(chat, "chat")
+        assertEquals("updated", state.current?.label)
+        assertTrue(state.reservesStrip)
+    }
+
+    @Test
     fun `same page updates its own fab while other pages take over`() {
         val state = AppFabState()
         val firstPage = Any()
