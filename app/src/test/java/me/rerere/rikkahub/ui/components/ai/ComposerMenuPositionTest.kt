@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComposerMenuPositionTest {
@@ -49,10 +50,29 @@ class ComposerMenuPositionTest {
     }
 
     @Test
-    fun reversingThroughFadeDoesNotOverlayButtonAndMenuText() {
-        val path = listOf(0f, 0.125f, 0.25f, 0.625f, 0.25f, 0.125f, 0f)
-        assertEquals(listOf(1f, 0.5f, 0f, 0f, 0f, 0.5f, 1f), path.map(::composerButtonAlpha))
-        assertEquals(listOf(0f, 0f, 0f, 0.5f, 0f, 0f, 0f), path.map(::composerContentAlpha))
-        assertEquals(1f, composerContentAlpha(1f), 0f)
+    fun menuGrowsOutOfComposerContainerInsteadOfCoveringIt() {
+        val safe = IntRect(12, 36, 388, 500)
+        val container = IntRect(12, 400, 388, 500)
+        var local = IntRect.Zero
+        val provider = ComposerMenuPosition(safe, 8, container = { container }) { local = it }
+        val offset = provider.calculatePosition(
+            IntRect(20, 444, 68, 492), IntSize(400, 800), LayoutDirection.Ltr, IntSize(316, 260),
+        )
+        assertEquals(IntOffset(42, 148), offset)
+        assertEquals(IntRect(-38, 244, 338, 344), local)
+    }
+
+    @Test
+    fun contentStaysContinuousThroughExpansionAndReversal() {
+        val path = listOf(0f, 0.12f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.25f, 0f)
+        val content = path.map([IP]omposerMenuContentAlpha)
+        for (i in 1 until content.size) {
+            if (i <= 5) assertTrue(content[i] >= content[i - 1]) else assertTrue(content[i] <= content[i - 1])
+        }
+        assertEquals(0f, composerMenuContentAlpha(0f), 0f)
+        assertEquals(0f, composerMenuContentAlpha(0.12f), 0f)
+        assertEquals(1f, composerMenuContentAlpha(1f), 0f)
+        assertEquals(0f, composerMenuSurfaceAlpha(0f), 0f)
+        assertEquals(1f, composerMenuSurfaceAlpha(0.25f), 0f)
     }
 }

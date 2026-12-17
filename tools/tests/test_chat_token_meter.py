@@ -69,9 +69,13 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('val usageMeter: (@Composable (UIMessage, List<UIMessage>) -> Unit)?', page)
         placement = (APP / 'ui/pages/chat/UsageMeterPlacement.kt').read_text()
         self.assertIn('class UsageMeterPlacement', placement)
-        self.assertIn('fun offset(dockInsetPx: Int): IntOffset', placement)
+        self.assertIn('fun offset(dockInsetPx: Int, anchorVisible: Boolean, anchorBelow: Boolean): IntOffset', placement)
         self.assertIn('slotTop >= dockTop -> dockTop', placement)
-        self.assertIn('.offset { meterPlacement.offset(dockInsetPx) }', listing)
+        self.assertIn('if (!anchorVisible) {', placement)
+        self.assertIn('meterPlacement.offset(', listing)
+        self.assertIn('anchorVisible = visible,', listing)
+        self.assertIn('anchorBelow = !visible && lastAssistantIndex > lastVisible,', listing)
+        self.assertNotIn('meterPlacement.width > 0', listing)
 
     def test_meter_handoff_keeps_one_interactive_surface(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()

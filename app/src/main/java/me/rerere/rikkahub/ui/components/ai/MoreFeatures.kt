@@ -38,7 +38,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
-import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 
 @Composable
 internal fun AttachmentButton(
@@ -59,8 +58,6 @@ internal fun AttachmentButton(
     ComposerMenu(
         expanded = expanded,
         onDismiss = { expanded = false },
-        joinedEnd = joinedWidth != null,
-        square = joinedWidth == null && LocalFullWidthComponents.current,
         button = {
             if (joinedWidth != null) {
                 JoinedAction(joinedWidth, true, false, click = onClick, hold = hold, content = icon)

@@ -367,7 +367,6 @@ internal fun QuickMessageButton(
     ComposerMenu(
         expanded = expanded,
         onDismiss = { expanded = false },
-        joinedEnd = joinedWidth != null && !last,
         button = {
             val click = { expanded = !expanded }
             val hold = {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import me.rerere.rikkahub.data.model.FloatingBarItem
@@ -95,6 +99,7 @@ internal fun ChatInputContainer(
         }
     }
     val mounted = expanded || t > 0f
+    val surfaceBounds = remember { ComposerSurfaceBounds() }
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             val wheelRadius = minOf(132.dp, (maxWidth - FabSize) / 2).coerceAtLeast(1.dp)
@@ -103,6 +108,13 @@ internal fun ChatInputContainer(
             val bounds = if (!floating) Modifier else Modifier.fabInset(inset)
             Surface(
                 modifier = bounds.clip(shape)
+                    .onGloballyPositioned { coords ->
+                        val position = coords.positionInWindow()
+                        surfaceBounds.rect = Rect(
+                            position.x, position.y,
+                            position.x + coords.size.width, position.y + coords.size.height,
+                        )
+                    }
                     .then(if (mounted) Modifier.chatInputHaze(haze, settings, color, shape) else Modifier),
                 shape = shape,
                 border = if (floating) BorderStroke(1.5.dp, border.copy(alpha = t)) else BorderStroke(1.dp, border.copy(alpha = 0.5f)),
@@ -118,8 +130,10 @@ internal fun ChatInputContainer(
                     },
                 ) {
                     if (mounted) {
-                        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
-                            editor(expanded && armed && progress == 1f)
+                        CompositionLocalProvider(LocalComposerSurfaceBounds provides surfaceBounds) {
+                            Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
+                                editor(expanded && armed && progress == 1f)
+                            }
                         }
                     }
                 }

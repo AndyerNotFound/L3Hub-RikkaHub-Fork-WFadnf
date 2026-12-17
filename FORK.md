@@ -1947,3 +1947,22 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
 - **版本号**：本次只合代码，`versionCode` / `versionName`（402 / `L.3.3.1.7`）未动。
 - **验证**：本机不编译，静态自检覆盖残留冲突标记、括号配平、`R.string` 引用完整性、
   `libs.versions.toml` 的 `version.ref` 定义、导入去重；行为验证走 CI 单测（push 即触发）。
+
+## 输入栏菜单与用量条的过渡收口（2026-12-17）
+
+- **输入栏两个菜单（加号 / 快捷消息）从容器上长出来**：`ComposerMenu` 改为从
+  `ChatInputContainer` 的外框顶边向上长出面板，面板底边贴着容器顶边、不再盖住输入框；
+  外壳形状由容器顶边那条线向目标圆角面板插值，颜色从输入栏底色过渡到菜单底色。
+  输入框与菜单共用一条 `280ms` 固定节奏（`ComposerMenuDurationMillis`），
+  中途反向从当前速度接着走（不再把 `initialVelocity` 归零）；收起也走同一段动画，
+  外部把 `expanded` 置 false 时先播完退场再卸载，不再瞬间消失。
+  按钮本体不再随进度淡出，全程留在原位。
+  `ComposerSurfaceBounds` / `LocalComposerSurfaceBounds` 在 `ChatInputContainer` 里
+  用 `positionInWindow()` 记录容器矩形；没有容器信息时（单测与其它调用点）保留原按钮锚点算法。
+- **Token 用量条不再依赖占位是否还在组合里**：`UsageMeterPlacement` 去掉按占位宽度
+  `meterPlacement.width > 0` 才挂载的门槛，宽度改用列表同一份水平留白；
+  最后一条助手消息在视口内时继续按占位测得的槽位走，滚出视口后按它在视口下方
+  吸底、在视口上方随内容离开——消息被 LazyColumn 回收也不会让用量条突然消失。
+- **验证**：`tools/tests` 全部 180 条通过（含更新后的 `test_chat_token_meter`）；
+  Kotlin 单测 `ComposerMenuPositionTest` 更新为容器锚点与连续曲线断言。
+  本机不编译，编译与单测走 CI。

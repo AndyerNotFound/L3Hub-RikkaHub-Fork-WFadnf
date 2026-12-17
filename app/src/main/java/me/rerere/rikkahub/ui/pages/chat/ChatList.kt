@@ -637,8 +637,9 @@ private fun ChatListNormal(
         // 顶部留白放进 contentPadding，让消息可以滚动到透明标题栏下面
         // 全宽组件：左右不再留白，气泡/卡片的边缘直接对齐屏幕；
         // 刘海和侧边系统栏的安全区照样让出来
+        val contentHorizontalPadding = adaptiveHorizontalPaddingValue(ChatMessageMargin) + fullWidthHorizontalInset()
         val listContentPadding = PaddingValues(
-            horizontal = adaptiveHorizontalPaddingValue(ChatMessageMargin) + fullWidthHorizontalInset(),
+            horizontal = contentHorizontalPadding,
             vertical = 16.dp,
         ) + PaddingValues(
             top = innerPadding.calculateTopPadding(),
@@ -879,17 +880,28 @@ private fun ChatListNormal(
                 )
             }
             }
-            if (usageMeter != null && lastAssistantIndex >= 0 && meterPlacement.width > 0) {
+            if (usageMeter != null && lastAssistantIndex >= 0) {
                 val latestMessage = conversation.messageNodes[lastAssistantIndex].currentMessage
+                val anchorNodeId = conversation.messageNodes[lastAssistantIndex].id
                 val statsMessages = conversation.currentMessages
-                val meterWidth = with(density) { meterPlacement.width.toDp() }
-                Box(
-                    modifier = Modifier
-                        .offset { meterPlacement.offset(dockInsetPx) }
-                        .width(meterWidth)
-                        .onSizeChanged { meterPlacement.contentHeight = it.height },
-                ) {
-                    usageMeter(latestMessage, statsMessages)
+                Box(Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset {
+                                val info = state.layoutInfo
+                                val visible = info.visibleItemsInfo.any { it.key == anchorNodeId }
+                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                meterPlacement.offset(
+                                    dockInsetPx = dockInsetPx,
+                                    anchorVisible = visible,
+                                    anchorBelow = !visible && lastAssistantIndex > lastVisible,
+                                )
+                            }
+                            .onSizeChanged { meterPlacement.contentHeight = it.height },
+                    ) {
+                        usageMeter(latestMessage, statsMessages)
+                    }
                 }
             }
         }
