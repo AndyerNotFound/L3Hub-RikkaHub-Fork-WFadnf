@@ -217,6 +217,21 @@ fun motionFloatAsState(
 )
 
 /**
+ * 固定节奏的浮点状态动画：宽度跟着内容走的槽位，默认空间弹簧会过冲，
+ * 只能取固定时长。关闭动效时由 [rememberFixedSpec] 直接跳变。
+ */
+@Composable
+fun motionFloatAsState(
+    targetValue: Float,
+    durationMillis: Int,
+    label: String = "motion",
+): State<Float> = animateFloatAsState(
+    targetValue = targetValue,
+    animationSpec = rememberFixedSpec(durationMillis),
+    label = label,
+)
+
+/**
  * 比默认更紧的状态动画：选中项挤开、按压缩放这类手指底下的小位移。
  *
  * 与 [rememberFastSpatialSpec] 同档，别用 default：默认弹簧在 1.0 → 1.3 这种
