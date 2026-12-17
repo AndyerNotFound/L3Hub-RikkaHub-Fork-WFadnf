@@ -27,7 +27,7 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('stats.total.promptTokens', self.source)
         self.assertIn('stats.total.completionTokens', self.source)
         water = (AI / 'FabWater.kt').read_text()
-        self.assertIn('data.running && LocalAnimationsEnabled.current', water)
+        self.assertIn('info.running && LocalAnimationsEnabled.current', water)
         self.assertNotIn('completionTokens', water)
 
     def test_usage_board_uses_two_columns_with_performance_stats(self):

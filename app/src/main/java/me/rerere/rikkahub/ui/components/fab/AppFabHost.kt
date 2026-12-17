@@ -1,6 +1,11 @@
 package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -102,6 +107,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val t = if (composer == null) 0f else progress.coerceIn(0f, 1f)
     var holding by remember(claim?.owner) { mutableStateOf(false) }
     val wheelState = remember(claim?.owner) { FabWheelState() }
+    val lastSides = remember { arrayOfNulls<AppFabSpec>(1) }
     val round = (holding && composer != null) || composer?.microphone == true
     val side by animateDpAsState(when {
         round -> 72.dp
@@ -145,13 +151,21 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             wheelItems.indexOfFirst { it.icon == side.icon && it.label == side.label }
         }.orEmpty()
         val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
-        if (spec != null && spec.sides.size == 4) {
-            Box(Modifier.align(Alignment.BottomCenter)
+        val hasSides = spec != null && spec.sides.size == 4
+        if (hasSides) lastSides[0] = spec
+        val sideSpec = if (hasSides) spec else lastSides[0]
+        // 四个侧键随页面淡入淡出 / 收放，不硬切消失
+        AnimatedVisibility(
+            visible = visible && hasSides,
+            enter = fadeIn(rememberFixedSpec(180)) + scaleIn(rememberFixedSpec(180), initialScale = 0.86f),
+            exit = fadeOut(rememberFixedSpec(160)) + scaleOut(rememberFixedSpec(160), targetScale = 0.86f),
+            modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
-                .graphicsLayer { translationY = hide * size.height; alpha = 1f - hide }
-                .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})) {
+                .graphicsLayer { translationY = hide * size.height },
+        ) {
+            if (sideSpec != null && sideSpec.sides.size == 4) {
                 StripWithSides(
-                    spec,
+                    sideSpec,
                     enabled = interactive,
                     holding = holding,
                     wheelCenters = wheelTargets,
@@ -211,6 +225,12 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                             key(claim?.owner) {
                                 if (!interactive) Modifier else fabHit(
                                     claim?.owner, spec, composer, fabSize, wheelRadius, wheelState,
+                                    onPick = wheelPick@{ offset ->
+                                        val bounds = state.fabBounds ?: return@wheelPick
+                                        val half = with(density) { wheelDiameter.toPx() } / 2f
+                                        val c = bounds.center + offset
+                                        state.wheelPick = Rect(c.x - half, c.y - half, c.x + half, c.y + half)
+                                    },
                                 ) { holding = it }
                             }
                         }
@@ -296,10 +316,10 @@ private fun FabFace(
 @Composable
 private fun fabHit(
     owner: Any?, spec: AppFabSpec, composer: FabComposer?, size: Dp, radius: Dp,
-    wheel: FabWheelState, holding: (Boolean) -> Unit,
+    wheel: FabWheelState, onPick: (Offset) -> Unit = {}, holding: (Boolean) -> Unit,
 ): Modifier = if (spec.wheel.isNotEmpty() || (composer?.onHold != null && !composer.microphone)) {
     fabWheelGesture(owner, spec.wheel, size, radius, composer?.voiceLabel.orEmpty(), spec.onClick,
-        composer?.onHold, composer?.capture, holding, wheel)
+        composer?.onHold, composer?.capture, holding, wheel, onPick)
 } else {
     Modifier.combinedClickable(role = Role.Button, onClick = spec.onClick, onLongClick = composer?.onHold)
 }

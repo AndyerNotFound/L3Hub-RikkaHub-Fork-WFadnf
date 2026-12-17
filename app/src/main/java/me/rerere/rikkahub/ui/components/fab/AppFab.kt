@@ -168,6 +168,9 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     /** 现在这条 FAB 在窗口里的矩形，容器变换拿它当起点。 */
     var fabBounds: Rect? by mutableStateOf(null)
 
+    /** 刚从轮盘里点中的那一格在窗口里的矩形；容器变换从它开始，不再从 FAB 开始。 */
+    var wheelPick: Rect? by mutableStateOf(null)
+
     internal fun present(
         owner: Any, spec: AppFabSpec, screen: Any = Unit,
         anchor: FabAnchor? = null, composer: FabComposer? = null,

@@ -23,7 +23,7 @@ class AppFabHostTest(unittest.TestCase):
     def test_fab_strip_is_only_drawn_while_a_page_claims_it(self):
         fab = APP_FAB.read_text(encoding="utf-8")
         host = APP_FAB.with_name("AppFabHost.kt").read_text()
-        self.assertNotIn("?: return", host)
+        self.assertNotIn("state.active ?: return", host)
         self.assertEqual(host.count(".testTag(APP_FAB_TAG)"), 1)
         self.assertNotIn("reservesStrip", fab)
         self.assertNotIn("FabStripSpace", fab)

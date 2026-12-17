@@ -152,7 +152,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val appFab = LocalAppFab.current
     // 从 FAB 轮盘打开的页面从 FAB 的矩形展开，不用硬切
     fun openFromFab(screen: Screen) {
-        fabReveal.start(screen, appFab.fabBounds)
+        fabReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
         navController.navigate(screen)
     }
 

@@ -1089,7 +1089,7 @@ private fun ChatPageContent(
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item, source ->
                 fun open(screen: Screen) {
-                    wheelReveal.start(screen, appFab.fabBounds)
+                    wheelReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
                     state.navController.navigate(screen)
                 }
                 when (item) {

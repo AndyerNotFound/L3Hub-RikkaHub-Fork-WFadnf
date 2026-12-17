@@ -64,6 +64,7 @@ internal fun fabWheelGesture(
     capture: (() -> (() -> Unit)?)?,
     holding: (Boolean) -> Unit,
     wheel: FabWheelState,
+    onPick: (Offset) -> Unit = {},
 ): Modifier {
     val latestCapture by rememberUpdatedState(capture)
     val onTap by rememberUpdatedState(tap)
@@ -124,7 +125,10 @@ internal fun fabWheelGesture(
                     wheel.selected = index
                     change.consume()
                     if (!change.pressed) {
-                        if (index != null) latestItems.getOrNull(index)?.onClick?.invoke()
+                        if (index != null) {
+                            onPick(centers[index])
+                            latestItems.getOrNull(index)?.onClick?.invoke()
+                        }
                         break
                     }
                 }
