@@ -416,9 +416,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     )
 
     val revealModifier = rememberNewChatRevealModifier(id)
+    val composerOverlay = remember { me.rerere.rikkahub.ui.components.ai.ComposerOverlayState() }
     CompositionLocalProvider(
         LocalNewChatTransform provides transform,
         LocalToolDetailHost provides toolDetailHost,
+        me.rerere.rikkahub.ui.components.ai.LocalComposerOverlay provides composerOverlay,
     ) {
         Box(modifier = Modifier.fillMaxSize().then(revealModifier)) {
         if (imMode) {
@@ -534,6 +536,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             }
         }
         ToolDetailSidePanel(host = toolDetailHost)
+        composerOverlay.panel?.let { me.rerere.rikkahub.ui.components.ai.ComposerMenuLayer(it) }
         }
     }
 }

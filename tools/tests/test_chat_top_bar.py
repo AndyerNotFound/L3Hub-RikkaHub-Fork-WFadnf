@@ -87,7 +87,7 @@ class ChatTopBarTest(unittest.TestCase):
     def test_fixed_attachment_actions_have_a_short_press_fallback(self):
         ai = UI / "components/ai"
         menu = (ai / "ComposerMenu.kt").read_text()
-        self.assertLess(menu.index(".verticalScroll("), menu.index("content(afterClose)"))
+        self.assertLess(menu.index(".verticalScroll("), menu.index("panel.content {"))
         more = (ai / "MoreFeatures.kt").read_text()
         self.assertLess(more.index("fixedActions?.invoke(afterClose)"), more.index("items.forEachIndexed"))
         files = (ai / "FilesPicker.kt").read_text()

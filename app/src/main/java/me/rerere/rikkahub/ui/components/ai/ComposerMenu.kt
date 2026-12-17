@@ -24,6 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -83,6 +87,23 @@ internal class ComposerSurfaceBounds {
 
 internal val LocalComposerSurfaceBounds = compositionLocalOf<ComposerSurfaceBounds?> { null }
 
+/** 输入栏菜单的同一窗口覆盖层：菜单挂在聊天页根 Box 上，不再开 Popup 窗口。 */
+@androidx.compose.runtime.Stable
+internal class ComposerOverlayState {
+    var panel by mutableStateOf<ComposerMenuPanel?>(null)
+}
+
+internal val LocalComposerOverlay = compositionLocalOf<ComposerOverlayState?> { null }
+
+@androidx.compose.runtime.Stable
+internal class ComposerMenuPanel(
+    val progress: Animatable<Float, AnimationVector1D>,
+) {
+    var onClosed: ((() -> Unit)?) -> Unit = {}
+    var content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit = {}
+    var buttonRect by mutableStateOf<Rect?>(null)
+}
+
 @Composable
 internal fun PresetMenuGroup(
     messages: List<QuickMessage>,
@@ -131,37 +152,26 @@ internal class ComposerMenuPosition(
     }
 }
 
-/**
- * 菜单外壳从输入容器顶边那条线向上长成完整面板：
- * 底边不动、顶边往上提，上方圆角从输入容器的圆角过渡到菜单形状自己的圆角。
- */
+/** 容器变换：从按钮自己的矩形长成菜单的圆角面板。 */
 private class MenuGrowShape(
-    val origin: IntRect,
+    val origin: Rect,
     val target: Shape,
     val fraction: Float,
-    val originCornerPx: Float,
+    val cornerPx: Float,
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val end = target.createOutline(size, layoutDirection, density)
-        if (fraction >= 1f) return end
-        if (end is Outline.Generic) {
-            val top = size.height * (1f - fraction)
-            val frame = target.createOutline(Size(size.width, size.height - top), layoutDirection, density)
-            return Outline.Generic(Path().apply {
-                addOutline(frame)
-                translate(Offset(0f, top))
-            })
-        }
-        val finish = if (end is Outline.Rounded) end.roundRect else RoundRect(Rect(Offset.Zero, size), CornerRadius.Zero)
-        val left = origin.left.toFloat().coerceIn(0f, size.width)
-        val right = origin.right.toFloat().coerceIn(0f, size.width)
-        val edge = origin.top.toFloat().coerceIn(0f, size.height)
-        val corner = CornerRadius(originCornerPx)
-        val start = RoundRect(
-            Rect(left, edge, right, edge),
-            corner, corner, CornerRadius.Zero, CornerRadius.Zero,
+        if (fraction >= 1f) return target.createOutline(size, layoutDirection, density)
+        val t = fraction.coerceIn(0f, 1f)
+        val endCorner = (target.createOutline(size, layoutDirection, density) as? Outline.Rounded)
+            ?.roundRect?.topLeftCornerRadius?.x ?: 0f
+        val rect = Rect(
+            androidx.compose.ui.geometry.lerp(origin.left, 0f, t),
+            androidx.compose.ui.geometry.lerp(origin.top, 0f, t),
+            androidx.compose.ui.geometry.lerp(origin.right, size.width, t),
+            androidx.compose.ui.geometry.lerp(origin.bottom, size.height, t),
         )
-        return Outline.Rounded(lerp(start, finish, fraction))
+        val radius = androidx.compose.ui.geometry.lerp(origin.height.coerceAtMost(origin.width) / 2f, endCorner, t)
+        return Outline.Rounded(RoundRect(rect, CornerRadius(radius)))
     }
 }
 
@@ -178,6 +188,17 @@ internal fun ComposerMenu(
     var mounted by remember { mutableStateOf(expanded) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val spec = rememberFixedSpec<Float>(ComposerMenuDurationMillis)
+    val overlay = LocalComposerOverlay.current
+    var buttonRect by remember { mutableStateOf<Rect?>(null) }
+    val panel = remember { ComposerMenuPanel(progress) }
+    val latestContent by androidx.compose.runtime.rememberUpdatedState(content)
+    val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    panel.onClosed = { action ->
+        if (action != null) pending = action
+        latestDismiss.value()
+    }
+    panel.content = latestContent
+    panel.buttonRect = buttonRect
     LaunchedEffect(expanded) {
         if (expanded) {
             mounted = true
@@ -191,83 +212,88 @@ internal fun ComposerMenu(
             action?.invoke()
         }
     }
-    Box {
-        button()
-        if (mounted) {
-            ComposerMenuPopup(
-                progress = progress,
-                onClosed = { action ->
-                    if (action != null) pending = action
-                    onDismiss()
-                },
-                content = content,
-            )
+    androidx.compose.runtime.SideEffect {
+        if (overlay != null) {
+            if (mounted) overlay.panel = panel
+            else if (overlay.panel === panel) overlay.panel = null
         }
+    }
+    androidx.compose.runtime.DisposableEffect(overlay, panel) {
+        onDispose {
+            if (overlay?.panel === panel) overlay?.panel = null
+        }
+    }
+    Box(Modifier.onGloballyPositioned { buttonRect = it.boundsInWindow() }) {
+        button()
     }
 }
 
+/** 同一窗口内画的菜单层：从按钮的矩形做容器变换长到菜单形状，底边贴着输入容器顶边。 */
 @Composable
-private fun ComposerMenuPopup(
-    progress: Animatable<Float, AnimationVector1D>,
-    onClosed: ((() -> Unit)?) -> Unit,
-    content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
-) {
+internal fun ComposerMenuLayer(panel: ComposerMenuPanel) {
     val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
     val window = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
     val safe = IntRect(
-        insets.getLeft(density, direction), insets.getTop(density),
-        window.width - insets.getRight(density, direction), window.height - insets.getBottom(density),
+        insets.getLeft(density, LayoutDirection.Ltr), insets.getTop(density),
+        window.width - insets.getRight(density, LayoutDirection.Ltr), window.height - insets.getBottom(density),
     )
-    val margin = with(density) { MessageMenuMargin.roundToPx() }
-    val surfaceBounds = LocalComposerSurfaceBounds.current
-    val container = surfaceBounds?.rect?.let { rect ->
-        IntRect(
-            rect.left.roundToInt(), rect.top.roundToInt(),
-            rect.right.roundToInt(), rect.bottom.roundToInt(),
-        )
-    }
-    var origin by remember { mutableStateOf<IntRect?>(null) }
-    val position = remember(safe, margin, container) {
-        ComposerMenuPosition(safe, margin, container = { container }) { origin = it }
-    }
-    // Keep the IME attached to the editor. Back now belongs to the host window.
-    BackHandler { onClosed(null) }
-    val width = with(density) { minOf(MessageMenuMaxWidth, (safe.width - 2 * margin).coerceAtLeast(1).toDp()) }
-    val height = with(density) { minOf(window.height.toDp() * 0.6f, (safe.height - 2 * margin).coerceAtLeast(1).toDp()) }
-    Popup(
-        popupPositionProvider = position,
-        onDismissRequest = { onClosed(null) },
-        properties = PopupProperties(focusable = false),
-    ) {
-        val target = MaterialTheme.shapes.extraLarge
-        val cornerPx = with(density) { ComposerMenuOriginCorner.toPx() }
-        val originRect = origin
-        val shown = if (originRect == null) 0f else progress.value.coerceIn(0f, 1f)
-        val menuColor = MaterialTheme.colorScheme.surfaceContainer
-        val composerColor = LocalUiSlots.current.inputBar
-        val surfaceColor = lerpColor(composerColor, menuColor, shown)
-        val reveal = composerMenuContentAlpha(shown)
-        val rise = with(density) { 20.dp.toPx() }
-        val afterClose: (() -> Unit) -> Unit = { action -> onClosed(action) }
-        ActionMenuSurface(
-            modifier = Modifier.padding(MessageMenuMargin).width(width).heightIn(max = height)
-                .graphicsLayer { alpha = composerMenuSurfaceAlpha(shown) },
-            shape = if (originRect == null) target else MenuGrowShape(originRect, target, shown, cornerPx),
-            color = surfaceColor,
+    val marginPx = with(density) { MessageMenuMargin.roundToPx() }
+    val widthPx = with(density) { minOf(MessageMenuMaxWidth, (safe.width - 2 * marginPx).coerceAtLeast(1).toDp()).roundToPx() }
+    val maxHeightPx = with(density) { minOf(window.height.toDp() * 0.6f, (safe.height - 2 * marginPx).coerceAtLeast(1).toDp()).roundToPx() }
+    val shown = panel.progress.value.coerceIn(0f, 1f)
+    BackHandler { panel.onClosed(null) }
+    // 点外面收起（透明遮罩，只有点击，没有样式）
+    Box(
+        Modifier.fillMaxSize().clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+        ) { panel.onClosed(null) },
+    )
+    val buttonRect = panel.buttonRect ?: return
+    val container = LocalComposerSurfaceBounds.current?.rect
+    val centerX = container?.center?.x ?: buttonRect.center.x
+    val baseline = (container?.top ?: buttonRect.top) + marginPx
+    var surfaceTopLeft by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.layout { measurable, constraints ->
+                val p = measurable.measure(Constraints(maxWidth = widthPx, maxHeight = maxHeightPx))
+                val x = (centerX - p.width / 2f).roundToInt()
+                    .coerceIn(safe.left, (window.width - safe.right - p.width).coerceAtLeast(safe.left))
+                val y = (baseline - p.height).roundToInt()
+                    .coerceIn(safe.top, (window.height - safe.bottom - p.height).coerceAtLeast(safe.top))
+                layout(p.width, p.height) { p.place(x, y) }
+            },
         ) {
-            Column(
+            val target = MaterialTheme.shapes.extraLarge
+            val surfaceColor = androidx.compose.ui.graphics.lerp(
+                LocalUiSlots.current.inputBar,
+                MaterialTheme.colorScheme.surfaceContainer,
+                shown,
+            )
+            val reveal = composerMenuContentAlpha(shown)
+            val rise = with(density) { 20.dp.toPx() }
+            val originLocal = Rect(
+                buttonRect.left - surfaceTopLeft.x, buttonRect.top - surfaceTopLeft.y,
+                buttonRect.right - surfaceTopLeft.x, buttonRect.bottom - surfaceTopLeft.y,
+            )
+            ActionMenuSurface(
                 modifier = Modifier.fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = reveal
-                        translationY = (1f - shown) * rise
-                    }
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .onGloballyPositioned { surfaceTopLeft = it.positionInWindow() }
+                    .graphicsLayer { alpha = composerMenuSurfaceAlpha(shown) },
+                shape = MenuGrowShape(originLocal, target, shown, with(density) { ComposerMenuOriginCorner.toPx() }),
+                color = surfaceColor,
             ) {
-                content(afterClose)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .graphicsLayer { alpha = reveal; translationY = (1f - shown) * rise }
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    panel.content { action -> panel.onClosed(action) }
+                }
             }
         }
     }
