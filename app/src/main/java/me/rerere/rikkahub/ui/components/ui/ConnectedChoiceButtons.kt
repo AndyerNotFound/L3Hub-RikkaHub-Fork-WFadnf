@@ -43,7 +43,7 @@ import me.rerere.rikkahub.ui.theme.motionFastFloatAsState
 @Composable
 fun <T> ConnectedChoiceButtons(
     options: List<T>,
-    selected: T,
+    selected: T?,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     // 未选中按钮的底色，要和所在容器的底色拉开

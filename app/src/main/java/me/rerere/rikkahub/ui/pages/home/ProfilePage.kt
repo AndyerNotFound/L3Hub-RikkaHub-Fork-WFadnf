@@ -73,6 +73,8 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.useEditState
+import me.rerere.rikkahub.ui.pages.stats.StatsHeatmapCard
+import me.rerere.rikkahub.ui.pages.stats.StatsVM
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
@@ -83,6 +85,8 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
     val settings = LocalSettings.current
     val navController = LocalNavController.current
     val openSettings = rememberSettingsLauncher()
+    val statsVm: StatsVM = koinViewModel()
+    val stats by statsVm.stats.collectAsStateWithLifecycle()
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val onUpdateDisplaySetting = vm::updateDisplaySetting
     val nicknameEditState = useEditState<String> { nickname ->
@@ -179,6 +183,13 @@ fun ProfilePage(vm: ProfileVM = koinViewModel()) {
                     headlineContent = { Text(stringResource(R.string.settings)) },
                 )
             }
+        }
+
+        item(key = "heatmap") {
+            StatsHeatmapCard(
+                requestsPerDay = stats.requestsPerDay,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 

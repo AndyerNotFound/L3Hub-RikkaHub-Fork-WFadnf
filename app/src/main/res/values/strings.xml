@@ -2226,10 +2226,12 @@
   <string name="chat_message_usage_destination_cached">Cache hit</string>
   <string name="chat_message_usage_destination_hint">Breakdown is estimated from message content; totals come from upstream usage</string>
   <string name="stats_page_usage_title">Token usage</string>
+  <string name="stats_page_range_1d">1 day</string>
   <string name="stats_page_range_7d">7 days</string>
   <string name="stats_page_range_30d">30 days</string>
   <string name="stats_page_range_90d">90 days</string>
   <string name="stats_page_range_all">All</string>
+  <string name="stats_page_range_custom">Select dates</string>
   <string name="stats_page_cache_hit_rate">Cache hit rate</string>
   <string name="stats_page_usage_daily">Daily usage</string>
   <string name="stats_page_usage_monthly">Monthly usage</string>

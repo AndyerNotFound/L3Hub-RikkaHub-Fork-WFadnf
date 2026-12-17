@@ -1,35 +1,37 @@
 package me.rerere.rikkahub.ui.pages.stats
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Calendar03
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.hugeicons.stroke.Message01
@@ -80,7 +83,6 @@ import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.modifier.MotionScrollSwap
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
@@ -94,13 +96,9 @@ import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 // 排行里单独列出的条目数，其余并成「其他」
 private const val RANKING_LIMIT = 8
@@ -110,6 +108,8 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val range by vm.range.collectAsStateWithLifecycle()
+    val customRange by vm.customRange.collectAsStateWithLifecycle()
+    val usageLoading by vm.usageLoading.collectAsStateWithLifecycle()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
@@ -174,31 +174,19 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
         },
         containerColor = CustomColors.topBarColors.containerColor,
     ) { padding ->
-        MotionScrollSwap(
-            targetState = stats.isLoading,
+        StatsContent(
+            stats = stats,
+            usage = usage,
+            range = range,
+            customRange = customRange,
+            usageLoading = usageLoading,
+            onRangeChange = vm::setRange,
+            onCustomRangeChange = vm::setCustomRange,
+            graphicsLayer = graphicsLayer,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            enterTravel = 24.dp,
-            label = "stats_body",
-        ) { loading ->
-            if (loading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                StatsContent(
-                    stats = stats,
-                    usage = usage,
-                    range = range,
-                    onRangeChange = vm::setRange,
-                    graphicsLayer = graphicsLayer,
-                )
-            }
-        }
+        )
     }
 
     if (showExportDialog) {
@@ -238,26 +226,28 @@ private fun StatsContent(
     stats: AppStats,
     usage: UsageStats?,
     range: UsageRange,
+    customRange: ClosedRange<LocalDate>?,
+    usageLoading: Boolean,
     onRangeChange: (UsageRange) -> Unit,
+    onCustomRangeChange: (ClosedRange<LocalDate>) -> Unit,
     graphicsLayer: GraphicsLayer,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = modifier.verticalScroll(rememberScrollState()),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawWithContent {
-                    graphicsLayer.record { this@drawWithContent.drawContent() }
+                    graphicsLayer.record { drawContent() }
                     drawLayer(graphicsLayer)
                 }
                 .background(CustomColors.topBarColors.containerColor)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            HeatmapCard(
+            StatsHeatmapCard(
                 requestsPerDay = stats.requestsPerDay,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
@@ -267,21 +257,17 @@ private fun StatsContent(
             )
             UsageHeader(
                 range = range,
+                customRange = customRange,
+                loading = stats.isLoading || usageLoading,
                 onRangeChange = onRangeChange,
+                onCustomRangeChange = onCustomRangeChange,
                 modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp),
             )
-            MotionScrollSwap(
-                targetState = usage,
-                modifier = Modifier.fillMaxWidth(),
-                enterTravel = 40.dp,
-                label = "stats_usage",
-            ) { current ->
-                if (current != null) {
-                    UsageCards(
-                        usage = current,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            usage?.let { current ->
+                UsageCards(
+                    usage = current,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -327,179 +313,9 @@ private fun UsageCards(usage: UsageStats, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.stats_page_heatmap_title), style = MaterialTheme.typography.titleMedium)
-
-            ChatHeatmap(requestsPerDay = requestsPerDay)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.stats_page_heatmap_less),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(2.dp))
-                listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { alpha ->
-                    HeatmapCell(alpha = alpha, sizeDp = 10)
-                }
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    text = stringResource(R.string.stats_page_heatmap_more),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
-    val today = LocalDate.now()
-    val startSunday = today
-        .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
-        .minusWeeks(52)
-
-    val numWeeks = 53
-    val activeCounts = requestsPerDay.values.filter { it > 0 }.sorted()
-    val q1 = activeCounts.getOrElse((activeCounts.size * 0.25).toInt()) { 1 }
-    val q2 = activeCounts.getOrElse((activeCounts.size * 0.50).toInt()) { 2 }
-    val q3 = activeCounts.getOrElse((activeCounts.size * 0.75).toInt()) { 3 }
-    val cellSize = 11.dp
-    val cellSpacing = 2.dp
-    // Month label row height
-    val monthLabelHeight = 14.dp
-
-    // Day-of-week labels (only Mon/Wed/Fri to save space, Sun=0)
-    val dowLabels = listOf(
-        "",
-        stringResource(R.string.stats_page_dow_mon),
-        "",
-        stringResource(R.string.stats_page_dow_wed),
-        "",
-        stringResource(R.string.stats_page_dow_fri),
-        ""
-    )
-
-    // Shared scroll state so month labels + grid scroll together
-    val scrollState = rememberScrollState(initial = Int.MAX_VALUE)
-
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Fixed left column: spacer for month label row + DOW labels
-        Column(
-            modifier = Modifier.width(12.dp),
-            verticalArrangement = Arrangement.spacedBy(cellSpacing),
-        ) {
-            Spacer(Modifier.height(monthLabelHeight + 2.dp))
-            dowLabels.forEach { label ->
-                Box(
-                    modifier = Modifier.size(cellSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (label.isNotEmpty()) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.7,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Scrollable area: month labels + heatmap grid share one scroll state
-        Column(
-            modifier = Modifier.horizontalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            // Month labels row
-            Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                for (weekIdx in 0 until numWeeks) {
-                    val weekStart = startSunday.plusDays((weekIdx * 7).toLong())
-                    val labelDate = (0..6)
-                        .map { weekStart.plusDays(it.toLong()) }
-                        .firstOrNull { it.dayOfMonth == 1 }
-                    Box(
-                        modifier = Modifier
-                            .width(cellSize)
-                            .height(monthLabelHeight),
-                        contentAlignment = Alignment.BottomStart,
-                    ) {
-                        if (labelDate != null) {
-                            Text(
-                                text = if (labelDate.monthValue == 1) {
-                                    labelDate.year.toString()
-                                } else {
-                                    labelDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                                },
-                                modifier = Modifier.wrapContentWidth(unbounded = true),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.75,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                softWrap = false,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Heatmap grid
-            Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                for (weekIdx in 0 until numWeeks) {
-                    Column(verticalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                        for (dow in 0..6) {
-                            val date = startSunday.plusDays((weekIdx * 7 + dow).toLong())
-                            val isFuture = date.isAfter(today)
-                            val count = if (isFuture) 0 else (requestsPerDay[date] ?: 0)
-                            val alpha = when {
-                                isFuture -> -1f
-                                count == 0 -> 0f
-                                count <= q1 -> 0.25f
-                                count <= q2 -> 0.5f
-                                count <= q3 -> 0.75f
-                                else -> 1f
-                            }
-                            HeatmapCell(alpha = alpha, sizeDp = cellSize.value.toInt())
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeatmapCell(alpha: Float, sizeDp: Int) {
-    val color = when {
-        alpha < 0f -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f) // future
-        alpha == 0f -> MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.primary.copy(alpha = alpha)
-    }
-    Box(
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(color)
-    )
-}
-
-@Composable
 private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
+    val countFormat: (Float) -> String = { value -> formatCount(value.toLong(), binaryUnits) }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -513,12 +329,16 @@ private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
                 icon = HugeIcons.ChartColumn,
                 label = stringResource(R.string.stats_page_total_conversations),
                 value = formatCount(stats.totalConversations.toLong(), binaryUnits),
+                counterValue = stats.totalConversations.toFloat(),
+                counterFormat = countFormat,
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 icon = HugeIcons.Message01,
                 label = stringResource(R.string.stats_page_total_messages),
                 value = formatCount(stats.totalMessages.toLong(), binaryUnits),
+                counterValue = stats.totalMessages.toFloat(),
+                counterFormat = countFormat,
             )
         }
         StatCard(
@@ -526,38 +346,89 @@ private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
             icon = HugeIcons.Rocket01,
             label = stringResource(R.string.stats_page_launch_count),
             value = formatCount(stats.launchCount.toLong(), binaryUnits),
+            counterValue = stats.launchCount.toFloat(),
+            counterFormat = countFormat,
         )
     }
 }
 
 // 时间范围放在所有用量卡片上方，只有这一处筛选
 @Composable
-private fun UsageHeader(range: UsageRange, onRangeChange: (UsageRange) -> Unit, modifier: Modifier = Modifier) {
+private fun UsageHeader(
+    range: UsageRange,
+    customRange: ClosedRange<LocalDate>?,
+    loading: Boolean,
+    onRangeChange: (UsageRange) -> Unit,
+    onCustomRangeChange: (ClosedRange<LocalDate>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.stats_page_usage_title),
-            style = MaterialTheme.typography.titleMediumEmphasized,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.stats_page_usage_title),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { showDatePicker = true }) {
+                Icon(
+                    imageVector = HugeIcons.Calendar03,
+                    contentDescription = stringResource(R.string.stats_page_range_custom),
+                )
+            }
+        }
         ConnectedChoiceButtons(
             options = UsageRange.entries,
-            selected = range,
+            selected = if (customRange == null) range else null,
             onSelect = onRangeChange,
         ) { option, selected ->
             ConnectedChoiceLabel(
                 text = stringResource(
                     when (option) {
+                        UsageRange.DAY -> R.string.stats_page_range_1d
                         UsageRange.WEEK -> R.string.stats_page_range_7d
                         UsageRange.MONTH -> R.string.stats_page_range_30d
-                        UsageRange.QUARTER -> R.string.stats_page_range_90d
                         UsageRange.ALL -> R.string.stats_page_range_all
                     }
                 ),
                 selected = selected,
             )
         }
+        if (customRange != null) {
+            AnimatedRefreshText(
+                text = "${customRange.start.format(dateFormatter)} – " +
+                    customRange.endInclusive.format(dateFormatter),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (loading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+            )
+        }
+    }
+    if (showDatePicker) {
+        val today = LocalDate.now()
+        val initial = customRange ?: range.days?.let { today.minusDays(it - 1L)..today }
+        StatsDateRangeDialog(
+            initialRange = initial,
+            onDismiss = { showDatePicker = false },
+            onSelect = {
+                showDatePicker = false
+                onCustomRangeChange(it)
+            },
+        )
     }
 }
 
@@ -577,6 +448,13 @@ private fun EmptyUsageCard(modifier: Modifier = Modifier) {
 private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
     val totals = usage.totals
+    val tokenFormat: (Float) -> String = { value -> formatTokens(value.toLong(), binaryUnits) }
+    val costFormat: (Float) -> String = { value -> value.toDouble().formatCost() }
+    val hitRate = if (totals.promptTokens > 0) {
+        totals.cachedTokens * 100.0 / totals.promptTokens
+    } else {
+        null
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -586,6 +464,8 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
             icon = HugeIcons.MoneyBag02,
             label = stringResource(R.string.stats_page_total_cost),
             value = if (usage.hasPricing) usage.totalCost.formatCost() else "—",
+            counterValue = if (usage.hasPricing) usage.totalCost.toFloat() else null,
+            counterFormat = costFormat,
             hint = stringResource(
                 if (usage.hasPricing) {
                     R.string.stats_page_cost_hint
@@ -603,12 +483,16 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 icon = HugeIcons.Upload02,
                 label = stringResource(R.string.stats_page_input_tokens),
                 value = formatTokens(totals.promptTokens, binaryUnits),
+                counterValue = totals.promptTokens.toFloat(),
+                counterFormat = tokenFormat,
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 icon = HugeIcons.Download04,
                 label = stringResource(R.string.stats_page_output_tokens),
                 value = formatTokens(totals.completionTokens, binaryUnits),
+                counterValue = totals.completionTokens.toFloat(),
+                counterFormat = tokenFormat,
             )
         }
         Row(
@@ -620,16 +504,16 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 icon = HugeIcons.Zap,
                 label = stringResource(R.string.stats_page_cached_tokens),
                 value = formatTokens(totals.cachedTokens, binaryUnits),
+                counterValue = totals.cachedTokens.toFloat(),
+                counterFormat = tokenFormat,
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 icon = HugeIcons.PercentCircle,
                 label = stringResource(R.string.stats_page_cache_hit_rate),
-                value = if (totals.promptTokens > 0) {
-                    "%.1f%%".format(totals.cachedTokens * 100.0 / totals.promptTokens)
-                } else {
-                    "-"
-                },
+                value = hitRate?.let { "%.1f%%".format(it) } ?: "-",
+                counterValue = hitRate?.toFloat(),
+                counterFormat = { "%.1f%%".format(it) },
             )
         }
     }
@@ -642,7 +526,11 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
-    var selectedIndex by rememberSaveable(usage.range) { mutableStateOf<Int?>(null) }
+    var selectedIndex by rememberSaveable(
+        usage.range,
+        usage.points.firstOrNull()?.date,
+        usage.points.lastOrNull()?.date,
+    ) { mutableStateOf<Int?>(null) }
     val selected = selectedIndex?.let { usage.points.getOrNull(it) }
     val dateFormatter = remember(usage.byMonth) {
         if (usage.byMonth) {
@@ -690,31 +578,38 @@ private fun UsageReadout(
     cost: Double,
 ) {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
+    val inputLabel = stringResource(R.string.chat_message_usage_input)
+    val cachedLabel = stringResource(R.string.chat_message_usage_cached)
+    val outputLabel = stringResource(R.string.chat_message_usage_output)
+    val costLabel = stringResource(R.string.stats_page_cost)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
+        AnimatedRefreshText(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = formatTokens(promptTokens + completionTokens, binaryUnits),
+        AnimatedCounterText(
+            value = (promptTokens + completionTokens).toFloat(),
+            format = { formatTokens(it.toLong(), binaryUnits) },
             style = MaterialTheme.typography.headlineSmall,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                R.string.chat_message_usage_input to promptTokens,
-                R.string.chat_message_usage_cached to cachedTokens,
-                R.string.chat_message_usage_output to completionTokens,
-            ).forEach { (label, tokens) ->
-                Text(
-                    text = "${stringResource(label)} ${formatTokens(tokens, binaryUnits)}",
+                inputLabel to promptTokens,
+                cachedLabel to cachedTokens,
+                outputLabel to completionTokens,
+            ).forEach { (itemLabel, tokens) ->
+                AnimatedCounterText(
+                    value = tokens.toFloat(),
+                    format = { "${itemLabel} ${formatTokens(it.toLong(), binaryUnits)}" },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (cost > 0) {
-                Text(
-                    text = "${stringResource(R.string.stats_page_cost)} ${cost.formatCost()}",
+                AnimatedCounterText(
+                    value = cost.toFloat(),
+                    format = { "$costLabel ${it.toDouble().formatCost()}" },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -744,6 +639,11 @@ private fun UsageColumnChart(
         indexes.map { it to textMeasurer.measure(points[it].date.format(xFormatter), labelStyle) }
     }
     val axisWidth = (yLabels.maxOfOrNull { it.size.width } ?: 0).toFloat()
+    val chartProgress = remember { Animatable(0f) }
+    LaunchedEffect(points, axisMax) {
+        chartProgress.snapTo(0f)
+        chartProgress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+    }
 
     Canvas(
         modifier = Modifier
@@ -783,9 +683,12 @@ private fun UsageColumnChart(
         val gap = minOf(2.dp.toPx(), slot * 0.3f)
         val barWidth = minOf(24.dp.toPx(), slot - gap).coerceAtLeast(1f)
         val radius = minOf(4.dp.toPx(), barWidth / 2)
+        val growth = chartProgress.value
         points.forEachIndexed { index, point ->
             if (point.totalTokens <= 0) return@forEachIndexed
-            val height = (point.totalTokens.toFloat() / axisMax * plotHeight).coerceAtLeast(1.dp.toPx())
+            val rawHeight = point.totalTokens.toFloat() / axisMax * plotHeight * growth
+            if (rawHeight <= 0f) return@forEachIndexed
+            val height = rawHeight.coerceAtLeast(1.dp.toPx())
             val left = plotLeft + slot * index + (slot - barWidth) / 2
             val color = if (selectedIndex == null || selectedIndex == index) {
                 colorScheme.primary
@@ -848,6 +751,11 @@ private fun UsagePieCard(models: List<ModelUsageItem>, modifier: Modifier = Modi
         MaterialTheme.colorScheme.secondaryContainer,
         MaterialTheme.colorScheme.outline,
     )
+    val pieProgress = remember { Animatable(0f) }
+    LaunchedEffect(rows) {
+        pieProgress.snapTo(0f)
+        pieProgress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+    }
 
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
@@ -868,22 +776,26 @@ private fun UsagePieCard(models: List<ModelUsageItem>, modifier: Modifier = Modi
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val stroke = 18.dp.toPx()
+                        val growth = pieProgress.value
                         var start = -90f
                         rows.forEachIndexed { index, row ->
                             val sweep = row.second.toFloat() / total * 360f
-                            drawArc(
-                                color = colors[index % colors.size],
-                                startAngle = start + 1.5f,
-                                sweepAngle = (sweep - 3f).coerceAtLeast(1f),
-                                useCenter = false,
-                                style = Stroke(width = stroke, cap = StrokeCap.Butt),
-                            )
+                            if (growth > 0f) {
+                                drawArc(
+                                    color = colors[index % colors.size],
+                                    startAngle = start + 1.5f,
+                                    sweepAngle = (sweep * growth - 3f).coerceAtLeast(1f),
+                                    useCenter = false,
+                                    style = Stroke(width = stroke, cap = StrokeCap.Butt),
+                                )
+                            }
                             start += sweep
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = formatTokens(total, binaryUnits),
+                        AnimatedCounterText(
+                            value = total.toFloat(),
+                            format = { formatTokens(it.toLong(), binaryUnits) },
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
@@ -915,8 +827,9 @@ private fun UsagePieCard(models: List<ModelUsageItem>, modifier: Modifier = Modi
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                text = "${"%.0f".format(tokens * 100.0 / total)}%",
+                            AnimatedCounterText(
+                                value = tokens * 100f / total,
+                                format = { "%.0f%%".format(it) },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -966,7 +879,7 @@ private fun RankingCard(title: String, items: List<RankingItem>, modifier: Modif
                     tokens = item.tokens,
                     cost = item.cost,
                     fraction = item.tokens.toFloat() / max,
-                    share = item.tokens.toFloat() / total,
+                    total = total,
                 )
             }
         }
@@ -974,9 +887,20 @@ private fun RankingCard(title: String, items: List<RankingItem>, modifier: Modif
 }
 
 @Composable
-private fun RankingRow(label: String, tokens: Long, cost: Double, fraction: Float, share: Float) {
+private fun RankingRow(
+    label: String,
+    tokens: Long,
+    cost: Double,
+    fraction: Float,
+    total: Long,
+) {
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
     val barColor = MaterialTheme.colorScheme.primary
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "rankingFraction",
+    )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -989,11 +913,16 @@ private fun RankingRow(label: String, tokens: Long, cost: Double, fraction: Floa
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = buildString {
-                    append(formatTokens(tokens, binaryUnits))
-                    append(" · ${"%.0f".format(share * 100)}%")
-                    if (cost > 0) append(" · ${cost.formatCost()}")
+            AnimatedCounterText(
+                value = tokens.toFloat(),
+                format = { current ->
+                    val currentTokens = current.toLong()
+                    val share = if (total > 0) currentTokens.toFloat() / total else 0f
+                    buildString {
+                        append(formatTokens(currentTokens, binaryUnits))
+                        append(" · ${"%.0f".format(share * 100)}%")
+                        if (cost > 0) append(" · ${cost.formatCost()}")
+                    }
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1004,7 +933,7 @@ private fun RankingRow(label: String, tokens: Long, cost: Double, fraction: Floa
                 .fillMaxWidth()
                 .height(8.dp)
         ) {
-            val width = (size.width * fraction).coerceAtLeast(size.height)
+            val width = (size.width * animatedFraction).coerceAtLeast(size.height)
             val radius = CornerRadius(minOf(4.dp.toPx(), size.height / 2))
             // 起点贴着左侧基线保持方角，末端圆角
             val path = Path().apply {
@@ -1048,6 +977,8 @@ private fun StatCard(
     icon: ImageVector,
     label: String,
     value: String,
+    counterValue: Float? = null,
+    counterFormat: ((Float) -> String)? = null,
     hint: String? = null,
 ) {
     Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
@@ -1061,10 +992,18 @@ private fun StatCard(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            if (counterValue != null && counterFormat != null) {
+                AnimatedCounterText(
+                    value = counterValue,
+                    format = counterFormat,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            } else {
+                AnimatedRefreshText(
+                    text = value,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,

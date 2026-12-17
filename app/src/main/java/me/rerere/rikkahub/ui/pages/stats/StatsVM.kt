@@ -46,9 +46,9 @@ data class AppStats(
 
 /** 用量统计的时间范围；[days] 为空表示全部，按月分桶 */
 enum class UsageRange(val days: Int?) {
+    DAY(1),
     WEEK(7),
     MONTH(30),
-    QUARTER(90),
     ALL(null),
 }
 
@@ -88,6 +88,7 @@ data class UsageStats(
     val byMonth: Boolean,
     val models: List<ModelUsageItem>,
     val sources: List<SourceUsageItem>,
+    val customRange: ClosedRange<LocalDate>? = null,
 )
 
 class StatsVM(
@@ -107,17 +108,31 @@ class StatsVM(
     private val _range = MutableStateFlow(UsageRange.MONTH)
     val range = _range.asStateFlow()
 
+    private val _customRange = MutableStateFlow<ClosedRange<LocalDate>?>(null)
+    val customRange = _customRange.asStateFlow()
+
+    private val _usageLoading = MutableStateFlow(false)
+    val usageLoading = _usageLoading.asStateFlow()
+
     private var usageJob: Job? = null
+    private var usageRequest = 0
 
     init {
         viewModelScope.launch { loadStats() }
-        loadUsage(_range.value)
+        loadUsage(_range.value, null)
     }
 
     fun setRange(range: UsageRange) {
-        if (range == _range.value) return
+        if (range == _range.value && _customRange.value == null) return
         _range.value = range
-        loadUsage(range)
+        _customRange.value = null
+        loadUsage(range, null)
+    }
+
+    fun setCustomRange(range: ClosedRange<LocalDate>) {
+        if (range == _customRange.value) return
+        _customRange.value = range
+        loadUsage(_range.value, range)
     }
 
     private suspend fun loadStats() {
@@ -152,60 +167,70 @@ class StatsVM(
         )
     }
 
-    private fun loadUsage(range: UsageRange) {
+    private fun loadUsage(range: UsageRange, customRange: ClosedRange<LocalDate>?) {
         usageJob?.cancel()
+        val request = ++usageRequest
+        _usageLoading.value = true
         usageJob = viewModelScope.launch {
-            val today = LocalDate.now()
-            val zone = ZoneId.systemDefault()
-            val startDate = range.days?.let { today.minusDays(it - 1L) }
-            val since = startDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: 0L
-            val settings = settingsStore.awaitLoaded()
-            // 价目按「每 1M / 每 Mi」token 填写，和设置里的计数口径一起换算
-            val unitTokens = priceUnitTokens(settings.displaySetting.binaryUnits)
-            // 账本上线前的流水没有费用快照，先按当前价目补一次；之后统计只读 cost 列
-            backfillUsageCosts(settings, unitTokens, since)
-            // 用量流水包含标题、翻译等不落到消息里的请求，删掉的会话也还算在内
-            val totals = usageRecordDAO.getTotals(since)
-            val modelRows = usageRecordDAO.getTotalsByModel(since)
-            val models = modelRows.map { usage ->
-                ModelUsageItem(
-                    name = usage.displayName(settings),
-                    totalTokens = usage.totalTokens,
-                    cost = usage.cost,
-                )
-            }
-            val byMonth = range.days == null
-            val buckets = bucketTotals(
-                usageRecordDAO.getTotalsByModelBucket(
-                    format = if (byMonth) "%Y-%m" else "%Y-%m-%d",
-                    since = since,
-                )
-            )
-            val points = if (byMonth) {
-                monthlyPoints(buckets, today)
-            } else {
-                dailyPoints(buckets, startDate!!, today)
-            }
-            val sources = usageRecordDAO.getTotalsBySourceModel(since)
-                .groupBy { it.source }
-                .map { (source, rows) ->
-                    SourceUsageItem(
-                        source = source,
-                        totalTokens = rows.sumOf { it.totalTokens },
-                        cost = rows.sumOf { it.cost },
+            try {
+                val today = LocalDate.now()
+                val zone = ZoneId.systemDefault()
+                val window = resolveUsageWindow(range, customRange, today)
+                val since = window.sinceMillis(zone)
+                val before = window.beforeMillis(zone)
+                val settings = settingsStore.awaitLoaded()
+                // 价目按「每 1M / 每 Mi」token 填写，和设置里的计数口径一起换算
+                val unitTokens = priceUnitTokens(settings.displaySetting.binaryUnits)
+                // 账本上线前的流水没有费用快照，先按当前价目补一次；之后统计只读 cost 列
+                backfillUsageCosts(settings, unitTokens, since, before)
+                // 用量流水包含标题、翻译等不落到消息里的请求，删掉的会话也还算在内
+                val totals = usageRecordDAO.getTotals(since, before)
+                val modelRows = usageRecordDAO.getTotalsByModel(since, before)
+                val models = modelRows.map { usage ->
+                    ModelUsageItem(
+                        name = usage.displayName(settings),
+                        totalTokens = usage.totalTokens,
+                        cost = usage.cost,
                     )
                 }
-                .sortedByDescending { it.totalTokens }
-            _usage.value = UsageStats(
-                range = range,
-                totals = totals,
-                totalCost = totals.cost,
-                hasPricing = totals.cost > 0 || modelRows.any { it.modelId.pricingOf(settings) != null },
-                points = points,
-                byMonth = byMonth,
-                models = models,
-                sources = sources,
-            )
+                val buckets = bucketTotals(
+                    usageRecordDAO.getTotalsByModelBucket(
+                        format = if (window.byMonth) "%Y-%m" else "%Y-%m-%d",
+                        since = since,
+                        before = before,
+                    )
+                )
+                val points = if (window.byMonth) {
+                    monthlyPoints(buckets, window.end)
+                } else {
+                    dailyPoints(buckets, window.start!!, window.end)
+                }
+                val sources = usageRecordDAO.getTotalsBySourceModel(since, before)
+                    .groupBy { it.source }
+                    .map { (source, rows) ->
+                        SourceUsageItem(
+                            source = source,
+                            totalTokens = rows.sumOf { it.totalTokens },
+                            cost = rows.sumOf { it.cost },
+                        )
+                    }
+                    .sortedByDescending { it.totalTokens }
+                if (request == usageRequest) {
+                    _usage.value = UsageStats(
+                        range = range,
+                        totals = totals,
+                        totalCost = totals.cost,
+                        hasPricing = totals.cost > 0 || modelRows.any { it.modelId.pricingOf(settings) != null },
+                        points = points,
+                        byMonth = window.byMonth,
+                        models = models,
+                        sources = sources,
+                        customRange = customRange,
+                    )
+                }
+            } finally {
+                if (request == usageRequest) _usageLoading.value = false
+            }
         }
     }
 
@@ -213,19 +238,19 @@ class StatsVM(
     private fun dailyPoints(
         buckets: Map<String, BucketTotals>,
         start: LocalDate,
-        today: LocalDate,
+        end: LocalDate,
     ): List<UsagePoint> = generateSequence(start) { it.plusDays(1) }
-        .takeWhile { !it.isAfter(today) }
+        .takeWhile { !it.isAfter(end) }
         .map { date -> buckets[date.toString()].toPoint(date) }
         .toList()
 
     // 全部范围按月，从最早有用量的月份排到本月
-    private fun monthlyPoints(buckets: Map<String, BucketTotals>, today: LocalDate): List<UsagePoint> {
+    private fun monthlyPoints(buckets: Map<String, BucketTotals>, end: LocalDate): List<UsagePoint> {
         val byMonth = buckets.mapNotNull { (bucket, totals) ->
             runCatching { YearMonth.parse(bucket) to totals }.getOrNull()
         }.toMap()
         val first = byMonth.keys.minOrNull() ?: return emptyList()
-        val current = YearMonth.from(today)
+        val current = YearMonth.from(end)
         return generateSequence(first) { it.plusMonths(1) }
             .takeWhile { !it.isAfter(current) }
             .map { month -> byMonth[month].toPoint(month.atDay(1)) }
@@ -236,7 +261,12 @@ class StatsVM(
      * 旧流水没有费用快照：按当前价目和规则补算一次，之后价目/规则的改动只影响新请求。
      * 处理过的行会写回 cost，下一次统计不再重复计算。
      */
-    private suspend fun backfillUsageCosts(settings: Settings, unitTokens: Double, since: Long) {
+    private suspend fun backfillUsageCosts(
+        settings: Settings,
+        unitTokens: Double,
+        since: Long,
+        before: Long,
+    ) {
         // 一个价目都没填时先不补算，免得把历史写成 0；等用户填了价目再处理
         val anyPriced = settings.providers.any { provider ->
             provider.models.any { it.pricing.isConfigured }
@@ -249,7 +279,7 @@ class StatsVM(
                     .associate { it.id to it.pricing }
                 var afterId = 0L
                 while (true) {
-                    val rows = usageRecordDAO.getUnpricedUsageRows(COST_BACKFILL_BATCH, since, afterId)
+                    val rows = usageRecordDAO.getUnpricedUsageRows(COST_BACKFILL_BATCH, since, before, afterId)
                     if (rows.isEmpty()) break
                     rows.forEach { row ->
                         // 模型没价目时保持 NULL，等用户填了价目再补；不要把历史提前写成 0

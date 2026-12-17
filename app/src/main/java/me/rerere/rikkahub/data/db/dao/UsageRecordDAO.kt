@@ -29,9 +29,9 @@ interface UsageRecordDAO {
             "COALESCE(SUM(completion_tokens), 0) AS completionTokens, " +
             "COALESCE(SUM(cached_tokens), 0) AS cachedTokens, " +
             "COALESCE(SUM(cost), 0) AS cost " +
-            "FROM usage_record WHERE created_at >= :since"
+            "FROM usage_record WHERE created_at >= :since AND created_at < :before"
     )
-    suspend fun getTotals(since: Long = 0): UsageTotals
+    suspend fun getTotals(since: Long = 0, before: Long = Long.MAX_VALUE): UsageTotals
 
     /** 按本地时间分桶、再按模型拆开汇总；[format] 是 strftime 格式，比如按天用 `%Y-%m-%d`、按月用 `%Y-%m` */
     @Query(
@@ -39,10 +39,14 @@ interface UsageRecordDAO {
             "model_id AS modelId, MAX(model_name) AS modelName, " +
             "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
             "SUM(cached_tokens) AS cachedTokens, COALESCE(SUM(cost), 0) AS cost " +
-            "FROM usage_record WHERE created_at >= :since " +
+            "FROM usage_record WHERE created_at >= :since AND created_at < :before " +
             "GROUP BY bucket, COALESCE(model_id, model_name) ORDER BY bucket"
     )
-    suspend fun getTotalsByModelBucket(format: String, since: Long): List<ModelBucketUsage>
+    suspend fun getTotalsByModelBucket(
+        format: String,
+        since: Long,
+        before: Long = Long.MAX_VALUE,
+    ): List<ModelBucketUsage>
 
     /** 每天（本地日期 `yyyy-MM-dd`）某类请求的次数 */
     @Query(
@@ -56,31 +60,43 @@ interface UsageRecordDAO {
         "SELECT model_id AS modelId, MAX(model_name) AS modelName, " +
             "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
             "SUM(cached_tokens) AS cachedTokens, COALESCE(SUM(cost), 0) AS cost " +
-            "FROM usage_record WHERE created_at >= :since " +
+            "FROM usage_record WHERE created_at >= :since AND created_at < :before " +
             "GROUP BY COALESCE(model_id, model_name) " +
             "ORDER BY SUM(prompt_tokens + completion_tokens) DESC"
     )
-    suspend fun getTotalsByModel(since: Long): List<ModelUsage>
+    suspend fun getTotalsByModel(
+        since: Long,
+        before: Long = Long.MAX_VALUE,
+    ): List<ModelUsage>
 
     /** 按来源拆开、再按模型拆开 */
     @Query(
         "SELECT source, model_id AS modelId, MAX(model_name) AS modelName, " +
             "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
             "SUM(cached_tokens) AS cachedTokens, COALESCE(SUM(cost), 0) AS cost " +
-            "FROM usage_record WHERE created_at >= :since " +
+            "FROM usage_record WHERE created_at >= :since AND created_at < :before " +
             "GROUP BY source, COALESCE(model_id, model_name)"
     )
-    suspend fun getTotalsBySourceModel(since: Long): List<SourceModelUsage>
+    suspend fun getTotalsBySourceModel(
+        since: Long,
+        before: Long = Long.MAX_VALUE,
+    ): List<SourceModelUsage>
 
     /** 账本上线前的流水没有费用快照，按条取出来补算一次 */
     @Query(
         "SELECT id, created_at AS createdAt, model_id AS modelId, " +
             "prompt_tokens AS promptTokens, completion_tokens AS completionTokens, " +
             "cached_tokens AS cachedTokens " +
-            "FROM usage_record WHERE cost IS NULL AND created_at >= :since AND id > :afterId " +
+            "FROM usage_record WHERE cost IS NULL AND created_at >= :since " +
+            "AND created_at < :before AND id > :afterId " +
             "ORDER BY id LIMIT :limit"
     )
-    suspend fun getUnpricedUsageRows(limit: Int, since: Long, afterId: Long): List<UnpricedUsageRow>
+    suspend fun getUnpricedUsageRows(
+        limit: Int,
+        since: Long,
+        before: Long,
+        afterId: Long,
+    ): List<UnpricedUsageRow>
 
     @Query("UPDATE usage_record SET cost = :cost WHERE id = :id")
     suspend fun updateCost(id: Long, cost: Double)
