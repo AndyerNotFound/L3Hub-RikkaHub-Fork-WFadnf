@@ -13,7 +13,8 @@ class HomeFabTest(unittest.TestCase):
         self.assertEqual(page.count("ProvideAppFab("), 1)
         fab = page.split("ProvideAppFab(", 1)[1].split("Scaffold(", 1)[0]
         self.assertIn("HugeIcons.MessageAdd01", fab)
-        self.assertIn("showAssistantPicker = true", fab)
+        self.assertIn("onClick = { newConversation() }", fab)
+        self.assertIn("showAssistantPicker = true", page)
         self.assertIn("highlight = highlight", fab)
 
         sides = fab.split("sides = listOf(", 1)[1].split("wheel = listOf(", 1)[0]

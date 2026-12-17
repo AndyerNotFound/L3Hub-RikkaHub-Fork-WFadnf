@@ -162,8 +162,25 @@ internal data class FabClaim(
 @Stable
 class AppFabState(private val route: () -> Any? = { Unit }) {
     private val claims = mutableStateMapOf<Any, FabClaim>()
-    internal val active: FabClaim? get() = route()?.let { claims[it] }
+    private var fallback: AppFabSpec? by mutableStateOf(null)
+    private val fallbackOwner = Any()
+
+    /** 页面没声明自己的 FAB 时兜底用这一条（设置、搜索等页面也有 FAB）。 */
+    fun setFallback(spec: AppFabSpec) { fallback = spec }
+
+    internal val active: FabClaim?
+        get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it, null, null) }
     val current: AppFabSpec? get() = active?.spec
+
+    /** 从别的页面点全局 FAB 的侧键/新会话时，回首页后消费。 */
+    var homeTabRequest: Int? by mutableStateOf(null)
+        private set
+    var newChatRequest: Boolean by mutableStateOf(false)
+        private set
+    fun requestHomeTab(index: Int) { homeTabRequest = index }
+    fun clearHomeTabRequest() { homeTabRequest = null }
+    fun requestNewChat() { newChatRequest = true }
+    fun clearNewChatRequest() { newChatRequest = false }
 
     /** 现在这条 FAB 在窗口里的矩形，容器变换拿它当起点。 */
     var fabBounds: Rect? by mutableStateOf(null)

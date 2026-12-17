@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -156,18 +157,31 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         navController.navigate(screen)
     }
 
+    fun newConversation() {
+        val only = settings.assistants.singleOrNull()
+        if (only != null) {
+            navigateToChatPage(navController, assistantId = only.id)
+        } else {
+            showAssistantPicker = true
+        }
+    }
+
+    LaunchedEffect(appFab.homeTabRequest) {
+        val index = appFab.homeTabRequest ?: return@LaunchedEffect
+        appFab.clearHomeTabRequest()
+        showTab(HomeTab.entries[index.coerceIn(0, HomeTab.entries.lastIndex)])
+    }
+    LaunchedEffect(appFab.newChatRequest) {
+        if (!appFab.newChatRequest) return@LaunchedEffect
+        appFab.clearNewChatRequest()
+        newConversation()
+    }
+
     val highlight = homeTabPosition(pager.currentPage, pager.currentPageOffsetFraction)
     ProvideAppFab(
         icon = HugeIcons.MessageAdd01,
         label = stringResource(R.string.history_page_new_conversation),
-        onClick = {
-            val only = settings.assistants.singleOrNull()
-            if (only != null) {
-                navigateToChatPage(navController, assistantId = only.id)
-            } else {
-                showAssistantPicker = true
-            }
-        },
+        onClick = { newConversation() },
         sides = listOf(
             AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
                 showTab(HomeTab.Stats)

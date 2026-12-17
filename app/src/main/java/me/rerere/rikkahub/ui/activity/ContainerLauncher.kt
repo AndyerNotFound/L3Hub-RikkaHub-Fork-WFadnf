@@ -131,6 +131,20 @@ internal fun rememberContainerLauncher(
         }
         val bounds = row.bounds()
         if (bounds == null || duration == 0L || !ValueAnimator.areAnimatorsEnabled()) {
+            if (bounds == null && duration > 0L && ValueAnimator.areAnimatorsEnabled()) {
+                // 没有来源视图（例如从轮盘进设置）：从底部中央一个 FAB 大小的块展开，不直接硬切
+                val w = activity.window.decorView.width
+                val h = activity.window.decorView.height
+                if (w > 0 && h > 0) {
+                    val size = (56 * density.density).roundToInt().coerceAtMost(minOf(w, h))
+                    val margin = (80 * density.density).roundToInt().coerceAtMost(h - size)
+                    val rect = Rect((w - size) / 2, h - size - margin, (w + size) / 2, h - margin)
+                    val bmp = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(color)
+                    launch(transition.attach(activity, rect, bmp))
+                    return@open
+                }
+            }
             launch(null)
             return@open
         }

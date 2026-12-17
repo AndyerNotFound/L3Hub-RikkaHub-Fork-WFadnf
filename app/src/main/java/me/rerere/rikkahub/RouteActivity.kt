@@ -87,6 +87,19 @@ import me.rerere.rikkahub.ui.activity.AppLockActivity
 import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.BubbleChat
+import me.rerere.hugeicons.stroke.ChartColumn
+import me.rerere.hugeicons.stroke.ImageToVideo
+import me.rerere.hugeicons.stroke.LanguageCircle
+import me.rerere.hugeicons.stroke.LookTop
+import me.rerere.hugeicons.stroke.MessageAdd01
+import me.rerere.hugeicons.stroke.Search01
+import me.rerere.hugeicons.stroke.UserCircle
+import me.rerere.rikkahub.ui.components.fab.AppFabSide
+import me.rerere.rikkahub.ui.components.fab.AppFabSpec
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
@@ -501,6 +514,54 @@ open class RouteActivity : ComponentActivity() {
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val newChatReveal = remember { NewChatReveal() }
+
+        fun goHomeTab(index: Int) {
+            appFab.requestHomeTab(index)
+            navigator.navigate(Screen.Home) {
+                popUpTo(Screen.Home)
+                launchSingleTop = true
+            }
+        }
+
+        fun openScreenFromFab(screen: Screen) {
+            newChatReveal.start(screen, appFab.wheelPick ?: appFab.fabBounds)
+            navigator.navigate(screen)
+        }
+
+        val fallbackFab = AppFabSpec(
+            icon = HugeIcons.MessageAdd01,
+            label = stringResource(R.string.history_page_new_conversation),
+            onClick = {
+                appFab.requestNewChat()
+                navigator.navigate(Screen.Home) {
+                    popUpTo(Screen.Home)
+                    launchSingleTop = true
+                }
+            },
+            sides = listOf(
+                AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
+                AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { goHomeTab(1) },
+                AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) { goHomeTab(2) },
+                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
+            ),
+            highlight = 1f,
+            wheel = listOf(
+                AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
+                AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { goHomeTab(1) },
+                AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
+                    openScreenFromFab(Screen.Translator)
+                },
+                AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
+                    openScreenFromFab(Screen.MediaCreationSessions)
+                },
+                AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+                    openScreenFromFab(Screen.MessageSearch)
+                },
+                AppFabWheelItem(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) { goHomeTab(2) },
+                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
+            ),
+        )
+        SideEffect { appFab.setFallback(fallbackFab) }
         val fabHider = rememberAppFabHider()
         val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
