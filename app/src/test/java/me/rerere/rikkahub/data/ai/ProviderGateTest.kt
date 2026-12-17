@@ -478,17 +478,17 @@ private class EmptyUsageDao(
 ) : UsageRecordDAO {
     override suspend fun insert(record: UsageRecordEntity) = Unit
 
-    override suspend fun getTotals(since: Long) = UsageTotals()
+    override suspend fun getTotals(since: Long, before: Long) = UsageTotals()
 
-    override suspend fun getTotalsByModelBucket(format: String, since: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelBucketUsage>()
+    override suspend fun getTotalsByModelBucket(format: String, since: Long, before: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelBucketUsage>()
 
-    override suspend fun getTotalsByModel(since: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelUsage>()
+    override suspend fun getTotalsByModel(since: Long, before: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelUsage>()
 
     override suspend fun getRequestCountPerDay(source: String, since: Long) = emptyList<me.rerere.rikkahub.data.db.dao.DayCount>()
 
-    override suspend fun getTotalsBySourceModel(since: Long) = emptyList<me.rerere.rikkahub.data.db.dao.SourceModelUsage>()
+    override suspend fun getTotalsBySourceModel(since: Long, before: Long) = emptyList<me.rerere.rikkahub.data.db.dao.SourceModelUsage>()
 
-    override suspend fun getUnpricedUsageRows(limit: Int, since: Long, afterId: Long) =
+    override suspend fun getUnpricedUsageRows(limit: Int, since: Long, before: Long, afterId: Long) =
         emptyList<me.rerere.rikkahub.data.db.dao.UnpricedUsageRow>()
 
     override suspend fun updateCost(id: Long, cost: Double) = Unit
