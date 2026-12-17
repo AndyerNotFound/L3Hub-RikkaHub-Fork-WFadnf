@@ -14,7 +14,7 @@ class HomeSearchTest(unittest.TestCase):
         self.assertEqual(len(items), 7)
         fifth = items[4].split("}", 1)[0]
         self.assertIn("R.string.floating_bar_item_search", fifth)
-        self.assertIn("navController.navigate(Screen.MessageSearch)", fifth)
+        self.assertIn("openFromFab(Screen.MessageSearch)", fifth)
 
     def test_home_sides_match_outer_wheel_colors(self):
         home = (PAGES / "home/HomePage.kt").read_text()

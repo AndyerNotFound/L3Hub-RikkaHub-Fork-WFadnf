@@ -105,7 +105,8 @@ internal fun rememberContainerLauncher(
         onResult(it)
     }
     val duration = if (LocalAnimationsEnabled.current) slideDurationMillis().toLong() else 0L
-    val color = MaterialTheme.colorScheme.surface.toArgb()
+    // 容器变换的底色就是目标页的底色；不跟着 surface 走，展开结束才不会突然换底色
+    val color = me.rerere.rikkahub.ui.theme.LocalUiSlots.current.topBar.toArgb()
     return open@{ intent, row ->
         if (transition.launching) return@open
         transition.launching = true

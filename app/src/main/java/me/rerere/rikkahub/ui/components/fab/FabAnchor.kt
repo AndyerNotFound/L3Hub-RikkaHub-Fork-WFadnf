@@ -1,10 +1,8 @@
 package me.rerere.rikkahub.ui.components.fab
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -12,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -25,7 +22,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val ChatFabSize = 64.dp
 
@@ -78,27 +74,3 @@ internal class FabComposer(
     val water: @Composable (Float) -> Modifier,
     val editor: @Composable (Boolean) -> Unit,
 )
-
-private class FabPlacement {
-    var center: Offset? = null
-    var owner: Any? = null
-}
-
-// Interpolate owner changes, not every IME frame. The next handoff starts at the last placed pixel.
-@Composable
-internal fun rememberFabPosition(owner: Any?, target: Offset, ready: Boolean): () -> Offset {
-    val placed = remember { FabPlacement() }
-    val start = remember(owner, ready) { placed.center ?: target }
-    val progress = remember(owner, ready) { Animatable(if (placed.owner === owner || !ready) 1f else 0f) }
-    val motion = rememberFixedSpec<Float>(240)
-    LaunchedEffect(progress) {
-        if (ready) progress.animateTo(1f, motion)
-    }
-    return {
-        if (ready) {
-            placed.owner = owner
-            placed.center = start + (target - start) * progress.value
-        }
-        placed.center ?: target
-    }
-}

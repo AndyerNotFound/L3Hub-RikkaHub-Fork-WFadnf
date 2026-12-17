@@ -147,8 +147,11 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
+import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
+import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatTransform
 import me.rerere.rikkahub.ui.components.ai.NewChatTransform
+import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
@@ -309,14 +312,13 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         launchSettings(source)
     }
     val transform = remember(id) { NewChatTransform() }
+    val newChatReveal = LocalNewChatReveal.current
     val animateNewChat = LocalAnimationsEnabled.current
-    val transformSpec = rememberFixedSpec<Float>(340)
     val startNewChat: () -> Unit = {
+        // 新会话自己从 FAB 的矩形展开；旧页只把源矩形和目的地 id 交出去。
+        val chatId = Uuid.random()
         newChatRequest.submit(exit = {
-            if (threePaneLayout || imMode) {
-                if (animateNewChat) transform.expand(transformSpec)
-                return@submit true
-            }
+            if (threePaneLayout || imMode) return@submit true
             if (drawerState.targetValue != DrawerValue.Closed) {
                 drawerState.close()
             } else if (drawerState.isAnimationRunning) {
@@ -327,9 +329,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             if (!drawerState.isClosed || drawerState.isAnimationRunning || drawerState.targetValue != DrawerValue.Closed) {
                 return@submit false
             }
-            if (animateNewChat) transform.expand(transformSpec)
             true
-        }) { navigateToChatPage(navController, Uuid.random()) }
+        }) {
+            if (animateNewChat) transform.handOff(newChatReveal, chatId)
+            navigateToChatPage(navController, chatId)
+        }
     }
 
     val startVoiceMode: () -> Unit = if (archived) ({}) else rememberVoiceModeStarter(vm, setting)
@@ -411,11 +415,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         onClearAllErrors = { vm.clearAllErrors() },
     )
 
+    val revealModifier = rememberNewChatRevealModifier(id)
     CompositionLocalProvider(
         LocalNewChatTransform provides transform,
         LocalToolDetailHost provides toolDetailHost,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().then(revealModifier)) {
         if (imMode) {
             ChatPageContent(
                 state = pageState,
@@ -539,6 +544,8 @@ private fun ChatPageContent(
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
+    val wheelReveal = LocalNewChatReveal.current
+    val appFab = LocalAppFab.current
     val archived = state.status == ChatStatus.Archived
     val canWrite = state.vm.conversationReady && !archived
     val overlayHazeState = state.chromeHazeState
@@ -1081,17 +1088,21 @@ private fun ChatPageContent(
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item, source ->
+                fun open(screen: Screen) {
+                    wheelReveal.start(screen, appFab.fabBounds)
+                    state.navController.navigate(screen)
+                }
                 when (item) {
                     // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
                     FloatingBarItem.CHAT -> if (!state.sidebarOpen) actions.onOpenSidebar()
-                    FloatingBarItem.MEDIA_CREATION -> state.navController.navigate(Screen.MediaCreationSessions)
-                    FloatingBarItem.TRANSLATOR -> state.navController.navigate(Screen.Translator)
-                    FloatingBarItem.ASSISTANT -> state.navController.navigate(Screen.Assistant)
-                    FloatingBarItem.FAVORITE -> state.navController.navigate(Screen.Favorite)
-                    FloatingBarItem.HISTORY -> state.navController.navigate(Screen.History)
-                    FloatingBarItem.STATS -> state.navController.navigate(Screen.Stats)
-                    FloatingBarItem.IMAGE_GEN -> state.navController.navigate(Screen.ImageGen)
-                    FloatingBarItem.WORKSPACES -> state.navController.navigate(Screen.Workspaces)
+                    FloatingBarItem.MEDIA_CREATION -> open(Screen.MediaCreationSessions)
+                    FloatingBarItem.TRANSLATOR -> open(Screen.Translator)
+                    FloatingBarItem.ASSISTANT -> open(Screen.Assistant)
+                    FloatingBarItem.FAVORITE -> open(Screen.Favorite)
+                    FloatingBarItem.HISTORY -> open(Screen.History)
+                    FloatingBarItem.STATS -> open(Screen.Stats)
+                    FloatingBarItem.IMAGE_GEN -> open(Screen.ImageGen)
+                    FloatingBarItem.WORKSPACES -> open(Screen.Workspaces)
                     FloatingBarItem.TERMINAL -> if (terminalWorkspaces.isEmpty()) {
                         state.navController.navigate(Screen.Workspaces)
                     } else {
@@ -1099,7 +1110,7 @@ private fun ChatPageContent(
                         keyboardController?.hide()
                         showTerminalSheet = true
                     }
-                    FloatingBarItem.SEARCH -> state.navController.navigate(Screen.MessageSearch)
+                    FloatingBarItem.SEARCH -> open(Screen.MessageSearch)
                     FloatingBarItem.SETTINGS -> actions.onOpenSettings(source ?: ContainerSource())
                     FloatingBarItem.NEW_CHAT -> actions.onCreateNewChat()
                     FloatingBarItem.DETAILS -> {
@@ -1107,9 +1118,9 @@ private fun ChatPageContent(
                         keyboardController?.hide()
                         openPane(ChatSidePane.Details)
                     }
-                    FloatingBarItem.PROMPTS -> state.navController.navigate(Screen.Prompts)
-                    FloatingBarItem.QUICK_MESSAGES -> state.navController.navigate(Screen.QuickMessages)
-                    FloatingBarItem.PROVIDERS -> state.navController.navigate(Screen.SettingProvider)
+                    FloatingBarItem.PROMPTS -> open(Screen.Prompts)
+                    FloatingBarItem.QUICK_MESSAGES -> open(Screen.QuickMessages)
+                    FloatingBarItem.PROVIDERS -> open(Screen.SettingProvider)
                     FloatingBarItem.READING -> wheelRead()
                     FloatingBarItem.EXPORT -> wheelExport()
                     FloatingBarItem.MAP -> wheelShowOverview()
@@ -1158,7 +1169,7 @@ private fun ChatPageContent(
         val densityForInsets = LocalDensity.current
         Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize().then(LocalNewChatTransform.current?.container() ?: Modifier),
+            modifier = Modifier.fillMaxSize(),
             topBar = {
                 if (showChrome) Box(
                     Modifier.readingBar(fraction * (1f - editorProgress), top = true, inset = insets.getTop(densityForInsets))

@@ -119,7 +119,7 @@ internal fun rememberSettingsCardLauncher(): (SettingsEntry, View) -> Unit {
     }
     val durationMs = if (LocalAnimationsEnabled.current) slideDurationMillis().toLong() else 0L
     val corner = with(LocalDensity.current) { GridCardCorner.toPx() }
-    val color = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+    val color = me.rerere.rikkahub.ui.theme.LocalUiSlots.current.topBar.toArgb()
     return launch@{ entry, source ->
         if (launching || !source.isAttachedToWindow) return@launch
         launching = true

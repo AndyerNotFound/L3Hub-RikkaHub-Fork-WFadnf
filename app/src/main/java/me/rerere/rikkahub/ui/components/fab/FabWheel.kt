@@ -6,17 +6,19 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -36,11 +39,19 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import kotlin.math.roundToInt
 
-/** The original pointer stays on the FAB. The popup only draws the targets. */
+/** 轮盘的开合和选中格：手势写入，宿主和侧键读，大家画在同一层坐标里。 */
+@Stable
+internal class FabWheelState {
+    var open by mutableStateOf(false)
+    var selected by mutableStateOf<Int?>(null)
+}
+
+/** The original pointer stays on the FAB. The host draws the wheel in the same layer. */
 @Composable
 internal fun fabWheelGesture(
     owner: Any?,
@@ -52,6 +63,7 @@ internal fun fabWheelGesture(
     voice: (() -> Unit)?,
     capture: (() -> (() -> Unit)?)?,
     holding: (Boolean) -> Unit,
+    wheel: FabWheelState,
 ): Modifier {
     val latestCapture by rememberUpdatedState(capture)
     val onTap by rememberUpdatedState(tap)
@@ -61,12 +73,6 @@ internal fun fabWheelGesture(
     val haptic = LocalHapticFeedback.current
     val pixels = with(LocalDensity.current) { radius.toPx() }
     val centers = remember(items.size, pixels) { wheelCenters(items.size, pixels) }
-    var open by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Int?>(null) }
-    val progress by animateFloatAsState(if (open) 1f else 0f, rememberFixedSpec(170), label = "fabWheel")
-    if (items.isNotEmpty() && (open || progress > 0f)) {
-        WheelTargets(items, buttonSize, centers, radius, selected, progress)
-    }
     val actions = items.map { item ->
         CustomAccessibilityAction(item.label) {
             item.onClick()
@@ -98,7 +104,7 @@ internal fun fabWheelGesture(
                 if (early) onTap()
                 return@awaitEachGesture
             }
-            open = true
+            wheel.open = true
             onHolding(true)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             var cancelCapture = if (onVoice != null) latestCapture?.invoke() else null
@@ -112,10 +118,10 @@ internal fun fabWheelGesture(
                         cancelCapture = null
                     }
                     val index = wheelTarget(centers, point, pixels)
-                    if (index != selected && index != null) {
+                    if (index != wheel.selected && index != null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
-                    selected = index
+                    wheel.selected = index
                     change.consume()
                     if (!change.pressed) {
                         if (index != null) latestItems.getOrNull(index)?.onClick?.invoke()
@@ -124,29 +130,76 @@ internal fun fabWheelGesture(
                 }
             } finally {
                 cancelCapture?.invoke()
-                open = false
-                selected = null
+                wheel.open = false
+                wheel.selected = null
                 onHolding(false)
             }
         }
     }
 }
 
+/**
+ * 轮盘格子画在宿主自己这一层：以 FAB 中心为原点、按 [centers] 摆开。
+ * [skip] 里的格子已经由侧键自己滑上去，这里不再重复画。
+ */
 @Composable
-private fun WheelTargets(
+internal fun FabWheelTargets(
     items: List<AppFabWheelItem>,
-    buttonSize: Dp,
     centers: List<Offset>,
-    radius: Dp,
+    fabCenter: Offset,
+    diameter: Dp,
     selected: Int?,
     progress: Float,
+    skip: Set<Int>,
+    buttonSize: Dp,
 ) {
-    val diameter = minOf(48.dp, radius * 0.39f)
-    Popup(alignment = Alignment.BottomCenter) {
-        Box(Modifier.size(radius * 2 + buttonSize, radius + buttonSize), contentAlignment = Alignment.BottomCenter) {
-            selected?.let { items.getOrNull(it) }?.let { item ->
+    val density = LocalDensity.current
+    val diameterPx = with(density) { diameter.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        items.forEachIndexed { index, item ->
+            if (index in skip) return@forEachIndexed
+            val at = centers.getOrNull(index) ?: return@forEachIndexed
+            val active = selected == index
+            val emphasis by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(90), label = "wheelTarget")
+            Box(
+                Modifier
+                    .offset {
+                        IntOffset(
+                            (fabCenter.x + at.x * progress - diameterPx / 2f).roundToInt(),
+                            (fabCenter.y + at.y * progress - diameterPx / 2f).roundToInt(),
+                        )
+                    }
+                    .size(diameter)
+                    .graphicsLayer {
+                        alpha = progress
+                        val scale = progress * (1f + emphasis * 0.18f)
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            ) {
+                FabSpectrumButton(
+                    icon = item.icon,
+                    label = item.label,
+                    accent = item.color,
+                    emphasis = emphasis,
+                )
+            }
+        }
+        selected?.let { items.getOrNull(it) }?.let { item ->
+            val buttonPx = with(density) { buttonSize.toPx() }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .layout { measurable, limits ->
+                        val placeable = measurable.measure(limits)
+                        val y = (fabCenter.y - buttonPx / 2f - 8.dp.toPx() - placeable.height).roundToInt()
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(0, y)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Surface(
-                    modifier = Modifier.padding(bottom = buttonSize + 8.dp),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.inverseSurface,
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
@@ -157,28 +210,7 @@ private fun WheelTargets(
                     )
                 }
             }
-            items.forEachIndexed { index, item ->
-                val accent = item.color
-                val active = selected == index
-                val emphasis by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(90), label = "wheelTarget")
-                val center = centers[index]
-                Surface(
-                    modifier = Modifier.size(diameter).graphicsLayer {
-                        translationX = center.x * progress
-                        translationY = center.y * progress + size.height / 2f - buttonSize.toPx() / 2f
-                        alpha = progress
-                        scaleX = progress * (1f + emphasis * 0.18f)
-                        scaleY = scaleX
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = if (active) 6.dp else 2.dp,
-                ) {
-                    Box(Modifier.fillMaxSize().spectrumFill(accent, emphasis), contentAlignment = Alignment.Center) {
-                        Icon(item.icon, item.label, Modifier.size(24.dp), tint = spectrumIcon(accent, emphasis))
-                    }
-                }
-            }
         }
     }
 }
+

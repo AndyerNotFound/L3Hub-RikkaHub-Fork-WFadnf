@@ -61,6 +61,8 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -146,6 +148,14 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         scope.launch { pager.animateScrollToPage(target.ordinal) }
     }
 
+    val fabReveal = LocalNewChatReveal.current
+    val appFab = LocalAppFab.current
+    // 从 FAB 轮盘打开的页面从 FAB 的矩形展开，不用硬切
+    fun openFromFab(screen: Screen) {
+        fabReveal.start(screen, appFab.fabBounds)
+        navController.navigate(screen)
+    }
+
     val highlight = homeTabPosition(pager.currentPage, pager.currentPageOffsetFraction)
     ProvideAppFab(
         icon = HugeIcons.MessageAdd01,
@@ -181,13 +191,13 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 showTab(HomeTab.Conversations)
             },
             AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
-                navController.navigate(Screen.Translator)
+                openFromFab(Screen.Translator)
             },
             AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
-                navController.navigate(Screen.MediaCreationSessions)
+                openFromFab(Screen.MediaCreationSessions)
             },
             AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
-                navController.navigate(Screen.MessageSearch)
+                openFromFab(Screen.MessageSearch)
             },
             AppFabWheelItem(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
                 showTab(HomeTab.Assistants)
@@ -235,7 +245,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            val contentPadding = innerPadding + PaddingValues(bottom = 16.dp)
+            val contentPadding = innerPadding + PaddingValues(bottom = 96.dp)
             HorizontalPager(state = pager, userScrollEnabled = !selecting, modifier = Modifier.fillMaxSize()) { page ->
                 when (HomeTab.entries[page]) {
                     HomeTab.Stats -> Box(Modifier.fillMaxSize().padding(innerPadding)) {

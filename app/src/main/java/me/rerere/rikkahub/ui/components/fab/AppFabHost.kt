@@ -69,12 +69,12 @@ private val NoFabAction: () -> Unit = {}
 fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier, hidden: Boolean = false) {
     val claim = state.active
     CompositionLocalProvider(LocalDensity provides (claim?.anchor?.density ?: LocalDensity.current)) {
-        FabOverlay(claim, modifier, hidden)
+        FabOverlay(state, claim, modifier, hidden)
     }
 }
 
 @Composable
-private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
+private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
     // Bridge the short gap between a stack update and the incoming page's first layout.
     // Retain only presentation data: never a stale page callback, editor or gesture.
     var lastFace by remember { mutableStateOf<AppFabSpec?>(null) }
@@ -101,6 +101,7 @@ private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
         rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
     val t = if (composer == null) 0f else progress.coerceIn(0f, 1f)
     var holding by remember(claim?.owner) { mutableStateOf(false) }
+    val wheelState = remember(claim?.owner) { FabWheelState() }
     val round = (holding && composer != null) || composer?.microphone == true
     val side by animateDpAsState(when {
         round -> 72.dp
@@ -126,27 +127,53 @@ private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         val bottom = constraints.maxHeight - navBottom
         val centerX = constraints.maxWidth / 2f
-        val stripCenter = with(density) { bottom - (stripHeight(spec) - FabStripPadding - APP_FAB_DP.dp / 2).toPx() }
+        val stripCenter = with(density) { bottom - FabDockOffset.toPx() }
         val interactive = visible && !expanded && hide < 1f && t == 0f
+        val width = slot?.width?.roundToInt()?.coerceIn(1, constraints.maxWidth.coerceAtLeast(1)) ?: constraints.maxWidth
+        val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
+        val fabSize = if (anchor == null) APP_FAB_DP.dp else ChatFabSize
+        val wheelRadius = minOf(132.dp, (with(density) { width.toDp() } - fabSize) / 2).coerceAtLeast(1.dp)
+        val wheelPx = with(density) { wheelRadius.toPx() }
+        val wheelItems = spec?.wheel.orEmpty()
+        val wheelTargets = remember(wheelItems.size, wheelPx) { wheelCenters(wheelItems.size, wheelPx) }
+        val wheelProgress by animateFloatAsState(
+            if (wheelState.open) 1f else 0f, rememberFixedSpec(170), label = "fabWheel",
+        )
+        val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
+        // 轮盘上跟四个侧键是同一个格子的那几格，交给侧键自己滑过去画。
+        val sideSlots = spec?.sides?.map { side ->
+            wheelItems.indexOfFirst { it.icon == side.icon && it.label == side.label }
+        }.orEmpty()
+        val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
         if (spec != null && spec.sides.size == 4) {
             Box(Modifier.align(Alignment.BottomCenter)
                 .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
                 .graphicsLayer { translationY = hide * size.height; alpha = 1f - hide }
                 .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})) {
-                StripWithSides(spec, enabled = interactive)
+                StripWithSides(
+                    spec,
+                    enabled = interactive,
+                    holding = holding,
+                    wheelCenters = wheelTargets,
+                    wheelDiameterPx = with(density) { wheelDiameter.toPx() },
+                    selectedWheel = wheelState.selected,
+                )
             }
         }
-        val width = slot?.width?.roundToInt()?.coerceIn(1, constraints.maxWidth.coerceAtLeast(1)) ?: constraints.maxWidth
-        val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
         val elevation by animateDpAsState(if (composer == null) 6.dp else 0.dp, rememberEffectsSpec(), label = "fabShadow")
         val decoration = if (composer != null && (expanded || t > 0f)) composer.decoration(shape) else Modifier
         val extended = spec?.expanded == true
-        val destination = if (slot != null) slot.center - origin else Offset(centerX, stripCenter)
-        val position = rememberFabPosition(claim?.owner, destination, ready)
+        // 位置固定：不跟随页面、不插值滑动。锚点只在输入栏展开时把表面从固定位置带过去。
+        val restCenter = Offset(centerX, stripCenter)
+        val anchorCenter = slot?.let { it.center - origin }
+        val center = if (anchorCenter != null && t > 0f) {
+            androidx.compose.ui.geometry.lerp(restCenter, anchorCenter, t)
+        } else {
+            restCenter
+        }
         val placement = Modifier.layout { measurable, limits ->
             val child = measurable.measure(limits)
             layout(limits.maxWidth, limits.maxHeight) {
-                val center = position()
                 child.place((center.x - child.width / 2f).roundToInt(), (center.y - child.height / 2f).roundToInt())
             }
         }
@@ -159,9 +186,11 @@ private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
             .then(decoration).background(background)
             .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
             .onGloballyPositioned { coordinates ->
+                val pos = coordinates.positionInWindow()
+                val box = Rect(pos.x, pos.y, pos.x + coordinates.size.width, pos.y + coordinates.size.height)
+                state.fabBounds = box
                 if (composer != null) {
-                    val pos = coordinates.positionInWindow()
-                    composer.onBounds(Rect(pos.x, pos.y, pos.x + coordinates.size.width, pos.y + coordinates.size.height))
+                    composer.onBounds(box)
                     if (!expanded) composer.onAnchor(coordinates, tint)
                 }
             }
@@ -175,14 +204,14 @@ private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
                 }
                 if (spec != null && t < 1f) {
                     val displayed = if (holding && composer?.onHold != null) spec.copy(icon = composer.heldIcon) else spec
-                    val size = if (anchor == null) APP_FAB_DP.dp else ChatFabSize
-                    val wheelRadius = minOf(132.dp, (with(density) { width.toDp() } - size) / 2).coerceAtLeast(1.dp)
                     val foreground = if (composer == null) contentColorFor(target)
                         else if (tint.luminance() > 0.18f) Color.Black else Color.White
                     CompositionLocalProvider(LocalContentColor provides foreground) {
-                        FabFace(displayed, size, composer, t) {
+                        FabFace(displayed, fabSize, composer, t) {
                             key(claim?.owner) {
-                                if (!interactive) Modifier else fabHit(claim?.owner, spec, composer, size, wheelRadius) { holding = it }
+                                if (!interactive) Modifier else fabHit(
+                                    claim?.owner, spec, composer, fabSize, wheelRadius, wheelState,
+                                ) { holding = it }
                             }
                         }
                     }
@@ -196,6 +225,19 @@ private fun FabOverlay(claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
                     strokeWidth = 4.dp,
                 )
             }
+        }
+        // 轮盘画在宿主这一层，和 FAB、侧键同一套坐标；侧键自己占的格子留空给侧键。
+        if (wheelProgress > 0f && wheelItems.isNotEmpty()) {
+            FabWheelTargets(
+                items = wheelItems,
+                centers = wheelTargets,
+                fabCenter = center,
+                diameter = wheelDiameter,
+                selected = wheelState.selected,
+                progress = wheelProgress,
+                skip = carriedBySides,
+                buttonSize = fabSize,
+            )
         }
     }
 }
@@ -213,7 +255,7 @@ private fun Modifier.fabBounds(
     val w = if (extended) child.width else (start + (child.width - start) * t).roundToInt()
     val h = (start + (child.height - start) * t).roundToInt()
     layout(w.coerceIn(0, limits.maxWidth), h.coerceIn(0, limits.maxHeight)) {
-        child.place((w - child.width) / 2, if (t > 0f) h - child.height else (h - child.height) / 2)
+        child.place((w - child.width) / 2, if (t >= 1f) h - child.height else (h - child.height) / 2)
     }
 }
 
@@ -253,10 +295,11 @@ private fun FabFace(
 
 @Composable
 private fun fabHit(
-    owner: Any?, spec: AppFabSpec, composer: FabComposer?, size: Dp, radius: Dp, holding: (Boolean) -> Unit,
+    owner: Any?, spec: AppFabSpec, composer: FabComposer?, size: Dp, radius: Dp,
+    wheel: FabWheelState, holding: (Boolean) -> Unit,
 ): Modifier = if (spec.wheel.isNotEmpty() || (composer?.onHold != null && !composer.microphone)) {
     fabWheelGesture(owner, spec.wheel, size, radius, composer?.voiceLabel.orEmpty(), spec.onClick,
-        composer?.onHold, composer?.capture, holding)
+        composer?.onHold, composer?.capture, holding, wheel)
 } else {
     Modifier.combinedClickable(role = Role.Button, onClick = spec.onClick, onLongClick = composer?.onHold)
 }

@@ -220,7 +220,7 @@ fun SettingWebPage() {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             // 横向 16dp 由这里给：CardGroup 自身不带外距
-            contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = innerPadding + PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {

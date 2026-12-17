@@ -47,8 +47,12 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
         self.assertIn('LocalStatsLauncher.current', source)
         self.assertIn('.then(source.modifier)', source)
-        self.assertIn('.background(slots.scrim.copy(alpha = 0.16f))', source)
         self.assertIn('layer.toImageBitmap()', source)
+        # 读数区直接用文字，不套底框；上下文、输入、缓存、输出、合计都列出来
+        self.assertNotIn('slots.scrim.copy(alpha = 0.16f)', source)
+        self.assertNotIn('Σ', source)
+        self.assertIn('chat_message_usage_cached', source)
+        self.assertIn('chat_message_usage_total', source)
         self.assertIn('opaqueSnapshot(bounds, image, opaqueColor)', source)
         self.assertIn('ContainerSnapshot(bounds, output)', source)
         self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)

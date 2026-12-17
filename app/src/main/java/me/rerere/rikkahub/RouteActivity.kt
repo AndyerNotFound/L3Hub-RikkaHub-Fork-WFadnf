@@ -14,17 +14,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -88,10 +88,12 @@ import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
+import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
+import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
+import me.rerere.rikkahub.ui.components.ai.NewChatReveal
 import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
-import me.rerere.rikkahub.ui.components.fab.FabStripSpace
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
@@ -498,6 +500,7 @@ open class RouteActivity : ComponentActivity() {
         val routeMotion = rememberRouteMotionSpecs()
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
+        val newChatReveal = remember { NewChatReveal() }
         val fabHider = rememberAppFabHider()
         val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {
@@ -510,6 +513,7 @@ open class RouteActivity : ComponentActivity() {
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
                 LocalAppFab provides appFab,
+                LocalNewChatReveal provides newChatReveal,
             ) {
                 // FloatingX 同名窗口互相替换；聊天窗口退出不能把首页的播放控制器一并注销。
                 if (childHost == null) {
@@ -529,14 +533,6 @@ open class RouteActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .then(fabScroll)
-                                .then(
-                                    // 底栏自己吃掉了导航栏安全区，上面这页就不用再留一次
-                                    if (appFab.reservesStrip) {
-                                        Modifier.consumeWindowInsets(WindowInsets.navigationBars)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
                         ) {
                             NavDisplay(
                                 backStack = backStack,
@@ -550,7 +546,14 @@ open class RouteActivity : ComponentActivity() {
                                 // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
-                                transitionSpec = { routeEnter(targetState.previousEntries.isEmpty(), routeMotion) },
+                                transitionSpec = {
+                                    // 新会话页自己从 FAB 展开时，路由不滑不切：新页当场换上，旧页在后面淡出。
+                                    if (newChatReveal.revealing) {
+                                        EnterTransition.None togetherWith fadeOut(routeMotion.effects)
+                                    } else {
+                                        routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
+                                    }
+                                },
                                 popTransitionSpec = { routeReturn(routeMotion) },
                                 predictivePopTransitionSpec = { routeReturn(routeMotion) },
                                 entryProvider = { key ->
@@ -570,18 +573,20 @@ open class RouteActivity : ComponentActivity() {
                                     NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
+                                        val reveal = rememberNewChatRevealModifier(screen)
                                         CompositionLocalProvider(LocalFabRoute provides screen) {
-                                            if (settingsPage) {
-                                                SettingsSubpageTheme { ScreenContent(screen) }
-                                            } else {
-                                                ScreenContent(screen)
+                                            Box(Modifier.fillMaxSize().then(reveal)) {
+                                                if (settingsPage) {
+                                                    SettingsSubpageTheme { ScreenContent(screen) }
+                                                } else {
+                                                    ScreenContent(screen)
+                                                }
                                             }
                                         }
                                     }
                                 },
                             )
                         }
-                        FabStripSpace(appFab)
                     }
                     AppFabHost(appFab, hidden = fabHider.hidden)
                     if (BuildConfig.DEBUG) {

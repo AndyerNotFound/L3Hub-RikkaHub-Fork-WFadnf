@@ -97,7 +97,7 @@ internal fun ChatInputContainer(
     val transform = LocalNewChatTransform.current
     val surfaceBounds = remember { ComposerSurfaceBounds() }
     val locals = currentCompositionLocalContext
-    val editorColor = if (usage?.stats != null || settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
+    val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
         color
     } else Color.Transparent
     PublishFab(
@@ -108,7 +108,7 @@ internal fun ChatInputContainer(
             fullscreen = fullscreenProgress,
             editorColor = editorColor,
             opaqueColor = color,
-            ring = appearance.ring && usage == null,
+            ring = appearance.ring,
             microphone = mic,
             heldIcon = HugeIcons.Voice,
             noticeCount = LocalNoticeCount.current,

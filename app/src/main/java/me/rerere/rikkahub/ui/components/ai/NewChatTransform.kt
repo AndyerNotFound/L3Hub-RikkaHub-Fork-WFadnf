@@ -1,65 +1,135 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.RoundedRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val LocalNewChatTransform = staticCompositionLocalOf<NewChatTransform?> { null }
 
+/**
+ * 新建会话时旧页面记下源 FAB 的窗口矩形，新会话页拿它当起点自己展开。
+ * [revealing] 为真时路由转场直接让位，不再插一段滑动/淡入把展开盖掉。
+ */
+internal class NewChatReveal {
+    var source: Rect? = null
+    var accent: Color = Color.Transparent
+    /** 目标：新建会话时是新会话的 id，从轮盘打开页面时是那张 Screen。 */
+    var target: Any? = null
+    var revealing: Boolean = false
+
+    /** 从 FAB 的矩形把目标页面展开出来；[source] 是 FAB 在窗口里的矩形。 */
+    fun start(target: Any, source: Rect?, accent: Color = Color.Transparent) {
+        this.source = source?.takeIf { !it.isEmpty }
+        this.accent = accent
+        this.target = target
+        revealing = true
+    }
+}
+
+internal val LocalNewChatReveal = staticCompositionLocalOf { NewChatReveal() }
+
 internal class NewChatTransform {
     private var button: LayoutCoordinates? = null
-    private var pane: LayoutCoordinates? = null
     private var tint = Color.Transparent
-    private var origin = Rect.Zero
-    private val progress = Animatable(0f)
 
     fun anchor(coordinates: LayoutCoordinates, color: Color) {
         button = coordinates
         tint = color
     }
 
-    suspend fun expand(spec: AnimationSpec<Float>) {
-        val target = pane?.takeIf { it.isAttached } ?: return
-        val source = button?.takeIf { it.isAttached } ?: return
-        origin = target.localBoundingBoxOf(source)
-        if (origin.isEmpty) return
+    /** 把源 FAB 的矩形交给 [target] 那张新会话页。 */
+    fun handOff(reveal: NewChatReveal, target: Uuid) {
+        reveal.start(target, button?.takeIf { it.isAttached }?.boundsInWindow(), tint)
+    }
+}
+
+/**
+ * 挂在新会话页最外层：从源 FAB 的矩形沿着圆角一路长到整页，把页面本身裁出来。
+ * 展开完就是正常页面，不再有第二段切换。
+ */
+@Composable
+internal fun rememberNewChatRevealModifier(key: Any): Modifier {
+    val reveal = LocalNewChatReveal.current
+    val id = key
+    val progress = remember(id) { Animatable(if (reveal.target == id) 0f else 1f) }
+    val spec = rememberFixedSpec<Float>(340)
+    var paneOrigin by remember(id) { mutableStateOf(Offset.Zero) }
+    var placed by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id) {
+        if (reveal.target != id) return@LaunchedEffect
+        snapshotFlow { placed }.filter { it }.first()
         try {
             progress.animateTo(1f, spec)
         } finally {
-            progress.snapTo(0f)
+            progress.snapTo(1f)
+            if (reveal.target == id) {
+                reveal.target = null
+                reveal.source = null
+                reveal.revealing = false
+            }
         }
     }
-
-    @Composable
-    fun container(): Modifier {
-        val surface = MaterialTheme.colorScheme.surface
-        return Modifier.onGloballyPositioned { pane = it }.drawWithContent {
-            drawContent()
+    return Modifier
+        .onGloballyPositioned {
+            paneOrigin = it.positionInWindow()
+            placed = true
+        }
+        .drawWithContent {
             val t = progress.value
-            if (t <= 0f) return@drawWithContent
-            // 先拉宽成胶囊，再沿纵向铺满聊天窗格。
-            val x = 1f - (1f - t) * (1f - t)
-            val y = t * t
-            val radius = origin.height / 2f * (1f - t)
-            drawRoundRect(
-                color = lerp(tint, surface, x),
-                topLeft = Offset(origin.left * (1f - x), origin.top * (1f - y)),
-                size = Size(origin.width + (size.width - origin.width) * x,
-                    origin.height + (size.height - origin.height) * y),
-                cornerRadius = CornerRadius(radius),
+            if (t >= 1f) {
+                drawContent()
+                return@drawWithContent
+            }
+            val fallbackHalf = 28.dp.toPx()
+            val fallbackCenterY = size.height - 38.dp.toPx()
+            val source = reveal.source ?: Rect(
+                size.width / 2f - fallbackHalf, fallbackCenterY - fallbackHalf,
+                size.width / 2f + fallbackHalf, fallbackCenterY + fallbackHalf,
             )
+            val left0 = source.left - paneOrigin.x
+            val top0 = source.top - paneOrigin.y
+            val right0 = source.right - paneOrigin.x
+            val bottom0 = source.bottom - paneOrigin.y
+            val path = Path().apply {
+                addRoundRect(
+                    RoundedRect(
+                        Rect(
+                            lerp(left0, 0f, t),
+                            lerp(top0, 0f, t),
+                            lerp(right0, size.width, t),
+                            lerp(bottom0, size.height, t),
+                        ),
+                        CornerRadius(lerp((bottom0 - top0) / 2f, 0f, t)),
+                    ),
+                )
+            }
+            clipPath(path) {
+                this@drawWithContent.drawContent()
+            }
         }
-    }
 }
