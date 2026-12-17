@@ -16,19 +16,25 @@ class ChatSendMotionTest(unittest.TestCase):
 
     def test_keyboard_lift_and_padding_switch_together(self):
         page = (UI / 'pages/chat/ChatPage.kt').read_text()
-        self.assertIn('val lifted = showHero && !dynamicInput', page)
-        self.assertIn('deferImeInset = lifted', page)
-        self.assertIn('deferIme = lifted', page)
-        self.assertIn('!lifted -> 0f', page)
-        self.assertIn('else -> inputLiftPx(', page)
+        # 单行输入布局保留后不再切换两套避让：输入区与英雄卡共用同一份动画过的 IME inset
+        self.assertIn('val imeInsets = rememberChatImeInsets()', page)
+        self.assertEqual(page.count('imeInsets = imeInsets,'), 2)
+        self.assertIn('deferImeInset = false', page)
+        self.assertIn('deferIme = false', page)
+        self.assertNotIn('dynamicInput', page)
+        transition = (UI / 'pages/chat/ChatEmptyTransition.kt').read_text()
+        self.assertIn('internal fun inputLiftPx(', transition)
 
     def test_long_drafts_scroll_in_a_bounded_editor(self):
         fields = (UI / 'components/ai/ChatInputFields.kt').read_text()
         editor = fields.split('state = state.textContent,', 1)[1]
-        self.assertIn('.heightIn(max = 200.dp)', editor)
+        self.assertIn('.editorBounds(editorScroll, fullscreenProgress)', editor)
         self.assertIn('TextFieldLineLimits.MultiLine(maxHeightInLines = 6)', editor)
         self.assertIn('scrollState = editorScroll', editor)
         self.assertNotIn('Dp.Infinity', editor)
+        bounds = (UI / 'components/ai/ComposerFullscreen.kt').read_text()
+        self.assertIn('internal fun Modifier.editorBounds(', bounds)
+        self.assertIn('200.dp.roundToPx()', bounds)
 
     def test_only_consumed_user_scroll_reaches_composer(self):
         listing = (UI / 'pages/chat/ChatList.kt').read_text()

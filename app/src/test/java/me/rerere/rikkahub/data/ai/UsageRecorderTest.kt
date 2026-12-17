@@ -163,17 +163,17 @@ private class FakeUsageRecordDAO : UsageRecordDAO {
         records += record
     }
 
-    override suspend fun getTotals(since: Long) = UsageTotals()
+    override suspend fun getTotals(since: Long, before: Long) = UsageTotals()
 
-    override suspend fun getTotalsByModelBucket(format: String, since: Long) = emptyList<ModelBucketUsage>()
+    override suspend fun getTotalsByModelBucket(format: String, since: Long, before: Long) = emptyList<ModelBucketUsage>()
 
-    override suspend fun getTotalsByModel(since: Long) = emptyList<ModelUsage>()
+    override suspend fun getTotalsByModel(since: Long, before: Long) = emptyList<ModelUsage>()
 
     override suspend fun getRequestCountPerDay(source: String, since: Long) = emptyList<DayCount>()
 
-    override suspend fun getTotalsBySourceModel(since: Long) = emptyList<SourceModelUsage>()
+    override suspend fun getTotalsBySourceModel(since: Long, before: Long) = emptyList<SourceModelUsage>()
 
-    override suspend fun getUnpricedUsageRows(limit: Int, since: Long, afterId: Long) = emptyList<UnpricedUsageRow>()
+    override suspend fun getUnpricedUsageRows(limit: Int, since: Long, before: Long, afterId: Long) = emptyList<UnpricedUsageRow>()
 
     override suspend fun updateCost(id: Long, cost: Double) = Unit
 

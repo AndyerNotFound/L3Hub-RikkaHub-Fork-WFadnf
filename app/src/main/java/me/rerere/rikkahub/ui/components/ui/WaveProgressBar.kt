@@ -109,7 +109,7 @@ fun CacheWaveProgressBar(
                 fraction = fill,
                 running = running,
                 modifier = Modifier.fillMaxWidth().drawWithContent {
-                    clipRect(right = size.width * cached) { drawContent() }
+                    clipRect(right = size.width * cached) { this@drawWithContent.drawContent() }
                 },
                 color = cacheColor,
                 trackColor = Color.Transparent,
