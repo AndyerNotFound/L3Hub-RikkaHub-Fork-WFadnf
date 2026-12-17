@@ -37,19 +37,11 @@ class ChatArchiveTest {
             CompositionLocalProvider(LocalSettings provides settings) {
                 MaterialTheme {
                     TopBar(
-                        hazeState = rememberHazeState(),
-                        settings = settings,
+                        subtitle = "Archived",
                         conversationTitle = if (status.value == ChatStatus.Archived) "Achieve" else "Work",
-                        noticeCount = 0,
-                        onShowNotices = {},
                         status = status.value,
                         hasMessages = true,
                         threePane = false,
-                        sidebarOpen = false,
-                        imMode = true,
-                        onOpenSidebar = {},
-                        onNewChat = {},
-                        onRead = {},
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onShowOverview = {},

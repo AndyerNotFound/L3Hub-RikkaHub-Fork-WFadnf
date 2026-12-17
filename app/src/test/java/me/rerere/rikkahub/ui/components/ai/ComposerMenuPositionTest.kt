@@ -65,7 +65,7 @@ class ComposerMenuPositionTest {
     @Test
     fun contentStaysContinuousThroughExpansionAndReversal() {
         val path = listOf(0f, 0.12f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.25f, 0f)
-        val content = path.map([IP]omposerMenuContentAlpha)
+        val content = path.map(::composerMenuContentAlpha)
         for (i in 1 until content.size) {
             if (i <= 5) assertTrue(content[i] >= content[i - 1]) else assertTrue(content[i] <= content[i - 1])
         }
