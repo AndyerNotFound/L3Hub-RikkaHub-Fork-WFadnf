@@ -7,9 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -344,16 +342,12 @@ private fun SideButton(side: AppFabSide, lit: Boolean) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val active = lit || pressed
-    val stroke = if (active) side.color else FabStrokeIdle
+    val fill by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(160), label = "sideFill")
     Box(
         modifier = Modifier
             .size(SideButtonSize)
             .clip(CircleShape)
-            .background(
-                if (active) side.color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                CircleShape,
-            )
-            .border(BorderStroke(if (active) 2.dp else 1.5.dp, stroke), CircleShape)
+            .spectrumFill(side.color, fill)
             .clickable(
                 interactionSource = source,
                 indication = ripple(bounded = false, radius = SideButtonSize / 2),
@@ -367,7 +361,7 @@ private fun SideButton(side: AppFabSide, lit: Boolean) {
             imageVector = side.icon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
-            tint = if (active) side.color else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = spectrumIcon(side.color, fill),
         )
     }
 }
@@ -504,16 +498,15 @@ private fun AppWheelTargets(
                         scaleY = scaleX
                     },
                     shape = CircleShape,
-                    color = if (active) item.color.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(if (active) 2.dp else 1.5.dp, if (active) item.color else FabStrokeIdle),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = if (active) 6.dp else 2.dp,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(diameter).spectrumFill(item.color, emphasis), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             modifier = Modifier.size(24.dp),
-                            tint = if (active) item.color else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = spectrumIcon(item.color, emphasis),
                         )
                     }
                 }

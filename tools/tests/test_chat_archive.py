@@ -108,13 +108,16 @@ class ChatArchiveTest(unittest.TestCase):
 
     def test_read_only_chat_retains_read_actions(self) -> None:
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
-        self.assertRegex(page, r"bottomBar = \{\s*if \(canWrite && showChrome\) \{")
+        bottom_bar = page.split("bottomBar = {", 1)[1].split("\n            },", 1)[0]
+        self.assertIn("if (view == ChatPageView.Messages && canWrite && showChrome) {", bottom_bar)
         self.assertIn("state.vm.conversationReady && !archived", page)
         self.assertIn("if (showChrome) ApprovalOverlay(", page)
         self.assertLess(page.index("ChatList("), page.index("if (!canWrite) return@Surface"))
         self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
         messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
-        self.assertRegex(page, r"canOpenTree = !state.threePane && !detailsOverlayVisible && !quotaModal,")
+        tree_visibility = messages.split("val showTree by", 1)[1].split("\n    }", 1)[0]
+        self.assertNotIn("archived", tree_visibility.lower())
+        self.assertNotIn("canWrite", tree_visibility)
         self.assertRegex(messages, r'if \(showTree\) \{\s*savedPages.SaveableStateProvider\("tree"\) \{\s*SubAgentTaskTree\(')
         for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",
                        "onOpenAskUserSheet", "onConversationSystemPromptChange", "onToggleFavorite"):

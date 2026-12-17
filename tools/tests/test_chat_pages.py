@@ -14,14 +14,9 @@ class ChatPagesTest(unittest.TestCase):
         settings_page = (
             CHAT.parent / "setting/SettingPreferencesGeneralPage.kt"
         ).read_text(encoding="utf-8")
-        pattern = re.compile(
-            r"switchItem\(\s*checked = displaySetting\.swipeToConversationMap,.*?"
-            r"headlineContent = \{ Text\(stringResource\(R\.string\.setting_display_page_swipe_to_conversation_map_title\)\) \},\s*"
-            r"\)\s*switchItem\(\s*checked = displaySetting\.swipeUpToNewChat,.*?"
-            r"headlineContent = \{ Text\(stringResource\(R\.string\.setting_swipe_up_new_chat_title\)\) \},\s*\)",
-            re.DOTALL,
-        )
-        self.assertRegex(settings_page, pattern)
+        self.assertNotIn('swipeToConversationMap', settings_page)
+        self.assertNotIn('.previewSwipeGesture(', LIST)
+        self.assertIn('checked = displaySetting.swipeUpToNewChat', settings_page)
 
     def test_more_features_terminal_uses_one_bottom_sheet_in_both_layouts(self):
         route = PAGE.split("FloatingBarItem.TERMINAL ->", 1)[1].split("FloatingBarItem.SEARCH", 1)[0]
@@ -48,7 +43,7 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn(".messagePageMotion(previewProgress,", LIST.split("ChatListNormal(", 1)[0])
 
     def test_both_browsing_pages_ignore_composer_height(self):
-        self.assertIn("bottom = safeArea.calculateBottomPadding()", PAGE)
+        self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding())", PAGE)
         for component in ("ChatListPreview", "SubAgentTaskTree"):
             arguments = LIST.split(component + "(", 1)[1].split(")", 1)[0]
             self.assertIn("innerPadding = browsePadding", arguments)

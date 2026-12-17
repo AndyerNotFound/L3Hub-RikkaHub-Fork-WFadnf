@@ -17,20 +17,17 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
             source,
         )
         self.assertEqual(1, source.count("openPane(ChatSidePane.Usage)"))
-        meter = source.split("ContextUsageMeter(", 1)[1]
+        meter = source.split("FabUsage(", 1)[1]
         self.assertIn(f"onShowUsage = {CALLBACK},", meter)
-        self.assertIn("latestMessage = latest,", meter)
+        self.assertIn("stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,", meter)
         message_list = source.split("ChatList(", 1)[1]
         self.assertNotIn(CALLBACK, message_list)
         self.assertIn("val reading = view == ChatPageView.Reading", source)
 
     def test_generation_region_stats_are_owned_by_the_meter(self):
         listing = (CHAT / "ChatList.kt").read_text()
-        self.assertIn("val lastAssistantIndex = conversation.messageNodes.indexOfLast", listing)
-        self.assertIn("if (index == lastAssistantIndex && usageMeter != null) {", listing)
-        self.assertNotIn("if (index == lastAssistantIndex) {", listing)
-        self.assertIn("meterPlacement.SlotPlaceholder()", listing)
-        self.assertIn("usageMeter(latestMessage, statsMessages)", listing)
+        self.assertNotIn("usageMeter", listing)
+        self.assertNotIn("SlotPlaceholder", listing)
         message = (MESSAGE / "ChatMessage.kt").read_text()
         self.assertNotIn("ChatMessageNerdLine", message)
         self.assertNotIn(CALLBACK, message)

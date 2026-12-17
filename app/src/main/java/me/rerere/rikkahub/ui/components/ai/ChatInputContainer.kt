@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,16 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,8 @@ import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
+internal val LocalNoticeCount = androidx.compose.runtime.compositionLocalOf { 0 }
+
 // Measure the editor at its final width even while the material surface is changing
 // bounds. Rewrapping a long draft at every intermediate width is prohibitively expensive.
 @Composable
@@ -64,6 +67,7 @@ internal fun ChatInputContainer(
     editor: @Composable (Boolean) -> Unit,
 ) {
     val floating = appearance != null
+    val usage = LocalFabUsage.current.takeIf { floating }
     val wheel = remember(settings.fabWheelItems) { settings.fabWheelItems.wheelItems() }
     var holding by remember { mutableStateOf(false) }
     val round = holding || appearance?.microphone == true
@@ -72,12 +76,12 @@ internal fun ChatInputContainer(
     val t = if (floating) progress.coerceIn(0f, 1f) else 1f
     val side by animateDpAsState(when {
         round -> 72.dp
-        appearance?.ring == true -> 48.dp
+        appearance?.ring == true && usage == null -> 48.dp
         else -> FabSize
     }, rememberSpatialSpec(), label = "composerSide")
     val radius by animateDpAsState(when {
         round -> 36.dp
-        appearance?.ring == true -> 24.dp
+        appearance?.ring == true && usage == null -> 24.dp
         else -> 16.dp
     }, rememberSpatialSpec(), label = "composerRadius")
     val tint by animateColorAsState(if (appearance == null) color else fabColor(appearance), rememberEffectsSpec())
@@ -86,7 +90,7 @@ internal fun ChatInputContainer(
         fullscreenProgress > 0f -> RoundedCornerShape(settings.uiCornerRadius.dp * (1f - fullscreenProgress))
         else -> editorShape
     }
-    val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) color else Color.Transparent
+    val editorColor = if (usage?.stats != null || settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) color else Color.Transparent
     val base = if (floating) androidx.compose.ui.graphics.lerp(tint, editorColor, t) else editorColor
     val background = androidx.compose.ui.graphics.lerp(base, color.copy(alpha = 1f), fullscreenProgress)
     val border = MaterialTheme.colorScheme.outlineVariant
@@ -106,6 +110,14 @@ internal fun ChatInputContainer(
             val inset = ((80.dp - side) / 2f).coerceAtLeast(0.dp) * (1f - t)
             // Reserve the ring outside the surface without narrowing the editor's constraints.
             val bounds = if (!floating) Modifier else Modifier.fabInset(inset)
+            // 固定在输入框后面，编辑器变宽时不重新排版两侧统计。
+            if (usage != null && t < 1f) {
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.padding(bottom = 8.dp).height(64.dp)) {
+                        ContextUsageMeter(usage, interactive = !expanded && t == 0f)
+                    }
+                }
+            }
             Surface(
                 modifier = bounds.clip(shape)
                     .onGloballyPositioned { coords ->
@@ -121,7 +133,7 @@ internal fun ChatInputContainer(
                 color = background,
             ) {
                 Box(
-                    Modifier.layout { measurable, constraints ->
+                    Modifier.fabWater(usage.takeIf { t < 0.25f }, t).layout { measurable, constraints ->
                         val child = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                         val start = side.toPx()
                         val w = constraints.constrainWidth((start + (child.width - start) * t).roundToInt())
@@ -144,6 +156,16 @@ internal fun ChatInputContainer(
                         appearance, tint, { t }, audioInput, onClick, onHold, !expanded,
                         wheel, wheelRadius, onWheelAction, { holding = it }, holding,
                     )
+                    val count = LocalNoticeCount.current
+                    if (count > 0) {
+                        androidx.compose.material3.Badge(
+                            modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
+                                alpha = (1f - t * 3f).coerceIn(0f, 1f)
+                            },
+                        ) {
+                            androidx.compose.material3.Text(if (count > 99) "99+" else count.toString())
+                        }
+                    }
                 }
             }
         }

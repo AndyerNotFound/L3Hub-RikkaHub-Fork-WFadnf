@@ -47,6 +47,11 @@ enum class FloatingBarItem {
     QUICK_MESSAGES,
     PROVIDERS,
     MCP,
+    READING,
+    EXPORT,
+    TASK_TREE,
+    MAP,
+    NOTICES,
 }
 
 /** 默认槽位：聊天与媒体创作。 */

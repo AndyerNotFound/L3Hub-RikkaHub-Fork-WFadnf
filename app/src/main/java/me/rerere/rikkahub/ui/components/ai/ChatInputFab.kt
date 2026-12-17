@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
@@ -89,10 +90,11 @@ internal fun ChatInputFab(
                 onLongClickLabel = if (mic) description else voiceLabel,
             ),
         ) else Modifier
-    Box(Modifier.size(FabSize).graphicsLayer { alpha = (1f - progress() * 3f).coerceIn(0f, 1f) }.then(hit),
+    val transform = LocalNewChatTransform.current
+    Box(Modifier.size(FabSize).onGloballyPositioned { transform?.anchor(it, color) }.graphicsLayer { alpha = (1f - progress() * 3f).coerceIn(0f, 1f) }.then(hit),
         contentAlignment = Alignment.Center,
     ) {
-        if (appearance.ring) {
+        if (appearance.ring && LocalFabUsage.current == null) {
             CircularProgressIndicator(Modifier.size(FabSize), color = MaterialTheme.extendColors.green6, strokeWidth = 4.dp)
         }
         Icon(

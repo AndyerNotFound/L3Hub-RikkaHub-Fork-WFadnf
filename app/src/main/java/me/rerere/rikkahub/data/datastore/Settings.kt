@@ -461,7 +461,6 @@ data class DisplaySetting(
     val pasteLongTextThreshold: Int = 1000,
     val sendOnEnter: Boolean = false,
     val chatScrollMode: ChatScrollMode = ChatScrollMode.FOLLOW_REPLY,
-    val swipeToConversationMap: Boolean = true,
     val swipeUpToNewChat: Boolean = true,
     val enableLatexRendering: Boolean = true,
     val enableQuoteHighlight: Boolean = false,

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.message
 
+import me.rerere.rikkahub.data.model.effectiveContextWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.datastore.findModelById
-import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.data.model.TokenBreakdown
 import me.rerere.rikkahub.data.model.TokenBucket
 import me.rerere.rikkahub.data.model.TokenDestination
@@ -741,7 +741,7 @@ fun StatsItem(
     }
 }
 
-private data class NerdStats(
+internal data class NerdStats(
     val total: TokenUsage,
     val lastUsage: TokenUsage,
     val steps: Int,
@@ -796,7 +796,7 @@ private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
 }
 
 /** 会话口径：Token 与费用按历史消息累加，耗时类率值仍按各步取平均。 */
-private fun List<UIMessage>.conversationNerdStats(): NerdStats? {
+internal fun List<UIMessage>.conversationNerdStats(): NerdStats? {
     val usageMessages = filter { it.usage != null }
     if (usageMessages.isEmpty()) return null
     val total = usageMessages.fold(null as TokenUsage?) { acc, message -> acc.sum(message.usage) }

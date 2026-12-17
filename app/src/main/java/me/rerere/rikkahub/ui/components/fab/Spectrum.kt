@@ -1,6 +1,12 @@
 package me.rerere.rikkahub.ui.components.fab
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
 
 /** 月之暗面那束白光散开的七色，按弧线上从左到右的顺序：首红尾紫。 */
@@ -21,5 +27,18 @@ internal fun spectrumColor(position: Float): Color {
     return lerp(SpectrumColors[index], SpectrumColors[index + 1], scaled - index)
 }
 
-/** 没点亮时描边都是白的，高亮才换成按钮自己的颜色。 */
-internal val FabStrokeIdle: Color = Color.White
+/** 外圆保持不动，内圆向中心收缩，让描边连续填满按钮。 */
+@Composable
+internal fun Modifier.spectrumFill(accent: Color, progress: Float): Modifier {
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    return drawBehind {
+        drawCircle(accent)
+        val inner = (size.minDimension / 2f - 2.dp.toPx()) * (1f - progress)
+        if (inner > 0f) drawCircle(surface, radius = inner)
+    }
+}
+
+@Composable
+internal fun spectrumIcon(accent: Color, progress: Float): Color =
+    if (progress < 0.65f) MaterialTheme.colorScheme.onSurfaceVariant
+    else if (accent.luminance() > 0.179f) Color.Black else Color.White
