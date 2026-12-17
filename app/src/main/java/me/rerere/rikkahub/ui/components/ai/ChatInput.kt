@@ -332,8 +332,8 @@ internal fun ChatInput(
         if (!recording) intent = InputIntent.Reading
         toggleMic()
     }
-    // 保留遮罩和键盘边界，滑动切页时不叠加主题底色。
-    val scrimColor = Color.Transparent
+    // 底部渐变遮罩：从输入区顶部透明过渡到页面底色，消息不会透到导航栏。
+    val scrimColor = LocalUiSlots.current.pageBackground
     // 嵌在空会话页面中间时不需要底部渐变遮罩
     val scrimModifier = if (applyWindowInsets && showScrim) {
         Modifier.drawBehind {

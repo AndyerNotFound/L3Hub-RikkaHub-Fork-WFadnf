@@ -3,10 +3,8 @@ package me.rerere.rikkahub.ui.components.ai
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -85,13 +82,6 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
     val accent = data.accent()
     val display = LocalSettings.current.displaySetting
     val binaryUnits = display.binaryUnits
-    val pageBg = LocalUiSlots.current.pageBackground
-    // 底部渐变遮罩：读数压在内容上也能看清，不用再套半透明底板
-    Box(
-        Modifier.fillMaxWidth().background(
-            Brush.verticalGradient(listOf(pageBg.copy(alpha = 0f), pageBg.copy(alpha = 0.92f)))
-        )
-    ) {
     Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
         UsagePanel(Modifier.weight(1f), interactive, data.onShowUsage) {
             Column(
@@ -156,7 +146,6 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
                 Text(stringResource(R.string.chat_task_tree_button), style = style, maxLines = 1)
             }
         }
-    }
     }
 }
 
