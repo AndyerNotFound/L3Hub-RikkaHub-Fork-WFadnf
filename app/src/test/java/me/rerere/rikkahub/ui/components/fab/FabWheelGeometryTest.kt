@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.components.fab
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,7 +14,7 @@ class FabWheelGeometryTest {
     @Test
     fun fabStripHeightCoversDockAndAddsToExistingInsets() {
         assertEquals(89f, FabStripHeight.value, 0.001f)
-        assertEquals(FabDockOffset + 28f + FabStripPadding.value, FabStripHeight.value, 0.001f)
+        assertEquals(FabDockOffset + 28.dp + FabStripPadding, FabStripHeight)
         val base = WindowInsets(0, 24, 0, 10)
         val density = Density(1f)
         val insets = base.withAppFabStrip()
