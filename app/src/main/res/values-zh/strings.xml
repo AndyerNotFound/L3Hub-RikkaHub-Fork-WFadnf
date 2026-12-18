@@ -2603,6 +2603,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_enable_notification_desc">关闭后，该助手不再发送生成进度和结果通知，生成结果也不再加入消息列表。待确认请求仍会显示。</string>
   <string name="setting_provider_page_api_key_label">标签</string>
   <string name="setting_provider_page_model_key_group">Key 分组</string>
+  <string name="setting_provider_page_select_models">选择模型</string>
+  <string name="setting_provider_page_move_selected_models">移动所选模型</string>
   <string name="model_key_group_all">全部 Key</string>
   <string name="model_key_group_missing">Key 不可用</string>
   <string name="setting_provider_page_model_account_group">账号分组</string>

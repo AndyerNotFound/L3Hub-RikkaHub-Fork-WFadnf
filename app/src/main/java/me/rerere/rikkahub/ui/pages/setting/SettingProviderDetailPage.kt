@@ -47,7 +47,9 @@ import me.rerere.hugeicons.stroke.FloppyDisk
 import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share01
+import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Tools
+import me.rerere.hugeicons.stroke.Add01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.preserveCredential
 import me.rerere.rikkahub.data.datastore.removeProvider
@@ -132,6 +134,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         vm.updateSettings { latest -> latest.removeProvider(provider.id) }
         navController.popBackStack()
     }
+    val modelFabActions = remember(provider.id) { ProviderModelFabActions() }
 
     var internalProvider by remember(provider) { mutableStateOf(provider) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -145,23 +148,56 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     }
 
     // FAB 声明留在详情页：Pager 卸载配置页时也不会露出兜底 FAB。
+    val currentTab = pager.currentPage
+    val configTab = currentTab == ProviderDetailTab.CONFIG.ordinal
+    val modelsTab = currentTab == ProviderDetailTab.MODELS.ordinal
+    LaunchedEffect(modelsTab) {
+        if (!modelsTab) modelFabActions.resetSelection()
+    }
     ProvideAppFab(
-        icon = HugeIcons.FloppyDisk,
-        label = stringResource(R.string.setting_provider_page_save),
-        onClick = { saveConfig(internalProvider) },
-        sides = listOf(
-            AppFabSide(
-                icon = HugeIcons.Connect,
-                label = stringResource(R.string.setting_provider_page_test_connection),
-                color = SpectrumColors.first(),
-            ) { showTestSheet = true },
-            AppFabSide(
-                icon = HugeIcons.Delete01,
-                label = stringResource(R.string.delete),
-                color = SpectrumColors.last(),
-            ) { showDeleteDialog = true },
+        icon = if (modelsTab) HugeIcons.Package01 else HugeIcons.FloppyDisk,
+        label = stringResource(
+            if (modelsTab) R.string.setting_provider_page_avaliable_models
+            else R.string.setting_provider_page_save
         ),
-        visible = pager.currentPage == ProviderDetailTab.CONFIG.ordinal && !WindowInsets.isImeVisible,
+        onClick = if (modelsTab) modelFabActions::openCatalog else { { saveConfig(internalProvider) } },
+        sides = when {
+            configTab -> listOf(
+                AppFabSide(
+                    icon = HugeIcons.Connect,
+                    label = stringResource(R.string.setting_provider_page_test_connection),
+                    color = SpectrumColors.first(),
+                ) { showTestSheet = true },
+                AppFabSide(
+                    icon = HugeIcons.Delete01,
+                    label = stringResource(R.string.delete),
+                    color = SpectrumColors.last(),
+                ) { showDeleteDialog = true },
+            )
+            modelsTab -> listOf(
+                AppFabSide(
+                    icon = HugeIcons.Add01,
+                    label = stringResource(R.string.setting_provider_page_add_new_model),
+                    color = SpectrumColors.first(),
+                    onClick = modelFabActions::addModel,
+                ),
+                AppFabSide(
+                    icon = HugeIcons.Tick01,
+                    label = stringResource(
+                        when {
+                            modelFabActions.selectionMode && modelFabActions.selectedCount > 0 ->
+                                R.string.setting_provider_page_move_selected_models
+                            modelFabActions.selectionMode -> R.string.cancel
+                            else -> R.string.setting_provider_page_select_models
+                        }
+                    ),
+                    color = SpectrumColors.last(),
+                    onClick = modelFabActions::selectOrMove,
+                ),
+            )
+            else -> emptyList()
+        },
+        visible = (configTab || modelsTab) && !WindowInsets.isImeVisible,
     )
 
     Scaffold(
@@ -238,6 +274,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         SettingProviderModelPage(
                             provider = provider,
                             onEdit = onEdit,
+                            fabActions = modelFabActions,
                         )
                     }
 
@@ -588,10 +625,12 @@ private fun SettingProviderConfigPage(
 private fun SettingProviderModelPage(
     provider: ProviderSetting,
     onEdit: (ProviderSetting) -> Unit,
+    fabActions: ProviderModelFabActions,
 ) {
     ModelList(
         providerSetting = provider,
         onUpdateProvider = onEdit,
+        fabActions = fabActions,
     )
 }
 

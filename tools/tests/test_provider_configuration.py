@@ -13,7 +13,7 @@ class ProviderConfigurationTest(unittest.TestCase):
         self.assertEqual(page.count('ProvideAppFab('), 1)
         fab = detail.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
         self.assertLess(detail.index('ProvideAppFab('), detail.index('HorizontalPager('))
-        self.assertIn('visible = pager.currentPage == ProviderDetailTab.CONFIG.ordinal && !WindowInsets.isImeVisible', fab)
+        self.assertIn('visible = (configTab || modelsTab) && !WindowInsets.isImeVisible', fab)
         self.assertNotIn('ProvideAppFab(', form)
         self.assertNotIn('HorizontalFloatingToolbar(', page)
         self.assertIn('.imePadding()', form)
@@ -21,8 +21,9 @@ class ProviderConfigurationTest(unittest.TestCase):
     def test_config_fab_saves_the_draft_and_opens_the_existing_sheet_and_confirmation(self):
         page = (SETTING / 'SettingProviderDetailPage.kt').read_text()
         fab = page.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
-        center, wings = fab.split('sides = listOf(', 1)
-        left, right = wings.split('AppFabSide(')[1:]
+        center = fab.split('sides = when {', 1)[0]
+        config_wings = fab.split('configTab -> listOf(', 1)[1].split('modelsTab -> listOf(', 1)[0]
+        left, right = config_wings.split('AppFabSide(')[1:]
         for token in ('HugeIcons.FloppyDisk', 'setting_provider_page_save', 'saveConfig(internalProvider)'):
             self.assertIn(token, center)
         self.assertIn('onEdit(draft.copyProvider(name = draft.name.trim()))', page)
@@ -43,6 +44,24 @@ class ProviderConfigurationTest(unittest.TestCase):
         self.assertNotIn('onDelete()', dismiss)
         self.assertIn('onDelete()', confirm)
 
+    def test_model_page_uses_single_host_fab_and_bulk_moves_selected_ids(self):
+        detail = (SETTING / 'SettingProviderDetailPage.kt').read_text()
+        page = (SETTING / 'SettingProviderModels.kt').read_text()
+        card = (SETTING / 'SettingProviderModelCard.kt').read_text()
+        fab = detail.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
+        self.assertIn('visible = (configTab || modelsTab) && !WindowInsets.isImeVisible', fab)
+        self.assertIn('if (modelsTab) R.string.setting_provider_page_avaliable_models', fab)
+        for token in ('modelFabActions::openCatalog', 'HugeIcons.Add01', 'modelFabActions::addModel',
+                      'HugeIcons.Tick01', 'modelFabActions::selectOrMove'):
+            self.assertIn(token, fab)
+        self.assertNotIn('HorizontalFloatingToolbar(', page)
+        self.assertIn('selectionMode = selectionMode', page)
+        self.assertIn('selected = item.id in selectedModelIds', page)
+        self.assertIn('moveModelsToGroup(', page)
+        self.assertIn('model.copy(apiKeys = listOfNotNull(apiKey), accountIds = listOfNotNull(accountId))', page)
+        self.assertIn('Checkbox(checked = selected', card)
+        self.assertIn('if (selectionMode) Modifier else longPressReorder(isDragging)', page)
+
     def test_model_grid_and_provider_list_share_collapsible_headers(self):
         models = (SETTING / 'SettingProviderModels.kt').read_text()
         for page in [models, (SETTING / 'SettingProviderPage.kt').read_text()]:
@@ -53,7 +72,8 @@ class ProviderConfigurationTest(unittest.TestCase):
         self.assertIn('belongsToKeyGroup(', models)
         self.assertIn('belongsToAccountGroup(', models)
         self.assertIn('selectedModels = sections[targetIndex]', models)
-        self.assertIn('groupKey = keyGroups.getOrNull(targetIndex)?.key', models)
+        self.assertIn('apiKeys = listOfNotNull(keyGroups.getOrNull(targetIndex)?.key)', models)
+        self.assertIn('accountIds = listOfNotNull(accountGroups.getOrNull(targetIndex)?.key?.let { Uuid.parse(it) })', models)
 
     def test_protocol_options_precede_shared_connection_form(self):
         page = (COMPONENTS / 'ProviderConfigure.kt').read_text()

@@ -102,7 +102,7 @@ class ModelPianoTest(unittest.TestCase):
     def test_remote_model_cards_receive_the_parent_provider(self):
         source = (SETTING / "SettingProviderModels.kt").read_text()
         call = source.split("ModelPicker(", 1)[1].split("onModelSelected =", 1)[0]
-        self.assertIn("provider = parentProvider,", call)
+        self.assertIn("provider = providerSetting,", call)
         picker = source.split("private fun ModelPicker(", 1)[1]
         self.assertIn("provider: ProviderSetting,", picker.split(") {", 1)[0])
         card = picker.split("ModelPianoCard(", 1)[1].split("FilledTonalIconToggleButton(", 1)[0]

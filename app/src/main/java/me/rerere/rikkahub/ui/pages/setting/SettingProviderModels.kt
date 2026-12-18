@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,25 +21,21 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconToggleButton
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,12 +80,10 @@ import me.rerere.rikkahub.ui.components.ai.keyGroupLabel
 import me.rerere.rikkahub.ui.components.ai.keyGroups
 import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
-import me.rerere.rikkahub.ui.components.ui.shadow.Button
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
-import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.ui.components.AnimatedAlertDialog
+import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
@@ -99,10 +92,45 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 // 提供商模型列表：分组、远端模型拉取、模型选择抽屉
 
+@Stable
+internal class ProviderModelFabActions {
+    var catalogRequests by mutableIntStateOf(0)
+        private set
+    var addRequests by mutableIntStateOf(0)
+        private set
+    var selectOrMoveRequests by mutableIntStateOf(0)
+        private set
+    var selectionMode by mutableStateOf(false)
+        internal set
+    var selectedCount by mutableIntStateOf(0)
+        internal set
+    var resetSelectionRequests by mutableIntStateOf(0)
+        private set
+
+    fun openCatalog() { catalogRequests++ }
+    fun addModel() { addRequests++ }
+    fun selectOrMove() { selectOrMoveRequests++ }
+    fun resetSelection() { resetSelectionRequests++; selectionMode = false; selectedCount = 0 }
+}
+
+private enum class ModelTargetAction { CATALOG, ADD, MOVE }
+
+internal fun moveModelsToGroup(
+    models: List<Model>,
+    selectedIds: Set<Uuid>,
+    apiKey: String?,
+    accountId: Uuid?,
+): List<Model> = models.map { model ->
+    if (model.id in selectedIds) {
+        model.copy(apiKeys = listOfNotNull(apiKey), accountIds = listOfNotNull(accountId))
+    } else model
+}
+
 @Composable
 internal fun ModelList(
     providerSetting: ProviderSetting,
     onUpdateProvider: (ProviderSetting) -> Unit,
+    fabActions: ProviderModelFabActions,
 ) {
     val providerManager = koinInject<ProviderManager>()
     // 增删、排序已添加的模型不影响远端列表，去掉 models 再作为 key，避免每次编辑都重新请求
@@ -141,7 +169,6 @@ internal fun ModelList(
     var collapsed by rememberSaveable(listKey.id, groups) { mutableStateOf(emptyList<Int>()) }
     var targetIndex by remember(groups) { mutableIntStateOf(groups.size) }
     val target = targets.getOrNull(targetIndex)
-    val targetAccountId = accountGroups.getOrNull(targetIndex)?.key?.let { Uuid.parse(it) }
     fun revealGroup(index: Int) {
         if (index in collapsed) collapsed = collapsed - index
     }
@@ -159,7 +186,79 @@ internal fun ModelList(
 
     var editor by remember(providerSetting.id) { mutableStateOf<ModelEditorSession?>(null) }
     ModelEditorSheet(editor)
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var showCatalog by remember { mutableStateOf(false) }
+    var showTargetPicker by remember { mutableStateOf(false) }
+    var targetAction by remember { mutableStateOf<ModelTargetAction?>(null) }
+    var selectionMode by remember(providerSetting.id) { mutableStateOf(false) }
+    var selectedModelIds by remember(providerSetting.id) { mutableStateOf(emptySet<Uuid>()) }
+    fun openTargetAction(action: ModelTargetAction) {
+        when {
+            groups.isNotEmpty() || action == ModelTargetAction.MOVE -> {
+                targetAction = action
+                showTargetPicker = true
+            }
+            action == ModelTargetAction.CATALOG -> showCatalog = true
+            action == ModelTargetAction.ADD -> editor = ModelEditorSession(providerSetting.id)
+        }
+    }
+
+    fun chooseTarget(index: Int) {
+        revealGroup(index)
+        targetIndex = index
+        showTargetPicker = false
+        when (targetAction) {
+            ModelTargetAction.CATALOG -> showCatalog = true
+            ModelTargetAction.ADD -> editor = ModelEditorSession(
+                providerId = providerSetting.id,
+                keyIndex = index.takeIf { it in keyGroups.indices },
+                accountId = accountGroups.getOrNull(index)?.key,
+            )
+            ModelTargetAction.MOVE -> {
+                val destinationKey = keyGroups.getOrNull(index)?.key
+                val destinationAccount = accountGroups.getOrNull(index)?.key?.let { Uuid.parse(it) }
+                val moved = moveModelsToGroup(
+                    models = providerSetting.models,
+                    selectedIds = selectedModelIds,
+                    apiKey = destinationKey,
+                    accountId = destinationAccount,
+                )
+                onUpdateProvider(providerSetting.copyProvider(models = moved))
+                selectedModelIds = emptySet()
+                selectionMode = false
+            }
+            null -> Unit
+        }
+        targetAction = null
+    }
+
+    LaunchedEffect(fabActions.catalogRequests) {
+        if (fabActions.catalogRequests > 0) openTargetAction(ModelTargetAction.CATALOG)
+    }
+    LaunchedEffect(fabActions.addRequests) {
+        if (fabActions.addRequests > 0) openTargetAction(ModelTargetAction.ADD)
+    }
+    LaunchedEffect(fabActions.resetSelectionRequests) {
+        if (fabActions.resetSelectionRequests > 0) {
+            selectionMode = false
+            selectedModelIds = emptySet()
+            if (targetAction == ModelTargetAction.MOVE) {
+                showTargetPicker = false
+                targetAction = null
+            }
+        }
+    }
+    LaunchedEffect(fabActions.selectOrMoveRequests) {
+        if (fabActions.selectOrMoveRequests > 0) {
+            if (!selectionMode) {
+                selectedModelIds = emptySet()
+                selectionMode = true
+            } else if (selectedModelIds.isEmpty()) {
+                selectionMode = false
+            } else {
+                openTargetAction(ModelTargetAction.MOVE)
+            }
+        }
+    }
     val lazyGridState = rememberLazyGridState()
     val reorderableLazyGridState = rememberReorderableLazyGridState(
         lazyGridState = lazyGridState,
@@ -186,13 +285,7 @@ internal fun ModelList(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .floatingToolbarVerticalNestedScroll(
-                        expanded = expanded,
-                        onExpand = { expanded = true },
-                        onCollapse = { expanded = false },
-                    ),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -238,11 +331,20 @@ internal fun ModelList(
                                         allAccountsName = allAccountsName,
                                         missingName = missingAccountName,
                                     ),
+                                selectionMode = selectionMode,
+                                selected = item.id in selectedModelIds,
+                                onSelectionToggle = {
+                                    selectedModelIds = if (item.id in selectedModelIds) {
+                                        selectedModelIds - item.id
+                                    } else {
+                                        selectedModelIds + item.id
+                                    }
+                                },
                                 onDelete = { onUpdateProvider(providerSetting.delModel(item)) },
                                 onOpenEditor = {
                                     editor = ModelEditorSession(providerSetting.id, item.id.toString())
                                 },
-                                modifier = longPressReorder(isDragging),
+                                modifier = if (selectionMode) Modifier else longPressReorder(isDragging),
                             )
                         }
                     }
@@ -250,44 +352,85 @@ internal fun ModelList(
             }
         }
 
-        HorizontalFloatingToolbar(
-            expanded = expanded,
-            colors = CustomColors.floatingToolbarColors,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = -ScreenOffset)
-                .height(64.dp),
-        ) {
-            // M3 无 leadingContent 时 balanced padding 公式会把高度撑爆，钉死 64dp 并关掉内部补偿
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                AddModelButton(
-                    remoteModels = remoteModels.of(target?.key),
-                    mergedCount = remoteModels.of(null).models.size,
-                    targets = targets,
-                    onTargetChange = {
-                        revealGroup(it)
-                        targetIndex = it
-                    },
-                    groupKey = keyGroups.getOrNull(targetIndex)?.key,
-                    groupAccountId = targetAccountId,
-                    groupName = target?.name ?: listKey.singleKeyLabel(),
-                    onRefresh = { refreshCount++ },
-                    selectedModels = sections[targetIndex],
-                    expanded = expanded,
-                    parentProvider = providerSetting,
-                    onUpdateProvider = onUpdateProvider,
-                    onOpenEditor = { index ->
-                        revealGroup(index)
-                        editor = ModelEditorSession(
-                            providerId = providerSetting.id,
-                            keyIndex = index.takeIf { it in keyGroups.indices },
-                            accountId = accountGroups.getOrNull(index)?.key,
-                        )
-                    },
-                )
-            }
+        if (showTargetPicker) {
+            ModelGroupTargetPicker(
+                targets = targets.ifEmpty { listOf(ModelKeyGroup(null, allGroupName)) },
+                action = requireNotNull(targetAction),
+                onDismiss = { showTargetPicker = false; targetAction = null },
+                onSelect = ::chooseTarget,
+            )
+        }
+
+        fun Model.forTarget() = copy(
+            apiKeys = listOfNotNull(keyGroups.getOrNull(targetIndex)?.key),
+            accountIds = listOfNotNull(accountGroups.getOrNull(targetIndex)?.key?.let { Uuid.parse(it) }),
+            inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(modelId),
+            outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(modelId),
+            abilities = ModelRegistry.MODEL_ABILITIES.getData(modelId),
+        )
+        ModelPicker(
+            provider = providerSetting,
+            visible = showCatalog,
+            onDismiss = { showCatalog = false },
+            remoteModels = remoteModels.of(target?.key),
+            groupName = target?.name ?: listKey.singleKeyLabel(),
+            onRefresh = { refreshCount++ },
+            selectedModels = sections[targetIndex],
+            onModelSelected = { onUpdateProvider(providerSetting.addCatalogModel(it.forTarget())) },
+            onModelDeselected = { onUpdateProvider(providerSetting.delModel(it)) },
+            onAllModelSelected = { filtered ->
+                val existing = sections[targetIndex].mapTo(mutableSetOf()) { it.modelId }
+                onUpdateProvider(filtered.fold(providerSetting) { current, model ->
+                    if (model.modelId in existing) current else current.addCatalogModel(model.forTarget())
+                })
+            },
+            onAllModelDeselected = { filtered ->
+                val removed = sections[targetIndex].filter { model -> filtered.any { it.modelId == model.modelId } }
+                    .mapTo(mutableSetOf()) { it.id }
+                onUpdateProvider(providerSetting.copyProvider(models = providerSetting.models.filterNot { it.id in removed }))
+            },
+        )
+
+        SideEffect {
+            fabActions.selectionMode = selectionMode
+            fabActions.selectedCount = selectedModelIds.size
         }
     }
+}
+
+@Composable
+private fun ModelGroupTargetPicker(
+    targets: List<ModelKeyGroup>,
+    action: ModelTargetAction,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    AnimatedAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(when (action) {
+                ModelTargetAction.CATALOG -> R.string.setting_provider_page_avaliable_models
+                ModelTargetAction.ADD -> R.string.setting_provider_page_add_new_model
+                ModelTargetAction.MOVE -> R.string.setting_provider_page_move_selected_models
+            }))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                targets.forEachIndexed { index, target ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onSelect(index) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { Text(target.name) }
+                }
+            }
+        },
+        confirmButton = {
+            val dismissThen = rememberDialogDismiss()
+            TextButton(onClick = { dismissThen(onDismiss) }) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 /** 提供商远端的可用模型列表，[error] 不为空时 [models] 是上次成功拿到的结果 */
@@ -374,115 +517,6 @@ private suspend fun fetchRemoteModelPages(
                     error = if (merged.isEmpty()) errors.firstOrNull() else null,
                 )
             ) + perKey
-        }
-    }
-}
-
-@Composable
-private fun AddModelButton(
-    remoteModels: RemoteModels,
-    mergedCount: Int,
-    targets: List<ModelKeyGroup>,
-    onTargetChange: (Int) -> Unit,
-    groupKey: String?,
-    groupAccountId: Uuid?,
-    groupName: String?,
-    onRefresh: () -> Unit,
-    selectedModels: List<Model>,
-    expanded: Boolean,
-    parentProvider: ProviderSetting,
-    onUpdateProvider: (ProviderSetting) -> Unit,
-    onOpenEditor: (Int) -> Unit,
-) {
-    var showModal by remember(targets) { mutableStateOf(false) }
-    // 账号 ID 和 Key 分开传；全部组不绑定，沿用提供商的顺序路由。
-    fun Model.forTarget() = copy(
-        apiKeys = listOfNotNull(groupKey),
-        accountIds = listOfNotNull(groupAccountId),
-        inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(modelId),
-        outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(modelId),
-        abilities = ModelRegistry.MODEL_ABILITIES.getData(modelId),
-    )
-
-    ModelPicker(
-        provider = parentProvider,
-        visible = showModal,
-        onDismiss = { showModal = false },
-        remoteModels = remoteModels,
-        groupName = groupName,
-        onRefresh = onRefresh,
-        selectedModels = selectedModels,
-        onModelSelected = { onUpdateProvider(parentProvider.addCatalogModel(it.forTarget())) },
-        onModelDeselected = { onUpdateProvider(parentProvider.delModel(it)) },
-        onAllModelSelected = { filtered ->
-            // 与单选使用同一份组内成员判断，避免把多组共享的模型再添加一遍。
-            val selectedIds = selectedModels.mapTo(mutableSetOf()) { it.modelId }
-            onUpdateProvider(filtered.fold(parentProvider) { provider, model ->
-                if (model.modelId in selectedIds) provider else provider.addCatalogModel(model.forTarget())
-            })
-        },
-        onAllModelDeselected = { filteredModels ->
-            // 按 id 删：本组的模型和别的分组里的同名模型不是同一条
-            val removed = selectedModels.filter { model ->
-                filteredModels.any { it.modelId == model.modelId }
-            }
-            onUpdateProvider(
-                parentProvider.copyProvider(
-                    models = parentProvider.models.filterNot { model ->
-                        removed.any { it.id == model.id }
-                    }
-                )
-            )
-        }
-    )
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ModelTargetMenu(targets, onSelect = { index ->
-            onTargetChange(index)
-            showModal = true
-        }) { choose ->
-            BadgedBox(badge = { if (mergedCount > 0) Badge { Text(mergedCount.toString()) } }) {
-                IconButton(onClick = choose) {
-                    Icon(HugeIcons.Package01, stringResource(R.string.setting_provider_page_avaliable_models))
-                }
-            }
-        }
-        ModelTargetMenu(targets, onSelect = onOpenEditor) { choose ->
-            Button(onClick = choose) {
-                Icon(HugeIcons.Add01, stringResource(R.string.setting_provider_page_add_model))
-                MotionExpandCollapseHorizontal(visible = expanded) {
-                    Row {
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(stringResource(R.string.setting_provider_page_add_new_model))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModelTargetMenu(
-    targets: List<ModelKeyGroup>,
-    onSelect: (Int) -> Unit,
-    button: @Composable (onClick: () -> Unit) -> Unit,
-) {
-    var expanded by remember(targets) { mutableStateOf(false) }
-    Box {
-        button { if (targets.isEmpty()) onSelect(0) else expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            targets.forEachIndexed { index, target ->
-                DropdownMenuItem(
-                    text = { Text(target.name) },
-                    onClick = {
-                        expanded = false
-                        onSelect(index)
-                    },
-                )
-            }
         }
     }
 }

@@ -2018,6 +2018,8 @@
   <string name="assistant_page_enable_notification_desc">關閉後，該助手不再傳送生成進度與完成通知</string>
   <string name="setting_provider_page_api_key_label">標籤</string>
   <string name="setting_provider_page_model_key_group">Key 分組</string>
+  <string name="setting_provider_page_select_models">選取模型</string>
+  <string name="setting_provider_page_move_selected_models">移動所選模型</string>
   <string name="model_key_group_all">全部 Key</string>
   <string name="model_key_group_missing">Key 不可用</string>
   <string name="setting_provider_page_model_account_group">帳號分組</string>

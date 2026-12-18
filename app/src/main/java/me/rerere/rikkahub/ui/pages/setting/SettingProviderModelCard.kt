@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +28,9 @@ internal fun ModelCard(
     modifier: Modifier = Modifier,
     // 这一条模型绑的 Key / 账号分组名，不分组的提供商为 null
     keyGroupLabel: String? = null,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onSelectionToggle: () -> Unit = {},
     onDelete: () -> Unit,
     onOpenEditor: () -> Unit,
 ) {
@@ -38,19 +42,23 @@ internal fun ModelCard(
         title = model.displayName,
         groupName = keyGroupLabel,
         modifier = modifier,
-        action = Modifier.clickable(onClick = onOpenEditor),
+        action = Modifier.clickable(onClick = if (selectionMode) onSelectionToggle else onOpenEditor),
         background = CustomColors.listItemColors.containerColor,
     ) {
-        ItemActionMenu(
-            actions = listOf(
-                ItemAction(
-                    text = stringResource(R.string.delete),
-                    icon = HugeIcons.Delete01,
-                    destructive = true,
-                    onClick = { showDeleteDialog = true },
-                ),
+        if (selectionMode) {
+            Checkbox(checked = selected, onCheckedChange = { onSelectionToggle() })
+        } else {
+            ItemActionMenu(
+                actions = listOf(
+                    ItemAction(
+                        text = stringResource(R.string.delete),
+                        icon = HugeIcons.Delete01,
+                        destructive = true,
+                        onClick = { showDeleteDialog = true },
+                    ),
+                )
             )
-        )
+        }
     }
 
     RikkaConfirmDialog(
