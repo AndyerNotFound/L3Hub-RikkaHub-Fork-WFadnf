@@ -139,16 +139,18 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
 
     val fabReveal = LocalNewChatReveal.current
     val appFab = LocalAppFab.current
-    // 从 FAB 轮盘打开的页面从 FAB 的矩形展开，不用硬切
+    // 只取松手时命中的轮盘格。
     fun openFromFab(screen: Screen) {
         fabReveal.start(screen, appFab.takeTransitionSource())
         navController.navigate(screen)
     }
 
-    fun newConversation() {
+    fun newConversation(fromMainButton: Boolean = true) {
         val only = settings.assistants.singleOrNull()
         if (only != null) {
-            navigateToChatPage(navController, assistantId = only.id)
+            val chatId = Uuid.random()
+            fabReveal.start(chatId, if (fromMainButton) appFab.mainSource else null)
+            navigateToChatPage(navController, chatId, assistantId = only.id)
         } else {
             showAssistantPicker = true
         }
@@ -162,7 +164,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     LaunchedEffect(appFab.newChatRequest) {
         if (!appFab.newChatRequest) return@LaunchedEffect
         appFab.clearNewChatRequest()
-        newConversation()
+        newConversation(fromMainButton = false)
     }
 
     val highlight = homeTabPosition(pager.currentPage, pager.currentPageOffsetFraction)

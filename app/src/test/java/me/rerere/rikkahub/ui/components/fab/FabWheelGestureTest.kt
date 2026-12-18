@@ -91,6 +91,7 @@ class FabWheelGestureTest {
             compose.runOnIdle {
                 assertEquals(listOf("start"), events)
                 assertFalse(wheel.open)
+                assertTrue(wheel.voiceHeld)
             }
             button.performTouchInput {
                 moveTo(center - Offset(0f, 100f))
@@ -98,6 +99,7 @@ class FabWheelGestureTest {
             }
             compose.runOnIdle {
                 assertEquals(listOf("start", "stop"), events)
+                assertFalse(wheel.voiceHeld)
                 events.clear()
             }
         }
@@ -112,6 +114,10 @@ class FabWheelGestureTest {
             moveTo(center - Offset(0f, 100f))
             up()
         }
-        compose.runOnIdle { assertEquals(listOf("start"), events) }
+        compose.runOnIdle {
+            assertEquals(listOf("start"), events)
+            assertFalse(wheel.open)
+            assertFalse(wheel.voiceHeld)
+        }
     }
 }

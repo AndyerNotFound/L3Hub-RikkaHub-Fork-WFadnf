@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -50,7 +53,18 @@ import kotlin.math.roundToInt
 @Stable
 internal class FabWheelState {
     var open by mutableStateOf(false)
+    // 录音回调可能晚一帧。成功接管手势后，直到松手都保持圆形。
+    var voiceHeld by mutableStateOf(false)
     var selected by mutableStateOf<Int?>(null)
+    private val cells = mutableMapOf<Int, LayoutCoordinates>()
+
+    fun cell(index: Int, coordinates: LayoutCoordinates) { cells[index] = coordinates }
+
+    fun source(index: Int, item: AppFabWheelItem): FabSource? {
+        val bounds = cells[index]?.takeIf { it.isAttached }?.boundsInWindow() ?: return null
+        if (bounds.isEmpty) return null
+        return FabSource(bounds, minOf(bounds.width, bounds.height) / 2f, item.color)
+    }
 }
 
 /** The original pointer stays on the FAB. The host draws the wheel in the same layer. */
@@ -63,7 +77,7 @@ internal fun fabWheelGesture(
     tap: () -> Unit,
     startVoice: StartFabVoice?,
     wheel: FabWheelState,
-    onPick: (Offset) -> Unit = {},
+    onPick: (Int) -> Unit = {},
     onPickEnd: () -> Unit = {},
     recording: Boolean = false,
 ): Modifier {
@@ -128,6 +142,7 @@ internal fun fabWheelGesture(
                         wheel.selected = null
                         if (!change.pressed) break
                         stopVoice = start() ?: break
+                        wheel.voiceHeld = true
                         haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                         continue
                     }
@@ -138,7 +153,7 @@ internal fun fabWheelGesture(
                     wheel.selected = index
                     if (!change.pressed) {
                         if (index != null) {
-                            pick(centers[index])
+                            pick(index)
                             try {
                                 latestItems.getOrNull(index)?.onClick?.invoke()
                             } finally {
@@ -151,6 +166,7 @@ internal fun fabWheelGesture(
             } finally {
                 wheel.open = false
                 wheel.selected = null
+                wheel.voiceHeld = false
                 stopVoice?.invoke()
             }
         }
@@ -171,6 +187,7 @@ internal fun FabWheelTargets(
     progress: Float,
     skip: Set<Int>,
     showVoiceHint: Boolean,
+    wheel: FabWheelState,
 ) {
     val density = LocalDensity.current
     val diameterPx = with(density) { diameter.toPx() }
@@ -201,6 +218,8 @@ internal fun FabWheelTargets(
                     label = item.label,
                     accent = item.color,
                     emphasis = emphasis,
+                    // 子节点的窗口坐标包含外层位移、展开进度和选中放大。
+                    modifier = Modifier.onPlaced { wheel.cell(index, it) },
                 )
             }
         }

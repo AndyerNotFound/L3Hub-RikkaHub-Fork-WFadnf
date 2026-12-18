@@ -38,7 +38,7 @@ internal fun Modifier.topFadingEdge(height: Dp): Modifier {
 
 /**
  * 消息列表上下两条内容渐隐共用同一个离屏图层：顶部让标题栏下面的内容淡出，
- * 底部让滚到输入区/FAB 后面的消息淡出。两者都用 DstIn 改内容 alpha，
+ * 底部往 FAB 或键盘上沿逐渐淡出。两者都用 DstIn 改内容 alpha，
  * 不叠主题色，所以背景图和动态背景不会被染出一条色带。
  */
 internal fun Modifier.messageFadingEdges(
@@ -67,9 +67,9 @@ internal fun Modifier.messageFadingEdges(
                 val bottomHeight = bottom().coerceIn(0f, bottomEdge)
                 if (bottomHeight > 0f) {
                     val bottomBrush = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.6f to Color.Black.copy(alpha = 0.15f),
-                        1f to Color.Black,
+                        0f to Color.Black,
+                        0.4f to Color.Black.copy(alpha = 0.15f),
+                        1f to Color.Transparent,
                         startY = 0f,
                         endY = bottomHeight,
                     )

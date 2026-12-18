@@ -124,6 +124,7 @@ import me.rerere.rikkahub.ui.pages.assistant.rememberAssistantDetailTransitions
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
@@ -513,7 +514,13 @@ open class RouteActivity : ComponentActivity() {
         val routeMotion = rememberRouteMotionSpecs()
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
-        val newChatReveal = remember { NewChatReveal() }
+        val animationsEnabled = LocalAnimationsEnabled.current
+        val newChatReveal = remember(animationsEnabled) { NewChatReveal(animationsEnabled) }
+        val destinationNow = backStack.lastOrNull()
+        // 快速返回或跳转到另一页时，即便原目标尚未进入组合，也要交还全局按钮。
+        newChatReveal.current?.takeUnless { it.matches(destinationNow) }?.let { pending ->
+            SideEffect { newChatReveal.finish(pending) }
+        }
 
         fun goHomeTab(index: Int) {
             appFab.requestHomeTab(index)
@@ -628,6 +635,8 @@ open class RouteActivity : ComponentActivity() {
                                         )
                                         is Screen.Chat -> if (imMode) {
                                             ListDetailSceneStrategy.detailPane()
+                                        } else if (newChatReveal.reveals(screen)) {
+                                            emptyMap()
                                         } else {
                                             chatTransitions
                                         }

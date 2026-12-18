@@ -31,21 +31,33 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
+import me.rerere.rikkahub.ui.components.fab.FabSource
 
 // 只在点击时读取当前窗口位置，不在滚动时写入 Compose 状态。
 internal class ContainerSource(
     val shape: Shape = RectangleShape,
     val snapshot: ContainerSnapshot? = null,
+    private val capturedBounds: Rect? = null,
 ) {
     private var coordinates: LayoutCoordinates? = null
     val modifier = Modifier.onPlaced { coordinates = it }
 
+    companion object {
+        fun fromWheel(source: FabSource?): ContainerSource {
+            val box = source?.bounds ?: return ContainerSource()
+            val rect = Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+            return ContainerSource(CircleShape, capturedBounds = rect.takeUnless { it.isEmpty })
+        }
+    }
+
     fun bounds(): Rect? {
+        capturedBounds?.let { return it }
         snapshot?.let { return it.bounds }
         val box = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: return null
         return Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
@@ -125,26 +137,14 @@ internal fun rememberContainerLauncher(
                         it.bottomRightCornerRadius.x, it.bottomLeftCornerRadius.x)
                 }
                 launcher.launch(intent, activity.containerOptions(intent, source, duration, color, corners = corners))
+            } else if (duration > 0L && ValueAnimator.areAnimatorsEnabled()) {
+                launcher.launch(intent)
             } else {
                 launcher.launch(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
             }
         }
         val bounds = row.bounds()
         if (bounds == null || duration == 0L || !ValueAnimator.areAnimatorsEnabled()) {
-            if (bounds == null && duration > 0L && ValueAnimator.areAnimatorsEnabled()) {
-                // 没有来源视图（例如从轮盘进设置）：从底部中央一个 FAB 大小的块展开，不直接硬切
-                val w = activity.window.decorView.width
-                val h = activity.window.decorView.height
-                if (w > 0 && h > 0) {
-                    val size = (56 * density.density).roundToInt().coerceAtMost(minOf(w, h))
-                    val margin = (80 * density.density).roundToInt().coerceAtMost(h - size)
-                    val rect = Rect((w - size) / 2, h - size - margin, (w + size) / 2, h - margin)
-                    val bmp = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
-                    bmp.eraseColor(color)
-                    launch(transition.attach(activity, rect, bmp))
-                    return@open
-                }
-            }
             launch(null)
             return@open
         }

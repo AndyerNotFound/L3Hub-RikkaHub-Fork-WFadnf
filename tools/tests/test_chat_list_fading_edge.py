@@ -71,6 +71,25 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertNotIn(".background(", fade)
 
 
+    def test_bottom_mask_preserves_the_seam_and_fades_towards_the_keyboard(self) -> None:
+        source_text = source("ChatListFadingEdge.kt")
+        brush = source_text.split("val bottomBrush = Brush.verticalGradient(", 1)[1].split("startY", 1)[0]
+        stops = []
+        for line in brush.splitlines():
+            if " to Color." not in line:
+                continue
+            position, color = line.strip().rstrip(",").split(" to ")
+            if "alpha = " in color:
+                alpha = float(color.split("alpha = ")[1].rstrip(")f"))
+            else:
+                alpha = 0.0 if color == "Color.Transparent" else 1.0
+            stops.append((float(position.removesuffix("f")), alpha))
+        self.assertEqual(stops[0], (0.0, 1.0))
+        self.assertEqual(stops[-1], (1.0, 0.0))
+        for (x, a), (y, b) in zip(stops, stops[1:]):
+            self.assertLess(x, y)
+            self.assertGreaterEqual(a, b)
+
     def test_bottom_fade_masks_content_alpha_over_the_input_bar_without_color(self) -> None:
         source_text = source("ChatListFadingEdge.kt")
         combined = source_text.split("internal fun Modifier.messageFadingEdges", 1)[1]

@@ -3,8 +3,14 @@ package me.rerere.rikkahub.ui.components.ai
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,12 +31,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -42,6 +52,7 @@ import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
 import me.rerere.rikkahub.ui.components.message.NerdStats
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.compactMagnitude
 
 internal val LocalFabUsage = compositionLocalOf<FabUsage?> { null }
@@ -71,82 +82,124 @@ internal fun FabUsage.accent(): androidx.compose.ui.graphics.Color {
     }
 }
 
+private val UsageHitShape = RoundedCornerShape(16.dp)
+
+// 两侧各自向 FAB 对齐。外层分配空间，只有包住文字的内层才接收点击。
+private fun Modifier.usageTarget() = widthIn(min = 48.dp).height(56.dp).clip(UsageHitShape)
+
 /**
- * FAB 左右两块读数：左边是这一轮生成的性能，右边是上下文占用和会话累计的
- * 输入 / 缓存 / 输出 token。两块都直接用文字，不套底框、不加圆角。
+ * FAB 左右两块读数：左边是会话中有效步骤的平均性能，右边是上下文占用和会话累计的
+ * 输入 / 缓存 / 输出 token。保留透明底色，按压反馈与长按转场共用圆角。
  */
 @Composable
 internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
-    val stats = data.stats
-    val style = MaterialTheme.typography.labelSmall
+    val style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
     val accent = data.accent()
     val display = LocalSettings.current.displaySetting
     val binaryUnits = display.binaryUnits
     Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        UsagePanel(Modifier.weight(1f), interactive, data.onShowUsage) {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center,
-            ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            val performance = data.stats?.takeIf {
+                data.showSpeed || it.avgTtftMillis != null || (data.detailed && it.avgLatencyMillis != null)
+            }
+            // 读数出现或消失时淡入淡出，增减行时平滑调整尺寸。流式数字刷新不反复启动动画。
+            UsageLines(performance, Alignment.CenterEnd) { stats ->
                 if (stats != null) {
-                    if (data.showSpeed) {
-                        val speed = stats.tps ?: stats.durationMillis?.takeIf { it > 0 }?.let {
-                            stats.total.completionTokens * 1000f / it
+                    UsagePanel(Modifier, interactive && performance != null, data.onShowUsage) {
+                        Column(
+                            modifier = Modifier.animateContentSize(rememberFixedSpec(170), alignment = Alignment.CenterEnd),
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            if (data.showSpeed) {
+                                Text(stats.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
+                                    style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            stats.avgTtftMillis?.let {
+                                Text("TTFT ${it}ms", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (data.detailed) stats.avgLatencyMillis?.let {
+                                Text("AVG ${it}ms", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Text(speed?.let { "%.1f tok/s".format(it) } ?: "— tok/s", style = style, maxLines = 1)
                     }
-                    stats.avgTtftMillis?.let { Text("TTFT ${it}ms", style = style, maxLines = 1) }
-                    if (data.detailed) stats.avgLatencyMillis?.let { Text("AVG ${it}ms", style = style, maxLines = 1) }
                 }
             }
         }
         Spacer(Modifier.width(80.dp))
         val hit = if (interactive) Modifier.combinedClickable(
+            role = Role.Button,
             onClick = data.onMap,
             onClickLabel = stringResource(R.string.chat_page_conversation_map),
             onLongClickLabel = stringResource(R.string.chat_task_tree_button),
             onLongClick = data.onTree,
         ) else Modifier
-        Column(
-            modifier = Modifier.weight(1f).height(56.dp).then(hit),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            val fraction = data.fraction
-            if (fraction != null) {
-                Text(
-                    text = "${stringResource(R.string.chat_message_usage_input)} ${(fraction * 100).toInt()}%" +
-                        (data.input?.let {
-                            " · ${formatUsageNumber(it, display.usageNumberFormat, binaryUnits)} / " +
-                                formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits)
-                        } ?: ""),
-                    color = accent,
-                    style = style,
-                    maxLines = 1,
-                )
-            }
-            if (stats != null) {
-                Text(
-                    text = "${stringResource(R.string.chat_message_usage_input)} " +
-                        "${formatUsageNumber(stats.total.promptTokens, display.usageNumberFormat, binaryUnits)} · " +
-                        "${stringResource(R.string.chat_message_usage_cached)} " +
-                        formatUsageNumber(stats.total.cachedTokens, display.usageNumberFormat, binaryUnits),
-                    style = style,
-                    maxLines = 1,
-                )
-                Text(
-                    text = "${stringResource(R.string.chat_message_usage_output)} " +
-                        "${formatUsageNumber(stats.total.completionTokens, display.usageNumberFormat, binaryUnits)} · " +
-                        "${stringResource(R.string.chat_message_usage_total)} " +
-                        formatUsageNumber(stats.total.promptTokens + stats.total.completionTokens, display.usageNumberFormat, binaryUnits),
-                    style = style,
-                    maxLines = 1,
-                )
-            } else {
-                Text(stringResource(R.string.chat_page_conversation_map), style = style, maxLines = 1)
-                Text(stringResource(R.string.chat_task_tree_button), style = style, maxLines = 1)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Column(
+                modifier = Modifier.usageTarget().then(hit).padding(horizontal = 8.dp)
+                    .animateContentSize(rememberFixedSpec(170), alignment = Alignment.CenterStart),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                val fraction = data.fraction
+                if (fraction != null) {
+                    Text(
+                        text = "${stringResource(R.string.chat_message_usage_input)} ${(fraction * 100).toInt()}%" +
+                            (data.input?.let {
+                                " · ${formatUsageNumber(it, display.usageNumberFormat, binaryUnits)} / " +
+                                    formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits)
+                            } ?: ""),
+                        color = accent,
+                        style = style,
+                        maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                UsageLines(data.stats, Alignment.CenterStart) { stats ->
+                    Column {
+                        if (stats != null) {
+                            Text(
+                                text = "${stringResource(R.string.chat_message_usage_input)} " +
+                                    "${formatUsageNumber(stats.total.promptTokens, display.usageNumberFormat, binaryUnits)} · " +
+                                    "${stringResource(R.string.chat_message_usage_cached)} " +
+                                    formatUsageNumber(stats.total.cachedTokens, display.usageNumberFormat, binaryUnits),
+                                style = style,
+                                maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${stringResource(R.string.chat_message_usage_output)} " +
+                                    "${formatUsageNumber(stats.total.completionTokens, display.usageNumberFormat, binaryUnits)} · " +
+                                    "${stringResource(R.string.chat_message_usage_total)} " +
+                                    formatUsageNumber(stats.total.promptTokens + stats.total.completionTokens, display.usageNumberFormat, binaryUnits),
+                                style = style,
+                                maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Text(stringResource(R.string.chat_page_conversation_map), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.chat_task_tree_button), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun UsageLines(
+    stats: NerdStats?,
+    alignment: Alignment,
+    content: @Composable (NerdStats?) -> Unit,
+) {
+    val spec = rememberFixedSpec<Float>(160)
+    AnimatedContent(
+        targetState = stats,
+        contentKey = { it != null },
+        contentAlignment = alignment,
+        transitionSpec = { (fadeIn(spec) togetherWith fadeOut(spec)).using(null) },
+        label = "usageAvailability",
+    ) { sample -> content(sample) }
 }
 
 /** 跟随「用量数字格式」设置：完整=原样整数，简要=紧凑量级，自动=在这个半宽读数区按简要显示。 */
@@ -165,7 +218,7 @@ private fun UsagePanel(
     onShowUsage: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val shape = remember { RoundedCornerShape(8.dp) }
+    val shape = UsageHitShape
     val source = remember { ContainerSource(shape) }
     val launch = LocalStatsLauncher.current
     val layer = rememberGraphicsLayer()
@@ -201,16 +254,17 @@ private fun UsagePanel(
         }
     }
     val hit = if (interactive) Modifier.combinedClickable(
+        role = Role.Button,
         onClick = onShowUsage,
         onLongClickLabel = stringResource(R.string.stats_page_title),
         onLongClick = onLongClick,
     ) else Modifier
     Column(
-        modifier = modifier.height(56.dp).then(source.modifier)
+        modifier = modifier.usageTarget().then(source.modifier)
             .drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
-            }.then(hit),
+            }.then(hit).padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Center,
     ) { content() }

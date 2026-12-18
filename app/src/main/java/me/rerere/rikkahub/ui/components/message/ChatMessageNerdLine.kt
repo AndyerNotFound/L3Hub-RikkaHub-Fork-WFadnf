@@ -279,9 +279,6 @@ private fun ConversationStatsSection(
     cost: UsageCost,
     modifier: Modifier = Modifier,
 ) {
-    val fallbackTps = stats.tps ?: stats.durationMillis?.takeIf { it > 0 }?.let {
-        stats.total.completionTokens.toFloat() / it * 1000
-    }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -300,7 +297,7 @@ private fun ConversationStatsSection(
         stats.avgTtftMillis?.let {
             UsageDetailRow(stringResource(R.string.chat_message_usage_ttft_label), it.durationLabel())
         }
-        fallbackTps?.let {
+        stats.tps?.let {
             UsageDetailRow(stringResource(R.string.chat_message_usage_tps_label), "${it.toFixed(1)} tok/s")
         }
         stats.avgLatencyMillis?.let {
@@ -317,8 +314,8 @@ private fun ConversationStatsSection(
 
 /** 最近一次请求的输出速度，和 Usage 看板里的 tok/s 一致 */
 fun UIMessage.usageTokenSpeed(): Float? {
-    val usage = usage ?: return null
-    return nerdStats(usage).tps
+    if (usage == null) return null
+    return listOf(this).conversationNerdStats()?.tps
 }
 
 private data class UsageSegment(val label: String, val tokens: Int, val color: Color)
@@ -762,37 +759,32 @@ private fun UIMessage.usageDurationMillis(): Long? = finishedAt?.let { finishedA
     ).toMillis()
 }?.takeIf { it > 0 }
 
-private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
-    val last = lastRequestUsage() ?: usage
-    val durationMillis = usageDurationMillis()
-    val steps = (stepCount ?: 1).coerceAtLeast(1)
-    val ttftTotal = firstTokenTimeMs
-    val decodeMillis = generationTimeMs
-    val rateCount = stepRateCount?.takeIf { it > 0 }
-    val ttftSteps = firstTokenSteps?.takeIf { it > 0 } ?: steps
-    val tpsSum = stepTpsSum
-    val tpotSum = stepTpotSum
-    val avgTps = if (rateCount != null && tpsSum != null) tpsSum / rateCount else null
-    val avgTpot = if (rateCount != null && tpotSum != null) tpotSum / rateCount else null
-    val avgTtftMillis = ttftTotal?.let { it / ttftSteps }
-    return NerdStats(
-        total = usage,
-        lastUsage = last,
-        steps = steps,
-        contextTokens = last.promptTokens + last.completionTokens,
-        durationMillis = durationMillis,
-        tps = avgTps?.toFloat() ?: decodeMillis?.takeIf { it > 0 }?.let {
-            usage.completionTokens.toFloat() / it * 1000
-        },
-        avgTtftMillis = avgTtftMillis,
-        avgLatencyMillis = avgTtftMillis?.let { ttft ->
-            decodeMillis?.let { decode -> ttft + decode / steps }
-        },
-        interTokenMillis = avgTpot?.toFloat()
-            ?: decodeMillis?.takeIf { it > 0 && usage.completionTokens > 0 }?.let {
-                it.toFloat() / usage.completionTokens
-            },
-    )
+// 每条消息只贡献有配对计时的速率。旧记录没有逐步明细时，用本条的输出和耗时估算一次。
+private class GenerationRates {
+    private var tpsSum = 0.0
+    private var tpotSum = 0.0
+    private var samples = 0L
+
+    fun add(message: UIMessage) {
+        val tokens = message.usage?.completionTokens?.takeIf { it > 0 } ?: return
+        val count = message.stepRateCount ?: 0
+        val tps = message.stepTpsSum
+        val tpot = message.stepTpotSum
+        if (count > 0 && tps != null && tpot != null && tps.isFinite() && tpot.isFinite() && tps > 0 && tpot > 0) {
+            tpsSum += tps
+            tpotSum += tpot
+            samples += count
+            return
+        }
+        val millis = message.generationTimeMs ?: message.usageDurationMillis() ?: return
+        if (millis <= 0) return
+        tpsSum += tokens * 1000.0 / millis
+        tpotSum += millis.toDouble() / tokens
+        samples++
+    }
+
+    val tps: Float? get() = if (samples > 0) (tpsSum / samples).toFloat() else null
+    val tpot: Float? get() = if (samples > 0) (tpotSum / samples).toFloat() else null
 }
 
 /** 会话口径：Token 与费用按历史消息累加，耗时类率值仍按各步取平均。 */
@@ -821,33 +813,20 @@ internal fun List<UIMessage>.conversationNerdStats(): NerdStats? {
         }
     }
     val avgTtftMillis = if (ttftTotal != null && ttftSteps > 0) ttftTotal / ttftSteps else null
-    val allRated = usageMessages.all {
-        it.stepRateCount != null && it.stepTpsSum != null && it.stepTpotSum != null
-    }
-    val rateCount = usageMessages.sumOf { it.stepRateCount ?: 0 }
-    val avgTps = if (allRated && rateCount > 0) {
-        usageMessages.sumOf { it.stepTpsSum!! } / rateCount
-    } else null
-    val avgTpot = if (allRated && rateCount > 0) {
-        usageMessages.sumOf { it.stepTpotSum!! } / rateCount
-    } else null
+    val rates = GenerationRates()
+    usageMessages.forEach { rates.add(it) }
     return NerdStats(
         total = total,
         lastUsage = last,
         steps = steps,
         contextTokens = last.promptTokens + last.completionTokens,
         durationMillis = durationMillis,
-        tps = avgTps?.toFloat() ?: decodeMillis?.takeIf { it > 0 }?.let {
-            total.completionTokens.toFloat() / it * 1000
-        },
+        tps = rates.tps,
         avgTtftMillis = avgTtftMillis,
         avgLatencyMillis = avgTtftMillis?.let { ttft ->
             decodeMillis?.let { decode -> ttft + decode / steps }
         },
-        interTokenMillis = avgTpot?.toFloat()
-            ?: decodeMillis?.takeIf { it > 0 && total.completionTokens > 0 }?.let {
-                it.toFloat() / total.completionTokens
-            },
+        interTokenMillis = rates.tpot,
     )
 }
 

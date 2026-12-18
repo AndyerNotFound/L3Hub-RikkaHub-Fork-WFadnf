@@ -63,6 +63,23 @@ class ComposerMenuPositionTest {
     }
 
     @Test
+    fun lateExitCannotRemoveTheOtherMenu() {
+        val overlay = ComposerOverlayState()
+        val more = ComposerMenuPanel(androidx.compose.animation.core.Animatable(0f))
+        val quick = ComposerMenuPanel(androidx.compose.animation.core.Animatable(0f))
+        var dismissals = 0
+        more.onClosed = { dismissals++ }
+        overlay.show(more)
+        overlay.show(more)
+        overlay.show(quick)
+        overlay.release(more)
+        assertEquals(1, dismissals)
+        assertTrue(overlay.panel === quick)
+        overlay.release(quick)
+        assertEquals(null, overlay.panel)
+    }
+
+    @Test
     fun contentStaysContinuousThroughExpansionAndReversal() {
         val path = listOf(0f, 0.12f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.25f, 0f)
         val content = path.map(::composerMenuContentAlpha)

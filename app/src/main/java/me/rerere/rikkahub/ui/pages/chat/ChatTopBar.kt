@@ -1,27 +1,29 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material3.Badge
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -30,9 +32,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -70,6 +72,7 @@ import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
 import me.rerere.rikkahub.ui.theme.appButtonShadow
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.ui.components.SeparateWindowContent
 
 // 顶栏按钮统一尺寸：45dp 的按钮配 22.5dp 的图标（原来是 40dp/20dp，等比放大 12.5%），
@@ -135,21 +138,24 @@ internal fun TopBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         title = {
-            ChatPageMenu(
-                enabled = hasMessages,
-                onToggleDetails = onToggleDetails.takeUnless { threePane },
-                onShowOverview = onShowOverview,
-                onExport = onExport,
-                onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
-            ) { openMenu ->
-                ChatTitlePill(
-                    conversationTitle = conversationTitle,
-                    subtitle = subtitle,
-                    status = status,
-                    onClick = if (status == ChatStatus.Archived) openMenu else onRename,
-                    onLongClick = if (status == ChatStatus.Archived) openMenu else onShowFolderPicker,
-                    onDoubleClick = openMenu,
-                )
+            // 标题槽维持整行对齐；菜单锚点和手势只跟随内部标题的可见宽度。
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                ChatPageMenu(
+                    enabled = hasMessages,
+                    onToggleDetails = onToggleDetails.takeUnless { threePane },
+                    onShowOverview = onShowOverview,
+                    onExport = onExport,
+                    onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
+                ) { openMenu ->
+                    ChatTitlePill(
+                        conversationTitle = conversationTitle,
+                        subtitle = subtitle,
+                        status = status,
+                        onClick = if (status == ChatStatus.Archived) openMenu else onRename,
+                        onLongClick = if (status == ChatStatus.Archived) openMenu else onShowFolderPicker,
+                        onDoubleClick = openMenu,
+                    )
+                }
             }
         },
     )
@@ -165,8 +171,9 @@ private fun ChatTitlePill(
     onDoubleClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .height(TopBarButtonSize)
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 role = Role.Button,
                 onDoubleClick = onDoubleClick,
@@ -175,17 +182,17 @@ private fun ChatTitlePill(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
+            .animateContentSize(rememberFixedSpec(180), alignment = Alignment.CenterStart)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val statusTransition = rememberContentTransition()
         AnimatedContent(targetState = status, transitionSpec = { statusTransition }, label = "ChatStatus") { ChatStatusIndicator(it) }
         Spacer(Modifier.width(4.dp))
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false)) {
             val motion = MaterialTheme.motionScheme
             AnimatedContent(
                 targetState = conversationTitle.ifBlank { stringResource(R.string.chat_page_new_message) },
-                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.CenterStart,
                 transitionSpec = {
                     val enter = slideInVertically(motion.defaultEffectsSpec()) { it }
@@ -204,13 +211,20 @@ private fun ChatTitlePill(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            AnimatedContent(
+                targetState = subtitle,
+                transitionSpec = { statusTransition },
+                contentAlignment = Alignment.CenterStart,
+                label = "ChatSubtitle",
+            ) { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

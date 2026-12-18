@@ -6,7 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -65,7 +67,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 
 private val NoFabAction: () -> Unit = {}
 
@@ -73,8 +75,12 @@ private val NoFabAction: () -> Unit = {}
 @Composable
 fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier, hidden: Boolean = false) {
     val claim = state.active
+    val reveal = LocalNewChatReveal.current
     CompositionLocalProvider(LocalDensity provides (claim?.anchor?.density ?: LocalDensity.current)) {
-        FabOverlay(state, claim, modifier, hidden)
+        FabOverlay(state, claim, modifier.graphicsLayer {
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+            alpha = reveal.fabAlpha
+        }, hidden)
     }
 }
 
@@ -104,26 +110,30 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val expanded = composer?.expanded == true
     val progress by animateFloatAsState(if (expanded) 1f else 0f,
         rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
-    val t = if (composer == null) 0f else progress.coerceIn(0f, 1f)
+    val t = progress.coerceIn(0f, 1f)
+    // 离开聊天页时只保留最后一次测量的几何数据，不持有旧编辑器或手势。
+    val lastEditor = remember { EditorGeometry() }
     val wheelState = remember(claim?.owner) { FabWheelState() }
     val holding = wheelState.open
     val lastSides = remember { arrayOfNulls<AppFabSpec>(1) }
-    val round = composer?.microphone == true
-    val side by animateDpAsState(when {
-        round -> 72.dp
-        composer?.ring == true -> 48.dp
-        else -> APP_FAB_DP.dp
-    }, rememberSpatialSpec(), label = "fabSide")
-    val radius by animateDpAsState(when {
-        round -> 36.dp
-        composer?.ring == true -> 24.dp
-        else -> 16.dp
-    }, rememberSpatialSpec(), label = "fabRadius")
+    val round = holding || wheelState.voiceHeld || composer?.microphone == true
+    // 让轮盘、录音、生成环接力使用同一块表面。手势中途反向时从当前帧继续。
+    val roundProgress by animateFloatAsState(
+        if (round) 1f else 0f, rememberFixedSpec(170), label = "fabRound",
+    )
+    val ringProgress by animateFloatAsState(
+        if (!round && composer?.ring == true) 1f else 0f, rememberFixedSpec(170), label = "fabRing",
+    )
+    val baseSide = androidx.compose.ui.unit.lerp(APP_FAB_DP.dp, 48.dp, ringProgress)
+    val side = androidx.compose.ui.unit.lerp(baseSide, 72.dp, roundProgress)
+    val baseRadius = androidx.compose.ui.unit.lerp(16.dp, 24.dp, ringProgress)
+    val radius = androidx.compose.ui.unit.lerp(baseRadius, 36.dp, roundProgress)
     val target = spec?.containerColor?.takeUnless { it == Color.Unspecified }
         ?: FloatingActionButtonDefaults.containerColor
     val tint by animateColorAsState(target, rememberEffectsSpec(), label = "fabTint")
-    val shape = RoundedCornerShape(androidx.compose.ui.unit.lerp(radius, 32.dp * (1f - (composer?.fullscreen ?: 0f)), t))
-    val background = if (composer == null) tint else lerp(
+    val editorRadius = if (composer != null) 32.dp * (1f - composer.fullscreen) else lastEditor.radius
+    val shape = RoundedCornerShape(androidx.compose.ui.unit.lerp(radius, editorRadius, t))
+    val background = if (composer == null) lerp(tint, lastEditor.color, t) else lerp(
         lerp(tint, composer.editorColor, t), composer.opaqueColor.copy(alpha = 1f), composer.fullscreen,
     )
     val density = LocalDensity.current
@@ -133,7 +143,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         val bottom = constraints.maxHeight - navBottom
         val centerX = constraints.maxWidth / 2f
         val stripCenter = with(density) { bottom - FabDockOffset.toPx() }
-        val interactive = visible && !expanded && hide < 1f && t == 0f
+        val interactive = visible && !expanded && hide < 1f && t == 0f && LocalNewChatReveal.current.current == null
         val width = slot?.width?.roundToInt()?.coerceIn(1, constraints.maxWidth.coerceAtLeast(1)) ?: constraints.maxWidth
         val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
         // 首页和聊天页同一个 FAB 尺寸/阴影/图标；聊天页只是点开时变成输入栏
@@ -174,12 +184,25 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 )
             }
         }
-        val elevation by animateDpAsState(if (composer == null || t == 0f) 6.dp else 0.dp, rememberEffectsSpec(), label = "fabShadow")
+        val elevation = 6.dp * (1f - t)
         val decoration = if (composer != null && (expanded || t > 0f)) composer.decoration(shape) else Modifier
-        val extended = spec?.expanded == true
+        val extended = spec?.expanded == true && !round && composer == null
+        val extension by animateFloatAsState(
+            if (extended) 1f else 0f, rememberFixedSpec(220), label = "fabExtension",
+        )
+        var lastLabel by remember { mutableStateOf("") }
+        if (extended && spec != null && lastLabel != spec.label) SideEffect { lastLabel = spec.label }
+        val label = if (extended) spec?.label.orEmpty() else lastLabel
         // 位置固定：不跟随页面、不插值滑动。锚点只在输入栏展开时把表面从固定位置带过去。
         val restCenter = Offset(centerX, stripCenter)
-        val anchorCenter = slot?.let { it.center - origin }
+        val anchorCenter = if (composer != null) slot?.let { it.center - origin } else lastEditor.center
+        if (composer != null && anchorCenter != null && t > 0f) {
+            SideEffect {
+                lastEditor.center = anchorCenter
+                lastEditor.radius = editorRadius
+                lastEditor.color = lerp(composer.editorColor, composer.opaqueColor.copy(alpha = 1f), composer.fullscreen)
+            }
+        }
         val center = if (anchorCenter != null && t > 0f) {
             androidx.compose.ui.geometry.lerp(restCenter, anchorCenter, t)
         } else {
@@ -204,17 +227,14 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             .onGloballyPositioned { coordinates ->
                 val pos = coordinates.positionInWindow()
                 val box = Rect(pos.x, pos.y, pos.x + coordinates.size.width, pos.y + coordinates.size.height)
-                state.fabBounds = box
-                if (composer != null) {
-                    composer.onBounds(box)
-                    if (!expanded) composer.onAnchor(coordinates, tint)
-                }
+                state.mainSource = if (interactive) FabSource(box, with(density) { radius.toPx() }, tint) else null
+                composer?.onBounds(box)
             }
             .then(if (composer == null) Modifier else composer.water(t))
         // Keep placement on a separate parent: onGloballyPositioned must see the actual body,
         // not a full-screen layout (menu bounds and new-chat transform use these coordinates).
         Box(placement, contentAlignment = Alignment.Center) {
-            Box(body.fabBounds(anchor, side, width, height, t, extended), contentAlignment = Alignment.Center) {
+            Box(body.fabBounds(anchor, side, width, height, t, composer != null, lastEditor), contentAlignment = Alignment.Center) {
                 if (ready && composer != null && (expanded || t > 0f)) {
                     key(claim?.owner) { EditorSlot(composer, t) }
                 }
@@ -222,15 +242,12 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                     val foreground = if (composer == null) contentColorFor(target)
                         else if (tint.luminance() > 0.18f) Color.Black else Color.White
                     CompositionLocalProvider(LocalContentColor provides foreground) {
-                        FabFace(spec, side, composer, t) {
+                        FabFace(spec, side, composer, t, extension, label) {
                             key(claim?.owner) {
                                 if (!interactive) Modifier else fabHit(
                                     claim?.owner, spec, composer, wheelRadius, wheelState,
-                                    onPick = wheelPick@{ offset ->
-                                        val bounds = state.fabBounds ?: return@wheelPick
-                                        val half = with(density) { wheelDiameter.toPx() } / 2f
-                                        val c = bounds.center + offset
-                                        state.wheelPick = Rect(c.x - half, c.y - half, c.x + half, c.y + half)
+                                    onPick = { index ->
+                                        state.wheelPick = wheelItems.getOrNull(index)?.let { wheelState.source(index, it) }
                                     },
                                     onPickEnd = { state.wheelPick = null },
                                 )
@@ -239,22 +256,30 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                     }
                 }
             }
-            // The 64dp progress ring surrounds the 48dp surface; never clip it to that surface.
-            if (composer?.ring == true && t < 1f) {
+            // 进度环随按钮外沿移动，淡出结束再卸载；放大时不会穿进按钮内部。
+            val outerSide = side + (ChatFabSize - 48.dp) * ringProgress
+            val faceAlpha = (1f - t * 3f).coerceIn(0f, 1f) * (1f - hide)
+            if (ringProgress > 0f && faceAlpha > 0f) {
                 CircularProgressIndicator(
-                    Modifier.size(ChatFabSize).graphicsLayer { alpha = (1f - t * 3f).coerceIn(0f, 1f) },
+                    Modifier.size(outerSide).graphicsLayer { alpha = faceAlpha * ringProgress },
                     color = tint,
                     strokeWidth = 4.dp,
                 )
             }
             // 角标跟着按钮或进度环，不参与表面裁剪，也不跟着展开中的编辑器拉到屏幕边缘。
             val count = composer?.noticeCount ?: 0
-            if (count > 0 && t < 1f / 3f) {
-                Box(Modifier.size(if (composer?.ring == true) ChatFabSize else side)) {
+            val badgeProgress by animateFloatAsState(
+                if (count > 0) 1f else 0f, rememberFixedSpec(170), label = "fabBadge",
+            )
+            var lastCount by remember(claim?.owner) { mutableStateOf(count) }
+            if (count > 0 && count != lastCount) SideEffect { lastCount = count }
+            val shownCount = if (count > 0) count else lastCount
+            if (shownCount > 0 && badgeProgress > 0f && faceAlpha > 0f) {
+                Box(Modifier.size(outerSide)) {
                     Badge(
                         Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)
-                            .graphicsLayer { alpha = (1f - t * 3f) * (1f - hide) },
-                    ) { Text(if (count > 99) "99+" else count.toString()) }
+                            .graphicsLayer { alpha = faceAlpha * badgeProgress },
+                    ) { Text(if (shownCount > 99) "99+" else shownCount.toString()) }
                 }
             }
         }
@@ -269,25 +294,45 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 progress = wheelProgress,
                 skip = carriedBySides,
                 showVoiceHint = holding && composer?.startVoice != null,
+                wheel = wheelState,
             )
         }
+        // 和编辑器同一窗口，放在裁剪、点击区和进度环以外的最上层。
+        composer?.overlay?.invoke()
     }
+}
+
+private class EditorGeometry {
+    var center: Offset? = null
+    var width = 0
+    var height = 0
+    var radius = 32.dp
+    var color = Color.Transparent
 }
 
 // Measure long drafts at their final width once, not at every intermediate animation width.
 private fun Modifier.fabBounds(
-    anchor: FabAnchor?, side: Dp, width: Int, height: Int, t: Float, extended: Boolean,
+    anchor: FabAnchor?, side: Dp, width: Int, height: Int, t: Float,
+    hasComposer: Boolean, lastEditor: EditorGeometry,
 ) = layout { measurable, limits ->
     val child = measurable.measure(Constraints(maxWidth = width, maxHeight = height))
     val start = side.toPx()
     if (anchor != null) {
-        if (t > 0f) anchor.editorHeight = child.height
-        anchor.expansion = t
+        if (hasComposer && t > 0f) anchor.editorHeight = child.height
+        anchor.expansion = if (hasComposer) t else 0f
     }
-    val w = if (extended) child.width else (start + (child.width - start) * t).roundToInt()
-    val h = (start + (child.height - start) * t).roundToInt()
+    if (hasComposer && t > 0f) {
+        lastEditor.width = child.width
+        lastEditor.height = child.height
+    }
+    // 按钮文字自行连续量宽；跨页收起时从最后的输入框尺寸回到新按钮的实际宽度。
+    val faceWidth = if (hasComposer && t > 0f) start else child.width.toFloat().coerceAtLeast(start)
+    val editorWidth = if (hasComposer) child.width else lastEditor.width
+    val editorHeight = if (hasComposer) child.height else lastEditor.height
+    val w = (faceWidth + (editorWidth - faceWidth) * t).roundToInt()
+    val h = (start + (editorHeight - start) * t).roundToInt()
     layout(w.coerceIn(0, limits.maxWidth), h.coerceIn(0, limits.maxHeight)) {
-        child.place((w - child.width) / 2, if (t >= 1f) h - child.height else (h - child.height) / 2)
+        child.place((w - child.width) / 2, (h - child.height) / 2)
     }
 }
 
@@ -300,24 +345,45 @@ private fun EditorSlot(composer: FabComposer, t: Float) {
             armed = true
         }
     }
-    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
+    // 图标到 1/3 才完全淡出，编辑器提前接入，避免一帧空壳。
+    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.2f) / 0.8f).coerceIn(0f, 1f) }) {
         composer.editor(armed && t == 1f)
     }
 }
 
 @Composable
 private fun FabFace(
-    spec: AppFabSpec, size: Dp, composer: FabComposer?, t: Float, hit: @Composable () -> Modifier,
+    spec: AppFabSpec, size: Dp, composer: FabComposer?, t: Float,
+    extension: Float, label: String, hit: @Composable () -> Modifier,
 ) {
     Box(Modifier.graphicsLayer { alpha = (1f - t * 3f).coerceIn(0f, 1f) }
         .then(if (composer != null) Modifier.testTag("chat_input_fab") else Modifier)
         .semantics { contentDescription = spec.label }.then(hit()), contentAlignment = Alignment.Center) {
-        Row(if (spec.expanded) Modifier.padding(horizontal = 20.dp, vertical = 16.dp) else Modifier.size(size),
+        val inset = androidx.compose.ui.unit.lerp((size - 24.dp) / 2f, 20.dp, extension)
+        Row(
+            modifier = Modifier.height(size).padding(horizontal = inset),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
             FabIcon(spec, 24.dp)
-            if (spec.expanded) Text(spec.label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (extension > 0f) {
+                // 先按目标宽度排版，再揭开文字；反向收起时保留原标签，图标自然回到中心。
+                Text(
+                    text = label,
+                    modifier = Modifier.clearAndSetSemantics {}.clipToBounds()
+                        .layout { measurable, constraints ->
+                            val child = measurable.measure(constraints)
+                            layout((child.width * extension).roundToInt(), child.height) {
+                                child.placeRelative(0, 0)
+                            }
+                        }
+                        .graphicsLayer { alpha = extension }
+                        .animateContentSize(rememberFixedSpec(180))
+                        .padding(start = 12.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -325,7 +391,7 @@ private fun FabFace(
 @Composable
 private fun fabHit(
     owner: Any?, spec: AppFabSpec, composer: FabComposer?, radius: Dp,
-    wheel: FabWheelState, onPick: (Offset) -> Unit, onPickEnd: () -> Unit = {},
+    wheel: FabWheelState, onPick: (Int) -> Unit, onPickEnd: () -> Unit = {},
 ): Modifier = if (spec.wheel.isNotEmpty() || composer?.startVoice != null) {
     fabWheelGesture(
         owner, spec.wheel, radius, composer?.voiceLabel.orEmpty(), spec.onClick,

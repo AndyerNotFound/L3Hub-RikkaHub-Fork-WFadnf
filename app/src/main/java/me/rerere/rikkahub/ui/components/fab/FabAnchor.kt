@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -70,9 +69,9 @@ internal class FabComposer(
     val noticeCount: Int,
     val voiceLabel: String,
     val startVoice: StartFabVoice?,
-    val onAnchor: (LayoutCoordinates, Color) -> Unit,
     val onBounds: (Rect) -> Unit,
     val decoration: @Composable (Shape) -> Modifier,
     val water: @Composable (Float) -> Modifier,
     val editor: @Composable (Boolean) -> Unit,
+    val overlay: @Composable () -> Unit = {},
 )

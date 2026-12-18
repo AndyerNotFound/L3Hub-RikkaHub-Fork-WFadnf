@@ -135,6 +135,9 @@ data class AppFabWheelItem(
     val onClick: () -> Unit,
 )
 
+/** 快照使用窗口像素，不在目标页按另一套 density 或系统栏高度倒推。 */
+internal data class FabSource(val bounds: Rect, val radiusPx: Float, val color: Color)
+
 /** 当前页面对全局 FAB 的声明：图标、说法、点下去做什么。 */
 @Immutable
 data class AppFabSpec(
@@ -187,15 +190,12 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     fun requestNewChat() { newChatRequest = true }
     fun clearNewChatRequest() { newChatRequest = false }
 
-    /** 现在这条 FAB 在窗口里的矩形，容器变换拿它当起点。 */
-    var fabBounds: Rect? by mutableStateOf(null)
+    // 主按钮与轮盘必须显式区分，抽屉、菜单和无障碍快捷操作不能借用主按钮位置。
+    internal var mainSource: FabSource? = null
+    internal var wheelPick: FabSource? = null
 
-    /** 刚从轮盘里点中的那一格在窗口里的矩形；容器变换从它开始，不再从 FAB 开始。 */
-    var wheelPick: Rect? by mutableStateOf(null)
-
-    /** 取一次页面展开的起点；用完清掉轮盘格，避免下一次普通导航误用旧矩形。 */
-    internal fun takeTransitionSource(): Rect? {
-        val source = wheelPick ?: fabBounds
+    internal fun takeTransitionSource(): FabSource? {
+        val source = wheelPick
         wheelPick = null
         return source
     }
@@ -454,21 +454,18 @@ internal fun FabSpectrumButton(
 
 @Composable
 internal fun FabIcon(spec: AppFabSpec, size: Dp) {
-    if (spec.loading) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(24.dp),
-            strokeWidth = 3.dp,
-        )
-        return
-    }
-    // 换页时不重建整个 FAB，只让图标滚一下
+    // 加载指示器也参与图标切换，避免销毁整段动画。
     AnimatedContent(
-        targetState = spec.icon,
+        targetState = if (spec.loading) null else spec.icon,
         transitionSpec = {
             (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
         },
         label = "appFabIconRoll",
     ) { icon ->
-        Icon(icon, contentDescription = null, modifier = Modifier.size(size))
+        if (icon == null) {
+            CircularProgressIndicator(modifier = Modifier.size(size), strokeWidth = 3.dp)
+        } else {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(size))
+        }
     }
 }

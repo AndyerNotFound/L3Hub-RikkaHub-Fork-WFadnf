@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -9,10 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItemDefaults
@@ -25,20 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.platform.LocalDensity
@@ -51,9 +42,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuSurface
@@ -66,9 +55,6 @@ import kotlin.math.roundToInt
 /** 菜单展开与收起共用同一节奏：进出同参，中途反向也从当前速度接着走。 */
 internal const val ComposerMenuDurationMillis = 280
 
-/** 面板从输入容器顶边冒出来时沿用的外圆角。 */
-private val ComposerMenuOriginCorner = 32.dp
-
 /** 内容在面板长到一定高度后才逐渐显形，和外壳共用一条时间线。 */
 internal fun composerMenuContentAlpha(progress: Float): Float {
     val t = ((progress - 0.12f) / 0.88f).coerceIn(0f, 1f)
@@ -79,20 +65,26 @@ internal fun composerMenuContentAlpha(progress: Float): Float {
 internal fun composerMenuSurfaceAlpha(progress: Float): Float =
     (progress / 0.18f).coerceIn(0f, 1f)
 
-/**
- * 输入栏外框的当前位置（root 坐标）。
- * 菜单要从这个容器上长出来，而不是从 45dp 的小按钮上凭空弹出来。
- */
+/** 输入框和按钮都使用窗口坐标，绘制时统一减去覆盖层原点。 */
 internal class ComposerSurfaceBounds {
     var rect by mutableStateOf<Rect?>(null)
 }
 
-internal val LocalComposerSurfaceBounds = compositionLocalOf<ComposerSurfaceBounds?> { null }
-
-/** 输入栏菜单的同一窗口覆盖层：菜单挂在聊天页根 Box 上，不再开 Popup 窗口。 */
 @androidx.compose.runtime.Stable
 internal class ComposerOverlayState {
     var panel by mutableStateOf<ComposerMenuPanel?>(null)
+        private set
+
+    fun show(next: ComposerMenuPanel) {
+        val previous = panel
+        if (previous === next) return
+        panel = next
+        previous?.onClosed?.invoke(null)
+    }
+
+    fun release(owner: ComposerMenuPanel) {
+        if (panel === owner) panel = null
+    }
 }
 
 internal val LocalComposerOverlay = compositionLocalOf<ComposerOverlayState?> { null }
@@ -154,31 +146,7 @@ internal class ComposerMenuPosition(
     }
 }
 
-/** 容器变换：从按钮自己的矩形长成菜单的圆角面板。 */
-private class MenuGrowShape(
-    val origin: Rect,
-    val target: Shape,
-    val fraction: Float,
-    val cornerPx: Float,
-) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        if (fraction >= 1f) return target.createOutline(size, layoutDirection, density)
-        val t = fraction.coerceIn(0f, 1f)
-        val endCorner = (target.createOutline(size, layoutDirection, density) as? Outline.Rounded)
-            ?.roundRect?.topLeftCornerRadius?.x ?: 0f
-        val rect = Rect(
-            androidx.compose.ui.util.lerp(origin.left, 0f, t),
-            androidx.compose.ui.util.lerp(origin.top, 0f, t),
-            androidx.compose.ui.util.lerp(origin.right, size.width, t),
-            androidx.compose.ui.util.lerp(origin.bottom, size.height, t),
-        )
-        val radius = androidx.compose.ui.util.lerp(origin.height.coerceAtMost(origin.width) / 2f, endCorner, t)
-        return Outline.Rounded(RoundRect(rect, CornerRadius(radius)))
-    }
-}
-
-/** Popup has a separate Compose root. Keep the source slot measured and share one
- * bounded transform across both windows, including when reversing mid-flight. */
+/** 两个按钮共用一个覆盖层。仅在开关变化时交接，不在每帧重组时争抢面板。 */
 @Composable
 internal fun ComposerMenu(
     expanded: Boolean,
@@ -187,117 +155,119 @@ internal fun ComposerMenu(
     content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit,
 ) {
     val progress = remember { Animatable(0f).apply { updateBounds(0f, 1f) } }
-    var mounted by remember { mutableStateOf(expanded) }
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val spec = rememberFixedSpec<Float>(ComposerMenuDurationMillis)
     val overlay = LocalComposerOverlay.current
-    var buttonRect by remember { mutableStateOf<Rect?>(null) }
+    val spec = rememberFixedSpec<Float>(ComposerMenuDurationMillis)
     val panel = remember { ComposerMenuPanel(progress) }
     val latestContent by androidx.compose.runtime.rememberUpdatedState(content)
     val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
-    panel.onClosed = { action ->
-        if (action != null) pending = action
-        latestDismiss()
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    androidx.compose.runtime.SideEffect {
+        panel.onClosed = { action ->
+            if (expanded && pending == null) {
+                pending = action
+                latestDismiss()
+            }
+        }
+        panel.content = { afterClose -> latestContent(afterClose) }
     }
-    panel.content = latestContent
-    panel.buttonRect = buttonRect
-    LaunchedEffect(expanded) {
+    LaunchedEffect(expanded, overlay) {
         if (expanded) {
-            mounted = true
-            progress.animateTo(1f, spec, initialVelocity = progress.velocity)
-        } else if (mounted) {
-            progress.animateTo(0f, spec, initialVelocity = progress.velocity)
-            mounted = false
-            progress.snapTo(0f)
+            pending = null
+            if (overlay == null) {
+                latestDismiss()
+                return@LaunchedEffect
+            }
+            overlay.show(panel)
+            progress.animateTo(1f, spec)
+        } else {
+            if (progress.value > 0f) progress.animateTo(0f, spec)
+            overlay?.release(panel)
             val action = pending
             pending = null
             action?.invoke()
         }
     }
-    androidx.compose.runtime.SideEffect {
-        if (overlay != null) {
-            if (mounted) overlay.panel = panel
-            else if (overlay.panel === panel) overlay.panel = null
-        }
-    }
     androidx.compose.runtime.DisposableEffect(overlay, panel) {
-        onDispose {
-            if (overlay?.panel === panel) overlay?.panel = null
-        }
+        onDispose { overlay?.release(panel) }
     }
     Box(Modifier.onGloballyPositioned {
         val pos = it.positionInWindow()
-        buttonRect = Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height)
-    }) {
-        button()
-    }
+        panel.buttonRect = Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height)
+    }) { button() }
 }
 
-/** 同一窗口内画的菜单层：从按钮的矩形做容器变换长到菜单形状，底边贴着输入容器顶边。 */
+private fun Rect.toPixelRect() = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
+
+/** 先测量最终面板，再在绘制层将四条边映射回按钮，避免初始轮廓落在面板裁剪区外。 */
 @Composable
-internal fun ComposerMenuLayer(panel: ComposerMenuPanel) {
+internal fun ComposerMenuLayer(panel: ComposerMenuPanel, surfaceBounds: ComposerSurfaceBounds) {
+    val buttonRect = panel.buttonRect?.takeUnless { it.isEmpty } ?: return
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
+    val direction = LocalLayoutDirection.current
+    val margin = with(density) { MessageMenuMargin.roundToPx() }
     val safe = IntRect(
-        insets.getLeft(density, LayoutDirection.Ltr), insets.getTop(density),
-        window.width - insets.getRight(density, LayoutDirection.Ltr), window.height - insets.getBottom(density),
+        insets.getLeft(density, direction) + margin, insets.getTop(density) + margin,
+        window.width - insets.getRight(density, direction) - margin,
+        window.height - insets.getBottom(density) - margin,
     )
-    val marginPx = with(density) { MessageMenuMargin.roundToPx() }
-    val widthPx = with(density) { minOf(MessageMenuMaxWidth, (safe.width - 2 * marginPx).coerceAtLeast(1).toDp()).roundToPx() }
-    val maxHeightPx = with(density) { minOf(window.height.toDp() * 0.6f, (safe.height - 2 * marginPx).coerceAtLeast(1).toDp()).roundToPx() }
+    if (safe.width <= 0 || safe.height <= 0) return
+    val container = surfaceBounds.rect?.takeUnless { it.isEmpty }?.toPixelRect()
+    val position = ComposerMenuPosition(safe, 0, container = { container }) {}
+    val widthPx = minOf(with(density) { MessageMenuMaxWidth.roundToPx() }, safe.width)
+    val heightPx = minOf((window.height * 0.6f).roundToInt(), safe.height)
     val shown = panel.progress.value.coerceIn(0f, 1f)
+    val rise = with(density) { 20.dp.toPx() }
+    var origin by remember { mutableStateOf<Offset?>(null) }
+    var target by remember { mutableStateOf<Offset?>(null) }
     BackHandler { panel.onClosed(null) }
-    // 点外面收起（透明遮罩，只有点击，没有样式）
-    Box(
-        Modifier.fillMaxSize().clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            indication = null,
-        ) { panel.onClosed(null) },
-    )
-    val buttonRect = panel.buttonRect ?: return
-    val container = LocalComposerSurfaceBounds.current?.rect
-    val centerX = container?.center?.x ?: buttonRect.center.x
-    val baseline = (container?.top ?: buttonRect.top) + marginPx
-    var surfaceTopLeft by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.layout { measurable, constraints ->
-                val p = measurable.measure(Constraints(maxWidth = widthPx, maxHeight = maxHeightPx))
-                val x = (centerX - p.width / 2f).roundToInt()
-                    .coerceIn(safe.left, (window.width - safe.right - p.width).coerceAtLeast(safe.left))
-                val y = (baseline - p.height).roundToInt()
-                    .coerceIn(safe.top, (window.height - safe.bottom - p.height).coerceAtLeast(safe.top))
-                layout(p.width, p.height) { p.place(x, y) }
-            },
-        ) {
-            val target = MaterialTheme.shapes.extraLarge
-            val surfaceColor = androidx.compose.ui.graphics.lerp(
-                LocalUiSlots.current.inputBar,
-                MaterialTheme.colorScheme.surfaceContainer,
-                shown,
-            )
-            val reveal = composerMenuContentAlpha(shown)
-            val rise = with(density) { 20.dp.toPx() }
-            val originLocal = Rect(
-                buttonRect.left - surfaceTopLeft.x, buttonRect.top - surfaceTopLeft.y,
-                buttonRect.right - surfaceTopLeft.x, buttonRect.bottom - surfaceTopLeft.y,
-            )
-            ActionMenuSurface(
-                modifier = Modifier.fillMaxWidth()
-                    .onGloballyPositioned { surfaceTopLeft = it.positionInWindow() }
-                    .graphicsLayer { alpha = composerMenuSurfaceAlpha(shown) },
-                shape = MenuGrowShape(originLocal, target, shown, with(density) { ComposerMenuOriginCorner.toPx() }),
-                color = surfaceColor,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .graphicsLayer { alpha = reveal; translationY = (1f - shown) * rise }
-                        .padding(16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+        // 面板有可用的几何信息后才接管外部点击；手势层不请求键盘焦点。
+        if (target != null && shown > 0f) {
+            Box(Modifier.fillMaxSize().pointerInput(panel) {
+                detectTapGestures { panel.onClosed(null) }
+            })
+        }
+        Box(Modifier.layout { measurable, constraints ->
+            val child = measurable.measure(Constraints(
+                maxWidth = minOf(widthPx, constraints.maxWidth),
+                maxHeight = minOf(heightPx, constraints.maxHeight),
+            ))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val offset = position.calculatePosition(
+                    buttonRect.toPixelRect(), window, direction, IntSize(child.width, child.height),
+                )
+                val base = origin ?: Offset.Zero
+                child.place((offset.x - base.x).roundToInt(), (offset.y - base.y).roundToInt())
+            }
+        }) {
+            // 在未变换的父节点取坐标，不能把本帧缩放结果反馈给下一帧。
+            Box(Modifier.onGloballyPositioned { target = it.positionInWindow() }) {
+                ActionMenuSurface(
+                    modifier = Modifier.fillMaxWidth().graphicsLayer {
+                        val at = target
+                        alpha = if (at == null) 0f else composerMenuSurfaceAlpha(shown)
+                        if (at != null && size.width > 0f && size.height > 0f) {
+                            val remaining = 1f - shown
+                            translationX = (buttonRect.center.x - at.x - size.width / 2f) * remaining
+                            translationY = (buttonRect.center.y - at.y - size.height / 2f) * remaining
+                            scaleX = shown + remaining * buttonRect.width / size.width
+                            scaleY = shown + remaining * buttonRect.height / size.height
+                        }
+                    },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = lerpColor(LocalUiSlots.current.inputBar, MaterialTheme.colorScheme.surfaceContainer, shown),
                 ) {
-                    panel.content { action -> panel.onClosed(action) }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .graphicsLayer { alpha = composerMenuContentAlpha(shown); translationY = (1f - shown) * rise }
+                            .padding(16.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        panel.content { action -> panel.onClosed(action) }
+                    }
                 }
             }
         }

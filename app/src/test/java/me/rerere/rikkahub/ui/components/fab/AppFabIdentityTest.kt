@@ -23,6 +23,7 @@ import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,42 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class AppFabIdentityTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun `extended button traverses intermediate widths without moving its center`() {
+        val state = AppFabState()
+        val extended = mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
+                    Box(Modifier.fillMaxSize()) {
+                        ProvideAppFab(HugeIcons.BubbleChat, "New conversation", {}, expanded = extended.value)
+                        AppFabHost(state)
+                    }
+                }
+            }
+        }
+        fun bounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val small = bounds()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { extended.value = true }
+        compose.mainClock.advanceTimeBy(112)
+        val growing = bounds()
+        compose.mainClock.advanceTimeBy(400)
+        val wide = bounds()
+        compose.runOnIdle { extended.value = false }
+        compose.mainClock.advanceTimeBy(112)
+        val shrinking = bounds()
+        compose.mainClock.advanceTimeBy(400)
+        val collapsed = bounds()
+        for (frame in listOf(growing, shrinking)) {
+            assertTrue(frame.width > small.width && frame.width < wide.width)
+            assertEquals(small.center.x, frame.center.x, 1f)
+            assertEquals(small.center.y, frame.center.y, 1f)
+            assertEquals(small.height, frame.height, 1f)
+        }
+        assertEquals(small.width, collapsed.width, 1f)
+    }
 
     @Test
     fun `one body survives scroll, route gaps, wheel and editor changes`() {
@@ -63,7 +100,7 @@ class AppFabIdentityTest {
                                         expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
-                                        onAnchor = { _, _ -> }, onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                        onBounds = {}, decoration = { Modifier }, water = { Modifier },
                                         editor = { Spacer(Modifier.height(96.dp).testTag("editor")) },
                                     ),
                                 )

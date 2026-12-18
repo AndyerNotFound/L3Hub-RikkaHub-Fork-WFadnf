@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,7 +83,6 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -150,10 +148,6 @@ import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.withAppFabStrip
-import me.rerere.rikkahub.ui.components.ai.LocalNewChatTransform
-import me.rerere.rikkahub.ui.components.ai.NewChatTransform
-import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
-import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -233,17 +227,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val chromeHazeState = rememberHazeState()
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
-    val imeInsets = WindowInsets.ime
-    // 键盘开合不进组合：inset 每帧都在变，读进这一层等于整页跟着键盘重组一遍，
-    // 玻璃、模糊、英雄卡都要重新走一次；这里只订阅「已经收起」这一个信号
-    LaunchedEffect(imeInsets, density) {
-        snapshotFlow { imeInsets.getBottom(density) > 0 }
-            .drop(1) // A hardware keyboard may never open the IME.
-            .filter { !it }
-            .collect { focusManager.clearFocus(force = true) }
-    }
-
     // 抽屉的开关只走这一条入口。同一个目标在动画途中再点一次，原来的写法会把第二个
     // close / open 排到动画之后再跑一遍空动画；空的这一遍不移动位移，却把 settledValue
     // 与外层读到的 isOpen 错开一帧，之后点外部、返回、拖动都落在一个「已经关掉」的状态上，
@@ -312,11 +295,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         newChatRequest.cancel()
         launchSettings(source)
     }
-    val transform = remember(id) { NewChatTransform() }
     val newChatReveal = LocalNewChatReveal.current
-    val animateNewChat = LocalAnimationsEnabled.current
+    val chatFab = LocalAppFab.current
     val startNewChat: () -> Unit = {
-        // 新会话自己从 FAB 的矩形展开；旧页只把源矩形和目的地 id 交出去。
+        // 松手时取走轮盘来源；抽屉、列表和普通菜单没有轮盘来源。
+        val source = chatFab.takeTransitionSource()
         val chatId = Uuid.random()
         newChatRequest.submit(exit = {
             if (threePaneLayout || imMode) return@submit true
@@ -332,7 +315,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             }
             true
         }) {
-            if (animateNewChat) transform.handOff(newChatReveal, chatId)
+            newChatReveal.start(chatId, source)
             navigateToChatPage(navController, chatId)
         }
     }
@@ -416,14 +399,10 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         onClearAllErrors = { vm.clearAllErrors() },
     )
 
-    val revealModifier = rememberNewChatRevealModifier(id)
-    val composerOverlay = remember { me.rerere.rikkahub.ui.components.ai.ComposerOverlayState() }
     CompositionLocalProvider(
-        LocalNewChatTransform provides transform,
         LocalToolDetailHost provides toolDetailHost,
-        me.rerere.rikkahub.ui.components.ai.LocalComposerOverlay provides composerOverlay,
     ) {
-        Box(modifier = Modifier.fillMaxSize().then(revealModifier)) {
+        Box(modifier = Modifier.fillMaxSize()) {
         if (imMode) {
             ChatPageContent(
                 state = pageState,
@@ -537,7 +516,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             }
         }
         ToolDetailSidePanel(host = toolDetailHost)
-        composerOverlay.panel?.let { me.rerere.rikkahub.ui.components.ai.ComposerMenuLayer(it) }
         }
     }
 }
@@ -1112,7 +1090,9 @@ private fun ChatPageContent(
                         showTerminalSheet = true
                     }
                     FloatingBarItem.SEARCH -> open(Screen.MessageSearch)
-                    FloatingBarItem.SETTINGS -> actions.onOpenSettings(source ?: ContainerSource())
+                    FloatingBarItem.SETTINGS -> actions.onOpenSettings(
+                        source ?: ContainerSource.fromWheel(appFab.takeTransitionSource()),
+                    )
                     FloatingBarItem.NEW_CHAT -> actions.onCreateNewChat()
                     FloatingBarItem.DETAILS -> {
                         focusManager.clearFocus(force = true)

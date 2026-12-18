@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.layout.ime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -43,7 +44,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -163,7 +163,6 @@ internal fun ChatInput(
 ) {
     val toaster = LocalToaster.current
     val containerColor = LocalUiSlots.current.inputBar
-    val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
     // 内层圆角按固定的 8dp 内缩算，左右内边距怎么调都不会影响上下观感
@@ -182,10 +181,11 @@ internal fun ChatInput(
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
-    // Keep both anchors mounted through the last frame of the popup exit.
+    // 面板退场期间也要保留输入框与按钮，避免丢掉关闭后的操作。
+    val overlay = remember(state) { ComposerOverlayState() }
     val moreMenu = remember(state, enabledActions != null) { mutableStateOf(false) }
     val quickMenu = remember(state) { mutableStateOf(false) }
-    val menuOpen = moreMenu.value || quickMenu.value
+    val menuOpen = moreMenu.value || quickMenu.value || overlay.panel != null
     val asr = LocalASRState.current
     val asrState by asr.state.collectAsState()
     val audioInput = chatModel?.inputModalities?.contains(Modality.AUDIO) == true &&
@@ -215,12 +215,20 @@ internal fun ChatInput(
     fun sendMessageWithoutAnswer() {
         if (recorder.active) return
         onFullscreen(false)
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
         if (!state.isEmpty()) onLongSendClick()
     }
 
-    // IME dismissal is handled once by ChatPage. Read insets only at layout/draw time.
+    // 输入法临时隐藏不代表结束编辑。先让系统处理键盘，之后再按返回才退出输入。
+    val ime = WindowInsets.ime
+    val inputDensity = androidx.compose.ui.platform.LocalDensity.current
+    val keyboardVisible by remember(ime, inputDensity) { derivedStateOf { ime.getBottom(inputDensity) > 0 } }
+    androidx.activity.compose.BackHandler(
+        enabled = fieldFocused && !keyboardVisible && !fullscreen && !menuOpen && !recording &&
+            !voiceState.isActive && !showReasoningPicker && !isEditingReasoning,
+    ) {
+        intent = InputIntent.Reading
+        focusManager.clearFocus()
+    }
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars
 
@@ -239,18 +247,13 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
-    if (expanded && !recording && !voiceState.isActive &&
+    if (expanded && !fieldFocused && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
         !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     ) {
         LaunchedEffect(userScroll, state, state.editingMessage) {
             userScroll.collect {
-                if (intent != InputIntent.Reading) {
-                    intent = InputIntent.Reading
-                    fieldFocused = false
-                    state.requestGuidanceFocus = false
-                    focusManager.clearFocus(force = true)
-                    keyboardController?.hide()
-                }
+                // 滚动只收起失焦的草稿，不打断编辑或取消待处理的焦点请求。
+                if (!fieldFocused && !state.requestGuidanceFocus) intent = InputIntent.Reading
             }
         }
     }
@@ -469,6 +472,7 @@ internal fun ChatInput(
             }
 
             ChatInputContainer(
+                overlay = overlay,
                 fullscreenProgress = fullscreenProgress,
                 appearance = fabAppearance(status, draft, dictating),
                 expanded = expanded,

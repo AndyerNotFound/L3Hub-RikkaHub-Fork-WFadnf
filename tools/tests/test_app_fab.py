@@ -96,11 +96,11 @@ class AppFabHostTest(unittest.TestCase):
     def test_reveal_transition_only_yields_for_its_own_destination(self):
         reveal = APP / "ui/components/ai/NewChatTransform.kt"
         text = reveal.read_text(encoding="utf-8")
-        self.assertIn("val revealing: Boolean get() = target != null", text)
         self.assertIn("fun reveals(destination: Any?): Boolean", text)
         self.assertIn("destination is Screen.Chat && destination.id == target.toString()", text)
-        self.assertLess(text.index("try {\n            if (progress.value == 1f)"),
-                        text.index("snapshotFlow { placed }"))
+        self.assertNotIn("fallbackCenterY", text)
+        self.assertNotIn("fallbackHalf", text)
+        self.assertNotIn("Path()", text.split(".drawWithContent {", 1)[1])
         route = ROUTE.read_text(encoding="utf-8")
         self.assertIn("val destination = backStack.lastOrNull()", route)
         self.assertIn("if (newChatReveal.reveals(destination))", route)
@@ -112,7 +112,11 @@ class AppFabHostTest(unittest.TestCase):
         wheel = APP_FAB.with_name("FabWheel.kt").read_text(encoding="utf-8")
         self.assertIn("pickEnd()", wheel)
         fab = APP_FAB.read_text(encoding="utf-8")
-        self.assertIn("val source = wheelPick ?: fabBounds", fab)
+        self.assertNotIn("wheelPick ?: ", fab)
+        self.assertNotIn("rememberNewChatRevealModifier", (PAGES / "chat/ChatPage.kt").read_text())
+        launcher = (APP / "ui/activity/ContainerLauncher.kt").read_text()
+        self.assertNotIn("activity.window.decorView.height", launcher)
+        self.assertIn("launcher.launch(intent)", launcher)
         self.assertIn("wheelPick = null", fab)
 
     def test_scrolling_hides_the_fab_until_it_settles(self):

@@ -42,7 +42,7 @@ class ChatTokenMeterTest(unittest.TestCase):
         stats_section = metrics.split('private fun ConversationStatsSection(', 1)[1]
         for key in (
             'stats.avgTtftMillis',
-            'fallbackTps',
+            'stats.tps',
             'stats.avgLatencyMillis',
             'stats.interTokenMillis',
         ):
@@ -60,6 +60,13 @@ class ChatTokenMeterTest(unittest.TestCase):
                 'chat_message_usage_tpot_label',
             ):
                 self.assertIn(key, entries)
+
+    def test_views_do_not_recompute_speed_from_unpaired_history_totals(self):
+        metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()
+        for view in (self.source, metrics.split('internal data class NerdStats', 1)[0]):
+            self.assertIn('stats.tps', view)
+            self.assertNotRegex(view, r'stats\.tps\s*\?:')
+            self.assertNotRegex(view, r'stats\.total\.completionTokens(?:\.toFloat\(\))?\s*[*/]')
 
     def test_detailed_metrics_and_three_state_setting(self):
         metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()
