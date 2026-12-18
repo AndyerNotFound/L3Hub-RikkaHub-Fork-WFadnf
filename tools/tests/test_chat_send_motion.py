@@ -40,6 +40,23 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('internal fun Modifier.editorBounds(', bounds)
         self.assertIn('200.dp.roundToPx()', bounds)
 
+    def test_chat_tap_and_scroll_can_fold_a_focused_draft_without_clearing_it(self):
+        page = (UI / 'pages/chat/ChatPage.kt').read_text()
+        self.assertIn('.onChatBlankTap(foldRequests)', page)
+        self.assertIn('onUserScroll = { foldRequests.tryEmit(Unit) }', page)
+        self.assertIn('foldRequests = foldRequests,', page)
+        source = (UI / 'components/ai/ChatInput.kt').read_text()
+        policy = source.split('val canFold = ', 1)[1].split('fun foldComposer()', 1)[0]
+        self.assertNotIn('!fieldFocused', policy)
+        for guard in ('!state.requestGuidanceFocus', '!recording', '!voiceState.isActive',
+                      '!fullscreen', '!menuOpen', '!showQueue', '!showReasoningPicker', '!isEditingReasoning'):
+            self.assertIn(guard, policy)
+        fold = source.split('fun foldComposer()', 1)[1].split('if (showQueue)', 1)[0]
+        for action in ('InputIntent.Reading', 'focusManager.clearFocus', 'keyboard?.hide()', 'foldRequests.collect'):
+            self.assertIn(action, fold)
+        self.assertNotIn('state.clear', fold)
+        self.assertNotIn('!fieldFocused', fold)
+
     def test_only_consumed_user_scroll_reaches_composer(self):
         listing = (UI / 'pages/chat/ChatList.kt').read_text()
         post = listing.split('override fun onPostScroll(', 1)[1]

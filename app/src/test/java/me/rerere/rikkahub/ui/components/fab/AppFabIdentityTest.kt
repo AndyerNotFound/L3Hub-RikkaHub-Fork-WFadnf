@@ -83,6 +83,61 @@ class AppFabIdentityTest {
     }
 
     @Test
+    fun `chat editor morphs from a square without flashing full width or overshooting the bottom`() {
+        val state = AppFabState()
+        val anchor = FabAnchor()
+        val expanded = mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
+                    Box(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
+                        PublishFab(
+                            AppFabSpec(HugeIcons.BubbleChat, "write", {}), anchor,
+                            FabComposer(
+                                expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
+                                opaqueColor = Color.White, ring = false, microphone = false,
+                                noticeCount = 0, voiceLabel = "voice", startVoice = null,
+                                onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                editor = { Spacer(Modifier.fillMaxWidth().height(192.dp)) },
+                            ),
+                        )
+                        AppFabHost(state)
+                    }
+                }
+            }
+        }
+        fun bounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val start = bounds()
+        assertEquals(start.height, start.width, 1f)
+        compose.mainClock.autoAdvance = false
+        fun frames(open: Boolean): List<Rect> {
+            compose.runOnIdle { expanded.value = open }
+            return List(26) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                bounds()
+            }
+        }
+        val opening = frames(true)
+        val end = opening.last()
+        val closing = frames(false)
+        assertTrue(end.width > start.width && end.height > start.height)
+        assertEquals(start, closing.last())
+        for (samples in listOf(opening, closing.asReversed())) {
+            assertTrue(samples.any { it.width > start.width && it.width < end.width })
+            for ((a, b) in samples.zipWithNext()) {
+                assertTrue("width reversed: $a -> $b", b.width >= a.width)
+                assertTrue("height reversed: $a -> $b", b.height >= a.height)
+            }
+            for (frame in samples) {
+                val t = (frame.width - start.width) / (end.width - start.width)
+                assertEquals(start.bottom + (end.bottom - start.bottom) * t, frame.bottom, 2f)
+            }
+        }
+    }
+
+    @Test
     fun `one body survives scroll, route gaps, wheel and editor changes`() {
         val route = mutableStateOf("home")
         val hidden = mutableStateOf(false)

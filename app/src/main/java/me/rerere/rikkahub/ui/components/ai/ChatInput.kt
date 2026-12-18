@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -149,10 +150,8 @@ internal fun ChatInput(
     onStopVoiceMode: () -> Unit = {},
     // 新对话界面把输入框整体上移，放到屏幕中心偏下
     liftedBy: androidx.compose.ui.unit.Dp = 0.dp,
-    // 输入区顶边被钉住时（新会话里抬到英雄卡下面），高度变化要从顶部往下展开：
-    // 底部对齐是给贴屏幕底部的常态用的，容器高度动画追不上卡片时，
-    // 卡片顶边会先冲出去、再落回锚点，收起和再展开都能看到闪一下
-    userScroll: Flow<Unit>,
+    // 来自消息区的空白轻点和用户滚动，不包括输入框内部滚动或自动跟随回复。
+    foldRequests: Flow<Unit>,
     status: ChatStatus,
     // 嵌在页面内容里时由外层负责键盘和导航栏 inset，避免重复留白
     applyWindowInsets: Boolean = true,
@@ -222,13 +221,7 @@ internal fun ChatInput(
     val ime = WindowInsets.ime
     val inputDensity = androidx.compose.ui.platform.LocalDensity.current
     val keyboardVisible by remember(ime, inputDensity) { derivedStateOf { ime.getBottom(inputDensity) > 0 } }
-    androidx.activity.compose.BackHandler(
-        enabled = fieldFocused && !keyboardVisible && !fullscreen && !menuOpen && !recording &&
-            !voiceState.isActive && !showReasoningPicker && !isEditingReasoning,
-    ) {
-        intent = InputIntent.Reading
-        focusManager.clearFocus()
-    }
+    val keyboard = LocalSoftwareKeyboardController.current
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars
 
@@ -247,13 +240,21 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
-    if (expanded && !fieldFocused && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
+    val canFold = expanded && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
         !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
-    ) {
-        LaunchedEffect(userScroll, state, state.editingMessage) {
-            userScroll.collect {
-                // 滚动只收起失焦的草稿，不打断编辑或取消待处理的焦点请求。
-                if (!fieldFocused && !state.requestGuidanceFocus) intent = InputIntent.Reading
+    fun foldComposer() {
+        // 只切换展示意图，不改草稿、附件或正在编辑的消息。不要清掉其他输入框的焦点。
+        intent = InputIntent.Reading
+        if (fieldFocused) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = canFold && fieldFocused && !keyboardVisible) { foldComposer() }
+    if (canFold) {
+        LaunchedEffect(foldRequests, state, state.editingMessage, keyboard, focusManager) {
+            foldRequests.collect {
+                if (!state.requestGuidanceFocus && intent != InputIntent.Reading) foldComposer()
             }
         }
     }

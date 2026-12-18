@@ -12,6 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +64,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onSizeChanged
@@ -725,7 +729,7 @@ private fun ChatPageContent(
         if (fullscreen) 1f else 0f, me.rerere.rikkahub.ui.theme.rememberFixedSpec(280), label = "editorFullscreen",
     )
     BackHandler(fullscreen) { fullscreen = false }
-    val userScroll = remember(editor) { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val foldRequests = remember(editor) { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     fun finishQueueEdit(save: Boolean) {
         val input = queueEditor ?: return
         val id = input.editingMessage ?: return
@@ -974,9 +978,7 @@ private fun ChatPageContent(
             onStartVoiceMode = actions.onStartVoiceMode,
             voiceState = voiceState,
             onStopVoiceMode = state.vm.voiceSession::stop,
-            // 空会话里输入区顶边钉在英雄卡下面，高度变化从顶部往下长；
-            // 贴底之后再换回底部对齐
-            userScroll = userScroll,
+            foldRequests = foldRequests,
             status = state.status.forDisplay(
                 awaiting = pending.any { it.conversationId == state.conversationId } || pendingAskUserSummaries.isNotEmpty(),
                 editing = false, // Keep running/failed visible alongside the local draft.
@@ -1232,7 +1234,7 @@ private fun ChatPageContent(
                 top = innerPadding.calculateTopPadding(),
                 bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding()),
             )
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().onChatBlankTap(foldRequests)) {
                 ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
                     // 普通消息和子代理通知共用同一段删除判断，生成中一律拦下
                     val deleteMessage: (UIMessage) -> Unit = { message ->
@@ -1243,7 +1245,7 @@ private fun ChatPageContent(
                         }
                     }
                     ChatList(
-                        onUserScroll = { userScroll.tryEmit(Unit) },
+                        onUserScroll = { foldRequests.tryEmit(Unit) },
                         chromeFraction = fraction,
                         innerPadding = innerPadding,
                         imeInsets = imeInsets,
@@ -1634,6 +1636,25 @@ private fun ChatPageContent(
                 state.vm.handleToolAnswer(toolCallId, answer)
             },
         )
+    }
+}
+
+// 只旁听消息区（含空会话）未被子控件消费的单指轻点。滚动由 ChatList 单独上报。
+internal fun Modifier.onChatBlankTap(requests: MutableSharedFlow<Unit>): Modifier = pointerInput(requests) {
+    awaitEachGesture {
+        val down = awaitFirstDown(pass = PointerEventPass.Final)
+        if (currentEvent.changes.size != 1) return@awaitEachGesture
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Final).changes.singleOrNull() ?: break
+            if (change.id != down.id || change.isConsumed ||
+                change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis ||
+                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            ) break
+            if (!change.pressed) {
+                if (change.changedToUp()) requests.tryEmit(Unit)
+                break
+            }
+        }
     }
 }
 

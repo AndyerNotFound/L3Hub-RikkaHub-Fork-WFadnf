@@ -193,9 +193,12 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         var lastLabel by remember { mutableStateOf("") }
         if (extended && spec != null && lastLabel != spec.label) SideEffect { lastLabel = spec.label }
         val label = if (extended) spec?.label.orEmpty() else lastLabel
-        // 位置固定：不跟随页面、不插值滑动。锚点只在输入栏展开时把表面从固定位置带过去。
+        // 槽高已经随 t 变化。插值到槽中心会把高度变化再播一次，长草稿收放时底边会先下坠再折返。
+        // 只跟随槽底（含键盘位移），用完整编辑器高度还原终点。首帧尚未测量时 t 为零。
         val restCenter = Offset(centerX, stripCenter)
-        val anchorCenter = if (composer != null) slot?.let { it.center - origin } else lastEditor.center
+        val anchorCenter = if (composer != null && anchor != null && slot != null) {
+            Offset(slot.center.x, slot.bottom - anchor.editorHeight / 2f) - origin
+        } else lastEditor.center
         if (composer != null && anchorCenter != null && t > 0f) {
             SideEffect {
                 lastEditor.center = anchorCenter
@@ -318,15 +321,16 @@ private fun Modifier.fabBounds(
     val child = measurable.measure(Constraints(maxWidth = width, maxHeight = height))
     val start = side.toPx()
     if (anchor != null) {
-        if (hasComposer && t > 0f) anchor.editorHeight = child.height
+        if (hasComposer) anchor.editorHeight = child.height
         anchor.expansion = if (hasComposer) t else 0f
     }
     if (hasComposer && t > 0f) {
         lastEditor.width = child.width
         lastEditor.height = child.height
     }
-    // 按钮文字自行连续量宽；跨页收起时从最后的输入框尺寸回到新按钮的实际宽度。
-    val faceWidth = if (hasComposer && t > 0f) start else child.width.toFloat().coerceAtLeast(start)
+    // t == 0 时编辑器可能已挂载并量到整行宽度，但聊天按钮的起点始终是正方形。
+    // 其他页面仍按文字量宽，支持 Extended FAB。
+    val faceWidth = if (hasComposer) start else child.width.toFloat().coerceAtLeast(start)
     val editorWidth = if (hasComposer) child.width else lastEditor.width
     val editorHeight = if (hasComposer) child.height else lastEditor.height
     val w = (faceWidth + (editorWidth - faceWidth) * t).roundToInt()
