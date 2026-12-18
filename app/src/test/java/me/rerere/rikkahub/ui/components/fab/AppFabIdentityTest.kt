@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -52,18 +53,28 @@ class AppFabIdentityTest {
         fun bounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val small = bounds()
         compose.mainClock.autoAdvance = false
-        compose.runOnIdle { extended.value = true }
-        compose.mainClock.advanceTimeBy(112)
-        val growing = bounds()
-        compose.mainClock.advanceTimeBy(400)
-        val wide = bounds()
-        compose.runOnIdle { extended.value = false }
-        compose.mainClock.advanceTimeBy(112)
-        val shrinking = bounds()
-        compose.mainClock.advanceTimeBy(400)
-        val collapsed = bounds()
-        for (frame in listOf(growing, shrinking)) {
-            assertTrue(frame.width > small.width && frame.width < wide.width)
+        // A state change is published to the host before its animation starts. Sample both
+        // transitions frame by frame so the check does not depend on that hand-off frame.
+        fun transitionTo(target: Boolean): List<Rect> {
+            compose.runOnIdle { extended.value = target }
+            return List(24) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                bounds()
+            }
+        }
+        val growing = transitionTo(true)
+        val wide = growing.last()
+        val shrinking = transitionTo(false)
+        val collapsed = shrinking.last()
+        assertTrue("FAB did not expand: $small -> $wide", wide.width > small.width)
+        for (frames in listOf(growing, shrinking)) {
+            assertTrue(
+                "Expected an intermediate FAB width: ${frames.map { it.width }}",
+                frames.any { it.width > small.width && it.width < wide.width },
+            )
+        }
+        for (frame in growing + shrinking) {
             assertEquals(small.center.x, frame.center.x, 1f)
             assertEquals(small.center.y, frame.center.y, 1f)
             assertEquals(small.height, frame.height, 1f)
