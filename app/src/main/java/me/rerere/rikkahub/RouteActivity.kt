@@ -609,7 +609,8 @@ open class RouteActivity : ComponentActivity() {
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
                                 transitionSpec = {
                                     // 新会话页自己从 FAB 展开时，路由不滑不切：新页当场换上，旧页在后面淡出。
-                                    val destination = targetState.entries.lastOrNull()?.key
+                                    // NavEntry.key 是私有的，直接读当前栈顶的 Screen 判断目标。
+                                    val destination = backStack.lastOrNull()
                                     if (newChatReveal.reveals(destination)) {
                                         EnterTransition.None togetherWith fadeOut(routeMotion.effects)
                                     } else {

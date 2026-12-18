@@ -102,7 +102,7 @@ class AppFabHostTest(unittest.TestCase):
         self.assertLess(text.index("try {\n            if (progress.value == 1f)"),
                         text.index("snapshotFlow { placed }"))
         route = ROUTE.read_text(encoding="utf-8")
-        self.assertIn("val destination = targetState.entries.lastOrNull()?.key", route)
+        self.assertIn("val destination = backStack.lastOrNull()", route)
         self.assertIn("if (newChatReveal.reveals(destination))", route)
         self.assertIn("appFab.takeTransitionSource()", route)
         for page in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt"):
