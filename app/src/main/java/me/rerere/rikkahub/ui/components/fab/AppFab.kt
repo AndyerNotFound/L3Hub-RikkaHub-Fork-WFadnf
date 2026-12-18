@@ -74,8 +74,6 @@ internal const val FAB_IDLE_REVEAL_MILLIS = 450L
 /** 这一条单独占住屏幕底部的高度，页面内容压在它上面，不会被 FAB 挡住。 */
 internal val FabStripPadding = 10.dp
 
-private const val SIDE_COUNT = 4
-
 // 尺寸先写成 dp 数值：条的几何（高亮点落在哪）要能脱离 Compose 单测
 internal const val SIDE_BUTTON_DP = 48f
 internal const val STRIP_GAP_DP = 12f
@@ -92,32 +90,35 @@ internal val FabDockOffset = FabStripPadding + HighlightDotSize + FabDotGap + Ap
 // 从导航栏上沿到 FAB 条顶部：所有页面统一留这么高，滚动隐藏 FAB 时也不改变。
 internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding
 
-internal fun fabSideCenterDp(index: Int): Float = when (index) {
-    0 -> SIDE_BUTTON_DP / 2f
-    1 -> SIDE_BUTTON_DP * 1.5f + STRIP_GAP_DP
-    2 -> SIDE_BUTTON_DP * 2.5f + STRIP_GAP_DP * 3f + APP_FAB_DP
-    else -> SIDE_BUTTON_DP * 3.5f + STRIP_GAP_DP * 4f + APP_FAB_DP
+internal fun fabSideCenterDp(index: Int, sideCount: Int = 4): Float {
+    require(sideCount == 2 || sideCount == 4)
+    require(index in 0 until sideCount)
+    // 右半排的中心还要跨过中央 FAB 和多出来的一段间距。
+    val center = SIDE_BUTTON_DP / 2f + index * (SIDE_BUTTON_DP + STRIP_GAP_DP)
+    return center + if (index >= sideCount / 2) APP_FAB_DP + STRIP_GAP_DP else 0f
 }
 
-internal fun fabRowWidthDp(): Float = SIDE_BUTTON_DP * 4 + STRIP_GAP_DP * 4 + APP_FAB_DP
+internal fun fabRowWidthDp(sideCount: Int = 4): Float =
+    SIDE_BUTTON_DP * sideCount + STRIP_GAP_DP * sideCount + APP_FAB_DP
 
-/** 高亮点沿着一排四个按钮走，横划到一半就停在两个按钮中间。 */
-internal fun fabHighlightDp(highlight: Float): Float {
-    val clamped = highlight.coerceIn(0f, (SIDE_COUNT - 1).toFloat())
-    val index = clamped.toInt().coerceAtMost(SIDE_COUNT - 2)
+/** 高亮点沿侧键移动，首页 Pager 可连续插值；双翼则只在两个端点间移动。 */
+internal fun fabHighlightDp(highlight: Float, sideCount: Int = 4): Float {
+    val clamped = highlight.coerceIn(0f, (sideCount - 1).toFloat())
+    val index = clamped.toInt().coerceAtMost(sideCount - 2)
     val fraction = clamped - index
-    return lerp(fabSideCenterDp(index), fabSideCenterDp(index + 1), fraction)
+    return lerp(fabSideCenterDp(index, sideCount), fabSideCenterDp(index + 1, sideCount), fraction)
 }
 
-/** 高亮点的颜色跟着位置走：最左是红，最右是紫，中间按七色过渡。 */
-internal fun fabHighlightColor(highlight: Float): Color {
-    // 两侧各占一个色阶，跨过中央 FAB 时走完橙到蓝之间的色阶。
+/** 高亮点的颜色跟着位置走：最左是红，最右是紫。 */
+internal fun fabHighlightColor(highlight: Float, sideCount: Int = 4): Color {
+    if (sideCount == 2) return spectrumColor(highlight)
+    // 首页四翼跨过中央 FAB 时走完橙到蓝之间的色阶。
     val last = SpectrumColors.lastIndex.toFloat()
-    val step = highlight + (highlight - 1f).coerceIn(0f, 1f) * (last - (SIDE_COUNT - 1))
+    val step = highlight + (highlight - 1f).coerceIn(0f, 1f) * (last - 3f)
     return spectrumColor(step / last)
 }
 
-/** 左右各两个的常驻按钮，顺序就是从左到右的顺序。 */
+/** FAB 两侧的常驻按钮，按行内顺序传入。 */
 @Immutable
 data class AppFabSide(
     val icon: ImageVector,
@@ -149,12 +150,14 @@ data class AppFabSpec(
     /** 正在忙：图标换成进度圈。 */
     val loading: Boolean = false,
     val containerColor: Color = Color.Unspecified,
-    /** 四个常驻按钮；为空就只画中间的 FAB。 */
+    /** 两个或四个常驻按钮；为空就只画中间的 FAB。 */
     val sides: List<AppFabSide> = emptyList(),
     /** 高亮点在 sides 上的位置，横划时带小数。 */
     val highlight: Float = 0f,
     /** 长按拉起的轮盘；为空就没有长按。 */
     val wheel: List<AppFabWheelItem> = emptyList(),
+    /** 暂时隐藏整组按钮（如输入法弹出），仍保留页面的声明。 */
+    val visible: Boolean = true,
 )
 
 internal val LocalFabRoute = staticCompositionLocalOf<Any> { Unit }
@@ -229,8 +232,9 @@ fun ProvideAppFab(
     sides: List<AppFabSide> = emptyList(),
     highlight: Float = 0f,
     wheel: List<AppFabWheelItem> = emptyList(),
+    visible: Boolean = true,
 ) {
-    PublishFab(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel))
+    PublishFab(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible))
 }
 
 @Composable
@@ -303,10 +307,12 @@ internal fun StripWithSides(
     selectedWheel: Int? = null,
 ) {
     val density = LocalDensity.current
-    val dotCenter = with(density) { fabHighlightDp(spec.highlight).dp.toPx() }
-    val dotColor = fabHighlightColor(spec.highlight)
-    val nearest = spec.highlight.roundToInt().coerceIn(0, SIDE_COUNT - 1)
-    // 轮盘拉起来时四个侧键直接滑到轮盘上属于自己的那一格，不是收起。
+    val sideCount = spec.sides.size
+    require(sideCount == 2 || sideCount == 4)
+    val dotCenter = with(density) { fabHighlightDp(spec.highlight, sideCount).dp.toPx() }
+    val dotColor = fabHighlightColor(spec.highlight, sideCount)
+    val nearest = spec.highlight.roundToInt().coerceIn(0, sideCount - 1)
+    // 轮盘拉起来时侧键直接滑到属于自己的那一格，不是收起。
     val travel by animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabSidesToWheel")
     // 点了侧键之后立即把高亮放在它身上，等 pager 的高亮点滑到同一格再交回去；
     // 不然按压→松开→到位会连播两遍开关动画。
@@ -319,7 +325,7 @@ internal fun StripWithSides(
         }
         if (picked == target) picked = null
     }
-    val rowCenter = fabRowWidthDp() / 2f
+    val rowCenter = fabRowWidthDp(sideCount) / 2f
     val sidePx = with(density) { SideButtonSize.toPx() }
     val sideEnabled = enabled && !holding
     val slots = spec.sides.map { side ->
@@ -327,7 +333,7 @@ internal fun StripWithSides(
     }
 
     fun travelTo(index: Int): Modifier {
-        val restX = with(density) { (fabSideCenterDp(index) - rowCenter).dp.toPx() }
+        val restX = with(density) { (fabSideCenterDp(index, sideCount) - rowCenter).dp.toPx() }
         val slot = slots[index]
         val target = if (slot >= 0) wheelCenters.getOrNull(slot) else null
         if (target == null) {
@@ -362,21 +368,15 @@ internal fun StripWithSides(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(StripGap),
         ) {
-            SideButton(spec.sides[0], lit = lit(0), enabled = sideEnabled, modifier = travelTo(0)) {
-                picked = 0; spec.sides[0].onClick()
-            }
-            SideButton(spec.sides[1], lit = lit(1), enabled = sideEnabled, modifier = travelTo(1)) {
-                picked = 1; spec.sides[1].onClick()
-            }
-            Spacer(Modifier.size(AppFabSize))
-            SideButton(spec.sides[2], lit = lit(2), enabled = sideEnabled, modifier = travelTo(2)) {
-                picked = 2; spec.sides[2].onClick()
-            }
-            SideButton(spec.sides[3], lit = lit(3), enabled = sideEnabled, modifier = travelTo(3)) {
-                picked = 3; spec.sides[3].onClick()
+            spec.sides.forEachIndexed { index, side ->
+                if (index == sideCount / 2) Spacer(Modifier.size(AppFabSize))
+                SideButton(side, lit = lit(index), enabled = sideEnabled, modifier = travelTo(index)) {
+                    picked = index
+                    side.onClick()
+                }
             }
         }
-        Box(Modifier.width(fabRowWidthDp().dp).height(HighlightDotSize).graphicsLayer {
+        Box(Modifier.width(fabRowWidthDp(sideCount).dp).height(HighlightDotSize).graphicsLayer {
             alpha = 1f - travel
         }) {
             Box(

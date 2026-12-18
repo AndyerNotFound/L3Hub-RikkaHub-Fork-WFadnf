@@ -18,6 +18,27 @@ class FabStripGeometryTest {
     }
 
     @Test
+    fun twoWingsFlankTheFabWithTheSameGapAsTheInnerHomeButtons() {
+        val center = fabRowWidthDp(2) / 2f
+        val left = fabSideCenterDp(0, 2)
+        val right = fabSideCenterDp(1, 2)
+        val innerHomeOffset = fabRowWidthDp() / 2f - fabSideCenterDp(1)
+        assertEquals(SIDE_BUTTON_DP / 2f, left, 0.01f)
+        assertEquals(innerHomeOffset, center - left, 0.01f)
+        assertEquals(innerHomeOffset, right - center, 0.01f)
+    }
+
+    @Test
+    fun twoWingHighlightSpansTheRowAndTheFullSpectrum() {
+        assertEquals(fabSideCenterDp(0, 2), fabHighlightDp(-1f, 2), 0.001f)
+        assertEquals(fabRowWidthDp(2) / 2f, fabHighlightDp(0.5f, 2), 0.001f)
+        assertEquals(fabSideCenterDp(1, 2), fabHighlightDp(2f, 2), 0.001f)
+        assertEquals(SpectrumColors.first(), fabHighlightColor(0f, 2))
+        assertEquals(SpectrumColors[3], fabHighlightColor(0.5f, 2))
+        assertEquals(SpectrumColors.last(), fabHighlightColor(1f, 2))
+    }
+
+    @Test
     fun highlightFollowsTheSwipeAndStopsAtTheEnds() {
         assertEquals(fabSideCenterDp(0), fabHighlightDp(0f), 0.001f)
         assertEquals(fabSideCenterDp(3), fabHighlightDp(3f), 0.001f)

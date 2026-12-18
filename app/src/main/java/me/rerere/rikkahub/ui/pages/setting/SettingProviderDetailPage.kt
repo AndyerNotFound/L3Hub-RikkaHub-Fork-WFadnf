@@ -1,40 +1,32 @@
 package me.rerere.rikkahub.ui.pages.setting
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import me.rerere.ai.provider.ProviderSetting
-import me.rerere.rikkahub.data.remote.proxyHost
-import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Connect
@@ -61,7 +51,12 @@ import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.preserveCredential
 import me.rerere.rikkahub.data.datastore.removeProvider
+import me.rerere.rikkahub.data.remote.proxyHost
+import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
+import me.rerere.rikkahub.ui.components.fab.AppFabSide
+import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -70,10 +65,8 @@ import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.ShareSheet
 import me.rerere.rikkahub.ui.components.ui.SiliconFlowPowerByIcon
 import me.rerere.rikkahub.ui.components.ui.rememberShareSheetState
-import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
@@ -84,12 +77,11 @@ import me.rerere.rikkahub.ui.style.RadioButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.rememberScaleFadeEnter
-import me.rerere.rikkahub.ui.theme.rememberScaleFadeExit
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 
 private enum class ProviderDetailTab(
     override val icon: ImageVector,
@@ -140,6 +132,37 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         vm.updateSettings { latest -> latest.removeProvider(provider.id) }
         navController.popBackStack()
     }
+
+    var internalProvider by remember(provider) { mutableStateOf(provider) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showTestSheet by remember { mutableStateOf(false) }
+    val saveConfig = { draft: ProviderSetting ->
+        onEdit(draft.copyProvider(name = draft.name.trim()))
+        toaster.show(
+            context.getString(R.string.setting_provider_page_save_success),
+            type = ToastType.Success,
+        )
+    }
+
+    // FAB 声明留在详情页：Pager 卸载配置页时也不会露出兜底 FAB。
+    ProvideAppFab(
+        icon = HugeIcons.FloppyDisk,
+        label = stringResource(R.string.setting_provider_page_save),
+        onClick = { saveConfig(internalProvider) },
+        sides = listOf(
+            AppFabSide(
+                icon = HugeIcons.Connect,
+                label = stringResource(R.string.setting_provider_page_test_connection),
+                color = SpectrumColors.first(),
+            ) { showTestSheet = true },
+            AppFabSide(
+                icon = HugeIcons.Delete01,
+                label = stringResource(R.string.delete),
+                color = SpectrumColors.last(),
+            ) { showDeleteDialog = true },
+        ),
+        visible = pager.currentPage == ProviderDetailTab.CONFIG.ordinal && !WindowInsets.isImeVisible,
+    )
 
     Scaffold(
         containerColor = CustomColors.topBarColors.containerColor,
@@ -202,16 +225,12 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         SettingProviderConfigPage(
                             provider = provider,
                             vm = vm,
-                            onEdit = {
-                                onEdit(it)
-                                toaster.show(
-                                    context.getString(R.string.setting_provider_page_save_success),
-                                    type = ToastType.Success
-                                )
+                            internalProvider = internalProvider,
+                            onDraftChange = { internalProvider = it },
+                            onCommit = {
+                                internalProvider = it
+                                saveConfig(it)
                             },
-                            onDelete = {
-                                onDelete()
-                            }
                         )
                     }
 
@@ -232,20 +251,54 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
             }
         }
     }
+
+    ProviderConnectionTestSheet(
+        visible = showTestSheet,
+        internalProvider = internalProvider,
+        onDismissRequest = { showTestSheet = false },
+    )
+
+    // Delete confirmation dialog
+    if (showDeleteDialog) {
+        AnimatedAlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = {
+                Text(stringResource(R.string.confirm_delete))
+            },
+            text = {
+                Text(stringResource(R.string.setting_provider_page_delete_dialog_text))
+            },
+            dismissButton = {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(onClick = { dismissThen { showDeleteDialog = false } }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+            confirmButton = {
+                val dismissThen = rememberDialogDismiss()
+                TextButton(
+                    onClick = {
+                        dismissThen {
+                            showDeleteDialog = false
+                            onDelete()
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun SettingProviderConfigPage(
     provider: ProviderSetting,
     vm: SettingVM,
-    onEdit: (ProviderSetting) -> Unit,
-    onDelete: () -> Unit
+    internalProvider: ProviderSetting,
+    onDraftChange: (ProviderSetting) -> Unit,
+    onCommit: (ProviderSetting) -> Unit,
 ) {
-    var internalProvider by remember(provider) { mutableStateOf(provider) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showTestSheet by remember { mutableStateOf(false) }
-    var expanded by rememberSaveable { mutableStateOf(true) }
-
     val settings by vm.settings.collectAsStateWithLifecycle()
     val providerId = provider.id.toString()
     val group = settings.providerGroupAssignments[providerId]
@@ -470,27 +523,17 @@ private fun SettingProviderConfigPage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .floatingToolbarVerticalNestedScroll(
-                    expanded = expanded,
-                    onExpand = { expanded = true },
-                    onCollapse = { expanded = false },
-                )
                 .verticalScroll(rememberScrollState())
-                // 底部留出悬浮工具栏的位置；横向内距 16dp
+                // 底部留出 FAB 的位置；横向内距 16dp
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProviderConfigure(
                 provider = internalProvider,
                 allowTypeSwitch = true,
-                onEdit = {
-                    internalProvider = it
-                },
+                onEdit = onDraftChange,
                 // 模型的导入、选择、删除会直接动文件，设置不能只停在草稿里
-                onCommit = { committed ->
-                    internalProvider = committed
-                    onEdit(committed.copyProvider(name = committed.name.trim()))
-                },
+                onCommit = onCommit,
             )
 
             CardGroup {
@@ -525,7 +568,7 @@ private fun SettingProviderConfigPage(
                             )
                         }
                     } else null,
-                    onEdit = { internalProvider = apiKeyProvider.withQuotaQuery(it) }
+                    onEdit = { onDraftChange(apiKeyProvider.withQuotaQuery(it)) }
                 )
             }
 
@@ -538,96 +581,6 @@ private fun SettingProviderConfigPage(
                 )
             }
         }
-
-        // 键盘弹出时收起，不然会盖住正在输入的那一行
-        AnimatedVisibility(
-            visible = !WindowInsets.isImeVisible,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = -ScreenOffset),
-            enter = rememberScaleFadeEnter(),
-            exit = rememberScaleFadeExit(),
-        ) {
-            HorizontalFloatingToolbar(
-                expanded = expanded,
-                colors = CustomColors.floatingToolbarColors,
-                leadingContent = {
-                    IconButton(onClick = { showTestSheet = true }) {
-                        Icon(HugeIcons.Connect, null)
-                    }
-
-                    IconButton(
-                        onClick = {
-                            showDeleteDialog = true
-                        },
-                    ) {
-                        Icon(HugeIcons.Delete01, stringResource(R.string.delete))
-                    }
-                },
-            ) {
-                Button(
-                    onClick = {
-                        val providerToSave: ProviderSetting = internalProvider
-                        onEdit(providerToSave.copyProvider(name = providerToSave.name.trim()))
-                    }
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            HugeIcons.FloppyDisk,
-                            contentDescription = stringResource(R.string.setting_provider_page_save)
-                        )
-                        MotionExpandCollapseHorizontal(visible = expanded) {
-                            Row {
-                                Spacer(modifier = Modifier.size(8.dp))
-                                Text(stringResource(R.string.setting_provider_page_save))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 工具栏在键盘弹出时会被移出 composition，测试面板不能挂在它下面
-    ProviderConnectionTestSheet(
-        visible = showTestSheet,
-        internalProvider = internalProvider,
-        onDismissRequest = { showTestSheet = false },
-    )
-
-    // Delete confirmation dialog
-    if (showDeleteDialog) {
-        AnimatedAlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = {
-                Text(stringResource(R.string.confirm_delete))
-            },
-            text = {
-                Text(stringResource(R.string.setting_provider_page_delete_dialog_text))
-            },
-            dismissButton = {
-                val dismissThen = rememberDialogDismiss()
-                TextButton(onClick = { dismissThen { showDeleteDialog = false } }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            confirmButton = {
-                val dismissThen = rememberDialogDismiss()
-                TextButton(
-                    onClick = {
-                        dismissThen {
-                            showDeleteDialog = false
-                            onDelete()
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.delete))
-                }
-            }
-        )
     }
 }
 

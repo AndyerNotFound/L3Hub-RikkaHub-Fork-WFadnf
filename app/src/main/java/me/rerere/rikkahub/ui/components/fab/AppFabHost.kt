@@ -99,13 +99,13 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val anchor = claim?.anchor
     val composer = claim?.composer?.takeIf { ready }
     val slot = anchor?.bounds
-    val visible = ready && (anchor != null || !hidden)
+    val visible = ready && claim?.spec?.visible != false && (anchor != null || !hidden)
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready) delay(80)
         retiring = !ready
     }
-    val hideTarget = if (ready) !visible else retiring
+    val hideTarget = if (ready) !visible else retiring || lastFace?.visible == false
     val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
     val expanded = composer?.expanded == true
     val progress by animateFloatAsState(if (expanded) 1f else 0f,
@@ -156,32 +156,34 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
             animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabWheel")
         }
         val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
-        // 轮盘上跟四个侧键是同一个格子的那几格，交给侧键自己滑过去画。
+        // 轮盘上跟侧键重合的格子，交给侧键自己滑过去画。
         val sideSlots = spec?.sides?.map { side ->
             wheelItems.indexOfFirst { it.icon == side.icon && it.label == side.label }
         }.orEmpty()
         val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
-        val hasSides = spec != null && spec.sides.size == 4
-        if (hasSides) lastSides[0] = spec
-        val sideSpec = if (hasSides) spec else lastSides[0]
-        // 四个侧键随页面淡入淡出 / 收放，不硬切消失
+        val currentSides = spec?.takeIf { it.sides.size == 2 || it.sides.size == 4 }
+        if (currentSides != null) lastSides[0] = currentSides
+        val sideSpec = currentSides ?: lastSides[0]
+        // 保留离场的侧键画到淡出结束，但不再响应点击。
         AnimatedVisibility(
-            visible = visible && hasSides,
+            visible = visible && currentSides != null,
             enter = fadeIn(rememberFixedSpec(180)) + scaleIn(rememberFixedSpec(180), initialScale = 0.86f),
             exit = fadeOut(rememberFixedSpec(160)) + scaleOut(rememberFixedSpec(160), targetScale = 0.86f),
             modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
                 .graphicsLayer { translationY = hide * size.height },
         ) {
-            if (sideSpec != null && sideSpec.sides.size == 4) {
-                StripWithSides(
-                    sideSpec,
-                    enabled = interactive && hasSides,
-                    holding = holding,
-                    wheelCenters = wheelTargets,
-                    wheelDiameterPx = with(density) { wheelDiameter.toPx() },
-                    selectedWheel = wheelState.selected,
-                )
+            if (sideSpec != null) {
+                key(sideSpec.sides.size) {
+                    StripWithSides(
+                        sideSpec,
+                        enabled = interactive && currentSides != null,
+                        holding = holding,
+                        wheelCenters = wheelTargets,
+                        wheelDiameterPx = with(density) { wheelDiameter.toPx() },
+                        selectedWheel = wheelState.selected,
+                    )
+                }
             }
         }
         val elevation = 6.dp * (1f - t)

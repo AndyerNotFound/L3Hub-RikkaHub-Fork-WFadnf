@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,6 +26,7 @@ import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -135,6 +138,50 @@ class AppFabIdentityTest {
                 assertEquals(start.bottom + (end.bottom - start.bottom) * t, frame.bottom, 2f)
             }
         }
+    }
+
+    @Test
+    fun `two wings flank the center and hiding the group keeps its claim`() {
+        val state = AppFabState()
+        val visible = mutableStateOf(true)
+        val clicks = mutableListOf<String>()
+        val icon = HugeIcons.BubbleChat
+        state.presentFallback(AppFabSpec(icon, "fallback", {}))
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides false) {
+                    Box(Modifier.fillMaxSize()) {
+                        ProvideAppFab(
+                            icon, "save", { clicks += "save" },
+                            sides = listOf(
+                                AppFabSide(icon, "test", SpectrumColors.first()) { clicks += "test" },
+                                AppFabSide(icon, "delete", SpectrumColors.last()) { clicks += "delete" },
+                            ),
+                            visible = visible.value,
+                        )
+                        AppFabHost(state)
+                    }
+                }
+            }
+        }
+        val left = compose.onNodeWithContentDescription("test")
+        val right = compose.onNodeWithContentDescription("delete")
+        val save = compose.onNode(hasContentDescription("save") and hasClickAction())
+        val centerX = save.fetchSemanticsNode().boundsInRoot.center.x
+        val leftX = left.fetchSemanticsNode().boundsInRoot.center.x
+        val rightX = right.fetchSemanticsNode().boundsInRoot.center.x
+        assertTrue(leftX < centerX && centerX < rightX)
+        assertEquals(centerX - leftX, rightX - centerX, 2f)
+        left.performClick()
+        save.performClick()
+        right.performClick()
+        val owner = compose.runOnIdle { state.active!!.owner }
+        compose.runOnIdle { visible.value = false }
+        listOf(left, save, right, compose.onNodeWithContentDescription("fallback")).forEach { it.assertDoesNotExist() }
+        compose.runOnIdle { assertSame(owner, state.active?.owner) }
+        compose.runOnIdle { visible.value = true }
+        save.performClick()
+        compose.runOnIdle { assertEquals(listOf("test", "save", "delete", "save"), clicks) }
     }
 
     @Test

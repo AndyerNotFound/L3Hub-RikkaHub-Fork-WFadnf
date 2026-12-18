@@ -54,9 +54,19 @@ class ContextUsageMeterTest {
         val reversed = sample(16)
         assertTrue(kotlin.math.abs(reversed.first() - halfway) < 0.2f)
         assertEquals(1f, reversed.last(), 0f)
-        compose.runOnIdle { generation.intValue = 1 }
-        val resumed = sample(16)
-        assertEquals(0f, resumed.first(), 0f)
+        compose.runOnIdle { visible.value = false }
+        val frozen = sample(6).last()
+        assertTrue("Expected an interrupted exit, got $frozen", frozen > 0.2f && frozen < 1f)
+        val oldOpacity = compose.runOnIdle { opacity }
+        compose.runOnIdle {
+            generation.intValue++
+            visible.value = true
+        }
+        // Ignore a frame still reading the previous generation. The fresh fade can
+        // already be one tick in by the time the test reads its opacity.
+        compose.mainClock.advanceTimeUntil(timeoutMillis = 200) { opacity !== oldOpacity }
+        val resumed = listOf(compose.runOnIdle { opacity.value }) + sample(16)
+        assertTrue("Resume should restart near zero, not $frozen: $resumed", resumed.first() in 0f..0.2f)
         assertFadeIn(resumed)
         compose.runOnIdle { visible.value = false }
         val exiting = sample(16)

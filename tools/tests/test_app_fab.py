@@ -136,8 +136,9 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("label = \"appFabIconRoll\"", fab)
         self.assertIn("slideInVertically { it }", fab)
         self.assertIn("slideOutVertically { -it }", fab)
-        self.assertIn("SideButton(spec.sides[0], lit = lit(0), enabled = sideEnabled, modifier = travelTo(0))", fab)
-        self.assertIn("SideButton(spec.sides[3], lit = lit(3), enabled = sideEnabled, modifier = travelTo(3))", fab)
+        self.assertIn("spec.sides.forEachIndexed { index, side ->", fab)
+        self.assertIn("if (index == sideCount / 2) Spacer(Modifier.size(AppFabSize))", fab)
+        self.assertIn("SideButton(side, lit = lit(index), enabled = sideEnabled, modifier = travelTo(index))", fab)
         self.assertIn("app_fab_highlight", fab)
         # 固定坐标：不再按 owner 插值滑动，也不再跟页面锚点走
         self.assertNotIn("rememberFabPosition", fab + host)
