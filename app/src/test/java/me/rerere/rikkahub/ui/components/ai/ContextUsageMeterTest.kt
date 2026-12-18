@@ -1,14 +1,19 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
-import me.rerere.rikkahub.ui.components.message.conversationNerdStats
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
-import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.components.message.conversationNerdStats
+import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,15 +27,55 @@ class ContextUsageMeterTest {
     val compose = createComposeRule()
 
     @Test
-    fun `meter fades continuously and is gone before the editor covers it`() {
-        val samples = (0..40).map { usageAlpha(it / 100f) }
-        assertEquals(1f, samples.first(), 0f)
-        assertEquals(0f, samples.last(), 0f)
-        samples.zipWithNext().forEach { (previous, next) ->
-            org.junit.Assert.assertTrue(next <= previous && previous - next < 0.05f)
+    fun `meter fades on first mount exit reversal and return after a frozen frame`() {
+        val visible = mutableStateOf(true)
+        val generation = mutableIntStateOf(0)
+        lateinit var opacity: State<Float>
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalAnimationsEnabled provides true) {
+                opacity = rememberUsageAlpha(visible.value, generation.intValue)
+            }
         }
-        assertEquals(1f, usageAlpha(-0.1f), 0f)
-        assertEquals(0f, usageAlpha(1f), 0f)
+        fun sample(count: Int) = List(count) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { opacity.value }
+        }
+        fun assertFadeIn(frames: List<Float>) {
+            assertTrue("Missing intermediate frames: $frames", frames.count { it > 0f && it < 1f } >= 4)
+            assertTrue("Discontinuous fade: $frames", frames.zipWithNext().all { (a, b) -> b - a in 0f..0.2f })
+            assertEquals(1f, frames.last(), 0f)
+        }
+        assertFadeIn(sample(16))
+        compose.runOnIdle { visible.value = false }
+        val halfway = sample(6).last()
+        assertTrue(halfway > 0f && halfway < 1f)
+        compose.runOnIdle { visible.value = true }
+        val reversed = sample(16)
+        assertTrue(kotlin.math.abs(reversed.first() - halfway) < 0.2f)
+        assertEquals(1f, reversed.last(), 0f)
+        compose.runOnIdle { generation.intValue = 1 }
+        val resumed = sample(16)
+        assertEquals(0f, resumed.first(), 0f)
+        assertFadeIn(resumed)
+        compose.runOnIdle { visible.value = false }
+        val exiting = sample(16)
+        assertEquals(0f, exiting.last(), 0f)
+        assertFadeIn(exiting.asReversed())
+    }
+
+    @Test
+    fun `disabled animations use the target opacity immediately`() {
+        val visible = mutableStateOf(true)
+        lateinit var opacity: State<Float>
+        compose.setContent {
+            CompositionLocalProvider(LocalAnimationsEnabled provides false) {
+                opacity = rememberUsageAlpha(visible.value, 0)
+            }
+        }
+        compose.runOnIdle { assertEquals(1f, opacity.value, 0f) }
+        compose.runOnIdle { visible.value = false }
+        compose.runOnIdle { assertEquals(0f, opacity.value, 0f) }
     }
 
     private val usage = TokenUsage(promptTokens = 250, completionTokens = 128)

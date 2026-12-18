@@ -119,6 +119,7 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
+import me.rerere.rikkahub.ui.components.ai.ChatUsageOverlay
 import me.rerere.rikkahub.ui.components.ai.FabUsage
 import me.rerere.rikkahub.ui.components.ai.LocalFabUsage
 import me.rerere.rikkahub.ui.components.message.conversationNerdStats
@@ -1393,6 +1394,11 @@ private fun ChatPageContent(
                     }
                 }
             }
+        }
+
+        // 与输入栏的可替换分支分离：切换地图、任务树或阅读模式时，读数仍能完成退场。
+        key(state.conversationId) {
+            ChatUsageOverlay(Modifier.align(Alignment.BottomCenter))
         }
 
         if (showChrome) ApprovalOverlay(

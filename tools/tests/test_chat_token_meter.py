@@ -18,6 +18,21 @@ class ChatTokenMeterTest(unittest.TestCase):
     def setUpClass(cls):
         cls.source = (AI / "ContextUsageMeter.kt").read_text(encoding="utf-8")
 
+    def test_usage_transition_survives_replacing_the_chat_bottom_bar(self):
+        page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
+        overlay = (AI / 'ChatUsageOverlay.kt').read_text()
+        container = (AI / 'ChatInputContainer.kt').read_text()
+        self.assertNotIn('ContextUsageMeter(', container)
+        self.assertGreater(page.index('ChatUsageOverlay('), page.index(') { innerPadding ->'))
+        self.assertLess(page.index('ChatUsageOverlay('), page.index('if (showChrome) ApprovalOverlay('))
+        for condition in ('Lifecycle.State.RESUMED', 'Lifecycle.Event.ON_STOP', 'appFab.isCurrentRoute(route)',
+                          'composer?.expanded == false', 'reveal.current == null'):
+            self.assertIn(condition, overlay)
+        self.assertIn('if (!visible && !mounted) return', overlay)
+        self.assertIn('visible && settled', overlay)
+        self.assertIn('ContextUsageMeter(shown, interactive = interactive)', overlay)
+        self.assertNotIn('UsageFadeEnd', overlay + container)
+
     def test_input_only_water_and_history(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('lastContextUsage()', page)
