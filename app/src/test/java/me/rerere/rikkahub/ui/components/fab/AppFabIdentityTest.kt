@@ -113,7 +113,9 @@ class AppFabIdentityTest {
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                 onBounds = {}, decoration = { Modifier }, water = { Modifier },
-                                editor = { Spacer(Modifier.fillMaxWidth().height(editorHeight())) },
+                                editor = {
+                                    Spacer(Modifier.testTag("draft").fillMaxWidth().height(editorHeight()))
+                                },
                             ),
                         )
                         AppFabHost(state)
@@ -207,27 +209,38 @@ class AppFabIdentityTest {
         setChatContent(expanded, editorHeight = { height.value })
         val start = chatBounds()
         val dock = chatBounds("chat-slot")
+        val draft = compose.onNodeWithTag("draft", useUnmergedTree = true)
         compose.mainClock.autoAdvance = false
-        fun resize(dp: Int): Rect {
-            compose.runOnIdle { height.value = dp.dp }
+        fun frame(): Rect {
             val body = nextChatFrame()
             val t = (body.width - start.width) / (dock.width - start.width)
-            assertEquals("height=$dp t=$t body=$body", start.bottom + (dock.bottom - start.bottom) * t, body.bottom, 2f)
+            assertEquals("t=$t body=$body", start.bottom + (dock.bottom - start.bottom) * t, body.bottom, 2f)
+            if (t > 0f) {
+                // The un-clipped draft is measured at full width, even mid-morph.
+                val measured = draft.fetchSemanticsNode().size.height
+                assertEquals("draft=$measured t=$t body=$body", start.height + (measured - start.height) * t, body.height, 2f)
+            }
             return body
         }
+        fun resize(dp: Int): List<Rect> {
+            compose.runOnIdle { height.value = dp.dp }
+            // Check every frame, including the hand-off to the host and the first new measurement.
+            val frames = List(3) { frame() }
+            assertEquals(with(compose.density) { dp.dp.roundToPx() }, draft.fetchSemanticsNode().size.height)
+            return frames
+        }
         compose.runOnIdle { expanded.value = true }
-        repeat(26) { resize(96) }
-        // Check the very first frame after each change, before another composition can catch up.
+        repeat(26) { frame() }
         for (dp in listOf(120, 144, 192, 168, 96)) {
-            val body = resize(dp)
+            val body = resize(dp).last()
             assertEquals(dock.width, body.width, 1f)
             assertEquals(with(compose.density) { dp.dp.toPx() }, body.height, 1f)
         }
         compose.runOnIdle { expanded.value = false }
-        val closing = List(9) { resize(if (it % 2 == 0) 192 else 96) }
+        val closing = resize(192) + resize(96) + resize(192)
         assertTrue(closing.last().width > start.width && closing.last().width < dock.width)
         compose.runOnIdle { expanded.value = true }
-        val reopening = List(26) { resize(if (it % 2 == 0) 96 else 192) }
+        val reopening = resize(96) + resize(192) + resize(96) + List(17) { frame() }
         assertTrue(reopening.any { it.width > start.width && it.width < dock.width })
         assertEquals(dock.width, reopening.last().width, 1f)
     }
