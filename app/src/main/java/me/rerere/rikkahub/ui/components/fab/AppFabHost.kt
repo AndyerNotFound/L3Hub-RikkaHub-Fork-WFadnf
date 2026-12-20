@@ -96,7 +96,7 @@ private fun FabOverlay(
     // Bridge the short gap between a stack update and the incoming page's first layout.
     // Retain only presentation data: never a stale page callback, editor or gesture.
     var lastFace by remember { mutableStateOf<AppFabSpec?>(null) }
-    val ready = departure != null || (claim != null && (claim.anchor == null || claim.anchor.bounds != null))
+    val ready = departure != null || (claim != null && (claim.anchor == null || claim.anchor.dock != null))
     if (ready && claim != null) {
         SideEffect {
             lastFace = claim.spec.copy(onClick = NoFabAction, wheel = emptyList(), sides = emptyList())
@@ -105,7 +105,7 @@ private fun FabOverlay(
     val spec = departure?.face ?: if (ready) claim?.spec else lastFace
     val anchor = claim?.anchor
     val composer = claim?.composer?.takeIf { ready }
-    val slot = anchor?.bounds
+    val slot = anchor?.dock
     val visible = departure != null || (ready && claim?.spec?.visible != false && (anchor != null || !hidden))
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
@@ -153,9 +153,8 @@ private fun FabOverlay(
         val request = LocalNewChatReveal.current.current
         val incoming = request != null && departure == null
         val interactive = visible && !expanded && hide < 1f && t == 0f && request == null
-        val width = (departure?.width ?: slot?.width?.roundToInt() ?: constraints.maxWidth)
+        val width = (departure?.width ?: slot?.width ?: constraints.maxWidth)
             .coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
-        val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
         // 首页和聊天页同一个 FAB 尺寸/阴影/图标；聊天页只是点开时变成输入栏
         val fabSize = APP_FAB_DP.dp
         val wheelRadius = minOf(132.dp, (with(density) { width.toDp() } - fabSize) / 2).coerceAtLeast(1.dp)
@@ -220,28 +219,36 @@ private fun FabOverlay(
         var lastLabel by remember { mutableStateOf("") }
         if (extended && spec != null && lastLabel != spec.label) SideEffect { lastLabel = spec.label }
         val label = if (extended) spec?.label.orEmpty() else lastLabel
-        // 槽高已经随 t 变化。插值到槽中心会把高度变化再播一次，长草稿收放时底边会先下坠再折返。
-        // 只跟随槽底（含键盘位移），用完整编辑器高度还原终点。首帧尚未测量时 t 为零。
         val restCenter = Offset(centerX, stripCenter)
-        val anchorCenter = if (composer != null && anchor != null && slot != null) {
-            Offset(slot.center.x, slot.bottom - anchor.editorHeight / 2f) - origin
-        } else lastEditor.center
-        if (composer != null && anchorCenter != null && t > 0f) {
+        val editorDock = if (composer != null && slot != null) {
+            Offset(slot.left + slot.width / 2f, slot.bottom) - origin
+        } else null
+        if (composer != null && editorDock != null && t > 0f) {
             SideEffect {
-                lastEditor.center = anchorCenter
                 lastEditor.radius = editorRadius
                 lastEditor.color = lerp(composer.editorColor, composer.opaqueColor.copy(alpha = 1f), composer.fullscreen)
             }
         }
-        val center = if (anchorCenter != null && t > 0f) {
-            androidx.compose.ui.geometry.lerp(restCenter, anchorCenter, t)
-        } else {
-            restCenter
-        }
         val placement = Modifier.layout { measurable, limits ->
             val child = measurable.measure(limits)
             layout(limits.maxWidth, limits.maxHeight) {
-                child.place((center.x - child.width / 2f).roundToInt(), (center.y - child.height / 2f).roundToInt())
+                // fabBounds 刚量完这一帧。换行或发送时不能拿上次重组的高度算中心，
+                // 也不能用外层 Box 的高度代替表面高度（生成环和角标可能更高）。
+                val lift = if (editorDock != null && anchor != null) {
+                    anchor.updateFabLift(editing = expanded || t > 0f)
+                } else 0
+                val target = if (editorDock != null && t > 0f) {
+                    val point = editorDock.copy(y = editorDock.y - lastEditor.height / 2f)
+                    lastEditor.center = point.copy(y = point.y - lift)
+                    point
+                } else lastEditor.center
+                // 只插值形变。键盘移动多少就平移多少，即使收起动画比键盘先结束。
+                val center = if (target == null || t == 0f) restCenter
+                    else androidx.compose.ui.geometry.lerp(restCenter, target, t)
+                child.place(
+                    (center.x - child.width / 2f).roundToInt(),
+                    (center.y - child.height / 2f).roundToInt() - lift,
+                )
             }
         }
         val body = Modifier.graphicsLayer {
@@ -264,7 +271,7 @@ private fun FabOverlay(
         // Keep placement on a separate parent: onGloballyPositioned must see the actual body,
         // not a full-screen layout (menu bounds and new-chat transform use these coordinates).
         Box(placement, contentAlignment = Alignment.Center) {
-            Box(body.fabBounds(anchor, side, width, height, t, composer != null, lastEditor), contentAlignment = Alignment.Center) {
+            Box(body.fabBounds(anchor, side, width, t, composer != null, lastEditor), contentAlignment = Alignment.Center) {
                 if (ready && composer != null && (expanded || t > 0f)) {
                     key(claim?.owner) { EditorSlot(composer, t) }
                 }
@@ -323,7 +330,7 @@ private fun FabOverlay(
             FabWheelTargets(
                 items = wheelItems,
                 centers = wheelTargets,
-                fabCenter = center,
+                fabCenter = restCenter.copy(y = stripCenter - (anchor?.fabLiftPx ?: 0)),
                 diameter = wheelDiameter,
                 selected = selected,
                 progress = wheelProgress,
@@ -348,9 +355,10 @@ private class EditorGeometry {
 
 // Measure long drafts at their final width once, not at every intermediate animation width.
 private fun Modifier.fabBounds(
-    anchor: FabAnchor?, side: Dp, width: Int, height: Int, t: Float,
+    anchor: FabAnchor?, side: Dp, width: Int, t: Float,
     hasComposer: Boolean, lastEditor: EditorGeometry,
 ) = layout { measurable, limits ->
+    val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(limits.maxHeight) ?: limits.maxHeight
     val child = measurable.measure(Constraints(maxWidth = width, maxHeight = height))
     val start = side.toPx()
     if (anchor != null) {

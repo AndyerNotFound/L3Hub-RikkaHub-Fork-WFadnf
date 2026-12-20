@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -474,6 +475,8 @@ internal fun ChatInput(
 
             ChatInputContainer(
                 overlay = overlay,
+                // 宿主的停靠点已避开导航栏，只传本页实际多让出的键盘高度。
+                imeLift = if (applyWindowInsets && !deferImeInset) imeInsets.exclude(nav) else WindowInsets(),
                 fullscreenProgress = fullscreenProgress,
                 appearance = fabAppearance(status, draft, dictating),
                 expanded = expanded,

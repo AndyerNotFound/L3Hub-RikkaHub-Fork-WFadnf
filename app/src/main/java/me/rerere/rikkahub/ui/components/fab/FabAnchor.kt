@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,8 +26,24 @@ import kotlin.math.roundToInt
 internal val ChatFabSize = 64.dp
 
 /** The page owns insets and pane placement; the host owns the surface and its measured height. */
-internal class FabAnchor(val density: Density? = null) {
-    var bounds by mutableStateOf<Rect?>(null)
+internal class FabAnchor(
+    val density: Density? = null,
+    private val imeLift: WindowInsets = WindowInsets(),
+) {
+    private val imeLiftPx: Int get() = density?.let { imeLift.getBottom(it) } ?: 0
+
+    // 形变结束后只跟完本次键盘退场。回到底部后，其他输入框唤起键盘不再带走按钮。
+    private var followingIme = false
+    val fabLiftPx: Int get() = if (followingIme) imeLiftPx else 0
+
+    fun updateFabLift(editing: Boolean): Int {
+        val lift = if (editing || followingIme) imeLiftPx else 0
+        followingIme = lift > 0
+        return lift
+    }
+
+    // 只发布不随编辑高度变化的底边；键盘位移留给宿主在放置时读取。
+    var dock by mutableStateOf<FabDock?>(null)
         private set
     var heightLimit by mutableIntStateOf(0)
         private set
@@ -43,9 +60,11 @@ internal class FabAnchor(val density: Density? = null) {
         layout(child.width, height) { child.place(0, 0) }
     }.onGloballyPositioned { coordinates ->
         val origin = coordinates.positionInRoot()
-        bounds = Rect(origin.x, origin.y, origin.x + coordinates.size.width, origin.y + coordinates.size.height)
+        dock = FabDock(origin.x, origin.y + coordinates.size.height + imeLiftPx, coordinates.size.width)
     }
 }
+
+internal data class FabDock(val left: Float, val bottom: Float, val width: Int)
 
 @Composable
 internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Unit) {

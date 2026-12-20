@@ -2,12 +2,18 @@ package me.rerere.rikkahub.ui.components.fab
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
@@ -85,16 +92,20 @@ class AppFabIdentityTest {
         assertEquals(small.width, collapsed.width, 1f)
     }
 
-    @Test
-    fun `chat editor morphs from a square without flashing full width or overshooting the bottom`() {
+    private fun setChatContent(
+        expanded: State<Boolean>,
+        anchor: FabAnchor = FabAnchor(),
+        pageInsets: Modifier = Modifier,
+        editorHeight: () -> Dp = { 192.dp },
+    ) {
         val state = AppFabState()
-        val anchor = FabAnchor()
-        val expanded = mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
-                        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
+                        Box(Modifier.align(Alignment.BottomCenter).then(pageInsets)) {
+                            Spacer(Modifier.fillMaxWidth().testTag("chat-slot").then(anchor.slot()))
+                        }
                         PublishFab(
                             AppFabSpec(HugeIcons.BubbleChat, "write", {}), anchor,
                             FabComposer(
@@ -102,7 +113,7 @@ class AppFabIdentityTest {
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                 onBounds = {}, decoration = { Modifier }, water = { Modifier },
-                                editor = { Spacer(Modifier.fillMaxWidth().height(192.dp)) },
+                                editor = { Spacer(Modifier.fillMaxWidth().height(editorHeight())) },
                             ),
                         )
                         AppFabHost(state)
@@ -110,17 +121,27 @@ class AppFabIdentityTest {
                 }
             }
         }
-        fun bounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val start = bounds()
+    }
+
+    private fun chatBounds(tag: String = APP_FAB_TAG) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun nextChatFrame(): Rect {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        return chatBounds()
+    }
+
+    @Test
+    fun `chat editor morphs from a square without flashing full width or overshooting the bottom`() {
+        val expanded = mutableStateOf(false)
+        setChatContent(expanded)
+        val start = chatBounds()
         assertEquals(start.height, start.width, 1f)
         compose.mainClock.autoAdvance = false
         fun frames(open: Boolean): List<Rect> {
             compose.runOnIdle { expanded.value = open }
-            return List(26) {
-                compose.mainClock.advanceTimeByFrame()
-                compose.waitForIdle()
-                bounds()
-            }
+            return List(26) { nextChatFrame() }
         }
         val opening = frames(true)
         val end = opening.last()
@@ -138,6 +159,77 @@ class AppFabIdentityTest {
                 assertEquals(start.bottom + (end.bottom - start.bottom) * t, frame.bottom, 2f)
             }
         }
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Config(qualifiers = "w480dp-h960dp-mdpi")
+    @Test
+    fun `chat follows the full net IME lift even when the button finishes closing first`() {
+        val ime = MutableWindowInsets()
+        val nav = WindowInsets(bottom = 24)
+        val expanded = mutableStateOf(false)
+        setChatContent(
+            expanded, FabAnchor(compose.density, ime.exclude(nav)),
+            Modifier.windowInsetsPadding(ime).windowInsetsPadding(nav),
+        )
+        val start = chatBounds()
+        val dock = chatBounds("chat-slot")
+        compose.mainClock.autoAdvance = false
+        fun frame(imeBottom: Int): Rect {
+            compose.runOnIdle { ime.insets = WindowInsets(bottom = imeBottom) }
+            val body = nextChatFrame()
+            val t = (body.width - start.width) / (dock.width - start.width)
+            val lift = (imeBottom - 24).coerceAtLeast(0)
+            val expected = start.bottom + (dock.bottom - start.bottom) * t - lift
+            assertEquals("ime=$imeBottom t=$t body=$body", expected, body.bottom, 2f)
+            return body
+        }
+        compose.runOnIdle { expanded.value = true }
+        val opening = List(26) { frame((it * 16).coerceAtMost(168)) }
+        assertTrue(opening.any { it.width > start.width && it.width < dock.width })
+        assertEquals(dock.width, opening.last().width, 1f)
+        compose.runOnIdle { expanded.value = false }
+        val closing = List(29) { frame(168 - it * 6) }
+        assertTrue(closing.any { it.width > start.width && it.width < dock.width })
+        assertTrue(closing.any { it.width == start.width && it.bottom < start.bottom - 2f })
+        assertEquals(start, closing.last())
+
+        // A new keyboard session on the same page belongs to another field, not the folded FAB.
+        compose.runOnIdle { ime.insets = WindowInsets(bottom = 168) }
+        repeat(3) { assertEquals(start, nextChatFrame()) }
+    }
+
+    @Config(qualifiers = "w480dp-h960dp-mdpi")
+    @Test
+    fun `line changes and clearing a draft move only the top even during a reversed morph`() {
+        val expanded = mutableStateOf(false)
+        val height = mutableStateOf(96.dp)
+        setChatContent(expanded, editorHeight = { height.value })
+        val start = chatBounds()
+        val dock = chatBounds("chat-slot")
+        compose.mainClock.autoAdvance = false
+        fun resize(dp: Int): Rect {
+            compose.runOnIdle { height.value = dp.dp }
+            val body = nextChatFrame()
+            val t = (body.width - start.width) / (dock.width - start.width)
+            assertEquals("height=$dp t=$t body=$body", start.bottom + (dock.bottom - start.bottom) * t, body.bottom, 2f)
+            return body
+        }
+        compose.runOnIdle { expanded.value = true }
+        repeat(26) { resize(96) }
+        // Check the very first frame after each change, before another composition can catch up.
+        for (dp in listOf(120, 144, 192, 168, 96)) {
+            val body = resize(dp)
+            assertEquals(dock.width, body.width, 1f)
+            assertEquals(with(compose.density) { dp.dp.toPx() }, body.height, 1f)
+        }
+        compose.runOnIdle { expanded.value = false }
+        val closing = List(9) { resize(if (it % 2 == 0) 192 else 96) }
+        assertTrue(closing.last().width > start.width && closing.last().width < dock.width)
+        compose.runOnIdle { expanded.value = true }
+        val reopening = List(26) { resize(if (it % 2 == 0) 96 else 192) }
+        assertTrue(reopening.any { it.width > start.width && it.width < dock.width })
+        assertEquals(dock.width, reopening.last().width, 1f)
     }
 
     @Test

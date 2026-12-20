@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -55,6 +56,7 @@ private fun fabColor(appearance: FabAppearance): Color {
 @Composable
 internal fun ChatInputContainer(
     overlay: ComposerOverlayState,
+    imeLift: WindowInsets,
     fullscreenProgress: Float,
     appearance: FabAppearance,
     expanded: Boolean,
@@ -68,7 +70,7 @@ internal fun ChatInputContainer(
     editor: @Composable (Boolean) -> Unit,
 ) {
     val density = LocalDensity.current
-    val anchor = remember(density) { FabAnchor(density) }
+    val anchor = remember(density, imeLift) { FabAnchor(density, imeLift) }
     val usage = LocalFabUsage.current
     val wheel = remember(settings.fabWheelItems) { settings.fabWheelItems.wheelItems() }
     val mic = appearance.microphone
