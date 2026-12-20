@@ -1086,7 +1086,7 @@ private fun ChatPageContent(
                     FloatingBarItem.IMAGE_GEN -> open(Screen.ImageGen)
                     FloatingBarItem.WORKSPACES -> open(Screen.Workspaces)
                     FloatingBarItem.TERMINAL -> if (terminalWorkspaces.isEmpty()) {
-                        state.navController.navigate(Screen.Workspaces)
+                        open(Screen.Workspaces)
                     } else {
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
@@ -1113,7 +1113,7 @@ private fun ChatPageContent(
                         selectionState.cancel()
                         actions.onViewChange(ChatPageView.TaskTree)
                     }
-                    FloatingBarItem.MCP -> state.navController.navigate(Screen.SettingMcp)
+                    FloatingBarItem.MCP -> open(Screen.SettingMcp)
                 }
             },
             modifier = modifier,

@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,12 +43,29 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import kotlin.math.roundToInt
+
+/** 只在命中时保存离场画面。不能把旧页操作、手势或 LayoutCoordinates 带进下一页。 */
+internal class FabWheelExit(
+    spec: AppFabSpec,
+    val picked: Int,
+    val fraction: Float,
+    val density: Density,
+    val width: Int,
+    val noticeCount: Int,
+) {
+    val face = spec.copy(
+        onClick = NoFabAction,
+        sides = spec.sides.map { it.copy(onClick = NoFabAction) },
+        wheel = spec.wheel.map { it.copy(onClick = NoFabAction) },
+    )
+}
 
 /** 轮盘的开合和选中格：手势写入，宿主和侧键读，大家画在同一层坐标里。 */
 @Stable
@@ -185,6 +203,7 @@ internal fun FabWheelTargets(
     diameter: Dp,
     selected: Int?,
     progress: Float,
+    departure: FabWheelExit?,
     skip: Set<Int>,
     showVoiceHint: Boolean,
     wheel: FabWheelState,
@@ -196,19 +215,21 @@ internal fun FabWheelTargets(
             if (index in skip) return@forEachIndexed
             val at = centers.getOrNull(index) ?: return@forEachIndexed
             val active = selected == index
+            // 命中的格子在原地交给页面，不能跟着其他图标一起飞回 FAB。
+            val position = if (departure != null && active) departure.fraction else progress
             val emphasis by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(90), label = "wheelTarget")
             Box(
                 Modifier
                     .offset {
                         IntOffset(
-                            (fabCenter.x + at.x * progress - diameterPx / 2f).roundToInt(),
-                            (fabCenter.y + at.y * progress - diameterPx / 2f).roundToInt(),
+                            (fabCenter.x + at.x * position - diameterPx / 2f).roundToInt(),
+                            (fabCenter.y + at.y * position - diameterPx / 2f).roundToInt(),
                         )
                     }
                     .size(diameter)
                     .graphicsLayer {
-                        alpha = progress
-                        val scale = progress * (1f + emphasis * 0.18f)
+                        alpha = position
+                        val scale = position * (1f + emphasis * 0.18f)
                         scaleX = scale
                         scaleY = scale
                     },
@@ -225,7 +246,13 @@ internal fun FabWheelTargets(
         }
         val label = selected?.let { items.getOrNull(it)?.label }
             ?: if (showVoiceHint) stringResource(R.string.fab_wheel_voice_hint) else null
-        if (label != null) {
+        var lastLabel by remember { mutableStateOf<String?>(null) }
+        if (label != null && label != lastLabel) SideEffect { lastLabel = label }
+        val labelAlpha by animateFloatAsState(
+            if (label != null) 1f else 0f, rememberFixedSpec(100), label = "wheelLabel",
+        )
+        val shownLabel = label ?: lastLabel
+        if (shownLabel != null && labelAlpha > 0f) {
             val top = centers.minOf { it.y } - diameterPx / 2f
             Box(
                 Modifier
@@ -240,12 +267,13 @@ internal fun FabWheelTargets(
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
+                    modifier = Modifier.graphicsLayer { alpha = labelAlpha * progress },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.inverseSurface,
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 ) {
                     Text(
-                        label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        shownLabel, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

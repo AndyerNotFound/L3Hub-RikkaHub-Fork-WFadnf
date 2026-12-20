@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -74,10 +75,14 @@ internal val NoFabAction: () -> Unit = {}
 /** One permanent body outside NavDisplay. Only the page slots and gesture session change owners. */
 @Composable
 fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier, hidden: Boolean = false) {
-    val claim = state.active
     val reveal = LocalNewChatReveal.current
-    CompositionLocalProvider(LocalDensity provides (claim?.anchor?.density ?: LocalDensity.current)) {
-        FabOverlay(state, claim, modifier.graphicsLayer {
+    val request = reveal.current
+    val departure by remember(request) { derivedStateOf { request?.departingWheel } }
+    val claim = if (departure == null) state.active else null
+    val density = departure?.density ?: claim?.anchor?.density ?: LocalDensity.current
+    val semantics = if (request != null) Modifier.clearAndSetSemantics {} else Modifier
+    CompositionLocalProvider(LocalDensity provides density) {
+        FabOverlay(state, claim, departure, modifier.then(semantics).graphicsLayer {
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             alpha = reveal.fabAlpha
         }, hidden)
@@ -85,21 +90,23 @@ fun AppFabHost(state: AppFabState, modifier: Modifier = Modifier, hidden: Boolea
 }
 
 @Composable
-private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier, hidden: Boolean) {
+private fun FabOverlay(
+    state: AppFabState, claim: FabClaim?, departure: FabWheelExit?, modifier: Modifier, hidden: Boolean,
+) {
     // Bridge the short gap between a stack update and the incoming page's first layout.
     // Retain only presentation data: never a stale page callback, editor or gesture.
     var lastFace by remember { mutableStateOf<AppFabSpec?>(null) }
-    val ready = claim != null && (claim.anchor == null || claim.anchor.bounds != null)
+    val ready = departure != null || (claim != null && (claim.anchor == null || claim.anchor.bounds != null))
     if (ready && claim != null) {
         SideEffect {
             lastFace = claim.spec.copy(onClick = NoFabAction, wheel = emptyList(), sides = emptyList())
         }
     }
-    val spec = if (ready) claim?.spec else lastFace
+    val spec = departure?.face ?: if (ready) claim?.spec else lastFace
     val anchor = claim?.anchor
     val composer = claim?.composer?.takeIf { ready }
     val slot = anchor?.bounds
-    val visible = ready && claim?.spec?.visible != false && (anchor != null || !hidden)
+    val visible = departure != null || (ready && claim?.spec?.visible != false && (anchor != null || !hidden))
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready) delay(80)
@@ -143,8 +150,11 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         val bottom = constraints.maxHeight - navBottom
         val centerX = constraints.maxWidth / 2f
         val stripCenter = with(density) { bottom - FabDockOffset.toPx() }
-        val interactive = visible && !expanded && hide < 1f && t == 0f && LocalNewChatReveal.current.current == null
-        val width = slot?.width?.roundToInt()?.coerceIn(1, constraints.maxWidth.coerceAtLeast(1)) ?: constraints.maxWidth
+        val request = LocalNewChatReveal.current.current
+        val incoming = request != null && departure == null
+        val interactive = visible && !expanded && hide < 1f && t == 0f && request == null
+        val width = (departure?.width ?: slot?.width?.roundToInt() ?: constraints.maxWidth)
+            .coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
         val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(constraints.maxHeight) ?: constraints.maxHeight
         // 首页和聊天页同一个 FAB 尺寸/阴影/图标；聊天页只是点开时变成输入栏
         val fabSize = APP_FAB_DP.dp
@@ -152,9 +162,12 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         val wheelPx = with(density) { wheelRadius.toPx() }
         val wheelItems = spec?.wheel.orEmpty()
         val wheelTargets = remember(wheelItems.size, wheelPx) { wheelCenters(wheelItems.size, wheelPx) }
-        val wheelProgress by key(wheelState) {
-            animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabWheel")
-        }
+        // 手势随 owner 注销，画面只跟菜单和转场走。回到首页时同一组图标也要滑完。
+        val travel by key(request, wheelItems.map { it.icon }) { fabSidesToWheel(holding) }
+        val wheelProgress = if (departure != null && request != null) {
+            departure.fraction * request.remainingTravel
+        } else travel
+        val selected = departure?.picked ?: wheelState.selected
         val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
         // 轮盘上跟侧键重合的格子，交给侧键自己滑过去画。
         val sideSlots = spec?.sides?.map { side ->
@@ -162,36 +175,40 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         }.orEmpty()
         val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
         val currentSides = spec?.takeIf { it.sides.size == 2 || it.sides.size == 4 }
-        // 保留离场的侧键画到淡出结束，但不再响应点击。
-        AnimatedVisibility(
-            visible = visible && currentSides != null,
-            enter = fadeIn(rememberFixedSpec(180)) + scaleIn(rememberFixedSpec(180), initialScale = 0.86f),
-            exit = fadeOut(rememberFixedSpec(160)) + scaleOut(rememberFixedSpec(160), targetScale = 0.86f),
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
-                .graphicsLayer { translationY = hide * size.height },
-        ) {
-            // 只在整组退出时需要旧画面；随 AnimatedVisibility 销毁，不带走旧页的操作。
-            var previous by remember { mutableStateOf<AppFabSpec?>(null) }
-            if (currentSides != null) {
-                SideEffect {
-                    previous = currentSides.copy(
-                        onClick = NoFabAction,
-                        sides = currentSides.sides.map { it.copy(onClick = NoFabAction) },
-                        wheel = emptyList(),
+        // 轮盘已经淡完的旧侧键不能在新页淡入时再闪一次。普通导航仍原位滚动交接。
+        key(incoming) {
+            // 保留离场的侧键画到淡出结束，但不再响应点击。
+            AnimatedVisibility(
+                visible = visible && currentSides != null,
+                enter = fadeIn(rememberFixedSpec(180)) + scaleIn(rememberFixedSpec(180), initialScale = 0.86f),
+                exit = fadeOut(rememberFixedSpec(160)) + scaleOut(rememberFixedSpec(160), targetScale = 0.86f),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
+                    .graphicsLayer { translationY = hide * size.height },
+            ) {
+                // 只在整组退出时需要旧画面；随 AnimatedVisibility 销毁，不带走旧页的操作。
+                var previous by remember { mutableStateOf<AppFabSpec?>(null) }
+                if (currentSides != null) {
+                    SideEffect {
+                        previous = currentSides.copy(
+                            onClick = NoFabAction,
+                            sides = currentSides.sides.map { it.copy(onClick = NoFabAction) },
+                            wheel = emptyList(),
+                        )
+                    }
+                }
+                val sideSpec = currentSides ?: previous
+                if (sideSpec != null) {
+                    StripWithSides(
+                        sideSpec,
+                        enabled = visible && interactive && currentSides != null,
+                        holding = holding,
+                        travel = wheelProgress,
+                        wheelCenters = wheelTargets,
+                        wheelDiameterPx = with(density) { wheelDiameter.toPx() },
+                        selectedWheel = selected,
                     )
                 }
-            }
-            val sideSpec = currentSides ?: previous
-            if (sideSpec != null) {
-                StripWithSides(
-                    sideSpec,
-                    enabled = visible && interactive && currentSides != null,
-                    holding = holding,
-                    wheelCenters = wheelTargets,
-                    wheelDiameterPx = with(density) { wheelDiameter.toPx() },
-                    selectedWheel = wheelState.selected,
-                )
             }
         }
         val elevation = 6.dp * (1f - t)
@@ -254,16 +271,21 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 if (spec != null && t < 1f) {
                     val foreground = if (composer == null) contentColorFor(target)
                         else if (tint.luminance() > 0.18f) Color.Black else Color.White
-                    CompositionLocalProvider(LocalContentColor provides foreground) {
-                        FabFace(spec, side, composer, t, extension, label) {
-                            key(claim?.owner) {
-                                if (!interactive) Modifier else fabHit(
-                                    claim?.owner, spec, composer, wheelRadius, wheelState,
-                                    onPick = { index ->
-                                        state.wheelPick = wheelItems.getOrNull(index)?.let { wheelState.source(index, it) }
-                                    },
-                                    onPickEnd = { state.wheelPick = null },
-                                )
+                    key(incoming) {
+                        CompositionLocalProvider(LocalContentColor provides foreground) {
+                            FabFace(spec, side, composer, t, extension, label) {
+                                key(claim?.owner) {
+                                    if (!interactive) Modifier else fabHit(
+                                        claim?.owner, spec, composer, wheelRadius, wheelState,
+                                        onPick = { index ->
+                                            val source = wheelItems.getOrNull(index)?.let { wheelState.source(index, it) }
+                                            state.wheelPick = source?.copy(wheel = FabWheelExit(
+                                                spec, index, wheelProgress, density, width, composer?.noticeCount ?: 0,
+                                            ))
+                                        },
+                                        onPickEnd = { state.wheelPick = null },
+                                    )
+                                }
                             }
                         }
                     }
@@ -280,7 +302,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 )
             }
             // 角标跟着按钮或进度环，不参与表面裁剪，也不跟着展开中的编辑器拉到屏幕边缘。
-            val count = composer?.noticeCount ?: 0
+            val count = departure?.noticeCount ?: composer?.noticeCount ?: 0
             val badgeProgress by animateFloatAsState(
                 if (count > 0) 1f else 0f, rememberFixedSpec(170), label = "fabBadge",
             )
@@ -303,8 +325,9 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 centers = wheelTargets,
                 fabCenter = center,
                 diameter = wheelDiameter,
-                selected = wheelState.selected,
+                selected = selected,
                 progress = wheelProgress,
+                departure = departure,
                 skip = carriedBySides,
                 showVoiceHint = holding && composer?.startVoice != null,
                 wheel = wheelState,

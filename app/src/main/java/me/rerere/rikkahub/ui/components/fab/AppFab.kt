@@ -137,7 +137,12 @@ data class AppFabWheelItem(
 )
 
 /** 快照使用窗口像素，不在目标页按另一套 density 或系统栏高度倒推。 */
-internal data class FabSource(val bounds: Rect, val radiusPx: Float, val color: Color)
+internal data class FabSource(
+    val bounds: Rect,
+    val radiusPx: Float,
+    val color: Color,
+    val wheel: FabWheelExit? = null,
+)
 
 /** 当前页面对全局 FAB 的声明：图标、说法、点下去做什么。 */
 @Immutable
@@ -300,11 +305,18 @@ fun rememberAppFabScrollModifier(hider: AppFabHider): Modifier {
     return Modifier.nestedScroll(connection)
 }
 
+// 侧键和轮盘共用同一段行程，开合中途松手也从当前帧接上。
+@Composable
+internal fun fabSidesToWheel(holding: Boolean) = animateFloatAsState(
+    if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabSidesToWheel",
+)
+
 @Composable
 internal fun StripWithSides(
     spec: AppFabSpec,
     enabled: Boolean,
-    holding: Boolean = false,
+    holding: Boolean,
+    travel: Float,
     wheelCenters: List<Offset> = emptyList(),
     wheelDiameterPx: Float = 0f,
     selectedWheel: Int? = null,
@@ -317,8 +329,6 @@ internal fun StripWithSides(
         if (sideCount == 4) 1f else 0f, rememberFixedSpec(180), label = "fabOuterWings",
     )
     val nearest = spec.highlight.roundToInt().coerceIn(0, sideCount - 1)
-    // 轮盘拉起来时侧键直接滑到属于自己的那一格，不是收起。
-    val travel by animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabSidesToWheel")
     // 点了侧键之后立即把高亮放在它身上，等 pager 的高亮点滑到同一格再交回去；
     // 不然按压→松开→到位会连播两遍开关动画。
     val faces = spec.sides.map { FabSideFace(it.icon, it.label) }

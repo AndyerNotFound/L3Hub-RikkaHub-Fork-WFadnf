@@ -15,7 +15,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
@@ -130,6 +132,7 @@ import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFadeEnter
 import me.rerere.rikkahub.ui.theme.rememberFadeExit
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
@@ -515,6 +518,7 @@ open class RouteActivity : ComponentActivity() {
 
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
+        val revealClock = rememberSlideSpec<Float>(easing = LinearEasing)
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val animationsEnabled = LocalAnimationsEnabled.current
@@ -622,11 +626,12 @@ open class RouteActivity : ComponentActivity() {
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
                                 transitionSpec = {
-                                    // 新会话页自己从 FAB 展开时，路由不滑不切：新页当场换上，旧页在后面淡出。
-                                    // NavEntry.key 是私有的，直接读当前栈顶的 Screen 判断目标。
+                                    // 新页由格子轮廓揭开，旧页在同一档时长内退后，不提前卸载或叠加横滑。
                                     val destination = backStack.lastOrNull()
                                     if (newChatReveal.reveals(destination)) {
-                                        EnterTransition.None togetherWith fadeOut(routeMotion.effects)
+                                        EnterTransition.None togetherWith (
+                                            scaleOut(revealClock, targetScale = 0.96f) + fadeOut(revealClock)
+                                        )
                                     } else {
                                         routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
                                     }
@@ -652,7 +657,7 @@ open class RouteActivity : ComponentActivity() {
                                     NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
-                                        val reveal = rememberNewChatRevealModifier(screen)
+                                        val reveal = rememberNewChatRevealModifier(screen, revealClock)
                                         CompositionLocalProvider(LocalFabRoute provides screen) {
                                             Box(Modifier.fillMaxSize().then(reveal)) {
                                                 if (settingsPage) {
