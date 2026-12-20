@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
@@ -124,7 +125,7 @@ fun LogPage() {
             onExport = { exporter.export(it) },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding)
+                .padding(contentPadding.viewport)
         )
     }
 }
@@ -144,7 +145,7 @@ private fun UnifiedLogList(
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FabStripHeight)
     ) {
         item {
             RequestLoggingSwitchCard(

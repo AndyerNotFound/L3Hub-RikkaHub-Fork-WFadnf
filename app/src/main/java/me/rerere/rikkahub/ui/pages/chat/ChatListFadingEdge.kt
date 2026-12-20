@@ -38,7 +38,7 @@ internal fun Modifier.topFadingEdge(height: Dp): Modifier {
 
 /**
  * 消息列表上下两条内容渐隐共用同一个离屏图层：顶部让标题栏下面的内容淡出，
- * 底部往 FAB 或键盘上沿逐渐淡出。两者都用 DstIn 改内容 alpha，
+ * 底部只在输入栏展开时往键盘上沿渐隐。两者都用 DstIn 改内容 alpha，
  * 不叠主题色，所以背景图和动态背景不会被染出一条色带。
  */
 internal fun Modifier.messageFadingEdges(

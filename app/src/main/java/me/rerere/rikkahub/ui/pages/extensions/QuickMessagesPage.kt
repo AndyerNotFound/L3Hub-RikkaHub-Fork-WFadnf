@@ -88,7 +88,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding.viewport),
         ) {
             TopTabRow(selectedIndex = selectedTab) {
                 TopTab(
@@ -108,7 +108,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + innerPadding.clearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (messages.isEmpty()) {

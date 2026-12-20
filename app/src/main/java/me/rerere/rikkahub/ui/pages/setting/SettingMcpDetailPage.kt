@@ -74,6 +74,7 @@ import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.ai.mcp.McpTool
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
@@ -209,8 +210,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(it)
-                .consumeWindowInsets(it)
+                .padding(it.viewport)
+                .consumeWindowInsets(it.viewport)
         ) {
             PagerTabs(
                 pagerState = pager,
@@ -286,7 +287,7 @@ private fun McpBasicSettingsTab(
             visible = !WindowInsets.isImeVisible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -ScreenOffset),
+                .offset(y = -(ScreenOffset + FabStripHeight)),
             enter = rememberScaleFadeEnter(),
             exit = rememberScaleFadeExit(),
         ) {
@@ -368,7 +369,7 @@ private fun McpCommonOptionsConfigure(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp + FabStripHeight),
         verticalArrangement = Arrangement.spacedBy(if (LocalSettingsCards.current) GridCardGap else 12.dp)
     ) {
         // 启用/禁用开关
@@ -692,7 +693,7 @@ private fun McpToolsConfigure(
     val mcpManager = koinInject<McpManager>()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FabStripHeight),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

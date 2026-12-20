@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,7 +55,7 @@ fun AssistantRequestPage(id: String) {
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
         AssistantRequestContent(
-            innerPadding = innerPadding,
+            innerPadding = innerPadding.viewport,
             assistant = assistant,
             onUpdate = { vm.update(it) }
         )
@@ -75,7 +76,7 @@ internal fun AssistantRequestContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp + FabStripHeight),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CustomHeaders(

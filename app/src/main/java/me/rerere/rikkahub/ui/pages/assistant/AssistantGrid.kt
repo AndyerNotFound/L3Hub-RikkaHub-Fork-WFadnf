@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
@@ -43,7 +44,7 @@ internal fun AssistantManagementList(
         assistants = visible,
         columns = GridCells.Fixed(1),
         state = rememberLazyGridState(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + FabStripHeight),
         onMove = onMove,
         modifier = modifier,
         reorderEnabled = !filtering,

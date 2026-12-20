@@ -57,6 +57,7 @@ import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
 import me.rerere.rikkahub.ui.components.fab.AppFabSide
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -240,8 +241,8 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(it)
-                .consumeWindowInsets(it)
+                .padding(it.viewport)
+                .consumeWindowInsets(it.viewport)
         ) {
             PagerTabs(
                 pagerState = pager,
@@ -561,8 +562,8 @@ private fun SettingProviderConfigPage(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                // 底部留出 FAB 的位置；横向内距 16dp
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
+                .padding(16.dp)
+                .padding(bottom = if (WindowInsets.isImeVisible) 0.dp else FabStripHeight),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProviderConfigure(

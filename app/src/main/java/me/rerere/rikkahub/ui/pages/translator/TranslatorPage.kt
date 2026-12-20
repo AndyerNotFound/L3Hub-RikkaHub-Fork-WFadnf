@@ -76,6 +76,7 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
 import me.rerere.rikkahub.ui.components.ai.TranslationLanguages
 import me.rerere.rikkahub.ui.components.ai.translationLanguageName
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
@@ -147,13 +148,13 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+                .padding(innerPadding.viewport)
+                .consumeWindowInsets(innerPadding.viewport)
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp + FabStripHeight),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (modelMissing) {
@@ -232,7 +233,7 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .imePadding()
-                    .offset(y = -ScreenOffset),
+                    .offset(y = -(ScreenOffset + FabStripHeight)),
             )
         }
     }

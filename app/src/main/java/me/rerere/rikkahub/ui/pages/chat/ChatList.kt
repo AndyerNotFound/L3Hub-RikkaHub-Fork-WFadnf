@@ -115,6 +115,8 @@ import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.canContinueMessage
+import me.rerere.rikkahub.ui.components.fab.LocalAppFab
+import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
@@ -420,6 +422,8 @@ private fun ChatListNormal(
     val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
     // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
     val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
+    val appFab = LocalAppFab.current
+    val fabRoute = LocalFabRoute.current
     val bottomGap = 32.dp * chromeFraction
     val currentGap by rememberUpdatedState(bottomGap)
     val currentInnerPadding by rememberUpdatedState(innerPadding)
@@ -634,9 +638,10 @@ private fun ChatListNormal(
                         if (chromeFraction == 0f) Modifier else Modifier.messageFadingEdges(
                             top = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp) * chromeFraction,
                             bottom = {
-                                // 底栏高度包含 IME；扣掉键盘后剩下的才是覆盖在消息上的输入区高度。
+                                // 只为展开的输入栏淡出消息。折成 FAB 后，消息照常从按钮后面滚过。
+                                val expansion = appFab.composerExpansion(fabRoute)
                                 val bottomBar = with(density) { innerPadding.calculateBottomPadding().toPx() }
-                                (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction
+                                (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction * expansion
                             },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
                         )

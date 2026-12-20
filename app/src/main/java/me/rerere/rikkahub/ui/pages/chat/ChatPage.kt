@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -152,7 +151,8 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.withAppFabStrip
+import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -1146,7 +1146,7 @@ private fun ChatPageContent(
         val fraction = state.chromeFraction
         val showChrome = fraction > 0f
         val insets = ScaffoldDefaults.contentWindowInsets
-        val scaffoldInsets = remember(insets) { insets.withAppFabStrip() }
+        val hasComposerBar = view == ChatPageView.Messages && canWrite && showChrome
         val densityForInsets = LocalDensity.current
         Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
         Scaffold(
@@ -1207,7 +1207,7 @@ private fun ChatPageContent(
                             onClick = { actions.onViewChange(ChatPageView.Messages) },
                         )
                     }
-                } else if (view == ChatPageView.Messages && canWrite && showChrome) {
+                } else if (hasComposerBar) {
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
                     // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
@@ -1227,7 +1227,9 @@ private fun ChatPageContent(
                 }
             },
             containerColor = Color.Transparent,
-            contentWindowInsets = scaffoldInsets,
+            contentWindowInsets = insets,
+            // 有输入区或预览槽时，Scaffold 已按 bottomBar 的实测高度给过尾距。
+            fabClearance = if (view.showsPreview || hasComposerBar) 0.dp else FabStripHeight,
         ) { innerPadding ->
             // 浏览页为返回 FAB 和系统栏保留空间。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()

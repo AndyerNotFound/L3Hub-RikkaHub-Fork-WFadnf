@@ -11,16 +11,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
- * 所有普通页面共用的脚手架：内容底部统一让出全局 FAB 条的整条高度。
- *
- * 只增加内容区的底部内边距，不改 Scaffold 自身尺寸；页面容器色、背景图仍然铺到屏幕最底，
- * 所以 FAB 条下面不会多出一条不同颜色的底带。
+ * 列表直接使用这个值作为 contentPadding。固定标题、分页容器和 IME 只使用 [viewport]，
+ * 把 FAB 的避让距离放到里面的滚动末尾，不要缩短整页。Scaffold 在测量时更新 padding，
+ * 所以委托给原值，不能在组合时把四条边拍成快照。
  */
+internal class FabPadding(
+    val viewport: PaddingValues,
+    val clearance: Dp,
+) : PaddingValues by viewport {
+    override fun calculateBottomPadding(): Dp = viewport.calculateBottomPadding() + clearance
+}
+
 @Composable
 internal fun FabScaffold(
     modifier: Modifier = Modifier,
@@ -32,9 +36,9 @@ internal fun FabScaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
-    content: @Composable (PaddingValues) -> Unit,
+    fabClearance: Dp = FabStripHeight,
+    content: @Composable (FabPadding) -> Unit,
 ) {
-    val insets = remember(contentWindowInsets) { contentWindowInsets.withAppFabStrip() }
     Scaffold(
         modifier = modifier,
         topBar = topBar,
@@ -44,19 +48,8 @@ internal fun FabScaffold(
         floatingActionButtonPosition = floatingActionButtonPosition,
         containerColor = containerColor,
         contentColor = contentColor,
-        contentWindowInsets = insets,
-        content = content,
-    )
-}
-
-/** 在原有 insets 的底边再叠上 FAB 条高度；不依赖导航栏高度是多少。 */
-internal fun WindowInsets.withAppFabStrip(): WindowInsets = AddedBottomInsets(this, FabStripHeight)
-
-private class AddedBottomInsets(private val base: WindowInsets, private val extra: Dp) : WindowInsets {
-    override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
-        base.getLeft(density, layoutDirection)
-    override fun getTop(density: Density): Int = base.getTop(density)
-    override fun getRight(density: Density, layoutDirection: LayoutDirection): Int =
-        base.getRight(density, layoutDirection)
-    override fun getBottom(density: Density): Int = base.getBottom(density) + with(density) { extra.roundToPx() }
+        contentWindowInsets = contentWindowInsets,
+    ) { viewport ->
+        content(remember(viewport, fabClearance) { FabPadding(viewport, fabClearance) })
+    }
 }

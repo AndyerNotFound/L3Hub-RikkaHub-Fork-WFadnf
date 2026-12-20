@@ -80,8 +80,8 @@ fun AssistantHeartbeatPage(id: String) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
                 // 横向 16dp 对齐上游：CardGroup 自身不带外距，内距由列给
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

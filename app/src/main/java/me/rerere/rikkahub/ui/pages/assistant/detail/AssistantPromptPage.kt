@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
@@ -137,7 +138,7 @@ fun AssistantPromptPage(id: String) {
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
         AssistantPromptContent(
-            innerPadding = innerPadding,
+            innerPadding = innerPadding.viewport,
             assistant = assistant,
             settings = settings,
             onUpdate = { vm.update(it) }
@@ -163,7 +164,7 @@ private fun AssistantPromptContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp + FabStripHeight),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CardGroup {

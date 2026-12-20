@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,7 +46,7 @@ fun AssistantExtensionsPage(id: String) {
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pagerState = rememberPagerState { ExtensionTab.entries.size }
-    val listPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    val listPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp + FabStripHeight)
     val listColors = ListItemDefaults.segmentedColors(
         containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
         else MaterialTheme.colorScheme.surfaceBright,
@@ -66,7 +67,7 @@ fun AssistantExtensionsPage(id: String) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding.viewport)
         ) {
             PagerTabs(
                 pagerState = pagerState,

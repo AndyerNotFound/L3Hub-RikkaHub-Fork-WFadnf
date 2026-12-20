@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -275,7 +276,7 @@ fun MemoryFilePage(memoryId: String, path: String?) {
         ) { mode ->
             when (mode) {
                 MemoryFilePageMode.Editing -> MemoryFileEditor(
-                    innerPadding = innerPadding,
+                    innerPadding = innerPadding.viewport,
                     path = draftPath.takeIf { isNew },
                     onPathChange = { draftPath = it },
                     pathValid = draftPathValid,
@@ -418,7 +419,7 @@ private fun MemoryFileEditor(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp + FabStripHeight),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // 紧跟在顶栏的标题下面，左边和标题对齐

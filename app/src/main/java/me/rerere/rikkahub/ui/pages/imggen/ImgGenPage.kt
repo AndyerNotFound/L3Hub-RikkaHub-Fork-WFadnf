@@ -159,6 +159,7 @@ fun ImageGenPage(
                 }
             )
         },
+        fabClearance = 0.dp, // 实际导航栏已包含 FAB 避让
         bottomBar = {
             Box(Modifier.padding(bottom = FabStripHeight)) {
                 BottomBar(pagerState, scope)

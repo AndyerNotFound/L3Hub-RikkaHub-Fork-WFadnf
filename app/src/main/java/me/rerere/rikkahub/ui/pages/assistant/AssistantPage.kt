@@ -130,9 +130,9 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(it)
+                .padding(it.viewport)
                 .padding(top = 16.dp)
-                .consumeWindowInsets(it),
+                .consumeWindowInsets(it.viewport),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // 搜索框

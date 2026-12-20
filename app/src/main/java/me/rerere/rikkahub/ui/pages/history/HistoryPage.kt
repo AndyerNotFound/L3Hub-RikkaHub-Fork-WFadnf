@@ -139,6 +139,7 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
                 }
             )
         },
+        fabClearance = if (selectedIds == null) FabStripHeight else 0.dp,
         bottomBar = {
             val selected = selectedIds
             if (selected != null) {

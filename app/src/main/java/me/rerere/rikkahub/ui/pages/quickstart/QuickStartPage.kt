@@ -60,8 +60,8 @@ fun QuickStartPage(vm: QuickStartVM = koinViewModel()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding)
-                .consumeWindowInsets(contentPadding)
+                .padding(contentPadding.viewport)
+                .consumeWindowInsets(contentPadding.viewport)
         ) {
             PagerTabs(
                 pagerState = pagerState,

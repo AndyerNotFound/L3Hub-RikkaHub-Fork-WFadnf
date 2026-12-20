@@ -204,8 +204,8 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
             containerColor = CustomColors.topBarColors.containerColor,
         ) { padding ->
             content(
-                Modifier.fillMaxSize().padding(padding),
-                0.dp,
+                Modifier.fillMaxSize().padding(padding.viewport),
+                padding.clearance,
             )
         }
     }

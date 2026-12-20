@@ -109,7 +109,8 @@ class ChatArchiveTest(unittest.TestCase):
     def test_read_only_chat_retains_read_actions(self) -> None:
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         bottom_bar = page.split("bottomBar = {", 1)[1].split("\n            },", 1)[0]
-        self.assertIn("if (view == ChatPageView.Messages && canWrite && showChrome) {", bottom_bar)
+        self.assertIn("val hasComposerBar = view == ChatPageView.Messages && canWrite && showChrome", page)
+        self.assertIn("if (hasComposerBar) {", bottom_bar)
         self.assertIn("state.vm.conversationReady && !archived", page)
         self.assertIn("if (showChrome) ApprovalOverlay(", page)
         self.assertLess(page.index("ChatList("), page.index("if (!canWrite) return@Surface"))

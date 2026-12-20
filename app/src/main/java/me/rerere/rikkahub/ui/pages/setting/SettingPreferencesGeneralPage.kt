@@ -656,6 +656,7 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
         content()
     } else {
         Scaffold(
+            fabClearance = 0.dp, // 此页不显示全局 FAB
             topBar = {
                 LargeFlexibleTopAppBar(
                     title = {

@@ -110,7 +110,9 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertIn("(bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction", listing)
         page = source("ChatPage.kt")
         self.assertIn("imeInsets = imeInsets,", page)
-        self.assertIn("contentWindowInsets = scaffoldInsets,", page)
+        self.assertIn("contentWindowInsets = insets,", page)
+        self.assertIn("val expansion = appFab.composerExpansion(fabRoute)", listing)
+        self.assertIn("* chromeFraction * expansion", listing)
 
     def test_list_keeps_generation_haze_guard_without_scroll_blur(self) -> None:
         modifier = message_list_modifier()

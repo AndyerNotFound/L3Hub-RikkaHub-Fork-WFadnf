@@ -71,7 +71,7 @@ internal const val APP_FAB_TAG = "app_fab"
 /** 滚完停手多久把 FAB 放回来。 */
 internal const val FAB_IDLE_REVEAL_MILLIS = 450L
 
-/** 这一条单独占住屏幕底部的高度，页面内容压在它上面，不会被 FAB 挡住。 */
+/** FAB 距导航栏的底距，与滚动区域的尺寸无关。 */
 internal val FabStripPadding = 10.dp
 
 // 尺寸先写成 dp 数值：条的几何（高亮点落在哪）要能脱离 Compose 单测
@@ -87,7 +87,7 @@ private val HighlightDotSize = DOT_DP.dp
 internal val FabDotGap = 6.dp
 // FAB 中心离导航栏上沿的距离：底距 + 高亮点 + 点间距 + 半个 FAB。所有页面都用这一个位置。
 internal val FabDockOffset = FabStripPadding + HighlightDotSize + FabDotGap + AppFabSize / 2
-// 从导航栏上沿到 FAB 条顶部：所有页面统一留这么高，滚动隐藏 FAB 时也不改变。
+// 列表末项和固定操作的避让距离，不是窗口 inset；滚动收起不改列表的滚动范围。
 internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding
 
 internal fun fabSideCenterDp(index: Int, sideCount: Int = 4): Float {
@@ -180,6 +180,9 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     fun presentFallback(spec: AppFabSpec?) { fallback = spec }
 
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
+
+    // 在消息列表的绘制阶段读取本页锚点；转场时不借用另一页的输入栏进度。
+    internal fun composerExpansion(screen: Any): Float = claims[screen]?.anchor?.expansion ?: 0f
 
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it, null, null) }

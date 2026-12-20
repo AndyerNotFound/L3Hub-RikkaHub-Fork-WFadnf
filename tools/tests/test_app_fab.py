@@ -48,29 +48,45 @@ class AppFabHostTest(unittest.TestCase):
         water = (APP_FAB.parents[1] / "ai/FabWater.kt").read_text()
         self.assertIn("(1f - 4f * expansion).coerceIn(0f, 1f)", water)
 
-    def test_every_page_scaffold_reserves_the_real_fab_strip_through_insets(self):
+    def test_fab_only_adds_scroll_tail_not_window_insets(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        scaffold = (APP_FAB.with_name("FabScaffold.kt")).read_text(encoding="utf-8")
+        scaffold = APP_FAB.with_name("FabScaffold.kt").read_text(encoding="utf-8")
         self.assertIn("internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding", fab)
         self.assertIn("contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets", scaffold)
-        self.assertIn("contentWindowInsets = insets", scaffold)
-        self.assertIn("base.getBottom(density) + with(density) { extra.roundToPx() }", scaffold)
-        self.assertNotIn(".padding(", scaffold.split("internal fun FabScaffold", 1)[1].split("internal fun WindowInsets", 1)[0])
-        chat = PAGES / "chat/ChatPage.kt"
+        self.assertIn("contentWindowInsets = contentWindowInsets,", scaffold)
+        self.assertIn("viewport.calculateBottomPadding() + clearance", scaffold)
+        self.assertNotIn("withAppFabStrip", scaffold)
+        self.assertNotIn(".padding(", scaffold)
         for page in sorted(PAGES.rglob("*.kt")):
-            if page == chat:
-                continue
             source = page.read_text(encoding="utf-8")
-            if "import androidx.compose.material3.Scaffold\n" in source:
-                self.fail(f"{page.relative_to(PAGES)} still uses raw Scaffold")
+            self.assertNotIn("import androidx.compose.material3.Scaffold\n", source, page)
             if "FabScaffold as Scaffold" in source:
                 self.assertRegex(source, r"\bScaffold\s*[({]", page)
-        route = ROUTE.read_text(encoding="utf-8")
-        self.assertNotIn("FabStripHeight", route)
-        chat_source = chat.read_text(encoding="utf-8")
-        self.assertIn("val scaffoldInsets = remember(insets) { insets.withAppFabStrip() }", chat_source)
-        self.assertIn("contentWindowInsets = scaffoldInsets,", chat_source)
-        self.assertIn("if (view == ChatPageView.Messages && canWrite && showChrome)", chat_source)
+        self.assertNotIn("FabStripHeight", ROUTE.read_text(encoding="utf-8"))
+        chat = (PAGES / "chat/ChatPage.kt").read_text(encoding="utf-8")
+        self.assertIn("fabClearance = if (view.showsPreview || hasComposerBar) 0.dp else FabStripHeight", chat)
+        general = (PAGES / "setting/SettingPreferencesGeneralPage.kt").read_text(encoding="utf-8")
+        self.assertIn("fabClearance = 0.dp", general)
+
+    def test_fixed_headers_do_not_shorten_the_scrolling_viewport(self):
+        for name in ("assistant/AssistantPage", "assistant/detail/AssistantMemoryPage",
+                     "assistant/detail/AssistantExtensionsPage", "backup/BackupPage",
+                     "extensions/QuickMessagesPage", "extensions/PromptPage", "log/LogPage",
+                     "extensions/workspace/WorkspaceDetailPage", "quickstart/QuickStartPage",
+                     "search/SearchPage", "setting/SettingProviderDetailPage", "setting/SettingMediaPage",
+                     "setting/SettingMediaProviderDetailPage", "setting/SettingMcpDetailPage",
+                     "setting/SettingSpeechPage", "stats/StatsPage", "translator/TranslatorPage"):
+            text = (PAGES / (name + ".kt")).read_text(encoding="utf-8")
+            self.assertRegex(text, r"\.padding\(\w+\.viewport\)", name)
+            self.assertNotRegex(text, r"\.consumeWindowInsets\((it|innerPadding|contentPadding)\)", name)
+        for name in ("SettingProviderDetailPage", "SettingProviderModels"):
+            provider = (PAGES / "setting" / (name + ".kt")).read_text(encoding="utf-8")
+            self.assertNotIn("bottom = 128.dp", provider)
+            self.assertIn("FabStripHeight", provider)
+        for name in ("Basic", "LocalTool", "Prompt", "Request"):
+            form = (PAGES / f"assistant/detail/Assistant{name}Page.kt").read_text(encoding="utf-8")
+            self.assertIn("innerPadding = innerPadding.viewport", form)
+            self.assertLess(form.index(".verticalScroll("), form.index("bottom = 16.dp + FabStripHeight"))
 
     def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
         anchor = APP_FAB.with_name("FabAnchor.kt").read_text(encoding="utf-8")

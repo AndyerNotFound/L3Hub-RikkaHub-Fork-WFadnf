@@ -79,6 +79,7 @@ import me.rerere.rikkahub.ui.components.ai.belongsToKeyGroup
 import me.rerere.rikkahub.ui.components.ai.keyGroupLabel
 import me.rerere.rikkahub.ui.components.ai.keyGroups
 import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
@@ -286,7 +287,7 @@ internal fun ModelList(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + FabStripHeight),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = lazyGridState,
