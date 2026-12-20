@@ -152,10 +152,12 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("label = \"appFabIconRoll\"", fab)
         self.assertIn("slideInVertically { it }", fab)
         self.assertIn("slideOutVertically { -it }", fab)
-        self.assertIn("spec.sides.forEachIndexed { index, side ->", fab)
-        self.assertIn("if (index == sideCount / 2) Spacer(Modifier.size(AppFabSize))", fab)
-        self.assertIn("SideButton(side, lit = lit(index), enabled = sideEnabled, modifier = travelTo(index))", fab)
-        self.assertIn("app_fab_highlight", fab)
+        transition = APP_FAB.with_name("FabSideTransition.kt").read_text(encoding="utf-8")
+        self.assertNotIn("key(sideSpec.sides.size)", host)
+        self.assertIn("fabSideIndex(position, sideCount)", fab)
+        self.assertIn("travelTo(index, x)", fab)
+        self.assertIn("FabSideHighlight(sideCount, spec.highlight, fourFraction", fab)
+        self.assertIn("app_fab_highlight", transition)
         # 固定坐标：不再按 owner 插值滑动，也不再跟页面锚点走
         self.assertNotIn("rememberFabPosition", fab + host)
         self.assertIn("FabDockOffset", fab)
@@ -176,6 +178,22 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("carriedBySides", host)
         self.assertIn("skip = carriedBySides", host)
         self.assertIn("internal fun FabWheelTargets(", wheel)
+
+    def test_only_visual_content_rolls_inside_the_existing_side_button(self):
+        fab = APP_FAB.read_text(encoding="utf-8")
+        transition = APP_FAB.with_name("FabSideTransition.kt").read_text(encoding="utf-8")
+        self.assertIn("FabSideFace(val icon: ImageVector, val label: String)", transition)
+        self.assertIn("targetState = face", transition)
+        self.assertIn("slideInVertically(slide)", transition)
+        self.assertIn("slideOutVertically(slide)", transition)
+        self.assertIn("rememberFixedSpec<IntOffset>", transition)
+        self.assertNotIn(".clickable(", transition)
+        self.assertIn("contentDescription = null", transition)
+        self.assertIn("content.semantics { contentDescription = label }", fab)
+        self.assertIn("remember(faces)", fab)
+        self.assertIn("animateColorAsState(drawing.color", fab)
+        self.assertIn("sideEnabled && index != null && opacity > 0f", fab)
+        self.assertIn("if (enabled) Modifier else Modifier.clearAndSetSemantics {}", fab)
 
     def test_pages_hand_their_primary_action_to_the_global_fab(self):
         pages = [

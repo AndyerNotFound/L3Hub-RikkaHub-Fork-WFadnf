@@ -6,6 +6,21 @@ import org.junit.Test
 
 class FabStripGeometryTest {
     @Test
+    fun pairedWingsKeepTheSamePhysicalSlotsAcrossCountChanges() {
+        val slots = 0 until 4
+        assertEquals(listOf(null, 0, 1, null), slots.map { fabSideIndex(it, 2) })
+        assertEquals(slots.toList(), slots.map { fabSideIndex(it, 4) })
+        for (slot in slots) {
+            val pair = fabSideIndex(slot, 2) ?: continue
+            assertEquals(
+                fabSideCenterDp(slot) - fabRowWidthDp() / 2f,
+                fabSideCenterDp(pair, 2) - fabRowWidthDp(2) / 2f,
+                0.001f,
+            )
+        }
+    }
+
+    @Test
     fun sideCentersSitInReadingOrderAndMirrorAroundTheFab() {
         val centers = (0 until 4).map { fabSideCenterDp(it) }
         for (index in 1 until centers.size) {

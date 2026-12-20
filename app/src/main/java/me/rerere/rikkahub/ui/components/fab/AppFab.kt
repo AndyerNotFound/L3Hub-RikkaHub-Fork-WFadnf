@@ -1,21 +1,19 @@
 package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -53,10 +51,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
@@ -81,7 +82,6 @@ internal const val APP_FAB_DP = 56f
 private const val DOT_DP = 7f
 
 private val SideButtonSize = SIDE_BUTTON_DP.dp
-private val StripGap = STRIP_GAP_DP.dp
 private val AppFabSize = APP_FAB_DP.dp
 private val HighlightDotSize = DOT_DP.dp
 internal val FabDotGap = 6.dp
@@ -312,31 +312,33 @@ internal fun StripWithSides(
     val density = LocalDensity.current
     val sideCount = spec.sides.size
     require(sideCount == 2 || sideCount == 4)
-    val dotCenter = with(density) { fabHighlightDp(spec.highlight, sideCount).dp.toPx() }
-    val dotColor = fabHighlightColor(spec.highlight, sideCount)
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val fourFraction by animateFloatAsState(
+        if (sideCount == 4) 1f else 0f, rememberFixedSpec(180), label = "fabOuterWings",
+    )
     val nearest = spec.highlight.roundToInt().coerceIn(0, sideCount - 1)
     // 轮盘拉起来时侧键直接滑到属于自己的那一格，不是收起。
     val travel by animateFloatAsState(if (holding) 1f else 0f, rememberFixedSpec(170), label = "fabSidesToWheel")
     // 点了侧键之后立即把高亮放在它身上，等 pager 的高亮点滑到同一格再交回去；
     // 不然按压→松开→到位会连播两遍开关动画。
-    var picked by remember { mutableStateOf<Int?>(null) }
+    val faces = spec.sides.map { FabSideFace(it.icon, it.label) }
+    var picked by remember(faces) { mutableStateOf<Int?>(null) }
     val latestNearest by rememberUpdatedState(nearest)
-    LaunchedEffect(picked) {
+    LaunchedEffect(faces, picked) {
         val target = picked ?: return@LaunchedEffect
         withTimeoutOrNull(700) {
             snapshotFlow { latestNearest }.first { it == target }
         }
         if (picked == target) picked = null
     }
-    val rowCenter = fabRowWidthDp(sideCount) / 2f
     val sidePx = with(density) { SideButtonSize.toPx() }
     val sideEnabled = enabled && !holding
     val slots = spec.sides.map { side ->
         spec.wheel.indexOfFirst { it.icon == side.icon && it.label == side.label }
     }
 
-    fun travelTo(index: Int): Modifier {
-        val restX = with(density) { (fabSideCenterDp(index, sideCount) - rowCenter).dp.toPx() }
+    fun travelTo(index: Int, x: Dp): Modifier {
+        val restX = with(density) { x.toPx() * direction }
         val slot = slots[index]
         val target = if (slot >= 0) wheelCenters.getOrNull(slot) else null
         if (target == null) {
@@ -367,46 +369,65 @@ internal fun StripWithSides(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FabDotGap),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(StripGap),
-        ) {
-            spec.sides.forEachIndexed { index, side ->
-                if (index == sideCount / 2) Spacer(Modifier.size(AppFabSize))
-                SideButton(side, lit = lit(index), enabled = sideEnabled, modifier = travelTo(index)) {
-                    picked = index
-                    side.onClick()
-                }
+        // 两种布局共用同一对内侧槽。外侧槽淡出不改变测量宽度，也不挤动内侧槽。
+        val rowWidth = fabRowWidthDp()
+        Box(Modifier.width(rowWidth.dp).height(AppFabSize), contentAlignment = Alignment.Center) {
+            repeat(4) { position ->
+                val index = fabSideIndex(position, sideCount)
+                val x = (fabSideCenterDp(position) - rowWidth / 2f).dp
+                val outer = position == 0 || position == 3
+                val opacity = if (outer) fourFraction else 1f
+                val side = index?.let { spec.sides[it] }
+                SideSlot(
+                    side = side,
+                    lit = index != null && lit(index),
+                    enabled = sideEnabled && index != null && opacity > 0f,
+                    opacity = opacity,
+                    modifier = Modifier.offset(x = x).then(if (index != null) travelTo(index, x) else Modifier),
+                    onClick = {
+                        if (side != null && index != null) {
+                            picked = index
+                            side.onClick()
+                        }
+                    },
+                )
             }
         }
-        Box(Modifier.width(fabRowWidthDp(sideCount).dp).height(HighlightDotSize).graphicsLayer {
-            alpha = 1f - travel
-        }) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset((dotCenter - HighlightDotSize.toPx() / 2f).roundToInt(), 0) }
-                    .size(HighlightDotSize)
-                    .background(dotColor, CircleShape)
-                    .testTag("app_fab_highlight"),
-            )
+        Box(
+            Modifier.width(rowWidth.dp).height(HighlightDotSize).graphicsLayer { alpha = 1f - travel },
+            contentAlignment = Alignment.Center,
+        ) {
+            FabSideHighlight(sideCount, spec.highlight, fourFraction, HighlightDotSize)
         }
     }
 }
 
 @Composable
-private fun SideButton(
-    side: AppFabSide, lit: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
-    onClick: () -> Unit = side.onClick,
+private fun SideSlot(
+    side: AppFabSide?, lit: Boolean, enabled: Boolean, opacity: Float,
+    modifier: Modifier, onClick: () -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
+    // 离场只留图案，不保留上一页的回调或读屏动作；反向切换从当前透明度继续。
+    var previous by remember { mutableStateOf<AppFabSide?>(null) }
+    if (side != null) {
+        SideEffect { previous = side.copy(onClick = NoFabAction) }
+    }
+    if (side == null && opacity == 0f) return
+    val drawing = side ?: previous ?: return
+    val accent by animateColorAsState(drawing.color, rememberFixedSpec(180), label = "fabSideAccent")
+    val source = remember(drawing.icon, drawing.label) { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val fill by animateFloatAsState(if (lit || pressed) 1f else 0f, rememberFixedSpec(160), label = "sideFill")
     FabSpectrumButton(
-        icon = side.icon,
-        label = side.label,
-        accent = side.color,
+        icon = drawing.icon,
+        label = drawing.label,
+        accent = accent,
         emphasis = fill,
-        modifier = modifier.size(SideButtonSize),
+        modifier = modifier.size(SideButtonSize).graphicsLayer {
+            alpha = opacity
+            scaleX = 0.8f + 0.2f * opacity
+            scaleY = scaleX
+        }.then(if (enabled) Modifier else Modifier.clearAndSetSemantics {}),
         enabled = enabled,
         interactionSource = source,
         onClick = onClick,
@@ -446,13 +467,13 @@ internal fun FabSpectrumButton(
                 onClick = onClick,
             )
         }
-        Box(content, contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                modifier = Modifier.size(iconSize),
-                tint = spectrumIcon(accent, emphasis),
-            )
+        val tint = spectrumIcon(accent, emphasis)
+        Box(content.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+            if (onClick != null) {
+                FabSideIcon(FabSideFace(icon, label), iconSize, tint)
+            } else {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = tint)
+            }
         }
     }
 }

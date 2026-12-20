@@ -69,7 +69,7 @@ import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 
-private val NoFabAction: () -> Unit = {}
+internal val NoFabAction: () -> Unit = {}
 
 /** One permanent body outside NavDisplay. Only the page slots and gesture session change owners. */
 @Composable
@@ -115,7 +115,7 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
     val lastEditor = remember { EditorGeometry() }
     val wheelState = remember(claim?.owner) { FabWheelState() }
     val holding = wheelState.open
-    val lastSides = remember { arrayOfNulls<AppFabSpec>(1) }
+
     val round = holding || wheelState.voiceHeld || composer?.microphone == true
     // 让轮盘、录音、生成环接力使用同一块表面。手势中途反向时从当前帧继续。
     val roundProgress by animateFloatAsState(
@@ -162,8 +162,6 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
         }.orEmpty()
         val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
         val currentSides = spec?.takeIf { it.sides.size == 2 || it.sides.size == 4 }
-        if (currentSides != null) lastSides[0] = currentSides
-        val sideSpec = currentSides ?: lastSides[0]
         // 保留离场的侧键画到淡出结束，但不再响应点击。
         AnimatedVisibility(
             visible = visible && currentSides != null,
@@ -173,17 +171,27 @@ private fun FabOverlay(state: AppFabState, claim: FabClaim?, modifier: Modifier,
                 .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
                 .graphicsLayer { translationY = hide * size.height },
         ) {
-            if (sideSpec != null) {
-                key(sideSpec.sides.size) {
-                    StripWithSides(
-                        sideSpec,
-                        enabled = interactive && currentSides != null,
-                        holding = holding,
-                        wheelCenters = wheelTargets,
-                        wheelDiameterPx = with(density) { wheelDiameter.toPx() },
-                        selectedWheel = wheelState.selected,
+            // 只在整组退出时需要旧画面；随 AnimatedVisibility 销毁，不带走旧页的操作。
+            var previous by remember { mutableStateOf<AppFabSpec?>(null) }
+            if (currentSides != null) {
+                SideEffect {
+                    previous = currentSides.copy(
+                        onClick = NoFabAction,
+                        sides = currentSides.sides.map { it.copy(onClick = NoFabAction) },
+                        wheel = emptyList(),
                     )
                 }
+            }
+            val sideSpec = currentSides ?: previous
+            if (sideSpec != null) {
+                StripWithSides(
+                    sideSpec,
+                    enabled = visible && interactive && currentSides != null,
+                    holding = holding,
+                    wheelCenters = wheelTargets,
+                    wheelDiameterPx = with(density) { wheelDiameter.toPx() },
+                    selectedWheel = wheelState.selected,
+                )
             }
         }
         val elevation = 6.dp * (1f - t)
