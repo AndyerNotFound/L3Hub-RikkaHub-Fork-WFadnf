@@ -176,8 +176,8 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     private var fallback: AppFabSpec? by mutableStateOf(null)
     private val fallbackOwner = Any()
 
-    /** 页面没声明自己的 FAB 时兜底用这一条（设置、搜索等页面也有 FAB）。 */
-    fun presentFallback(spec: AppFabSpec) { fallback = spec }
+    /** 页面没声明自己的 FAB 时兜底用这一条；传 null 会移除全局兜底。 */
+    fun presentFallback(spec: AppFabSpec?) { fallback = spec }
 
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
 

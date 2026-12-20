@@ -152,6 +152,9 @@ fun conversationIntent(context: Context, conversationId: String): Intent =
         putExtra(EXTRA_CONVERSATION_ID, conversationId)
     }
 
+internal fun shouldShowGenericFallbackFab(route: NavKey?): Boolean =
+    route != Screen.SettingPreferencesGeneral
+
 open class RouteActivity : ComponentActivity() {
     private val childHost = this as? Navigator.ChildHost
 
@@ -568,7 +571,11 @@ open class RouteActivity : ComponentActivity() {
                 AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
             ),
         )
-        SideEffect { appFab.presentFallback(fallbackFab) }
+        SideEffect {
+            appFab.presentFallback(
+                fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }
+            )
+        }
         val fabHider = rememberAppFabHider()
         val fabScroll = rememberAppFabScrollModifier(fabHider)
         SharedTransitionLayout {

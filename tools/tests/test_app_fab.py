@@ -175,3 +175,11 @@ class AppFabHostTest(unittest.TestCase):
             source = (PAGES / page).read_text(encoding="utf-8")
             self.assertIn("ProvideAppFab(", source, page)
             self.assertNotIn("floatingActionButton = {", source, page)
+
+    def test_general_preferences_omits_generic_fab_but_provider_detail_keeps_its_own(self):
+        route = ROUTE.read_text(encoding="utf-8")
+        self.assertIn("route != Screen.SettingPreferencesGeneral", route)
+        self.assertNotIn("route != Screen.SettingPreferencesUI", route)
+        self.assertIn("fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }", route)
+        provider = (PAGES / "setting/SettingProviderDetailPage.kt").read_text(encoding="utf-8")
+        self.assertIn("ProvideAppFab(", provider)
