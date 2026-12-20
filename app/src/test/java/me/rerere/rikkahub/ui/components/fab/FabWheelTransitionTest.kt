@@ -66,6 +66,7 @@ class FabWheelTransitionTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalNewChatReveal provides reveal, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
+                        reveal.TrackDestination(route.value)
                         if (route.value == "search") {
                             val clock = rememberSlideSpec<Float>(easing = LinearEasing)
                             Box(Modifier.fillMaxSize().then(rememberNewChatRevealModifier("search", clock)))
@@ -126,7 +127,7 @@ class FabWheelTransitionTest {
     }
 
     @Test
-    fun cancellingSelectionOrPoppingEarlyNeverLeavesAnInertButton() {
+    fun cancelThenPopBeforeTheFirstFrameReleasesThePendingSelection() {
         mount()
         button.performTouchInput { moveTo(center); up() }
         compose.mainClock.advanceTimeBy(300)
@@ -138,13 +139,35 @@ class FabWheelTransitionTest {
         hold()
         compose.mainClock.autoAdvance = false
         button.performTouchInput { moveTo(center - Offset(0f, 132f)); up() }
-        compose.mainClock.advanceTimeBy(80)
+        compose.runOnIdle { assertEquals(0f, requireNotNull(reveal.current).progress.value, 0f) }
+        popAndCheckDock()
+    }
+
+    @Test
+    fun popDuringExpansionRestoresTheOriginalButton() {
+        mount()
+        button.performTouchInput { up() }
+        repeat(7) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        compose.runOnIdle {
+            val progress = requireNotNull(reveal.current).progress.value
+            assertTrue("Not mid-transition: $progress", progress > 0f && progress < 1f)
+        }
+        popAndCheckDock()
+    }
+
+    private fun popAndCheckDock() {
         compose.runOnIdle {
             assertEquals("search", state.current?.label)
             assertTrue(reveal.reveals("search"))
             route.value = "home"
         }
-        compose.mainClock.advanceTimeBy(400)
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
         compose.runOnIdle {
             assertNull(reveal.current)
             assertEquals(1f, reveal.fabAlpha, 0f)

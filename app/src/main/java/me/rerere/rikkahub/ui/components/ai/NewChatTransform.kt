@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,13 @@ internal class NewChatReveal(private val enabled: Boolean = true) {
     }
 
     fun reveals(destination: Any?): Boolean = current?.matches(destination) == true
+
+    // 首帧前就返回时，目标页的 LaunchedEffect 根本不会启动，不能只依赖它的 finally。
+    @Composable
+    fun TrackDestination(destination: Any?) {
+        val pending = current ?: return
+        if (!pending.matches(destination)) SideEffect { finish(pending) }
+    }
 
     fun finish(request: PageReveal) {
         if (current === request) current = null

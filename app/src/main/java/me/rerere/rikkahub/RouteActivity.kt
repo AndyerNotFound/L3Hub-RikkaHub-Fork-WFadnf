@@ -524,10 +524,7 @@ open class RouteActivity : ComponentActivity() {
         val animationsEnabled = LocalAnimationsEnabled.current
         val newChatReveal = remember(animationsEnabled) { NewChatReveal(animationsEnabled) }
         val destinationNow = backStack.lastOrNull()
-        // 快速返回或跳转到另一页时，即便原目标尚未进入组合，也要交还全局按钮。
-        newChatReveal.current?.takeUnless { it.matches(destinationNow) }?.let { pending ->
-            SideEffect { newChatReveal.finish(pending) }
-        }
+        newChatReveal.TrackDestination(destinationNow)
 
         fun goHomeTab(index: Int) {
             appFab.requestHomeTab(index)
