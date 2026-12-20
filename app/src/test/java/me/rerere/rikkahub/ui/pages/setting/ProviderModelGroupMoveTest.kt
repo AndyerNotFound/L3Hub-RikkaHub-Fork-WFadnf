@@ -32,7 +32,7 @@ class ProviderModelGroupMoveTest {
             accountId = destinationAccount,
         )
 
-        assertEquals(listOf(selected.copy(apiKeys = emptyList(), accountIds = listOf(destinationAccount))), moved.first())
+        assertEquals(selected.copy(apiKeys = emptyList(), accountIds = listOf(destinationAccount)), moved.first())
         assertEquals(untouched, moved.last())
         assertNotEquals(selected.apiKeys, moved.first().apiKeys)
     }

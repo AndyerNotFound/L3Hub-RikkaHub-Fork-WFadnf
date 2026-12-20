@@ -17,7 +17,6 @@ class MotionTierContractTest {
         "app/src/main/java/me/rerere/rikkahub/ui/pages/extensions/workspace/WorkspaceDetailPage.kt",
         "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingMcpDetailPage.kt",
         "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingMediaProviderDetailPage.kt",
-        "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingProviderDetailPage.kt",
         "app/src/main/java/me/rerere/rikkahub/ui/pages/backup/components/BackupComponents.kt",
     )
 
@@ -35,6 +34,7 @@ class MotionTierContractTest {
         "app/src/main/java/me/rerere/rikkahub/ui/pages/home/HomeConversationsTab.kt",
         "ui/src/main/java/me/rerere/ui/components/Switch.kt",
         "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+        "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingProviderDetailPage.kt",
     ) + toolbarFiles
 
     @Test
