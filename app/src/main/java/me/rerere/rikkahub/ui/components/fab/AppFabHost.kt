@@ -265,13 +265,12 @@ private fun FabOverlay(
                 val pos = coordinates.positionInWindow()
                 val box = Rect(pos.x, pos.y, pos.x + coordinates.size.width, pos.y + coordinates.size.height)
                 state.mainSource = if (interactive) FabSource(box, with(density) { radius.toPx() }, tint) else null
-                composer?.onBounds(box)
             }
             .then(if (composer == null) Modifier else composer.water(t))
         // Keep placement on a separate parent: onGloballyPositioned must see the actual body,
         // not a full-screen layout (menu bounds and new-chat transform use these coordinates).
         Box(placement, contentAlignment = Alignment.Center) {
-            Box(body.fabBounds(anchor, side, width, t, composer != null, lastEditor), contentAlignment = Alignment.Center) {
+            Box(body.fabBounds(anchor, side, width, t, composer, lastEditor), contentAlignment = Alignment.Center) {
                 if (ready && composer != null && (expanded || t > 0f)) {
                     key(claim?.owner) { EditorSlot(composer, t) }
                 }
@@ -356,8 +355,9 @@ private class EditorGeometry {
 // Measure long drafts at their final width once, not at every intermediate animation width.
 private fun Modifier.fabBounds(
     anchor: FabAnchor?, side: Dp, width: Int, t: Float,
-    hasComposer: Boolean, lastEditor: EditorGeometry,
+    composer: FabComposer?, lastEditor: EditorGeometry,
 ) = layout { measurable, limits ->
+    val hasComposer = composer != null
     val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(limits.maxHeight) ?: limits.maxHeight
     val child = measurable.measure(Constraints(maxWidth = width, maxHeight = height))
     val start = side.toPx()
@@ -377,6 +377,11 @@ private fun Modifier.fabBounds(
     val w = (faceWidth + (editorWidth - faceWidth) * t).roundToInt()
     val h = (start + (editorHeight - start) * t).roundToInt()
     layout(w.coerceIn(0, limits.maxWidth), h.coerceIn(0, limits.maxHeight)) {
+        // 菜单在同一宿主中稍后放置，不能等全局布局结束才回传键盘抬升后的顶边。
+        if (composer != null) coordinates?.let {
+            val pos = it.positionInWindow()
+            composer.onBounds(Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height))
+        }
         child.place((w - child.width) / 2, (h - child.height) / 2)
     }
 }
