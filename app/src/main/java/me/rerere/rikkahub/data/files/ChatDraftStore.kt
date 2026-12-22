@@ -129,7 +129,7 @@ class ChatDraftStore(
         val urls = draft?.ownedFileUrls().orEmpty()
         if (urls.isNotEmpty()) filesManager.deleteChatFiles(urls.map { it.toUri() })
         file.delete()
-        updateSavedInputLocked(conversationId, false)
+        Uuid.parseOrNull(file.nameWithoutExtension)?.let { updateSavedInputLocked(it, false) }
     }
 
     private fun read(file: File): ChatDraft? {

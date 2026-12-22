@@ -6,7 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DateRangePicker
@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -63,12 +65,9 @@ internal fun HomeIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shape = IconButtonDefaults.standardShape
-    val colors = IconButtonDefaults.iconButtonColors()
+    val defaultContentColor = LocalContentColor.current
     val contentColor by motionColorAsState(
-        targetValue = when (selected) {
-            true -> MaterialTheme.colorScheme.primary
-            else -> colors.contentColor(enabled = true)
-        },
+        targetValue = if (selected == true) MaterialTheme.colorScheme.primary else defaultContentColor,
         label = "homeIconButtonColor",
     )
     val interaction = if (onLongClick != null) Modifier.combinedClickable(
@@ -89,7 +88,7 @@ internal fun HomeIconButton(
             .minimumInteractiveComponentSize()
             .size(IconButtonDefaults.smallContainerSize())
             .clip(shape)
-            .background(colors.containerColor(enabled = true))
+            .background(Color.Transparent)
             .then(interaction)
             .semantics {
                 contentDescription = label
