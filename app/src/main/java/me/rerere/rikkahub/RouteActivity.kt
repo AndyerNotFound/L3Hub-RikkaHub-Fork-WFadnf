@@ -14,11 +14,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -87,7 +82,9 @@ import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.service.MediaCreationForegroundService
 import me.rerere.rikkahub.ui.activity.AppLockActivity
 import me.rerere.rikkahub.ui.activity.AppLockScreen
+import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
+import me.rerere.rikkahub.ui.activity.rememberFabLauncher
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Brain02
@@ -103,15 +100,13 @@ import me.rerere.rikkahub.ui.components.fab.AppFabSpec
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
-import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
-import me.rerere.rikkahub.ui.components.ai.rememberNewChatRevealModifier
-import me.rerere.rikkahub.ui.components.ai.NewChatReveal
 import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
+import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -126,13 +121,11 @@ import me.rerere.rikkahub.ui.pages.assistant.rememberAssistantDetailTransitions
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
-import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFadeEnter
 import me.rerere.rikkahub.ui.theme.rememberFadeExit
-import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.AppLanguage
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.SavedStateBudget
@@ -505,9 +498,10 @@ open class RouteActivity : ComponentActivity() {
         }
         val imMode by remember(backStack) { derivedStateOf { backStack.firstOrNull() == Screen.Home } }
         // IM 模式宽屏时首页和聊天页并排；返回键先关掉右侧的会话，和手机上从聊天页返回首页一致
+        val directive = homePaneDirective()
         val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
             backNavigationBehavior = BackNavigationBehavior.PopLatest,
-            directive = homePaneDirective(),
+            directive = directive,
         )
         SideEffect {
             navStack = backStack
@@ -518,58 +512,36 @@ open class RouteActivity : ComponentActivity() {
 
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
-        val revealClock = rememberSlideSpec<Float>(easing = LinearEasing)
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
-        val animationsEnabled = LocalAnimationsEnabled.current
-        val newChatReveal = remember(animationsEnabled) { NewChatReveal(animationsEnabled) }
         val destinationNow = backStack.lastOrNull()
-        newChatReveal.TrackDestination(destinationNow)
-
-        fun goHomeTab(index: Int) {
-            appFab.requestHomeTab(index)
-            navigator.navigate(Screen.Home) {
-                popUpTo(Screen.Home)
-                launchSingleTop = true
-            }
-        }
-
-        fun openScreenFromFab(screen: Screen) {
-            newChatReveal.start(screen, appFab.takeTransitionSource())
-            navigator.navigate(screen)
-        }
+        val openFromFab = rememberFabLauncher(navigator, directive.maxHorizontalPartitions > 1)
 
         val fallbackFab = AppFabSpec(
             icon = HugeIcons.MessageAdd01,
             label = stringResource(R.string.history_page_new_conversation),
-            onClick = {
-                appFab.requestNewChat()
-                navigator.navigate(Screen.Home) {
-                    popUpTo(Screen.Home)
-                    launchSingleTop = true
-                }
-            },
+            onClick = { navigator.openHome(HomeRequest.NewChat) },
             sides = listOf(
-                AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
-                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(2) },
+                AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
             ),
             highlight = 0.5f,
             wheel = listOf(
-                AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
-                AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { goHomeTab(1) },
+                AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
                 AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
-                    openScreenFromFab(Screen.Translator)
+                    openFromFab(Screen.Translator)
                 },
                 AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
-                    openScreenFromFab(Screen.MediaCreationSessions)
+                    openFromFab(Screen.MediaCreationSessions)
                 },
                 AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
-                    openScreenFromFab(Screen.MessageSearch)
+                    openFromFab(Screen.MessageSearch)
                 },
                 AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
-                    openScreenFromFab(Screen.SettingProvider)
+                    openFromFab(Screen.SettingProvider)
                 },
-                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(2) },
+                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
             ),
         )
         SideEffect {
@@ -589,7 +561,7 @@ open class RouteActivity : ComponentActivity() {
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
                 LocalAppFab provides appFab,
-                LocalNewChatReveal provides newChatReveal,
+                LocalFabLauncher provides openFromFab,
             ) {
                 Box(
                     modifier = Modifier
@@ -617,15 +589,7 @@ open class RouteActivity : ComponentActivity() {
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
                                 transitionSpec = {
-                                    // 新页由格子轮廓揭开，旧页在同一档时长内退后，不提前卸载或叠加横滑。
-                                    val destination = backStack.lastOrNull()
-                                    if (newChatReveal.reveals(destination)) {
-                                        EnterTransition.None togetherWith (
-                                            scaleOut(revealClock, targetScale = 0.96f) + fadeOut(revealClock)
-                                        )
-                                    } else {
-                                        routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
-                                    }
+                                    routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
                                 },
                                 popTransitionSpec = { routeReturn(routeMotion) },
                                 predictivePopTransitionSpec = { routeReturn(routeMotion) },
@@ -638,8 +602,6 @@ open class RouteActivity : ComponentActivity() {
                                         )
                                         is Screen.Chat -> if (imMode) {
                                             ListDetailSceneStrategy.detailPane()
-                                        } else if (newChatReveal.reveals(screen)) {
-                                            emptyMap()
                                         } else {
                                             chatTransitions
                                         }
@@ -648,14 +610,11 @@ open class RouteActivity : ComponentActivity() {
                                     NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
-                                        val reveal = rememberNewChatRevealModifier(screen, revealClock)
                                         CompositionLocalProvider(LocalFabRoute provides screen) {
-                                            Box(Modifier.fillMaxSize().then(reveal)) {
-                                                if (settingsPage) {
-                                                    SettingsSubpageTheme { ScreenContent(screen) }
-                                                } else {
-                                                    ScreenContent(screen)
-                                                }
+                                            if (settingsPage) {
+                                                SettingsSubpageTheme { ScreenContent(screen) }
+                                            } else {
+                                                ScreenContent(screen)
                                             }
                                         }
                                     }

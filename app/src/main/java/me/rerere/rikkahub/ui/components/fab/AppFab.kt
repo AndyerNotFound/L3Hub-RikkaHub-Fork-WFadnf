@@ -43,7 +43,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -136,14 +135,6 @@ data class AppFabWheelItem(
     val onClick: () -> Unit,
 )
 
-/** 快照使用窗口像素，不在目标页按另一套 density 或系统栏高度倒推。 */
-internal data class FabSource(
-    val bounds: Rect,
-    val radiusPx: Float,
-    val color: Color,
-    val wheel: FabWheelExit? = null,
-)
-
 /** 当前页面对全局 FAB 的声明：图标、说法、点下去做什么。 */
 @Immutable
 data class AppFabSpec(
@@ -192,26 +183,6 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it, null, null) }
     val current: AppFabSpec? get() = active?.spec
-
-    /** 从别的页面点全局 FAB 的侧键/新会话时，回首页后消费。 */
-    var homeTabRequest: Int? by mutableStateOf(null)
-        private set
-    var newChatRequest: Boolean by mutableStateOf(false)
-        private set
-    fun requestHomeTab(index: Int) { homeTabRequest = index }
-    fun clearHomeTabRequest() { homeTabRequest = null }
-    fun requestNewChat() { newChatRequest = true }
-    fun clearNewChatRequest() { newChatRequest = false }
-
-    // 主按钮与轮盘必须显式区分，抽屉、菜单和无障碍快捷操作不能借用主按钮位置。
-    internal var mainSource: FabSource? = null
-    internal var wheelPick: FabSource? = null
-
-    internal fun takeTransitionSource(): FabSource? {
-        val source = wheelPick
-        wheelPick = null
-        return source
-    }
 
     internal fun present(
         owner: Any, spec: AppFabSpec, screen: Any = Unit,

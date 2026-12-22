@@ -1,8 +1,13 @@
 package me.rerere.rikkahub.ui.context
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
+
+enum class HomeRequest { Stats, Conversations, Profile, NewChat }
 
 class Navigator(
     private val backStack: MutableList<NavKey>,
@@ -11,6 +16,8 @@ class Navigator(
     /** 独立窗口只持有自己的下钻栈。聊天窗口的首页保留在上一个 Activity。 */
     interface ChildHost {
         val root: Screen?
+        val isSettingsWindow: Boolean get() = false
+        fun openHome(request: HomeRequest)
         fun close()
         fun openChat(chat: Screen.Chat)
     }
@@ -33,7 +40,7 @@ class Navigator(
         Screen.Extensions, Screen.QuickMessages, Screen.Prompts, Screen.Skills, is Screen.SkillDetail,
         Screen.Workspaces, is Screen.WorkspaceDetail, is Screen.WorkspaceSshEditor,
         is Screen.WorkspaceFileEditor, Screen.Backup, Screen.Log, Screen.QuickStart, Screen.Debug ->
-            (childHost != null && !chatWindow) || Screen.Setting in backStack
+            childHost?.isSettingsWindow == true || Screen.Setting in backStack
 
         else -> false
     }
@@ -69,6 +76,8 @@ class Navigator(
     /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
     val currentChat: Screen.Chat? get() = backStack.lastOrNull() as? Screen.Chat
 
+    internal fun isCurrent(screen: Screen): Boolean = backStack.lastOrNull() == screen
+
     /** 打开聊天页：只保留栈底的 Home */
     fun navigateToChat(screen: Screen.Chat) {
         if (childHost != null) return childHost.openChat(screen)
@@ -76,6 +85,19 @@ class Navigator(
         while (backStack.size > 1) backStack.removeLastOrNull()
         backStack.add(screen)
     }
+
+    // 子窗口没有 Home。把请求传回调用方，只有主窗口能切换首页标签或新建会话。
+    internal var homeRequest by mutableStateOf<HomeRequest?>(null)
+        private set
+
+    internal fun openHome(request: HomeRequest) {
+        if (childHost != null) return childHost.openHome(request)
+        if (backStack.firstOrNull() != Screen.Home) return
+        while (backStack.size > 1) backStack.removeLastOrNull()
+        homeRequest = request
+    }
+
+    internal fun consumeHomeRequest(): HomeRequest? = homeRequest.also { homeRequest = null }
 
     fun popBackStack() {
         if (backStack.size > 1) backStack.removeLastOrNull() else childHost?.close()

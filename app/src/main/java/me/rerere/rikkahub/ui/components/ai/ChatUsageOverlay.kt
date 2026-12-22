@@ -57,9 +57,8 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
     // PAUSE 时从当前帧淡出。STOP 后系统可能在半途冻结帧时钟，返回不能沿用旧帧的透明度。
     var generation by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { generation++ }
-    val reveal = LocalNewChatReveal.current
     val visible = usage != null && lifecycle == Lifecycle.State.RESUMED &&
-        composer?.expanded == false && reveal.current == null
+        composer?.expanded == false
     val opacity = rememberUsageAlpha(visible, generation)
     val mounted by remember(opacity) { derivedStateOf { opacity.value > 0f } }
     if (!visible && !mounted) return

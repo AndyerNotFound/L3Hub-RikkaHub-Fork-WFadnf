@@ -41,7 +41,7 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
     def test_long_press_transforms_the_meter_to_stats(self):
         host = (UI / 'activity/SettingsCardActivity.kt').read_text()
         self.assertIn('STATS -> Screen.Stats', host)
-        self.assertIn('rememberContainerLauncher(STATS)', host)
+        self.assertIn('rememberContainerLauncher(STATS,', host)
         self.assertIn('name == STATS', host)
         self.assertIn('LocalStatsLauncher provides launchStats', (CHAT / 'ChatPage.kt').read_text())
         source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()

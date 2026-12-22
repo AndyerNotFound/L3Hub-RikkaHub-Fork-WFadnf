@@ -109,31 +109,30 @@ class AppFabHostTest(unittest.TestCase):
         skills = (PAGES / "extensions/skills/SkillsPage.kt").read_text(encoding="utf-8")
         self.assertNotIn("16.dp + 72.dp", skills)
 
-    def test_reveal_transition_only_yields_for_its_own_destination(self):
-        reveal = APP / "ui/components/ai/NewChatTransform.kt"
-        text = reveal.read_text(encoding="utf-8")
-        self.assertIn("fun reveals(destination: Any?): Boolean", text)
-        self.assertIn("destination is Screen.Chat && destination.id == target.toString()", text)
-        self.assertNotIn("fallbackCenterY", text)
-        self.assertNotIn("fallbackHalf", text)
-        self.assertNotIn("Path()", text.split(".drawWithContent {", 1)[1])
+    def test_fab_and_wheel_pages_do_not_capture_a_transition_source(self):
         route = ROUTE.read_text(encoding="utf-8")
-        self.assertIn("val destination = backStack.lastOrNull()", route)
-        self.assertIn("if (newChatReveal.reveals(destination))", route)
-        self.assertIn("appFab.takeTransitionSource()", route)
-        for page in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt"):
-            self.assertIn("takeTransitionSource()", page.read_text(encoding="utf-8"), page)
-        host = APP_FAB.with_name("AppFabHost.kt").read_text(encoding="utf-8")
-        self.assertIn("onPickEnd = { state.wheelPick = null }", host)
-        wheel = APP_FAB.with_name("FabWheel.kt").read_text(encoding="utf-8")
-        self.assertIn("pickEnd()", wheel)
-        fab = APP_FAB.read_text(encoding="utf-8")
-        self.assertNotIn("wheelPick ?: ", fab)
-        self.assertNotIn("rememberNewChatRevealModifier", (PAGES / "chat/ChatPage.kt").read_text())
-        launcher = (APP / "ui/activity/ContainerLauncher.kt").read_text()
-        self.assertNotIn("activity.window.decorView.height", launcher)
+        launcher = (APP / "ui/activity/FabPageActivity.kt").read_text()
+        sources = [APP_FAB, APP_FAB.with_name("AppFabHost.kt"), APP_FAB.with_name("FabWheel.kt"),
+                   PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt", ROUTE,
+                   APP / "ui/activity/ContainerLauncher.kt", APP / "ui/components/ai/ChatUsageOverlay.kt"]
+        for path in sources:
+            self.assertNotRegex(path.read_text(), r"NewChatReveal|FabSource|FabWheelExit|takeTransitionSource|ContainerSource\.fromWheel", path)
+        self.assertIn("routeEnter(targetState.previousEntries.isEmpty(), routeMotion)", route)
         self.assertIn("launcher.launch(intent)", launcher)
-        self.assertIn("wheelPick = null", fab)
+        self.assertNotRegex(launcher, r"containerOptions|PixelCopy|installContainerTransform")
+        self.assertNotIn("navigator.navigate(Screen.Home)", route)
+
+    def test_wheel_destinations_have_an_activity(self):
+        import re
+        launcher = (APP / "ui/activity/FabPageActivity.kt").read_text()
+        pages = set(re.findall(r"Screen\.(\w+)", launcher))
+        for path in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt", ROUTE):
+            source = path.read_text()
+            if path.name == "ChatPage.kt":
+                source = source.split("onFloatingBarItemClick =", 1)[1].split("modifier = modifier,", 1)[0]
+            requested = set(re.findall(r"(?:openFromFab|open)\(Screen\.(\w+)", source))
+            self.assertTrue(requested, path)
+            self.assertFalse(requested - pages, (path, requested - pages))
 
     def test_scrolling_hides_the_fab_until_it_settles(self):
         fab = APP_FAB.read_text(encoding="utf-8")

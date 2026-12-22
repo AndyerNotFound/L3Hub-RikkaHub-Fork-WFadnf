@@ -26,7 +26,7 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertGreater(page.index('ChatUsageOverlay('), page.index(') { innerPadding ->'))
         self.assertLess(page.index('ChatUsageOverlay('), page.index('if (showChrome) ApprovalOverlay('))
         for condition in ('Lifecycle.State.RESUMED', 'Lifecycle.Event.ON_STOP', 'appFab.isCurrentRoute(route)',
-                          'composer?.expanded == false', 'reveal.current == null'):
+                          'composer?.expanded == false'):
             self.assertIn(condition, overlay)
         self.assertIn('if (!visible && !mounted) return', overlay)
         self.assertIn('visible && settled', overlay)

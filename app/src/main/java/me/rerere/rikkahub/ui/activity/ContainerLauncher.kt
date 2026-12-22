@@ -31,33 +31,21 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
-import me.rerere.rikkahub.ui.components.fab.FabSource
 
 // 只在点击时读取当前窗口位置，不在滚动时写入 Compose 状态。
 internal class ContainerSource(
     val shape: Shape = RectangleShape,
     val snapshot: ContainerSnapshot? = null,
-    private val capturedBounds: Rect? = null,
 ) {
     private var coordinates: LayoutCoordinates? = null
     val modifier = Modifier.onPlaced { coordinates = it }
 
-    companion object {
-        fun fromWheel(source: FabSource?): ContainerSource {
-            val box = source?.bounds ?: return ContainerSource()
-            val rect = Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
-            return ContainerSource(CircleShape, capturedBounds = rect.takeUnless { it.isEmpty })
-        }
-    }
-
     fun bounds(): Rect? {
-        capturedBounds?.let { return it }
         snapshot?.let { return it.bounds }
         val box = coordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: return null
         return Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())

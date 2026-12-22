@@ -121,7 +121,7 @@ internal fun ChatInput(
     onMoreClick: () -> Unit,
     fixedAttachmentActions: @Composable ((() -> Unit) -> Unit) -> Unit,
     floatingBarItems: List<FloatingBarItem> = emptyList(),
-    onFloatingBarItemClick: (FloatingBarItem, ContainerSource?) -> Unit = { _, _ -> },
+    onFloatingBarItemClick: (item: FloatingBarItem, source: ContainerSource?, fromWheel: Boolean) -> Unit = { _, _, _ -> },
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
     onLongSendClick: () -> Unit,
@@ -493,7 +493,7 @@ internal fun ChatInput(
                     }
                 },
                 startVoice = if (mic) ::startFabVoice else null,
-                onWheelAction = { onFloatingBarItemClick(it, null) },
+                onWheelAction = { onFloatingBarItemClick(it, null, true) },
             ) { ready ->
                 Column(
                     modifier = Modifier.padding(8.dp),
@@ -535,7 +535,10 @@ internal fun ChatInput(
                         interject = onInterjectClick,
                         openQueue = { showQueue = true },
                         more = { width ->
-                            AttachmentButton(onMoreClick, floatingBarItems, onFloatingBarItemClick, enabledActions, width, moreMenu)
+                            AttachmentButton(onMoreClick, floatingBarItems,
+                                onSelect = { item, source -> onFloatingBarItemClick(item, source, false) },
+                                fixedActions = enabledActions, joinedWidth = width, menuOpen = moreMenu,
+                            )
                         },
                         holdModel = onOpenModelList,
                         tapModel = {

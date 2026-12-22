@@ -83,13 +83,14 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("reorderEnabled = !filtering", management)
         self.assertIn("if (!filtering) assistants else assistants.filter", management)
 
-    def test_home_chat_rows_and_new_chat_stay_in_the_shared_route_host(self):
-        home = UI / "pages/home"
-        page = (home / "HomePage.kt").read_text()
+    def test_existing_rows_keep_their_route_and_new_chat_keeps_the_selected_assistant(self):
+        page = (UI / "pages/home/HomePage.kt").read_text()
         self.assertIn("navController.navigateToChat(Screen.Chat(row.id.toString()))", page)
-        self.assertIn("navigateToChatPage(navController, chatId, assistantId = selectedAssistantId)", page)
-        for source in home.glob("*.kt"):
-            self.assertNotIn("HomeChatActivity.intentFor", source.read_text())
+        self.assertIn("openFromFab(Screen.Chat(", page)
+        self.assertIn("assistantId = selectedAssistantId.toString()", page)
+        launcher = (UI / "activity/FabPageActivity.kt").read_text()
+        self.assertIn("HomeChatActivity.intentFor(context, screen)", launcher)
+        self.assertIn("twoPane || navigator.currentChat != null", launcher)
 
     def test_settings_launch_sources_include_popup_and_scaled_drawer_avatar(self):
         chat = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
@@ -99,7 +100,8 @@ class SettingsCardRegressionsTest(unittest.TestCase):
             self.assertIn("rememberSettingsLauncher()", page)
             self.assertNotIn("navigate(Screen.Setting)", page)
         self.assertIn("onOpenSettings(settingsSource)", drawer)
-        self.assertIn("FloatingBarItem.SETTINGS -> actions.onOpenSettings", chat)
+        self.assertIn("openFromFab(Screen.Setting)", chat)
+        self.assertIn("actions.onOpenSettings(source ?: ContainerSource())", chat)
         popup = (UI / "components/ai/SettingsMenuSource.kt").read_text(encoding="utf-8")
         self.assertIn("positionOnScreen()", popup)
         self.assertIn("layer.toImageBitmap()", popup)

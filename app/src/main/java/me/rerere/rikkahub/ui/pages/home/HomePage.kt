@@ -63,12 +63,12 @@ import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -82,7 +82,6 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
-import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
@@ -157,33 +156,25 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         scope.launch { pager.animateScrollToPage(target.ordinal, animationSpec = tabSlideSpec) }
     }
 
-    val fabReveal = LocalNewChatReveal.current
-    val appFab = LocalAppFab.current
-    // 只取松手时命中的轮盘格。
-    fun openFromFab(screen: Screen) {
-        fabReveal.start(screen, appFab.takeTransitionSource())
-        navController.navigate(screen)
-    }
-
-    fun newConversation(fromMainButton: Boolean = true) {
+    val openFromFab = LocalFabLauncher.current
+    fun newConversation() {
         if (selectedAssistantId == null) {
             toaster.show(noAssistant)
             return
         }
-        val chatId = Uuid.random()
-        fabReveal.start(chatId, if (fromMainButton) appFab.mainSource else null)
-        navigateToChatPage(navController, chatId, assistantId = selectedAssistantId)
+        openFromFab(Screen.Chat(Uuid.random().toString(), assistantId = selectedAssistantId.toString()))
     }
 
-    LaunchedEffect(appFab.homeTabRequest) {
-        val index = appFab.homeTabRequest ?: return@LaunchedEffect
-        appFab.clearHomeTabRequest()
-        showTab(HomeTab.entries[index.coerceIn(0, HomeTab.entries.lastIndex)])
-    }
-    LaunchedEffect(appFab.newChatRequest) {
-        if (!appFab.newChatRequest) return@LaunchedEffect
-        appFab.clearNewChatRequest()
-        newConversation(fromMainButton = false)
+    // Activity 结果可能早于 RESUME，等首页可交互再消费一次。
+    LifecycleResumeEffect(navController.homeRequest) {
+        when (navController.consumeHomeRequest()) {
+            HomeRequest.Stats -> showTab(HomeTab.Stats)
+            HomeRequest.Conversations -> showTab(HomeTab.Conversations)
+            HomeRequest.Profile -> showTab(HomeTab.Profile)
+            HomeRequest.NewChat -> newConversation()
+            null -> Unit
+        }
+        onPauseOrDispose { }
     }
 
     val fabIcon = when (tab) {

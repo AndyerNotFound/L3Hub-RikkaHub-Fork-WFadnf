@@ -29,9 +29,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -43,29 +40,12 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import kotlin.math.roundToInt
-
-/** 只在命中时保存离场画面。不能把旧页操作、手势或 LayoutCoordinates 带进下一页。 */
-internal class FabWheelExit(
-    spec: AppFabSpec,
-    val picked: Int,
-    val fraction: Float,
-    val density: Density,
-    val width: Int,
-    val noticeCount: Int,
-) {
-    val face = spec.copy(
-        onClick = NoFabAction,
-        sides = spec.sides.map { it.copy(onClick = NoFabAction) },
-        wheel = spec.wheel.map { it.copy(onClick = NoFabAction) },
-    )
-}
 
 /** 轮盘的开合和选中格：手势写入，宿主和侧键读，大家画在同一层坐标里。 */
 @Stable
@@ -74,15 +54,6 @@ internal class FabWheelState {
     // 录音回调可能晚一帧。成功接管手势后，直到松手都保持圆形。
     var voiceHeld by mutableStateOf(false)
     var selected by mutableStateOf<Int?>(null)
-    private val cells = mutableMapOf<Int, LayoutCoordinates>()
-
-    fun cell(index: Int, coordinates: LayoutCoordinates) { cells[index] = coordinates }
-
-    fun source(index: Int, item: AppFabWheelItem): FabSource? {
-        val bounds = cells[index]?.takeIf { it.isAttached }?.boundsInWindow() ?: return null
-        if (bounds.isEmpty) return null
-        return FabSource(bounds, minOf(bounds.width, bounds.height) / 2f, item.color)
-    }
 }
 
 /** The original pointer stays on the FAB. The host draws the wheel in the same layer. */
@@ -95,15 +66,11 @@ internal fun fabWheelGesture(
     tap: () -> Unit,
     startVoice: StartFabVoice?,
     wheel: FabWheelState,
-    onPick: (Int) -> Unit = {},
-    onPickEnd: () -> Unit = {},
     recording: Boolean = false,
 ): Modifier {
     val onTap by rememberUpdatedState(tap)
     val onVoice by rememberUpdatedState(startVoice)
     val latestItems by rememberUpdatedState(items)
-    val pick by rememberUpdatedState(onPick)
-    val pickEnd by rememberUpdatedState(onPickEnd)
     val isRecording by rememberUpdatedState(recording)
     val haptic = LocalHapticFeedback.current
     val pixels = with(LocalDensity.current) { radius.toPx() }
@@ -171,12 +138,7 @@ internal fun fabWheelGesture(
                     wheel.selected = index
                     if (!change.pressed) {
                         if (index != null) {
-                            pick(index)
-                            try {
-                                latestItems.getOrNull(index)?.onClick?.invoke()
-                            } finally {
-                                pickEnd()
-                            }
+                            latestItems.getOrNull(index)?.onClick?.invoke()
                         }
                         break
                     }
@@ -203,10 +165,8 @@ internal fun FabWheelTargets(
     diameter: Dp,
     selected: Int?,
     progress: Float,
-    departure: FabWheelExit?,
     skip: Set<Int>,
     showVoiceHint: Boolean,
-    wheel: FabWheelState,
 ) {
     val density = LocalDensity.current
     val diameterPx = with(density) { diameter.toPx() }
@@ -215,21 +175,19 @@ internal fun FabWheelTargets(
             if (index in skip) return@forEachIndexed
             val at = centers.getOrNull(index) ?: return@forEachIndexed
             val active = selected == index
-            // 命中的格子在原地交给页面，不能跟着其他图标一起飞回 FAB。
-            val position = if (departure != null && active) departure.fraction else progress
             val emphasis by animateFloatAsState(if (active) 1f else 0f, rememberFixedSpec(90), label = "wheelTarget")
             Box(
                 Modifier
                     .offset {
                         IntOffset(
-                            (fabCenter.x + at.x * position - diameterPx / 2f).roundToInt(),
-                            (fabCenter.y + at.y * position - diameterPx / 2f).roundToInt(),
+                            (fabCenter.x + at.x * progress - diameterPx / 2f).roundToInt(),
+                            (fabCenter.y + at.y * progress - diameterPx / 2f).roundToInt(),
                         )
                     }
                     .size(diameter)
                     .graphicsLayer {
-                        alpha = position
-                        val scale = position * (1f + emphasis * 0.18f)
+                        alpha = progress
+                        val scale = progress * (1f + emphasis * 0.18f)
                         scaleX = scale
                         scaleY = scale
                     },
@@ -239,8 +197,6 @@ internal fun FabWheelTargets(
                     label = item.label,
                     accent = item.color,
                     emphasis = emphasis,
-                    // 子节点的窗口坐标包含外层位移、展开进度和选中放大。
-                    modifier = Modifier.onPlaced { wheel.cell(index, it) },
                 )
             }
         }

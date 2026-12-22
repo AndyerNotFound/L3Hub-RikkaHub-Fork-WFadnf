@@ -97,6 +97,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.activity.ContainerSource
+import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.activity.rememberSettingsLauncher
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
@@ -149,8 +150,6 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
-import me.rerere.rikkahub.ui.components.ai.LocalNewChatReveal
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
@@ -300,12 +299,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         newChatRequest.cancel()
         launchSettings(source)
     }
-    val newChatReveal = LocalNewChatReveal.current
-    val chatFab = LocalAppFab.current
     val startNewChat: () -> Unit = {
-        // 松手时取走轮盘来源；抽屉、列表和普通菜单没有轮盘来源。
-        val source = chatFab.takeTransitionSource()
-        val chatId = Uuid.random()
         newChatRequest.submit(exit = {
             if (threePaneLayout || imMode) return@submit true
             if (drawerState.targetValue != DrawerValue.Closed) {
@@ -320,8 +314,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             }
             true
         }) {
-            newChatReveal.start(chatId, source)
-            navigateToChatPage(navController, chatId)
+            navigateToChatPage(navController)
         }
     }
 
@@ -531,8 +524,7 @@ private fun ChatPageContent(
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
-    val wheelReveal = LocalNewChatReveal.current
-    val appFab = LocalAppFab.current
+    val openFromFab = LocalFabLauncher.current
     val archived = state.status == ChatStatus.Archived
     val canWrite = state.vm.conversationReady && !archived
     val overlayHazeState = state.chromeHazeState
@@ -1069,10 +1061,9 @@ private fun ChatPageContent(
                 AttachmentActionList(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
-            onFloatingBarItemClick = { item, source ->
+            onFloatingBarItemClick = { item, source, fromWheel ->
                 fun open(screen: Screen) {
-                    wheelReveal.start(screen, appFab.takeTransitionSource())
-                    state.navController.navigate(screen)
+                    if (fromWheel) openFromFab(screen) else state.navController.navigate(screen)
                 }
                 when (item) {
                     // 聊天槽位只负责把会话列表拉出来；已经展开时不再点一下关掉
@@ -1093,10 +1084,16 @@ private fun ChatPageContent(
                         showTerminalSheet = true
                     }
                     FloatingBarItem.SEARCH -> open(Screen.MessageSearch)
-                    FloatingBarItem.SETTINGS -> actions.onOpenSettings(
-                        source ?: ContainerSource.fromWheel(appFab.takeTransitionSource()),
-                    )
-                    FloatingBarItem.NEW_CHAT -> actions.onCreateNewChat()
+                    FloatingBarItem.SETTINGS -> if (fromWheel) {
+                        openFromFab(Screen.Setting)
+                    } else {
+                        actions.onOpenSettings(source ?: ContainerSource())
+                    }
+                    FloatingBarItem.NEW_CHAT -> if (fromWheel) {
+                        openFromFab(Screen.Chat(Uuid.random().toString()))
+                    } else {
+                        actions.onCreateNewChat()
+                    }
                     FloatingBarItem.DETAILS -> {
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()

@@ -2,6 +2,7 @@ package me.rerere.rikkahub.nav
 
 import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.Navigator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,7 +113,52 @@ class NavStackTest {
         assertFalse(navigator.isSettingsSubpage(chat))
     }
 
-    private class CardHost(override val root: Screen) : Navigator.ChildHost {
+    @Test
+    fun `fallback actions cross child windows without inserting an extra home`() {
+        val mainStack = mutableListOf<NavKey>(Screen.Home, chat, Screen.Assistant)
+        val main = Navigator(mainStack)
+        val host = CardHost(Screen.Setting)
+        val childStack = mutableListOf<NavKey>(host.root, Screen.SettingProvider)
+        val child = Navigator(childStack, host)
+        for (request in HomeRequest.entries) {
+            child.openHome(request)
+            assertEquals(listOf(Screen.Setting, Screen.SettingProvider), childStack)
+            assertEquals(request, host.requestedHome)
+            assertEquals(null, child.consumeHomeRequest())
+            main.openHome(requireNotNull(host.requestedHome))
+            assertEquals(listOf(Screen.Home), mainStack)
+            assertEquals(request, main.consumeHomeRequest())
+            assertEquals(null, main.consumeHomeRequest())
+        }
+    }
+
+    @Test
+    fun `wheel activity keeps shared pages outside settings and closes only at its root`() {
+        val host = CardHost(Screen.Assistant, isSettingsWindow = false)
+        val stack = mutableListOf<NavKey>(host.root)
+        val child = Navigator(stack, host)
+        assertFalse(child.isSettingsSubpage(Screen.Assistant))
+        assertTrue(child.isCurrent(Screen.Assistant))
+        child.navigate(Screen.AssistantDetail("id"))
+        assertFalse(child.isCurrent(Screen.Assistant))
+        child.popBackStack()
+        assertEquals(0, host.closes)
+        child.popBackStack()
+        assertEquals(1, host.closes)
+        assertEquals(listOf(Screen.Assistant), stack)
+        assertEquals(null, host.requestedHome)
+    }
+
+    private class CardHost(
+        override val root: Screen,
+        override val isSettingsWindow: Boolean = root !is Screen.Chat,
+    ) : Navigator.ChildHost {
+        var requestedHome: HomeRequest? = null
+
+        override fun openHome(request: HomeRequest) {
+            requestedHome = request
+        }
+
         var closes = 0
         var requestedChat: Screen.Chat? = null
 
