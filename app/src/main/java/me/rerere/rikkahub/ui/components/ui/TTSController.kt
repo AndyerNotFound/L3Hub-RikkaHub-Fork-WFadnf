@@ -8,6 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Forward02
@@ -43,10 +47,11 @@ import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.tts.model.PlaybackState
 import me.rerere.tts.model.PlaybackStatus
+import me.rerere.ui.overlay.DraggableOverlay
 import me.rerere.ui.toast.ToastType
 
 @Composable
-fun TTSController(windowTag: String = "tts_controller") {
+fun TTSController(modifier: Modifier = Modifier) {
     val ttsState = LocalTTSState.current
     val toaster = LocalToaster.current
 
@@ -68,74 +73,80 @@ fun TTSController(windowTag: String = "tts_controller") {
         }
     }
 
-    FloatingWindow(
-        tag = windowTag,
-        visibility = isVisible
+    DraggableOverlay(
+        modifier = modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+        alignment = Alignment.BottomStart,
     ) {
-        val playbackState by ttsState.playbackState.collectAsState()
-        var expand by remember { mutableStateOf(false) }
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp,
-            modifier = Modifier.padding(8.dp),
-            shadowElevation = 4.dp,
+        MotionExpandCollapse(
+            visible = isVisible,
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
         ) {
-            Row(
-                modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            val playbackState by ttsState.playbackState.collectAsState()
+            var expand by remember { mutableStateOf(false) }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp,
+                modifier = Modifier.padding(8.dp),
+                shadowElevation = 4.dp,
             ) {
-                PlayPauseButton(playbackState = playbackState, ttsState = ttsState)
-
-                IconButton(
-                    onClick = {
-                        ttsState.stop()
-                        isVisible = false
-                    }
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = HugeIcons.Cancel01,
-                        contentDescription = null,
-                    )
-                }
+                    PlayPauseButton(playbackState = playbackState, ttsState = ttsState)
 
-                // 这一行是横向展开的：按钮从左往右挤出来，不能套默认的竖向收放
-                MotionExpandCollapse(
-                    visible = expand,
-                    enter = expandHorizontally(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                        expandFrom = Alignment.Start,
-                    ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                    exit = shrinkHorizontally(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                        shrinkTowards = Alignment.Start,
-                    ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    IconButton(
+                        onClick = {
+                            ttsState.stop()
+                            isVisible = false
+                        }
                     ) {
-                        SpeedButton(playbackState, ttsState)
-
-                        FastForwardButton(ttsState = ttsState)
+                        Icon(
+                            imageVector = HugeIcons.Cancel01,
+                            contentDescription = null,
+                        )
                     }
-                }
 
-                IconButton(
-                    onClick = {
-                        expand = !expand
+                    // 这一行是横向展开的：按钮从左往右挤出来，不能套默认的竖向收放
+                    MotionExpandCollapse(
+                        visible = expand,
+                        enter = expandHorizontally(
+                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            expandFrom = Alignment.Start,
+                        ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                        exit = shrinkHorizontally(
+                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            shrinkTowards = Alignment.Start,
+                        ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SpeedButton(playbackState, ttsState)
+
+                            FastForwardButton(ttsState = ttsState)
+                        }
                     }
-                ) {
-                    val arrowRotation = motionFloatAsState(
-                        targetValue = if (expand) 180f else 0f,
-                        label = "ttsExpandArrow",
-                    ).value
-                    Icon(
-                        imageVector = HugeIcons.ArrowRight01,
-                        contentDescription = null,
-                        modifier = Modifier.rotate(arrowRotation),
-                    )
+
+                    IconButton(
+                        onClick = {
+                            expand = !expand
+                        }
+                    ) {
+                        val arrowRotation = motionFloatAsState(
+                            targetValue = if (expand) 180f else 0f,
+                            label = "ttsExpandArrow",
+                        ).value
+                        Icon(
+                            imageVector = HugeIcons.ArrowRight01,
+                            contentDescription = null,
+                            modifier = Modifier.rotate(arrowRotation),
+                        )
+                    }
                 }
             }
         }

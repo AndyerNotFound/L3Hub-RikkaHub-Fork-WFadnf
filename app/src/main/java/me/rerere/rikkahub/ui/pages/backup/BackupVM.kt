@@ -5,9 +5,13 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +35,7 @@ import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
 import me.rerere.rikkahub.data.sync.importer.MarkdownChatImporter
 import me.rerere.rikkahub.data.sync.importer.XmlChatImporter
 import me.rerere.rikkahub.data.sync.importer.DeepSeekMigrator
+import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
 import me.rerere.rikkahub.data.sync.webdav.WebDavSync
 import me.rerere.rikkahub.utils.UiState
@@ -57,9 +62,22 @@ class BackupVM(
     val s3BackupItems = MutableStateFlow<UiState<List<S3BackupItem>>>(UiState.Idle)
     val localBackupItems = MutableStateFlow(WebDavConfig.BackupItem.entries.toList())
 
+    private var s3ListJob: Job? = null
+
     init {
         loadBackupFileItems()
-        loadS3BackupFileItems()
+        viewModelScope.launch {
+            var initial = true
+            settingsStore.settingsFlow.map { it.s3Config }.distinctUntilChanged().collect { config ->
+                // 切换目录时旧列表立即失效；编辑路径时不逐字请求远端。
+                s3ListJob?.cancel()
+                s3BackupItems.value = UiState.Idle
+                if (initial) {
+                    initial = false
+                    loadS3BackupFileItems(config)
+                }
+            }
+        }
     }
 
     fun updateSettings(fn: (Settings) -> Settings) {
@@ -250,20 +268,20 @@ class BackupVM(
     }
 
     // S3 Backup methods
-    fun loadS3BackupFileItems() {
-        viewModelScope.launch {
-            runCatching {
-                s3BackupItems.emit(UiState.Loading)
-                s3BackupItems.emit(
-                    value = UiState.Success(
-                        data = s3Sync.listBackupFiles(
-                            config = settings.value.s3Config
-                        )
-                    )
-                )
-            }.onFailure {
-                s3BackupItems.emit(UiState.Error(it))
+    fun loadS3BackupFileItems() = loadS3BackupFileItems(settings.value.s3Config)
+
+    private fun loadS3BackupFileItems(config: S3Config) {
+        s3ListJob?.cancel()
+        s3BackupItems.value = UiState.Loading
+        s3ListJob = viewModelScope.launch {
+            val result = try {
+                UiState.Success(data = s3Sync.listBackupFiles(config))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                UiState.Error(e)
             }
+            if (settings.value.s3Config == config) s3BackupItems.value = result
         }
     }
 

@@ -254,7 +254,7 @@ fun ChatFloatingBubble(state: FloatingChatUiState, icon: FloatingBubbleIcon, onC
     // 收起到面板时窗口隐藏，帧还在跑，停下动画
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animating = state.generating && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    // 不用 Surface：它会吃掉触摸事件，拖动交给 FloatingX 处理
+    // 不用 Surface：它会吃掉触摸事件，拖动交给 OverlayWindow 处理
     Box(modifier = Modifier.padding(6.dp)) {
         if (icon is FloatingBubbleIcon.AppLogo) {
             LogoBubble(animating = animating, onClick = onClick)

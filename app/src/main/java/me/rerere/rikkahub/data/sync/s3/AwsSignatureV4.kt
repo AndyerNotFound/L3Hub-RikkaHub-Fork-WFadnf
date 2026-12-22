@@ -41,7 +41,7 @@ internal object AwsSignatureV4 {
         val resolvedPayloadHash = payloadHash ?: payload?.sha256Hex() ?: UNSIGNED_PAYLOAD
 
         val host = requestHost(config)
-        val canonicalUri = canonicalUri(config, path)
+        val encodedPath = canonicalUri(config, path).urlEncodePath()
 
         val allHeaders = mutableMapOf(
             "host" to host,
@@ -64,7 +64,7 @@ internal object AwsSignatureV4 {
 
         val canonicalRequest = buildString {
             appendLine(method)
-            appendLine(canonicalUri.urlEncodePath())
+            appendLine(encodedPath)
             appendLine(canonicalQueryString)
             append(canonicalHeaders)
             appendLine()
@@ -101,7 +101,7 @@ internal object AwsSignatureV4 {
         val url = buildString {
             append(if (config.isHttps) "https://" else "http://")
             append(host)
-            append(canonicalUri)
+            append(encodedPath)
             if (canonicalQueryString.isNotEmpty()) {
                 append("?$canonicalQueryString")
             }

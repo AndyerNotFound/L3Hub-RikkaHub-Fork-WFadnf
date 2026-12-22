@@ -591,12 +591,6 @@ open class RouteActivity : ComponentActivity() {
                 LocalAppFab provides appFab,
                 LocalNewChatReveal provides newChatReveal,
             ) {
-                // FloatingX 同名窗口互相替换；聊天窗口退出不能把首页的播放控制器一并注销。
-                if (childHost == null) {
-                    TTSController()
-                } else if (childHost.root is Screen.Chat) {
-                    TTSController(windowTag = "home_chat_tts_controller")
-                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -668,6 +662,10 @@ open class RouteActivity : ComponentActivity() {
                                 },
                             )
                         }
+                    }
+                    // 各宿主在自己的页面内绘制，不再通过全局窗口标签互相替换。
+                    if (childHost == null || childHost.root is Screen.Chat) {
+                        TTSController(modifier = Modifier.matchParentSize())
                     }
                     AppFabHost(appFab, hidden = fabHider.hidden)
                     if (BuildConfig.DEBUG) {

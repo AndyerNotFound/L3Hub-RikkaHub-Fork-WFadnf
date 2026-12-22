@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.sync.s3.S3Client
 import me.rerere.rikkahub.data.sync.s3.S3Config
+import me.rerere.rikkahub.data.sync.s3.S3Object
 import me.rerere.rikkahub.utils.fileSizeToString
 import java.io.File
 import java.io.FileOutputStream
@@ -15,7 +16,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private const val TAG = "S3Sync"
-private const val PREFIX = "rikkahub_backups/"
 private const val CONTENT_TYPE_BUNDLE = "application/octet-stream"
 
 class S3Sync(
@@ -30,19 +30,20 @@ class S3Sync(
     suspend fun testS3(config: S3Config) = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
         // Test by listing objects with max 1 result
-        client.listObjects(maxKeys = 1).getOrThrow()
+        client.listObjects(prefix = config.backupPrefix(), maxKeys = 1).getOrThrow()
         Log.i(TAG, "testS3: Connection successful")
     }
 
     /** 增量时按链追加 `.l3b`，否则仍是每次重打的整份 zip */
     suspend fun backupToS3(config: S3Config, incremental: Boolean = true) = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
+        val prefix = config.backupPrefix()
         val includeDatabase = S3Config.BackupItem.DATABASE in config.items
         val includeFiles = S3Config.BackupItem.FILES in config.items
         if (!incremental) {
             val file = backupManager.createBackup(includeDatabase, includeFiles)
             try {
-                client.putObject(key = PREFIX + file.name, file = file, contentType = "application/zip").getOrThrow()
+                client.putObject(key = prefix + file.name, file = file, contentType = "application/zip").getOrThrow()
                 Log.i(TAG, "backupToS3: Uploaded ${file.name} (${file.length().fileSizeToString()})")
             } finally {
                 file.delete()
@@ -50,19 +51,17 @@ class S3Sync(
             return@withContext
         }
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-        val names = client.listObjects(prefix = PREFIX, maxKeys = 1000).getOrThrow()
-            .objects
-            .map { it.key.substringAfterLast("/") }
-            .toSet()
+        val names = client.listBackups(config).filter { config.isDirectBackup(it.key) }
+            .mapTo(mutableSetOf()) { it.key.removePrefix(prefix) }
         val writer = RemoteBundleBackup(
             context = context,
             backupManager = backupManager,
-            targetKey = targetKey(config),
+            targetKey = config.backupTargetKey(),
         )
         val plan = writer.plan(names, includeDatabase, includeFiles, timestamp)
         val layer = writer.prepare(plan, includeDatabase, includeFiles)
         try {
-            client.putObject(key = PREFIX + layer.name, file = layer.file, contentType = CONTENT_TYPE_BUNDLE)
+            client.putObject(key = prefix + layer.name, file = layer.file, contentType = CONTENT_TYPE_BUNDLE)
                 .getOrThrow()
             writer.commit(layer)
             Log.i(TAG, "backupToS3: Uploaded ${layer.name} (${layer.file.length().fileSizeToString()})")
@@ -71,37 +70,26 @@ class S3Sync(
         }
     }
 
+    // 不能将一条链截在分页边界，也不把子目录的同名基包算进本目录。
+    private suspend fun S3Client.listBackups(config: S3Config): List<S3Object> {
+        val prefix = "${config.backupPrefix()}backup_"
+        val result = mutableListOf<S3Object>()
+        val seen = mutableSetOf<String>()
+        var token: String? = null
+        do {
+            val page = listObjects(prefix = prefix, delimiter = "/", continuationToken = token).getOrThrow()
+            result.addAll(page.objects)
+            if (!page.isTruncated) break
+            val next = checkNotNull(page.nextContinuationToken)
+            check(next.isNotBlank() && seen.add(next)) { "Invalid S3 continuation token" }
+            token = next
+        } while (true)
+        return result
+    }
+
     suspend fun listBackupFiles(config: S3Config): List<S3BackupItem> = withContext(Dispatchers.IO) {
-        val client = getS3Client(config)
-        val objects = client.listObjects(prefix = PREFIX, maxKeys = 1000).getOrThrow()
-            .objects
-            .filter { it.key.startsWith(PREFIX) && it.key.removePrefix(PREFIX).startsWith("backup_") }
-        val items = mutableListOf<S3BackupItem>()
-        val consumed = mutableSetOf<String>()
-        for (base in objects.filter { it.key.endsWith(".l3b") }) {
-            val layers = objects.filter { it.key.startsWith(base.key + ".d") }.sortedBy { it.key }
-            consumed += base.key
-            consumed += layers.map { it.key }
-            items += S3BackupItem(
-                key = base.key,
-                displayName = base.key.substringAfterLast("/"),
-                size = base.size + layers.sumOf { it.size },
-                lastModified = (listOfNotNull(base.lastModified) + layers.mapNotNull { it.lastModified })
-                    .maxOrNull() ?: Instant.EPOCH,
-                layers = layers.map { it.key },
-                bundle = true,
-            )
-        }
-        for (zip in objects.filter { it.key.endsWith(".zip") && it.key !in consumed }) {
-            items += S3BackupItem(
-                key = zip.key,
-                displayName = zip.key.substringAfterLast("/"),
-                size = zip.size,
-                lastModified = zip.lastModified ?: Instant.EPOCH,
-                bundle = false,
-            )
-        }
-        items.sortedByDescending { it.lastModified }
+        val objects = getS3Client(config).listBackups(config)
+        config.groupBackupItems(objects)
     }
 
     suspend fun restoreFromS3(
@@ -110,6 +98,7 @@ class S3Sync(
         options: RestoreOptions,
     ): RestoreStageResult = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
+        item.requireTarget(config)
         val backupFile = File.createTempFile(
             "restore-",
             if (item.bundle) ".l3b" else ".zip",
@@ -142,6 +131,7 @@ class S3Sync(
 
     suspend fun deleteS3BackupFile(config: S3Config, item: S3BackupItem) = withContext(Dispatchers.IO) {
         val client = getS3Client(config)
+        item.requireTarget(config)
         for (layer in item.layers) client.deleteObject(layer).getOrThrow()
         client.deleteObject(item.key).getOrThrow()
         Log.i(TAG, "deleteS3BackupFile: Deleted ${item.key} with ${item.layers.size} layers")
@@ -174,8 +164,47 @@ class S3Sync(
         backupFile: File,
         options: RestoreOptions,
     ): RestoreStageResult = backupManager.stageRestore(archive = backupFile, options = options)
+}
 
-    private fun targetKey(config: S3Config): String = "s3|${config.endpoint}|${config.bucket}"
+internal fun S3Config.groupBackupItems(objects: List<S3Object>): List<S3BackupItem> {
+    val items = mutableListOf<S3BackupItem>()
+    val direct = objects.filter { isDirectBackup(it.key) }
+    val byBase = direct.groupBy { it.key.substringBeforeLast(".d") }
+    for (base in direct.filter { it.key.endsWith(".l3b") }) {
+        val layers = byBase[base.key].orEmpty().filter { isLayerOf(base.key, it.key) }
+            .sortedBy { it.key.substringAfterLast(".d").toInt() }
+        items += S3BackupItem(
+            key = base.key,
+            displayName = base.key.substringAfterLast("/"),
+            size = base.size + layers.sumOf { it.size },
+            lastModified = (listOfNotNull(base.lastModified) + layers.mapNotNull { it.lastModified })
+                .maxOrNull() ?: Instant.EPOCH,
+            layers = layers.map { it.key },
+            bundle = true,
+        )
+    }
+    for (zip in direct.filter { it.key.endsWith(".zip") }) {
+        items += S3BackupItem(
+            key = zip.key,
+            displayName = zip.key.substringAfterLast("/"),
+            size = zip.size,
+            lastModified = zip.lastModified ?: Instant.EPOCH,
+            bundle = false,
+        )
+    }
+    return items.sortedByDescending { it.lastModified }
+}
+
+internal fun S3Config.isLayerOf(base: String, key: String): Boolean {
+    if (!isDirectBackup(base) || !base.endsWith(".l3b") || !key.startsWith("$base.d")) return false
+    val suffix = key.substring(base.length + 2)
+    return suffix.length >= 3 && suffix.all { it.isDigit() } && suffix.toIntOrNull() != null
+}
+
+internal fun S3BackupItem.requireTarget(config: S3Config) {
+    require(config.isDirectBackup(key) && layers.all { config.isLayerOf(key, it) }) {
+        "S3 backup directory changed; refresh the backup list"
+    }
 }
 
 data class S3BackupItem(
