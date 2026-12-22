@@ -90,11 +90,11 @@ import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.LanguageCircle
-import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserCircle
@@ -551,11 +551,9 @@ open class RouteActivity : ComponentActivity() {
             },
             sides = listOf(
                 AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
-                AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { goHomeTab(1) },
-                AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) { goHomeTab(2) },
-                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
+                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(2) },
             ),
-            highlight = 1f,
+            highlight = 0.5f,
             wheel = listOf(
                 AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { goHomeTab(0) },
                 AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { goHomeTab(1) },
@@ -568,8 +566,10 @@ open class RouteActivity : ComponentActivity() {
                 AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
                     openScreenFromFab(Screen.MessageSearch)
                 },
-                AppFabWheelItem(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) { goHomeTab(2) },
-                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(3) },
+                AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+                    openScreenFromFab(Screen.SettingProvider)
+                },
+                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { goHomeTab(2) },
             ),
         )
         SideEffect {

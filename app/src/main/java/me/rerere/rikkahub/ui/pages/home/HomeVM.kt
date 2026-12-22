@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -23,18 +22,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.service.ChatService
-import me.rerere.rikkahub.ui.pages.assistant.moveAssistant
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.conversationDateLabel
 import me.rerere.rikkahub.ui.pages.chat.withConversationHeaders
 
 internal data class HomeFilter(
     val assistantId: Uuid? = null,
+    val assistantTagIds: Set<Uuid> = emptySet(),
     val folderId: Uuid? = null,
     val unfiledOnly: Boolean = false,
     val unreadOnly: Boolean = false,
@@ -43,9 +44,30 @@ internal data class HomeFilter(
     val byFolder: Boolean = false,
     val ascending: Boolean = false,
 ) {
-    val filtered get() = assistantId != null || unreadOnly || dates != null
+    val filtered get() = assistantTagIds.isNotEmpty() || folderId != null || unfiledOnly || unreadOnly || dates != null
     val recentOnly get() = !history && !filtered
 }
+
+internal fun resolveHomeAssistantId(settings: Settings, latestConversationAssistantId: Uuid?): Uuid? {
+    val validIds = settings.assistants.mapTo(mutableSetOf()) { it.id }
+    return latestConversationAssistantId?.takeIf { it in validIds }
+        ?: settings.assistantId.takeIf { it in validIds }
+        ?: settings.assistants.firstOrNull()?.id
+}
+
+internal fun assistantIdsMatchingFilter(assistants: List<Assistant>, filter: HomeFilter): Set<Uuid> =
+    assistants.asSequence()
+        .filter { filter.assistantId == null || it.id == filter.assistantId }
+        .filter { filter.assistantTagIds.isEmpty() || it.tags.containsAll(filter.assistantTagIds) }
+        .mapTo(linkedSetOf()) { it.id }
+
+private data class HomeConversationQuery(
+    val order: me.rerere.rikkahub.data.datastore.ConversationSortOrder,
+    val day: LocalDate,
+    val filter: HomeFilter,
+    val unreadIds: Set<Uuid>?,
+    val assistantIds: Set<Uuid>,
+)
 
 class HomeVM(
     private val context: Application,
@@ -55,7 +77,16 @@ class HomeVM(
     private val folderRepository: FolderRepository,
 ) : ViewModel() {
     private val selection = MutableStateFlow(HomeFilter())
-    internal val filter = selection.asStateFlow()
+    private val assistants = settingsStore.settingsFlow.map { it.assistants }.distinctUntilChanged()
+    internal val defaultAssistantId: StateFlow<Uuid?> = combine(
+        settingsStore.settingsFlow,
+        conversationRepo.getLatestConversationAssistantId(),
+    ) { settings, latest -> resolveHomeAssistantId(settings, latest) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    internal val filter: StateFlow<HomeFilter> = combine(selection, assistants, defaultAssistantId) { value, list, preferred ->
+        val selected = value.assistantId?.takeIf { id -> list.any { it.id == id } } ?: preferred
+        value.copy(assistantId = selected)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeFilter())
 
     internal fun setFilter(value: HomeFilter) {
         selection.value = value
@@ -74,34 +105,44 @@ class HomeVM(
     private val today = MutableStateFlow(LocalDate.now())
     internal fun refreshDay() { today.value = LocalDate.now() }
 
-    internal val hasOlder = combine(order, today, filter) { order, day, filter ->
-        if (filter.recentOnly) order to day.minusDays(6).midnight() else null
+    internal val hasOlder = combine(order, today, filter, assistants) { order, day, filter, assistants ->
+        val matchingIds = assistantIdsMatchingFilter(assistants, filter)
+        if (filter.recentOnly && matchingIds.isNotEmpty()) Triple(order, day.minusDays(6).midnight(), matchingIds) else null
     }.distinctUntilChanged().flatMapLatest { cutoff ->
-        if (cutoff == null) flowOf(false) else conversationRepo.hasOlderChats(cutoff.first, cutoff.second)
+        if (cutoff == null) flowOf(false)
+        else conversationRepo.hasOlderChats(cutoff.first, cutoff.second, cutoff.third)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    // 角标按条数计，分页仅在筛选范围变化时重建。
-    val conversations: Flow<PagingData<ConversationListItem>> = combine(
-        order, filter, unread, today,
-    ) { order, filter, ids, day ->
-        Triple(order to day, filter, if (filter.unreadOnly) ids.toSet() else null)
+    // Each assistant keeps an independent paging source so the outgoing and incoming lists can overlap during transition.
+    internal fun conversationsForAssistant(assistantId: Uuid): Flow<PagingData<ConversationListItem>> = combine(
+        order, filter, unread, today, assistants,
+    ) { order, filter, ids, day, assistants ->
+        val scoped = filter.copy(assistantId = assistantId)
+        HomeConversationQuery(
+            order = order,
+            day = day,
+            filter = scoped,
+            unreadIds = if (scoped.unreadOnly) ids.toSet() else null,
+            assistantIds = assistantIdsMatchingFilter(assistants, scoped),
+        )
     }.distinctUntilChanged()
-        .flatMapLatest { (clock, filter, unreadIds) ->
-            val (sortOrder, day) = clock
-            val dates = filter.dates ?: if (filter.recentOnly) day.minusDays(6)..day else null
+        .flatMapLatest { query ->
+            val dates = query.filter.dates ?: if (query.filter.recentOnly) {
+                query.day.minusDays(6)..query.day
+            } else null
             conversationRepo.getAllConversationsPaging(
                 start = dates?.start?.midnight() ?: Long.MIN_VALUE,
                 endExclusive = dates?.endInclusive?.plusDays(1)?.midnight() ?: Long.MAX_VALUE,
-                byFolder = filter.byFolder,
-                ascending = filter.ascending,
-                assistantId = filter.assistantId,
-                folderId = filter.folderId,
-                unfiledOnly = filter.unfiledOnly,
-                unreadIds = unreadIds,
-                sortOrder = sortOrder,
+                byFolder = query.filter.byFolder,
+                ascending = query.filter.ascending,
+                assistantIds = query.assistantIds,
+                folderId = query.filter.folderId,
+                unfiledOnly = query.filter.unfiledOnly,
+                unreadIds = query.unreadIds,
+                sortOrder = query.order,
             ).map { pagingData ->
-                if (filter.byFolder) pagingData.withFolderHeaders()
-                else pagingData.withConversationHeaders(sortOrder) { context.conversationDateLabel(it) }
+                if (query.filter.byFolder) pagingData.withFolderHeaders()
+                else pagingData.withConversationHeaders(query.order) { context.conversationDateLabel(it) }
             }
         }
         .cachedIn(viewModelScope)
@@ -128,12 +169,6 @@ class HomeVM(
     val generatingIds: StateFlow<Set<Uuid>> = chatService.getConversationJobs()
         .map { it.keys }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
-
-    fun moveAssistant(from: Uuid, to: Uuid, visibleIds: Set<Uuid>?) {
-        viewModelScope.launch {
-            settingsStore.update { it.moveAssistant(from, to, visibleIds) }
-        }
-    }
 
     fun togglePinned(conversation: Conversation) {
         viewModelScope.launch { chatService.toggleConversationPinned(conversation.id) }

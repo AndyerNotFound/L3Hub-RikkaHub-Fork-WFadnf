@@ -58,9 +58,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getAssistantById
-import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.pages.chat.ConversationMenu
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ConversationToggle
@@ -232,21 +230,9 @@ private fun ConversationRow(
                 containerColor = Color.Transparent,
                 selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             ),
-            leadingContent = {
-                if (selecting) {
-                    ConversationToggle(checked, toggle)
-                } else {
-                    // 正在回复时头像会变成旋转的饼干形状
-                    UIAvatar(
-                        name = assistantName,
-                        value = assistant?.avatar ?: Avatar.Dummy,
-                        loading = generating,
-                        // 头像自己会吃掉点击，转发给整行
-                        onClick = onClick,
-                        modifier = Modifier.size(48.dp),
-                    )
-                }
-            },
+            leadingContent = if (selecting) {
+                { ConversationToggle(checked, toggle) }
+            } else null,
             supportingContent = {
                 // 「助手名: 最后一条消息」；正在回复时消息换成提示，还没有消息时只显示助手名
                 val nameColor = MaterialTheme.colorScheme.onSurface

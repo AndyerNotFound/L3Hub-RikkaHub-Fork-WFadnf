@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -143,47 +145,55 @@ internal fun ChatFolderPickerContent(
     onSelectAssistant: ((Uuid) -> Unit)? = null,
     selectedAssistantId: Uuid? = currentAssistantId,
     allFolders: Boolean = false,
+    headerContent: @Composable () -> Unit = {},
 ) {
     val selectedIndex = state.selectedIndex(assistants, currentAssistantId)
     val assistantId = assistants.getOrNull(selectedIndex)?.id
     if (assistantId == null) {
-        Text(
-            text = stringResource(R.string.chat_page_details_no_assistant),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(Modifier.fillMaxSize()) {
+            headerContent()
+            Text(
+                text = stringResource(R.string.chat_page_details_no_assistant),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         return
     }
 
-    TopTabRow(selectedIndex = selectedIndex, contentPadding = PaddingValues(horizontal = 16.dp)) {
-        assistants.forEach { assistant ->
-            key(assistant.id) {
-                TopTab(
-                    selected = assistant.id == assistantId,
-                    onClick = { state.browsingAssistantId = assistant.id },
-                    label = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    leadingIcon = {},
-                )
+    Column(Modifier.fillMaxSize()) {
+        headerContent()
+        TopTabRow(selectedIndex = selectedIndex, contentPadding = PaddingValues(horizontal = 16.dp)) {
+            assistants.forEach { assistant ->
+                key(assistant.id) {
+                    TopTab(
+                        selected = assistant.id == assistantId,
+                        onClick = { state.browsingAssistantId = assistant.id },
+                        label = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                        leadingIcon = {},
+                    )
+                }
             }
         }
-    }
 
-    // 新查询返回前不能让上一个助手的文件夹留在新 Tab 下。
-    key(assistantId) {
-        val folderFlow = remember(foldersOfAssistant) { foldersOfAssistant(assistantId) }
-        val folders by folderFlow.collectAsStateWithLifecycle(initialValue = null)
-        ChatFolderPickerList(
-            folders = folders,
-            settings = state.settings,
-            currentFolderId = currentFolderId,
-            isCurrentAssistant = assistantId == selectedAssistantId,
-            allFolders = allFolders,
-            onSelectAssistant = onSelectAssistant?.let { select ->
-                { state.commit { select(assistantId) } }
-            },
-            onSelectFolder = { folderId -> state.commit { onSelectFolder(assistantId, folderId) } },
-        )
+        // 新查询返回前不能让上一个助手的文件夹留在新 Tab 下。
+        key(assistantId) {
+            val folderFlow = remember(foldersOfAssistant) { foldersOfAssistant(assistantId) }
+            val folders by folderFlow.collectAsStateWithLifecycle(initialValue = null)
+            ChatFolderPickerList(
+                folders = folders,
+                settings = state.settings,
+                currentFolderId = currentFolderId,
+                isCurrentAssistant = assistantId == selectedAssistantId,
+                allFolders = allFolders,
+                onSelectAssistant = onSelectAssistant?.let { select ->
+                    { state.commit { select(assistantId) } }
+                },
+                onSelectFolder = { folderId -> state.commit { onSelectFolder(assistantId, folderId) } },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -196,6 +206,7 @@ private fun ChatFolderPickerList(
     allFolders: Boolean,
     onSelectAssistant: (() -> Unit)?,
     onSelectFolder: (Uuid?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val folderList = folders.orEmpty()
     val offset = if (onSelectAssistant == null) 0 else 1
@@ -212,7 +223,7 @@ private fun ChatFolderPickerList(
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        modifier = modifier.fillMaxWidth().selectableGroup(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {

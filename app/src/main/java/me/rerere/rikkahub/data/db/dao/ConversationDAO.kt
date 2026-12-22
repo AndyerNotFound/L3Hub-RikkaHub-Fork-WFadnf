@@ -18,8 +18,12 @@ interface ConversationDAO {
     fun getAll(): Flow<List<ConversationEntity>>
 
     @Query("""SELECT EXISTS(SELECT 1 FROM conversationentity
-        WHERE (CASE WHEN :created THEN create_at ELSE update_at END) < :start)""")
-    fun hasOlderChats(created: Boolean, start: Long): Flow<Boolean>
+        WHERE assistant_id IN (:assistantIds)
+          AND (CASE WHEN :created THEN create_at ELSE update_at END) < :start)""")
+    fun hasOlderChats(created: Boolean, start: Long, assistantIds: List<String>): Flow<Boolean>
+
+    @Query("SELECT assistant_id FROM conversationentity ORDER BY update_at DESC, create_at DESC LIMIT 1")
+    fun getLatestConversationAssistantId(): Flow<String?>
 
     @Query(
         """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
@@ -29,7 +33,7 @@ interface ConversationDAO {
                     CASE WHEN :sortByCreateTime THEN c.create_at ELSE c.update_at END AS stamp
                 FROM conversationentity c
                 LEFT JOIN conversation_folder f ON :byFolder AND f.id = c.folder_id
-                WHERE (:assistantId IS NULL OR c.assistant_id = :assistantId)
+                WHERE c.assistant_id IN (:assistantIds)
                   AND (:folderId IS NULL OR c.folder_id = :folderId)
                   AND (:unreadOnly = 0 OR c.id IN (:unreadIds))
             )
@@ -43,7 +47,7 @@ interface ConversationDAO {
     )
     fun getAllPaging(
         sortByCreateTime: Boolean,
-        assistantId: String?,
+        assistantIds: List<String>,
         folderId: String?,
         unreadOnly: Boolean,
         unreadIds: List<String>,

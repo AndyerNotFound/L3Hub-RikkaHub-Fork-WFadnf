@@ -36,7 +36,7 @@ import me.rerere.rikkahub.ui.components.ui.ExitRequest
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 
 /**
- * IM 模式新建会话前选择助手。首页的会话不按助手区分，直接沿用「当前助手」用户看不出会用哪个，所以每次都问一下。
+ * 多助手时在新建会话前明确选择助手，避免从不同助手会话切入时建错归属。
  * 当前助手排在第一个并高亮，其余保持用户排好的顺序。
  */
 @Composable

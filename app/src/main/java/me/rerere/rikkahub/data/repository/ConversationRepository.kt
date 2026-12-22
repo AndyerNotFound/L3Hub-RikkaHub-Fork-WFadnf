@@ -112,15 +112,22 @@ class ConversationRepository(
         }
     }
 
-    fun hasOlderChats(order: ConversationSortOrder, start: Long) =
-        conversationDAO.hasOlderChats(order == ConversationSortOrder.CREATE_TIME, start)
+    fun getLatestConversationAssistantId(): Flow<Uuid?> =
+        conversationDAO.getLatestConversationAssistantId().map { Uuid.parseOrNull(it) }
+
+    fun hasOlderChats(order: ConversationSortOrder, start: Long, assistantIds: Set<Uuid>) =
+        conversationDAO.hasOlderChats(
+            created = order == ConversationSortOrder.CREATE_TIME,
+            start = start,
+            assistantIds = assistantIds.map { it.toString() },
+        )
 
     fun getAllConversationsPaging(
         start: Long,
         endExclusive: Long,
         byFolder: Boolean,
         ascending: Boolean,
-        assistantId: Uuid? = null,
+        assistantIds: Set<Uuid>,
         folderId: Uuid? = null,
         unfiledOnly: Boolean = false,
         unreadIds: Set<Uuid>? = null,
@@ -138,7 +145,7 @@ class ConversationRepository(
                 byFolder = byFolder,
                 ascending = ascending,
                 sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
-                assistantId = assistantId?.toString(),
+                assistantIds = assistantIds.map { it.toString() },
                 folderId = if (unfiledOnly) "" else folderId?.toString(),
                 unreadOnly = unreadIds != null,
                 unreadIds = unreadIds.orEmpty().map { it.toString() },

@@ -5,16 +5,23 @@ import org.junit.Test
 
 class HomeTabPositionTest {
     @Test
-    fun followsDragAcrossPageBoundaryInEitherDirection() {
-        assertEquals(0.25f, homeTabPosition(0, 0.25f), 0.0001f)
-        assertEquals(0.5f, homeTabPosition(0, 0.5f), 0.0001f)
-        assertEquals(0.5f, homeTabPosition(1, -0.5f), 0.0001f)
-        assertEquals(0.75f, homeTabPosition(1, -0.25f), 0.0001f)
+    fun mapsStatsChatsAndProfileToTheTwoFabWings() {
+        assertEquals(0f, homeFabPosition(0, 0f), 0f)
+        assertEquals(0.5f, homeFabPosition(1, 0f), 0f)
+        assertEquals(1f, homeFabPosition(2, 0f), 0f)
     }
 
     @Test
-    fun staysInsideTheFourHomePagesAtEdges() {
-        assertEquals(0f, homeTabPosition(0, -0.1f), 0f)
-        assertEquals(3f, homeTabPosition(3, 0.1f), 0f)
+    fun followsDragAcrossPageBoundariesInEitherDirection() {
+        assertEquals(0.125f, homeFabPosition(0, 0.25f), 0.0001f)
+        assertEquals(0.25f, homeFabPosition(0, 0.5f), 0.0001f)
+        assertEquals(0.25f, homeFabPosition(1, -0.5f), 0.0001f)
+        assertEquals(0.375f, homeFabPosition(1, -0.25f), 0.0001f)
+    }
+
+    @Test
+    fun staysInsideTheTwoFabWingsAtEdges() {
+        assertEquals(0f, homeFabPosition(0, -0.1f), 0f)
+        assertEquals(1f, homeFabPosition(2, 0.1f), 0f)
     }
 }

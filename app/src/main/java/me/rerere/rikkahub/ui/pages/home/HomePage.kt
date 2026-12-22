@@ -14,13 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
@@ -36,27 +32,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.compose.collectAsLazyPagingItems
 import com.moriafly.salt.ui.sheet.SheetDetent
 import java.time.ZonedDateTime
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowLeft01
+import me.rerere.hugeicons.stroke.ArrowRight01
+import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.LanguageCircle
-import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserCircle
-import me.rerere.hugeicons.stroke.UserSettings01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.fab.AppFabSide
@@ -74,16 +69,14 @@ import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelectionBar
 import me.rerere.rikkahub.ui.pages.stats.StatsPage
 import me.rerere.rikkahub.utils.navigateToChatPage
-import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
-// 四个页面从左到右的顺序，就是 FAB 左右那四个按钮的顺序
-private enum class HomeTab(@StringRes val labelRes: Int, val icon: ImageVector) {
-    Stats(R.string.stats_page_title, HugeIcons.ChartColumn),
-    Conversations(R.string.home_page_tab_conversations, HugeIcons.BubbleChat),
-    Assistants(R.string.home_page_tab_assistants, HugeIcons.LookTop),
-    Profile(R.string.home_page_tab_mine, HugeIcons.UserCircle),
+// 首页 Pager：统计 → 会话 → 我的；会话页内部由 Telegram 双列布局承载助手列表。
+private enum class HomeTab(@StringRes val labelRes: Int) {
+    Stats(R.string.stats_page_title),
+    Conversations(R.string.home_page_tab_conversations),
+    Profile(R.string.home_page_tab_mine),
 }
 
 @Composable
@@ -96,6 +89,23 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     var showAssistantPicker by rememberSaveable { mutableStateOf(false) }
     val generatingIds by vm.generatingIds.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
+    val defaultAssistantId by vm.defaultAssistantId.collectAsStateWithLifecycle()
+    val filteredAssistants = remember(settings.assistants, filter.assistantTagIds) {
+        settings.assistants.filterByTags(filter.assistantTagIds.map { it.toString() })
+    }
+    val preferredAssistantId = filter.assistantId ?: defaultAssistantId ?: settings.assistantId
+    val selectedAssistantId = filteredAssistants.firstOrNull { it.id == preferredAssistantId }?.id
+        ?: filteredAssistants.firstOrNull()?.id
+    LaunchedEffect(selectedAssistantId, filter.assistantId) {
+        if (selectedAssistantId != filter.assistantId) vm.setFilter(filter.copy(assistantId = selectedAssistantId))
+    }
+    LaunchedEffect(settings.assistantTags, settings.init, filter.assistantTagIds) {
+        if (!settings.init) {
+            val validTagIds = settings.assistantTags.mapTo(mutableSetOf()) { it.id }
+            val retained = filter.assistantTagIds.intersect(validTagIds)
+            if (retained != filter.assistantTagIds) vm.setFilter(filter.copy(assistantTagIds = retained))
+        }
+    }
     val hasOlder by vm.hasOlder.collectAsStateWithLifecycle()
     var showDates by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(vm) {
@@ -123,14 +133,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val twoPane = isHomeTwoPane()
     val selectedId = if (twoPane) navController.currentChat?.id else null
 
-    // 每个 tab 各自记住滚动位置
-    val conversationListState = rememberLazyListState()
-    val assistantGridState = rememberLazyGridState()
-
     fun applyFilter(next: HomeFilter) {
-        if (next == filter) return
-        conversationListState.requestScrollToItem(0)
-        vm.setFilter(next)
+        if (next != filter) vm.setFilter(next)
     }
 
     fun showTab(target: HomeTab) {
@@ -167,20 +171,25 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         newConversation(fromMainButton = false)
     }
 
-    val highlight = homeTabPosition(pager.currentPage, pager.currentPageOffsetFraction)
+    val fabIcon = when (tab) {
+        HomeTab.Stats -> HugeIcons.ArrowRight01
+        HomeTab.Conversations -> HugeIcons.MessageAdd01
+        HomeTab.Profile -> HugeIcons.ArrowLeft01
+    }
+    val highlight = homeFabPosition(pager.currentPage, pager.currentPageOffsetFraction)
     ProvideAppFab(
-        icon = HugeIcons.MessageAdd01,
-        label = stringResource(R.string.history_page_new_conversation),
-        onClick = { newConversation() },
+        icon = fabIcon,
+        label = stringResource(
+            if (tab == HomeTab.Conversations) R.string.history_page_new_conversation
+            else R.string.home_page_tab_conversations,
+        ),
+        onClick = {
+            if (tab == HomeTab.Conversations) newConversation()
+            else showTab(HomeTab.Conversations)
+        },
         sides = listOf(
             AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
                 showTab(HomeTab.Stats)
-            },
-            AppFabSide(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) {
-                showTab(HomeTab.Conversations)
-            },
-            AppFabSide(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
-                showTab(HomeTab.Assistants)
             },
             AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
@@ -203,8 +212,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
                 openFromFab(Screen.MessageSearch)
             },
-            AppFabWheelItem(HugeIcons.LookTop, stringResource(R.string.home_page_tab_assistants), SpectrumColors[5]) {
-                showTab(HomeTab.Assistants)
+            AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+                openFromFab(Screen.SettingProvider)
             },
             AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
@@ -218,30 +227,22 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             Column(modifier = Modifier.statusBarsPadding()) {
                 if (selecting) {
                     ConversationSelectionBar(selection, generatingIds, vm::togglePinned, vm::toggleArchive)
-                } else if (tab == HomeTab.Conversations || tab == HomeTab.Assistants) {
+                } else if (tab == HomeTab.Conversations) {
                     SectionHeader(
                         title = stringResource(tab.labelRes),
                         actions = {
-                            if (tab == HomeTab.Conversations) {
-                                HomeSortButton(filter, vm::setFilter)
-                                FilterChip(
-                                    selected = filter.unreadOnly,
-                                    onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
-                                    label = { Text(stringResource(R.string.home_page_unread)) },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                FilterChip(
-                                    selected = filter.assistantId != null || filter.dates != null,
-                                    onClick = picker::open,
-                                    label = { Text(stringResource(R.string.home_page_filter)) },
-                                )
-                            }
-                            // 新建、复制和删除保留在助手管理页
-                            if (tab == HomeTab.Assistants) {
-                                IconButton(onClick = { navController.navigate(Screen.Assistant) }) {
-                                    Icon(HugeIcons.UserSettings01, stringResource(R.string.assistant_page_title))
-                                }
-                            }
+                            HomeSortButton(filter, vm::setFilter)
+                            FilterChip(
+                                selected = filter.unreadOnly,
+                                onClick = { applyFilter(filter.copy(unreadOnly = !filter.unreadOnly)) },
+                                label = { Text(stringResource(R.string.home_page_unread)) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(
+                                selected = filter.filtered,
+                                onClick = picker::open,
+                                label = { Text(stringResource(R.string.home_page_filter)) },
+                            )
                         },
                     )
                 }
@@ -259,35 +260,26 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 when (HomeTab.entries[page]) {
                     HomeTab.Stats -> StatsPage(embedded = true)
 
-                    HomeTab.Conversations -> ConversationsTab(
-                        conversations = vm.conversations.collectAsLazyPagingItems(),
-                        filtered = filter.filtered,
-                        onLoadMore = if (filter.recentOnly && hasOlder) {
-                            { vm.setFilter(filter.copy(history = true)) }
-                        } else null,
-                        generatingIds = generatingIds,
-                        selectedId = selectedId,
+                    HomeTab.Conversations -> HomeConversationColumn(
+                        vm = vm,
                         settings = settings,
-                        listState = conversationListState,
+                        assistants = filteredAssistants,
+                        selectedAssistantId = selectedAssistantId,
+                        filter = filter,
+                        generatingIds = generatingIds,
+                        hasOlder = hasOlder,
+                        selectedConversationId = selectedId,
+                        selection = selection,
                         contentPadding = contentPadding,
-                        onClick = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
+                        onFilterChange = ::applyFilter,
+                        onOpenConversation = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
+                        onOpenAssistantSettings = { assistant ->
+                            navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
+                        },
+                        onOpenAssistantManagement = { navController.navigate(Screen.Assistant) },
                         onTogglePinned = vm::togglePinned,
                         onToggleArchive = vm::toggleArchive,
                         onRegenerateTitle = vm::regenerateTitle,
-                        selection = selection,
-                    )
-
-                    HomeTab.Assistants -> AssistantsTab(
-                        settings = settings,
-                        gridState = assistantGridState,
-                        contentPadding = contentPadding,
-                        onStartChat = { assistant ->
-                            navController.navigateToChat(Screen.Chat(Uuid.random().toString(), assistantId = assistant.id.toString()))
-                        },
-                        onEdit = { assistant ->
-                            navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
-                        },
-                        onMove = vm::moveAssistant,
                     )
 
                     HomeTab.Profile -> ProfilePage(embedded = true)
@@ -295,7 +287,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             }
 
             // 搜索栏下面那截内容往上滚时淡出去
-            if (tab == HomeTab.Conversations || tab == HomeTab.Assistants) {
+            if (tab == HomeTab.Conversations) {
                 val surface = MaterialTheme.colorScheme.surface
                 val clear = surface.copy(alpha = 0f)
                 Spacer(
@@ -315,16 +307,25 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             TextButton(onClick = { showDates = true }) { Text(stringResource(R.string.home_page_range)) }
             TextButton(onClick = {
                 picker.commit {
-                    applyFilter(HomeFilter(unreadOnly = filter.unreadOnly, byFolder = filter.byFolder, ascending = filter.ascending))
+                    applyFilter(
+                        filter.copy(
+                            assistantId = selectedAssistantId,
+                            assistantTagIds = emptySet(),
+                            folderId = null,
+                            unfiledOnly = false,
+                            dates = null,
+                            history = false,
+                        ),
+                    )
                 }
             }) { Text(stringResource(R.string.clear)) }
         },
     ) {
         ChatFolderPickerContent(
             state = picker,
-            assistants = settings.assistants,
-            currentAssistantId = filter.assistantId ?: settings.assistantId,
-            selectedAssistantId = filter.assistantId,
+            assistants = filteredAssistants,
+            currentAssistantId = selectedAssistantId ?: settings.assistantId,
+            selectedAssistantId = selectedAssistantId,
             currentFolderId = filter.folderId,
             allFolders = filter.folderId == null && !filter.unfiledOnly,
             foldersOfAssistant = vm::foldersOfAssistant,
@@ -333,6 +334,37 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             },
             onSelectFolder = { id, folder ->
                 applyFilter(filter.copy(assistantId = id, folderId = folder, unfiledOnly = folder == null))
+            },
+            headerContent = {
+                if (settings.assistantTags.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                        Text(
+                            text = stringResource(R.string.assistant_page_tags),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                        AssistantTagFilter(
+                            settings = settings,
+                            selectedTagIds = filter.assistantTagIds.map { it.toString() },
+                            onChange = { ids ->
+                                val selectedTags = ids.mapNotNull { Uuid.parseOrNull(it) }.toSet()
+                                val matching = settings.assistants.filterByTags(ids)
+                                val nextAssistantId = selectedAssistantId?.takeIf { current -> matching.any { it.id == current } }
+                                    ?: matching.firstOrNull()?.id
+                                applyFilter(
+                                    filter.copy(
+                                        assistantId = nextAssistantId,
+                                        assistantTagIds = selectedTags,
+                                        folderId = null,
+                                        unfiledOnly = false,
+                                    ),
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        )
+                    }
+                }
             },
         )
     }
@@ -377,6 +409,6 @@ private fun SectionHeader(
     }
 }
 
-// 跨过中点时页码和偏移量同时变化，合起来才是连续的位置。
-internal fun homeTabPosition(page: Int, offset: Float): Float =
-    (page + offset).coerceIn(0f, HomeTab.entries.lastIndex.toFloat())
+// 两侧按钮分别是统计与我的；会话页位于两者中间，位置随 Pager 连续插值。
+internal fun homeFabPosition(page: Int, offset: Float): Float =
+    (page + offset).coerceIn(0f, HomeTab.entries.lastIndex.toFloat()) / HomeTab.entries.lastIndex.toFloat()
