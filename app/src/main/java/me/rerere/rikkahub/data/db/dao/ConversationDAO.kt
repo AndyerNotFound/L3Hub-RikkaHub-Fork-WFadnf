@@ -25,6 +25,12 @@ interface ConversationDAO {
     @Query("SELECT assistant_id FROM conversationentity ORDER BY update_at DESC, create_at DESC LIMIT 1")
     fun getLatestConversationAssistantId(): Flow<String?>
 
+    @Query("SELECT id, assistant_id AS assistantId, sub_agent_state AS subAgentState FROM conversationentity WHERE is_archived = 0 AND id IN (:ids)")
+    fun observeUnarchivedOwners(ids: List<String>): Flow<List<ConversationOwner>>
+
+    @Query("SELECT id, assistant_id AS assistantId, sub_agent_state AS subAgentState FROM conversationentity WHERE is_archived = 0 AND sub_agent_state = :state")
+    fun observeSubAgentStateOwners(state: String): Flow<List<ConversationOwner>>
+
     @Query(
         """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
             create_at as createAt, update_at as updateAt, folder_id as folderId, preview
@@ -243,3 +249,5 @@ interface ConversationDAO {
 data class ConversationDayCount(val day: String, val count: Int)
 
 data class AssistantConversationCount(val assistantId: String, val count: Int)
+
+data class ConversationOwner(val id: String, val assistantId: String, val subAgentState: String)

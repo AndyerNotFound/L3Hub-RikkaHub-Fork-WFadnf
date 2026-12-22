@@ -12,12 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.R
@@ -52,9 +54,11 @@ internal fun HomeConversationColumn(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxSize()) {
+        val statuses by vm.assistantStatuses.collectAsStateWithLifecycle()
         HomeAssistantRail(
             assistants = assistants,
             selectedAssistantId = selectedAssistantId,
+            selectedStatus = statuses[selectedAssistantId],
             onClick = { assistant ->
                 if (assistant.id == selectedAssistantId) onOpenAssistantSettings(assistant)
                 else onFilterChange(filter.copy(assistantId = assistant.id, folderId = null, unfiledOnly = false))

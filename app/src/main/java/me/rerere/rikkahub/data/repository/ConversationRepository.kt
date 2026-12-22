@@ -12,6 +12,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -21,6 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.AppScope
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.db.AppDatabase
@@ -114,6 +116,23 @@ class ConversationRepository(
 
     fun getLatestConversationAssistantId(): Flow<Uuid?> =
         conversationDAO.getLatestConversationAssistantId().map { id -> id?.let { Uuid.parseOrNull(it) } }
+
+    // 只查有状态的会话，移动或归档时由 Room 更新归属。分批避免超过 SQLite 的绑定参数上限。
+    internal fun observeUnarchivedOwners(ids: Set<Uuid>): Flow<ConversationStatusOwners> {
+        val queries = ids.map { it.toString() }.chunked(900).map(conversationDAO::observeUnarchivedOwners) +
+            conversationDAO.observeSubAgentStateOwners(SUB_AGENT_STATE_FAILED)
+        return combine(queries) { batches ->
+            val owners = mutableMapOf<Uuid, Uuid>()
+            val subAgentFailed = mutableSetOf<Uuid>()
+            for (batch in batches) for (row in batch) {
+                val id = Uuid.parseOrNull(row.id) ?: continue
+                val owner = Uuid.parseOrNull(row.assistantId) ?: continue
+                owners[id] = owner
+                if (row.subAgentState == SUB_AGENT_STATE_FAILED) subAgentFailed += id
+            }
+            ConversationStatusOwners(owners, subAgentFailed)
+        }
+    }
 
     fun hasOlderChats(order: ConversationSortOrder, start: Long, assistantIds: Set<Uuid>) =
         conversationDAO.hasOlderChats(
@@ -821,6 +840,11 @@ data class LightConversationEntity(
     val updateAt: Long,
     val folderId: String = "",
     val preview: String = "",
+)
+
+internal data class ConversationStatusOwners(
+    val owners: Map<Uuid, Uuid>,
+    val subAgentFailed: Set<Uuid>,
 )
 
 data class ConversationPageResult(

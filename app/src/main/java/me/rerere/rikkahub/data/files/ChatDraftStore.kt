@@ -6,7 +6,10 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +32,35 @@ class ChatDraftStore(
     private val mutex = Mutex()
     // Only live editors override disk state. Never copy draft text into the list index.
     private val editing = MutableStateFlow<Map<Uuid, Boolean>>(emptyMap())
+    private val savedInputIds = MutableStateFlow<Set<Uuid>?>(null)
+
+    // Lazy, ID-only index: switching assistants must not reopen every chat or read drafts on the UI thread.
+    internal fun observeEditingIds(): Flow<Set<Uuid>> = flow {
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (savedInputIds.value == null) {
+                    savedInputIds.value = buildSet {
+                        for (file in dir.listFiles().orEmpty()) {
+                            if (file.extension != "json") continue
+                            val id = Uuid.parseOrNull(file.nameWithoutExtension) ?: continue
+                            if (read(file)?.hasInput() == true) add(id)
+                        }
+                    }
+                }
+            }
+        }
+        emitAll(combine(savedInputIds, editing) { saved, live ->
+            buildSet {
+                addAll(saved.orEmpty())
+                for ((id, active) in live) if (active) add(id) else remove(id)
+            }
+        })
+    }.distinctUntilChanged()
+
+    private fun updateSavedInputLocked(id: Uuid, active: Boolean) {
+        val saved = savedInputIds.value ?: return
+        if (active != (id in saved)) savedInputIds.value = if (active) saved + id else saved - id
+    }
 
     internal fun observeEditing(id: Uuid): Flow<Boolean> = editing
         .map { it[id] }
@@ -56,6 +88,7 @@ class ChatDraftStore(
             val file = fileOf(conversationId)
             if (draft.isEmpty()) {
                 file.delete()
+                updateSavedInputLocked(conversationId, false)
                 return@withLock
             }
             dir.mkdirs()
@@ -66,6 +99,7 @@ class ChatDraftStore(
                 file.delete()
                 tmp.renameTo(file)
             }
+            updateSavedInputLocked(conversationId, draft.hasInput() && file.exists())
         }
     }
 
@@ -95,6 +129,7 @@ class ChatDraftStore(
         val urls = draft?.ownedFileUrls().orEmpty()
         if (urls.isNotEmpty()) filesManager.deleteChatFiles(urls.map { it.toUri() })
         file.delete()
+        updateSavedInputLocked(conversationId, false)
     }
 
     private fun read(file: File): ChatDraft? {

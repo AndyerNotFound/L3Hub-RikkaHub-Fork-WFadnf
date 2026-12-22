@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -418,15 +415,12 @@ internal fun HomeConversationHeader(
                         modifier = Modifier.weight(1f),
                     )
                     HomeSortButton(filter, onFilterChange)
-                    HomeFilterChip(
+                    HomeUnreadButton(
                         selected = filter.unreadOnly,
-                        label = stringResource(R.string.home_page_unread),
                         onClick = { onFilterChange(filter.copy(unreadOnly = !filter.unreadOnly)) },
                     )
-                    Spacer(Modifier.width(8.dp))
-                    HomeFilterChip(
+                    HomeFilterButton(
                         selected = filter.filtered,
-                        label = stringResource(R.string.home_page_filter),
                         onClick = onOpenFilter,
                     )
                 }

@@ -3,25 +3,34 @@ package me.rerere.rikkahub.ui.pages.home
 import android.app.Application
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.uuid.Uuid
 
@@ -33,6 +42,7 @@ class HomeAssistantRailTest {
 
     private val first = Assistant(name = "Alpha")
     private val second = Assistant(name = "Beta")
+    private val context = RuntimeEnvironment.getApplication()
 
     @Test
     fun clickAndLongPressDispatchAssistantActions() {
@@ -60,6 +70,42 @@ class HomeAssistantRailTest {
             assertEquals(listOf(second.id), clicks)
             assertEquals(listOf(first.id), longClicks)
         }
+        compose.onNodeWithTag("homeAssistantIndicator").assertExists()
+    }
+
+    @Test
+    fun badgeOnlyMarksSelectedAvatarAndHidesIdleAndArchivedStates() {
+        var status by mutableStateOf<ChatStatus?>(ChatStatus.Awaiting)
+        compose.setContent {
+            MaterialTheme(motionScheme = SnapTestMotionScheme) {
+                CompositionLocalProvider(LocalAnimationsEnabled provides false) {
+                    HomeAssistantRail(
+                        assistants = listOf(first, second),
+                        selectedAssistantId = first.id,
+                        onClick = {},
+                        onLongClick = {},
+                        selectedStatus = status,
+                        modifier = Modifier.size(72.dp, 240.dp),
+                    )
+                }
+            }
+        }
+
+        val awaiting = context.getString(R.string.approval_notices)
+        compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(1)
+
+        compose.runOnIdle { status = ChatStatus.Done }
+        compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(context.getString(R.string.floating_chat_status_done)).assertCountEquals(0)
+
+        compose.runOnIdle { status = ChatStatus.Archived }
+        compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(0)
+
+        compose.runOnIdle { status = ChatStatus.Editing }
+        compose.onAllNodesWithContentDescription(context.getString(R.string.editing)).assertCountEquals(1)
+
+        compose.runOnIdle { status = null }
+        compose.onAllNodesWithContentDescription(context.getString(R.string.editing)).assertCountEquals(0)
     }
 
     @Test

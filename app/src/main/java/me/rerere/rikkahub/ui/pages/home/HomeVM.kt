@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -75,6 +76,7 @@ class HomeVM(
     private val conversationRepo: ConversationRepository,
     private val chatService: ChatService,
     private val folderRepository: FolderRepository,
+    draftStore: ChatDraftStore,
 ) : ViewModel() {
     private val selection = MutableStateFlow(HomeFilter())
     private val assistants = settingsStore.settingsFlow.map { it.assistants }.distinctUntilChanged()
@@ -169,6 +171,22 @@ class HomeVM(
     val generatingIds: StateFlow<Set<Uuid>> = chatService.getConversationJobs()
         .map { it.keys }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    // Not tied to the loaded page, visibility of a row, or the current folder/date filter.
+    internal val assistantStatuses = combine(
+        approvals.pending, chatService.errors, generatingIds, draftStore.observeEditingIds(),
+    ) { pending, errors, running, editing ->
+        HomeAssistantStatus(
+            awaiting = pending.mapTo(mutableSetOf()) { it.conversationId },
+            failed = currentHomeFailures(errors, chatService::generationStartIfLoaded),
+            running = running,
+            editing = editing,
+        )
+    }.distinctUntilChanged().flatMapLatest { status ->
+        conversationRepo.observeUnarchivedOwners(status.ids).map { owners ->
+            status.copy(failed = status.failed + owners.subAgentFailed).byAssistant(owners.owners)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun togglePinned(conversation: Conversation) {
         viewModelScope.launch { chatService.toggleConversationPinned(conversation.id) }

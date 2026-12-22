@@ -1,19 +1,21 @@
 package me.rerere.rikkahub.ui.pages.home
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -24,15 +26,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -61,12 +68,14 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.pages.chat.ConversationMenu
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
-import me.rerere.rikkahub.ui.pages.chat.ConversationToggle
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.rikkahub.ui.pages.chat.ConversationBadgeIcon
 import me.rerere.rikkahub.ui.pages.chat.ConversationListItem
 import me.rerere.rikkahub.ui.pages.chat.conversationBadge
+import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.toLocalString
 
 /** 会话 tab：全部会话平铺成 IM 式的行，按置顶 / 日期加小标题 */
@@ -88,6 +97,12 @@ internal fun ConversationsTab(
 ) {
     val itemFadeSpec = rememberEffectsSpec<Float>()
     val itemPlacementSpec = rememberOffsetSpec()
+    // One clock for the whole list, including rows that scroll into view mid-transition.
+    val selectionProgress = animateFloatAsState(
+        targetValue = if (selection.active) 1f else 0f,
+        animationSpec = rememberSlideSpec(),
+        label = "homeSelectionSlide",
+    )
     if (selection.active) {
         val snapshot = conversations.itemSnapshotList
         LaunchedEffect(snapshot) {
@@ -144,13 +159,15 @@ internal fun ConversationsTab(
                 )
 
                 is ConversationListItem.Item -> {
-                    ConversationRow(
+                    HomeConversationRow(
                         conversation = item.conversation,
                         settings = settings,
                         generating = item.conversation.id in generatingIds,
+                        badge = conversationBadge(item.conversation, item.conversation.id in generatingIds),
                         selected = item.conversation.id.toString() == selectedId,
                         onOpen = { onClick(item.conversation) },
                         selection = selection,
+                        selectionProgress = selectionProgress,
                         onTogglePinned = onTogglePinned,
                         onToggleArchive = onToggleArchive,
                         onRegenerateTitle = onRegenerateTitle,
@@ -200,13 +217,15 @@ private fun GroupHeader(
 }
 
 @Composable
-private fun ConversationRow(
+internal fun HomeConversationRow(
     conversation: Conversation,
     settings: Settings,
     generating: Boolean,
+    badge: ChatStatus,
     selected: Boolean,
     onOpen: () -> Unit,
     selection: ConversationSelection,
+    selectionProgress: State<Float>,
     onTogglePinned: (Conversation) -> Unit,
     onToggleArchive: (Conversation) -> Unit,
     onRegenerateTitle: (Conversation) -> Unit,
@@ -217,79 +236,114 @@ private fun ConversationRow(
     val assistantName = assistant?.name?.ifBlank { null }
         ?: stringResource(R.string.assistant_page_default_assistant)
 
-    val onClick = onOpen
     val selecting = selection.active
     val checked = conversation.id in selection
     val toggle = { selection.toggle(conversation) }
-    Box(modifier = modifier) {
-        ListItem(
-            selected = if (selecting) checked else selected,
-            onClick = if (selecting) toggle else onClick,
-            onLongClick = { if (selecting) toggle() else showMenu = true },
-            colors = ListItemDefaults.colors(
-                containerColor = Color.Transparent,
-                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            ),
-            leadingContent = if (selecting) {
-                { ConversationToggle(checked, toggle) }
-            } else null,
-            supportingContent = {
-                // 「助手名: 最后一条消息」；正在回复时消息换成提示，还没有消息时只显示助手名
-                val nameColor = MaterialTheme.colorScheme.onSurface
-                val generatingColor = MaterialTheme.colorScheme.primary
-                val replyingText = stringResource(R.string.home_page_replying)
-                val text = remember(assistantName, conversation.preview, generating, replyingText, nameColor, generatingColor) {
-                    buildAnnotatedString {
-                        val message = if (generating) replyingText else conversation.preview
-                        if (message.isEmpty()) {
-                            append(assistantName)
-                            return@buildAnnotatedString
-                        }
-                        withStyle(SpanStyle(color = nameColor, fontWeight = FontWeight.Medium)) {
-                            append(assistantName)
-                            append(": ")
-                        }
-                        if (generating) {
-                            withStyle(SpanStyle(color = generatingColor)) { append(message) }
-                        } else {
-                            append(message)
-                        }
+    val highlighted = if (selecting) checked else selected
+    val color by motionColorAsState(
+        if (highlighted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        label = "homeRowHighlight",
+    )
+    val progress = selectionProgress.value
+    Box(modifier = modifier.clipToBounds()) {
+        // No leading slot: its built-in spacing would jump on the first and last frame.
+        // Only the start inset moves; the timestamp and the full-row hit target stay put.
+        val contentPadding = ListItemDefaults.ContentPadding + PaddingValues(start = 40.dp * progress)
+        val colors = ListItemDefaults.colors(containerColor = color)
+        val supporting: @Composable () -> Unit = {
+            // 「助手名: 最后一条消息」；正在回复时消息换成提示，还没有消息时只显示助手名
+            val nameColor = MaterialTheme.colorScheme.onSurface
+            val generatingColor = MaterialTheme.colorScheme.primary
+            val replyingText = stringResource(R.string.home_page_replying)
+            val text = remember(assistantName, conversation.preview, generating, replyingText, nameColor, generatingColor) {
+                buildAnnotatedString {
+                    val message = if (generating) replyingText else conversation.preview
+                    if (message.isEmpty()) {
+                        append(assistantName)
+                        return@buildAnnotatedString
+                    }
+                    withStyle(SpanStyle(color = nameColor, fontWeight = FontWeight.Medium)) {
+                        append(assistantName)
+                        append(": ")
+                    }
+                    if (generating) {
+                        withStyle(SpanStyle(color = generatingColor)) { append(message) }
+                    } else {
+                        append(message)
                     }
                 }
-                Text(
-                    text = text,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            trailingContent = {
-                Text(
-                    // 和分组依据保持一致：按创建时间排序时显示创建时间
-                    text = when (settings.displaySetting.conversationSortOrder) {
-                        ConversationSortOrder.CREATE_TIME -> conversation.createAt
-                        ConversationSortOrder.UPDATE_TIME -> conversation.updateAt
-                    }.toConversationTime(conversation.isPinned),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            }
+            Text(
+                text = text,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val trailing: @Composable () -> Unit = {
+            Text(
+                // 和分组依据保持一致：按创建时间排序时显示创建时间
+                text = when (settings.displaySetting.conversationSortOrder) {
+                    ConversationSortOrder.CREATE_TIME -> conversation.createAt
+                    ConversationSortOrder.UPDATE_TIME -> conversation.updateAt
+                }.toConversationTime(conversation.isPinned),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val content: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 ConversationBadgeIcon(
-                    conversationBadge(conversation, generating), Modifier.padding(end = 6.dp),
+                    badge, Modifier.padding(end = 6.dp),
                 )
                 Text(
                     text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
                     style = MaterialTheme.typography.titleMedium,
                     // 正在回复的会话加粗，相当于 IM 里的未读
                     fontWeight = if (generating) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.testTag("homeConversationTitle"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (selecting) {
+            ListItem(
+                checked = checked,
+                onCheckedChange = { toggle() },
+                onLongClick = toggle,
+                modifier = Modifier.testTag("homeConversationRow"),
+                contentPadding = contentPadding,
+                colors = colors,
+                supportingContent = supporting,
+                trailingContent = trailing,
+                content = content,
+            )
+        } else {
+            ListItem(
+                selected = selected,
+                onClick = onOpen,
+                onLongClick = { showMenu = true },
+                modifier = Modifier.testTag("homeConversationRow"),
+                contentPadding = contentPadding,
+                colors = colors,
+                supportingContent = supporting,
+                trailingContent = trailing,
+                content = content,
+            )
+        }
+
+        if (progress > 0f) {
+            // The row owns the gesture and announces one checkbox, not two separate controls.
+            Checkbox(
+                checked = checked,
+                onCheckedChange = null,
+                modifier = Modifier.align(Alignment.CenterStart)
+                    .offset(x = 14.dp - 40.dp * (1f - progress))
+                    .graphicsLayer { alpha = progress }
+                    .testTag("homeConversationCheckbox")
+                    .clearAndSetSemantics {},
+            )
         }
 
         ConversationMenu(

@@ -1,105 +1,170 @@
 package me.rerere.rikkahub.ui.pages.home
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.Clock01
+import me.rerere.hugeicons.stroke.Filter
 import me.rerere.hugeicons.stroke.Folder01
+import me.rerere.hugeicons.stroke.Notification01
+import me.rerere.hugeicons.stroke.NotificationOff01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.AnimatedDatePickerDialog
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.modifier.MotionScrollSwap
+import me.rerere.rikkahub.ui.theme.motionColorAsState
+import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.ui.components.rememberDialogDismiss
 
 @Composable
-internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) {
-    Row(
-        modifier = Modifier.size(48.dp).clip(CircleShape).combinedClickable(
-            role = Role.Button,
-            onClick = { onChange(filter.copy(byFolder = !filter.byFolder)) },
-            onLongClickLabel = stringResource(R.string.home_page_reverse),
-            onLongClick = { onChange(filter.copy(ascending = !filter.ascending)) },
-        ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+internal fun HomeIconButton(
+    onClick: () -> Unit,
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = IconButtonDefaults.standardShape
+    val colors = IconButtonDefaults.iconButtonColors()
+    val contentColor by motionColorAsState(
+        targetValue = when (selected) {
+            true -> MaterialTheme.colorScheme.primary
+            else -> colors.contentColor(enabled = true)
+        },
+        label = "homeIconButtonColor",
+    )
+    val interaction = if (onLongClick != null) Modifier.combinedClickable(
+        interactionSource = interactionSource,
+        indication = ripple(focusRingShape = shape),
+        role = if (selected != null) Role.Checkbox else Role.Button,
+        onClick = onClick,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick,
+    ) else Modifier.clickable(
+        interactionSource = interactionSource,
+        indication = ripple(focusRingShape = shape),
+        role = Role.Button,
+        onClick = onClick,
+    )
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .size(IconButtonDefaults.smallContainerSize())
+            .clip(shape)
+            .background(colors.containerColor(enabled = true))
+            .then(interaction)
+            .semantics {
+                contentDescription = label
+                if (selected != null) {
+                    role = Role.Checkbox
+                    this.selected = selected
+                }
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Crossfade(
-            targetState = filter.byFolder,
-            animationSpec = rememberEffectsSpec<Float>(),
-            label = "homeSortIcon",
-        ) { byFolder ->
-            Icon(
-                if (byFolder) HugeIcons.Folder01 else HugeIcons.Clock01,
-                stringResource(if (byFolder) R.string.home_page_by_folder else R.string.home_page_by_time),
-                Modifier.size(21.dp),
-            )
+        // Standard icon button: no tonal fill or chip outline, so adjacent controls match.
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            MotionScrollSwap(
+                targetState = icon,
+                enterTravel = 8.dp,
+                contentAlignment = Alignment.Center,
+                label = "homeIconButtonContent",
+            ) { glyph ->
+                Icon(glyph, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
         }
+    }
+}
+
+@Composable
+internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) {
+    val byFolder = filter.byFolder
+    val ascending = filter.ascending
+    val label = stringResource(if (byFolder) R.string.home_page_by_folder else R.string.home_page_by_time) +
+        " · " + stringResource(if (ascending) R.string.home_page_ascending else R.string.home_page_descending)
+    Box(Modifier.minimumInteractiveComponentSize()) {
+        HomeIconButton(
+            onClick = { onChange(filter.copy(byFolder = !byFolder)) },
+            label = label,
+            icon = if (byFolder) HugeIcons.Folder01 else HugeIcons.Clock01,
+            modifier = Modifier.testTag("homeSortButton"),
+            onLongClick = { onChange(filter.copy(ascending = !ascending)) },
+            onLongClickLabel = stringResource(R.string.home_page_reverse),
+        )
         val arrowRotation by animateFloatAsState(
-            targetValue = if (filter.ascending) 180f else 0f,
-            animationSpec = rememberSpatialSpec<Float>(),
+            targetValue = if (ascending) 180f else 0f,
+            animationSpec = rememberFastSpatialSpec<Float>(),
             label = "homeSortArrow",
         )
+        // The direction rides on the standard glyph instead of occupying a second icon button.
         Icon(
             HugeIcons.ArrowDown01,
-            stringResource(if (filter.ascending) R.string.home_page_ascending else R.string.home_page_descending),
-            Modifier.size(15.dp).rotate(arrowRotation),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.Center).offset(x = 9.dp, y = 9.dp)
+                .size(14.dp).rotate(arrowRotation),
         )
     }
 }
 
 @Composable
-internal fun HomeFilterChip(selected: Boolean, label: String, onClick: () -> Unit) {
-    val progress by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = rememberEffectsSpec(),
-        label = "homeFilterSelection",
-    )
-    val defaults = FilterChipDefaults.filterChipColors()
-    val fill = defaults.selectedContainerColor
-    val container = fill.copy(alpha = fill.alpha * progress)
-    val text = lerp(defaults.labelColor, defaults.selectedLabelColor, progress)
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    // 两种状态用同一帧颜色，选中语义和点击反馈仍由 FilterChip 立即更新。
-    FilterChip(
-        selected = selected,
+internal fun HomeUnreadButton(selected: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.home_page_unread)
+    val icon = if (selected) HugeIcons.Notification01 else HugeIcons.NotificationOff01
+    HomeIconButton(
         onClick = onClick,
-        label = { Text(label) },
-        colors = defaults.copy(
-            containerColor = container,
-            selectedContainerColor = container,
-            labelColor = text,
-            selectedLabelColor = text,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = false,
-            borderColor = outline.copy(alpha = outline.alpha * (1f - progress)),
-        ),
+        label = label,
+        icon = icon,
+        selected = selected,
+        modifier = Modifier.testTag("homeUnreadButton"),
+    )
+}
+
+@Composable
+internal fun HomeFilterButton(selected: Boolean, onClick: () -> Unit) {
+    HomeIconButton(
+        onClick = onClick,
+        label = stringResource(R.string.home_page_filter),
+        icon = HugeIcons.Filter,
+        selected = selected,
+        modifier = Modifier.testTag("homeFilterButton"),
     )
 }
 
