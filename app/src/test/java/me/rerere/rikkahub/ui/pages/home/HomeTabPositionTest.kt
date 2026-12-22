@@ -20,6 +20,23 @@ class HomeTabPositionTest {
     }
 
     @Test
+    fun backgroundAndPageMotionStayContinuousWhenTheNearestPageChanges() {
+        for (side in listOf(0, 2)) {
+            val direction = (side - 1).toFloat()
+            for (page in 0..2) {
+                val fromCenter = homePageDistance(1, direction * 0.5f, page)
+                val fromSide = homePageDistance(side, -direction * 0.5f, page)
+                assertEquals(fromCenter, fromSide, 0f)
+                assertEquals(if (page == side || page == 1) 0.5f else 1f, fromCenter, 0f)
+            }
+            assertEquals(0f, homePageDistance(side, 0f, side), 0f)
+            assertEquals(1f, homePageDistance(side, 0f, 1), 0f)
+            assertEquals(0.25f, homePageDistance(1, 0.25f * direction, 1), 0f)
+            assertEquals(0.75f, homePageDistance(side, -0.25f * direction, 1), 0f)
+        }
+    }
+
+    @Test
     fun staysInsideTheTwoFabWingsAtEdges() {
         assertEquals(0f, homeFabPosition(0, -0.1f), 0f)
         assertEquals(1f, homeFabPosition(2, 0.1f), 0f)

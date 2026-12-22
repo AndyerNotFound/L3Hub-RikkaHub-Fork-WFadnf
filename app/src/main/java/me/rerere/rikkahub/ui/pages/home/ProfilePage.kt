@@ -105,7 +105,7 @@ fun ProfilePage(vm: ProfileVM = koinViewModel(), embedded: Boolean = false) {
                 )
             }
         },
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = if (embedded) Color.Transparent else CustomColors.topBarColors.containerColor,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
     ) { contentPadding ->
     LazyColumn(

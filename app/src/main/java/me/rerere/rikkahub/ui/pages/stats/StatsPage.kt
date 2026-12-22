@@ -120,13 +120,13 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val scope = rememberCoroutineScope()
-    val graphicsLayer = rememberGraphicsLayer()
+    val graphicsLayer = if (embedded) null else rememberGraphicsLayer()
     var showExportDialog by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
 
     fun export(pdf: Boolean) {
         showExportDialog = false
-        if (exporting) return
+        if (exporting || graphicsLayer == null) return
         exporting = true
         scope.launch {
             runCatching {
@@ -164,14 +164,8 @@ fun StatsPage(vm: StatsVM = koinViewModel(), embedded: Boolean = false) {
         )
     }
     if (embedded) {
-        // 嵌在首页 Pager 里时也要让页面自己的底色铺到导航栏和 FAB 条后面，避免切换 tab 露出色带。
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(CustomColors.topBarColors.containerColor),
-        ) {
-            content(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), FabStripHeight)
-        }
+        // 首页统一绘制底色，图表和系统栏留白都透出同一层背景。
+        content(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), FabStripHeight)
     } else {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -251,21 +245,24 @@ private fun StatsContent(
     usageLoading: Boolean,
     onRangeChange: (UsageRange) -> Unit,
     onCustomRangeChange: (ClosedRange<LocalDate>) -> Unit,
-    graphicsLayer: GraphicsLayer,
+    graphicsLayer: GraphicsLayer?,
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
+    // 只有独立统计页需要录制带实色背景的导出图。
+    val exportLayer = if (graphicsLayer == null) Modifier else Modifier
+        .drawWithContent {
+            graphicsLayer.record { this@drawWithContent.drawContent() }
+            drawLayer(graphicsLayer)
+        }
+        .background(CustomColors.topBarColors.containerColor)
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawWithContent {
-                    graphicsLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(graphicsLayer)
-                }
-                .background(CustomColors.topBarColors.containerColor)
+                .then(exportLayer)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.home
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
@@ -31,7 +31,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -41,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moriafly.salt.ui.sheet.SheetDetent
 import java.time.ZonedDateTime
+import kotlin.math.absoluteValue
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,7 +78,10 @@ import me.rerere.rikkahub.ui.pages.chat.ConversationDialogs
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelectionBar
 import me.rerere.rikkahub.ui.pages.stats.StatsPage
+import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
@@ -144,8 +152,9 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         if (next != filter) vm.setFilter(next)
     }
 
+    val tabSlideSpec = rememberSlideSpec<Float>()
     fun showTab(target: HomeTab) {
-        scope.launch { pager.animateScrollToPage(target.ordinal) }
+        scope.launch { pager.animateScrollToPage(target.ordinal, animationSpec = tabSlideSpec) }
     }
 
     val fabReveal = LocalNewChatReveal.current
@@ -227,63 +236,74 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         ),
     )
 
+    val surface = MaterialTheme.colorScheme.surface
+    val sideSurface = CustomColors.topBarColors.containerColor
+    val animated = motionAnimationsEnabled()
+    // 分页和顶栏遮罩在绘制时读同一进度，拖到一半反向时也不会换底色。
+    val backgroundColor = remember(pager, surface, sideSurface) {
+        { lerp(surface, sideSurface, pager.distanceFrom(HomeTab.Conversations.ordinal)) }
+    }
     HorizontalPager(
         state = pager,
         userScrollEnabled = !selecting,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().drawBehind { drawRect(backgroundColor()) },
         beyondViewportPageCount = 1,
     ) { page ->
-        when (HomeTab.entries[page]) {
-            HomeTab.Stats -> StatsPage(embedded = true)
+        Box(Modifier.fillMaxSize().homePageMotion(pager, page, animated)) {
+            when (HomeTab.entries[page]) {
+                HomeTab.Stats -> StatsPage(embedded = true)
 
-            // 顶栏与渐变随会话页一起滑动，拖过半页时不改变列表的顶部留白。
-            HomeTab.Conversations -> Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
-                topBar = {
-                    HomeConversationHeader(
-                        selection = selection,
-                        generatingIds = generatingIds,
-                        onPin = vm::togglePinned,
-                        onArchive = vm::toggleArchive,
-                        filter = filter,
-                        onFilterChange = ::applyFilter,
-                        onOpenFilter = picker::open,
-                    )
-                },
-            ) { innerPadding ->
-                Box(Modifier.fillMaxSize()) {
-                    val contentPadding = innerPadding
-                    HomeConversationColumn(
-                        vm = vm,
-                        settings = settings,
-                        assistants = filteredAssistants,
-                        selectedAssistantId = selectedAssistantId,
-                        filter = filter,
-                        generatingIds = generatingIds,
-                        hasOlder = hasOlder,
-                        selectedConversationId = selectedId,
-                        selection = selection,
-                        contentPadding = contentPadding,
-                        onFilterChange = ::applyFilter,
-                        onOpenConversation = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
-                        onOpenAssistantSettings = { assistant ->
-                            navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
-                        },
-                        onOpenAssistantManagement = { navController.navigate(Screen.Assistant) },
-                        onTogglePinned = vm::togglePinned,
-                        onToggleArchive = vm::toggleArchive,
-                        onRegenerateTitle = vm::regenerateTitle,
-                    )
-                    val surface = MaterialTheme.colorScheme.surface
-                    val clear = surface.copy(alpha = 0f)
-                    Spacer(
-                        Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 12.dp)
-                            .background(Brush.verticalGradient(0f to surface, 0.75f to surface, 1f to clear)),
-                    )
+                // 顶栏与渐变随会话页一起滑动，拖过半页时不改变列表的顶部留白。
+                HomeTab.Conversations -> Scaffold(
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    topBar = {
+                        HomeConversationHeader(
+                            selection = selection,
+                            generatingIds = generatingIds,
+                            onPin = vm::togglePinned,
+                            onArchive = vm::toggleArchive,
+                            filter = filter,
+                            onFilterChange = ::applyFilter,
+                            onOpenFilter = picker::open,
+                        )
+                    },
+                ) { innerPadding ->
+                    Box(Modifier.fillMaxSize()) {
+                        val contentPadding = innerPadding
+                        HomeConversationColumn(
+                            vm = vm,
+                            settings = settings,
+                            assistants = filteredAssistants,
+                            selectedAssistantId = selectedAssistantId,
+                            filter = filter,
+                            generatingIds = generatingIds,
+                            hasOlder = hasOlder,
+                            selectedConversationId = selectedId,
+                            selection = selection,
+                            contentPadding = contentPadding,
+                            onFilterChange = ::applyFilter,
+                            onOpenConversation = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
+                            onOpenAssistantSettings = { assistant ->
+                                navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
+                            },
+                            onOpenAssistantManagement = { navController.navigate(Screen.Assistant) },
+                            onTogglePinned = vm::togglePinned,
+                            onToggleArchive = vm::toggleArchive,
+                            onRegenerateTitle = vm::regenerateTitle,
+                        )
+                        Spacer(
+                            Modifier.fillMaxWidth().height(innerPadding.calculateTopPadding() + 12.dp)
+                                .drawBehind {
+                                    val color = backgroundColor()
+                                    drawRect(Brush.verticalGradient(0.75f to color, 1f to color.copy(alpha = 0f)))
+                                },
+                        )
+                    }
                 }
-            }
 
-            HomeTab.Profile -> ProfilePage(embedded = true)
+                HomeTab.Profile -> ProfilePage(embedded = true)
+            }
         }
     }
 
@@ -423,6 +443,21 @@ internal fun HomeConversationHeader(
         }
     }
 }
+
+private fun PagerState.distanceFrom(page: Int): Float =
+    homePageDistance(currentPage, currentPageOffsetFraction, page)
+
+internal fun homePageDistance(current: Int, offset: Float, page: Int): Float =
+    (current - page + offset).absoluteValue.coerceAtMost(1f)
+
+private fun Modifier.homePageMotion(pager: PagerState, page: Int, animated: Boolean): Modifier =
+    if (!animated) this else graphicsLayer {
+        // 保留 Pager 的原生位移；页面越靠近中心越清晰，半程时两侧都仍可读。
+        val distance = pager.distanceFrom(page)
+        alpha = 1f - distance * distance
+        scaleX = 1f - 0.04f * distance
+        scaleY = scaleX
+    }
 
 // 两侧按钮分别是统计与我的；会话页位于两者中间，位置随 Pager 连续插值。
 internal fun homeFabPosition(page: Int, offset: Float): Float =
