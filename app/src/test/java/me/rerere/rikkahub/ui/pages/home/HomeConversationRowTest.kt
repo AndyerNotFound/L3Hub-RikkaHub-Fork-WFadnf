@@ -27,8 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = [35], application = Application.class, qualifiers = "w480dp-h960dp-mdpi")
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h960dp-mdpi")
 class HomeConversationRowTest {
     @get:Rule
     val compose = createComposeRule()
