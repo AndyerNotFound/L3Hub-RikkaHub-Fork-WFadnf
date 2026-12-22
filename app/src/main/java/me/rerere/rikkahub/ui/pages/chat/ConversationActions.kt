@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 
 @Composable
 internal fun ConversationToggle(checked: Boolean, onToggle: () -> Unit) {
@@ -93,12 +95,20 @@ private fun ActionMenu(expanded: Boolean, dismiss: () -> Unit, buildGroups: Muta
 
 private fun pinAction(batch: ConversationBatch, onPin: (Conversation) -> Unit) = MenuAction(
     if (batch.pinned) R.string.unpin_chat else R.string.pin_chat,
-    { Icon(if (batch.pinned) HugeIcons.PinOff else HugeIcons.Pin, null) },
+    {
+        Crossfade(batch.pinned, animationSpec = rememberEffectsSpec(), label = "pinAction") { pinned ->
+            Icon(if (pinned) HugeIcons.PinOff else HugeIcons.Pin, null)
+        }
+    },
 ) { batch.pinChanges().forEach(onPin) }
 
 private fun archiveAction(batch: ConversationBatch, blocked: Boolean, onArchive: (Conversation) -> Unit) = MenuAction(
     archiveActionLabel(batch.archived, blocked),
-    { ArchiveMenuIcon(batch.archived) },
+    {
+        Crossfade(batch.archived, animationSpec = rememberEffectsSpec(), label = "archiveAction") { archived ->
+            ArchiveMenuIcon(archived)
+        }
+    },
     enabled = !blocked,
 ) { batch.archiveChanges().forEach(onArchive) }
 
@@ -164,9 +174,10 @@ internal fun ConversationSelectionBar(
     generating: Collection<Uuid>,
     onPin: (Conversation) -> Unit,
     onArchive: (Conversation) -> Unit,
+    batch: ConversationBatch? = selection.batch,
 ) {
-    val batch = selection.batch ?: return
-    BackHandler(enabled = selection.pending == null, onBack = selection::clear)
+    batch ?: return
+    BackHandler(enabled = selection.active && selection.pending == null, onBack = selection::clear)
     var expanded by remember { mutableStateOf(false) }
     val pin = pinAction(batch, onPin)
     val archive = archiveAction(batch, batch.blockedBy(generating), onArchive)
@@ -189,7 +200,7 @@ internal fun ConversationSelectionBar(
                     IconButton(onClick = { expanded = true }) {
                         Icon(HugeIcons.MoreVertical, stringResource(R.string.more_options))
                     }
-                    ActionMenu(expanded, { expanded = false }) {
+                    ActionMenu(expanded && selection.active, { expanded = false }) {
                         add(listOf(MenuAction(pin.label, pin.icon) {
                             pin.perform()
                             selection.clear()

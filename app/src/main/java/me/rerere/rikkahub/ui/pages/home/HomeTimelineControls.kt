@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,37 @@ internal fun HomeSortButton(filter: HomeFilter, onChange: (HomeFilter) -> Unit) 
             Modifier.size(15.dp).rotate(arrowRotation),
         )
     }
+}
+
+@Composable
+internal fun HomeFilterChip(selected: Boolean, label: String, onClick: () -> Unit) {
+    val progress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = rememberEffectsSpec(),
+        label = "homeFilterSelection",
+    )
+    val defaults = FilterChipDefaults.filterChipColors()
+    val fill = defaults.selectedContainerColor
+    val container = fill.copy(alpha = fill.alpha * progress)
+    val text = lerp(defaults.labelColor, defaults.selectedLabelColor, progress)
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    // 两种状态用同一帧颜色，选中语义和点击反馈仍由 FilterChip 立即更新。
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = defaults.copy(
+            containerColor = container,
+            selectedContainerColor = container,
+            labelColor = text,
+            selectedLabelColor = text,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = false,
+            borderColor = outline.copy(alpha = outline.alpha * (1f - progress)),
+        ),
+    )
 }
 
 // Material 以 UTC 零点编码日期；只有查询边界才使用设备时区。

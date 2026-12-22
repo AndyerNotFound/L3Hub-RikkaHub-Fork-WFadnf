@@ -2706,7 +2706,6 @@
   <string name="home_page_replying">Antwortet…</string>
   <string name="home_page_empty_hint">Tippe unten rechts auf die Schaltfläche, um deinen ersten Chat zu starten</string>
   <string name="home_page_detail_placeholder">Wähle einen Chat aus, um zu beginnen</string>
-  <string name="home_page_choose_assistant">Wähle einen Assistenten</string>
   <string name="profile_page_tools">Tools</string>
   <string name="chat_page_select_messages_to_export">Nachrichten zum Exportieren auswählen</string>
   <string name="chat_page_open_conversation_list">Unterhaltungsliste</string>

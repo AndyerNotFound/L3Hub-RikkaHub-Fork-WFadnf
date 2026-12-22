@@ -87,8 +87,7 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         home = UI / "pages/home"
         page = (home / "HomePage.kt").read_text()
         self.assertIn("navController.navigateToChat(Screen.Chat(row.id.toString()))", page)
-        self.assertIn("navigateToChatPage(navController, chatId, assistantId = only.id)", page)
-        self.assertIn("navigateToChatPage(navController, assistantId = assistant.id)", page)
+        self.assertIn("navigateToChatPage(navController, chatId, assistantId = selectedAssistantId)", page)
         for source in home.glob("*.kt"):
             self.assertNotIn("HomeChatActivity.intentFor", source.read_text())
 

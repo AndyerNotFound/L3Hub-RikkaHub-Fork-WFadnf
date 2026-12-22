@@ -18,7 +18,7 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("HomeTab.Profile -> HugeIcons.ArrowLeft01", page)
         self.assertIn("if (tab == HomeTab.Conversations) newConversation()", fab)
         self.assertIn("else showTab(HomeTab.Conversations)", fab)
-        self.assertIn("showAssistantPicker = true", page)
+        self.assertNotIn("NewChatAssistantSheet", page)
         self.assertIn("highlight = highlight", fab)
 
         sides = fab.split("sides = listOf(", 1)[1].split("wheel = listOf(", 1)[0]
@@ -46,7 +46,9 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("initialPage = HomeTab.Conversations.ordinal", page)
         # 统计和我的保持整页视图；助手头像栏嵌在会话页，而非独立 Pager 页面。
         self.assertIn("HomeTab.Stats -> StatsPage(embedded = true)", page)
-        self.assertIn("HomeTab.Conversations -> HomeConversationColumn(", page)
+        conversations = page.split("HomeTab.Conversations -> Scaffold(", 1)[1].split("HomeTab.Profile ->", 1)[0]
+        self.assertIn("HomeConversationHeader(", conversations)
+        self.assertIn("HomeConversationColumn(", conversations)
         self.assertIn("HomeTab.Profile -> ProfilePage(embedded = true)", page)
         self.assertNotIn("Box(Modifier.fillMaxSize().padding(innerPadding))", page)
         self.assertIn("beyondViewportPageCount = 1", page)

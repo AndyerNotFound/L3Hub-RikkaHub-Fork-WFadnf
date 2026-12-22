@@ -2708,7 +2708,6 @@
   <string name="home_page_replying">Отвечает…</string>
   <string name="home_page_empty_hint">Нажмите кнопку в правом нижнем углу, чтобы начать первый чат.</string>
   <string name="home_page_detail_placeholder">Выберите чат, чтобы начать</string>
-  <string name="home_page_choose_assistant">Выберите ассистента</string>
   <string name="profile_page_tools">Инструменты</string>
   <string name="chat_page_select_messages_to_export">Выберите сообщения для экспорта</string>
   <string name="chat_page_open_conversation_list">Список чатов</string>
