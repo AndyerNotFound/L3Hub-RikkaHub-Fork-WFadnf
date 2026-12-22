@@ -113,7 +113,7 @@ class ConversationRepository(
     }
 
     fun getLatestConversationAssistantId(): Flow<Uuid?> =
-        conversationDAO.getLatestConversationAssistantId().map { Uuid.parseOrNull(it) }
+        conversationDAO.getLatestConversationAssistantId().map { id -> id?.let { Uuid.parseOrNull(it) } }
 
     fun hasOlderChats(order: ConversationSortOrder, start: Long, assistantIds: Set<Uuid>) =
         conversationDAO.hasOlderChats(
