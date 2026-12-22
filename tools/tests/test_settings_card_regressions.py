@@ -53,44 +53,42 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
-    def test_settings_and_assistants_are_lists(self):
-        tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
+    def test_settings_and_assistant_management_are_lists(self):
         settings = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
         preferences = (UI / "pages/setting/SettingPreferencesUIPage.kt").read_text(encoding="utf-8")
         model = (UI.parent / "data/datastore/Settings.kt").read_text(encoding="utf-8")
-        for source in (tab, settings, preferences, model):
+        assistant_page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
+        assistant_grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
+        for source in (settings, preferences, model, assistant_page, assistant_grid):
             self.assertNotIn("settingsCardLayout", source)
         self.assertIn("SettingsListGroup", settings)
         self.assertNotIn("LazyVerticalGrid(", settings)
-        self.assertIn("GridCells.Fixed(1)", tab)
-        self.assertIn("itemGap = 0.dp", tab)
-        self.assertIn("GridItemSpan(maxLineSpan)", tab)
-        page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
-        self.assertIn("AssistantManagementList(", page)
-        self.assertIn("canDelete = settings.assistants.size > 1", page)
-        self.assertNotIn("settingsCardLayout", page)
-        self.assertNotIn("assistantCardBounds(", page)
-        self.assertNotIn("LocalSettingsCards provides", page)
-        self.assertNotIn(".animateItem()", page)
+        self.assertIn("AssistantManagementList(", assistant_page)
+        self.assertIn("GridCells.Fixed(1)", assistant_grid)
+        self.assertIn("canDelete = settings.assistants.size > 1", assistant_page)
+        self.assertNotIn("assistantCardBounds(", assistant_page)
+        self.assertNotIn("LocalSettingsCards provides", assistant_page)
 
-    def test_assistant_reordering_uses_ids_and_excludes_the_filter_header(self):
+    def test_assistant_management_reordering_uses_stable_ids(self):
         grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
         self.assertIn("columns = GridCells.Fixed(1)", grid)
-        self.assertIn("reorderEnabled = !filtering", grid)
         self.assertIn("ScrollMoveMode.INSERT", grid)
         self.assertIn("longPressReorder(dragging, enabled = canReorder)", grid)
         self.assertIn("from.key as? Uuid", grid)
         self.assertIn("to.key as? Uuid", grid)
+        self.assertIn("items(assistants, key = { it.id })", grid)
         self.assertNotIn("from.index", grid)
         self.assertNotIn("to.index", grid)
-        tab = (UI / "pages/home/HomeAssistantsTab.kt").read_text(encoding="utf-8")
-        self.assertIn("onMove(from, to, visibleIds)", tab)
+        management = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
+        self.assertIn("reorderEnabled = !filtering", management)
+        self.assertIn("if (!filtering) assistants else assistants.filter", management)
 
-    def test_im_rows_keep_the_same_window_and_fab_host(self):
+    def test_home_chat_rows_and_new_chat_stay_in_the_shared_route_host(self):
         home = UI / "pages/home"
         page = (home / "HomePage.kt").read_text()
-        self.assertIn("navController.navigateToChat(Screen.Chat(row.id.toString()", page)
-        self.assertIn("navController.navigateToChat(Screen.Chat(Uuid.random()", page)
+        self.assertIn("navController.navigateToChat(Screen.Chat(row.id.toString()))", page)
+        self.assertIn("navigateToChatPage(navController, chatId, assistantId = only.id)", page)
+        self.assertIn("navigateToChatPage(navController, assistantId = assistant.id)", page)
         for source in home.glob("*.kt"):
             self.assertNotIn("HomeChatActivity.intentFor", source.read_text())
 

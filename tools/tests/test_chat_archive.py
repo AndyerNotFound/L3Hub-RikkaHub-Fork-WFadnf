@@ -43,17 +43,26 @@ class ChatArchiveTest(unittest.TestCase):
 
     def timeline(self, assistant=None, folder=None, unread=None, created=False,
                  start=0, end=100, ascending=False, by_folder=False):
-        ids = {f"id{i}": value for i, value in enumerate(unread or [])}
-        sql = query("getAllPaging").replace(":unreadIds", ",".join(":" + key for key in ids))
-        return self.db.execute(sql, dict(ids, assistantId=assistant, folderId=folder,
-                                         ascending=ascending, byFolder=by_folder, start=start, endExclusive=end,
-                                         unreadOnly=unread is not None, sortByCreateTime=created)).fetchall()
+        assistant_ids = [assistant] if assistant is not None else ["A", "B"]
+        assistant_params = {f"assistant{i}": value for i, value in enumerate(assistant_ids)}
+        unread_params = {f"unread{i}": value for i, value in enumerate(unread or [])}
+        sql = query("getAllPaging")
+        sql = sql.replace(":assistantIds", ",".join(":" + key for key in assistant_params) or "NULL")
+        sql = sql.replace(":unreadIds", ",".join(":" + key for key in unread_params))
+        params = dict(assistant_params, **unread_params)
+        params.update(folderId=folder, ascending=ascending, byFolder=by_folder, start=start,
+                      endExclusive=end, unreadOnly=unread is not None, sortByCreateTime=created)
+        return self.db.execute(sql, params).fetchall()
 
     def test_timeline_bounds_and_history(self):
         self.assertEqual([r["id"] for r in self.timeline(start=7, end=9)], ["other", "unfiled"])
         self.assertEqual([r["id"] for r in self.timeline(start=2, end=3, created=True)], ["active"])
         for start, expected in [(6, 0), (7, 1)]:
-            exists = self.db.execute(query("hasOlderChats"), dict(start=start, created=False)).fetchone()[0]
+            sql = query("hasOlderChats").replace(":assistantIds", ":assistant0, :assistant1")
+            exists = self.db.execute(
+                sql,
+                dict(start=start, created=False, assistant0="A", assistant1="B"),
+            ).fetchone()[0]
             self.assertEqual(exists, expected)
 
     def test_timeline_sort_keeps_pins_and_groups(self):

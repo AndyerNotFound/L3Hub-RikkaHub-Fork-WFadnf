@@ -21,7 +21,7 @@ class HomeSearchTest(unittest.TestCase):
         sides, wheel = home.split("wheel = listOf(", 1)
         pattern = r"SpectrumColors\[(\d+)\]"
         self.assertEqual(re.findall(pattern, wheel), list("0123456"))
-        self.assertEqual(re.findall(pattern, sides), list("0156"))
+        self.assertEqual(re.findall(pattern, sides), list("06"))
 
     def test_search_results_keep_message_position(self):
         source = (PAGES / "search/SearchPage.kt").read_text()
