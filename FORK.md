@@ -1211,21 +1211,21 @@ debug 里 dex 有 38 个、release 压缩后只剩 2 个，差的就是 R8。上
 
 1. 发正式版时更新 `app/build.gradle.kts` 的 `versionCode` / `versionName`，连同改动一起提交。
    同一版本的滚动测试包不必逐次改版本号。
-2. 推 tag：
+2. 按通道触发发布：
 
    ```bash
    # 正式版
    git tag v3.2.31 && git push origin v3.2.31
-   # Canary：把滚动 tag 挪到要发的提交
-   git tag -f Canary-Build && git push -f origin Canary-Build
+   # Canary：从最新 master 出包
+   gh workflow run build-apk.yml --ref master -f tag=Canary-Build
    ```
 
    Nightly 不需要手动推：`schedule` 每天 19:00 UTC（北京时间次日 03:00）自动构建，
-   构建成功后把 `Nightly-Build` 强推到当夜提交。要立刻出一版，也可以手动执行上面
-   `Canary-Build` 的写法，把 tag 换成 `Nightly-Build`。
+   构建成功后把 `Nightly-Build` 强推到当夜提交。要立刻出一版，也可以手动执行
+   `git tag -f Nightly-Build && git push -f origin Nightly-Build`。
 
-   手动 `workflow_dispatch` 时如果填了 tag，checkout 用的就是这个 tag 的提交，不会拿分支
-   HEAD 出的包挂到 tag 上；`gh release create` 带 `--verify-tag`，tag 不存在直接报错，
+   手动 `workflow_dispatch` 填 `Canary-Build` 时会先同步到 `master`，其他非空 tag 仍检出指定提交；
+   `gh release create` 带 `--verify-tag`，tag 不存在直接报错，
    不会现造一个。
 3. `build-apk.yml` 自动跑：checkout（含子模块）→ 核对 tag 与版本号 → pnpm 装 web-ui →
    `tools/build-apk.sh`（发布一律走 `:app:assembleGithubRelease`）→ 重命名产物 →
@@ -1252,14 +1252,11 @@ Release notes 由流程按「上一个 tag..本 tag」的提交自己生成—�
 
 ### Canary：固定 tag `Canary-Build`
 
-固定 tag `Canary-Build` 滚动指向要发的提交，重复使用同一个预发布页。新构建只追加文件，
-不清理旧资产（含原来的固定文件名），也不替换同名文件。上传成功才刷新说明，附本次下载链接。
+每次推送到 `master`，工作流自动创建或更新 `Canary-Build`，只同步标签，不出包。
+在 Actions → Build APK 手动填写 `Canary-Build` 或显式推送该标签时，先同步到最新 `master`，
+再按同步时的提交出包。构建期间标签可以继续前移，发布说明中的构建提交和对比链接对应本次 APK。
 
-出包只需把 tag 挪到要发的提交：
-
-```bash
-git tag -f Canary-Build && git push -f origin Canary-Build
-```
+预发布页只追加文件，不清理旧资产（含原来的固定文件名），也不替换同名文件。上传成功才刷新说明，附本次下载链接。
 
 文件名为 `LWA-v<版本>.canary-<运行序号>.<尝试次数>-arm64-v8a.apk`。
 例如 `L.3.4.0.1` 的工作流第 123 次运行重跑一次，产物为 `LWA-v3.4.0.1.canary-123.2-arm64-v8a.apk`。

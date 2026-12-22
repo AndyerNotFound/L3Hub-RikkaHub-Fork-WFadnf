@@ -2,7 +2,7 @@ name: Build APK
 
 # 所有发布通道使用 githubRelease，包名与签名一致，可覆盖安装。详见 FORK.md「发版」。
 #   vX.Y.Z / vX.Y.Z.W   → 正式版
-#   Canary-Build        → 预发布，滚动 tag，按构建追加资产
+#   Canary-Build        → tag 跟随 master，显式发布时追加预发布资产
 #   Nightly-Build       → 预发布，每日移动 tag 并替换同名资产
 #   vX.Y.Z-preview.N 等 → 兼容旧预发布 tag
 # 只有不填 tag 的手动构建可以选择独立的 githubDebug，不发布 Release。
@@ -23,6 +23,7 @@ on:
           - release
           - debug
   push:
+    branches: ['master']  # 只同步 Canary-Build，不触发 APK 构建
     tags: ['v*', 'Canary-Build', 'Nightly-Build']
   schedule:
     # 每天 19:00 UTC（北京时间次日 03:00）触发；GitHub 高峰期可能有十余分钟延迟。
@@ -34,7 +35,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 分支推送和显式发版共用一个写入点。排队或重跑时重新检出 master，避免旧事件回退 tag。
+  sync-canary:
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted &&
+       (github.ref == 'refs/heads/master' || github.ref == 'refs/tags/Canary-Build')) ||
+      inputs.tag == 'Canary-Build'
+    concurrency: sync-canary-tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        id: source
+        with:
+          ref: refs/heads/master
+          sparse-checkout: .github
+      # checkout 默认使用 GITHUB_TOKEN，推送 tag 不会递归触发构建。
+      - name: Sync Canary-Build
+        run: |
+          git push --force origin HEAD:refs/tags/Canary-Build
+
   build:
+    needs: sync-canary
+    # 其他通道跳过同步仍须构建；分支推送、删除 tag 或同步失败都不出包。
+    if: ${{ !cancelled() && !failure() && (github.event_name != 'push' || (github.ref_type == 'tag' && !github.event.deleted)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -42,8 +69,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # 手动触发并填写 tag 时，构建该 tag 指向的提交；否则分支 HEAD 的构建产物将挂载至该 tag
-          ref: ${{ inputs.tag || github.ref }}
+          # Canary 固定到刚同步的提交；其他手动发布仍检出指定 tag。
+          ref: ${{ needs.sync-canary.outputs.sha || inputs.tag || github.ref }}
           # 发布说明需通过 git log 获取上一个 tag 至本 tag 的提交，浅克隆无法满足
           fetch-depth: 0
           submodules: recursive
@@ -94,7 +121,7 @@ jobs:
             *) is_pre=true ;;
           esac
 
-          # 滚动通道不带版本号，始终指向最新构建；带版本号的 Canary 仍需校验格式，
+          # 滚动通道不带版本号；带版本号的 Canary 仍需校验格式，
           # 否则版本号核对会将其按其他 base 前缀匹配
           if [ "$channel" = "canary" ] && [ "$rolling" != "true" ] \
              && ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-canary\.[0-9]+$ ]]; then
@@ -127,9 +154,8 @@ jobs:
       - name: Check version against tag
         run: |
           set -euo pipefail
-          # Nightly 由 schedule 触发，远端 tag 尚未移动；先创建本地 tag，
-          # 使后续 tag 解析与 head 计算具有一致对象（推送在 Publish 前单独执行）
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+          # Canary 可能已随下一次推送前移，定时 Nightly 尚未推送；本地 tag 必须对应实际构建。
+          if [ "$TAG" = Canary-Build ] || [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             git tag -f "$TAG" HEAD
           fi
           if [ ! -f app/build.gradle.kts ]; then
@@ -481,7 +507,10 @@ jobs:
                 echo "- 本版仅包含内部改动（CI、构建与版本号），无影响使用的变化"
               fi
               echo
-              echo "**完整变更对比**：https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${TAG}"
+              # Canary 标签会先于下一次发版移动，对比链接固定到本次 APK 的提交。
+              target=$TAG
+              if [ "$TAG" = Canary-Build ]; then target=$head; fi
+              echo "**完整变更对比**：https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${target}"
             else
               echo "- 首个发布版本"
             fi

@@ -846,7 +846,7 @@
 | 通道 | tag | Release |
 | --- | --- | --- |
 | 正式版 | `v3.3.0.2`、`v3.3.0` | 正式 Release |
-| Canary | `Canary-Build` | 预发布，同一 Release 追加文件 |
+| Canary | `Canary-Build` | 标签自动跟随 `master`，显式发布时在同一 Release 追加文件 |
 | Nightly | `Nightly-Build` | 预发布，每夜替换文件 |
 | 旧预览 | `v3.3.0-preview.102` | 预发布，仅历史兼容 |
 
@@ -880,7 +880,7 @@
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | `ci.yml` | push 到任意分支 | JVM 单测；`Web UI typecheck` job 跑 `pnpm run typecheck` |
-| `build-apk.yml` | `v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动 | 校验 tag 与版本号、装 web-ui、出包、核对包名与签名、建 Release |
+| `build-apk.yml` | `master` 推送仅同步 Canary 标签；`v*` / `Canary-Build` / `Nightly-Build` tag、Nightly schedule、手动出包 | 校验 tag 与版本号、装 web-ui、出包、核对包名与签名、建 Release |
 | `build-datacenter.yml` | `DB-v*.*.*` tag 或手动 | 出数据中心 APK，核对 `versionName`，附 `libsimple.so` |
 | NDK 缓存 | — | `:terminal` 与 `:workspace` 的 CMake 需要 NDK 28.2.13676358（约 700MB），两个工作流都缓存；不缓存时现下，曾出现下载包损坏导致整轮失败 |
 

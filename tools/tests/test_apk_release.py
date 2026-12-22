@@ -67,9 +67,11 @@ class ApkReleaseTest(unittest.TestCase):
         self.git("tag", "v3.4.0.1")
         self.commit(406)
 
-    def git(self, *args: str) -> None:
-        subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid", *args],
-                       cwd=self.repo, env=self.env, check=True, capture_output=True)
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid", *args],
+            cwd=self.repo, env=self.env, check=True, capture_output=True, text=True,
+        ).stdout.strip()
 
     def commit(self, code: int) -> None:
         (self.repo / "app/build.gradle.kts").write_text(f'versionCode = {code}\nversionName = "L.3.4.0.1"\n')
@@ -169,6 +171,31 @@ class ApkReleaseTest(unittest.TestCase):
             self.assertNotIn('.sha256', WORKFLOW)
             self.assertIn(f'/releases/download/{self.env["TAG"]}/{apk}', (self.repo / "notes").read_text())
         return apk
+
+    def test_canary_sync_creates_and_moves_only_the_rolling_tag(self) -> None:
+        # Both commits already exist on the server when the workflow runs.
+        self.git("clone", "--bare", "--shared", "-q", ".", "origin.git")
+        self.git("remote", "add", "origin", "origin.git")
+        stable = self.git("rev-parse", "v3.4.0.1")
+        for code in (406, 407):
+            self.commit(code)
+            self.git("push", "origin", "HEAD:refs/heads/master")
+            self.step("Sync Canary-Build")
+            self.assertEqual(self.git("--git-dir=origin.git", "rev-parse", "Canary-Build"),
+                             self.git("rev-parse", "HEAD"))
+            self.assertEqual(self.git("--git-dir=origin.git", "rev-parse", "v3.4.0.1"), stable)
+
+    def test_canary_notes_use_the_built_commit_even_if_the_tag_moves(self) -> None:
+        built = self.git("rev-parse", "HEAD")
+        self.commit(407)
+        self.git("tag", "Canary-Build")
+        self.git("checkout", "--detach", built)
+        self.step("Resolve build parameters", GITHUB_EVENT_NAME="workflow_dispatch", INPUT_TAG="Canary-Build")
+        self.step("Check version against tag")
+        self.publish(123, 1)
+        notes = (self.repo / "notes").read_text()
+        self.assertIn(f"head={built} -->", notes)
+        self.assertIn(f"/compare/v3.4.0.1...{built}", notes)
 
     def test_canary_appends_even_on_rerun_and_fails_closed_on_collision(self) -> None:
         self.git("tag", "Canary-Build")
