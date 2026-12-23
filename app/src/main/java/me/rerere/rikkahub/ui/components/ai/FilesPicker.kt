@@ -64,7 +64,8 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.WorkspaceCwd
-import me.rerere.rikkahub.data.model.effectiveContextWindow
+import me.rerere.rikkahub.data.model.contextUsageFraction
+import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.lastContextTokens
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.ui.ExtensionSelector
@@ -341,7 +342,7 @@ internal fun FilesPicker(
                                 val contextTokens = remember(conversation.messageNodes) {
                                     conversation.lastContextTokens()
                                 }
-                                val contextLength = chatModel?.effectiveContextWindow
+                                val inputLimit = chatModel?.inputTokenLimit
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -354,16 +355,16 @@ internal fun FilesPicker(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                        if (contextTokens != null && contextLength != null) {
+                                        if (contextTokens != null && inputLimit != null) {
                                             Text(
-                                                text = "${contextTokens.formatNumber(binaryUnits)} / ${contextLength.formatNumber(binaryUnits)}",
+                                                text = "${contextTokens.formatNumber(binaryUnits)} / ${inputLimit.formatNumber(binaryUnits)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
-                                    if (contextTokens != null && contextLength != null) {
-                                        ContextUsageRing(fraction = contextTokens.toFloat() / contextLength)
+                                    if (contextTokens != null && inputLimit != null) {
+                                        ContextUsageRing(fraction = contextUsageFraction(contextTokens, inputLimit))
                                     }
                                 }
                             },
@@ -598,15 +599,10 @@ internal fun CountBadge(count: Int) {
 // 上下文使用量进度环，接近上限时变色提醒压缩
 @Composable
 private fun ContextUsageRing(fraction: Float) {
-    val color = when {
-        fraction >= 0.9f -> MaterialTheme.colorScheme.error
-        fraction >= 0.7f -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.primary
-    }
     CircularProgressIndicator(
-        progress = { fraction.coerceIn(0f, 1f) },
+        progress = { fraction },
         modifier = Modifier.size(24.dp),
-        color = color,
+        color = contextUsageColor(fraction),
         strokeWidth = 3.dp,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )

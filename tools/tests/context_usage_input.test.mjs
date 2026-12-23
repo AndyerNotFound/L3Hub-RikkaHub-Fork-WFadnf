@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   getContextTokens,
   getContextUsageFraction,
+  getContextUsagePercent,
   getLastAssistantUsage,
   isContextLimitReached,
 } from "../../web-ui/app/lib/context-usage.ts";
@@ -78,6 +79,35 @@ test("zero Input does not inherit Output or an earlier request", () => {
 test("an unmeasured streaming reply retains the previous measured Input", () => {
   const messages = [reply(1, usage(20_000, 2_000)), reply(2, null)];
   assert.equal(getContextTokens(messages), 20_000);
+  assert.equal(getLastAssistantUsage(messages).message, messages[0]);
+});
+
+test("the popover never revives stale usage from before a checkpoint", () => {
+  const stale = reply(1, usage(70_000, 40_000), { usage: usage(120_000, 50_000) });
+  for (const messages of [
+    [stale, checkpoint(2)],
+    [checkpoint(2), stale, reply(3, null)],
+    [checkpoint(2), { ...stale, finishedAt: at(2) }],
+    [checkpoint(2), reply(3, usage(10)), checkpoint(4)],
+  ]) {
+    assert.equal(getLastAssistantUsage(messages), null);
+    assert.equal(getContextTokens(messages), null);
+  }
+});
+
+test("a continued reply supplies the same zero Input and independent Output to details", () => {
+  const measured = usage(0, 40_000);
+  const continued = reply(1, measured, { finishedAt: at(3), usage: usage(90_000, 80_000) });
+  const messages = [checkpoint(2), continued, reply(4, null)];
+  assert.equal(getContextTokens(messages), 0);
+  assert.equal(getLastAssistantUsage(messages).usage, measured);
+});
+
+test("percent matches Android, including fractional, near-limit and over-limit inputs", () => {
+  for (const [input, percent] of [[0, 0], [29_000, 29], [70_999, 70], [99_999, 99], [100_000, 100], [150_000, 100]]) {
+    assert.equal(getContextUsagePercent(input, 100_000), percent);
+  }
+  assert.equal(getContextUsagePercent(2_147_483_646, 2_147_483_647), 99);
 });
 
 test("missing usage stays unknown rather than reaching MAX", () => {

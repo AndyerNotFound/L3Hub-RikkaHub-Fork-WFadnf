@@ -58,6 +58,7 @@ import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.InjectionPosition
+import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.ui.components.ai.label
 import me.rerere.rikkahub.ui.components.ai.workspacePermissionLabelRes
 import me.rerere.rikkahub.ui.components.ui.JsonTree
@@ -125,11 +126,11 @@ internal fun ConversationDetailsPanel(
     val provider = model?.findProvider(settings.providers)
     val modelName = model?.displayName?.ifBlank { model.modelId }
         ?: stringResource(R.string.chat_page_details_no_model)
-    val contextLimit = model?.maxContextTokens
-    val contextText = if (contextLimit != null && contextLimit > 0) {
+    val contextLimit = model?.inputTokenLimit
+    val contextText = if (contextTokens != null && contextLimit != null) {
         stringResource(
             R.string.chat_page_context_meter_absolute,
-            (contextTokens ?: 0).formatNumber(binaryUnits),
+            contextTokens.formatNumber(binaryUnits),
             contextLimit.formatNumber(binaryUnits),
         )
     } else {

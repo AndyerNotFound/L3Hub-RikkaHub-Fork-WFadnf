@@ -70,11 +70,27 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertIn("visible = showUsageSheet && !state.threePane,", source)
         sheet = source.split("visible = showUsageSheet && !state.threePane,", 1)[1]
         self.assertIn("onDismissRequest = { showUsageSheet = false },", sheet)
-        self.assertIn("messages = state.conversationState.value.currentMessages,", sheet)
-        self.assertIn("contextLength = state.currentChatModel?.effectiveContextWindow,", sheet)
+        self.assertIn("conversation = state.conversationState.value,", sheet)
+        self.assertIn("inputLimit = state.currentChatModel?.inputTokenLimit,", sheet)
         pane = (CHAT / "ChatPaneHost.kt").read_text().split("ChatSidePane.Usage ->", 1)[1]
-        self.assertIn("messages = conversationState.value.currentMessages,", pane)
-        self.assertIn("contextLength = chatModel?.effectiveContextWindow,", pane)
+        self.assertIn("conversation = conversationState.value,", pane)
+        self.assertIn("inputLimit = chatModel?.inputTokenLimit,", pane)
+
+    def test_all_context_displays_use_input_max_not_the_compression_budget(self):
+        for path in (CHAT / "ChatPage.kt", CHAT / "ChatPaneHost.kt",
+                     CHAT / "ConversationDetailsPanel.kt", UI / "components/ai/FilesPicker.kt"):
+            with self.subTest(path=path):
+                source = path.read_text()
+                self.assertIn("?.inputTokenLimit", source)
+                self.assertNotIn("effectiveContextWindow", source)
+        metrics = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
+        self.assertIn("conversation.currentTokenBreakdown()", metrics)
+        chart = metrics.split("private fun ContextUsageBar(", 1)[1].split("private fun UsagePie(", 1)[0]
+        self.assertIn("contextUsagePercent(contextTokens, limit)", chart)
+        self.assertIn("val contextTokens = breakdown.promptTotal", chart)
+        self.assertNotIn("completion", chart)
+        self.assertNotIn("stats.lastUsage", metrics)
+        self.assertNotIn("last.promptTokens + last.completionTokens", metrics)
 
     def test_one_tap_action_and_no_model_test_on_hold(self):
         source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()

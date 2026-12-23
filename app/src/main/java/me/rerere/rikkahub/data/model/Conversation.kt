@@ -179,7 +179,11 @@ fun Conversation.lastContextTokens(): Int? =
  * 上下文进度使用的最近一次请求用量，保留输入与输出各自的 token 数。
  * 与 MAX 门限使用同一套检查点规则，不使用多步累计值或压缩前的用量。
  */
-fun Conversation.lastContextUsage(): TokenUsage? {
+fun Conversation.lastContextUsage(): TokenUsage? =
+    lastContextRequestIndex()?.let { messageNodes[it].currentMessage.lastRequestUsage() }
+
+/** 看板还需要这次请求的位置，以排除随后发出、尚无用量的消息。 */
+internal fun Conversation.lastContextRequestIndex(): Int? {
     // 流式输出时每来一个 token 都会调用这里, 所以不构造 currentMessages 那份完整副本
     fun MessageNode.selected(): UIMessage = messages[selectIndex]
     // 压缩时检查点插在保留的尾部消息之前，尾部那些旧回复的 usage 算的是压缩前的上下文，
@@ -189,14 +193,13 @@ fun Conversation.lastContextUsage(): TokenUsage? {
         .firstOrNull { it.selected().isContextCheckpoint }
         ?.selected()
     // 新回复没带 usage 时沿用上一条有 usage 的回复；遇到压缩检查点说明上下文已变化，不能继续往前找
-    messageNodes.asReversed().forEach { node ->
-        val message = node.selected()
+    for (index in messageNodes.indices.reversed()) {
+        val message = messageNodes[index].selected()
         if (message.isContextCheckpoint) return null
-        if (message.role == MessageRole.ASSISTANT) {
-            val usage = message.lastRequestUsage() ?: return@forEach
-            if (checkpoint == null) return usage
+        if (message.role == MessageRole.ASSISTANT && message.lastRequestUsage() != null) {
+            if (checkpoint == null) return index
             val updatedAt = message.finishedAt ?: message.createdAt
-            return if (updatedAt > checkpoint.createdAt) usage else null
+            return if (updatedAt > checkpoint.createdAt) index else null
         }
     }
     return null

@@ -26,7 +26,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Guidance
 import me.rerere.rikkahub.data.model.TodoItem
-import me.rerere.rikkahub.data.model.effectiveContextWindow
+import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksContent
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
@@ -217,8 +217,8 @@ internal fun ChatSidePanes(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ConversationUsageDetails(
-                    messages = conversationState.value.currentMessages,
-                    contextLength = chatModel?.effectiveContextWindow,
+                    conversation = conversationState.value,
+                    inputLimit = chatModel?.inputTokenLimit,
                 )
             }
 

@@ -1,36 +1,31 @@
-import type { MessageDto } from "~/types";
+import type { MessageDto, TokenUsage } from "~/types";
 
-/**
- * 门限使用的最近一次请求 Input token 数（含缓存输入、不含 Output）。
- *
- * 压缩检查点之前的 usage 算的是压缩前的上下文，不能作为当前占用；
- * 只有检查点生成之后还在更新的回复才作数。找不到时返回 null。
- */
+/** 门限只看最近一次有效请求的 Input，已含缓存，不含 Output。 */
 export function getContextTokens(messages: MessageDto[]): number | null {
-  const checkpoint = [...messages]
-    .reverse()
-    .find((message) => message.isContextCheckpoint);
-  const checkpointCreatedAt = checkpoint?.createdAt ?? null;
+  return getLastAssistantUsage(messages)?.usage.promptTokens ?? null;
+}
 
+/** 进度与明细共用同一条请求。检查点可能插在保留的旧回复之前，须核对更新时间。 */
+export function getLastAssistantUsage(messages: MessageDto[]) {
+  let last: { message: MessageDto; usage: TokenUsage } | null = null;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message.isContextCheckpoint) {
-      return null;
+      if (!last) return null;
+      const updatedAt = last.message.finishedAt ?? last.message.createdAt;
+      return updatedAt > message.createdAt ? last : null;
     }
-    if (message.role !== "ASSISTANT") continue;
-
+    if (last || message.role !== "ASSISTANT") continue;
     const usage = message.lastUsage ?? message.usage;
-    if (!usage) continue;
-
-    const tokens = usage.promptTokens;
-    if (!checkpointCreatedAt) {
-      return tokens;
-    }
-    const updatedAt = message.finishedAt ?? message.createdAt;
-    return updatedAt > checkpointCreatedAt ? tokens : null;
+    if (usage) last = { message, usage };
   }
+  return last;
+}
 
-  return null;
+/** 和 Android 一样先乘后除，未达 MAX 不提前显示 100%，超过 MAX 仍保留实际 token 数。 */
+export function getContextUsagePercent(used: number, limit: number): number {
+  if (limit <= 0) return 0;
+  return Math.floor((Math.min(Math.max(used, 0), limit) * 100) / limit);
 }
 
 export function getContextUsageFraction(used: number, limit?: number | null): number {
@@ -48,15 +43,4 @@ export function isContextLimitReached(
 
 export function formatTokenCount(value: number): string {
   return value.toLocaleString();
-}
-
-/** 最近一条带 usage 的助手回复，供用量明细使用 */
-export function getLastAssistantUsage(messages: MessageDto[]) {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message.role !== "ASSISTANT") continue;
-    const usage = message.lastUsage ?? message.usage;
-    if (usage) return { message, usage };
-  }
-  return null;
 }

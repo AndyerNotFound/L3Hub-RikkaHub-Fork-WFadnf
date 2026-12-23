@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.model.contextUsageFraction
+import me.rerere.rikkahub.data.model.contextUsagePercent
 import me.rerere.rikkahub.ui.activity.ContainerSnapshot
 import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
@@ -68,12 +69,14 @@ internal data class FabUsage(
     val onMap: () -> Unit = {},
     val onTree: () -> Unit = {},
 ) {
-    val fraction = input?.let { contextUsageFraction(it, limit) }
+    val fraction = input?.takeIf { limit > 0 }?.let { contextUsageFraction(it, limit) }
 }
 
 @Composable
-internal fun FabUsage.accent(): androidx.compose.ui.graphics.Color {
-    val level = fraction ?: 0f
+internal fun FabUsage.accent() = contextUsageColor(fraction ?: 0f)
+
+@Composable
+internal fun contextUsageColor(level: Float): androidx.compose.ui.graphics.Color {
     val colors = MaterialTheme.colorScheme
     return when {
         level >= 0.95f -> colors.error
@@ -140,18 +143,17 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
                     .animateContentSize(rememberFixedSpec(170), alignment = Alignment.CenterStart),
                 verticalArrangement = Arrangement.Center,
             ) {
-                val fraction = data.fraction
-                if (fraction != null) {
+                val input = data.input
+                if (input != null && data.limit > 0) {
+                    val percent = contextUsagePercent(input, data.limit)
                     Text(
-                        text = "${stringResource(R.string.chat_message_usage_input)} ${(fraction * 100).toInt()}%" +
-                            (data.input?.let {
-                                " · ${formatUsageNumber(it, display.usageNumberFormat, binaryUnits)} / " +
-                                    formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits)
-                            } ?: ""),
+                        text = "${stringResource(R.string.chat_message_usage_input)} $percent% · " +
+                            "${formatUsageNumber(input, display.usageNumberFormat, binaryUnits)} / " +
+                            formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits),
                         color = accent,
                         style = style,
                         maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 UsageLines(data.stats, Alignment.CenterStart) { stats ->

@@ -65,13 +65,18 @@ class InputTokenThresholdsTest(unittest.TestCase):
 
     def test_web_meter_uses_input_and_the_same_MAX_in_details(self):
         helper = (WEB / "lib/context-usage.ts").read_text(encoding="utf-8")
-        self.assertIn("const tokens = usage.promptTokens;", helper)
+        self.assertIn("getLastAssistantUsage(messages)?.usage.promptTokens", helper)
         self.assertNotIn("usage.promptTokens + usage.completionTokens", helper)
         meter = (WEB / "components/chat/context-usage-meter.tsx").read_text(encoding="utf-8")
-        self.assertIn("getContextTokens(messages)", meter)
+        self.assertEqual(1, meter.count("getLastAssistantUsage(messages)"))
+        self.assertIn("const usedTokens = last.usage.promptTokens;", meter)
+        self.assertIn("const maxTokens = model?.maxContextTokens", meter)
+        self.assertIn("if (!last ||", meter)
         self.assertIn('<MeterRow label="Input" used={usedTokens} limit={maxTokens} />', meter)
-        self.assertIn("formatTokenCount(model.maxContextTokens)", meter)
-        self.assertNotIn("formatTokenCount(model.contextLength)", meter)
+        self.assertIn("<UsageDetails usage={last.usage} limit={maxTokens} />", meter)
+        self.assertIn("{formatTokenCount(usage.promptTokens)} / {formatTokenCount(limit)}", meter)
+        self.assertEqual(2, meter.count("getContextUsagePercent(used,"))
+        self.assertNotIn("contextLength", meter)
 
     def test_localized_settings_and_warnings_explain_input_semantics(self):
         for locale in ("values", "values-zh", "values-zh-rTW"):

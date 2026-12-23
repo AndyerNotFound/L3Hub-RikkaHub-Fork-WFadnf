@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.components.message
 
-import me.rerere.rikkahub.data.model.effectiveContextWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,10 +58,14 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.datastore.findModelById
+import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.TokenBreakdown
 import me.rerere.rikkahub.data.model.TokenBucket
 import me.rerere.rikkahub.data.model.TokenDestination
-import me.rerere.rikkahub.data.model.buildTokenBreakdown
+import me.rerere.rikkahub.data.model.contextUsageFraction
+import me.rerere.rikkahub.data.model.contextUsagePercent
+import me.rerere.rikkahub.data.model.currentTokenBreakdown
+import me.rerere.rikkahub.ui.components.ai.contextUsageColor
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.utils.formatCost
 import me.rerere.rikkahub.utils.formatNumber
@@ -74,8 +77,8 @@ import kotlin.math.roundToInt
 /**
  * 详细模式下的生成指标行，挂在生成区域的统计块里。
  *
- * 只保留进度条没有的信息：平均 TTFT、TPS、每轮耗时、词间延迟，以及步数、费用、
- * 缓存命中和多步总计。输入/输出上下文占用已经由两条进度条表达，这里不再重复。
+ * 只保留平均 TTFT、TPS、每轮耗时、词间延迟，以及步数、费用、缓存命中和多步总计。
+ * 当前输入占用由看板单独展示，不从累计值推算。
  */
 @Composable
 fun ChatMessageNerdLine(
@@ -203,12 +206,16 @@ private fun Long.durationLabel(): String =
  */
 @Composable
 fun ConversationUsageDetails(
-    messages: List<UIMessage>,
-    contextLength: Int?,
+    conversation: Conversation,
+    inputLimit: Int?,
     modifier: Modifier = Modifier,
 ) {
-    val usageMessages = messages.filter { it.usage != null }
-    if (usageMessages.isEmpty()) {
+    val breakdown = remember(conversation.messageNodes) { conversation.currentTokenBreakdown() }
+    val usageMessages = remember(conversation.messageNodes) {
+        conversation.currentMessages.filter { it.usage != null }
+    }
+    val stats = remember(usageMessages) { usageMessages.conversationNerdStats() }
+    if (breakdown == null && stats == null) {
         Text(
             text = stringResource(R.string.chat_message_usage_empty),
             color = LocalContentColor.current.copy(alpha = 0.7f),
@@ -229,45 +236,35 @@ fun ConversationUsageDetails(
             acc + messageCost
         }
     }
-    val stats = remember(usageMessages) { usageMessages.conversationNerdStats() } ?: return
-    val breakdown = remember(messages, stats.lastUsage) {
-        buildTokenBreakdown(messages, stats.lastUsage)
-    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier.padding(vertical = 4.dp),
     ) {
-        ContextUsageBar(
-            lastUsage = stats.lastUsage,
-            contextLength = contextLength,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (breakdown.hasUsage) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+        if (breakdown != null) {
+            ContextUsageBar(
+                breakdown = breakdown,
+                inputLimit = inputLimit,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (breakdown != null && breakdown.hasUsage) {
                 TokenDestinationSection(
                     breakdown = breakdown,
                     modifier = Modifier.weight(1f),
                 )
+            }
+            if (stats != null) {
                 ConversationStatsSection(
                     stats = stats,
                     cost = cost,
                     modifier = Modifier.weight(1f),
                 )
             }
-        } else {
-            ConversationStatsSection(
-                stats = stats,
-                cost = cost,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-            )
         }
     }
 }
@@ -320,32 +317,16 @@ fun UIMessage.usageTokenSpeed(): Float? {
 
 private data class UsageSegment(val label: String, val tokens: Int, val color: Color)
 
-/**
- * 最后一次请求的上下文占用：缓存命中、未命中的输入、输出依次排开，剩下的是窗口里的空余
- */
+/** 输入占用只分缓存命中和其余输入。输出在 Token 去向中单列。 */
 @Composable
 private fun ContextUsageBar(
-    lastUsage: TokenUsage,
-    contextLength: Int?,
+    breakdown: TokenBreakdown,
+    inputLimit: Int?,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val segments = listOf(
-        UsageSegment(stringResource(R.string.chat_message_usage_cached), lastUsage.cachedTokens, colorScheme.primary),
-        UsageSegment(
-            stringResource(R.string.chat_message_usage_input),
-            (lastUsage.promptTokens - lastUsage.cachedTokens).coerceAtLeast(0),
-            colorScheme.primary.copy(alpha = 0.45f),
-        ),
-        UsageSegment(stringResource(R.string.chat_message_usage_output), lastUsage.completionTokens, colorScheme.tertiary),
-    ).filter { it.tokens > 0 }
-    val contextTokens = lastUsage.promptTokens + lastUsage.completionTokens
-    // 窗口未知或已经超出时，占用本身铺满整条
-    val capacity = maxOf(contextLength ?: 0, contextTokens, 1)
-    val hasFreeSpace = capacity > contextTokens
-    val trackColor = colorScheme.surfaceContainerHighest
+    val contextTokens = breakdown.promptTotal
+    val limit = inputLimit?.takeIf { it > 0 }
     val displaySetting = LocalSettings.current.displaySetting
-    val pieChart = displaySetting.usagePieChart
     val binaryUnits = displaySetting.binaryUnits
 
     Column(
@@ -358,17 +339,32 @@ private fun ContextUsageBar(
                 color = LocalContentColor.current.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
             )
-            if (contextLength != null) {
-                val fraction = contextTokens.toFloat() / contextLength
+            if (limit != null) {
+                val percent = contextUsagePercent(contextTokens, limit)
                 Text(
-                    text = "${contextTokens.formatNumber(binaryUnits)} / ${contextLength.formatNumber(binaryUnits)} · ${(fraction * 100).toFixed(0)}%",
-                    color = if (fraction >= 0.9f) colorScheme.error else Color.Unspecified,
+                    text = "${contextTokens.formatNumber(binaryUnits)} / ${limit.formatNumber(binaryUnits)} · $percent%",
+                    color = contextUsageColor(contextUsageFraction(contextTokens, limit)),
                 )
             } else {
                 Text(text = contextTokens.exact())
             }
         }
-        if (pieChart) {
+        // 缺少 Input MAX 时只能展示实测数，不能把输入画成满格。
+        if (limit == null) return@Column
+        val colorScheme = MaterialTheme.colorScheme
+        val segments = listOf(
+            UsageSegment(stringResource(R.string.chat_message_usage_cached), breakdown.cachedTokens, colorScheme.primary),
+            UsageSegment(
+                stringResource(R.string.chat_message_usage_uncached),
+                contextTokens - breakdown.cachedTokens,
+                colorScheme.primary.copy(alpha = 0.45f),
+            ),
+        ).filter { it.tokens > 0 }
+        // 超限只裁剪图形，保留原始输入读数和缓存占比。
+        val capacity = maxOf(limit, contextTokens)
+        val hasFreeSpace = limit > contextTokens
+        val trackColor = colorScheme.surfaceContainerHighest
+        if (displaySetting.usagePieChart) {
             UsagePie(
                 segments = segments,
                 capacity = capacity,
@@ -432,7 +428,7 @@ private fun ContextUsageBar(
 }
 
 /**
- * 上下文占用饼图：缓存命中、未命中输入、输出各占一段，剩余为窗口空余。
+ * 输入占用饼图：缓存命中和未命中各占一段，剩余为 Input MAX 以内的空余。
  */
 @Composable
 private fun UsagePie(
@@ -740,9 +736,7 @@ fun StatsItem(
 
 internal data class NerdStats(
     val total: TokenUsage,
-    val lastUsage: TokenUsage,
     val steps: Int,
-    val contextTokens: Int,
     val durationMillis: Long?,
     val tps: Float?,
     // 多步消息的率值均取各步算术平均；旧消息没有逐步数据时回退到累计值。没有首 token 记录时为空
@@ -793,7 +787,6 @@ internal fun List<UIMessage>.conversationNerdStats(): NerdStats? {
     if (usageMessages.isEmpty()) return null
     val total = usageMessages.fold(null as TokenUsage?) { acc, message -> acc.sum(message.usage) }
         ?: TokenUsage()
-    val last = usageMessages.last().lastRequestUsage() ?: total
     val steps = usageMessages.sumOf { (it.stepCount ?: 1).coerceAtLeast(1) }
     val durations = usageMessages.mapNotNull { it.usageDurationMillis() }
     val durationMillis = durations.takeIf { it.isNotEmpty() }?.sum()
@@ -817,9 +810,7 @@ internal fun List<UIMessage>.conversationNerdStats(): NerdStats? {
     usageMessages.forEach { rates.add(it) }
     return NerdStats(
         total = total,
-        lastUsage = last,
         steps = steps,
-        contextTokens = last.promptTokens + last.completionTokens,
         durationMillis = durationMillis,
         tps = rates.tps,
         avgTtftMillis = avgTtftMillis,

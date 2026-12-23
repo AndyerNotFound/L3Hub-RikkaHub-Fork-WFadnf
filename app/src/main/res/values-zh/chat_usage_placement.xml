@@ -12,6 +12,7 @@
     <string name="chat_message_usage_latency">每轮耗时 %1$s</string>
     <string name="chat_message_usage_intertoken">词间延迟 %1$s</string>
     <string name="chat_message_usage_cached_inline">缓存 %1$s</string>
+    <string name="chat_message_usage_uncached">未命中缓存的输入</string>
     <string name="chat_message_usage_stats">统计</string>
     <string name="chat_message_usage_ttft_label">TTFT</string>
     <string name="chat_message_usage_tps_label">TPS</string>

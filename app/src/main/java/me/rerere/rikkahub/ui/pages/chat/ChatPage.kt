@@ -110,7 +110,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.GuidanceMode
 import me.rerere.rikkahub.data.model.TodoItem
-import me.rerere.rikkahub.data.model.effectiveContextWindow
+import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.data.model.lastContextUsage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -540,8 +540,8 @@ private fun ChatPageContent(
     // 本轮生成速度：消息列表下方的加载图标与输入区上方的表盘共用这一份采样
     val display = state.setting.displaySetting
     val tokenStatsDisplay = display.effectiveTokenStatsDisplay
-    val meterLimit = state.currentChatModel?.maxContextTokens?.takeIf {
-        it > 0 && tokenStatsDisplay != TokenStatsDisplay.OFF && canWrite
+    val meterLimit = state.currentChatModel?.inputTokenLimit?.takeIf {
+        tokenStatsDisplay != TokenStatsDisplay.OFF && canWrite
     }
     val conversationTitle by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.title }
@@ -1540,8 +1540,8 @@ private fun ChatPageContent(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 ConversationUsageDetails(
-                    messages = state.conversationState.value.currentMessages,
-                    contextLength = state.currentChatModel?.effectiveContextWindow,
+                    conversation = state.conversationState.value,
+                    inputLimit = state.currentChatModel?.inputTokenLimit,
                 )
             }
         }

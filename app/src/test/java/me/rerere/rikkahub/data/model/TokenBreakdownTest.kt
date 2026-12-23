@@ -1,14 +1,80 @@
 package me.rerere.rikkahub.data.model
 
+import kotlinx.datetime.LocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.uuid.Uuid
 
 class TokenBreakdownTest {
+    private fun conversation(vararg nodes: MessageNode) = Conversation(
+        assistantId = Uuid.random(),
+        messageNodes = nodes.toList(),
+    )
+
+    @Test
+    fun `selected branch and latest measured step drive the board even while streaming`() {
+        val selected = UIMessage.assistant("answer").copy(
+            usage = TokenUsage(promptTokens = 150_000, completionTokens = 81_000),
+            lastUsage = TokenUsage(promptTokens = 70_000, completionTokens = 40_000, cachedTokens = 30_000),
+        )
+        val other = UIMessage.assistant("other").copy(usage = TokenUsage(promptTokens = 99_000))
+        val chat = conversation(
+            UIMessage.user("ask").toMessageNode(),
+            MessageNode(messages = listOf(selected, other), selectIndex = 0),
+            UIMessage.user("字".repeat(100)).toMessageNode(),
+            UIMessage.assistant("pending").toMessageNode(),
+        )
+        val current = requireNotNull(chat.currentTokenBreakdown())
+        assertEquals(chat.lastContextTokens(), current.promptTotal)
+        assertEquals(70_000, current.promptTotal)
+        assertEquals(30_000, current.cachedTokens)
+        assertEquals(40_000, current.completionTotal)
+        assertEquals(1, current.promptBuckets.single { it.destination == TokenDestination.INPUT }.tokens)
+        assertTrue(current.promptBuckets.none { it.destination == TokenDestination.HISTORY })
+    }
+
+    @Test
+    fun `retained reply becomes valid only after continuation and excludes compressed history`() {
+        val summary = UIMessage.user("summary").copy(
+            isContextCheckpoint = true, createdAt = LocalDateTime(2026, 1, 1, 0, 2),
+        )
+        val reply = UIMessage.assistant("answer").copy(
+            createdAt = LocalDateTime(2026, 1, 1, 0, 1),
+            lastUsage = TokenUsage(promptTokens = 200, completionTokens = 50),
+        )
+        fun chatWith(tail: UIMessage) = conversation(
+            UIMessage.user("字".repeat(300)).toMessageNode(), summary.toMessageNode(), tail.toMessageNode(),
+        )
+        assertNull(chatWith(reply).currentTokenBreakdown())
+        assertNull(chatWith(reply.copy(finishedAt = summary.createdAt)).currentTokenBreakdown())
+        val continued = reply.copy(finishedAt = LocalDateTime(2026, 1, 1, 0, 3))
+        val current = requireNotNull(chatWith(continued).currentTokenBreakdown())
+        assertEquals(listOf(TokenBucket(TokenDestination.SYSTEM, 200)), current.promptBuckets)
+        assertEquals(50, current.completionTotal)
+    }
+
+    @Test
+    fun `only text after the final tool result is current output`() {
+        val message = UIMessage.assistant("").copy(
+            parts = listOf(
+                UIMessagePart.Reasoning("earlier"),
+                UIMessagePart.Tool(toolCallId = "1", toolName = "search", input = "{}", output = listOf(UIMessagePart.Text("ok"))),
+                UIMessagePart.Text("final"),
+            ),
+            lastUsage = TokenUsage(promptTokens = 100, completionTokens = 20),
+        )
+        val current = requireNotNull(conversation(message.toMessageNode()).currentTokenBreakdown())
+        assertTrue(current.promptBuckets.any { it.destination == TokenDestination.REASONING })
+        assertTrue(current.promptBuckets.any { it.destination == TokenDestination.TOOL })
+        assertEquals(listOf(TokenBucket(TokenDestination.OUTPUT, 20)), current.completionBuckets)
+    }
+
     @Test
     fun `prompt buckets always add up to the provider total`() {
         val messages = listOf(

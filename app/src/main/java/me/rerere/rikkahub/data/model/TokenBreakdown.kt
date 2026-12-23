@@ -4,6 +4,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.limitContext
 
 /**
  * Usage 看板里的 token 去向。输入侧的拆分按消息内容估算，总量始终取上游返回的 usage。
@@ -33,6 +34,15 @@ data class TokenBreakdown(
     val total: Int get() = promptTotal + completionTotal
 }
 
+/** 与门限取同一条请求。仅用截至该回复的有效上下文估算去向，不改变历史账本。 */
+internal fun Conversation.currentTokenBreakdown(): TokenBreakdown? {
+    val index = lastContextRequestIndex() ?: return null
+    val usage = messageNodes[index].currentMessage.lastRequestUsage() ?: return null
+    val messages = messageNodes.subList(0, index + 1).map { it.currentMessage }
+    // 复用发送侧对摘要检查点（包括旧版消息内切点）的裁剪。
+    return buildTokenBreakdown(messages.limitContext(0), usage)
+}
+
 /**
  * 把最近一次请求的 usage 拆成可读的去向。
  *
@@ -52,13 +62,28 @@ fun buildTokenBreakdown(messages: List<UIMessage>, usage: TokenUsage): TokenBrea
         TokenDestination.TOOL to 0,
         TokenDestination.REASONING to 0,
     )
+    val lastAssistant = messages.lastOrNull { it.role == MessageRole.ASSISTANT }
+    // 多步回复中，最后一次工具往返之前的思考与正文是后续请求的历史，不再算本次输出。
+    val responseStart = lastAssistant?.parts?.indexOfLast {
+        it is UIMessagePart.Tool || it is UIMessagePart.ToolResult || it is UIMessagePart.ServerTool
+    }?.plus(1) ?: 0
+    var reasoningEstimate = 0
+    var textEstimate = 0
     messages.forEach { message ->
         if (message.isContextCheckpoint) {
             estimates[TokenDestination.SYSTEM] =
                 (estimates[TokenDestination.SYSTEM] ?: 0) + estimateMessageTokens(message)
             return@forEach
         }
-        message.parts.forEach { part ->
+        message.parts.forEachIndexed { index, part ->
+            if (message === lastAssistant && index >= responseStart) {
+                when (part) {
+                    is UIMessagePart.Text -> textEstimate += estimatePartTokens(part)
+                    is UIMessagePart.Reasoning -> reasoningEstimate += estimatePartTokens(part)
+                    else -> Unit
+                }
+                return@forEachIndexed
+            }
             when (part) {
                 is UIMessagePart.Text -> {
                     val key = if (message.role == MessageRole.USER) {
@@ -91,18 +116,6 @@ fun buildTokenBreakdown(messages: List<UIMessage>, usage: TokenUsage): TokenBrea
     }
 
     val buckets = scaleBuckets(estimates, promptTotal)
-
-    val lastAssistant = messages.lastOrNull { message ->
-        message.role == MessageRole.ASSISTANT && message.usage != null
-    } ?: messages.lastOrNull { message -> message.role == MessageRole.ASSISTANT }
-    val reasoningEstimate = lastAssistant?.parts
-        ?.filterIsInstance<UIMessagePart.Reasoning>()
-        ?.sumOf(::estimatePartTokens)
-        ?: 0
-    val textEstimate = lastAssistant?.parts
-        ?.filterIsInstance<UIMessagePart.Text>()
-        ?.sumOf(::estimatePartTokens)
-        ?: 0
     val completionBuckets = splitCompletion(completionTotal, reasoningEstimate, textEstimate)
 
     return TokenBreakdown(
@@ -125,15 +138,11 @@ private fun scaleBuckets(
         return listOf(TokenBucket(TokenDestination.SYSTEM, total))
     }
     if (estimateSum <= total) {
-        val scaled = positive.map { (destination, tokens) ->
-            TokenBucket(destination, tokens)
-        }
-        val system = total - estimateSum
-        return if (system > 0) {
-            scaled + TokenBucket(TokenDestination.SYSTEM, system)
-        } else {
-            scaled
-        }
+        // 摘要与无法从正文还原的系统开销合到同一项。
+        val scaled = positive.toMutableMap()
+        val extra = total - estimateSum
+        if (extra > 0) scaled[TokenDestination.SYSTEM] = (scaled[TokenDestination.SYSTEM] ?: 0) + extra
+        return scaled.map { (destination, tokens) -> TokenBucket(destination, tokens) }
     }
 
     var assigned = 0
