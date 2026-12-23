@@ -91,7 +91,7 @@ internal fun HomeAssistantRail(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(AvatarSize)) {
+                    Box(Modifier.size(AvatarSize).testTag("homeAssistantAvatar")) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
                             shape = CircleShape,
@@ -115,8 +115,10 @@ internal fun HomeAssistantRail(
                     val info = state.layoutInfo
                     val anchor = info.visibleItemsInfo.firstOrNull() ?: return@absoluteOffset IntOffset.Zero
                     val stride = anchor.size + info.mainAxisItemSpacing
-                    // Item offsets include content padding; viewportStartOffset is the negative padding.
-                    val top = anchor.offset + (anchor.size - AvatarSize.roundToPx()) / 2
+                    // LazyList item offsets are relative to the content area; the viewport starts
+                    // before the content padding, so add that padding back explicitly.
+                    val top = anchor.offset - info.viewportStartOffset +
+                        (anchor.size - AvatarSize.roundToPx()) / 2
                     IntOffset(4.dp.roundToPx(), top + ((position - anchor.index) * stride).roundToInt())
                 }.testTag("homeAssistantIndicator"),
             )

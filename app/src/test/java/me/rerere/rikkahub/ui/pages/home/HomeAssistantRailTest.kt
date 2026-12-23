@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.home
 
 import android.app.Application
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -71,6 +72,38 @@ class HomeAssistantRailTest {
             assertEquals(listOf(first.id), longClicks)
         }
         compose.onNodeWithTag("homeAssistantIndicator").assertExists()
+    }
+
+    @Test
+    fun indicatorAlignsWithSelectedAvatarBelowContentPadding() {
+        var selected by mutableStateOf(first.id)
+        compose.setContent {
+            MaterialTheme(motionScheme = SnapTestMotionScheme) {
+                CompositionLocalProvider(LocalAnimationsEnabled provides false) {
+                    HomeAssistantRail(
+                        assistants = listOf(first, second),
+                        selectedAssistantId = selected,
+                        onClick = { selected = it.id },
+                        onLongClick = {},
+                        modifier = Modifier.size(72.dp, 300.dp),
+                        contentPadding = PaddingValues(top = 56.dp),
+                    )
+                }
+            }
+        }
+
+        fun assertAligned(name: String) {
+            val rowTop = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.top
+            val indicatorTop = compose.onNodeWithTag("homeAssistantIndicator").fetchSemanticsNode().boundsInRoot.top
+            // Row height 64dp, avatar 46dp -> avatar top is 9dp below the row top.
+            assertEquals(rowTop + 9f, indicatorTop, 1f)
+        }
+
+        assertAligned(first.name)
+        compose.onNodeWithContentDescription(second.name).performClick()
+        assertAligned(second.name)
+        compose.onNodeWithContentDescription(first.name).performClick()
+        assertAligned(first.name)
     }
 
     @Test
