@@ -259,7 +259,7 @@ internal fun ProviderOpenAgwCard(
                         ProviderTypeTag(provider)
                         if (providerUsesResponsesTag(provider)) {
                             ProviderSmallChip(
-                                label = "⚡Responses",
+                                label = "Responses",
                                 background = colors.primaryContainer,
                                 foreground = colors.onPrimaryContainer,
                             )

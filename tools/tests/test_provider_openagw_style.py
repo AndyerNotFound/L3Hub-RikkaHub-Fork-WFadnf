@@ -8,6 +8,32 @@ SETTING = ROOT / 'app/src/main/java/me/rerere/rikkahub/ui/pages/setting'
 STYLE = SETTING / 'ProviderOpenAgwStyle.kt'
 PAGE = SETTING / 'SettingProviderPage.kt'
 DETAIL = SETTING / 'SettingProviderDetailPage.kt'
+OPENAGW_UI_SOURCES = (
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/setting/ProviderOpenAgwStyle.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingsSidebar.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingsSidebarLogic.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/home/ProfileOpenAgwCards.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/home/ProfilePage.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/stats/StatsChartCards.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/stats/StatsMetricCards.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/stats/StatsFormats.kt',
+    'app/src/main/java/me/rerere/rikkahub/ui/pages/stats/StatsPage.kt',
+)
+
+
+def _emoji_chars(text: str) -> list[str]:
+    """Emoji presentation blocks plus text-default dingbats/misc symbols; no third-party deps."""
+    found: list[str] = []
+    for ch in text:
+        cp = ord(ch)
+        if (
+            0x1F000 <= cp <= 0x1FAFF
+            or 0x2600 <= cp <= 0x27BF
+            or 0x2B00 <= cp <= 0x2BFF
+            or cp in (0xFE0F, 0x200D, 0x20E3)
+        ) and ch not in found:
+            found.append(ch)
+    return found
 
 
 class ProviderOpenAgwStyleTest(unittest.TestCase):
@@ -96,6 +122,18 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
             path = ROOT / 'app/src/main/res' / folder / 'strings.xml'
             names = {node.attrib['name'] for node in ET.parse(path).getroot().findall('string')}
             self.assertTrue(keys.issubset(names), f'{folder} missing {keys - names}')
+
+    def test_openagw_ui_sources_do_not_embed_emoji(self):
+        for relative in OPENAGW_UI_SOURCES:
+            path = ROOT / relative
+            source = path.read_text(encoding='utf-8')
+            offenders = _emoji_chars(source)
+            codes = ', '.join(f'U+{ord(c):04X}' for c in offenders)
+            self.assertEqual([], offenders, f'{relative} contains emoji characters: {codes}')
+
+        style = STYLE.read_text(encoding='utf-8')
+        card = style.split('internal fun ProviderOpenAgwCard(', 1)[1].split('private fun ProviderTypeTag(', 1)[0]
+        self.assertIn('label = "Responses"', card)
 
 
 if __name__ == '__main__':
