@@ -59,6 +59,6 @@ class HomeTabPositionTest {
         assertEquals(1f, homePageDistance(0, 0f, 2), 0f)
         assertEquals(0.25f, homePageDistance(0, 0.25f, 0), 0f)
         assertEquals(0.75f, homePageDistance(2, -0.25f, 1), 0f)
-        assertTrue(homePageDistance(0, 0.25f, 1) < homePageDistance(0, 0.4f, 1))
+        assertTrue(homePageDistance(0, 0.25f, 1) > homePageDistance(0, 0.4f, 1))
     }
 }
