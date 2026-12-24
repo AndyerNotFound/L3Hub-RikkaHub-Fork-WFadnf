@@ -99,9 +99,34 @@ class Navigator(
 
     internal fun consumeHomeRequest(): HomeRequest? = homeRequest.also { homeRequest = null }
 
+    /** 侧边栏切设置一级页：回到设置首页，再压入目标页，不在一级页之间无限叠栈。 */
+    internal fun selectSettingsDestination(target: Screen) {
+        val current = backStack.mapNotNull { it as? Screen }
+        if (current.size != backStack.size) return
+        val next = settingsSidebarTargetStack(current, target)
+        if (next == current) return
+        backStack.clear()
+        backStack.addAll(next)
+    }
+
     fun popBackStack() {
         if (backStack.size > 1) backStack.removeLastOrNull() else childHost?.close()
     }
+}
+
+/**
+ * 计算侧边栏切换后的栈：
+ * - 栈里有 Screen.Setting：收掉它上面的页面；选概览就停在 Setting，否则压入目标页。
+ * - 卡片直达窗口（栈里没有 Screen.Setting）：保留窗口根卡片，上面只压当前选中的一页。
+ */
+internal fun settingsSidebarTargetStack(stack: List<Screen>, target: Screen): List<Screen> {
+    val settingIndex = stack.indexOfLast { it == Screen.Setting }
+    if (settingIndex >= 0) {
+        val prefix = stack.subList(0, settingIndex + 1)
+        return if (target == Screen.Setting) prefix.toList() else prefix + target
+    }
+    val root = stack.firstOrNull() ?: return listOf(target)
+    return if (target == root) listOf(root) else listOf(root, target)
 }
 
 class NavigateOptionsBuilder {

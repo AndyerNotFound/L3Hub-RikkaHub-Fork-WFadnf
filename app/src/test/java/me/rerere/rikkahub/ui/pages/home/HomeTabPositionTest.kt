@@ -1,44 +1,64 @@
 package me.rerere.rikkahub.ui.pages.home
 
+import android.app.Application
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
 class HomeTabPositionTest {
     @Test
-    fun mapsStatsChatsAndProfileToTheTwoFabWings() {
-        assertEquals(0f, homeFabPosition(0, 0f), 0f)
-        assertEquals(0.5f, homeFabPosition(1, 0f), 0f)
-        assertEquals(1f, homeFabPosition(2, 0f), 0f)
+    fun pagesAreOrderedConversationsStatsAndProfile() {
+        assertEquals(
+            listOf(HomeTab.Conversations, HomeTab.Stats, HomeTab.Profile),
+            HomeTab.entries,
+        )
     }
 
     @Test
-    fun followsDragAcrossPageBoundariesInEitherDirection() {
-        assertEquals(0.125f, homeFabPosition(0, 0.25f), 0.0001f)
-        assertEquals(0.25f, homeFabPosition(0, 0.5f), 0.0001f)
-        assertEquals(0.25f, homeFabPosition(1, -0.5f), 0.0001f)
-        assertEquals(0.375f, homeFabPosition(1, -0.25f), 0.0001f)
-    }
-
-    @Test
-    fun backgroundAndPageMotionStayContinuousWhenTheNearestPageChanges() {
-        for (side in listOf(0, 2)) {
-            val direction = (side - 1).toFloat()
-            for (page in 0..2) {
-                val fromCenter = homePageDistance(1, direction * 0.5f, page)
-                val fromSide = homePageDistance(side, -direction * 0.5f, page)
-                assertEquals(fromCenter, fromSide, 0f)
-                assertEquals(if (page == side || page == 1) 0.5f else 1f, fromCenter, 0f)
-            }
-            assertEquals(0f, homePageDistance(side, 0f, side), 0f)
-            assertEquals(1f, homePageDistance(side, 0f, 1), 0f)
-            assertEquals(0.25f, homePageDistance(1, 0.25f * direction, 1), 0f)
-            assertEquals(0.75f, homePageDistance(side, -0.25f * direction, 1), 0f)
+    fun currentEntryMovesToCenterAndTheOtherTwoKeepPageOrderOnTheWings() {
+        assertEquals(
+            listOf(HomeTab.Stats, HomeTab.Profile),
+            homeSideTabs(HomeTab.Conversations),
+        )
+        assertEquals(
+            listOf(HomeTab.Conversations, HomeTab.Profile),
+            homeSideTabs(HomeTab.Stats),
+        )
+        assertEquals(
+            listOf(HomeTab.Conversations, HomeTab.Stats),
+            homeSideTabs(HomeTab.Profile),
+        )
+        for (current in HomeTab.entries) {
+            val sides = homeSideTabs(current)
+            assertEquals(2, sides.size)
+            assertFalse(current in sides)
+            assertEquals(2, sides.toSet().size)
         }
     }
 
     @Test
-    fun staysInsideTheTwoFabWingsAtEdges() {
-        assertEquals(0f, homeFabPosition(0, -0.1f), 0f)
-        assertEquals(1f, homeFabPosition(2, 0.1f), 0f)
+    fun backgroundAndPageMotionStayContinuousAcrossAdjacentPages() {
+        for (center in 0..2) {
+            for (direction in listOf(-1, 1)) {
+                val neighbor = center + direction
+                if (neighbor !in 0..2) continue
+                for (page in 0..2) {
+                    val fromCenter = homePageDistance(center, direction * 0.5f, page)
+                    val fromNeighbor = homePageDistance(neighbor, -direction * 0.5f, page)
+                    assertEquals(fromCenter, fromNeighbor, 0f)
+                }
+            }
+        }
+        assertEquals(0f, homePageDistance(0, 0f, 0), 0f)
+        assertEquals(1f, homePageDistance(0, 0f, 2), 0f)
+        assertEquals(0.25f, homePageDistance(0, 0.25f, 0), 0f)
+        assertEquals(0.75f, homePageDistance(2, -0.25f, 1), 0f)
+        assertTrue(homePageDistance(0, 0.25f, 1) < homePageDistance(0, 0.4f, 1))
     }
 }

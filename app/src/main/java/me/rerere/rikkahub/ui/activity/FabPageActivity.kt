@@ -47,7 +47,7 @@ class FabPageActivity : ChildRouteActivity() {
         }
 
         fun intentFor(context: Context, screen: Screen): Intent {
-            if (screen is Screen.Chat) return HomeChatActivity.intentFor(context, screen)
+            require(screen !is Screen.Chat) { "Chat destinations use the current navigation stack" }
             if (screen == Screen.Setting) return settingsHomeIntent(context)
             val page = FabPage.entries.first { it.screen == screen }
             return Intent(context, FabPageActivity::class.java).putExtra(EXTRA_PAGE, page.name)
@@ -59,10 +59,7 @@ internal val LocalFabLauncher = staticCompositionLocalOf<(Screen) -> Unit> { err
 
 /** 一个窗口共用一次启动登记。快速连点期间，直到返回都不能叠开第二个窗口。 */
 @Composable
-internal fun rememberFabLauncher(
-    navigator: Navigator,
-    twoPane: Boolean,
-): (Screen) -> Unit {
+internal fun rememberFabLauncher(navigator: Navigator): (Screen) -> Unit {
     val activity = checkNotNull(LocalActivity.current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val animations = LocalAnimationsEnabled.current
@@ -76,8 +73,8 @@ internal fun rememberFabLauncher(
         if (launching || navigator.isCurrent(screen) || activity.isFinishing || activity.isDestroyed ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         ) return@open
-        // 双栏更新右侧；从现有会话换到新会话只替换聊天页，返回时直接回首页。
-        if (screen is Screen.Chat && (twoPane || navigator.currentChat != null)) {
+        // 新会话、历史会话及会话间切换都留在同一导航宿主中。
+        if (screen is Screen.Chat) {
             navigator.navigateToChat(screen)
             return@open
         }

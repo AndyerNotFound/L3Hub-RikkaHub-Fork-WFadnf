@@ -89,8 +89,9 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("openFromFab(Screen.Chat(", page)
         self.assertIn("assistantId = selectedAssistantId.toString()", page)
         launcher = (UI / "activity/FabPageActivity.kt").read_text()
-        self.assertIn("HomeChatActivity.intentFor(context, screen)", launcher)
-        self.assertIn("twoPane || navigator.currentChat != null", launcher)
+        self.assertIn("require(screen !is Screen.Chat)", launcher)
+        self.assertIn("navigator.navigateToChat(screen)", launcher)
+        self.assertNotIn("HomeChatActivity.intentFor(context, screen)", launcher)
 
     def test_settings_launch_sources_include_popup_and_scaled_drawer_avatar(self):
         chat = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")

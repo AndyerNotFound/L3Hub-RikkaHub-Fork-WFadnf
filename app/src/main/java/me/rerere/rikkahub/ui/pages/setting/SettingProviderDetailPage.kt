@@ -19,6 +19,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,6 +73,7 @@ import me.rerere.rikkahub.ui.components.ui.SiliconFlowPowerByIcon
 import me.rerere.rikkahub.ui.components.ui.rememberShareSheetState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceBoolean
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
@@ -342,6 +346,7 @@ private fun SettingProviderConfigPage(
     val group = settings.providerGroupAssignments[providerId]
     val proxyHost = internalProvider.proxyHost()?.let { settings.proxyKey(it) ?: it }
     val proxyUrl = proxyHost?.let { settings.providerProxies[it] }
+    val detailedStyle = rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false).value
     var showGroupDialog by remember { mutableStateOf(false) }
     var showProxyDialog by remember { mutableStateOf(false) }
     var newGroupName by remember { mutableStateOf("") }
@@ -574,22 +579,43 @@ private fun SettingProviderConfigPage(
                 onCommit = onCommit,
             )
 
-            CardGroup {
-                item(
-                    onClick = { showGroupDialog = true },
-                    headlineContent = { Text(stringResource(R.string.setting_provider_group_title)) },
-                    supportingContent = { Text(group ?: stringResource(R.string.setting_provider_group_none)) },
-                )
-                item(
-                    onClick = {
-                        proxyInput = proxyUrl.orEmpty()
-                        proxyUsername = proxyHost?.let { settings.providerProxyUsernames[it] }.orEmpty()
-                        proxyPassword = proxyHost?.let { settings.providerProxyPasswords[it] }.orEmpty()
-                        showProxyDialog = true
-                    },
-                    headlineContent = { Text(stringResource(R.string.setting_provider_proxy_title)) },
-                    supportingContent = { Text(proxyUrl ?: stringResource(R.string.setting_provider_proxy_desc_short)) },
-                )
+            val openProxyDialog = {
+                proxyInput = proxyUrl.orEmpty()
+                proxyUsername = proxyHost?.let { settings.providerProxyUsernames[it] }.orEmpty()
+                proxyPassword = proxyHost?.let { settings.providerProxyPasswords[it] }.orEmpty()
+                showProxyDialog = true
+            }
+            if (detailedStyle) {
+                ProviderOpenAgwSectionCard(
+                    title = stringResource(R.string.setting_provider_section_routing_title),
+                    subtitle = group ?: stringResource(R.string.setting_provider_group_none),
+                ) {
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = { showGroupDialog = true }),
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.setting_provider_group_title)) },
+                        supportingContent = { Text(group ?: stringResource(R.string.setting_provider_group_none)) },
+                    )
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = openProxyDialog),
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.setting_provider_proxy_title)) },
+                        supportingContent = { Text(proxyUrl ?: stringResource(R.string.setting_provider_proxy_desc_short)) },
+                    )
+                }
+            } else {
+                CardGroup {
+                    item(
+                        onClick = { showGroupDialog = true },
+                        headlineContent = { Text(stringResource(R.string.setting_provider_group_title)) },
+                        supportingContent = { Text(group ?: stringResource(R.string.setting_provider_group_none)) },
+                    )
+                    item(
+                        onClick = openProxyDialog,
+                        headlineContent = { Text(stringResource(R.string.setting_provider_proxy_title)) },
+                        supportingContent = { Text(proxyUrl ?: stringResource(R.string.setting_provider_proxy_desc_short)) },
+                    )
+                }
             }
 
             // 账号类的额度查询写死在 Provider 里，没有这一项

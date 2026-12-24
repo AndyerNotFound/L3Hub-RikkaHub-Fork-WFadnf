@@ -69,6 +69,7 @@ import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.rikkahub.data.datastore.removeProvider
 import me.rerere.rikkahub.data.ai.formatGuardTime
 import me.rerere.rikkahub.data.datastore.restoreProvider
+import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.ProviderPianoCard
@@ -84,7 +85,9 @@ import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceBoolean
 import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceString
+import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestSheet
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.rikkahub.ui.style.TextButton
@@ -131,6 +134,10 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchQuery by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<ProviderSetting?>(null) }
+    val detailedStylePref = rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false)
+    val detailedStyle = detailedStylePref.value
+    var testTarget by remember { mutableStateOf<ProviderSetting?>(null) }
+    var testSheetVisible by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
 
     val removedBuiltIns = remember(settings.deletedBuiltInProviderIds) {
@@ -335,6 +342,10 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 ),
             )
 
+            ProviderStyleSwitchRow(
+                detailed = detailedStyle,
+                onDetailedChange = { detailedStylePref.value = it },
+            )
 
             LazyColumn(
                 modifier = Modifier
@@ -374,6 +385,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                         }
 
                         is ProviderListEntry.ProviderRow -> {
+                            val proxyHost = entry.provider.proxyHost()?.let { settings.proxyKey(it) ?: it }
                             ReorderableItem(
                                 state = reorderableState,
                                 key = entry.key,
@@ -384,13 +396,32 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                                         .then(longPressReorder(isDragging, enabled = searchQuery.isBlank())),
                                     provider = entry.provider,
                                     group = groupOf(entry.provider),
+                                    proxyUrl = proxyHost?.let { settings.providerProxies[it] },
                                     maximum = maximum,
+                                    detailedStyle = detailedStyle,
                                     onClick = {
                                         navController.navigate(
                                             Screen.SettingProviderDetail(
                                                 providerId = entry.provider.id.toString()
                                             )
                                         )
+                                    },
+                                    onToggleEnabled = { enabled ->
+                                        vm.updateSettings { latest ->
+                                            latest.copy(
+                                                providers = latest.providers.map { current ->
+                                                    if (current.id == entry.provider.id) {
+                                                        current.copyProvider(enabled = enabled)
+                                                    } else {
+                                                        current
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    },
+                                    onTest = {
+                                        testTarget = entry.provider
+                                        testSheetVisible = true
                                     },
                                     onDelete = {
                                         deleteTarget = entry.provider
@@ -402,6 +433,14 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 }
             }
         }
+    }
+
+    testTarget?.let { target ->
+        ProviderConnectionTestSheet(
+            visible = testSheetVisible,
+            internalProvider = target,
+            onDismissRequest = { testSheetVisible = false },
+        )
     }
 
     RikkaConfirmDialog(
@@ -756,54 +795,79 @@ private fun ProviderSetting.typeName(): String = when (this) {
 @Composable
 private fun ProviderItem(
     group: String?,
+    proxyUrl: String?,
     maximum: Int,
     provider: ProviderSetting,
+    detailedStyle: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
+    onTest: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     val lockedUntil = remember(provider.guard) {
         provider.guard.lockState(Clock.System.now()).lockedUntil
     }
-    ProviderPianoCard(
-        provider = provider,
-        group = group,
-        maximum = maximum,
+    AnimatedProviderCard(
+        detailed = detailedStyle,
+        transitionKey = "provider.card.style.${provider.id}",
         modifier = modifier,
-        onClick = onClick,
-        subtitle = {
-            if (lockedUntil != null || provider.name == "AiHubMix") FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        compact = {
+            ProviderPianoCard(
+                provider = provider,
+                group = group,
+                maximum = maximum,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onClick,
+                subtitle = {
+                    if (lockedUntil != null || provider.name == "AiHubMix") FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (lockedUntil != null) {
+                            Tag(type = TagType.ERROR) {
+                                Text(
+                                    stringResource(
+                                        R.string.setting_provider_page_locked,
+                                        formatGuardTime(context, lockedUntil),
+                                    )
+                                )
+                            }
+                        }
+                        if (provider.name == "AiHubMix") {
+                            Tag(type = TagType.INFO) {
+                                Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
+                            }
+                        }
+                    }
+                },
             ) {
-                if (lockedUntil != null) {
-                    Tag(type = TagType.ERROR) {
-                        Text(
-                            stringResource(
-                                R.string.setting_provider_page_locked,
-                                formatGuardTime(context, lockedUntil),
-                            )
-                        )
-                    }
-                }
-                if (provider.name == "AiHubMix") {
-                    Tag(type = TagType.INFO) {
-                        Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
-                    }
-                }
+                ItemActionMenu(
+                    actions = listOf(
+                        ItemAction(
+                            text = stringResource(R.string.delete),
+                            icon = HugeIcons.Delete01,
+                            destructive = true,
+                            onClick = onDelete,
+                        ),
+                    )
+                )
             }
         },
-    ) {
-        ItemActionMenu(
-            actions = listOf(
-                ItemAction(
-                    text = stringResource(R.string.delete),
-                    icon = HugeIcons.Delete01,
-                    destructive = true,
-                    onClick = onDelete,
-                ),
+        detailedContent = {
+            ProviderOpenAgwCard(
+                provider = provider,
+                group = group,
+                proxyUrl = proxyUrl,
+                maximum = maximum,
+                lockedUntil = lockedUntil,
+                onClick = onClick,
+                onToggleEnabled = onToggleEnabled,
+                onTest = onTest,
+                onDelete = onDelete,
+                modifier = Modifier.fillMaxWidth(),
             )
-        )
-    }
+        },
+    )
 }

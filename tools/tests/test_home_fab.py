@@ -2,54 +2,93 @@ from pathlib import Path
 import unittest
 
 
-HOME = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/pages/home/HomePage.kt"
+ROOT = Path(__file__).resolve().parents[2]
+HOME_DIR = ROOT / "app/src/main/java/me/rerere/rikkahub/ui/pages/home"
+HOME = HOME_DIR / "HomePage.kt"
+HEADER = HOME_DIR / "HomeTabHeader.kt"
 
 
 class HomeFabTest(unittest.TestCase):
-    def test_new_chat_lives_on_the_global_fab_with_two_side_shortcuts(self):
+    def test_rotating_entries_and_stats_export_fab_share_one_center_button(self):
         page = HOME.read_text(encoding="utf-8")
         scaffold = page.split("Scaffold(", 1)[1].split(") { innerPadding ->", 1)[0]
         self.assertNotIn("floatingActionButton", scaffold)
         self.assertEqual(page.count("ProvideAppFab("), 1)
-        fab = page.split("ProvideAppFab(", 1)[1].split("Scaffold(", 1)[0]
-        self.assertIn("icon = fabIcon", fab)
-        self.assertIn("HugeIcons.MessageAdd01", page)
-        self.assertIn("HomeTab.Stats -> HugeIcons.ArrowRight01", page)
-        self.assertIn("HomeTab.Profile -> HugeIcons.ArrowLeft01", page)
-        self.assertIn("if (tab == HomeTab.Conversations) newConversation()", fab)
-        self.assertIn("else showTab(HomeTab.Conversations)", fab)
-        self.assertNotIn("NewChatAssistantSheet", page)
-        self.assertIn("highlight = highlight", fab)
+        fab = page.split("val statsExport =", 1)[1].split("HorizontalPager(", 1)[0]
 
-        sides = fab.split("sides = listOf(", 1)[1].split("wheel = listOf(", 1)[0]
-        self.assertEqual(sides.count("AppFabSide("), 2)
-        order = ["R.string.stats_page_title", "R.string.home_page_tab_mine"]
-        positions = [sides.index(token) for token in order]
-        self.assertEqual(positions, sorted(positions))
-        self.assertNotIn("home_page_tab_assistants", sides)
+        # 统计页中央 FAB 是导出动作；其余两页仍按轮转坞规则由当前页入口占据中央。
+        self.assertIn("val exportOnStats = tab == HomeTab.Stats", fab)
+        self.assertIn("icon = if (exportOnStats) HugeIcons.Download04 else tab.icon", fab)
+        self.assertIn(
+            "label = stringResource(if (exportOnStats) R.string.stats_page_export else tab.labelRes)",
+            fab,
+        )
+        self.assertIn("onClick = onFabClick", fab)
+        self.assertIn("loading = exportOnStats && statsExport.exporting", fab)
+        self.assertIn("rememberStatsExportController()", page)
+        self.assertIn("StatsPage(embedded = true, exportController = statsExport)", page)
+        self.assertNotIn("ArrowLeft01", page)
+        self.assertNotIn("ArrowRight01", page)
 
-        wheel = fab.split("wheel = listOf(", 1)[1]
-        self.assertEqual(wheel.count("AppFabWheelItem("), 7)
-        self.assertIn("R.string.setting_page_providers", wheel)
-        self.assertIn("openFromFab(Screen.SettingProvider)", wheel)
-        self.assertIn("SpectrumColors[0]", wheel)
-        self.assertIn("SpectrumColors[6]", wheel)
+        self.assertIn("sides = homeSideTabs(tab).map { target ->", fab)
+        self.assertIn("icon = target.icon", fab)
+        self.assertIn("label = stringResource(target.labelRes)", fab)
+        self.assertIn("color = SpectrumColors[target.spectrumIndex]", fab)
+        self.assertIn("onClick = { showTab(target) }", fab)
+        self.assertIn("highlight = 0.5f", fab)
 
-    def test_home_is_three_swipeable_pages_with_assistants_inside_conversations(self):
+        # 三个页面入口都在轮盘里；新建会话保留在末格，原七个入口顺序不动。
+        wheel = fab.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
+        self.assertEqual(wheel.count("AppFabWheelItem("), 8)
+        for token in (
+            "R.string.stats_page_title",
+            "R.string.home_page_tab_conversations",
+            "R.string.home_page_tab_mine",
+            "R.string.history_page_new_conversation",
+            "R.string.setting_page_providers",
+            "HugeIcons.MessageAdd01",
+            "openFromFab(Screen.SettingProvider)",
+            "openFromFab(Screen.Translator)",
+            "openFromFab(Screen.MediaCreationSessions)",
+            "openFromFab(Screen.MessageSearch)",
+        ):
+            self.assertIn(token, wheel)
+        self.assertIn("newConversation()", wheel)
+
+    def test_home_pager_order_and_shared_shell(self):
         page = HOME.read_text(encoding="utf-8")
-        tabs = page.split("private enum class HomeTab", 1)[1].split("}", 1)[0]
-        self.assertEqual(tabs.count("R.string."), 3)
-        self.assertIn("Stats(R.string.stats_page_title", tabs)
-        self.assertIn("Conversations(R.string.home_page_tab_conversations", tabs)
-        self.assertIn("Profile(R.string.home_page_tab_mine", tabs)
-        self.assertNotIn("Assistants(", tabs)
+        header_file = HEADER.read_text(encoding="utf-8")
+        self.assertIn("internal fun HomeTabHeader(", header_file)
+        self.assertIn("titleLargeEmphasized", header_file)
+        self.assertIn("internal fun HomeHeaderScrim(", header_file)
+
+        tabs = page.split("internal enum class HomeTab", 1)[1].split("\n}\n", 1)[0]
+        entries = tabs.split(") {\n", 1)[1]
+        positions = [entries.index(name + "(") for name in ("Conversations", "Stats", "Profile")]
+        self.assertEqual(positions, sorted(positions))
         self.assertIn("initialPage = HomeTab.Conversations.ordinal", page)
-        # 统计和我的保持整页视图；助手头像栏嵌在会话页，而非独立 Pager 页面。
-        self.assertIn("HomeTab.Stats -> StatsPage(embedded = true)", page)
-        conversations = page.split("HomeTab.Conversations -> Scaffold(", 1)[1].split("HomeTab.Profile ->", 1)[0]
-        self.assertIn("HomeConversationHeader(", conversations)
-        self.assertIn("HomeConversationColumn(", conversations)
-        self.assertIn("HomeTab.Profile -> ProfilePage(embedded = true)", page)
-        self.assertNotIn("Box(Modifier.fillMaxSize().padding(innerPadding))", page)
-        self.assertIn("beyondViewportPageCount = 1", page)
-        self.assertNotIn("HomeToolbar(", page)
+        self.assertIn("internal fun homeSideTabs(current: HomeTab): List<HomeTab>", page)
+
+        # 三页底色统一走调色板 pageBackground，不再在会话 surface 和 topBar 之间插值。
+        self.assertIn("val pageBackground = LocalUiSlots.current.pageBackground", page)
+        self.assertIn("drawRect(pageBackground)", page)
+        self.assertNotIn("sideSurface", page)
+        self.assertNotIn("backgroundColor()", page)
+
+        # 会话页非多选态也走同一个 HomeTabHeader。
+        conversation_header = page.split("internal fun HomeConversationHeader(", 1)[1].split("\nprivate fun PagerState", 1)[0]
+        self.assertIn("HomeTabHeader(", conversation_header)
+        self.assertIn("ConversationSelectionBar(", conversation_header)
+
+        pager = page.split("HorizontalPager(", 1)[1].split("SaltModalSheet(", 1)[0]
+        branch_order = [pager.index(name + " ->") for name in ("HomeTab.Conversations", "HomeTab.Stats", "HomeTab.Profile")]
+        self.assertEqual(branch_order, sorted(branch_order))
+        self.assertIn("HomeConversationHeader(", pager)
+        self.assertIn("HomeTab.Stats -> StatsPage(embedded = true, exportController = statsExport)", pager)
+        self.assertIn("onOpenStats = { showTab(HomeTab.Stats) }", pager)
+        self.assertIn("HomeHeaderScrim(", pager)
+        self.assertNotIn("NewChatAssistantSheet", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

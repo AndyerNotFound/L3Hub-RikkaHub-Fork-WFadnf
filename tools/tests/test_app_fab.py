@@ -75,7 +75,7 @@ class AppFabHostTest(unittest.TestCase):
                      "extensions/workspace/WorkspaceDetailPage", "quickstart/QuickStartPage",
                      "search/SearchPage", "setting/SettingProviderDetailPage", "setting/SettingMediaPage",
                      "setting/SettingMediaProviderDetailPage", "setting/SettingMcpDetailPage",
-                     "setting/SettingSpeechPage", "stats/StatsPage", "translator/TranslatorPage"):
+                     "setting/SettingSpeechPage", "translator/TranslatorPage"):
             text = (PAGES / (name + ".kt")).read_text(encoding="utf-8")
             self.assertRegex(text, r"\.padding\(\w+\.viewport\)", name)
             self.assertNotRegex(text, r"\.consumeWindowInsets\((it|innerPadding|contentPadding)\)", name)
@@ -100,6 +100,11 @@ class AppFabHostTest(unittest.TestCase):
         stats = (PAGES / "stats/StatsPage.kt").read_text(encoding="utf-8")
         self.assertIn("bottomInset: Dp = 0.dp", stats)
         self.assertIn("Spacer(Modifier.height(bottomInset))", stats)
+        # 统计页固定顶栏在 Scaffold topBar；滚动区用尾部 spacer 让出导航栏与 FAB，不缩短视口。
+        self.assertIn(".verticalScroll(", stats)
+        self.assertNotIn("navigationBarsPadding()", stats)
+        self.assertIn("padding.calculateBottomPadding()", stats)
+        self.assertIn("innerPadding.calculateBottomPadding()", stats)
         home = (PAGES / "home/HomePage.kt").read_text(encoding="utf-8")
         self.assertIn("val contentPadding = innerPadding", home)
         for name in ("extensions/QuickMessagesPage.kt", "extensions/skills/SkillDetailPage.kt",
@@ -196,7 +201,7 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_pages_hand_their_primary_action_to_the_global_fab(self):
         pages = [
-            "home/HomePage.kt",
+            "home/HomePage.kt", "stats/StatsPage.kt",
             "extensions/QuickMessagesPage.kt",
             "extensions/skills/SkillsPage.kt",
             "extensions/skills/SkillDetailPage.kt",

@@ -36,6 +36,20 @@ class NavStackTest {
     }
 
     @Test
+    fun `a fresh IM chat uses the same home navigation stack as a selected chat`() {
+        val mainStack = mutableListOf<NavKey>(Screen.Home)
+        val main = Navigator(mainStack)
+        val fresh = Screen.Chat("fresh", assistantId = "selected")
+
+        main.navigateToChat(fresh)
+
+        assertEquals(listOf(Screen.Home, fresh), mainStack)
+        assertEquals(fresh, main.currentChat)
+        main.popBackStack()
+        assertEquals(listOf(Screen.Home), mainStack)
+    }
+
+    @Test
     fun `IM keeps home below the selected chat and cannot pop past home`() {
         stack.add(0, Screen.Home)
         navigator.navigate(Screen.Setting)

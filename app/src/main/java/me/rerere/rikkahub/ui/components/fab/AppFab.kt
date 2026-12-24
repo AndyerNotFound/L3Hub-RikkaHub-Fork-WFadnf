@@ -100,6 +100,24 @@ internal fun fabSideCenterDp(index: Int, sideCount: Int = 4): Float {
 internal fun fabRowWidthDp(sideCount: Int = 4): Float =
     SIDE_BUTTON_DP * sideCount + STRIP_GAP_DP * sideCount + APP_FAB_DP
 
+/**
+ * 侧翼是否高亮：双翼的 highlight=0.5 表示当前项在中央 FAB（指示点居中），两侧都不点亮。
+ * 刚点下侧键时 picked 短暂覆盖高亮，等入口交接后随 faces 重置。
+ */
+internal fun fabSideLit(index: Int, highlight: Float, sideCount: Int, picked: Int? = null): Boolean {
+    require(sideCount == 2 || sideCount == 4)
+    require(index in 0 until sideCount)
+    picked?.let { return it == index }
+    if (sideCount == 2) {
+        return when (index) {
+            0 -> highlight <= 0.25f
+            1 -> highlight >= 0.75f
+            else -> false
+        }
+    }
+    return highlight.roundToInt().coerceIn(0, sideCount - 1) == index
+}
+
 /** 高亮点沿侧键移动，首页 Pager 可连续插值；双翼则只在两个端点间移动。 */
 internal fun fabHighlightDp(highlight: Float, sideCount: Int = 4): Float {
     val clamped = highlight.coerceIn(0f, (sideCount - 1).toFloat())
@@ -305,10 +323,15 @@ internal fun StripWithSides(
     val faces = spec.sides.map { FabSideFace(it.icon, it.label) }
     var picked by remember(faces) { mutableStateOf<Int?>(null) }
     val latestNearest by rememberUpdatedState(nearest)
-    LaunchedEffect(faces, picked) {
+    LaunchedEffect(faces, picked, spec.highlight, sideCount) {
         val target = picked ?: return@LaunchedEffect
-        withTimeoutOrNull(700) {
-            snapshotFlow { latestNearest }.first { it == target }
+        if (sideCount == 2 && spec.highlight == 0.5f) {
+            // 中央模式高亮点不移动，等目标入口进入中央 FAB（faces 变化）或超时再交还。
+            delay(700)
+        } else {
+            withTimeoutOrNull(700) {
+                snapshotFlow { latestNearest }.first { it == target }
+            }
         }
         if (picked == target) picked = null
     }
@@ -343,7 +366,8 @@ internal fun StripWithSides(
 
     fun lit(index: Int): Boolean {
         val slot = slots[index]
-        return (picked ?: nearest) == index || (slot >= 0 && selectedWheel == slot)
+        return fabSideLit(index, spec.highlight, sideCount, picked) ||
+            (slot >= 0 && selectedWheel == slot)
     }
 
     Column(

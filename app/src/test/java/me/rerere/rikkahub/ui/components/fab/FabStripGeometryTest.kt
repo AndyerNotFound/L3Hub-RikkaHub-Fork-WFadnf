@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.fab
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,22 @@ class FabStripGeometryTest {
         assertEquals(SpectrumColors.first(), fabHighlightColor(0f, 2))
         assertEquals(SpectrumColors[3], fabHighlightColor(0.5f, 2))
         assertEquals(SpectrumColors.last(), fabHighlightColor(1f, 2))
+    }
+
+    @Test
+    fun centerHighlightForTwoWingsLeavesBothSideButtonsUnlit() {
+        assertTrue(fabSideLit(0, 0f, 2))
+        assertFalse(fabSideLit(1, 0f, 2))
+        assertFalse(fabSideLit(0, 1f, 2))
+        assertTrue(fabSideLit(1, 1f, 2))
+
+        assertFalse(fabSideLit(0, 0.5f, 2))
+        assertFalse(fabSideLit(1, 0.5f, 2))
+        assertFalse(fabSideLit(0, 0.5f, 2, picked = 1))
+        assertTrue(fabSideLit(1, 0.5f, 2, picked = 1))
+
+        assertTrue(fabSideLit(2, 2f, 4))
+        assertFalse(fabSideLit(1, 2f, 4))
     }
 
     @Test

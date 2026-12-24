@@ -1,0 +1,102 @@
+"""Guards for the OpenAGW provider card style, its switch and container transform."""
+from pathlib import Path
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+SETTING = ROOT / 'app/src/main/java/me/rerere/rikkahub/ui/pages/setting'
+STYLE = SETTING / 'ProviderOpenAgwStyle.kt'
+PAGE = SETTING / 'SettingProviderPage.kt'
+DETAIL = SETTING / 'SettingProviderDetailPage.kt'
+
+
+class ProviderOpenAgwStyleTest(unittest.TestCase):
+    def test_style_switch_persists_and_uses_material3_switch(self):
+        style = STYLE.read_text(encoding='utf-8')
+        page = PAGE.read_text(encoding='utf-8')
+        self.assertIn('PROVIDER_OPENAGW_STYLE_KEY', style)
+        self.assertIn('androidx.compose.material3.Switch', style)
+        self.assertIn('androidx.compose.material3.Surface', style)
+        self.assertIn('ProviderStyleSwitchRow(', page)
+        self.assertIn('rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false)', page)
+        self.assertIn('onDetailedChange = { detailedStylePref.value = it }', page)
+
+    def test_switching_style_uses_material3_container_transform(self):
+        style = STYLE.read_text(encoding='utf-8')
+        transition = style.split('internal fun AnimatedProviderCard(', 1)[1].split('internal fun ProviderOpenAgwCard(', 1)[0]
+        for token in (
+            'SharedTransitionLayout(',
+            'AnimatedContent(',
+            'targetState = detailed',
+            'Modifier.sharedBounds(',
+            'rememberSharedContentState(transitionKey)',
+            'this@AnimatedContent',
+            'BoundsTransform { _, _ -> spatial }',
+            'clipInOverlayDuringTransition = OverlayClip(',
+            'if (!LocalAnimationsEnabled.current)',
+            'rememberSpatialSpec<Rect>()',
+            'rememberEffectsSpec<Float>()',
+        ):
+            self.assertIn(token, transition)
+        self.assertNotIn('tween(', transition)
+        self.assertNotIn('spring(', transition)
+
+    def test_compact_piano_card_stays_default_and_detailed_keeps_piano_stripes(self):
+        page = PAGE.read_text(encoding='utf-8')
+        item = page.split('private fun ProviderItem(', 1)[1]
+        self.assertIn('AnimatedProviderCard(', item)
+        self.assertIn('compact = {', item)
+        self.assertIn('ProviderPianoCard(', item)
+        self.assertIn('ItemActionMenu(', item)
+        self.assertIn('detailedContent = {', item)
+        self.assertIn('ProviderOpenAgwCard(', item)
+        self.assertIn('longPressReorder(isDragging, enabled = searchQuery.isBlank())', page)
+        self.assertIn('ProviderGroupHeader(', page)
+
+        style = STYLE.read_text(encoding='utf-8')
+        card = style.split('internal fun ProviderOpenAgwCard(', 1)[1].split('private fun ProviderTypeTag(', 1)[0]
+        self.assertIn('modelBandFraction(', card)
+        self.assertIn('.drawBehind {', card)
+        self.assertIn('PianoTone.GREEN.color', card)
+        self.assertIn('BorderStroke(1.dp, colors.outlineVariant)', card)
+        self.assertIn('HorizontalDivider(', card)
+        self.assertIn('ProviderQuotaText(', card)
+        self.assertIn('JetbrainsMono', card)
+        for token in ('onToggleEnabled', 'onTest', 'onDelete'):
+            self.assertIn(token, card)
+
+    def test_list_actions_and_connection_sheet_are_wired(self):
+        page = PAGE.read_text(encoding='utf-8')
+        self.assertIn('current.copyProvider(enabled = enabled)', page)
+        self.assertIn('ProviderConnectionTestSheet(', page)
+        self.assertIn('visible = testSheetVisible', page)
+        self.assertIn('onDismissRequest = { testSheetVisible = false }', page)
+        self.assertIn('deleteTarget = entry.provider', page)
+        self.assertIn('RikkaConfirmDialog(', page)
+
+    def test_detail_routing_section_uses_card_head_when_enabled(self):
+        detail = DETAIL.read_text(encoding='utf-8')
+        form = detail.split('private fun SettingProviderConfigPage(', 1)[1]
+        self.assertIn('rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false)', form)
+        self.assertIn('if (detailedStyle) {', form)
+        self.assertIn('ProviderOpenAgwSectionCard(', form)
+        self.assertIn('R.string.setting_provider_section_routing_title', form)
+        self.assertIn('ListItemDefaults.colors(containerColor = Color.Transparent)', form)
+        self.assertIn('CardGroup {', form)
+        self.assertNotIn('ProvideAppFab(', form)
+
+    def test_strings_exist_in_all_locales_and_xml_is_valid(self):
+        keys = {
+            'setting_provider_openagw_style',
+            'setting_provider_openagw_style_desc',
+            'setting_provider_card_no_models',
+            'setting_provider_section_routing_title',
+        }
+        for folder in ('values', 'values-zh', 'values-zh-rTW'):
+            path = ROOT / 'app/src/main/res' / folder / 'strings.xml'
+            names = {node.attrib['name'] for node in ET.parse(path).getroot().findall('string')}
+            self.assertTrue(keys.issubset(names), f'{folder} missing {keys - names}')
+
+
+if __name__ == '__main__':
+    unittest.main()

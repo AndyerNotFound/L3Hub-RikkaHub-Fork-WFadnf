@@ -103,6 +103,7 @@ import me.rerere.rikkahub.ui.components.fab.AppFabHost
 import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
+import me.rerere.rikkahub.ui.pages.setting.SettingsSidebarShell
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
 import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
@@ -515,7 +516,7 @@ open class RouteActivity : ComponentActivity() {
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val destinationNow = backStack.lastOrNull()
-        val openFromFab = rememberFabLauncher(navigator, directive.maxHorizontalPartitions > 1)
+        val openFromFab = rememberFabLauncher(navigator)
 
         val fallbackFab = AppFabSpec(
             icon = HugeIcons.MessageAdd01,
@@ -576,6 +577,11 @@ open class RouteActivity : ComponentActivity() {
                                 .weight(1f)
                                 .then(fabScroll)
                         ) {
+                            SettingsSidebarShell(
+                                backStack = backStack.mapNotNull { it as? Screen },
+                                isSettingsWindow = childHost?.isSettingsWindow == true,
+                                onSelectScreen = { target -> navigator.selectSettingsDestination(target) },
+                            ) {
                             NavDisplay(
                                 backStack = backStack,
                                 sharedTransitionScope = this@SharedTransitionLayout,
@@ -620,6 +626,7 @@ open class RouteActivity : ComponentActivity() {
                                     }
                                 },
                             )
+                            }
                         }
                     }
                     // 各宿主在自己的页面内绘制，不再通过全局窗口标签互相替换。

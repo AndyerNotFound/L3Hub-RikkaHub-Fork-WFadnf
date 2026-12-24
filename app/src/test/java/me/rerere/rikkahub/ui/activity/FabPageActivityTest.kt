@@ -7,6 +7,7 @@ import me.rerere.rikkahub.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,13 +37,10 @@ class FabPageActivityTest {
     }
 
     @Test
-    fun `chat and settings reuse their dedicated activities without a transform`() {
+    fun `chat destinations stay in the navigation host while settings reuse their dedicated activity`() {
         val context = RuntimeEnvironment.getApplication()
         val chat = Screen.Chat(Uuid.random().toString(), assistantId = Uuid.random().toString())
-        val fresh = FabPageActivity.intentFor(context, chat)
-        assertEquals(HomeChatActivity::class.java.name, fresh.component?.className)
-        assertEquals(chat, HomeChatActivity.destination(Intent(fresh)))
-        assertFalse(fresh.hasExtra("settings.duration"))
+        assertThrows(IllegalArgumentException::class.java) { FabPageActivity.intentFor(context, chat) }
         val settings = FabPageActivity.intentFor(context, Screen.Setting)
         assertEquals(SettingsCardActivity::class.java.name, settings.component?.className)
         assertEquals(Screen.Setting, settingsDestination(settings.getStringExtra("settings.entry")))

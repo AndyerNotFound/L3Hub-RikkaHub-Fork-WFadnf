@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,18 +32,24 @@ import java.util.Locale
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.adaptiveShape
+import androidx.compose.runtime.getValue
 
 @Composable
 internal fun StatsHeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = adaptiveShape(20.dp),
         colors = CustomColors.cardColorsOnSurfaceContainer,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.stats_page_heatmap_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.stats_page_heatmap_title),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+            )
 
             ChatHeatmap(requestsPerDay = requestsPerDay)
 
