@@ -80,7 +80,8 @@ class SettingsSidebarLogicTest {
         assertEquals(specs.size, specs.map { it.key }.distinct().size)
         assertFalse(specs.any { it.key == "overview" || it.key == SettingsEntry.Appearance.name })
         assertEquals(SettingsEntry.Preferences.name, specs.first().key)
-        assertTrue(SettingsEntry.Documentation.name in specs.map { it.key })
+        assertTrue(SETTINGS_DOCUMENTATION_KEY in specs.map { it.key })
+        assertTrue(SETTINGS_SHARE_KEY in specs.map { it.key })
     }
 
     @Test

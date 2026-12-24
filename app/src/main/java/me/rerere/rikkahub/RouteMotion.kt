@@ -1,7 +1,6 @@
 package me.rerere.rikkahub
 
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +19,6 @@ import me.rerere.rikkahub.ui.pages.setting.isSettingsSidebarDestination
 import me.rerere.rikkahub.ui.pages.setting.settingsSidebarSwitchForward
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
-import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
 /** 页面转场取用的三档 spec：在组合层读好，转场 lambda 里只搬结果。 */
@@ -70,12 +68,10 @@ internal fun routeReturn(specs: RouteMotionSpecs): ContentTransform =
         fadeIn(specs.effects)) togetherWith
         slideOutHorizontally(specs.offset) { it }
 
-private val SettingsPagePushEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-
-/** 推页不用会过冲的默认空间弹簧；沿用动画档位时长与「关闭动效即 snap」策略。 */
+/** 推页位移复用全局 offset 档位（含关闭动效即 snap），不在 RouteMotion 写死贝塞尔曲线。 */
 @Composable
 internal fun rememberSettingsPagePushSpec(): FiniteAnimationSpec<IntOffset> =
-    rememberSlideSpec(easing = SettingsPagePushEasing)
+    rememberOffsetSpec()
 
 /**
  * OpenAGW 侧边栏切页：两页同时纵向推换，往下切向上推、往上切向下推；不做两阶段空场，也不叠大小动画。

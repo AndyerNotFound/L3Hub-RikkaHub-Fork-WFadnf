@@ -69,8 +69,10 @@ class RouteMotionTest {
 
         val backward = settingsPagePush(forward = false, offset = offset)
         assertTrue(backward.targetContentEnter.toString().contains("Slide"))
-        assertFalse(forward.targetContentEnter.toString().contains("Fade"))
-        assertFalse(forward.initialContentExit.toString().contains("Scale"))
+        assertTrue(backward.initialContentExit.toString().contains("Slide"))
+        assertNotEquals(forward.targetContentEnter, backward.targetContentEnter)
+        assertNotEquals(forward.initialContentExit, backward.initialContentExit)
+        assertNotEquals(forward, backward)
     }
 
     @Test
