@@ -19,9 +19,13 @@ class SettingsSidebarTest(unittest.TestCase):
         self.assertIn('settingsSidebarSceneSwitchForward(', route)
         self.assertIn('rememberSettingsPagePushSpec()', route)
         self.assertIn('settingsPagePush(sidebarForward, settingsPagePushOffset)', route)
-        self.assertIn('contentKey = screen', route)
         self.assertIn('childHost.isSettingsHomeWindow', route)
         self.assertNotIn('childHost.root == Screen.Setting', route)
+
+    def test_nav_entry_uses_bundle_saveable_default_content_key(self):
+        route = (APP / 'RouteActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('NavEntry<NavKey>(screen, metadata = metadata)', route)
+        self.assertNotIn('contentKey = screen', route)
 
     def test_sidebar_pushes_fixed_width_content_and_animates_all_parts(self):
         side = (SETTING / 'SettingsSidebar.kt').read_text(encoding='utf-8')

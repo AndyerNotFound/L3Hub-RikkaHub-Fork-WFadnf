@@ -623,7 +623,7 @@ open class RouteActivity : ComponentActivity() {
                                         }
                                         else -> emptyMap()
                                     }
-                                    NavEntry<NavKey>(screen, contentKey = screen, metadata = metadata) {
+                                    NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
                                         CompositionLocalProvider(LocalFabRoute provides screen) {
