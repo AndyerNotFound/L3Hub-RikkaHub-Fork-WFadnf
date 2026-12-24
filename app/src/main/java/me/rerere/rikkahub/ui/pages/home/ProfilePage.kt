@@ -87,7 +87,7 @@ fun ProfilePage(
     val settingsSource = remember { ContainerSource(CircleShape) }
     val updateState by vm.updateState.collectAsStateWithLifecycle()
     val overviewStats by vm.overviewStats.collectAsStateWithLifecycle()
-    val onUpdateDisplaySetting = vm[IP]updateDisplaySetting
+    val onUpdateDisplaySetting = vm::updateDisplaySetting
     val nicknameEditState = useEditState<String> { nickname ->
         onUpdateDisplaySetting { it.copy(userNickname = nickname) }
     }

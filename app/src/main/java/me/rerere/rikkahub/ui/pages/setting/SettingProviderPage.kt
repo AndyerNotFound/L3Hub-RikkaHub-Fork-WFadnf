@@ -70,6 +70,7 @@ import me.rerere.rikkahub.data.datastore.removeProvider
 import me.rerere.rikkahub.data.ai.formatGuardTime
 import me.rerere.rikkahub.data.datastore.restoreProvider
 import me.rerere.rikkahub.data.remote.proxyHost
+import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.ProviderPianoCard

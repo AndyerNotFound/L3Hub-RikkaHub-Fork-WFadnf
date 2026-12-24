@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.time.Instant
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.supportsQuota
@@ -183,7 +184,7 @@ internal fun ProviderOpenAgwCard(
     group: String?,
     proxyUrl: String?,
     maximum: Int,
-    lockedUntil: Long?,
+    lockedUntil: Instant?,
     onClick: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onTest: () -> Unit,
