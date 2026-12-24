@@ -23,7 +23,7 @@ class ProfileOpenAgwCardsTest {
     @Test
     fun `profile line parts substitute numbered placeholders and mark values emphasized`() {
         val parts = profileLineParts(
-            "启用渠道 %1$d / %2$d 个 · 助手 %3$d 个",
+            "启用渠道 %1\$d / %2\$d 个 · 助手 %3\$d 个",
             listOf("2", "5", "4"),
         )
         assertEquals("启用渠道 2 / 5 个 · 助手 4 个", parts.joinToString("") { it.text })
@@ -35,8 +35,8 @@ class ProfileOpenAgwCardsTest {
 
     @Test
     fun `profile line parts handle out of order and missing placeholders safely`() {
-        val parts = profileLineParts("Token %2$s / %1$s / %3$s", listOf("A", "B"))
-        assertEquals("Token B / A / %3$s", parts.joinToString("") { it.text })
+        val parts = profileLineParts("Token %2\$s / %1\$s / %3\$s", listOf("A", "B"))
+        assertEquals("Token B / A / %3\$s", parts.joinToString("") { it.text })
         assertEquals(3, parts.count { it.emphasized })
     }
 }
