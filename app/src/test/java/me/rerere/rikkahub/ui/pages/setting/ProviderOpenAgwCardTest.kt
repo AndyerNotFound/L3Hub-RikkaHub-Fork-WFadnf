@@ -3,7 +3,6 @@ package me.rerere.rikkahub.ui.pages.setting
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,8 +16,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner[IP]lass)
-@Config(sdk = [35], application = Application[IP]lass, qualifiers = "w480dp-h960dp-mdpi")
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h960dp-mdpi")
 class ProviderOpenAgwCardTest {
     @get:Rule
     val compose = createComposeRule()
