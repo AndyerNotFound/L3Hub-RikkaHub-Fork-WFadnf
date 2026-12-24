@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.ui.components.ui.GridCardCorner
+import me.rerere.rikkahub.ui.pages.setting.SETTINGS_DEFAULT_SCREEN
 import me.rerere.rikkahub.ui.pages.setting.SettingsEntry
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.slideDurationMillis
@@ -28,16 +29,17 @@ private const val HOME = "settings.home"
 private const val EXTRA_ENTRY = "settings.entry"
 
 internal fun settingsDestination(name: String?): Screen? = when (name) {
-    HOME -> Screen.Setting
+    HOME -> SETTINGS_DEFAULT_SCREEN
     STATS -> Screen.Stats
     else -> SettingsEntry.entries.firstOrNull { it.name == name }?.screen
 }
 
-/** 首页和卡片子页分别持有自己的窗口；仅允许打开已登记的站内入口。 */
+/** 设置容器窗口直达一个侧边栏入口；仅允许打开已登记的站内页面。 */
 class SettingsCardActivity : ChildRouteActivity() {
     override val isSettingsWindow = true
     private val store by inject<SettingsStore>()
     private val entryName by lazy { intent.getStringExtra(EXTRA_ENTRY) }
+    override val isSettingsHomeWindow: Boolean by lazy { entryName == HOME }
     override val root: Screen? by lazy { settingsDestination(entryName) }
     private var closing = false
 

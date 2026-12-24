@@ -3270,7 +3270,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="profile_page_stat_cache_hit">缓存命中率</string>
   <string name="profile_page_tools_subtitle">会话管理与创作工具</string>
   <string name="profile_page_providers_empty">还没有配置提供商</string>
-  <string name="settings_sidebar_overview">概览</string>
   <string name="settings_sidebar_expand">展开侧边栏</string>
   <string name="settings_sidebar_collapse">收起侧边栏</string>
   <string name="settings_sidebar_switch_theme">切换主题</string>

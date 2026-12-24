@@ -2933,7 +2933,6 @@
   <string name="profile_page_stat_cache_hit">快取命中率</string>
   <string name="profile_page_tools_subtitle">會話管理與創作工具</string>
   <string name="profile_page_providers_empty">還沒有設定提供商</string>
-  <string name="settings_sidebar_overview">概覽</string>
   <string name="settings_sidebar_expand">展開側邊欄</string>
   <string name="settings_sidebar_collapse">收起側邊欄</string>
   <string name="settings_sidebar_switch_theme">切換主題</string>

@@ -17,6 +17,7 @@ class Navigator(
     interface ChildHost {
         val root: Screen?
         val isSettingsWindow: Boolean get() = false
+        val isSettingsHomeWindow: Boolean get() = false
         fun openHome(request: HomeRequest)
         fun close()
         fun openChat(chat: Screen.Chat)
@@ -99,10 +100,14 @@ class Navigator(
 
     internal fun consumeHomeRequest(): HomeRequest? = homeRequest.also { homeRequest = null }
 
-    /** 侧边栏切设置一级页：回到设置首页，再压入目标页，不在一级页之间无限叠栈。 */
+    /** 侧边栏切设置一级页：直接替换当前一级页并清空下钻栈，返回键关闭设置窗口而不是回到上一标签。 */
     internal fun selectSettingsDestination(target: Screen) {
         val current = backStack.mapNotNull { it as? Screen }
-        if (current.size != backStack.size) return
+        if (current.size != backStack.size) {
+            backStack.clear()
+            backStack.add(target)
+            return
+        }
         val next = settingsSidebarTargetStack(current, target)
         if (next == current) return
         backStack.clear()
@@ -115,19 +120,10 @@ class Navigator(
 }
 
 /**
- * 计算侧边栏切换后的栈：
- * - 栈里有 Screen.Setting：收掉它上面的页面；选概览就停在 Setting，否则压入目标页。
- * - 卡片直达窗口（栈里没有 Screen.Setting）：保留窗口根卡片，上面只压当前选中的一页。
+ * 侧边栏一级目的地始终各自成栈底；切换即替换，不再保留 Screen.Setting 或旧卡片根。
  */
-internal fun settingsSidebarTargetStack(stack: List<Screen>, target: Screen): List<Screen> {
-    val settingIndex = stack.indexOfLast { it == Screen.Setting }
-    if (settingIndex >= 0) {
-        val prefix = stack.subList(0, settingIndex + 1)
-        return if (target == Screen.Setting) prefix.toList() else prefix + target
-    }
-    val root = stack.firstOrNull() ?: return listOf(target)
-    return if (target == root) listOf(root) else listOf(root, target)
-}
+internal fun settingsSidebarTargetStack(stack: List<Screen>, target: Screen): List<Screen> =
+    if (stack.size == 1 && stack.firstOrNull() == target) stack else listOf(target)
 
 class NavigateOptionsBuilder {
     internal var popUpToScreen: Screen? = null

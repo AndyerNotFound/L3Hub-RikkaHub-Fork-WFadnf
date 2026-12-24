@@ -1,4 +1,4 @@
-"""Guards for the OpenAGW sidebar inside the settings shell."""
+"""Guards for the sidebar-only settings shell and its OpenAGW motion."""
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
@@ -16,35 +16,59 @@ class SettingsSidebarTest(unittest.TestCase):
         self.assertLess(route.index('SettingsSidebarShell('), route.index('NavDisplay('))
         self.assertLess(route.index('NavDisplay('), route.index('AppFabHost(appFab'))
         self.assertIn('navigator.selectSettingsDestination(target)', route)
+        self.assertIn('settingsSidebarSceneSwitchForward(', route)
+        self.assertIn('rememberSettingsPagePushSpec()', route)
+        self.assertIn('settingsPagePush(sidebarForward, settingsPagePushOffset)', route)
+        self.assertIn('contentKey = screen', route)
+        self.assertIn('childHost.isSettingsHomeWindow', route)
+        self.assertNotIn('childHost.root == Screen.Setting', route)
 
-    def test_sidebar_uses_material3_surface_and_motion_helpers(self):
+    def test_sidebar_pushes_fixed_width_content_and_animates_all_parts(self):
         side = (SETTING / 'SettingsSidebar.kt').read_text(encoding='utf-8')
         for token in (
             'androidx.compose.material3.Surface',
-            'motionDpAsState(',
-            'motionFloatAsState(',
+            'animateDpAsState(',
+            'animateFloatAsState(',
+            'rememberSlideSpec',
+            'rememberFixedSpec<Float>(200',
+            'MotionExpandCollapse(',
+            'graphicsLayer {',
             'SETTINGS_COLLAPSED_WIDTH',
             'SETTINGS_EXPANDED_WIDTH',
-            'settingsRailRowSpecs(',
+            'settingsRailRowSpecs()',
             'sidebarGliderOffsetDp(',
             'rememberSharedPreferenceBoolean(SETTINGS_SIDEBAR_EXPANDED_KEY',
             'shouldShowSettingsSidebar(',
+            'LocalConfiguration.current.screenWidthDp >= 840',
+            'BackHandler(enabled = expanded)',
+            'Key.Escape',
         ):
             self.assertIn(token, side)
         self.assertNotIn('tween(', side)
         self.assertNotIn('spring(', side)
-        # 手机浮层点选收起，宽屏右推不遮挡
-        self.assertIn('LocalConfiguration.current.screenWidthDp >= 840', side)
+        self.assertNotIn('SETTINGS_OVERVIEW_KEY', side)
+        self.assertNotIn('Row(modifier = modifier.fillMaxSize())', side)
 
-    def test_setting_page_list_and_card_activity_guards_untouched(self):
-        page = (SETTING / 'SettingPage.kt').read_text(encoding='utf-8')
-        self.assertIn('SettingsListGroup(', page)
-        self.assertIn('ColorModeChoices(colorMode, onColorModeChange)', page)
-        self.assertNotIn('SettingsSidebarShell(', page)
+        logic = (SETTING / 'SettingsSidebarLogic.kt').read_text(encoding='utf-8')
+        self.assertIn('SETTINGS_DEFAULT_SCREEN', logic)
+        self.assertNotIn('SETTINGS_OVERVIEW_KEY', logic)
 
-    def test_strings_exist_in_all_locales(self):
+        nav_context = (APP / 'ui/context/NavContext.kt').read_text(encoding='utf-8')
+        self.assertIn('settingsSidebarTargetStack', nav_context)
+        self.assertNotIn('val prefix = stack.subList', nav_context)
+
+    def test_settings_home_page_is_removed_and_legacy_route_redirects(self):
+        self.assertFalse((SETTING / 'SettingPage.kt').exists())
+        pages = (APP / 'ui/navigation/ScreenPages.kt').read_text(encoding='utf-8')
+        self.assertNotIn('SettingPage()', pages)
+        self.assertIn('Screen.Setting -> ScreenContent(SETTINGS_DEFAULT_SCREEN)', pages)
+
+        activity = (APP / 'ui/activity/SettingsCardActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('HOME -> SETTINGS_DEFAULT_SCREEN', activity)
+        self.assertIn('override val isSettingsHomeWindow: Boolean by lazy { entryName == HOME }', activity)
+
+    def test_strings_exist_in_all_locales_without_overview(self):
         keys = {
-            'settings_sidebar_overview',
             'settings_sidebar_expand',
             'settings_sidebar_collapse',
             'settings_sidebar_switch_theme',
@@ -53,6 +77,7 @@ class SettingsSidebarTest(unittest.TestCase):
             root = ET.parse(ROOT / 'app/src/main/res' / locale / 'strings.xml').getroot()
             names = {node.attrib['name'] for node in root.findall('string')}
             self.assertTrue(keys.issubset(names), locale)
+            self.assertNotIn('settings_sidebar_overview', names, locale)
 
 
 if __name__ == '__main__':

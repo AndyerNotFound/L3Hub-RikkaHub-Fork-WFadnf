@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,5 +58,34 @@ class RouteMotionTest {
     fun transformsAreFreshInstancesPerTransition() {
         assertNotSame(routeEnter(isRoot = true, specs = specs), routeEnter(isRoot = true, specs = specs))
         assertNotSame(routeReturn(specs), routeReturn(specs))
+        assertNotSame(settingsPagePush(true, offset), settingsPagePush(true, offset))
+    }
+
+    @Test
+    fun settingsSidebarPushTilesVerticallyInBothDirections() {
+        val forward = settingsPagePush(forward = true, offset = offset)
+        assertTrue(forward.targetContentEnter.toString().contains("Slide"))
+        assertTrue(forward.initialContentExit.toString().contains("Slide"))
+
+        val backward = settingsPagePush(forward = false, offset = offset)
+        assertTrue(backward.targetContentEnter.toString().contains("Slide"))
+        assertFalse(forward.targetContentEnter.toString().contains("Fade"))
+        assertFalse(forward.initialContentExit.toString().contains("Scale"))
+    }
+
+    @Test
+    fun sidebarSceneSwitchOnlyMatchesRootReplacementWithDirectDestinations() {
+        assertEquals(
+            true,
+            settingsSidebarSceneSwitchForward(Screen.SettingPreferences, Screen.SettingProvider, false),
+        )
+        assertEquals(
+            false,
+            settingsSidebarSceneSwitchForward(Screen.SettingProvider, Screen.SettingPreferences, false),
+        )
+        assertNull(settingsSidebarSceneSwitchForward(Screen.SettingPreferences, Screen.SettingProvider, true))
+        assertNull(settingsSidebarSceneSwitchForward(Screen.SettingPreferences, Screen.SettingPreferences, false))
+        assertNull(settingsSidebarSceneSwitchForward(Screen.Home, Screen.SettingProvider, false))
+        assertNull(settingsSidebarSceneSwitchForward("not-screen", Screen.SettingProvider, false))
     }
 }

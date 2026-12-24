@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.pages.setting.SETTINGS_DEFAULT_SCREEN
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,7 +44,7 @@ class FabPageActivityTest {
         assertThrows(IllegalArgumentException::class.java) { FabPageActivity.intentFor(context, chat) }
         val settings = FabPageActivity.intentFor(context, Screen.Setting)
         assertEquals(SettingsCardActivity::class.java.name, settings.component?.className)
-        assertEquals(Screen.Setting, settingsDestination(settings.getStringExtra("settings.entry")))
+        assertEquals(SETTINGS_DEFAULT_SCREEN, settingsDestination(settings.getStringExtra("settings.entry")))
         assertFalse(settings.hasExtra("settings.duration"))
     }
 }

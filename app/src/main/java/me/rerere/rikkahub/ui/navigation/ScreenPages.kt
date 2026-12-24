@@ -46,7 +46,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingMcpPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMediaPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMediaProviderDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingModelPage
-import me.rerere.rikkahub.ui.pages.setting.SettingPage
+import me.rerere.rikkahub.ui.pages.setting.SETTINGS_DEFAULT_SCREEN
 import me.rerere.rikkahub.ui.pages.setting.SettingPalettePage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesGeneralPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesNetworkPage
@@ -113,7 +113,8 @@ fun ScreenContent(screen: Screen) {
         is Screen.AssistantInjections -> { AssistantExtensionsPage(screen.id) }
 
         Screen.Translator -> { TranslatorPage() }
-        Screen.Setting -> SettingPage()
+        // 兼容旧 saved state：旧设置首页路由直接渲染默认侧边栏页面，不再提供概览页。
+        Screen.Setting -> ScreenContent(SETTINGS_DEFAULT_SCREEN)
 
         Screen.Backup -> { BackupPage() }
         Screen.ImageGen -> { ImageGenPage() }

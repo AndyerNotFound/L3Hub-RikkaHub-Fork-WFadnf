@@ -1,20 +1,26 @@
 package me.rerere.rikkahub
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigation3.ui.NavDisplay
+import me.rerere.rikkahub.ui.pages.setting.isSettingsSidebarDestination
+import me.rerere.rikkahub.ui.pages.setting.settingsSidebarSwitchForward
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 
 /** 页面转场取用的三档 spec：在组合层读好，转场 lambda 里只搬结果。 */
@@ -63,3 +69,35 @@ internal fun routeReturn(specs: RouteMotionSpecs): ContentTransform =
         scaleIn(specs.spatial, initialScale = 0.7f) +
         fadeIn(specs.effects)) togetherWith
         slideOutHorizontally(specs.offset) { it }
+
+private val SettingsPagePushEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/** 推页不用会过冲的默认空间弹簧；沿用动画档位时长与「关闭动效即 snap」策略。 */
+@Composable
+internal fun rememberSettingsPagePushSpec(): FiniteAnimationSpec<IntOffset> =
+    rememberSlideSpec(easing = SettingsPagePushEasing)
+
+/**
+ * OpenAGW 侧边栏切页：两页同时纵向推换，往下切向上推、往上切向下推；不做两阶段空场，也不叠大小动画。
+ */
+internal fun settingsPagePush(
+    forward: Boolean,
+    offset: FiniteAnimationSpec<IntOffset>,
+): ContentTransform = slideInVertically(offset) { full -> if (forward) full else -full } togetherWith
+    slideOutVertically(offset) { full -> if (forward) -full else full }
+
+/**
+ * 只有「栈底被替换为侧边栏直达页」（targetHasPreviousEntries=false）才算侧边栏切页；
+ * 普通下钻和返回仍走原有水平转场。纯函数，供 NavDisplay 一次转场里的多次 spec 查询安全复用。
+ */
+internal fun settingsSidebarSceneSwitchForward(
+    fromKey: Any?,
+    toKey: Any?,
+    targetHasPreviousEntries: Boolean,
+): Boolean? {
+    if (targetHasPreviousEntries) return null
+    val from = fromKey as? Screen ?: return null
+    val to = toKey as? Screen ?: return null
+    if (from == to || !isSettingsSidebarDestination(to)) return null
+    return settingsSidebarSwitchForward(from, to)
+}

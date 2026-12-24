@@ -224,8 +224,8 @@ open class RouteActivity : ComponentActivity() {
             finish()
             return
         }
-        // 单栏聊天和设置首页也可以继续打开下一级共享元素窗口。
-        if (childHost == null || childHost.root == Screen.Setting || childHost.root is Screen.Chat) {
+        // 单栏聊天和设置容器窗口也可以继续打开下一级共享元素窗口。
+        if (childHost == null || childHost.isSettingsHomeWindow || childHost.root is Screen.Chat) {
             setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
             window.exitTransition = null
             window.reenterTransition = null
@@ -513,6 +513,7 @@ open class RouteActivity : ComponentActivity() {
 
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
+        val settingsPagePushOffset = rememberSettingsPagePushSpec()
         val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val destinationNow = backStack.lastOrNull()
@@ -595,7 +596,16 @@ open class RouteActivity : ComponentActivity() {
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
                                 transitionSpec = {
-                                    routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
+                                    val sidebarForward = settingsSidebarSceneSwitchForward(
+                                        fromKey = initialState.key,
+                                        toKey = targetState.key,
+                                        targetHasPreviousEntries = targetState.previousEntries.isNotEmpty(),
+                                    )
+                                    if (sidebarForward != null) {
+                                        settingsPagePush(sidebarForward, settingsPagePushOffset)
+                                    } else {
+                                        routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
+                                    }
                                 },
                                 popTransitionSpec = { routeReturn(routeMotion) },
                                 predictivePopTransitionSpec = { routeReturn(routeMotion) },
@@ -613,7 +623,7 @@ open class RouteActivity : ComponentActivity() {
                                         }
                                         else -> emptyMap()
                                     }
-                                    NavEntry<NavKey>(screen, metadata = metadata) {
+                                    NavEntry<NavKey>(screen, contentKey = screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
                                         val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
                                         CompositionLocalProvider(LocalFabRoute provides screen) {

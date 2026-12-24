@@ -26,7 +26,8 @@ class SettingsCardRegressionsTest(unittest.TestCase):
     def test_source_window_does_not_reanimate_the_returning_card(self):
         source = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
         main_window = source.split("if (childHost == null ||", 1)[1].split("if (childHost == null) {", 1)[0]
-        self.assertIn("childHost.root == Screen.Setting", main_window)
+        self.assertIn("childHost.isSettingsHomeWindow", main_window)
+        self.assertNotIn("childHost.root == Screen.Setting", main_window)
         self.assertIn("childHost.root is Screen.Chat", main_window)
         self.assertIn("setExitSharedElementCallback", main_window)
         self.assertIn("window.sharedElementReenterTransition = null", main_window)
@@ -53,16 +54,15 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("if (LocalSettingsCards.current)", links)
         self.assertIn("CardGroup(title =", links)
 
-    def test_settings_and_assistant_management_are_lists(self):
-        settings = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
+    def test_settings_home_is_removed_and_assistant_management_stays_a_list(self):
+        self.assertFalse((UI / "pages/setting/SettingPage.kt").exists())
         preferences = (UI / "pages/setting/SettingPreferencesUIPage.kt").read_text(encoding="utf-8")
         model = (UI.parent / "data/datastore/Settings.kt").read_text(encoding="utf-8")
         assistant_page = (UI / "pages/assistant/AssistantPage.kt").read_text(encoding="utf-8")
         assistant_grid = (UI / "pages/assistant/AssistantGrid.kt").read_text(encoding="utf-8")
-        for source in (settings, preferences, model, assistant_page, assistant_grid):
+        for source in (preferences, model, assistant_page, assistant_grid):
             self.assertNotIn("settingsCardLayout", source)
-        self.assertIn("SettingsListGroup", settings)
-        self.assertNotIn("LazyVerticalGrid(", settings)
+        self.assertNotIn("LazyVerticalGrid(", preferences)
         self.assertIn("AssistantManagementList(", assistant_page)
         self.assertIn("GridCells.Fixed(1)", assistant_grid)
         self.assertIn("canDelete = settings.assistants.size > 1", assistant_page)
@@ -108,11 +108,11 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("layer.toImageBitmap()", popup)
         self.assertIn("ContainerSnapshot(bounds", popup)
 
-    def test_settings_list_preserves_scaffold_and_bottom_insets(self):
-        source = (UI / "pages/setting/SettingPage.kt").read_text(encoding="utf-8")
+    def test_preferences_list_preserves_scaffold_and_bottom_insets(self):
+        source = (UI / "pages/setting/SettingPreferencesPage.kt").read_text(encoding="utf-8")
         self.assertIn("LazyColumn(", source)
-        self.assertIn("contentPadding = innerPadding + PaddingValues(", source)
-        self.assertIn("ColorModeChoices(colorMode, onColorModeChange)", source)
+        self.assertIn("contentPadding = contentPadding + PaddingValues(", source)
+        self.assertIn("SettingsLinkGroup(", source)
 
     def test_reveal_does_not_use_an_overshooting_spatial_spring(self):
         source = (UI / "components/ui/CardGroup.kt").read_text(encoding="utf-8")

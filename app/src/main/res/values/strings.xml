@@ -3284,7 +3284,6 @@
   <string name="profile_page_stat_cache_hit">Cache hit</string>
   <string name="profile_page_tools_subtitle">Chats and creation tools</string>
   <string name="profile_page_providers_empty">No providers configured yet</string>
-  <string name="settings_sidebar_overview">Overview</string>
   <string name="settings_sidebar_expand">Expand sidebar</string>
   <string name="settings_sidebar_collapse">Collapse sidebar</string>
   <string name="settings_sidebar_switch_theme">Switch theme</string>

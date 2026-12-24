@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import me.rerere.rikkahub.Screen
 
-internal const val SETTINGS_OVERVIEW_KEY = "overview"
 internal const val SETTINGS_DOCUMENTATION_KEY = "documentation"
 internal const val SETTINGS_SHARE_KEY = "share"
 internal const val SETTINGS_SIDEBAR_EXPANDED_KEY = "settings_sidebar_expanded"
@@ -37,58 +36,78 @@ private fun settingsEntryForSubpage(screen: Screen): SettingsEntry? = when (scre
     else -> null
 }
 
-/** 返回当前 Screen 对应的侧边栏行 key（概览 / SettingsEntry.name），非设置体系返回 null。 */
+/** 旧版 saved state 可能仍带 Screen.Setting；归到默认设置页，不再生成概览高亮。 */
+private fun legacySettingScreenKey(screen: Screen): String? =
+    if (screen == Screen.Setting) SettingsEntry.Preferences.name else null
+
+/** 返回当前 Screen 对应的侧边栏行 key（SettingsEntry.name / 动作 key），非设置体系返回 null。 */
 internal fun settingsSidebarKeyForScreen(screen: Screen): String? {
-    if (screen == Screen.Setting) return SETTINGS_OVERVIEW_KEY
+    legacySettingScreenKey(screen)?.let { return it }
     SettingsEntry.entries.firstOrNull { it.screen == screen }?.let { return it.name }
     return settingsEntryForSubpage(screen)?.name
 }
 
-/** 从栈顶往下找最近的设置入口，深层未单独映射的子页也能继承父入口高亮。 */
+/** 从栈顶往下找最近的设置入口，深层未单独映射的子页继承父入口高亮与侧边栏。 */
 internal fun activeSettingsSidebarKey(stack: List<Screen>): String? =
     stack.asReversed().firstNotNullOfOrNull { settingsSidebarKeyForScreen(it) }
 
 /**
- * 侧边栏只在设置体系里出现：设置首页本身、设置窗口里的设置入口页，或栈里带着 Screen.Setting 的下钻页。
- * 从 FAB 直达的独立工具窗口（没有 Setting、也不是设置窗口根）和统计页不塞侧边栏。
+ * 设置窗口中的设置页（包括更深一级的下钻页）始终保留侧边栏；统计、聊天等非设置页不显示。
+ * 非设置窗口只保留兼容旧栈 Screen.Setting 的行为。
  */
 internal fun shouldShowSettingsSidebar(stack: List<Screen>, isSettingsWindow: Boolean): Boolean {
     val top = stack.lastOrNull() ?: return false
-    val topIsSettings = settingsSidebarKeyForScreen(top) != null
-    return topIsSettings && (isSettingsWindow || Screen.Setting in stack)
+    if (top == Screen.Stats || top == Screen.Home || top is Screen.Chat || top is Screen.ShareHandler) return false
+    if (activeSettingsSidebarKey(stack) == null) return false
+    return isSettingsWindow || stack.any { it == Screen.Setting }
 }
 
-/** 侧边栏的一行：key 为 null 表示分组小标题（仅展开时插入）。 */
+/** 设置窗口打开时的默认页：侧边栏第一个实际页面，不再经过设置首页。 */
+internal val SETTINGS_DEFAULT_SCREEN: Screen = requireNotNull(SettingsEntry.Preferences.screen)
+
+/** 侧边栏固定行；展开收合只改标签显隐，不插拔行，避免列表与胶囊位置跳动。 */
 internal data class SettingsRailRowSpec(
-    val key: String?,
+    val key: String,
     val heightDp: Int,
-    val section: SettingsSection? = null,
 )
 
 internal const val SETTINGS_RAIL_ITEM_HEIGHT_DP = 44
-internal const val SETTINGS_RAIL_HEADER_HEIGHT_DP = 28
+internal const val SETTINGS_RAIL_ITEM_SPACING_DP = 2
 internal const val SETTINGS_RAIL_LIST_TOP_PADDING_DP = 4
 
-internal fun settingsRailRowSpecs(expanded: Boolean): List<SettingsRailRowSpec> = buildList {
-    add(SettingsRailRowSpec(SETTINGS_OVERVIEW_KEY, SETTINGS_RAIL_ITEM_HEIGHT_DP))
-    SettingsSection.entries.forEach { section ->
-        val entries = SettingsEntry.entries.filter { it.section == section && it.screen != null }
-        if (entries.isEmpty()) return@forEach
-        if (expanded) add(SettingsRailRowSpec(null, SETTINGS_RAIL_HEADER_HEIGHT_DP, section = section))
-        entries.forEach { entry ->
-            add(SettingsRailRowSpec(entry.name, SETTINGS_RAIL_ITEM_HEIGHT_DP))
-        }
+internal fun settingsRailRowSpecs(): List<SettingsRailRowSpec> = buildList {
+    SettingsEntry.entries.forEach { entry ->
+        if (entry.screen != null) add(SettingsRailRowSpec(entry.name, SETTINGS_RAIL_ITEM_HEIGHT_DP))
     }
     add(SettingsRailRowSpec(SETTINGS_DOCUMENTATION_KEY, SETTINGS_RAIL_ITEM_HEIGHT_DP))
     add(SettingsRailRowSpec(SETTINGS_SHARE_KEY, SETTINGS_RAIL_ITEM_HEIGHT_DP))
 }
 
-/** 滑动高亮胶囊的目标 Y（dp），包含列表顶部留白；选中项不在当前列表时返回 null 隐藏胶囊。 */
+private val settingsSidebarKeys: List<String> = settingsRailRowSpecs().map { it.key }
+
+internal fun isSettingsSidebarDestination(screen: Screen): Boolean =
+    SettingsEntry.entries.any { it.screen != null && it.screen == screen }
+
+internal fun settingsSidebarDestinationIndex(screen: Screen?): Int? {
+    if (screen == null) return null
+    val key = settingsSidebarKeyForScreen(screen) ?: return null
+    return settingsSidebarKeys.indexOf(key).takeIf { it >= 0 }
+}
+
+/** OpenAGW 推页方向：沿侧边栏往下切返回 true（向上推），往上切或同组返回 false。 */
+internal fun settingsSidebarSwitchForward(current: Screen?, target: Screen): Boolean? {
+    val from = settingsSidebarDestinationIndex(current) ?: return null
+    val to = settingsSidebarDestinationIndex(target) ?: return null
+    return to >= from
+}
+
+/** 滑动高亮胶囊的目标 Y（dp），包含列表顶部留白与固定行距。 */
 internal fun sidebarGliderOffsetDp(
     specs: List<SettingsRailRowSpec>,
     selectedKey: String?,
 ): Float? {
-    val index = specs.indexOfFirst { it.key != null && it.key == selectedKey }
+    val index = specs.indexOfFirst { it.key == selectedKey }
     if (index < 0) return null
-    return SETTINGS_RAIL_LIST_TOP_PADDING_DP + specs.take(index).sumOf { it.heightDp }.toFloat()
+    val rowsHeight = specs.take(index).sumOf { it.heightDp }
+    return (SETTINGS_RAIL_LIST_TOP_PADDING_DP + rowsHeight + index * SETTINGS_RAIL_ITEM_SPACING_DP).toFloat()
 }

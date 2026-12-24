@@ -5,46 +5,42 @@ import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.context.settingsSidebarTargetStack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsSidebarLogicTest {
     @Test
-    fun `switching within settings home stack pops back to Setting before pushing target`() {
-        val stack = listOf(Screen.Setting, Screen.SettingPreferences, Screen.SettingPreferencesTheme)
-        assertEquals(
-            listOf(Screen.Setting, Screen.SettingProvider),
-            settingsSidebarTargetStack(stack, Screen.SettingProvider),
-        )
-        assertEquals(listOf(Screen.Setting), settingsSidebarTargetStack(stack, Screen.Setting))
+    fun `default settings destination is first sidebar page and not settings home`() {
+        assertEquals(SettingsEntry.Preferences.screen, SETTINGS_DEFAULT_SCREEN)
+        assertEquals(Screen.SettingPreferences, SETTINGS_DEFAULT_SCREEN)
+        assertFalse(SETTINGS_DEFAULT_SCREEN == Screen.Setting)
     }
 
     @Test
-    fun `switching inside card window without Setting preserves card root`() {
-        val root = Screen.SettingProvider
-        assertEquals(
-            listOf(root, Screen.SettingSearch),
-            settingsSidebarTargetStack(listOf(root), Screen.SettingSearch),
-        )
-        assertEquals(
-            listOf(root, Screen.SettingSearch),
-            settingsSidebarTargetStack(listOf(root, Screen.Backup), Screen.SettingSearch),
-        )
-    }
+    fun `sidebar switching replaces the whole stack so back closes instead of returning to old root`() {
+        val deepStack = listOf(Screen.SettingProvider, Screen.SettingProviderDetail("p1"), Screen.SettingPreferencesTheme)
+        assertEquals(listOf(Screen.SettingSearch), settingsSidebarTargetStack(deepStack, Screen.SettingSearch))
+        assertEquals(listOf(Screen.SettingProvider), settingsSidebarTargetStack(listOf(Screen.SettingProvider), Screen.SettingProvider))
 
-    @Test
-    fun `navigator applies selection without duplicating active destination`() {
-        val backStack = mutableListOf<androidx.navigation3.runtime.NavKey>(Screen.Setting)
+        val backStack = mutableListOf<androidx.navigation3.runtime.NavKey>(Screen.SettingPreferences)
         val navigator = Navigator(backStack)
+        navigator.navigate(Screen.SettingPreferencesUI)
         navigator.selectSettingsDestination(Screen.SettingProvider)
+        assertEquals(listOf(Screen.SettingProvider), backStack)
         navigator.selectSettingsDestination(Screen.SettingProvider)
-        assertEquals(listOf(Screen.Setting, Screen.SettingProvider), backStack)
-        navigator.selectSettingsDestination(Screen.Setting)
-        assertEquals(listOf(Screen.Setting), backStack)
+        assertEquals(listOf(Screen.SettingProvider), backStack)
     }
 
     @Test
-    fun `active highlight maps detail pages to parent entry and inherits through stack`() {
+    fun `navigator replaces legacy setting stacks as well`() {
+        val backStack = mutableListOf<androidx.navigation3.runtime.NavKey>(Screen.Setting, Screen.Backup)
+        Navigator(backStack).selectSettingsDestination(Screen.SettingModels)
+        assertEquals(listOf(Screen.SettingModels), backStack)
+    }
+
+    @Test
+    fun `active highlight maps detail pages to parent entry and legacy home to preferences`() {
         assertEquals(
             SettingsEntry.Providers.name,
             activeSettingsSidebarKey(listOf(Screen.Setting, Screen.SettingProviderDetail("p1"))),
@@ -53,29 +49,61 @@ class SettingsSidebarLogicTest {
             SettingsEntry.Preferences.name,
             activeSettingsSidebarKey(listOf(Screen.Setting, Screen.SettingPreferencesUI)),
         )
-        assertEquals(SETTINGS_OVERVIEW_KEY, activeSettingsSidebarKey(listOf(Screen.Setting)))
+        assertEquals(SettingsEntry.Preferences.name, activeSettingsSidebarKey(listOf(Screen.Setting)))
+        assertEquals(SettingsEntry.Extensions.name, activeSettingsSidebarKey(listOf(Screen.Extensions, Screen.Skills)))
     }
 
     @Test
-    fun `sidebar visibility excludes stats windows and FAB standalone windows`() {
+    fun `sidebar visibility survives deep settings subpages and excludes non settings tops`() {
         assertFalse(shouldShowSettingsSidebar(listOf(Screen.Stats), isSettingsWindow = true))
+        assertFalse(
+            shouldShowSettingsSidebar(
+                listOf(Screen.SettingProvider, Screen.Stats),
+                isSettingsWindow = true,
+            ),
+        )
         assertFalse(shouldShowSettingsSidebar(listOf(Screen.SettingProvider), isSettingsWindow = false))
         assertTrue(shouldShowSettingsSidebar(listOf(Screen.SettingProvider), isSettingsWindow = true))
+        assertTrue(
+            shouldShowSettingsSidebar(
+                listOf(Screen.Extensions, Screen.Skills, Screen.WebView(url = "https://example.com")),
+                isSettingsWindow = true,
+            ),
+        )
         assertTrue(shouldShowSettingsSidebar(listOf(Screen.Setting, Screen.SettingProvider), isSettingsWindow = false))
     }
 
     @Test
-    fun `glider offset matches row heights and omits group headers when collapsed`() {
-        val expandedSpecs = settingsRailRowSpecs(expanded = true)
-        val collapsedSpecs = settingsRailRowSpecs(expanded = false)
-        assertTrue(expandedSpecs.size > collapsedSpecs.size)
-        assertTrue(collapsedSpecs.none { it.section != null })
+    fun `row specs are fixed and omit overview and non page appearance`() {
+        val specs = settingsRailRowSpecs()
+        assertTrue(specs.isNotEmpty())
+        assertEquals(specs.size, specs.map { it.key }.distinct().size)
+        assertFalse(specs.any { it.key == "overview" || it.key == SettingsEntry.Appearance.name })
+        assertEquals(SettingsEntry.Preferences.name, specs.first().key)
+        assertTrue(SettingsEntry.Documentation.name in specs.map { it.key })
+    }
 
+    @Test
+    fun `glider offset includes fixed spacing and returns null for non rows`() {
+        val specs = settingsRailRowSpecs()
         val key = SettingsEntry.Providers.name
-        val offset = requireNotNull(sidebarGliderOffsetDp(expandedSpecs, key))
-        val index = expandedSpecs.indexOfFirst { it.key == key }
-        val expected = SETTINGS_RAIL_LIST_TOP_PADDING_DP + expandedSpecs.take(index).sumOf { it.heightDp }
+        val offset = requireNotNull(sidebarGliderOffsetDp(specs, key))
+        val index = specs.indexOfFirst { it.key == key }
+        val expected = SETTINGS_RAIL_LIST_TOP_PADDING_DP +
+            specs.take(index).sumOf { it.heightDp } +
+            index * SETTINGS_RAIL_ITEM_SPACING_DP
         assertEquals(expected.toFloat(), offset, 0.001f)
-        assertEquals(null, sidebarGliderOffsetDp(expandedSpecs, "not-a-row"))
+        assertNull(sidebarGliderOffsetDp(specs, "overview"))
+        assertNull(sidebarGliderOffsetDp(specs, "not-a-row"))
+    }
+
+    @Test
+    fun `switch direction follows sidebar order including detail to parent`() {
+        assertEquals(true, settingsSidebarSwitchForward(Screen.SettingPreferences, Screen.SettingProvider))
+        assertEquals(false, settingsSidebarSwitchForward(Screen.SettingProvider, Screen.SettingPreferences))
+        assertEquals(true, settingsSidebarSwitchForward(Screen.SettingProviderDetail("p1"), Screen.SettingProvider))
+        assertNull(settingsSidebarSwitchForward(Screen.Home, Screen.SettingProvider))
+        assertTrue(isSettingsSidebarDestination(Screen.SettingProvider))
+        assertFalse(isSettingsSidebarDestination(Screen.SettingProviderDetail("p1")))
     }
 }
