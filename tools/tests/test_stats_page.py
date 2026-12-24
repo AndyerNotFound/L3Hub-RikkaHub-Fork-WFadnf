@@ -123,8 +123,18 @@ class StatsPageTest(unittest.TestCase):
         self.assertNotIn("StatsHeatmapCard", profile)
         self.assertNotIn("StatsVM", profile)
         self.assertNotIn('item(key = "heatmap")', profile)
-        self.assertNotIn('item(key = "settings")', profile)
+        # 设置入口恢复放在「我的」列表底部（tools 卡之后）。
+        self.assertIn('item(key = "settings")', profile)
+        self.assertLess(profile.index('item(key = "tools")'), profile.index('item(key = "settings")'))
+        self.assertIn("openSettings(source)", profile)
         self.assertNotIn("MaterialShapes.Cookie4Sided", profile)
+
+        # 导出控制器不允许 ready 门控把点击吞掉；统计加载失败也要结束 loading。
+        controller = read(STATS / "StatsExportController.kt")
+        request_block = controller.split("fun requestExport()", 1)[1].split("}", 1)[0]
+        self.assertNotIn("ready", request_block)
+        self.assertIn("if (!exporting) dialogVisible = true", request_block)
+        self.assertIn("catch (_: Exception)", read(STATS / "StatsVM.kt"))
 
         # 独立 Profile 路由仍能导航到独立统计页。
         self.assertIn("navController.navigate(Screen.Stats)", profile)

@@ -9,20 +9,21 @@ HEADER = HOME_DIR / "HomeTabHeader.kt"
 
 
 class HomeFabTest(unittest.TestCase):
-    def test_rotating_entries_and_stats_export_fab_share_one_center_button(self):
+    def test_center_fab_binds_real_primary_actions_and_wheel_keeps_seven_colors(self):
         page = HOME.read_text(encoding="utf-8")
         scaffold = page.split("Scaffold(", 1)[1].split(") { innerPadding ->", 1)[0]
         self.assertNotIn("floatingActionButton", scaffold)
         self.assertEqual(page.count("ProvideAppFab("), 1)
         fab = page.split("val statsExport =", 1)[1].split("HorizontalPager(", 1)[0]
 
-        # 统计页中央 FAB 是导出动作；其余两页仍按轮转坞规则由当前页入口占据中央。
-        self.assertIn("val exportOnStats = tab == HomeTab.Stats", fab)
-        self.assertIn("icon = if (exportOnStats) HugeIcons.Download04 else tab.icon", fab)
-        self.assertIn(
-            "label = stringResource(if (exportOnStats) R.string.stats_page_export else tab.labelRes)",
-            fab,
-        )
+        # 中央 FAB 只绑主操作：统计页导出，会话/我的页新建会话；不再绑 showTab(tab) 空操作。
+        self.assertIn("val centerAction = homeCenterAction(tab)", fab)
+        self.assertIn("val exportOnStats = centerAction == HomeCenterAction.StatsExport", fab)
+        self.assertIn("HomeCenterAction.StatsExport -> ({ statsExport.requestExport() })", fab)
+        self.assertIn("HomeCenterAction.NewChat -> ({ newConversation() })", fab)
+        self.assertIn("icon = if (exportOnStats) HugeIcons.Download04 else HugeIcons.MessageAdd01", fab)
+        self.assertIn("R.string.stats_page_export else R.string.history_page_new_conversation", fab)
+        self.assertNotIn("{ showTab(tab) }", fab)
         self.assertIn("onClick = onFabClick", fab)
         self.assertIn("loading = exportOnStats && statsExport.exporting", fab)
         self.assertIn("rememberStatsExportController()", page)
@@ -37,23 +38,27 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("onClick = { showTab(target) }", fab)
         self.assertIn("highlight = 0.5f", fab)
 
-        # 三个页面入口都在轮盘里；新建会话保留在末格，原七个入口顺序不动。
+        # 轮盘回到纯七格七色（0..6 不重复），新建会话不再作为第八格撞绿色塞进轮盘。
         wheel = fab.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
-        self.assertEqual(wheel.count("AppFabWheelItem("), 8)
+        self.assertEqual(wheel.count("AppFabWheelItem("), 7)
+        self.assertNotIn("R.string.history_page_new_conversation", wheel)
+        self.assertNotIn("HugeIcons.MessageAdd01", wheel)
         for token in (
             "R.string.stats_page_title",
             "R.string.home_page_tab_conversations",
             "R.string.home_page_tab_mine",
-            "R.string.history_page_new_conversation",
             "R.string.setting_page_providers",
-            "HugeIcons.MessageAdd01",
             "openFromFab(Screen.SettingProvider)",
             "openFromFab(Screen.Translator)",
             "openFromFab(Screen.MediaCreationSessions)",
             "openFromFab(Screen.MessageSearch)",
         ):
             self.assertIn(token, wheel)
-        self.assertIn("newConversation()", wheel)
+
+        # 纯逻辑映射同样保证三页中央 FAB 都有动作。
+        self.assertIn("internal enum class HomeCenterAction { NewChat, StatsExport }", page)
+        self.assertIn("HomeTab.Stats -> HomeCenterAction.StatsExport", page)
+        self.assertIn("HomeTab.Conversations, HomeTab.Profile -> HomeCenterAction.NewChat", page)
 
     def test_home_pager_order_and_shared_shell(self):
         page = HOME.read_text(encoding="utf-8")

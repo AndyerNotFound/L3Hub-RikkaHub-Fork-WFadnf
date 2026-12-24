@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.pages.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -136,35 +137,42 @@ class StatsVM(
     }
 
     private suspend fun loadStats() {
-        delay(50)
+        try {
+            delay(50)
 
-        val today = LocalDate.now()
+            val today = LocalDate.now()
 
-        // 热力图起始日期（52 周前的周日）
-        val startDate = today
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
-            .minusWeeks(52)
-        val since = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            // 热力图起始日期（52 周前的周日）
+            val startDate = today
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+                .minusWeeks(52)
+            val since = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-        // 按对话请求数统计活跃度，走 usage_record 的 created_at 索引，不用解析消息 JSON；
-        // 多步工具调用和重试会多算几次，热力图按四分位分档，只看相对活跃程度
-        val requestsPerDay = usageRecordDAO.getRequestCountPerDay(UsageSource.CHAT.name, since)
-            .mapNotNull { entry ->
-                runCatching { LocalDate.parse(entry.day) to entry.count }.getOrNull()
-            }
-            .toMap()
+            // 按对话请求数统计活跃度，走 usage_record 的 created_at 索引，不用解析消息 JSON；
+            // 多步工具调用和重试会多算几次，热力图按四分位分档，只看相对活跃程度
+            val requestsPerDay = usageRecordDAO.getRequestCountPerDay(UsageSource.CHAT.name, since)
+                .mapNotNull { entry ->
+                    runCatching { LocalDate.parse(entry.day) to entry.count }.getOrNull()
+                }
+                .toMap()
 
-        val totalConversations = conversationDAO.countAll()
-        val totalMessages = messageNodeDAO.countAll()
-        val launchCount = settingsStore.launchCountFlow.first()
+            val totalConversations = conversationDAO.countAll()
+            val totalMessages = messageNodeDAO.countAll()
+            val launchCount = settingsStore.launchCountFlow.first()
 
-        _stats.value = AppStats(
-            isLoading = false,
-            totalConversations = totalConversations,
-            totalMessages = totalMessages,
-            requestsPerDay = requestsPerDay,
-            launchCount = launchCount,
-        )
+            _stats.value = AppStats(
+                isLoading = false,
+                totalConversations = totalConversations,
+                totalMessages = totalMessages,
+                requestsPerDay = requestsPerDay,
+                launchCount = launchCount,
+            )
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // 读取失败也不能把页面永远卡在加载态；保留已有计数并结束 loading。
+            _stats.value = _stats.value.copy(isLoading = false)
+        }
     }
 
     private fun loadUsage(range: UsageRange, customRange: ClosedRange<LocalDate>?) {

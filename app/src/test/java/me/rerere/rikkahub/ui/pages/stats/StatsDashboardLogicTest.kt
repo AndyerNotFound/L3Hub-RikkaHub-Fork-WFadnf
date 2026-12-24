@@ -27,12 +27,9 @@ class StatsDashboardLogicTest {
     }
 
     @Test
-    fun exportControllerOnlyOpensWhenReadyAndIdle() {
+    fun exportControllerOpensImmediatelyAndOnlyPausesWhileExporting() {
         val controller = StatsExportController()
-        controller.requestExport()
-        assertFalse(controller.dialogVisible)
-
-        controller.ready = true
+        // 统计仍在加载时也直接弹格式选择，不做静默无响应的 ready 门控
         controller.requestExport()
         assertTrue(controller.dialogVisible)
         controller.dismissDialog()

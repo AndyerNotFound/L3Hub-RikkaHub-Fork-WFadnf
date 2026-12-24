@@ -32,6 +32,12 @@ class ProfileOpenAgwTest(unittest.TestCase):
         for forbidden in ('StatsVM', 'StatsHeatmapCard', 'navigate(Screen.Setting)'):
             self.assertNotIn(forbidden, page)
 
+        # 底部列表保留独立的设置入口卡片（不只顶栏小图标）。
+        self.assertIn('item(key = "settings")', page)
+        settings_block = page.split('item(key = "settings")', 1)[1].split('\n                }', 1)[0]
+        for token in ('CardGroup {', 'CardGroupIcon(HugeIcons.Settings03)', 'openSettings(source)', 'R.string.settings'):
+            self.assertIn(token, settings_block)
+
     def test_providers_overview_routes_and_avoids_network_quota_queries(self):
         cards = (HOME / 'ProfileOpenAgwCards.kt').read_text(encoding='utf-8')
         page = (HOME / 'ProfilePage.kt').read_text(encoding='utf-8')

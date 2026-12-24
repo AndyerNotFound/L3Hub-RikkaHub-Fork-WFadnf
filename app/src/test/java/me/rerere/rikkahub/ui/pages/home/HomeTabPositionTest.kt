@@ -21,7 +21,14 @@ class HomeTabPositionTest {
     }
 
     @Test
-    fun currentEntryMovesToCenterAndTheOtherTwoKeepPageOrderOnTheWings() {
+    fun centerFabAlwaysBindsPrimaryActionInsteadOfSelfTabScroll() {
+        assertEquals(HomeCenterAction.NewChat, homeCenterAction(HomeTab.Conversations))
+        assertEquals(HomeCenterAction.StatsExport, homeCenterAction(HomeTab.Stats))
+        assertEquals(HomeCenterAction.NewChat, homeCenterAction(HomeTab.Profile))
+    }
+
+    @Test
+    fun currentEntryStaysOnCenterAndTheOtherTwoKeepPageOrderOnTheWings() {
         assertEquals(
             listOf(HomeTab.Stats, HomeTab.Profile),
             homeSideTabs(HomeTab.Conversations),

@@ -54,10 +54,12 @@ import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.ui.activity.rememberSettingsLauncher
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
+import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.Greeting
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.UpdateCard
+import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.hooks.EditStateContent
@@ -228,6 +230,19 @@ fun ProfilePage(
                                 )
                             }
                         }
+                    }
+                }
+
+                item(key = "settings") {
+                    val shape = cardGroupShapes(0, 1).shape
+                    val source = remember(shape) { ContainerSource(shape) }
+                    CardGroup {
+                        item(
+                            modifier = source.modifier,
+                            onClick = { openSettings(source) },
+                            leadingContent = { CardGroupIcon(HugeIcons.Settings03) },
+                            headlineContent = { Text(stringResource(R.string.settings)) },
+                        )
                     }
                 }
             }

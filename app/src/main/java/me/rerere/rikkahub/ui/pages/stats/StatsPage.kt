@@ -18,7 +18,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -73,7 +72,6 @@ fun StatsPage(
     val scope = rememberCoroutineScope()
     val graphicsLayer = rememberGraphicsLayer()
     val pageBackground = LocalUiSlots.current.pageBackground
-    SideEffect { exportController.ready = !stats.isLoading }
 
     fun export(pdf: Boolean) {
         exportController.dismissDialog()
@@ -82,6 +80,7 @@ fun StatsPage(
         scope.launch {
             runCatching {
                 val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
+                check(bitmap.width > 0 && bitmap.height > 0) { "stats snapshot is empty" }
                 withContext(Dispatchers.IO) {
                     if (pdf) exportStatsPdf(context, bitmap) else exportStatsImage(context, bitmap)
                 }

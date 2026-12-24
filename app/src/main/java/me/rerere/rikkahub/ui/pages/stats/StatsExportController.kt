@@ -14,10 +14,10 @@ class StatsExportController {
         private set
     var exporting by mutableStateOf(false)
         internal set
-    internal var ready by mutableStateOf(false)
 
+    /** 打开导出格式选择总是响应；导出的是当前画面快照，不需要等统计加载完成才给弹窗。 */
     fun requestExport() {
-        if (ready && !exporting) dialogVisible = true
+        if (!exporting) dialogVisible = true
     }
 
     internal fun dismissDialog() {

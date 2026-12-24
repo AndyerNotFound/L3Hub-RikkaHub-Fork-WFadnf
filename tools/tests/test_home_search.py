@@ -12,13 +12,13 @@ class HomeSearchTest(unittest.TestCase):
         self.assertNotIn("SearchBar(", home)
         wheel = home.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
         items = wheel.split("AppFabWheelItem(")[1:]
-        self.assertEqual(len(items), 8)
+        self.assertEqual(len(items), 7)
         fifth = items[4].split("}", 1)[0]
         self.assertIn("R.string.floating_bar_item_search", fifth)
         self.assertIn("openFromFab(Screen.MessageSearch)", fifth)
-        # 中央 FAB 接管当前页入口后，新建会话保留在轮盘末格。
-        self.assertIn("R.string.history_page_new_conversation", items[7])
-        self.assertIn("newConversation()", items[7])
+        # 新建会话回到会话页中央 FAB，不再占轮盘末格；最后一格仍是「我的」。
+        self.assertIn("R.string.home_page_tab_mine", items[6])
+        self.assertNotIn("R.string.history_page_new_conversation", wheel)
 
     def test_home_side_colors_follow_each_tab_spectrum_and_wheel_keeps_spectrum(self):
         home = (PAGES / "home/HomePage.kt").read_text()

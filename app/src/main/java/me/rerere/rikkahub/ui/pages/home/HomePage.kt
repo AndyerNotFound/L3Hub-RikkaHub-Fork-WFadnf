@@ -80,7 +80,7 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-// 首页 Pager：会话 → 统计 → 我的。三页共用一组入口定义，在当前页时进入中央 FAB，其余两页排在左右侧翼。
+// 首页 Pager：会话 → 统计 → 我的。其余两页入口排在左右侧翼，中央 FAB 只做当前页的主操作。
 internal enum class HomeTab(
     @StringRes val labelRes: Int,
     val icon: ImageVector,
@@ -89,6 +89,14 @@ internal enum class HomeTab(
     Conversations(R.string.home_page_tab_conversations, HugeIcons.BubbleChat, 1),
     Stats(R.string.stats_page_title, HugeIcons.ChartColumn, 0),
     Profile(R.string.home_page_tab_mine, HugeIcons.UserCircle, 6),
+}
+
+internal enum class HomeCenterAction { NewChat, StatsExport }
+
+/** 中央 FAB 只绑真实动作，绝不拿「滚到当前页」当点击行为（那等于按了没反应）。 */
+internal fun homeCenterAction(tab: HomeTab): HomeCenterAction = when (tab) {
+    HomeTab.Stats -> HomeCenterAction.StatsExport
+    HomeTab.Conversations, HomeTab.Profile -> HomeCenterAction.NewChat
 }
 
 internal fun homeSideTabs(current: HomeTab): List<HomeTab> =
@@ -180,15 +188,17 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     }
 
     val statsExport = rememberStatsExportController()
-    val exportOnStats = tab == HomeTab.Stats
-    val onFabClick: () -> Unit = if (exportOnStats) {
-        statsExport::requestExport
-    } else {
-        { showTab(tab) }
+    val centerAction = homeCenterAction(tab)
+    val exportOnStats = centerAction == HomeCenterAction.StatsExport
+    val onFabClick: () -> Unit = when (centerAction) {
+        HomeCenterAction.StatsExport -> ({ statsExport.requestExport() })
+        HomeCenterAction.NewChat -> ({ newConversation() })
     }
     ProvideAppFab(
-        icon = if (exportOnStats) HugeIcons.Download04 else tab.icon,
-        label = stringResource(if (exportOnStats) R.string.stats_page_export else tab.labelRes),
+        icon = if (exportOnStats) HugeIcons.Download04 else HugeIcons.MessageAdd01,
+        label = stringResource(
+            if (exportOnStats) R.string.stats_page_export else R.string.history_page_new_conversation,
+        ),
         onClick = onFabClick,
         loading = exportOnStats && statsExport.exporting,
         sides = homeSideTabs(tab).map { target ->
@@ -199,8 +209,9 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 onClick = { showTab(target) },
             )
         },
-        // 当前页在正中的 FAB 上，指示点居中，不再压住某一侧翼。
+        // 两侧是其余两页的入口，当前页动作在中央 FAB，指示点居中不压住某一侧翼。
         highlight = 0.5f,
+        // 轮盘保持原七格七色；新建会话在会话/我的页的中央 FAB，不再塞进末格撞绿色。
         wheel = listOf(
             AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
                 showTab(HomeTab.Stats)
@@ -223,12 +234,6 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
             },
-            // 中央 FAB 用于当前页入口后，新建会话在轮盘保留直达入口。
-            AppFabWheelItem(
-                HugeIcons.MessageAdd01,
-                stringResource(R.string.history_page_new_conversation),
-                SpectrumColors[3],
-            ) { newConversation() },
         ),
     )
 
