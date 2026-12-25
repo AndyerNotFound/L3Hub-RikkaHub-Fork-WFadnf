@@ -390,4 +390,77 @@ class AppFabIdentityTest {
         compose.onNodeWithContentDescription("new").performClick()
         compose.runOnIdle { assertEquals(listOf("home", "chat", "home"), clicks) }
     }
+
+    @Test
+    fun `home dock stays visible while the incoming chat anchor is waiting for layout`() {
+        val route = mutableStateOf("home")
+        val chatSlotReady = mutableStateOf(false)
+        val state = AppFabState { route.value }
+        val anchor = FabAnchor()
+        val icon = HugeIcons.BubbleChat
+        val homeDock = HomeDockSpec(
+            search = AppFabWheelItem(icon, "search", Color.Blue) {},
+            providers = AppFabWheelItem(icon, "providers", Color.Blue) {},
+            tabs = listOf(
+                AppFabSide(icon, "conversations", Color.Blue) {},
+                AppFabSide(icon, "stats", Color.Blue) {},
+                AppFabSide(icon, "profile", Color.Blue) {},
+            ),
+            position = { 0f },
+        )
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides false) {
+                    Box(Modifier.fillMaxSize()) {
+                        if (route.value == "home") {
+                            CompositionLocalProvider(LocalFabRoute provides "home") {
+                                ProvideAppFab(
+                                    icon = HugeIcons.MessageAdd01,
+                                    label = "new",
+                                    onClick = {},
+                                    homeDock = homeDock,
+                                )
+                            }
+                        }
+                        if (route.value == "chat") {
+                            CompositionLocalProvider(LocalFabRoute provides "chat") {
+                                if (chatSlotReady.value) {
+                                    Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
+                                }
+                                PublishFab(
+                                    AppFabSpec(icon, "write", {}), anchor,
+                                    FabComposer(
+                                        expanded = false, fullscreen = 0f, editorColor = Color.White,
+                                        opaqueColor = Color.White, ring = false, microphone = false,
+                                        noticeCount = 0, voiceLabel = "voice", startVoice = null,
+                                        onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                        compact = true,
+                                        editor = { _, _ -> Spacer(Modifier.height(64.dp).testTag("editor")) },
+                                    ),
+                                )
+                            }
+                        }
+                        AppFabHost(state)
+                    }
+                }
+            }
+        }
+        fun bodyBounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+
+        val homeBounds = bodyBounds()
+        assertTrue(homeBounds.width > homeBounds.height * 2)
+        compose.runOnIdle { route.value = "chat" }
+        compose.waitForIdle()
+        val bridgeBounds = bodyBounds()
+        assertTrue("home dock collapsed to a FAB during anchor hand-off: $bridgeBounds", bridgeBounds.width > bridgeBounds.height * 2)
+
+        compose.runOnIdle { chatSlotReady.value = true }
+        repeat(8) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        val chatBounds = bodyBounds()
+        assertTrue(chatBounds.width > chatBounds.height)
+    }
 }

@@ -95,14 +95,16 @@ private fun FabOverlay(
     val ready = readySpec != null
     if (readySpec != null) {
         SideEffect {
-            lastFace = readySpec.copy(onClick = NoFabAction, wheel = emptyList(), sides = emptyList(), homeDock = null)
+            // Preserve the home dock's presentation while a chat anchor waits for its first layout.
+            // Actions are still stripped, so the retained surface cannot click the old page.
+            lastFace = readySpec.copy(onClick = NoFabAction, wheel = emptyList(), sides = emptyList())
         }
     }
     val spec = readySpec ?: lastFace
     val anchor = claim?.anchor
     val composer = claim?.composer?.takeIf { ready }
     val slot = anchor?.dock
-    val home = readySpec?.homeDock
+    val home = if (ready) readySpec?.homeDock else lastFace?.homeDock
     val visible = readySpec?.visible == true && (anchor != null || home != null || !hidden)
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
@@ -281,18 +283,19 @@ private fun FabOverlay(
             .then(if (composer == null) Modifier else composer.water(t))
         Box(placement, contentAlignment = Alignment.Center) {
             Box(body.fabBounds(anchor, side, width, t, dockProgress, composer, home != null, lastEditor), contentAlignment = Alignment.Center) {
-                if (home != null && readySpec != null) {
+                if (home != null && spec != null) {
                     key(claim?.owner) {
                         val collapsed = hidden && !holding
-                        val hit = if (!visible || collapsed || readySpec.loading) Modifier else {
-                            fabHit(claim?.owner, readySpec, null, wheelRadius, wheelState)
+                        val hit = when {
+                            readySpec == null || !visible || collapsed || readySpec.loading -> Modifier
+                            else -> fabHit(claim?.owner, readySpec, null, wheelRadius, wheelState)
                                 .onGloballyPositioned {
                                     compactCenter = it.positionInRoot() - origin + Offset(it.size.width / 2f, it.size.height / 2f)
                                 }
                         }
                         HomeDock(
-                            dock = home, spec = readySpec, collapsed = collapsed,
-                            active = visible && !holding && t == 1f, progress = t,
+                            dock = home, spec = spec, collapsed = collapsed,
+                            active = readySpec != null && visible && !holding && t == 1f, progress = t,
                             primaryHit = hit, modifier = Modifier.offset(y = shift),
                         )
                     }
