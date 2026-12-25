@@ -279,7 +279,7 @@ private fun FabOverlay(
             .clip(shape)
             .then(decoration)
             .background(background)
-            .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
             .then(if (composer == null) Modifier else composer.water(t))
         Box(placement, contentAlignment = Alignment.Center) {
             Box(body.fabBounds(anchor, side, width, t, dockProgress, composer, home != null, lastEditor), contentAlignment = Alignment.Center) {

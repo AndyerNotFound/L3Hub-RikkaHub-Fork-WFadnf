@@ -31,6 +31,7 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("wheelCenters = wheelTargets", host)
         self.assertIn("FabWheelTargets(", host)
         self.assertNotIn("FloatingActionButton(", fab + host)
+        self.assertIn(".border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)", host)
         self.assertIn("navigationBars.getBottom(density)", host)
         self.assertIn("claims[screen]?.owner === owner", fab)
 
