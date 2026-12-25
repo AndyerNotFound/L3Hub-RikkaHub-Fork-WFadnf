@@ -41,7 +41,7 @@ class AppFabHostTest(unittest.TestCase):
         for layer in (".then(decoration)", ".background(background)", "composer.water(t)"):
             self.assertLess(body.index(".clip(shape)"), body.index(layer))
         placement = host.split("Box(placement,", 1)[1].split("FabWheelTargets(", 1)[0]
-        self.assertIn("EditorSlot(composer, t)", placement)
+        self.assertIn("EditorSlot(composer, t, hit)", placement)
         self.assertIn("\n                CircularProgressIndicator(", placement)
         self.assertIn("\n                    Badge(", placement)
         self.assertNotIn("Badge(", host.split("private fun FabFace(", 1)[1])
@@ -91,7 +91,9 @@ class AppFabHostTest(unittest.TestCase):
     def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
         anchor = APP_FAB.with_name("FabAnchor.kt").read_text(encoding="utf-8")
         self.assertIn("(FabStripHeight - 8.dp).toPx()", anchor)
-        self.assertNotIn("compact", anchor)
+        slot = anchor.split("fun slot(): Modifier", 1)[1].split("internal data class FabDock", 1)[0]
+        self.assertNotIn("compact", slot)
+        self.assertNotIn("wheelActive", slot)
         self.assertIn("Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))", anchor)
         history = (PAGES / "history/HistoryPage.kt").read_text(encoding="utf-8")
         self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", history)
@@ -113,6 +115,28 @@ class AppFabHostTest(unittest.TestCase):
             self.assertNotIn("bottom = 96.dp", (PAGES / name).read_text(encoding="utf-8"), name)
         skills = (PAGES / "extensions/skills/SkillsPage.kt").read_text(encoding="utf-8")
         self.assertNotIn("16.dp + 72.dp", skills)
+
+    def test_compact_composer_keeps_the_dock_and_editor_while_wheel_morphs(self):
+        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        self.assertIn("composer?.compact == true && (holding || wheelState.voiceHeld)", host)
+        self.assertIn("val t = dockProgress * (1f - squeeze)", host)
+        self.assertIn("anchor.expansion = if (hasComposer) dockProgress else 0f", host)
+        self.assertIn("lerp(restCenter, target, dockProgress)", host)
+        self.assertIn("Modifier.matchParentSize().wrapContentSize(unbounded = true)", host)
+        container = (APP_FAB.parents[1] / "ai/ChatInputContainer.kt").read_text()
+        self.assertIn("compact = !expanded", container)
+        row = (APP_FAB.parents[1] / "ai/ComposerActions.kt").read_text()
+        self.assertLess(row.index("field(SingleLineExpansion("), row.index(".then(compactHit)"))
+        self.assertLess(row.index(".then(compactHit)"), row.index("more(unit)"))
+        self.assertIn("modelBase + spare * progress", row)
+        fields = (APP_FAB.parents[1] / "ai/ChatInputFields.kt").read_text()
+        self.assertIn("lerp(ComposerButtonSize, 200.dp, t)", fields)
+        self.assertIn("anchor.editorHeight = dockHeight", host)
+        wheel = APP_FAB.with_name("FabWheel.kt").read_text()
+        self.assertIn("(change.position - down.position).getDistance() > viewConfiguration.touchSlop", wheel)
+        overlay = (APP_FAB.parents[1] / "ai/ChatUsageOverlay.kt").read_text()
+        self.assertIn("anchor?.wheelActive == false", overlay)
+        self.assertIn("anchor.editorHeight + anchor.fabLiftPx", overlay)
 
     def test_fab_and_wheel_pages_do_not_capture_a_transition_source(self):
         route = ROUTE.read_text(encoding="utf-8")

@@ -68,8 +68,12 @@ internal data class FabUsage(
     val onShowUsage: () -> Unit,
     val onMap: () -> Unit = {},
     val onTree: () -> Unit = {},
+    val output: Int? = null,
+    val outputLimit: Int = 0,
 ) {
+    // 两条水位都取同一次请求，不能用会话累计值，也不互相借用上限。
     val fraction = input?.takeIf { limit > 0 }?.let { contextUsageFraction(it, limit) }
+    val outputFraction = output?.takeIf { outputLimit > 0 }?.let { contextUsageFraction(it, outputLimit) }
 }
 
 @Composable

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
@@ -97,6 +98,7 @@ class AppFabIdentityTest {
         anchor: FabAnchor = FabAnchor(),
         pageInsets: Modifier = Modifier,
         editorHeight: () -> Dp = { 192.dp },
+        compactWheel: List<AppFabWheelItem> = emptyList(),
     ) {
         val state = AppFabState()
         compose.setContent {
@@ -107,14 +109,15 @@ class AppFabIdentityTest {
                             Spacer(Modifier.fillMaxWidth().testTag("chat-slot").then(anchor.slot()))
                         }
                         PublishFab(
-                            AppFabSpec(HugeIcons.BubbleChat, "write", {}), anchor,
+                            AppFabSpec(HugeIcons.BubbleChat, "write", {}, wheel = compactWheel), anchor,
                             FabComposer(
                                 expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                 onBounds = {}, decoration = { Modifier }, water = { Modifier },
-                                editor = {
-                                    Spacer(Modifier.testTag("draft").fillMaxWidth().height(editorHeight()))
+                                compact = compactWheel.isNotEmpty() && !expanded.value,
+                                editor = { _, hit ->
+                                    Spacer(Modifier.testTag("draft").fillMaxWidth().height(editorHeight()).then(hit))
                                 },
                             ),
                         )
@@ -132,6 +135,46 @@ class AppFabIdentityTest {
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         return chatBounds()
+    }
+
+    @Test
+    @Config(qualifiers = "w480dp-h960dp-mdpi")
+    fun `holding the compact field changes only the shell and preserves the original pointer`() {
+        val picks = mutableListOf<Int>()
+        setChatContent(
+            mutableStateOf(false), pageInsets = Modifier.windowInsetsPadding(WindowInsets(bottom = 8.dp)),
+            editorHeight = { 64.dp }, compactWheel = List(7) { index ->
+                AppFabWheelItem(HugeIcons.BubbleChat, "choice$index", Color.Blue) { picks += index }
+            },
+        )
+        val field = compose.onNodeWithTag("draft", useUnmergedTree = true)
+        val id = field.fetchSemanticsNode().id
+        val initial = chatBounds()
+        val slot = chatBounds("chat-slot")
+        assertTrue(initial.width > initial.height)
+        fun hold(dx: Float) {
+            field.performTouchInput {
+                val point = center.copy(x = center.x + dx)
+                down(point)
+                moveTo(point, delayMillis = viewConfiguration.longPressTimeoutMillis + 100)
+            }
+            compose.waitForIdle()
+            val circle = chatBounds()
+            assertEquals(72f, circle.width, 1f)
+            assertEquals(circle.width, circle.height, 1f)
+            assertEquals(initial.center.y, circle.center.y, 1f)
+            assertEquals(slot, chatBounds("chat-slot"))
+            assertEquals(id, field.fetchSemanticsNode().id)
+        }
+        hold(90f)
+        field.performTouchInput { up() }
+        assertEquals(initial, chatBounds())
+        assertTrue(picks.isEmpty())
+        hold(0f)
+        field.performTouchInput { moveTo(center.copy(y = center.y - 132f)); up() }
+        assertEquals(initial, chatBounds())
+        assertEquals(listOf(3), picks)
+        assertEquals(id, field.fetchSemanticsNode().id)
     }
 
     @Test
@@ -319,7 +362,7 @@ class AppFabIdentityTest {
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                         onBounds = {}, decoration = { Modifier }, water = { Modifier },
-                                        editor = { Spacer(Modifier.height(96.dp).testTag("editor")) },
+                                        editor = { _, _ -> Spacer(Modifier.height(96.dp).testTag("editor")) },
                                     ),
                                 )
                             }

@@ -79,7 +79,7 @@ class ComposerMenuTransitionTest {
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                 onBounds = { surface.rect = it }, decoration = { Modifier }, water = { Modifier },
-                                editor = {
+                                editor = { _, _ ->
                                     Box(
                                         Modifier.fillMaxWidth().height(120.dp).padding(12.dp),
                                         contentAlignment = if (right) Alignment.BottomEnd else Alignment.BottomStart,

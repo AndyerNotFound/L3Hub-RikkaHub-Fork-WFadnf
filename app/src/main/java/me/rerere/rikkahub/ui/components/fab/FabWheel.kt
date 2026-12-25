@@ -110,6 +110,8 @@ internal fun fabWheelGesture(
             wheel.open = centers.isNotEmpty()
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             var stopVoice: (() -> Unit)? = null
+            // 单行栏的按下位置可能已经落在最外侧格子里。没有滑动就松手应当取消。
+            var moved = size.width <= size.height
             try {
                 while (true) {
                     val change = awaitPointerEvent().changes.singleOrNull() ?: break
@@ -119,6 +121,13 @@ internal fun fabWheelGesture(
                     if (stopVoice != null) {
                         if (!change.pressed) break
                         continue
+                    }
+                    if (!moved) {
+                        moved = (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        if (!moved) {
+                            if (!change.pressed) break
+                            continue
+                        }
                     }
                     val point = change.position - Offset(size.width / 2f, size.height / 2f)
                     val start = onVoice

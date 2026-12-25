@@ -595,6 +595,8 @@ private fun ChatPageContent(
         FabUsage(
             input = contextTokens.takeIf { meterLimit != null },
             limit = meterLimit ?: 0,
+            output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF },
+            outputLimit = state.currentChatModel?.maxOutputTokens ?: 0,
             stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,
             onMap = { selectionState.cancel(); actions.onViewChange(ChatPageView.Map) },
             onTree = { selectionState.cancel(); actions.onViewChange(ChatPageView.TaskTree) },

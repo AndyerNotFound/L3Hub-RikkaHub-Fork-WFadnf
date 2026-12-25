@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
+import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -102,6 +104,7 @@ fun ProfilePage(
     }
 
     Scaffold(
+        fabClearance = if (embedded) HomeDockClearance else FabStripHeight,
         topBar = {
             if (embedded) {
                 HomeTabHeader(

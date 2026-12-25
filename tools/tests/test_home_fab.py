@@ -31,16 +31,19 @@ class HomeFabTest(unittest.TestCase):
         self.assertNotIn("ArrowLeft01", page)
         self.assertNotIn("ArrowRight01", page)
 
-        self.assertIn("sides = homeSideTabs(tab).map { target ->", fab)
+        self.assertIn("tabs = HomeTab.entries.map { target ->", fab)
         self.assertIn("icon = target.icon", fab)
         self.assertIn("label = stringResource(target.labelRes)", fab)
         self.assertIn("color = SpectrumColors[target.spectrumIndex]", fab)
         self.assertIn("onClick = { showTab(target) }", fab)
-        self.assertIn("highlight = 0.5f", fab)
+        self.assertIn("position = { pager.currentPage + pager.currentPageOffsetFraction }", fab)
 
         # 轮盘回到纯七格七色（0..6 不重复），新建会话不再作为第八格撞绿色塞进轮盘。
         wheel = fab.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
-        self.assertEqual(wheel.count("AppFabWheelItem("), 7)
+        self.assertEqual(fab.count("AppFabWheelItem("), 7)
+        self.assertIn("search,\n            providers,", wheel)
+        self.assertIn("search = search,", fab)
+        self.assertIn("providers = providers,", fab)
         self.assertNotIn("R.string.history_page_new_conversation", wheel)
         self.assertNotIn("HugeIcons.MessageAdd01", wheel)
         for token in (
@@ -53,12 +56,31 @@ class HomeFabTest(unittest.TestCase):
             "openFromFab(Screen.MediaCreationSessions)",
             "openFromFab(Screen.MessageSearch)",
         ):
-            self.assertIn(token, wheel)
+            self.assertIn(token, fab)
 
         # 纯逻辑映射同样保证三页中央 FAB 都有动作。
         self.assertIn("internal enum class HomeCenterAction { NewChat, StatsExport }", page)
         self.assertIn("HomeTab.Stats -> HomeCenterAction.StatsExport", page)
         self.assertIn("HomeTab.Conversations, HomeTab.Profile -> HomeCenterAction.NewChat", page)
+
+    def test_dock_has_three_actions_and_persistent_pager_tabs(self):
+        components = HOME_DIR.parents[1] / "components/fab"
+        dock = (components / "HomeDock.kt").read_text()
+        host = (components / "AppFabHost.kt").read_text()
+        top = dock.split("visible = !collapsed,", 1)[1].split("HomeTabs(dock, active)", 1)[0]
+        self.assertLess(top.index("Shortcut(dock.search"), top.index('testTag("home_primary")'))
+        self.assertLess(top.index('testTag("home_primary")'), top.index("Shortcut(dock.providers"))
+        self.assertEqual(top.count("Shortcut("), 2)
+        self.assertIn(".selectableGroup()", dock)
+        self.assertIn("role = Role.Tab", dock)
+        self.assertIn("step * position", dock)
+        self.assertIn("val collapsed = hidden && !holding", host)
+        self.assertIn("home != null && holding", host)
+        self.assertIn("sides = emptyList(), homeDock = null", host)
+        self.assertIn("fabClearance = HomeDockClearance", HOME.read_text())
+        self.assertIn("if (embedded) HomeDockClearance else FabStripHeight", (HOME_DIR / "ProfilePage.kt").read_text())
+        stats = (HOME_DIR.parent / "stats/StatsPage.kt").read_text()
+        self.assertEqual(stats.count("fabClearance = HomeDockClearance"), 1)
 
     def test_home_pager_order_and_shared_shell(self):
         page = HOME.read_text(encoding="utf-8")
@@ -72,7 +94,7 @@ class HomeFabTest(unittest.TestCase):
         positions = [entries.index(name + "(") for name in ("Conversations", "Stats", "Profile")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("initialPage = HomeTab.Conversations.ordinal", page)
-        self.assertIn("internal fun homeSideTabs(current: HomeTab): List<HomeTab>", page)
+        self.assertNotIn("homeSideTabs", page)
 
         # 三页底色统一走调色板 pageBackground，不再在会话 surface 和 topBar 之间插值。
         self.assertIn("val pageBackground = LocalUiSlots.current.pageBackground", page)

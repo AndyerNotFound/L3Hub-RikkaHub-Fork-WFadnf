@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,15 +57,18 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
@@ -98,6 +102,7 @@ internal fun TextInputRow(
     completionProviders: List<ChatCompletionProvider>,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier,
+    expansion: SingleLineExpansion,
     editorScroll: ScrollState = rememberScrollState(),
     fullscreen: Boolean,
     fullscreenProgress: Float,
@@ -216,7 +221,18 @@ internal fun TextInputRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val editorPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+        // 按空行测量，避免草稿换行时垂直内边距跟着跳动。
+        val style = LocalTextStyle.current
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val lineHeight = remember(measurer, style, density) {
+            with(density) { measurer.measure(text = "", style = style).size.height.toDp() }
+        }
+        val t = expansion.progress
+        val editorPadding = PaddingValues(
+            horizontal = 6.dp,
+            vertical = lerp(((ComposerButtonSize - lineHeight) / 2f).coerceAtLeast(0.dp), 8.dp, t),
+        )
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(state, state.requestGuidanceFocus) {
@@ -232,6 +248,13 @@ internal fun TextInputRow(
             contentPadding = editorPadding,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(
+                    start = expansion.start * (1f - t),
+                    end = expansion.end * (1f - t),
+                    bottom = ComposerButtonSize * t,
+                )
+                // 与 editorBounds 的常规高度上限衔接，长草稿收起时逐帧收窄视口。
+                .then(if (t < 1f) Modifier.heightIn(max = lerp(ComposerButtonSize, 200.dp, t)) else Modifier)
                 .editorEdgeDrag(editorScroll, fullscreen, onFullscreen)
                 .editorBounds(editorScroll, fullscreenProgress)
                 .motionContentSize()

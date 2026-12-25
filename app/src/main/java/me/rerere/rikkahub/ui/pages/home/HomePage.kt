@@ -15,6 +15,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
+import me.rerere.rikkahub.ui.components.fab.HomeDockSpec
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,7 +82,7 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-// 首页 Pager：会话 → 统计 → 我的。其余两页入口排在左右侧翼，中央 FAB 只做当前页的主操作。
+// 首页 Pager 与下排导航共用固定顺序。上排中央只做当前页的主操作。
 internal enum class HomeTab(
     @StringRes val labelRes: Int,
     val icon: ImageVector,
@@ -98,9 +100,6 @@ internal fun homeCenterAction(tab: HomeTab): HomeCenterAction = when (tab) {
     HomeTab.Stats -> HomeCenterAction.StatsExport
     HomeTab.Conversations, HomeTab.Profile -> HomeCenterAction.NewChat
 }
-
-internal fun homeSideTabs(current: HomeTab): List<HomeTab> =
-    HomeTab.entries.filter { it != current }
 
 @Composable
 fun HomePage(vm: HomeVM = koinViewModel()) {
@@ -194,6 +193,12 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         HomeCenterAction.StatsExport -> ({ statsExport.requestExport() })
         HomeCenterAction.NewChat -> ({ newConversation() })
     }
+    val search = AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+        openFromFab(Screen.MessageSearch)
+    }
+    val providers = AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+        openFromFab(Screen.SettingProvider)
+    }
     ProvideAppFab(
         icon = if (exportOnStats) HugeIcons.Download04 else HugeIcons.MessageAdd01,
         label = stringResource(
@@ -201,16 +206,19 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         ),
         onClick = onFabClick,
         loading = exportOnStats && statsExport.exporting,
-        sides = homeSideTabs(tab).map { target ->
-            AppFabSide(
-                icon = target.icon,
-                label = stringResource(target.labelRes),
-                color = SpectrumColors[target.spectrumIndex],
-                onClick = { showTab(target) },
-            )
-        },
-        // 两侧是其余两页的入口，当前页动作在中央 FAB，指示点居中不压住某一侧翼。
-        highlight = 0.5f,
+        homeDock = HomeDockSpec(
+            search = search,
+            providers = providers,
+            position = { pager.currentPage + pager.currentPageOffsetFraction },
+            tabs = HomeTab.entries.map { target ->
+                AppFabSide(
+                    icon = target.icon,
+                    label = stringResource(target.labelRes),
+                    color = SpectrumColors[target.spectrumIndex],
+                    onClick = { showTab(target) },
+                )
+            },
+        ),
         // 轮盘保持原七格七色；新建会话在会话/我的页的中央 FAB，不再塞进末格撞绿色。
         wheel = listOf(
             AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
@@ -225,12 +233,8 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
                 openFromFab(Screen.MediaCreationSessions)
             },
-            AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
-                openFromFab(Screen.MessageSearch)
-            },
-            AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
-                openFromFab(Screen.SettingProvider)
-            },
+            search,
+            providers,
             AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
             },
@@ -249,6 +253,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
             when (HomeTab.entries[page]) {
                 // 顶栏与渐变随会话页一起滑动，拖过半页时不改变列表的顶部留白。
                 HomeTab.Conversations -> Scaffold(
+                    fabClearance = HomeDockClearance,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     topBar = {

@@ -24,8 +24,8 @@ class ComposerActionsTest {
     }
 
     @Test
-    fun readingHidesDraftUntilExplicitlyReopened() {
-        assertEquals(45.dp, ComposerButtonSize)
+    fun readingFoldsDraftUntilExplicitlyReopened() {
+        assertEquals(48.dp, ComposerButtonSize)
         assertEquals(64.dp, ChatFabSize)
         assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))

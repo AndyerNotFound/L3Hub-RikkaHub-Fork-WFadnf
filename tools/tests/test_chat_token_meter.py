@@ -33,17 +33,33 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('ContextUsageMeter(shown, interactive = interactive)', overlay)
         self.assertNotIn('UsageFadeEnd', overlay + container)
 
-    def test_input_only_water_and_history(self):
+    def test_request_water_is_independent_of_history(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('lastContextUsage()', page)
         self.assertIn('.flatMap { it.messages }', page)
         self.assertIn('.distinctBy { it.id }', page)
-        self.assertNotIn('maxOutputTokens', self.source)
+        self.assertIn('output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF }', page)
+        self.assertIn('outputLimit = state.currentChatModel?.maxOutputTokens ?: 0', page)
+        self.assertIn('contextUsageFraction(it, outputLimit)', self.source)
         self.assertIn('stats.total.promptTokens', self.source)
         self.assertIn('stats.total.completionTokens', self.source)
         water = (AI / 'FabWater.kt').read_text()
         self.assertIn('info.running && LocalAnimationsEnabled.current', water)
         self.assertNotIn('completionTokens', water)
+
+    def test_compact_chat_hint_and_horizontal_background_levels(self):
+        chat = (AI / 'ChatInput.kt').read_text()
+        self.assertIn('if (expanded) expandedPlaceholder else stringResource(R.string.floating_bar_item_chat)', chat)
+        self.assertEqual('聊天', ET.parse(RES / 'values-zh/strings.xml').findtext("string[@name='floating_bar_item_chat']"))
+        container = (AI / 'ChatInputContainer.kt').read_text()
+        self.assertIn('Modifier.fabWater(usage, expansion = t, expanded = expanded)', container)
+        water = (AI / 'FabWater.kt').read_text()
+        self.assertIn('val rows = composerExpansionProgress(expanded)', water)
+        self.assertIn('val split = size.height * 0.5f * rows.value', water)
+        self.assertIn('Size(size.width * output.value, split)', water)
+        self.assertIn('topLeft = Offset(0f, split)', water)
+        self.assertIn('Size(size.width * level.value, size.height - split)', water)
+        self.assertNotIn('stats.total', water)
 
     def test_usage_board_uses_two_columns_with_performance_stats(self):
         metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()

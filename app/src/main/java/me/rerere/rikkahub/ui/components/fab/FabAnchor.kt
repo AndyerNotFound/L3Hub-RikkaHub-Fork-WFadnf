@@ -49,6 +49,7 @@ internal class FabAnchor(
         private set
     var editorHeight by mutableIntStateOf(0)
     var expansion by mutableFloatStateOf(0f)
+    var wheelActive by mutableStateOf(false)
 
     fun slot(): Modifier = Modifier.layout { measurable, constraints ->
         heightLimit = constraints.maxHeight
@@ -91,6 +92,8 @@ internal class FabComposer(
     val onBounds: (Rect) -> Unit,
     val decoration: @Composable (Shape) -> Modifier,
     val water: @Composable (Float) -> Modifier,
-    val editor: @Composable (Boolean) -> Unit,
+    val editor: @Composable (ready: Boolean, compactHit: Modifier) -> Unit,
+    // 单行输入栏与展开编辑器都占用整块停靠区，只有前者接收轮盘手势。
+    val compact: Boolean = false,
     val overlay: @Composable () -> Unit = {},
 )

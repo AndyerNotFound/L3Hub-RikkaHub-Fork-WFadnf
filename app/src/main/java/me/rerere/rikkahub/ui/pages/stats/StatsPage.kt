@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -129,6 +130,7 @@ fun StatsPage(
     if (embedded) {
         // 复用会话页外壳：固定紧凑页头、透明 Scaffold、顶部同色渐隐遮罩，底色由 HomePage 统一绘制。
         Scaffold(
+            fabClearance = HomeDockClearance,
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             topBar = {

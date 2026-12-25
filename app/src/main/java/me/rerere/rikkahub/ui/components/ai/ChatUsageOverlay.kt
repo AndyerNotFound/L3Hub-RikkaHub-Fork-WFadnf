@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -25,16 +26,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import me.rerere.rikkahub.ui.components.fab.FabDockOffset
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
 import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+
+internal val UsageStripHeight = 64.dp
+
+internal fun FabUsage?.hasReadings() = this != null && (stats != null || fraction != null)
 
 // 两侧共享一个时钟。不能把编辑器动画前 40% 当成整段淡出，低帧率下可能只有两三帧。
 @Composable
@@ -57,8 +62,9 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
     // PAUSE 时从当前帧淡出。STOP 后系统可能在半途冻结帧时钟，返回不能沿用旧帧的透明度。
     var generation by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { generation++ }
-    val visible = usage != null && lifecycle == Lifecycle.State.RESUMED &&
-        composer?.expanded == false
+    val anchor = appFab.active?.anchor
+    val visible = usage.hasReadings() && lifecycle == Lifecycle.State.RESUMED &&
+        composer?.expanded == false && anchor?.wheelActive == false
     val opacity = rememberUsageAlpha(visible, generation)
     val mounted by remember(opacity) { derivedStateOf { opacity.value > 0f } }
     if (!visible && !mounted) return
@@ -69,13 +75,18 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
     val shown = if (visible) usage else last[0]
     if (shown == null) return
     val settled by remember(opacity) { derivedStateOf { opacity.value >= 1f } }
-    val interactive = visible && settled && appFab.active?.anchor?.expansion == 0f
-    // 贴在收起态 FAB 两侧，避开手势导航栏和横屏刘海，不随输入区或 IME 改高度。
+    val interactive = visible && settled && anchor?.expansion == 1f
+    // 贴在单行栏上方。切页淡出时不要跟着新页面的锚点跳到底部。
+    val lastHeight = remember { intArrayOf(0) }
     Box(
         modifier.fillMaxWidth().navigationBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 8.dp).padding(bottom = FabDockOffset - 32.dp)
-            .height(64.dp).graphicsLayer { alpha = opacity.value }
+            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+            .offset {
+                if (visible && anchor != null) lastHeight[0] = anchor.editorHeight + anchor.fabLiftPx
+                IntOffset(0, -lastHeight[0])
+            }
+            .height(UsageStripHeight).graphicsLayer { alpha = opacity.value }
             .then(if (interactive) Modifier else Modifier.clearAndSetSemantics {}),
     ) {
         ContextUsageMeter(shown, interactive = interactive)

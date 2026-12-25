@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.home
 
 import android.app.Application
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,25 +27,9 @@ class HomeTabPositionTest {
     }
 
     @Test
-    fun currentEntryStaysOnCenterAndTheOtherTwoKeepPageOrderOnTheWings() {
-        assertEquals(
-            listOf(HomeTab.Stats, HomeTab.Profile),
-            homeSideTabs(HomeTab.Conversations),
-        )
-        assertEquals(
-            listOf(HomeTab.Conversations, HomeTab.Profile),
-            homeSideTabs(HomeTab.Stats),
-        )
-        assertEquals(
-            listOf(HomeTab.Conversations, HomeTab.Stats),
-            homeSideTabs(HomeTab.Profile),
-        )
-        for (current in HomeTab.entries) {
-            val sides = homeSideTabs(current)
-            assertEquals(2, sides.size)
-            assertFalse(current in sides)
-            assertEquals(2, sides.toSet().size)
-        }
+    fun tabLabelsAndSpectrumStayInPagerOrder() {
+        assertEquals(listOf(1, 0, 6), HomeTab.entries.map { it.spectrumIndex })
+        assertEquals(3, HomeTab.entries.map { it.labelRes }.distinct().size)
     }
 
     @Test

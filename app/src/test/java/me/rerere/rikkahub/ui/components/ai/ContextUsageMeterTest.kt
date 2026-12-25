@@ -100,10 +100,11 @@ class ContextUsageMeterTest {
     )
 
     @Test
-    fun `history totals do not inflate the current input water level`() {
+    fun `history totals do not inflate either request water level`() {
         val stats = requireNotNull(listOf(detailedMessage, detailedMessage.copy()).conversationNerdStats())
-        val data = FabUsage(250, 1000, stats, false, true, true, {})
+        val data = FabUsage(250, 1000, stats, false, true, true, {}, output = 128, outputLimit = 256)
         assertEquals(0.25f, requireNotNull(data.fraction), 0.001f)
+        assertEquals(0.5f, requireNotNull(data.outputFraction), 0.001f)
         assertEquals(500, stats.total.promptTokens)
         assertEquals(256, stats.total.completionTokens)
         assertEquals(420L, stats.avgTtftMillis)
@@ -142,6 +143,16 @@ class ContextUsageMeterTest {
         assertEquals(276, stats.total.completionTokens)
         assertEquals(50f / 3, requireNotNull(stats.tps), 0.001f)
         assertEquals(250f / 3, requireNotNull(stats.interTokenMillis), 0.001f)
+    }
+
+    @Test
+    fun `missing limits are independent and output is clamped to the reference maximum`() {
+        val data = FabUsage(null, 0, null, false, false, false, {}, output = 150, outputLimit = 100)
+        assertNull(data.fraction)
+        assertEquals(1f, requireNotNull(data.outputFraction), 0f)
+        assertEquals(0f, requireNotNull(data.copy(output = -1).outputFraction), 0f)
+        assertNull(data.copy(outputLimit = 0).outputFraction)
+        assertNull(data.copy(output = null).outputFraction)
     }
 
     @Test

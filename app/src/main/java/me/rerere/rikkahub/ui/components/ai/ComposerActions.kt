@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -35,8 +37,19 @@ import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
+import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
-internal val ComposerButtonSize = 45.dp
+internal val ComposerButtonSize = 48.dp
+private val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+@Composable
+internal fun composerExpansionProgress(lift: Boolean): State<Float> = animateFloatAsState(
+    if (lift) 1f else 0f,
+    rememberFixedSpec(if (lift) 280 else 240, ChatInputExpandEasing),
+    label = "singleLineExpansion",
+)
+
+internal data class SingleLineExpansion(val progress: Float, val start: Dp, val end: Dp)
 
 internal data class ComposerActions(
     val running: Boolean,
@@ -120,6 +133,8 @@ private fun reveal(visible: Boolean): Float {
 internal fun ComposerRow(
     actions: ComposerActions,
     ready: Boolean,
+    expanded: Boolean,
+    compactHit: Modifier,
     mic: Boolean,
     recording: Boolean,
     audioInput: Boolean,
@@ -135,6 +150,7 @@ internal fun ComposerRow(
     hasReasoning: Boolean,
     model: @Composable () -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
+    field: @Composable (SingleLineExpansion) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val sending = reveal(actions.send && !recording)
@@ -148,6 +164,12 @@ internal fun ComposerRow(
         val left = unit + modelBase + 4.dp
         val rowWidth = maxOf(maxWidth, left + right)
         val spare = rowWidth - left - right
+        // 窄屏或队列按钮挤满底行时把文字抬到上面，不能把编辑区压成零宽。
+        val lift = expanded || spare < 50.dp
+        val progress by composerExpansionProgress(lift)
+        field(SingleLineExpansion(progress, left, right + 2.dp))
+        // 后绘制的按钮优先命中；中间留白才接管轻点聚焦、长按轮盘和上划语音。
+        if (!expanded) Box(Modifier.matchParentSize().then(compactHit))
         val overflow = if (rowWidth > maxWidth) {
             Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
         } else Modifier
@@ -155,7 +177,7 @@ internal fun ComposerRow(
             more(unit)
             Spacer(Modifier.width(2.dp))
             JoinedAction(
-                modelBase + spare, false, true,
+                modelBase + spare * progress, false, true,
                 click = tapModel, hold = holdModel,
             ) {
                 model()

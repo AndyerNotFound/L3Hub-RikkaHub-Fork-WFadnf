@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +88,6 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
-import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
@@ -491,11 +489,8 @@ internal fun ChatInput(
                 },
                 startVoice = if (mic) ::startFabVoice else null,
                 onWheelAction = { onFloatingBarItemClick(it, null, true) },
-            ) { ready ->
-                Column(
-                    modifier = Modifier.padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+            ) { ready, compactHit ->
+                Box(Modifier.padding(8.dp)) {
                     val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
                         settings.getQuickMessagesOfAssistant(assistant)
                     }
@@ -506,22 +501,11 @@ internal fun ChatInput(
                         stringResource(R.string.chat_input_placeholder)
                     }
                     val reasoningSupported = chatModel?.abilities?.contains(ModelAbility.REASONING) == true
-                    TextInputRow(
-                        state = state,
-                        assistant = assistant,
-                        completionProviders = completionProviders,
-                        onSendMessage = { sendMessage() },
-                        modifier = Modifier.weight(1f, fill = false),
-                        fullscreen = fullscreen,
-                        fullscreenProgress = fullscreenProgress,
-                        onFullscreen = onFullscreen,
-                        editorScroll = editorScroll,
-                        placeholder = { MorphingPlaceholder(expandedPlaceholder) },
-                        onFocusChange = { fieldFocused = it },
-                    )
                     ComposerRow(
                         actions = actions,
                         ready = ready,
+                        expanded = expanded,
+                        compactHit = compactHit,
                         mic = mic,
                         recording = recording,
                         audioInput = audioInput,
@@ -551,7 +535,25 @@ internal fun ChatInput(
                                 onSendAsGuidance, width, last, quickMenu,
                             )
                         },
-                    )
+                    ) { expansion ->
+                        val hint = if (expanded) expandedPlaceholder else stringResource(R.string.floating_bar_item_chat)
+                        TextInputRow(
+                            state = state,
+                            assistant = assistant,
+                            completionProviders = completionProviders,
+                            onSendMessage = { sendMessage() },
+                            expansion = expansion,
+                            fullscreen = fullscreen,
+                            fullscreenProgress = fullscreenProgress,
+                            onFullscreen = onFullscreen,
+                            editorScroll = editorScroll,
+                            placeholder = { MorphingPlaceholder(hint) },
+                            onFocusChange = { focused ->
+                                fieldFocused = focused
+                                if (focused) intent = InputIntent.Automatic
+                            },
+                        )
+                    }
                 }
             }
         }

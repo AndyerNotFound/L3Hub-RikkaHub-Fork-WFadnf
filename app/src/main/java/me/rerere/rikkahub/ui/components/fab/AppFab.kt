@@ -172,6 +172,7 @@ data class AppFabSpec(
     val wheel: List<AppFabWheelItem> = emptyList(),
     /** 暂时隐藏整组按钮（如输入法弹出），仍保留页面的声明。 */
     val visible: Boolean = true,
+    val homeDock: HomeDockSpec? = null,
 )
 
 internal val LocalFabRoute = staticCompositionLocalOf<Any> { Unit }
@@ -230,8 +231,9 @@ fun ProvideAppFab(
     highlight: Float = 0f,
     wheel: List<AppFabWheelItem> = emptyList(),
     visible: Boolean = true,
+    homeDock: HomeDockSpec? = null,
 ) {
-    PublishFab(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible))
+    PublishFab(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible, homeDock))
 }
 
 @Composable

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.currentCompositionLocalContext
@@ -36,6 +37,7 @@ import me.rerere.rikkahub.ui.pages.chat.editingOrange
 import me.rerere.rikkahub.ui.pages.chat.noticeBlue
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.ui.theme.extendColors
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 
 internal val LocalNoticeCount = androidx.compose.runtime.compositionLocalOf { 0 }
 
@@ -67,7 +69,7 @@ internal fun ChatInputContainer(
     onClick: () -> Unit,
     startVoice: StartFabVoice?,
     onWheelAction: (FloatingBarItem) -> Unit,
-    editor: @Composable (Boolean) -> Unit,
+    editor: @Composable (ready: Boolean, compactHit: Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
     val anchor = remember(density, imeLift) { FabAnchor(density, imeLift) }
@@ -111,6 +113,7 @@ internal fun ChatInputContainer(
         anchor = anchor,
         composer = FabComposer(
             expanded = expanded,
+            compact = !expanded,
             fullscreen = fullscreenProgress,
             editorColor = editorColor,
             opaqueColor = color,
@@ -121,11 +124,11 @@ internal fun ChatInputContainer(
             startVoice = startVoice,
             onBounds = { surfaceBounds.rect = it },
             decoration = { shape -> Modifier.chatInputHaze(haze, settings, color, shape) },
-            water = { t -> Modifier.fabWater(usage.takeIf { t < 0.25f }, t) },
-            editor = { ready ->
+            water = { t -> Modifier.fabWater(usage, expansion = t, expanded = expanded) },
+            editor = { ready, compactHit ->
                 androidx.compose.runtime.CompositionLocalProvider(locals) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalComposerOverlay provides overlay) {
-                        editor(ready)
+                        editor(ready, compactHit)
                     }
                 }
             },
@@ -138,5 +141,8 @@ internal fun ChatInputContainer(
             },
         ),
     )
+    // 给原先位于 FAB 两侧的读数留出独立一行。长按期间只淡出，不改变占位。
+    val meter = motionFloatAsState(if (!expanded && usage.hasReadings()) 1f else 0f, 160, "usageSpace")
+    Spacer(Modifier.height(UsageStripHeight * meter.value))
     Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
 }
