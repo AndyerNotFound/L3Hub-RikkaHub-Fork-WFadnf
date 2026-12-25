@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
@@ -139,6 +141,8 @@ fun ProviderGuardSettings(
     var showWindowSheet by remember { mutableStateOf(false) }
     var editingLock by remember { mutableStateOf<ProviderLockSchedule?>(null) }
     var showLockSheet by remember { mutableStateOf(false) }
+    // 每次打开抽屉递增一次：只重开同一个计划时也能丢弃上次取消前未保存的草稿，同时保留退场动画
+    var lockSheetSession by remember { mutableLongStateOf(0L) }
 
     ProviderGateStatusCard(
         status = status,
@@ -165,10 +169,12 @@ fun ProviderGuardSettings(
         onGuardChange = ::update,
         onAddLock = {
             editingLock = null
+            lockSheetSession += 1
             showLockSheet = true
         },
         onEditLock = { lock ->
             editingLock = lock
+            lockSheetSession += 1
             showLockSheet = true
         },
     )
@@ -207,24 +213,26 @@ fun ProviderGuardSettings(
         },
     )
 
-    LockScheduleSheet(
-        visible = showLockSheet,
-        initial = editingLock,
-        onDismiss = { showLockSheet = false },
-        onConfirm = { lock ->
-            val exists = guard.locks.any { it.id == lock.id }
-            update(
-                guard.copy(
-                    locks = if (exists) {
-                        guard.locks.map { if (it.id == lock.id) lock else it }
-                    } else {
-                        guard.locks + lock
-                    }
+    key(lockSheetSession) {
+        LockScheduleSheet(
+            visible = showLockSheet,
+            initial = editingLock,
+            onDismiss = { showLockSheet = false },
+            onConfirm = { lock ->
+                val exists = guard.locks.any { it.id == lock.id }
+                update(
+                    guard.copy(
+                        locks = if (exists) {
+                            guard.locks.map { if (it.id == lock.id) lock else it }
+                        } else {
+                            guard.locks + lock
+                        }
+                    )
                 )
-            )
-            showLockSheet = false
-        },
-    )
+                showLockSheet = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -553,7 +561,7 @@ private fun ProviderLockCard(
             )
         }
         item(
-            onClick = { onAddLock },
+            onClick = onAddLock,
             headlineContent = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1142,63 +1150,17 @@ private fun LockScheduleSheet(
     onConfirm: (ProviderLockSchedule) -> Unit,
 ) {
     val context = LocalContext.current
-    val base = initial ?: ProviderLockSchedule(
-        startDate = LocalDate.now().toString(),
-        startTime = "23:00",
-        durationMinutes = 8 * 60,
-    )
-    var startDate by remember {
-        mutableStateOf(runCatching { LocalDate.parse(base.startDate) }.getOrDefault(LocalDate.now()))
-    }
-    var startTime by remember {
-        mutableStateOf(runCatching { LocalTime.parse(base.startTime) }.getOrDefault(LocalTime.of(23, 0)))
-    }
-    var durationInHours by remember {
-        mutableStateOf(base.durationMinutes >= 60 && base.durationMinutes % 60 == 0)
-    }
-    var durationText by remember {
-        mutableStateOf(
-            if (base.durationMinutes >= 60 && base.durationMinutes % 60 == 0) {
-                (base.durationMinutes / 60).toString()
-            } else {
-                base.durationMinutes.coerceAtLeast(1).toString()
-            }
-        )
-    }
-    var repeat by remember { mutableStateOf(base.repeat) }
-    var repeatUntil by remember { mutableStateOf(base.parsedRepeatUntil()) }
-    var selectedWeekdays by remember { mutableStateOf(base.weekdays(startDate).toSet()) }
-    var weekdayPicked by remember {
-        mutableStateOf(
-            base.repeat == ProviderLockRepeat.WEEKLY &&
-                (base.repeatWeekdays.any { it in 1..7 } || base.repeatWeekday in 1..7)
-        )
-    }
+    var draft by remember { mutableStateOf(LockScheduleDraft.from(initial)) }
     var showWeekdayPicker by remember { mutableStateOf(false) }
-    var enabled by remember { mutableStateOf(base.enabled) }
-    val durationValue = durationText.toIntOrNull() ?: 0
-    val totalMinutes = (if (durationInHours) durationValue * 60 else durationValue).coerceAtLeast(0)
-    // 每周重复时第一次触发不一定落在开始日期当天
-    val firstStartDate = if (repeat == ProviderLockRepeat.WEEKLY) {
-        (0L..6L).map { startDate.plusDays(it) }.firstOrNull { it.dayOfWeek in selectedWeekdays }
-            ?: startDate
-    } else {
-        startDate
-    }
+    val firstStartDate = draft.firstStartDate
+    val totalMinutes = draft.totalMinutes
 
     if (showWeekdayPicker) {
         WeekdayPickerDialog(
             title = stringResource(R.string.setting_provider_guard_lock_weekday),
-            selected = selectedWeekdays,
+            selected = draft.selectedWeekdays,
             onDismiss = { showWeekdayPicker = false },
-            onToggle = { day ->
-                selectedWeekdays = when {
-                    day !in selectedWeekdays -> selectedWeekdays + day
-                    selectedWeekdays.size > 1 -> selectedWeekdays - day
-                    else -> selectedWeekdays
-                }
-                weekdayPicked = true
-            },
+            onToggle = { day -> draft = draft.withWeekdayToggled(day) },
         )
     }
 
@@ -1218,19 +1180,20 @@ private fun LockScheduleSheet(
         ) {
             PickerRow(
                 label = stringResource(R.string.setting_provider_guard_lock_start_date),
-                value = startDate.format(LOCK_DATE_FORMAT),
+                value = draft.startDate.format(LOCK_DATE_FORMAT),
                 onClick = {
-                    pickDate(context, startDate) { picked ->
-                        startDate = picked
-                        if (!weekdayPicked) selectedWeekdays = setOf(picked.dayOfWeek)
+                    pickDate(context, draft.startDate) { picked ->
+                        draft = draft.withStartDate(picked)
                     }
                 },
             )
             PickerRow(
                 label = stringResource(R.string.setting_provider_guard_lock_start_time),
-                value = startTime.format(LOCK_TIME_FORMAT),
+                value = draft.startTime.format(LOCK_TIME_FORMAT),
                 onClick = {
-                    pickTime(context, startTime) { startTime = it }
+                    pickTime(context, draft.startTime) { picked ->
+                        draft = draft.copy(startTime = picked)
+                    }
                 },
             )
             Text(
@@ -1243,8 +1206,10 @@ private fun LockScheduleSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
-                    value = durationText,
-                    onValueChange = { durationText = it.filter { ch -> ch.isDigit() }.take(6) },
+                    value = draft.durationText,
+                    onValueChange = { input ->
+                        draft = draft.copy(durationText = input.filter { ch -> ch.isDigit() }.take(6))
+                    },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1253,16 +1218,8 @@ private fun LockScheduleSheet(
                     listOf(false, true).forEachIndexed { index, hours ->
                         SegmentedButton(
                             colors = glassSegmentedButtonColors(),
-                            selected = durationInHours == hours,
-                            onClick = {
-                                val total = if (durationInHours) durationValue * 60 else durationValue
-                                durationInHours = hours
-                                durationText = if (hours) {
-                                    (total / 60).coerceAtLeast(1).toString()
-                                } else {
-                                    total.coerceAtLeast(1).toString()
-                                }
-                            },
+                            selected = draft.durationInHours == hours,
+                            onClick = { draft = draft.withDurationInHours(hours) },
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
                         ) {
                             Text(
@@ -1282,15 +1239,8 @@ private fun LockScheduleSheet(
                 ProviderLockRepeat.entries.forEachIndexed { index, item ->
                     SegmentedButton(
                         colors = glassSegmentedButtonColors(),
-                        selected = repeat == item,
-                        onClick = {
-                            repeat = item
-                            if (item == ProviderLockRepeat.ONCE) repeatUntil = null
-                            if (item == ProviderLockRepeat.WEEKLY && base.repeat != ProviderLockRepeat.WEEKLY) {
-                                selectedWeekdays = setOf(startDate.dayOfWeek)
-                                weekdayPicked = false
-                            }
-                        },
+                        selected = draft.repeat == item,
+                        onClick = { draft = draft.withRepeat(item) },
                         shape = SegmentedButtonDefaults.itemShape(
                             index,
                             ProviderLockRepeat.entries.size,
@@ -1308,29 +1258,33 @@ private fun LockScheduleSheet(
                     }
                 }
             }
-            if (repeat == ProviderLockRepeat.WEEKLY) {
+            if (draft.repeat == ProviderLockRepeat.WEEKLY) {
                 PickerRow(
                     label = stringResource(R.string.setting_provider_guard_lock_weekday),
-                    value = weekdayListLabel(selectedWeekdays.sorted()),
+                    value = weekdayListLabel(draft.selectedWeekdays.sorted()),
                     onClick = { showWeekdayPicker = true },
                 )
             }
-            if (repeat != ProviderLockRepeat.ONCE) {
+            if (draft.repeat != ProviderLockRepeat.ONCE) {
                 PickerRow(
                     label = stringResource(R.string.setting_provider_guard_lock_repeat_until),
-                    value = repeatUntil?.format(LOCK_DATE_FORMAT)
+                    value = draft.repeatUntil?.format(LOCK_DATE_FORMAT)
                         ?: stringResource(R.string.setting_provider_guard_lock_forever),
                     onClick = {
-                        val fallback = if (repeat == ProviderLockRepeat.WEEKLY) {
+                        val fallback = if (draft.repeat == ProviderLockRepeat.WEEKLY) {
                             firstStartDate.plusWeeks(1)
                         } else {
                             firstStartDate.plusDays(1)
                         }
-                        pickDate(context, repeatUntil ?: fallback) { repeatUntil = it }
+                        pickDate(
+                            context = context,
+                            initial = draft.repeatUntil ?: fallback,
+                            minDate = firstStartDate,
+                        ) { picked -> draft = draft.withRepeatUntil(picked) }
                     },
                 )
-                if (repeatUntil != null) {
-                    TextButton(onClick = { repeatUntil = null }) {
+                if (draft.repeatUntil != null) {
+                    TextButton(onClick = { draft = draft.withRepeatUntil(null) }) {
                         Text(stringResource(R.string.setting_provider_guard_lock_forever))
                     }
                 }
@@ -1344,10 +1298,13 @@ private fun LockScheduleSheet(
                     text = stringResource(R.string.setting_provider_guard_enabled),
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = enabled, onCheckedChange = { enabled = it })
+                Switch(
+                    checked = draft.enabled,
+                    onCheckedChange = { enabled -> draft = draft.copy(enabled = enabled) },
+                )
             }
-            if (totalMinutes > 0) {
-                val start = LocalDateTime.of(firstStartDate, startTime)
+            if (draft.isValid) {
+                val start = LocalDateTime.of(firstStartDate, draft.startTime)
                 val end = start.plusMinutes(totalMinutes.toLong())
                 Text(
                     text = stringResource(
@@ -1373,28 +1330,8 @@ private fun LockScheduleSheet(
                     Text(stringResource(R.string.cancel))
                 }
                 Button(
-                    onClick = {
-                        onConfirm(
-                            (initial ?: ProviderLockSchedule()).copy(
-                                enabled = enabled,
-                                startDate = startDate.format(LOCK_DATE_FORMAT),
-                                startTime = startTime.format(LOCK_TIME_FORMAT),
-                                durationMinutes = totalMinutes,
-                                repeat = repeat,
-                                repeatWeekdays = selectedWeekdays.map { it.value }.sorted(),
-                                repeatWeekday = selectedWeekdays.minOfOrNull { it.value } ?: 1,
-                                repeatUntil = if (repeat != ProviderLockRepeat.ONCE) {
-                                    repeatUntil
-                                        ?.takeIf { !it.isBefore(firstStartDate) }
-                                        ?.format(LOCK_DATE_FORMAT)
-                                        .orEmpty()
-                                } else {
-                                    ""
-                                },
-                            )
-                        )
-                    },
-                    enabled = totalMinutes > 0,
+                    onClick = { onConfirm(draft.toSchedule(initial)) },
+                    enabled = draft.isValid,
                 ) {
                     Text(stringResource(R.string.confirm))
                 }
@@ -1440,14 +1377,24 @@ private fun PickerRow(
     }
 }
 
-private fun pickDate(context: Context, initial: LocalDate, onPick: (LocalDate) -> Unit) {
+private fun pickDate(
+    context: Context,
+    initial: LocalDate,
+    minDate: LocalDate? = null,
+    onPick: (LocalDate) -> Unit,
+) {
+    val initialDate = if (minDate != null && initial.isBefore(minDate)) minDate else initial
     DatePickerDialog(
         context,
         { _, year, month, day -> onPick(LocalDate.of(year, month + 1, day)) },
-        initial.year,
-        initial.monthValue - 1,
-        initial.dayOfMonth,
-    ).show()
+        initialDate.year,
+        initialDate.monthValue - 1,
+        initialDate.dayOfMonth,
+    ).apply {
+        if (minDate != null) {
+            datePicker.minDate = minDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+    }.show()
 }
 
 private fun pickTime(context: Context, initial: LocalTime, onPick: (LocalTime) -> Unit) {

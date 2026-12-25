@@ -464,4 +464,74 @@ class ProviderGuardTest {
         assertFalse(guard.lockState(at("2026-11-14T23:30:00"), zone).isLocked)
         assertNull(guard.lockState(at("2026-11-14T23:30:00"), zone).nextStart)
     }
+
+    @Test
+    fun `daily window that outlives repeatUntil is found from the cutoff date`() {
+        val lock = ProviderLockSchedule(
+            startDate = "2026-10-01",
+            startTime = "23:00",
+            durationMinutes = 14 * 24 * 60,
+            repeat = ProviderLockRepeat.DAILY,
+            repeatUntil = "2026-11-20",
+        )
+
+        // 截止日期已过去 8 天：按「今天往前 7 天」找会漏掉，必须按截止日期往回找
+        val window = lock.activeWindowAt(at("2026-11-28T12:00:00"), zone)
+        assertEquals(at("2026-11-20T23:00:00"), window?.first)
+        assertEquals(at("2026-12-04T23:00:00"), window?.second)
+        assertNull(lock.activeWindowAt(at("2026-12-04T23:00:00"), zone))
+        assertNull(lock.nextStartAfter(at("2026-11-21T00:00:00"), zone))
+    }
+
+    @Test
+    fun `weekly window after repeatUntil finds the last selected weekday`() {
+        val lock = ProviderLockSchedule(
+            startDate = "2026-11-02",
+            startTime = "23:00",
+            durationMinutes = 10 * 24 * 60,
+            repeat = ProviderLockRepeat.WEEKLY,
+            repeatUntil = "2026-11-23",
+            repeatWeekdays = listOf(DayOfWeek.MONDAY.value),
+        )
+
+        assertEquals(
+            at("2026-11-23T23:00:00") to at("2026-12-03T23:00:00"),
+            lock.activeWindowAt(at("2026-12-01T12:00:00"), zone),
+        )
+        assertNull(lock.activeWindowAt(at("2026-12-03T23:00:00"), zone))
+        assertNull(lock.nextStartAfter(at("2026-12-01T12:00:00"), zone))
+    }
+
+    @Test
+    fun `overlapping daily windows report the latest started active window`() {
+        val lock = ProviderLockSchedule(
+            startDate = "2026-11-01",
+            startTime = "23:00",
+            durationMinutes = 50 * 60,
+            repeat = ProviderLockRepeat.DAILY,
+        )
+
+        // 当天 23:00 尚未开始时，跳过今天回退到最近一次已开始的重叠窗口
+        assertEquals(
+            at("2026-11-19T23:00:00") to at("2026-11-22T01:00:00"),
+            lock.activeWindowAt(at("2026-11-20T22:30:00"), zone),
+        )
+        assertEquals(
+            at("2026-11-20T23:00:00") to at("2026-11-23T01:00:00"),
+            lock.activeWindowAt(at("2026-11-20T23:30:00"), zone),
+        )
+    }
+
+    @Test
+    fun `very long one-off lock stays active without scanning by duration`() {
+        val lock = ProviderLockSchedule(
+            startDate = "2025-01-01",
+            startTime = "00:00",
+            durationMinutes = 10_000_000,
+            repeat = ProviderLockRepeat.ONCE,
+        )
+        val window = lock.activeWindowAt(at("2026-11-14T12:00:00"), zone)
+        assertNotNull(window)
+        assertEquals(at("2025-01-01T00:00:00"), window?.first)
+    }
 }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.ModelPricing
 import me.rerere.ai.provider.PriceRuleContext
+import me.rerere.ai.provider.ProviderGuard
 import me.rerere.ai.provider.ProviderLockState
 import me.rerere.ai.provider.ProviderQuotaMetric
 import me.rerere.ai.provider.ProviderQuotaPeriod
@@ -29,8 +30,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 // 费用是浮点数，比较释放量时留一点余量
 private const val COST_EPSILON = 1e-9
@@ -156,6 +157,9 @@ class ProviderGate(
     // 时间窗按本地时区对齐；单测传固定时区，避免依赖运行机器的时区。
     // 默认每次现取：单例构造时缓存的话，用户跨时区旅行后固定锚点窗口仍按出发地算。
     private val zone: ZoneId? = null,
+    // 定时锁按最新设置读取：多步任务的一步携带的是轮次开始时的旧 setting 快照，
+    // 跑到一半新增或开关锁定也必须在下一步立即生效；返回 null 时回退到入参快照（单测默认）。
+    private val liveGuard: (providerId: Uuid) -> ProviderGuard? = { null },
 ) {
     private val currentZone: ZoneId get() = zone ?: ZoneId.systemDefault()
 
@@ -185,7 +189,7 @@ class ProviderGate(
         params: TextGenerationParams,
     ): RequestTicket {
         val now = clock()
-        val guard = setting.guard
+        val guard = currentGuard(setting)
         val estimatedTokens = messages.sumOf { estimateMessageTokens(it) }
         val priceUnit = unitTokens()
         val estimatedCost = usageCostOf(
@@ -202,7 +206,8 @@ class ProviderGate(
             val list = stamps.getOrPut(providerId) { mutableListOf() }
             prune(list, guard.usageSinceMillis(now))
 
-            val lock = guard.lockState(Instant.fromEpochMilliseconds(now))
+            // 补水是 suspend 读库，跨过锁定开始时刻时要用最新时刻判锁
+            val lock = guard.lockState(Instant.fromEpochMilliseconds(clock()), currentZone)
             lock.lockedUntil?.let { until ->
                 throw ProviderLimitException(
                     texts.locked(setting.name, until),
@@ -278,7 +283,9 @@ class ProviderGate(
      * 金钱损失。RPM / TPM / 时间窗仍只覆盖文本请求，口径问题单独处理。
      */
     fun requireUnlocked(setting: ProviderSetting) {
-        val until = setting.guard.lockState(Instant.fromEpochMilliseconds(clock())).lockedUntil
+        val until = currentGuard(setting)
+            .lockState(Instant.fromEpochMilliseconds(clock()), currentZone)
+            .lockedUntil
             ?: return
         throw ProviderLimitException(
             texts.locked(setting.name, until),
@@ -288,12 +295,12 @@ class ProviderGate(
 
     suspend fun status(setting: ProviderSetting): ProviderGateStatus {
         val now = clock()
-        val guard = setting.guard
+        val guard = currentGuard(setting)
         ensureHydrated(setting, guard.usageSinceMillis(now))
         synchronized(ledgerLock) {
             val list = stamps.getOrPut(setting.id.toString()) { mutableListOf() }
             prune(list, guard.usageSinceMillis(now))
-            val lock = guard.lockState(Instant.fromEpochMilliseconds(now))
+            val lock = guard.lockState(Instant.fromEpochMilliseconds(now), currentZone)
             val minuteEvents = list.filter { now - it.startedAt < 60_000L }
             return ProviderGateStatus(
                 lockedUntil = lock.lockedUntil,
@@ -337,8 +344,13 @@ class ProviderGate(
         }
     }
 
-    fun lockState(setting: ProviderSetting, now: Instant = Clock.System.now()): ProviderLockState =
-        setting.guard.lockState(now)
+    fun lockState(
+        setting: ProviderSetting,
+        now: Instant = Instant.fromEpochMilliseconds(clock()),
+    ): ProviderLockState = currentGuard(setting).lockState(now, currentZone)
+
+    private fun currentGuard(setting: ProviderSetting): ProviderGuard =
+        liveGuard(setting.id) ?: setting.guard
 
     private fun checkRpm(events: List<RequestStamp>, now: Long, limit: Int, providerName: String) {
         if (limit <= 0) return

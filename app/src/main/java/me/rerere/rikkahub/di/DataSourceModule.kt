@@ -161,6 +161,12 @@ val dataSourceModule = module {
             unitTokens = {
                 priceUnitTokens(settingsStore.settingsFlow.value.displaySetting.binaryUnits)
             },
+            // 长任务跑到一半新增或开关定时锁，下一步也要立刻按最新 guard 判断
+            liveGuard = { providerId ->
+                settingsStore.settingsFlow.value.providers
+                    .firstOrNull { it.id == providerId }
+                    ?.guard
+            },
         )
     }
 

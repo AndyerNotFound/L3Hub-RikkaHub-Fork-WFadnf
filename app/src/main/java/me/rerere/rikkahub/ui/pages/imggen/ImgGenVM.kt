@@ -25,6 +25,7 @@ import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.ui.ImageGenSize
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.common.android.appTempFolder
+import me.rerere.rikkahub.data.ai.ProviderGate
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -72,6 +73,7 @@ class ImgGenVM(
     val providerManager: ProviderManager,
     val genMediaRepository: GenMediaRepository,
     private val filesManager: FilesManager,
+    private val providerGate: ProviderGate,
 ) : AndroidViewModel(context) {
     private val _prompt = MutableStateFlow("")
     val prompt: StateFlow<String> = _prompt
@@ -170,6 +172,7 @@ class ImgGenVM(
                     customBody = model.customBodies
                 )
 
+                providerGate.requireUnlocked(provider)
                 val images = providerManager.getProviderByType(provider)
                     .generateImage(provider, params)
 
@@ -216,6 +219,7 @@ class ImgGenVM(
                     customBody = model.customBodies
                 )
 
+                providerGate.requireUnlocked(provider)
                 val images = providerManager.getProviderByType(provider)
                     .editImage(provider, params)
 

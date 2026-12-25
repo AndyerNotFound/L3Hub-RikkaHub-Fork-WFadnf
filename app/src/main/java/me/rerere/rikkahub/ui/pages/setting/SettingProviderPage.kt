@@ -38,6 +38,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -92,7 +93,8 @@ import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestShee
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.OutlinedButton
 import me.rerere.rikkahub.ui.style.TextButton
-import kotlin.time.Clock
+import kotlinx.coroutines.delay
+import kotlin.time.Instant
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.adaptiveCornerRadius
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
@@ -107,6 +109,8 @@ import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.uuid.Uuid
+
+private const val LOCK_STATUS_REFRESH_MILLIS = 15_000L
 
 // 提供商页的列表条目：分组标题和提供商各自是一个可拖拽条目。
 // 拖标题就是排分组，拖提供商就是排组内顺序，两者共用同一份 LazyColumn 下标。
@@ -140,6 +144,15 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     var testTarget by remember { mutableStateOf<ProviderSetting?>(null) }
     var testSheetVisible by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
+
+    // 整页共用一只时钟，跨过锁定开始/结束时刻时自动刷新标签，不为每张卡片各起一个协程
+    var lockNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(LOCK_STATUS_REFRESH_MILLIS)
+            lockNowMillis = System.currentTimeMillis()
+        }
+    }
 
     val removedBuiltIns = remember(settings.deletedBuiltInProviderIds) {
         DEFAULT_PROVIDERS.filter { it.id.toString() in settings.deletedBuiltInProviderIds }
@@ -400,6 +413,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                                     proxyUrl = proxyHost?.let { settings.providerProxies[it] },
                                     maximum = maximum,
                                     detailedStyle = detailedStyle,
+                                    nowMillis = lockNowMillis,
                                     onClick = {
                                         navController.navigate(
                                             Screen.SettingProviderDetail(
@@ -800,6 +814,7 @@ private fun ProviderItem(
     maximum: Int,
     provider: ProviderSetting,
     detailedStyle: Boolean,
+    nowMillis: Long,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
@@ -807,8 +822,8 @@ private fun ProviderItem(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    val lockedUntil = remember(provider.guard) {
-        provider.guard.lockState(Clock.System.now()).lockedUntil
+    val lockedUntil = remember(provider.guard, nowMillis) {
+        provider.guard.lockState(Instant.fromEpochMilliseconds(nowMillis)).lockedUntil
     }
     AnimatedProviderCard(
         detailed = detailedStyle,

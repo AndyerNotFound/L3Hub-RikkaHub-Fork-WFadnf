@@ -373,17 +373,30 @@ fun ProviderLockSchedule.activeWindowAt(
     val nowMillis = now.toEpochMilliseconds()
     val today = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), zone).toLocalDate()
     val durationMillis = summaryDurationMinutes().toLong() * 60_000L
-    // 锁定可能跨过午夜（每周重复的时长甚至可能超过一天），往前多找几天
-    val lookbackDays = ((durationMillis + 86_400_000L - 1) / 86_400_000L).toInt()
+    val startDate = start.toLocalDate()
 
-    for (offset in 0..lookbackDays) {
-        val date = today.minusDays(offset.toLong())
+    if (repeat == ProviderLockRepeat.ONCE) {
+        if (today.isBefore(startDate)) return null
+        val startMillis = LocalDateTime.of(startDate, start.toLocalTime()).atZone(zone).toInstant().toEpochMilli()
+        val endMillis = startMillis + durationMillis
+        if (nowMillis < startMillis || nowMillis >= endMillis) return null
+        return Instant.fromEpochMilliseconds(startMillis) to Instant.fromEpochMilliseconds(endMillis)
+    }
+
+    // 时长固定时，最近一次「已经开始」的触发若已结束，更早的触发必然更早结束。
+    // 每周重复任意 7 天内至少有一天命中，最多回看 7 天即可，不必随持续天数线性扫描；
+    // 有 repeatUntil 时从截止日期往回找，避免截止日过去较久但长窗口仍在延续时被漏掉。
+    val lastDate = if (until != null && until.isBefore(today)) until else today
+    for (offset in 0L..7L) {
+        val date = lastDate.minusDays(offset)
+        if (date.isBefore(startDate)) break
         if (!occursOn(date, start, until)) continue
         val startMillis = LocalDateTime.of(date, start.toLocalTime()).atZone(zone).toInstant().toEpochMilli()
-        if (nowMillis >= startMillis && nowMillis < startMillis + durationMillis) {
-            return Instant.fromEpochMilliseconds(startMillis) to
-                Instant.fromEpochMilliseconds(startMillis + durationMillis)
-        }
+        if (nowMillis < startMillis) continue
+        val endMillis = startMillis + durationMillis
+        if (nowMillis >= endMillis) return null
+        return Instant.fromEpochMilliseconds(startMillis) to
+            Instant.fromEpochMilliseconds(endMillis)
     }
     return null
 }

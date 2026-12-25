@@ -471,6 +471,92 @@ class ProviderGateTest {
         assertEquals(0, gate.status(provider).windows.single().used)
         assertTrue(runCatching { gate.begin(provider, messages, params) }.isSuccess)
     }
+
+    @Test
+    fun `requireUnlocked uses injected clock and zone and recovers at unlock boundary`() = runTest {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        now = millis(tokyo, "2026-11-14T23:30:00")
+        val unlockAt = millis(tokyo, "2026-11-15T00:00:00")
+        val localGate = ProviderGate(dao = EmptyUsageDao(), clock = { now }, zone = tokyo)
+        val provider = setting(
+            ProviderGuard(
+                locks = listOf(
+                    ProviderLockSchedule(
+                        startDate = "2026-11-14",
+                        startTime = "23:00",
+                        durationMinutes = 60,
+                    )
+                )
+            )
+        )
+
+        val blocked = runCatching { localGate.requireUnlocked(provider) }.exceptionOrNull()
+        assertTrue(blocked is ProviderLimitException)
+        assertEquals(unlockAt, (blocked as ProviderLimitException).retryAt?.toEpochMilliseconds())
+        assertEquals(unlockAt, localGate.lockState(provider).lockedUntil?.toEpochMilliseconds())
+        assertEquals(unlockAt, localGate.status(provider).lockedUntil?.toEpochMilliseconds())
+        assertTrue(runCatching { localGate.begin(provider, messages, params) }.exceptionOrNull() is ProviderLimitException)
+
+        now = unlockAt
+        assertTrue(runCatching { localGate.requireUnlocked(provider) }.isSuccess)
+        assertNull(localGate.lockState(provider).lockedUntil)
+        assertTrue(runCatching { localGate.begin(provider, messages, params) }.isSuccess)
+    }
+
+    @Test
+    fun `disabled lock schedule is ignored by requireUnlocked`() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        now = millis(tokyo, "2026-11-14T23:30:00")
+        val localGate = ProviderGate(dao = EmptyUsageDao(), clock = { now }, zone = tokyo)
+        val provider = setting(
+            ProviderGuard(
+                locks = listOf(
+                    ProviderLockSchedule(
+                        enabled = false,
+                        startDate = "2026-11-14",
+                        startTime = "23:00",
+                        durationMinutes = 60,
+                    )
+                )
+            )
+        )
+        assertTrue(runCatching { localGate.requireUnlocked(provider) }.isSuccess)
+    }
+
+    @Test
+    fun `lock changes mid run apply to steps carrying an older provider snapshot`() = runTest {
+        val zone = ZoneId.of("Asia/Shanghai")
+        now = millis(zone, "2026-11-14T22:00:00")
+        var live = ProviderGuard()
+        val liveGate = ProviderGate(
+            dao = EmptyUsageDao(),
+            clock = { now },
+            zone = zone,
+            liveGuard = { live },
+        )
+        // 轮次开始时抓取的旧快照：当时还没有锁定计划
+        val turnSnapshot = setting(ProviderGuard())
+        assertTrue(runCatching { liveGate.begin(turnSnapshot, messages, params) }.isSuccess)
+
+        // 多步任务还没结束，用户在设置里新增了 22:30 开始的锁定
+        live = ProviderGuard(
+            locks = listOf(
+                ProviderLockSchedule(
+                    startDate = "2026-11-14",
+                    startTime = "22:30",
+                    durationMinutes = 60,
+                )
+            )
+        )
+        now = millis(zone, "2026-11-14T22:35:00")
+        // 后续步骤即便仍携带旧 turnSnapshot，也必须按最新 guard 拦下
+        assertTrue(runCatching { liveGate.requireUnlocked(turnSnapshot) }.exceptionOrNull() is ProviderLimitException)
+        assertTrue(runCatching { liveGate.begin(turnSnapshot, messages, params) }.exceptionOrNull() is ProviderLimitException)
+
+        // 关闭锁定后立即恢复
+        live = ProviderGuard()
+        assertTrue(runCatching { liveGate.begin(turnSnapshot, messages, params) }.isSuccess)
+    }
 }
 
 private class EmptyUsageDao(
