@@ -4,8 +4,8 @@ import kotlin.uuid.Uuid
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 
-// An assistant can have several active conversations. An approval or failure needs
-// attention even if another chat is still running. A retry supersedes its own error.
+// An assistant can have several active conversations. Attention states outrank
+// ambient activity: Awaiting > Failed > Editing > Running.
 internal data class HomeAssistantStatus(
     val awaiting: Set<Uuid>,
     val failed: Set<Uuid>,
@@ -19,9 +19,9 @@ internal data class HomeAssistantStatus(
             for (id in ids) owners[id]?.let { put(it, status) }
         }
 
-        applyStatus(editing, ChatStatus.Editing)
         applyStatus(running, ChatStatus.Running)
-        applyStatus(failed - running, ChatStatus.Failed)
+        applyStatus(editing, ChatStatus.Editing)
+        applyStatus(failed, ChatStatus.Failed)
         applyStatus(awaiting, ChatStatus.Awaiting)
     }
 }

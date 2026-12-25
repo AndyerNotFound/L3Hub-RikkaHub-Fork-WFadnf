@@ -56,7 +56,7 @@ internal fun HomeAssistantRail(
     onLongClick: (Assistant) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
-    selectedStatus: ChatStatus? = null,
+    statuses: Map<Uuid, ChatStatus> = emptyMap(),
 ) {
     val index = assistants.indexOfFirst { it.id == selectedAssistantId }
     val state = rememberLazyListState(initialFirstVisibleItemIndex = index.coerceAtLeast(0))
@@ -98,7 +98,7 @@ internal fun HomeAssistantRail(
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) { AvatarContent(name, assistant.avatar) }
                         AssistantBadge(
-                            status = if (isSelected) selectedStatus else null,
+                            status = statuses[assistant.id],
                             modifier = Modifier.align(AbsoluteAlignment.BottomRight).absoluteOffset(4.dp, 4.dp),
                         )
                     }

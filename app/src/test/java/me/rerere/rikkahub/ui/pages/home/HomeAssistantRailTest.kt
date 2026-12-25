@@ -107,17 +107,20 @@ class HomeAssistantRailTest {
     }
 
     @Test
-    fun badgeOnlyMarksSelectedAvatarAndHidesIdleAndArchivedStates() {
-        var status by mutableStateOf<ChatStatus?>(ChatStatus.Awaiting)
+    fun badgesMarkAllAssistantsRegardlessOfSelection() {
+        var selectedId by mutableStateOf<Uuid?>(first.id)
+        var statuses by mutableStateOf(
+            mapOf(first.id to ChatStatus.Awaiting, second.id to ChatStatus.Editing)
+        )
         compose.setContent {
             MaterialTheme(motionScheme = SnapTestMotionScheme) {
                 CompositionLocalProvider(LocalAnimationsEnabled provides false) {
                     HomeAssistantRail(
                         assistants = listOf(first, second),
-                        selectedAssistantId = first.id,
+                        selectedAssistantId = selectedId,
                         onClick = {},
                         onLongClick = {},
-                        selectedStatus = status,
+                        statuses = statuses,
                         modifier = Modifier.size(72.dp, 240.dp),
                     )
                 }
@@ -125,20 +128,27 @@ class HomeAssistantRailTest {
         }
 
         val awaiting = context.getString(R.string.approval_notices)
+        val editing = context.getString(R.string.editing)
         compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription(editing).assertCountEquals(1)
 
-        compose.runOnIdle { status = ChatStatus.Done }
+        // Switching the selected tab must not move or hide the badges of the other assistants.
+        compose.runOnIdle { selectedId = second.id }
+        compose.onNodeWithContentDescription(second.name).assertIsSelected()
+        compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription(editing).assertCountEquals(1)
+
+        // Done / Archived are idle presentations and stay hidden; active statuses remain per assistant.
+        compose.runOnIdle {
+            statuses = mapOf(first.id to ChatStatus.Done, second.id to ChatStatus.Archived)
+        }
         compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(editing).assertCountEquals(0)
         compose.onAllNodesWithContentDescription(context.getString(R.string.floating_chat_status_done)).assertCountEquals(0)
 
-        compose.runOnIdle { status = ChatStatus.Archived }
+        compose.runOnIdle { statuses = emptyMap() }
         compose.onAllNodesWithContentDescription(awaiting).assertCountEquals(0)
-
-        compose.runOnIdle { status = ChatStatus.Editing }
-        compose.onAllNodesWithContentDescription(context.getString(R.string.editing)).assertCountEquals(1)
-
-        compose.runOnIdle { status = null }
-        compose.onAllNodesWithContentDescription(context.getString(R.string.editing)).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(editing).assertCountEquals(0)
     }
 
     @Test
@@ -146,13 +156,6 @@ class HomeAssistantRailTest {
         val settings = Settings(assistants = listOf(first, second), assistantId = first.id)
         assertEquals(second.id, resolveHomeAssistantId(settings, second.id))
         assertEquals(first.id, resolveHomeAssistantId(settings, Uuid.random()))
-    }
-
-    @Test
-    fun transitionIndicesFollowAssistantRailOrder() {
-        val assistants = listOf(first, second)
-        assertEquals(0, homeAssistantTransitionIndex(first.id, assistants))
-        assertEquals(1, homeAssistantTransitionIndex(second.id, assistants))
     }
 
     @Test

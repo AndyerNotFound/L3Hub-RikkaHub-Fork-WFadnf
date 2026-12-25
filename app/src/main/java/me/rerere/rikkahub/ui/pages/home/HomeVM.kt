@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import java.time.LocalDate
@@ -115,11 +114,11 @@ class HomeVM(
         else conversationRepo.hasOlderChats(cutoff.first, cutoff.second, cutoff.third)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    // Each assistant keeps an independent paging source so the outgoing and incoming lists can overlap during transition.
-    internal fun conversationsForAssistant(assistantId: Uuid): Flow<PagingData<ConversationListItem>> = combine(
-        order, filter, unread, today, assistants,
-    ) { order, filter, ids, day, assistants ->
-        val scoped = filter.copy(assistantId = assistantId)
+    // Each visible transition page queries its own filter snapshot so the outgoing list keeps old data.
+    internal fun conversationsForFilter(queryFilter: HomeFilter): Flow<PagingData<ConversationListItem>> = combine(
+        order, unread, today, assistants,
+    ) { order, ids, day, assistants ->
+        val scoped = queryFilter
         HomeConversationQuery(
             order = order,
             day = day,
@@ -147,7 +146,6 @@ class HomeVM(
                 else pagingData.withConversationHeaders(query.order) { context.conversationDateLabel(it) }
             }
         }
-        .cachedIn(viewModelScope)
 
     private fun LocalDate.midnight() = atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
