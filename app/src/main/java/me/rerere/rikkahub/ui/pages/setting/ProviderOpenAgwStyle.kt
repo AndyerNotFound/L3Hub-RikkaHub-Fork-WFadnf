@@ -7,7 +7,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,10 +57,12 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSizeSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.theme.separationBorder
 
 /** 开启后提供商卡与配置分区用 OpenAGW 详细样式；关闭回到原来的琴键简洁卡。 */
 internal const val PROVIDER_OPENAGW_STYLE_KEY = "provider_openagw_detailed_style"
@@ -197,13 +198,14 @@ internal fun ProviderOpenAgwCard(
     val band = 48.dp * modelBandFraction(provider.models.size, maximum)
     val statusColor = if (provider.enabled) PianoTone.GREEN.color else Color(0xFFE53935)
     val cardShape = MaterialTheme.shapes.large
+    val cardContainer = LocalUiSlots.current.card
 
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = cardShape,
-        color = colors.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = cardContainer,
+        border = separationBorder(containerColor = cardContainer),
     ) {
         Box(
             modifier = Modifier
@@ -417,11 +419,12 @@ internal fun ProviderOpenAgwSectionCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val cardContainer = LocalUiSlots.current.card
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = adaptiveShape(20.dp),
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = cardContainer,
+        border = separationBorder(containerColor = cardContainer),
     ) {
         Column {
             Row(

@@ -175,16 +175,20 @@ object CustomColors {
 
     val topBarColors: TopAppBarColors
         @Composable get() {
-            // These colors are also read by legacy Scaffold call sites for their page container.
+            // 顶栏专用；页面最底层底色使用 pageContainerColor，避免顶栏色兼任页面底色后拉平层次。
             val base = LocalUiSlots.current.topBar
             return TopAppBarDefaults.topAppBarColors(containerColor = base, scrolledContainerColor = base)
         }
+
+    /** 页面最底层容器色（设置/扩展/详情等 Scaffold 统一读 pageBackground 槽）。 */
+    val pageContainerColor: Color
+        @Composable get() = LocalUiSlots.current.pageBackground
 
     val cardColors: CardColors
         @Composable get() = CardDefaults.cardColors(containerColor = LocalUiSlots.current.card)
 
     val cardColorsOnSurfaceContainer: CardColors
-        @Composable get() = CardDefaults.cardColors(containerColor = LocalUiSlots.current.listItem)
+        @Composable get() = CardDefaults.cardColors(containerColor = LocalUiSlots.current.card)
 
     val listItemColors: ListItemColors
         @Composable get() = ListItemDefaults.colors(containerColor = LocalUiSlots.current.listItem)

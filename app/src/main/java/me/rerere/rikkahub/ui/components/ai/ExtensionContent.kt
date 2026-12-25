@@ -41,7 +41,6 @@ import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.skills.SkillMetadata
-import me.rerere.rikkahub.ui.components.ui.GridCardShape
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
 import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
@@ -197,10 +196,10 @@ private fun ExtensionListItem(
     // 技能等的描述可能很长，完整内容在管理页看
     descriptionMaxLines: Int = 3,
 ) {
-    val border = subpageCardBorder()
+    val border = subpageCardBorder(containerColor = colors.containerColor)
     SegmentedListItem(
         checked = checked,
-        modifier = if (border == null) Modifier else Modifier.border(border, GridCardShape),
+        modifier = if (border == null) Modifier else Modifier.border(border, shapes.shape),
         onCheckedChange = onCheckedChange,
         shapes = shapes,
         colors = colors,

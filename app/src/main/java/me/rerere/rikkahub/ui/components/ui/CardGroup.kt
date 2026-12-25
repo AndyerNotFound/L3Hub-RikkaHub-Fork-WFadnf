@@ -326,7 +326,7 @@ private fun CardGroupFormItem(
         modifier = item.modifier.fillMaxWidth(),
         shape = shape,
         color = colors.containerColor,
-        border = subpageCardBorder(),
+        border = subpageCardBorder(containerColor = colors.containerColor),
         contentColor = androidx.compose.material3.contentColorFor(colors.containerColor),
     ) {
         Column(
@@ -426,11 +426,11 @@ private fun CardGroupListItem(
     val shapes = remember(base, prototype) { base.withInterpolatableCorners(prototype) }
     val interactionSource = remember { MutableInteractionSource() }
     val colors = item.colors ?: CustomColors.listItemColors
-    val border = subpageCardBorder()
+    val border = subpageCardBorder(containerColor = colors.containerColor)
     val modifier = item.modifier.fillMaxWidth()
     SegmentedListItem(
         shapes = shapes,
-        modifier = if (border == null) modifier else modifier.border(border, pressedGridCardShape(interactionSource)),
+        modifier = if (border == null) modifier else modifier.border(border, shapes.shape),
         overlineContent = item.overlineContent,
         supportingContent = item.supportingContent,
         leadingContent = item.leadingContent,
@@ -535,7 +535,7 @@ private fun CardGroupPreview() {
                 colors = CustomColors.topBarColors,
             )
         },
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
         Column(
             modifier = Modifier

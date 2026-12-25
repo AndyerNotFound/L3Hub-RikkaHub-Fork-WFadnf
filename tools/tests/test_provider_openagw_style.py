@@ -84,7 +84,7 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
         self.assertIn('modelBandFraction(', card)
         self.assertIn('.drawBehind {', card)
         self.assertIn('PianoTone.GREEN.color', card)
-        self.assertIn('BorderStroke(1.dp, colors.outlineVariant)', card)
+        self.assertIn('separationBorder(containerColor = cardContainer)', card)
         self.assertIn('HorizontalDivider(', card)
         self.assertIn('ProviderQuotaText(', card)
         self.assertIn('JetbrainsMono', card)

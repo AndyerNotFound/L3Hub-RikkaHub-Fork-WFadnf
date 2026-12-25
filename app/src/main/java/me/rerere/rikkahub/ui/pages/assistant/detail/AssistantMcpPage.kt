@@ -59,7 +59,7 @@ fun AssistantMcpPage(id: String) {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
         if (mcpServerConfigs.none { it.commonOptions.enable }) {
             Box(modifier = Modifier.padding(innerPadding)) {
@@ -84,7 +84,7 @@ fun AssistantMcpPage(id: String) {
             ),
             colors = ListItemDefaults.segmentedColors(
                 containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-                else MaterialTheme.colorScheme.surfaceBright,
+                else CustomColors.listItemColors.containerColor,
             ),
             assistant = assistant,
             servers = mcpServerConfigs,

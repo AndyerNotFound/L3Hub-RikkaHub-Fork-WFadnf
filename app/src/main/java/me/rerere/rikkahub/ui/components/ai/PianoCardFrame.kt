@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
+import me.rerere.rikkahub.ui.theme.separationBorder
 
 @Composable
 internal fun PianoCardFrame(
@@ -48,6 +49,7 @@ internal fun PianoCardFrame(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = fill,
+        border = separationBorder(containerColor = fill),
         contentColor = foreground,
     ) {
         Row(

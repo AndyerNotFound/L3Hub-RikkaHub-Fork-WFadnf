@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.LocalSettingsCards
+import me.rerere.rikkahub.ui.theme.separationBorder
 
 internal val GridCardMinWidth = 156.dp
 internal val GridCardCorner = 32.dp
@@ -47,8 +48,15 @@ internal fun settingsCardBorder(): BorderStroke? {
     return if (scheme.surface == scheme.surfaceContainer) BorderStroke(1.dp, scheme.outlineVariant) else null
 }
 
+/**
+ * 子页卡片 / 选项行描边：网格布局保留原有保护；普通列表平时靠色阶，
+ * 色阶对比不足或 AMOLED 同色时由 separationBorder 自动补一条细描边。
+ */
 @Composable
-internal fun subpageCardBorder(): BorderStroke? = if (LocalSettingsCards.current) settingsCardBorder() else null
+internal fun subpageCardBorder(
+    containerColor: Color = CustomColors.listItemColors.containerColor,
+): BorderStroke? =
+    if (LocalSettingsCards.current) settingsCardBorder() else separationBorder(containerColor = containerColor)
 
 @Composable
 internal fun subpageCardShape(original: Shape): Shape = if (LocalSettingsCards.current) GridCardShape else original
@@ -68,9 +76,12 @@ internal fun pressedGridCardShape(
 
 /** 自绘的主题色块、列表行保留自身的布局与点击区域。 */
 @Composable
-internal fun Modifier.subpageCardFrame(original: Shape): Modifier {
+internal fun Modifier.subpageCardFrame(
+    original: Shape,
+    containerColor: Color = CustomColors.listItemColors.containerColor,
+): Modifier {
     val shape = subpageCardShape(original)
-    val stroke = subpageCardBorder()
+    val stroke = subpageCardBorder(containerColor)
     return if (stroke == null) clip(shape) else border(stroke, shape).clip(shape)
 }
 
@@ -86,7 +97,14 @@ internal fun SettingsItemSurface(
     if (LocalSettingsCards.current) {
         ExpressiveGridCard(onClick, modifier, settingsCardBorder(), content = content)
     } else {
-        Surface(onClick = onClick, modifier = modifier, shape = listShape, color = listColor, content = content)
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = listShape,
+            color = listColor,
+            border = subpageCardBorder(containerColor = listColor),
+            content = content,
+        )
     }
 }
 

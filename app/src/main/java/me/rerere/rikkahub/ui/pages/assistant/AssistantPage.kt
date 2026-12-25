@@ -125,7 +125,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = barColors.containerColor,
+        containerColor = CustomColors.pageContainerColor,
     ) {
         Column(
             modifier = Modifier
@@ -156,8 +156,8 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 singleLine = true,
                 shape = CircleShape,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),

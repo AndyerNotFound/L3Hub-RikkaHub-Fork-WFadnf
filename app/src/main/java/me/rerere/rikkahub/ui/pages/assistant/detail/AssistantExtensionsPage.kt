@@ -49,7 +49,7 @@ fun AssistantExtensionsPage(id: String) {
     val listPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp + FabStripHeight)
     val listColors = ListItemDefaults.segmentedColors(
         containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-        else MaterialTheme.colorScheme.surfaceBright,
+        else CustomColors.listItemColors.containerColor,
     )
 
     Scaffold(
@@ -62,7 +62,7 @@ fun AssistantExtensionsPage(id: String) {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
         Column(
             modifier = Modifier

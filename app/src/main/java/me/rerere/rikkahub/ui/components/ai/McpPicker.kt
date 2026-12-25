@@ -47,7 +47,6 @@ import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.ui.components.ui.GridCardShape
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
@@ -274,10 +273,11 @@ fun McpPicker(
         itemsIndexed(enabledServers, key = { _, server -> server.id }) { index, server ->
             val status by mcpManager.getStatus(server).collectAsStateWithLifecycle(McpStatus.Idle)
             val checked = server.id in assistant.mcpServers
-            val border = subpageCardBorder()
+            val itemShapes = cardGroupShapes(index = index, count = enabledServers.size)
+            val border = subpageCardBorder(containerColor = colors.containerColor)
             SegmentedListItem(
                 checked = checked,
-                modifier = if (border == null) Modifier else Modifier.border(border, GridCardShape),
+                modifier = if (border == null) Modifier else Modifier.border(border, itemShapes.shape),
                 onCheckedChange = {
                     val newServers = assistant.mcpServers.toMutableSet()
                     if (it) newServers.add(server.id) else newServers.remove(server.id)
@@ -288,7 +288,7 @@ fun McpPicker(
                         )
                     )
                 },
-                shapes = cardGroupShapes(index = index, count = enabledServers.size),
+                shapes = itemShapes,
                 colors = colors,
                 leadingContent = {
                     McpStatusLight(status = status)

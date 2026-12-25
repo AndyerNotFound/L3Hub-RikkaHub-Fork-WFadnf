@@ -115,7 +115,7 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = CustomColors.pageContainerColor
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -156,7 +156,7 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                                 .subpageCardFrame(RoundedCornerShape(20.dp))
                                 .background(
                                     if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-                                    else MaterialTheme.colorScheme.surfaceBright
+                                    else CustomColors.listItemColors.containerColor
                                 )
                         ) {
                             PresetThemeButtonGroup(
@@ -325,6 +325,7 @@ private fun CustomThemeItem(
             .padding(horizontal = 8.dp)
             .subpageCardFrame(RoundedCornerShape(16.dp))
             .clickable { onSelect() },
+        colors = CustomColors.listItemColors,
         headlineContent = { Text(theme.name.ifEmpty { "Unnamed" }) },
         leadingContent = {
             Box(contentAlignment = Alignment.Center) {

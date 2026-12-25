@@ -670,7 +670,7 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                 )
             },
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = CustomColors.topBarColors.containerColor
+            containerColor = CustomColors.pageContainerColor
         ) { contentPadding ->
             Column(
                 modifier = Modifier

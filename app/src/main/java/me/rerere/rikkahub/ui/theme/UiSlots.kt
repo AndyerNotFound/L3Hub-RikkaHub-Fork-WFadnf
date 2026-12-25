@@ -232,12 +232,17 @@ data class UiSlotColors(
     }
 }
 
-/** 角色 → 位置的默认对应关系。和改造之前每个地方实际用的角色一致。 */
+/**
+ * 角色 → 位置的默认对应关系。
+ * 卡片（card）与列表行（listItem）都落在 pageBackground 之上的容器阶梯，
+ * 不用 surfaceBright（浅色下等于 background，会把卡片/行底融进页面底），
+ * 其中 listItem 用 surfaceContainer，给行内 surfaceContainerHighest 的 Switch / TextField 容器留出对比。
+ */
 fun uiSlotsFrom(scheme: ColorScheme): UiSlots = UiSlots(
     pageBackground = scheme.background,
     topBar = scheme.surfaceContainer,
-    card = scheme.surfaceContainer,
-    listItem = scheme.surfaceBright,
+    card = scheme.surfaceContainerHighest,
+    listItem = scheme.surfaceContainer,
     panel = scheme.surface,
     inputBar = scheme.surfaceContainerLow,
     aiBubble = scheme.surfaceContainerHigh,

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.LocalUiSlots
 
 internal fun List<ProviderSetting>.maxEnabledModels(): Int =
     maxOfOrNull { if (it.enabled) it.models.size else 0 } ?: 0
@@ -55,7 +56,7 @@ internal fun ProviderPianoCard(
         action = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
         selected = selected,
         shape = MaterialTheme.shapes.medium,
-        background = MaterialTheme.colorScheme.surfaceContainerHigh,
+        background = LocalUiSlots.current.card,
         tailInset = stripe + band + 4.dp,
         drawAttributes = {
             val ltr = layoutDirection == LayoutDirection.Ltr

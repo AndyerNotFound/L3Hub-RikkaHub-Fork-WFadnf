@@ -111,7 +111,7 @@ fun AssistantDetailPage(id: String, fromHomeCard: Boolean) {
             )
         },
         modifier = containerModifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = CustomColors.pageContainerColor
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -253,7 +253,7 @@ private fun AssistantHeader(
 private fun HeaderChip(text: String) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceBright,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Text(
             text = text,

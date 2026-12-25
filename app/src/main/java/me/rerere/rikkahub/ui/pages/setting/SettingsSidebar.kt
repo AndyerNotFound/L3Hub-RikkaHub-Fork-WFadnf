@@ -232,7 +232,7 @@ private fun SettingsRail(
                 val placeable = measurable.measure(childConstraints)
                 layout(targetWidth, placeable.height) { placeable.place(0, 0) }
             },
-        color = colors.surfaceContainerLow,
+        color = colors.surfaceContainer,
         shadowElevation = if (expanded) 6.dp else 0.dp,
     ) {
         Column(

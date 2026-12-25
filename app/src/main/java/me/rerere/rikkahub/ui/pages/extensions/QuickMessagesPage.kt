@@ -83,7 +83,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
                 colors = CustomColors.topBarColors,
             )
         },
-        containerColor = CustomColors.topBarColors.containerColor,
+        containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
         Column(
             modifier = Modifier

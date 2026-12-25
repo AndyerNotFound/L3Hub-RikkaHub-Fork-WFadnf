@@ -345,7 +345,7 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
                 )
             },
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = CustomColors.topBarColors.containerColor
+            containerColor = CustomColors.pageContainerColor
         ) { contentPadding ->
             Column(
                 modifier = Modifier

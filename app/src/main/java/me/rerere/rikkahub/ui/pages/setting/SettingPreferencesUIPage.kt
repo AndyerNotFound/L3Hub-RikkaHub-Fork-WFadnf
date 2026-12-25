@@ -94,6 +94,7 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
+import me.rerere.rikkahub.ui.theme.separationBorder
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
@@ -608,10 +609,15 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                         steps = 29,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    val previewColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = previewColor,
+                        border = separationBorder(
+                            containerColor = previewColor,
+                            background = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                     ) {
                         MarkdownBlock(
                             content = stringResource(R.string.setting_display_page_font_size_preview),
@@ -687,7 +693,7 @@ fun SettingPreferencesUIPage(embedded: Boolean = false, vm: SettingVM = koinView
                 )
             },
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = CustomColors.topBarColors.containerColor
+            containerColor = CustomColors.pageContainerColor
         ) { contentPadding ->
             Column(
                 modifier = Modifier

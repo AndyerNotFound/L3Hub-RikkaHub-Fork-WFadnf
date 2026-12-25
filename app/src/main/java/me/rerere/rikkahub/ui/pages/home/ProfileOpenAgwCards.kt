@@ -265,7 +265,7 @@ private fun ProviderMiniCard(
         onClick = onClick,
         modifier = Modifier.width(236.dp),
         shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerHigh,
+        color = colors.surfaceContainerLow,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(

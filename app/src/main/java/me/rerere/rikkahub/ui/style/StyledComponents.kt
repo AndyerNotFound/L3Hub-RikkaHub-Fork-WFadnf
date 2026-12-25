@@ -243,7 +243,7 @@ fun Card(
         shape = subpageCardShape(shape),
         colors = colors,
         elevation = elevation,
-        border = border ?: subpageCardBorder(),
+        border = border ?: subpageCardBorder(colors.containerColor),
         content = content,
     )
 }
@@ -269,7 +269,7 @@ fun Card(
         shape = if (cards && source != null) pressedGridCardShape(source) else shape,
         colors = colors,
         elevation = elevation,
-        border = border ?: subpageCardBorder(),
+        border = border ?: subpageCardBorder(colors.containerColor),
         interactionSource = source,
         content = content,
     )
