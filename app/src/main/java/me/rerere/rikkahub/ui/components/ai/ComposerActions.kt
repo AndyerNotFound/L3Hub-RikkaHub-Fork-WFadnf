@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -40,12 +39,10 @@ import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val ComposerButtonSize = 48.dp
-private val ChatInputExpandEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-
 @Composable
 internal fun composerExpansionProgress(lift: Boolean): State<Float> = animateFloatAsState(
     if (lift) 1f else 0f,
-    rememberFixedSpec(if (lift) 280 else 240, ChatInputExpandEasing),
+    rememberFixedSpec(if (lift) 280 else 240),
     label = "singleLineExpansion",
 )
 
