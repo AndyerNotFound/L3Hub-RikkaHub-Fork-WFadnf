@@ -75,16 +75,16 @@ internal fun resolveSeparationBorderColor(
         .maxByOrNull { contrastRatio(it, bg) }
 }
 
-/** 读主题 outlineVariant 与位置槽 border（用户调色板覆盖仍生效），为 [container] 计算自适应细描边。 */
+/** 读主题 outlineVariant 与位置槽 border（用户调色板覆盖仍生效），为 [containerColor] 计算自适应细描边。 */
 @Composable
 internal fun separationBorder(
-    container: Color,
+    containerColor: Color,
     background: Color = LocalUiSlots.current.pageBackground,
 ): BorderStroke? {
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val borderSlot = LocalUiSlots.current.border
-    return remember(container, background, outlineVariant, borderSlot) {
-        resolveSeparationBorderColor(container, background, outlineVariant, borderSlot)
+    return remember(containerColor, background, outlineVariant, borderSlot) {
+        resolveSeparationBorderColor(containerColor, background, outlineVariant, borderSlot)
             ?.let { BorderStroke(width = 1.dp, color = it) }
     }
 }

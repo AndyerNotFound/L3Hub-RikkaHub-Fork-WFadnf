@@ -325,7 +325,6 @@ private fun CustomThemeItem(
             .padding(horizontal = 8.dp)
             .subpageCardFrame(RoundedCornerShape(16.dp))
             .clickable { onSelect() },
-        colors = CustomColors.listItemColors,
         headlineContent = { Text(theme.name.ifEmpty { "Unnamed" }) },
         leadingContent = {
             Box(contentAlignment = Alignment.Center) {
