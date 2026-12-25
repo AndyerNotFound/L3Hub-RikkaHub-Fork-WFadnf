@@ -97,7 +97,9 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("enabled = active && !collapsed && action != null", actions)
         icon, label = actions.split("targetState = action.label")
         self.assertIn("targetState = action.icon to action.color", icon)
+        self.assertIn("tint = if (primary) colors.onPrimary else tint", icon)
         self.assertIn("transitionSpec = { fade }", icon)
+        self.assertIn("modifier = Modifier.weight(1f)", label)
         self.assertIn("slideInVertically(slide) { it }", label)
         self.assertIn("slideOutVertically(slide) { -it }", label)
 

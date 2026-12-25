@@ -146,12 +146,13 @@ private fun DockAction(
                 targetState = action.icon to action.color,
                 transitionSpec = { fade }, label = "homeActionIcon",
             ) { (icon, tint) ->
-                Icon(icon, null, Modifier.size(22.dp), tint = tint)
+                Icon(icon, null, Modifier.size(22.dp), tint = if (primary) colors.onPrimary else tint)
             }
             val slide = rememberSlideSpec<IntOffset>()
             val effects = rememberEffectsSpec<Float>()
             AnimatedContent(
                 targetState = action.label to action.color,
+                modifier = Modifier.weight(1f),
                 contentKey = { it.first },
                 modifier = Modifier.clearAndSetSemantics {},
                 transitionSpec = {
@@ -160,7 +161,7 @@ private fun DockAction(
                 },
                 label = "homeActionLabel",
             ) { (label, tint) ->
-                Text(label, color = tint, style = MaterialTheme.typography.labelLarge,
+                Text(label, color = if (primary) colors.onPrimary else tint, style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
