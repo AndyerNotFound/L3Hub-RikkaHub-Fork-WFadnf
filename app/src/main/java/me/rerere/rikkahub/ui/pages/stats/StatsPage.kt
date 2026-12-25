@@ -19,6 +19,7 @@ import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -97,6 +98,14 @@ fun StatsPage(
                 )
             }
             exportController.exporting = false
+        }
+    }
+
+    LaunchedEffect(exportController.pendingFormat) {
+        when (exportController.takePendingFormat()) {
+            StatsExportFormat.Image -> export(pdf = false)
+            StatsExportFormat.Pdf -> export(pdf = true)
+            null -> Unit
         }
     }
 

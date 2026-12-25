@@ -37,8 +37,9 @@ class HomeDockTest {
         val state = AppFabState()
         val icon = HugeIcons.BubbleChat
         fun item(name: String) = AppFabWheelItem(icon, name, Color.Blue) { clicks += name }
+        val topActions = listOf(item("search"), item("new"), item("view"))
         val dock = HomeDockSpec(
-            search = item("search"), providers = item("providers"),
+            topActions = topActions,
             tabs = List(3) { i -> AppFabSide(icon, "tab$i", Color.Red) { selected.value = i } },
             position = { selected.value.toFloat() },
         )
@@ -48,7 +49,7 @@ class HomeDockTest {
                     Box(Modifier.fillMaxSize()) {
                         val action = if (selected.value == 1) "export" else "chat"
                         ProvideAppFab(icon, action, { clicks += action }, homeDock = dock,
-                            wheel = listOf(dock.search, item("middle"), dock.providers))
+                            wheel = listOf(topActions.first(), item("middle"), topActions.last()))
                         AppFabHost(state, hidden = hidden.value)
                     }
                 }
@@ -65,7 +66,7 @@ class HomeDockTest {
         val before = List(3) { bounds("home_tab_$it") }
         compose.onNodeWithContentDescription("search").performClick()
         compose.onNodeWithTag("home_primary").performClick()
-        compose.onNodeWithContentDescription("providers").performClick()
+        compose.onNodeWithContentDescription("view").performClick()
         compose.onNodeWithTag("home_tab_1").performClick()
         compose.onNodeWithTag("home_tab_1").assertIsSelected()
         compose.onNodeWithTag("home_primary").performClick()
@@ -75,7 +76,7 @@ class HomeDockTest {
         compose.onNodeWithTag("home_tab_2").performClick()
         compose.runOnIdle { hidden.value = false }
         compose.onNodeWithTag("home_primary").performClick()
-        assertEquals(listOf("search", "chat", "providers", "export", "chat"), clicks)
+        assertEquals(listOf("search", "chat", "view", "export", "chat"), clicks)
     }
 
     @Test

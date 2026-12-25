@@ -2,6 +2,10 @@ package me.rerere.rikkahub.ui.components.fab
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,11 +18,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,19 +37,24 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
+import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 
 /** 与轮盘复用同一份快捷操作；只有下行读取 Pager 的逐帧偏移。 */
 data class HomeDockSpec(
-    val search: AppFabWheelItem,
-    val providers: AppFabWheelItem,
+    val topActions: List<AppFabWheelItem>,
     val tabs: List<AppFabSide>,
     val position: () -> Float,
 ) {
-    init { require(tabs.size == 3) }
+    init {
+        require(topActions.size <= 3)
+        require(tabs.size == 3)
+    }
 }
 
 private val RowHeight = 48.dp
@@ -51,25 +63,25 @@ internal val HomeDockInset = 8.dp
 internal val HomeDockShift = (RowHeight + Gap) / 2
 // 列表一直按两行避让，滚动收起时不改变末项的滚动范围。
 internal val HomeDockClearance = RowHeight * 2 + Gap + HomeDockInset * 4
+internal val HomeDockTabsClearance = RowHeight + HomeDockInset * 4
 
 @Composable
 internal fun HomeDock(
     dock: HomeDockSpec,
-    spec: AppFabSpec,
     collapsed: Boolean,
     active: Boolean,
     progress: Float,
     primaryHit: Modifier,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(
         modifier.fillMaxWidth().padding(HomeDockInset)
             .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
     ) {
+        val actions = dock.topActions
         AnimatedVisibility(
-            visible = !collapsed,
+            visible = !collapsed && actions.isNotEmpty(),
             enter = expandVertically(rememberFixedSpec(220), expandFrom = Alignment.Bottom) + fadeIn(rememberFixedSpec(170)),
             exit = shrinkVertically(rememberFixedSpec(180), shrinkTowards = Alignment.Bottom) + fadeOut(rememberFixedSpec(140)),
         ) {
@@ -77,28 +89,28 @@ internal fun HomeDock(
                 Modifier.fillMaxWidth().padding(bottom = Gap).height(RowHeight),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Shortcut(dock.search, true, active && !collapsed)
-                val transition = rememberContentTransition()
-                Row(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                        .background(colors.primary).testTag("home_primary")
-                        .semantics { contentDescription = spec.label }
-                        .then(primaryHit),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
-                        FabIcon(spec, 22.dp)
-                        AnimatedContent(
-                            targetState = spec.label,
-                            modifier = Modifier.padding(horizontal = 6.dp).clearAndSetSemantics {},
-                            transitionSpec = { transition }, label = "homePrimaryLabel",
-                        ) { label ->
-                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                var lastCount by remember { mutableStateOf(actions.size) }
+                if (actions.isNotEmpty()) SideEffect { lastCount = actions.size }
+                // 按位置复用按钮，退出时只保留画面，不再响应旧操作。
+                repeat(3) { index ->
+                    val action = actions.getOrNull(index)
+                    var last by remember { mutableStateOf(action) }
+                    if (action != null) SideEffect { last = action }
+                    val fraction by animateFloatAsState(
+                        targetValue = if (action != null || (actions.isEmpty() && index < lastCount)) 1f else 0f,
+                        animationSpec = rememberEffectsSpec(), label = "homeActionPresence",
+                    )
+                    val item = action ?: last
+                    if (item != null && fraction > 0f) {
+                        DockAction(
+                            action = item,
+                            primary = actions.size == 3 && index == 1,
+                            enabled = active && !collapsed && action != null,
+                            primaryHit = primaryHit,
+                            modifier = Modifier.weight(fraction).graphicsLayer { alpha = fraction },
+                        )
                     }
                 }
-                Shortcut(dock.providers, false, active && !collapsed)
             }
         }
         HomeTabs(dock, active)
@@ -106,16 +118,53 @@ internal fun HomeDock(
 }
 
 @Composable
-private fun Shortcut(action: AppFabWheelItem, first: Boolean, enabled: Boolean) {
-    val outer = RowHeight / 2
-    val shape = if (first) RoundedCornerShape(outer, 4.dp, 4.dp, outer)
-        else RoundedCornerShape(4.dp, outer, outer, 4.dp)
+private fun DockAction(
+    action: AppFabWheelItem,
+    primary: Boolean,
+    enabled: Boolean,
+    primaryHit: Modifier,
+    modifier: Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Box(
-        Modifier.size(RowHeight).clip(shape).background(colors.surfaceContainerHigh)
-            .clickable(enabled = enabled, role = Role.Button, onClick = action.onClick),
+        modifier.fillMaxHeight().clip(RoundedCornerShape(4.dp))
+            .background(colors.surfaceContainerHigh)
+            .then(
+                if (primary) primaryHit.testTag("home_primary")
+                else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = action.onClick)
+            )
+            .semantics { contentDescription = action.label },
         contentAlignment = Alignment.Center,
-    ) { Icon(action.icon, action.label, Modifier.size(22.dp), tint = colors.onSurface) }
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fade = rememberContentTransition()
+            AnimatedContent(
+                targetState = action.icon to action.color,
+                transitionSpec = { fade }, label = "homeActionIcon",
+            ) { (icon, tint) ->
+                Icon(icon, null, Modifier.size(22.dp), tint = tint)
+            }
+            val slide = rememberSlideSpec<IntOffset>()
+            val effects = rememberEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = action.label to action.color,
+                contentKey = { it.first },
+                modifier = Modifier.clearAndSetSemantics {},
+                transitionSpec = {
+                    (slideInVertically(slide) { it } + fadeIn(effects)) togetherWith
+                        (slideOutVertically(slide) { -it } + fadeOut(effects))
+                },
+                label = "homeActionLabel",
+            ) { (label, tint) ->
+                Text(label, color = tint, style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable
@@ -123,13 +172,11 @@ private fun HomeTabs(dock: HomeDockSpec, active: Boolean) {
     val colors = MaterialTheme.colorScheme
     val tabs = dock.tabs
     val position = dock.position().coerceIn(0f, tabs.lastIndex.toFloat())
-    val index = position.toInt().coerceAtMost(tabs.lastIndex - 1)
-    val accent = lerp(tabs[index].color, tabs[index + 1].color, position - index)
     BoxWithConstraints(Modifier.fillMaxWidth().height(RowHeight).clip(CircleShape).background(colors.surfaceContainerHigh)) {
         val step = maxWidth / tabs.size
         Box(
             Modifier.offset(x = step * position).width(step).fillMaxHeight().clip(CircleShape)
-                .background(lerp(colors.surfaceContainerHigh, accent, 0.26f)),
+                .background(lerp(colors.surfaceContainerHigh, colors.primary, 0.26f)),
         )
         Row(Modifier.fillMaxSize().selectableGroup()) {
             tabs.forEachIndexed { i, tab ->
@@ -140,8 +187,8 @@ private fun HomeTabs(dock: HomeDockSpec, active: Boolean) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.onSurface)
-                    Text(tab.label, color = colors.onSurface, style = MaterialTheme.typography.labelMedium,
+                    Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.primary)
+                    Text(tab.label, color = colors.primary, style = MaterialTheme.typography.labelMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

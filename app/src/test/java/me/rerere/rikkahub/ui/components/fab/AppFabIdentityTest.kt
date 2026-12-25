@@ -399,8 +399,11 @@ class AppFabIdentityTest {
         val anchor = FabAnchor()
         val icon = HugeIcons.BubbleChat
         val homeDock = HomeDockSpec(
-            search = AppFabWheelItem(icon, "search", Color.Blue) {},
-            providers = AppFabWheelItem(icon, "providers", Color.Blue) {},
+            topActions = listOf(
+                AppFabWheelItem(icon, "search", Color.Blue) {},
+                AppFabWheelItem(icon, "new", Color.Blue) {},
+                AppFabWheelItem(icon, "view", Color.Blue) {},
+            ),
             tabs = listOf(
                 AppFabSide(icon, "conversations", Color.Blue) {},
                 AppFabSide(icon, "stats", Color.Blue) {},

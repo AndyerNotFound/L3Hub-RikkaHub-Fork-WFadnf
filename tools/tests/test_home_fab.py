@@ -31,6 +31,10 @@ class HomeFabTest(unittest.TestCase):
         self.assertNotIn("ArrowLeft01", page)
         self.assertNotIn("ArrowRight01", page)
 
+        self.assertIn("topActions = topActions", fab)
+        self.assertIn("HomeTab.Conversations -> listOf(search, newConversationAction, viewConversationsAction)", fab)
+        self.assertIn("HomeTab.Stats -> listOf(statsImageAction, statsPdfAction)", fab)
+        self.assertIn("HomeTab.Profile -> emptyList()", fab)
         self.assertIn("tabs = HomeTab.entries.map { target ->", fab)
         self.assertIn("icon = target.icon", fab)
         self.assertIn("label = stringResource(target.labelRes)", fab)
@@ -40,10 +44,8 @@ class HomeFabTest(unittest.TestCase):
 
         # 轮盘回到纯七格七色（0..6 不重复），新建会话不再作为第八格撞绿色塞进轮盘。
         wheel = fab.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
-        self.assertEqual(fab.count("AppFabWheelItem("), 7)
+        self.assertEqual(wheel.count("AppFabWheelItem("), 5)
         self.assertIn("search,\n            providers,", wheel)
-        self.assertIn("search = search,", fab)
-        self.assertIn("providers = providers,", fab)
         self.assertNotIn("R.string.history_page_new_conversation", wheel)
         self.assertNotIn("HugeIcons.MessageAdd01", wheel)
         for token in (
@@ -67,10 +69,11 @@ class HomeFabTest(unittest.TestCase):
         components = HOME_DIR.parents[1] / "components/fab"
         dock = (components / "HomeDock.kt").read_text()
         host = (components / "AppFabHost.kt").read_text()
-        top = dock.split("visible = !collapsed,", 1)[1].split("HomeTabs(dock, active)", 1)[0]
-        self.assertLess(top.index("Shortcut(dock.search"), top.index('testTag("home_primary")'))
-        self.assertLess(top.index('testTag("home_primary")'), top.index("Shortcut(dock.providers"))
-        self.assertEqual(top.count("Shortcut("), 2)
+        top = dock.split("visible = !collapsed && actions.isNotEmpty(),", 1)[1].split("HomeTabs(dock, active)", 1)[0]
+        self.assertIn("actions.getOrNull(index)", top)
+        self.assertIn("Modifier.weight(fraction)", top)
+        self.assertIn("actions.size == 3 && index == 1", top)
+        self.assertIn("DockAction(", top)
         self.assertIn(".selectableGroup()", dock)
         self.assertIn("role = Role.Tab", dock)
         self.assertIn("step * position", dock)
@@ -79,9 +82,24 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("sides = emptyList())", host)
         self.assertIn("val home = if (ready) readySpec?.homeDock else lastFace?.homeDock", host)
         self.assertIn("fabClearance = HomeDockClearance", HOME.read_text())
-        self.assertIn("if (embedded) HomeDockClearance else FabStripHeight", (HOME_DIR / "ProfilePage.kt").read_text())
+        self.assertIn("if (embedded) HomeDockTabsClearance else FabStripHeight", (HOME_DIR / "ProfilePage.kt").read_text())
         stats = (HOME_DIR.parent / "stats/StatsPage.kt").read_text()
         self.assertEqual(stats.count("fabClearance = HomeDockClearance"), 1)
+
+    def test_dock_primary_tabs_and_action_transitions(self):
+        dock = (HOME_DIR.parents[1] / "components/fab/HomeDock.kt").read_text()
+        actions, tabs = dock.split("private fun HomeTabs(")
+        self.assertIn("tint = colors.primary", tabs)
+        self.assertIn("color = colors.primary", tabs)
+        self.assertIn("lerp(colors.surfaceContainerHigh, colors.primary,", tabs)
+        self.assertNotIn("tab.color", tabs)
+        self.assertIn("graphicsLayer { alpha = fraction }", actions)
+        self.assertIn("enabled = active && !collapsed && action != null", actions)
+        icon, label = actions.split("targetState = action.label")
+        self.assertIn("targetState = action.icon to action.color", icon)
+        self.assertIn("transitionSpec = { fade }", icon)
+        self.assertIn("slideInVertically(slide) { it }", label)
+        self.assertIn("slideOutVertically(slide) { -it }", label)
 
     def test_home_pager_order_and_shared_shell(self):
         page = HOME.read_text(encoding="utf-8")

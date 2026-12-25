@@ -294,7 +294,7 @@ private fun FabOverlay(
                                 }
                         }
                         HomeDock(
-                            dock = home, spec = spec, collapsed = collapsed,
+                            dock = home, collapsed = collapsed,
                             active = readySpec != null && visible && !holding && t == 1f, progress = t,
                             primaryHit = hit, modifier = Modifier.offset(y = shift),
                         )

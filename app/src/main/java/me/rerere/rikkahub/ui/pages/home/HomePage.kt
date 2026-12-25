@@ -58,6 +58,9 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.hugeicons.stroke.Download04
+import me.rerere.hugeicons.stroke.File02
+import me.rerere.hugeicons.stroke.Filter
+import me.rerere.hugeicons.stroke.Image02
 import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
@@ -71,6 +74,7 @@ import me.rerere.rikkahub.ui.pages.chat.ChatFolderPickerState
 import me.rerere.rikkahub.ui.pages.chat.ConversationDialogs
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelectionBar
+import me.rerere.rikkahub.ui.pages.stats.StatsExportFormat
 import me.rerere.rikkahub.ui.pages.stats.StatsPage
 import me.rerere.rikkahub.ui.pages.stats.rememberStatsExportController
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
@@ -199,6 +203,33 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val providers = AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
         openFromFab(Screen.SettingProvider)
     }
+    val newConversationAction = AppFabWheelItem(
+        HugeIcons.MessageAdd01,
+        stringResource(R.string.history_page_new_conversation),
+        SpectrumColors[1],
+        ::newConversation,
+    )
+    val viewConversationsAction = AppFabWheelItem(
+        HugeIcons.Filter,
+        stringResource(R.string.home_page_filter),
+        SpectrumColors[0],
+        picker::open,
+    )
+    val statsImageAction = AppFabWheelItem(
+        HugeIcons.Image02,
+        stringResource(R.string.stats_page_export_image),
+        SpectrumColors[2],
+    ) { statsExport.requestExport(StatsExportFormat.Image) }
+    val statsPdfAction = AppFabWheelItem(
+        HugeIcons.File02,
+        stringResource(R.string.stats_page_export_pdf),
+        SpectrumColors[3],
+    ) { statsExport.requestExport(StatsExportFormat.Pdf) }
+    val topActions = when (tab) {
+        HomeTab.Conversations -> listOf(search, newConversationAction, viewConversationsAction)
+        HomeTab.Stats -> listOf(statsImageAction, statsPdfAction)
+        HomeTab.Profile -> emptyList()
+    }
     ProvideAppFab(
         icon = if (exportOnStats) HugeIcons.Download04 else HugeIcons.MessageAdd01,
         label = stringResource(
@@ -207,8 +238,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         onClick = onFabClick,
         loading = exportOnStats && statsExport.exporting,
         homeDock = HomeDockSpec(
-            search = search,
-            providers = providers,
+            topActions = topActions,
             position = { pager.currentPage + pager.currentPageOffsetFraction },
             tabs = HomeTab.entries.map { target ->
                 AppFabSide(
