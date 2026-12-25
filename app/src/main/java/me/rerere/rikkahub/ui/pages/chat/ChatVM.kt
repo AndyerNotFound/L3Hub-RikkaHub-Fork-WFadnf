@@ -68,8 +68,6 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.service.visibleInConversation
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
-import me.rerere.rikkahub.utils.UiState
-import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.web.ApiException
 import java.util.Locale
 import kotlin.uuid.Uuid
@@ -84,7 +82,6 @@ class ChatVM(
     private val context: Application,
     private val settingsStore: SettingsStore,
     private val chatService: ChatService,
-    val updateChecker: UpdateChecker,
     private val filesManager: FilesManager,
     private val favoriteRepository: FavoriteRepository,
     private val folderRepository: FolderRepository,
@@ -409,14 +406,6 @@ class ChatVM(
             chatService.updateChatSearch(_conversationId, enableWebSearch, builtInSearch)
         }
     }
-
-    // Update checker
-    val updateState = updateChecker.visibleUpdateState(settingsStore.settingsFlow)
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
-            UiState.Loading,
-        )
 
     /**
      * 处理消息发送

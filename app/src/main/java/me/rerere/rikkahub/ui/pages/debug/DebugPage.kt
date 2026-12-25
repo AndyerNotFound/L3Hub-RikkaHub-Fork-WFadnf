@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 import me.rerere.common.android.Logging
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Bug01
-import me.rerere.hugeicons.stroke.File01
 import me.rerere.hugeicons.stroke.PaintBoard
 import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.data.model.Avatar
@@ -72,7 +71,6 @@ private enum class DebugTab(
 ) : PagerTab {
     MAIN(HugeIcons.Bug01, "Main"),
     COLORS(HugeIcons.PaintBoard, "Colors"),
-    LOGGING(HugeIcons.File01, "Logging"),
     RECOVERY(HugeIcons.Wrench01, "Recovery");
 
     override val label: String
@@ -115,7 +113,6 @@ fun DebugPage(vm: DebugVM = koinViewModel()) {
                 when (DebugTab.entries[page]) {
                     DebugTab.MAIN -> MainPage(vm)
                     DebugTab.COLORS -> ColorsPage()
-                    DebugTab.LOGGING -> Box {}
                     DebugTab.RECOVERY -> RecoveryPage(vm)
                 }
             }

@@ -58,7 +58,6 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.Greeting
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
-import me.rerere.rikkahub.ui.components.ui.UpdateCard
 import me.rerere.rikkahub.ui.components.ui.cardGroupShapes
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -87,7 +86,6 @@ fun ProfilePage(
     val navController = LocalNavController.current
     val openSettings = rememberSettingsLauncher()
     val settingsSource = remember { ContainerSource(CircleShape) }
-    val updateState by vm.updateState.collectAsStateWithLifecycle()
     val overviewStats by vm.overviewStats.collectAsStateWithLifecycle()
     val onUpdateDisplaySetting = vm::updateDisplaySetting
     val nicknameEditState = useEditState<String> { nickname ->
@@ -151,9 +149,6 @@ fun ProfilePage(
                 // 提醒卡片大多数时候为空；单独占一项但空着时不撑出卡片背景
                 item(key = "notices") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!BuildConfig.IS_PLAY_STORE) {
-                            UpdateCard(updateState)
-                        }
                         BackupReminderCard(
                             settings = settings,
                             onClick = { navController.navigate(Screen.Backup) },

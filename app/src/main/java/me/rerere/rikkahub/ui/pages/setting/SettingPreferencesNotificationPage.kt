@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,18 +37,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.Instant
 import kotlin.math.roundToInt
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.NumberSlider
 import me.rerere.rikkahub.ui.components.ui.PercentNumberSlider
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
@@ -63,21 +58,13 @@ import me.rerere.rikkahub.ui.floating.FloatingPanelSizing
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
-import me.rerere.rikkahub.utils.toLocalDateTime
-import me.rerere.ui.components.AnimatedAlertDialog
-import me.rerere.ui.components.rememberDialogDismiss
 import org.koin.androidx.compose.koinViewModel
-
-private val UPDATE_PAUSE_DAY_OPTIONS = listOf(7, 14, 21)
-private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1_000L
 
 @Composable
 fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var displaySetting by remember(settings) { mutableStateOf(settings.displaySetting) }
-    var showUpdatePauseDialog by remember { mutableStateOf(false) }
     var showFloatingIconPicker by remember { mutableStateOf(false) }
-    var selectedUpdatePauseDays by remember { mutableStateOf(UPDATE_PAUSE_DAY_OPTIONS.first()) }
 
     fun updateDisplaySetting(setting: DisplaySetting) {
         displaySetting = setting
@@ -98,10 +85,6 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val updateChecksEnabled =
-        BuildConfig.UPDATE_CHECK_ENABLED &&
-            displaySetting.updateCheckDisabledUntilEpochMillis <= System.currentTimeMillis()
-
     val permissionState = rememberPermissionState(
         permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setOf(
             PermissionNotification
@@ -146,35 +129,6 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Play 版由商店负责更新，不提供更新提醒
-            if (BuildConfig.UPDATE_CHECK_ENABLED && !BuildConfig.IS_PLAY_STORE) {
-                CardGroup {
-                    item(
-                        onClick = {
-                            selectedUpdatePauseDays = UPDATE_PAUSE_DAY_OPTIONS.first()
-                            showUpdatePauseDialog = true
-                        },
-                        headlineContent = { Text(stringResource(R.string.setting_display_page_show_updates_title)) },
-                        supportingContent = {
-                            Text(
-                                if (updateChecksEnabled) {
-                                    stringResource(R.string.setting_update_reminder_enabled)
-                                } else {
-                                    stringResource(
-                                        R.string.setting_update_reminder_paused_until,
-                                        Instant.ofEpochMilli(displaySetting.updateCheckDisabledUntilEpochMillis)
-                                            .toLocalDateTime(),
-                                    )
-                                }
-                            )
-                        },
-                        trailingContent = {
-                            Icon(HugeIcons.ArrowRight01, contentDescription = null)
-                        },
-                    )
-                }
-            }
-
             CardGroup(title = { Text(stringResource(R.string.setting_page_preferences_notification_background_generation)) }) {
                 switchItem(
                     checked = displaySetting.enableNotificationOnMessageGeneration,
@@ -358,71 +312,6 @@ fun SettingPreferencesNotificationPage(embedded: Boolean = false, vm: SettingVM 
         }
     }
 
-    if (showUpdatePauseDialog) {
-        AnimatedAlertDialog(
-            onDismissRequest = { showUpdatePauseDialog = false },
-            title = { Text(stringResource(R.string.setting_update_reminder_pause_title)) },
-            text = {
-                val dismissThen = rememberDialogDismiss()
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(stringResource(R.string.setting_update_reminder_pause_description))
-                    ConnectedChoiceButtons(
-                        options = UPDATE_PAUSE_DAY_OPTIONS,
-                        selected = selectedUpdatePauseDays,
-                        onSelect = { selectedUpdatePauseDays = it },
-                        // 对话框底色和默认的按钮底色一样，换一个能分开的
-                        containerColor = MaterialTheme.colorScheme.surfaceBright,
-                    ) { days, selected ->
-                        ConnectedChoiceLabel(
-                            text = stringResource(R.string.setting_update_reminder_pause_days, days),
-                            selected = selected,
-                        )
-                    }
-                    if (!updateChecksEnabled) {
-                        TextButton(
-                            onClick = {
-                                dismissThen {
-                                    updateDisplaySetting(
-                                        displaySetting.copy(updateCheckDisabledUntilEpochMillis = 0L)
-                                    )
-                                    showUpdatePauseDialog = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.setting_update_reminder_resume_now))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                val dismissThen = rememberDialogDismiss()
-                TextButton(
-                    onClick = {
-                        dismissThen {
-                            updateDisplaySetting(
-                                displaySetting.copy(
-                                    updateCheckDisabledUntilEpochMillis =
-                                        System.currentTimeMillis() + selectedUpdatePauseDays * MILLIS_PER_DAY,
-                                )
-                            )
-                            showUpdatePauseDialog = false
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
-            dismissButton = {
-                val dismissThen = rememberDialogDismiss()
-                TextButton(onClick = { dismissThen { showUpdatePauseDialog = false } }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
 }
 
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean =

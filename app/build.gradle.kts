@@ -26,7 +26,6 @@ android {
         targetSdk = 37
         versionCode = 409
         versionName = "L.3.4.0.4"
-        buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

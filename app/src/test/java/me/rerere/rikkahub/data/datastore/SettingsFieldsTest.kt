@@ -120,6 +120,31 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `legacy switch slider and update fields import without resetting corner and shadow settings`() {
+        val prefs = mutablePreferencesOf(
+            SettingsStore.DISPLAY_SETTING to """{
+                "switchType":"PIXEL","sliderType":"FANCY",
+                "updateCheckDisabledUntilEpochMillis":123456789,
+                "userNickname":"legacy","cornerStyle":"CUT","cornerScale":1.25,
+                "cornerAnimThrottle":64,"buttonShadow":true
+            }""",
+        )
+        val display = prefs.toSettings().displaySetting
+        assertEquals("legacy", display.userNickname)
+        assertEquals(CornerStyle.CUT, display.cornerStyle)
+        assertEquals(1.25f, display.cornerScale)
+        assertEquals(64, display.cornerAnimThrottle)
+        assertEquals(true, display.buttonShadow)
+
+        prefs.putSettings(prefs.toSettings())
+        val stored = prefs[SettingsStore.DISPLAY_SETTING].orEmpty()
+        assertFalse(stored.contains("switchType"))
+        assertFalse(stored.contains("sliderType"))
+        assertFalse(stored.contains("updateCheckDisabledUntilEpochMillis"))
+        assertEquals(CornerStyle.CUT, prefs.toSettings().displaySetting.cornerStyle)
+    }
+
+    @Test
     fun `retired card layout is ignored and dropped without losing other display settings`() {
         for (enabled in listOf(true, false)) {
             val prefs = mutablePreferencesOf(

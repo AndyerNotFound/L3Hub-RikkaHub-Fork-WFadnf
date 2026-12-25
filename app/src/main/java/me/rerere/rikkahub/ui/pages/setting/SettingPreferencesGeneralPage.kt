@@ -40,8 +40,6 @@ import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.CornerStyle
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.HapticsStrength
-import me.rerere.rikkahub.data.datastore.SliderType
-import me.rerere.rikkahub.data.datastore.SwitchType
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
@@ -420,44 +418,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                         valueRange = 0..500,
                     )
                 }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_switch_type_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_switch_type_desc)) },
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SwitchType.entries.forEach { type ->
-                            FilterChip(
-                                selected = displaySetting.switchType == type,
-                                onClick = {
-                                    updateDisplaySetting(displaySetting.copy(switchType = type))
-                                },
-                                label = { Text(switchTypeLabel(type)) },
-                            )
-                        }
-                    }
-                }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_slider_type_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_slider_type_desc)) },
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SliderType.entries.forEach { type ->
-                            FilterChip(
-                                selected = displaySetting.sliderType == type,
-                                onClick = {
-                                    updateDisplaySetting(displaySetting.copy(sliderType = type))
-                                },
-                                label = { Text(sliderTypeLabel(type)) },
-                            )
-                        }
-                    }
-                }
             }
 
             CardGroup {
@@ -725,32 +685,6 @@ private fun LanguagePickerDialog(
         },
     )
 }
-
-/** 滑块类型标签；只给设置页用。 */
-@Composable
-private fun sliderTypeLabel(type: SliderType): String = stringResource(
-    when (type) {
-        SliderType.MATERIAL_YOU -> R.string.setting_display_page_slider_type_material_you
-        SliderType.FANCY -> R.string.setting_display_page_slider_type_fancy
-        SliderType.MATERIAL -> R.string.setting_display_page_slider_type_material
-        SliderType.HYPEROS -> R.string.setting_display_page_slider_type_hyperos
-    }
-)
-
-/** 开关类型标签；只给设置页用。 */
-@Composable
-private fun switchTypeLabel(type: SwitchType): String = stringResource(
-    when (type) {
-        SwitchType.MATERIAL_YOU -> R.string.setting_display_page_switch_type_material_you
-        SwitchType.COMPOSE -> R.string.setting_display_page_switch_type_compose
-        SwitchType.PIXEL -> R.string.setting_display_page_switch_type_pixel
-        SwitchType.FLUENT -> R.string.setting_display_page_switch_type_fluent
-        SwitchType.CUPERTINO -> R.string.setting_display_page_switch_type_cupertino
-        SwitchType.LIQUID_GLASS -> R.string.setting_display_page_switch_type_liquid_glass
-        SwitchType.HYPEROS -> R.string.setting_display_page_switch_type_hyperos
-        SwitchType.ONE_UI -> R.string.setting_display_page_switch_type_one_ui
-    }
-)
 
 /** 形状类型的中文/英文标签；只给设置页用，别在别处重复一份。 */
 @Composable

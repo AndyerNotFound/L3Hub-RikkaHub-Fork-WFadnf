@@ -856,22 +856,6 @@
   <string name="setting_display_page_corner_scale_desc">50%–200%, scales every corner radius.</string>
   <string name="setting_display_page_corner_throttle_title">Corner Animation Throttle</string>
   <string name="setting_display_page_corner_throttle_desc">Minimum interval between pressed-outline morphs; rapid taps are collapsed to this value.</string>
-  <string name="setting_display_page_switch_type_title">Switch Style</string>
-  <string name="setting_display_page_switch_type_desc">The default follows Material 3; the other seven are drawn in-app.</string>
-  <string name="setting_display_page_switch_type_material_you">Follow skin</string>
-  <string name="setting_display_page_switch_type_compose">Compose</string>
-  <string name="setting_display_page_switch_type_pixel">Pixel</string>
-  <string name="setting_display_page_switch_type_fluent">Fluent</string>
-  <string name="setting_display_page_switch_type_cupertino">iOS</string>
-  <string name="setting_display_page_switch_type_liquid_glass">Liquid Glass</string>
-  <string name="setting_display_page_switch_type_hyperos">HyperOS</string>
-  <string name="setting_display_page_switch_type_one_ui">OneUI</string>
-  <string name="setting_display_page_slider_type_title">Slider Style</string>
-  <string name="setting_display_page_slider_type_desc">Appearance of every slider in settings. Follow M3 keeps the native one; the other three are drawn in-app.</string>
-  <string name="setting_display_page_slider_type_material_you">Follow M3</string>
-  <string name="setting_display_page_slider_type_fancy">Fancy</string>
-  <string name="setting_display_page_slider_type_material">Material 2</string>
-  <string name="setting_display_page_slider_type_hyperos">HyperOS</string>
   <string name="setting_display_page_font_size_preview">At four in the morning, I saw the begonia flowers still awake. I am often like this — lying awake alone in the quiet night, thinking: if someone is thinking of me at this moment, that would be wonderful.</string>
   <string name="setting_display_page_ui_scale_title">UI Scale</string>
   <string name="setting_display_page_ui_scale_desc">Size of the whole app. 50%–200%, in 5% steps</string>
@@ -913,8 +897,6 @@
   <string name="setting_display_page_usage_pie_desc">Show context usage as a pie chart in the usage dashboard</string>
   <string name="chat_message_usage_free">Remaining</string>
   <string name="setting_display_page_show_token_usage_title">Show Token &amp; Context Stats</string>
-  <string name="setting_display_page_show_updates_desc">Whether to display app update notifications</string>
-  <string name="setting_display_page_show_updates_title">Show Updates</string>
   <string name="setting_display_page_show_user_avatar_desc">Whether to display user avatar in chat messages</string>
   <string name="setting_display_page_show_user_avatar_title">Show User Avatar</string>
   <string name="setting_display_page_skip_crop_image_desc">Skip crop interface after importing images or taking photos</string>
@@ -1652,11 +1634,6 @@
   <string name="translator_page_translate">Translate</string>
   <string name="tts">TTS</string>
   <string name="unpin_chat">Unpin the Chat</string>
-  <string name="update_card_check_failed">Check update failed</string>
-  <string name="update_card_close">Close</string>
-  <string name="update_card_downloading">Downloading, please check status bar for progress</string>
-  <string name="update_card_new_version_found">New version found %s</string>
-  <string name="update_card_unknown_error">Unknown error</string>
   <string name="upload_file">Upload File</string>
   <string name="use_web_search">Web Search</string>
   <string name="user_default_name">User</string>
@@ -1834,12 +1811,6 @@
   <string name="assistant_page_context_message_limit_hint">Enter 0 for unlimited; otherwise, larger values are better. Setting it to 0 or at least 20 is recommended.</string>
   <string name="assistant_page_context_message_limit_too_small">The context message limit cannot be less than %1$d. It has been reset to %1$d.</string>
   <string name="assistant_page_context_message_limit_warning">Limiting context invalidates the prompt cache each time the context is trimmed. A larger limit trims less often; unlimited never trims and keeps the cache fully intact.</string>
-  <string name="setting_update_reminder_enabled">Update reminders are enabled</string>
-  <string name="setting_update_reminder_paused_until">Paused until %1$s</string>
-  <string name="setting_update_reminder_pause_title">Pause update reminders</string>
-  <string name="setting_update_reminder_pause_description">Choose how long to pause update reminders. They will resume automatically.</string>
-  <string name="setting_update_reminder_pause_days">%1$d days</string>
-  <string name="setting_update_reminder_resume_now">Resume now</string>
   <string name="backup_page_import_overwrite_confirm">Importing a backup will overwrite app data. Continue?</string>
   <string name="setting_provider_page_test_non_streaming">Non-streaming</string>
   <string name="setting_provider_page_test_streaming">Streaming</string>
@@ -3125,7 +3096,6 @@
   <string name="qq_group_title">Join our community</string>
   <string name="request_detail_title">Request details</string>
   <string name="select_icon_title">Select icon</string>
-  <string name="update_card_title">Update</string>
 
 
   <string name="quick_start_page_title">Quick Start</string>

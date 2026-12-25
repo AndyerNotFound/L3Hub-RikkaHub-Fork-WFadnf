@@ -7,10 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -19,9 +17,6 @@ import me.rerere.rikkahub.data.db.dao.MessageNodeDAO
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Avatar
-import me.rerere.rikkahub.utils.UiState
-import me.rerere.rikkahub.utils.UpdateChecker
-import me.rerere.rikkahub.utils.UpdateInfo
 
 /** 「我的」页 OpenAGW 概览用的全量汇总快照；只跑三条 COUNT/SUM，不算热力图分桶。 */
 data class ProfileOverviewStats(
@@ -36,14 +31,10 @@ data class ProfileOverviewStats(
 class ProfileVM(
     private val settingsStore: SettingsStore,
     private val filesManager: FilesManager,
-    updateChecker: UpdateChecker,
     private val conversationDAO: ConversationDAO,
     private val messageNodeDAO: MessageNodeDAO,
     private val usageRecordDAO: UsageRecordDAO,
 ) : ViewModel() {
-    val updateState: StateFlow<UiState<UpdateInfo>> = updateChecker.visibleUpdateState(settingsStore.settingsFlow)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState.Loading)
-
     private val _overviewStats = MutableStateFlow(ProfileOverviewStats())
     val overviewStats: StateFlow<ProfileOverviewStats> = _overviewStats.asStateFlow()
     private var overviewJob: Job? = null
