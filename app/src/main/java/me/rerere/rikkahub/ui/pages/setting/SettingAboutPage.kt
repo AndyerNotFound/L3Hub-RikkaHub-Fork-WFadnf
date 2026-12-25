@@ -263,7 +263,6 @@ fun SettingAboutPage() {
                             HugeIcons.File02,
                         ) { context.openUrl("https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf/blob/master/LICENSE") },
                         section = SettingsSection.Models,
-                        shapeOffset = 3,
                     )
                 }
             }

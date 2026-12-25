@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.datastore.AnimationSpeed
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.ui.theme.motionSchemeOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,11 +56,6 @@ class CardGroupRevealTest {
     }
 
     @Test
-    fun `list layout also keeps later row state while dependent rows change`() {
-        revealCycle(MotionScheme.expressive(), cards = false)
-    }
-
-    @Test
     fun `disabled motion changes height immediately without remounting later rows`() {
         host(SnapTestMotionScheme)
         val collapsed = height()
@@ -93,8 +86,8 @@ class CardGroupRevealTest {
         compose.mainClock.autoAdvance = true
     }
 
-    private fun revealCycle(scheme: MotionScheme, cards: Boolean = true) {
-        host(scheme, cards)
+    private fun revealCycle(scheme: MotionScheme) {
+        host(scheme)
         val collapsed = height()
         assertTailStable()
         compose.mainClock.autoAdvance = false
@@ -134,41 +127,39 @@ class CardGroupRevealTest {
         assertEquals(0, tailDisposals)
     }
 
-    private fun host(scheme: MotionScheme, cards: Boolean = true) {
+    private fun host(scheme: MotionScheme) {
         compose.setContent {
             MaterialTheme(motionScheme = scheme) {
-                CompositionLocalProvider(LocalSettingsCards provides cards) {
-                    Column(Modifier.width(360.dp).height(700.dp).verticalScroll(rememberScrollState())) {
-                        CardGroup(Modifier.testTag("group")) {
-                            switchItem(
-                                checked = visible.value,
-                                onCheckedChange = { visible.value = it },
-                                headlineContent = { Text("Show dependent options") },
-                            )
-                            animatedItem(
-                                visible = { visible.value },
-                                headlineContent = {
-                                    DisposableEffect(Unit) {
-                                        dependentMounts++
-                                        onDispose { dependentDisposals++ }
-                                    }
-                                    Text("Dependent option")
-                                },
-                            )
-                            animatedFormItem(visible = { visible.value }) {
+                Column(Modifier.width(360.dp).height(700.dp).verticalScroll(rememberScrollState())) {
+                    CardGroup(Modifier.testTag("group")) {
+                        switchItem(
+                            checked = visible.value,
+                            onCheckedChange = { visible.value = it },
+                            headlineContent = { Text("Show dependent options") },
+                        )
+                        animatedItem(
+                            visible = { visible.value },
+                            headlineContent = {
                                 DisposableEffect(Unit) {
                                     dependentMounts++
                                     onDispose { dependentDisposals++ }
                                 }
-                                Box(Modifier.height(240.dp))
+                                Text("Dependent option")
+                            },
+                        )
+                        animatedFormItem(visible = { visible.value }) {
+                            DisposableEffect(Unit) {
+                                dependentMounts++
+                                onDispose { dependentDisposals++ }
                             }
-                            formItem {
-                                DisposableEffect(Unit) {
-                                    tailMounts++
-                                    onDispose { tailDisposals++ }
-                                }
-                                Text("Stable editor below dependent options")
+                            Box(Modifier.height(240.dp))
+                        }
+                        formItem {
+                            DisposableEffect(Unit) {
+                                tailMounts++
+                                onDispose { tailDisposals++ }
                             }
+                            Text("Stable editor below dependent options")
                         }
                     }
                 }

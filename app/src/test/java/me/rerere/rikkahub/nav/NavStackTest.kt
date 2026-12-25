@@ -63,22 +63,6 @@ class NavStackTest {
     }
 
     @Test
-    fun `chat activity uses IM controls without a second home or settings theme`() {
-        val host = CardHost(chat)
-        val childStack = mutableListOf<NavKey>(host.root)
-        val child = Navigator(childStack, host)
-        assertTrue(child.isImMode)
-        assertEquals(chat, child.currentChat)
-        assertFalse(child.isSettingsSubpage(Screen.AssistantDetail("id")))
-        child.navigate(Screen.AssistantDetail("id"))
-        child.popBackStack()
-        assertEquals(0, host.closes)
-        child.popBackStack()
-        assertEquals(1, host.closes)
-        assertEquals(listOf(chat), childStack)
-    }
-
-    @Test
     fun `back inside a card pops its nested screen before closing the window`() {
         val host = CardHost(Screen.SettingPreferences)
         val childStack = mutableListOf<NavKey>(host.root)
@@ -100,31 +84,6 @@ class NavStackTest {
         Navigator(childStack, host).navigateToChat(selected)
         assertEquals(selected, host.requestedChat)
         assertEquals(listOf(Screen.QuickStart), childStack)
-    }
-
-    @Test
-    fun `shared pages only use the settings layout below settings or in a card window`() {
-        val shared = listOf(Screen.Assistant, Screen.AssistantDetail("id"), Screen.Extensions, Screen.Backup, Screen.Log)
-        shared.forEach { assertFalse(navigator.isSettingsSubpage(it)) }
-        navigator.navigate(Screen.Setting)
-        shared.forEach { assertTrue(navigator.isSettingsSubpage(it)) }
-        navigator.popBackStack()
-        shared.forEach { assertFalse(navigator.isSettingsSubpage(it)) }
-
-        val host = CardHost(Screen.Assistant)
-        val child = Navigator(mutableListOf(host.root), host)
-        assertTrue(child.isSettingsSubpage(host.root))
-        assertTrue(child.isSettingsSubpage(Screen.AssistantMemory("id")))
-        assertFalse(child.isSettingsSubpage(chat))
-    }
-
-    @Test
-    fun `settings shortcuts keep their layout without changing the main screens`() {
-        assertTrue(navigator.isSettingsSubpage(Screen.SettingPreferencesUI))
-        assertTrue(navigator.isSettingsSubpage(Screen.SettingProviderDetail("provider")))
-        assertFalse(navigator.isSettingsSubpage(Screen.Setting))
-        assertFalse(navigator.isSettingsSubpage(Screen.Home))
-        assertFalse(navigator.isSettingsSubpage(chat))
     }
 
     @Test
@@ -151,7 +110,6 @@ class NavStackTest {
         val host = CardHost(Screen.Assistant, isSettingsWindow = false)
         val stack = mutableListOf<NavKey>(host.root)
         val child = Navigator(stack, host)
-        assertFalse(child.isSettingsSubpage(Screen.Assistant))
         assertTrue(child.isCurrent(Screen.Assistant))
         child.navigate(Screen.AssistantDetail("id"))
         assertFalse(child.isCurrent(Screen.Assistant))

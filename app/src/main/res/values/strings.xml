@@ -5,11 +5,9 @@
   <string name="about_page_system">System</string>
   <string name="about_page_title">About</string>
   <string name="about_page_version">Version</string>
-  <string name="about_page_website">Website</string>
   <string name="add">Add</string>
   <string name="app_name">LWA</string>
   <string name="asr_button_content_description">Speech Recognition</string>
-  <string name="asr_button_stop">Stop</string>
   <string name="assistant_detail_basic_desc">Configure name, avatar, model, and parameters</string>
   <string name="assistant_detail_extensions_desc">Manage quick messages, prompt injections, lorebooks and skills</string>
   <string name="assistant_detail_local_tools_desc">Enable local tools like JavaScript engine</string>
@@ -34,7 +32,6 @@
   <string name="assistant_importer_read_json_failed">Failed to read JSON</string>
   <string name="assistant_importer_unsupported_file_type">Unsupported file type: %s</string>
   <string name="assistant_importer_unsupported_spec">Unsupported spec: %s</string>
-  <string name="assistant_page_actions">Actions</string>
   <string name="assistant_page_add">Add</string>
   <string name="assistant_page_add_body">Add Body</string>
   <string name="assistant_page_add_header">Add Header</string>
@@ -44,20 +41,16 @@
   <string name="assistant_page_background_opacity">Background Opacity</string>
   <string name="assistant_page_background_opacity_desc">Adjust chat background image visibility</string>
   <string name="assistant_page_background_opacity_value">Opacity: %1$d%%</string>
-  <string name="assistant_page_balanced">Balanced</string>
   <string name="assistant_page_body_key">Body Key</string>
   <string name="assistant_page_body_value">Body Value (JSON)</string>
   <string name="assistant_page_cancel">Cancel</string>
   <string name="assistant_page_change_background">Change Background Image</string>
-  <string name="assistant_page_chaotic">Chaotic (Dangerous)</string>
   <string name="assistant_page_chat_background">Chat Background</string>
   <string name="assistant_page_chat_background_desc">Set background image for assistant chat page</string>
   <string name="assistant_page_chat_model">Chat Model</string>
   <string name="assistant_page_chat_model_desc">Set the default chat model for the assistant. If not set, the global default chat model will be used</string>
   <string name="assistant_page_clone">Clone</string>
   <string name="assistant_page_confirm">Confirm</string>
-  <string name="assistant_page_creative">Creative</string>
-  <string name="assistant_page_current_assistant">Current Assistant</string>
   <string name="assistant_page_custom_bodies">Custom Body</string>
   <string name="assistant_page_custom_headers">Custom Headers</string>
   <string name="assistant_page_default_assistant">Default Assistant</string>
@@ -120,7 +113,6 @@
   <string name="assistant_page_select_video">Select Video from Gallery</string>
   <string name="assistant_page_stream_output">Stream Output</string>
   <string name="assistant_page_stream_output_desc">Whether to enable streaming output for messages</string>
-  <string name="assistant_page_strict">Strict</string>
   <string name="assistant_page_system_prompt">System Prompt</string>
   <string name="assistant_page_tab_basic">Basic Settings</string>
   <string name="assistant_page_tab_extensions">Extensions</string>
@@ -143,7 +135,6 @@
   <string name="assistant_page_time_reminder_desc">Automatically inject time reminders before messages with large time gaps to help AI understand conversation intervals</string>
   <string name="assistant_page_title">Assistant Settings</string>
   <string name="assistant_page_top_p">Top P</string>
-  <string name="assistant_page_top_p_value">Top P: %s</string>
   <string name="assistant_page_top_p_warning">Please don\'t modify this value unless you know what you\'re doing</string>
   <string name="assistant_page_top_k">Top K</string>
   <string name="assistant_page_top_k_warning">Only sample from the K most likely tokens. Not every provider supports this value.</string>
@@ -154,8 +145,6 @@
   <string name="avatar_change_avatar">Change Avatar</string>
   <string name="avatar_input_url">Input URL</string>
   <string name="avatar_pick_emoji">Pick Emoji</string>
-  <string name="avatar_pick_image">Pick Image</string>
-  <string name="avatar_pick_video">Pick Video</string>
   <string name="avatar_reset">Reset</string>
   <string name="avatar_url_confirm">Confirm</string>
   <string name="avatar_url_dialog_title">Input Image URL</string>
@@ -248,9 +237,6 @@
   <string name="backup_page_webdav_backup">WebDAV Backup</string>
   <string name="backup_page_webdav_backup_files">WebDAV Backup Files</string>
   <string name="backup_page_webdav_server_address">WebDAV Server Address</string>
-  <string name="built_in_search_description">Enable model\'s built-in search functionality</string>
-  <string name="built_in_search_title">Built-in Search</string>
-  <string name="calculating">Calculating...</string>
   <string name="cancel">Cancel</string>
   <string name="cancel_edit">Cancel Edit</string>
   <string name="chain_of_thought_collapse">Collapse</string>
@@ -283,7 +269,6 @@
   <string name="chat_message_tool_search_prefix">Search: %1$s</string>
   <string name="chat_message_tool_search_results_count">%1$d results</string>
   <string name="chat_message_tool_search_web">Search web: %1$s</string>
-  <string name="chat_message_tool_submit">Submit</string>
   <string name="chat_message_tool_await_sub_agent">Wait for sub-agent</string>
   <string name="chat_message_tool_conversation_read">Read conversation</string>
   <string name="chat_message_tool_eval_javascript">Run JavaScript</string>
@@ -317,9 +302,6 @@
   <string name="chat_page_video_recognition_failed">Video recognition failed</string>
   <string name="chat_page_context_limit_reached">Input limit reached. Compress the history or start a new conversation</string>
   <string name="chat_page_context_meter_absolute">%1$s / %2$s</string>
-  <string name="chat_page_context_meter_input" translatable="false">Input</string>
-  <string name="chat_page_context_meter_output" translatable="false">Output</string>
-  <string name="chat_page_context_meter_max">MAX</string>
   <string name="chat_page_conversation_system_prompt">Conversation System Prompt</string>
   <string name="chat_page_conversation_system_prompt_clear">Clear</string>
   <string name="chat_page_conversation_system_prompt_hint">Override the assistant\'s system prompt for this conversation</string>
@@ -387,9 +369,7 @@
   <string name="chat_page_dismiss_error">Dismiss error</string>
   <string name="chat_page_edit_nickname">Edit Nickname</string>
   <string name="chat_page_edit_title">Edit title</string>
-  <string name="chat_page_edit_title_warning">Please chat first before editing the title</string>
   <string name="chat_page_export_format">Export Format</string>
-  <string name="chat_page_export_image">Export as Image</string>
   <string name="chat_page_export_image_desc">Export conversation as PNG image</string>
   <string name="chat_page_export_include_reasoning">Export Reasoning</string>
   <string name="chat_page_export_image_expand_reasoning">Expand Reasoning</string>
@@ -402,7 +382,6 @@
   <string name="chat_page_menu_ai_translator">AI Translator</string>
   <string name="chat_page_menu_image_generation">Image Generation</string>
   <string name="chat_page_message_count">%d messages</string>
-  <string name="chat_page_move_to_assistant">Move to Assistant</string>
   <string name="chat_page_new_chat">New Chat</string>
   <string name="chat_page_new_message">New message</string>
   <string name="chat_page_nickname_placeholder">Please enter nickname</string>
@@ -498,16 +477,10 @@
   <string name="history_page_delete_all_conversations">Delete All Conversations</string>
   <string name="history_page_new_conversation">New Conversation</string>
   <string name="history_page_pin">Pin</string>
-  <string name="history_page_search">Search</string>
   <string name="history_page_search_messages">Search Messages</string>
   <string name="history_page_title">Chat History</string>
   <string name="history_page_undo">Undo</string>
   <string name="history_page_unpin">Unpin</string>
-  <string name="imggen_page_aspect_ratio">Image Aspect Ratio</string>
-  <string name="imggen_page_aspect_ratio_desc">Select aspect ratio for generated images</string>
-  <string name="imggen_page_aspect_ratio_landscape">16:9 Landscape</string>
-  <string name="imggen_page_aspect_ratio_portrait">9:16 Portrait</string>
-  <string name="imggen_page_aspect_ratio_square">1:1 Square</string>
   <string name="imggen_page_cancel">Cancel</string>
   <string name="imggen_page_cancel_generation_message">Are you sure you want to cancel image generation?</string>
   <string name="imggen_page_cancel_generation_title">Cancel Generation</string>
@@ -518,8 +491,6 @@
   <string name="imggen_page_generation_count">Generation Count</string>
   <string name="imggen_page_generation_count_desc">Number of images to generate each time</string>
   <string name="imggen_page_image_saved_success">Image saved to gallery</string>
-  <string name="imggen_page_model_selection">Model Selection</string>
-  <string name="imggen_page_model_selection_desc">Select AI model for image generation</string>
   <string name="imggen_page_no_generated_images">No generated images</string>
   <string name="imggen_page_prompt_placeholder">Describe the image you want to generate...</string>
   <string name="imggen_page_save">Save</string>
@@ -541,7 +512,6 @@
   <string name="mcp_status_connected">Connected</string>
   <string name="mcp_status_connecting">Connecting</string>
   <string name="mcp_status_disconnected">Disconnected</string>
-  <string name="menu">Menu</string>
   <string name="menu_page_afternoon_greeting">Good afternoon\uD83D\uDC4B</string>
   <string name="menu_page_evening_greeting">Good evening\uD83D\uDC4B</string>
   <string name="menu_page_morning_greeting">Good morning\uD83D\uDC4B</string>
@@ -551,7 +521,6 @@
   <string name="mermaid_export_success">Export successful</string>
   <string name="model_list_favorite">Favorites</string>
   <string name="model_list_no_providers">No available AI providers, please add in settings</string>
-  <string name="model_list_search_placeholder">Enter model name to search</string>
   <string name="model_list_select_model">Select Model</string>
   <string name="more_options">More options</string>
   <string name="no_text_content_to_copy">No text content available to copy</string>
@@ -582,14 +551,12 @@
   <string name="permission_microphone_desc">Microphone permission is required for speech recognition</string>
   <string name="permission_notification">Notification</string>
   <string name="permission_notification_desc">Send notifications</string>
-  <string name="permission_notification_card_desc">Allow notifications to see the progress of background tasks such as AI generation and the web server</string>
   <string name="permission_calendar_read">Read Calendar</string>
   <string name="permission_calendar_read_desc">Read calendar events to answer your schedule-related questions</string>
   <string name="permission_calendar_write">Write Calendar</string>
   <string name="permission_calendar_write_desc">Create calendar events on your behalf</string>
   <string name="permission_permanently_denied">Permanently Denied</string>
   <string name="permission_required">Required</string>
-  <string name="photo">Photo</string>
   <string name="pin_chat">Pin the Chat</string>
   <string name="pinned_chats">Pinned Chats</string>
   <string name="placeholder_char">Assistant Name</string>
@@ -614,7 +581,6 @@
   <string name="prompt_page_delete">Delete</string>
   <string name="prompt_page_description">Description</string>
   <string name="prompt_page_disabled">Disabled</string>
-  <string name="prompt_page_edit">Edit</string>
   <string name="prompt_page_edit_entry">Edit Entry</string>
   <string name="prompt_page_edit_lorebook">Edit Lorebook</string>
   <string name="prompt_page_edit_mode_injection">Edit Mode Injection</string>
@@ -658,18 +624,12 @@
   <string name="quick_messages_page_empty_title">No Quick Messages</string>
   <string name="quick_messages_page_untitled">Untitled</string>
   <string name="reasoning_auto">Auto</string>
-  <string name="reasoning_auto_desc">Let the model automatically determine reasoning level.</string>
-  <string name="reasoning_custom">Custom reasoning budget</string>
   <string name="reasoning_heavy">High</string>
-  <string name="reasoning_heavy_desc">The model will use a large amount of reasoning to answer questions.</string>
   <string name="reasoning_light">Low</string>
-  <string name="reasoning_light_desc">The model will use a small amount of reasoning to answer questions.</string>
   <string name="reasoning_medium">Medium</string>
-  <string name="reasoning_medium_desc">The model will use more reasoning to answer questions.</string>
   <string name="reasoning_max">Max</string>
   <string name="reasoning_minimal">Minimal</string>
   <string name="reasoning_off">Off</string>
-  <string name="reasoning_off_desc">Turn off reasoning functionality, the model will directly answer questions.</string>
   <string name="reasoning_picker_hint">Not all models support depth adjustment. Refer to the model and provider documentation.</string>
   <string name="reasoning_picker_model">Model</string>
   <string name="reasoning_picker_title">Adjust Thinking Depth</string>
@@ -677,8 +637,6 @@
   <string name="continue_generation">Continue generating</string>
   <string name="regenerate">Regenerate</string>
   <string name="regenerate_confirm_message">Are you sure you want to regenerate this message? All messages below this message will be deleted.</string>
-  <string name="render_with_webview">Render with WebView</string>
-  <string name="rikkahub_provider_description">Official free AI service, using user sponsorship funds to provide some free models for new users as fallback, no API key required. Has strict rate limits, if you have purchased your own provider, please use your own provider as much as possible.</string>
   <string name="safe_mode_assistants">Assistants</string>
   <string name="safe_mode_copy">Copy</string>
   <string name="safe_mode_crash_report">Crash Report</string>
@@ -735,7 +693,6 @@
   <string name="search_picker_selected_count">%1$d providers selected</string>
   <string name="search_picker_done">Done</string>
   <string name="search_picker_select_provider">Select search provider</string>
-  <string name="search_picker_turn_off">Turn off search</string>
   <string name="select_and_copy">Select and Copy</string>
   <string name="send">Send</string>
   <string name="setting_asr_configure_api_key">API Key</string>
@@ -832,8 +789,6 @@
   <string name="setting_display_page_custom_font_move_up">Move up</string>
   <string name="setting_display_page_custom_font_remove">Remove custom font</string>
   <string name="setting_display_page_custom_font_title">Custom Font</string>
-  <string name="setting_display_page_enable_blur_effect_desc">Enable blur effect on chat input bar</string>
-  <string name="setting_display_page_enable_blur_effect_title">Enable Blur Effect</string>
   <string name="setting_display_page_enable_latex_rendering_desc">Render mathematical expressions and formulas using LaTeX syntax</string>
   <string name="setting_display_page_enable_latex_rendering_title">Enable LaTeX Rendering</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">Enable haptic feedback when messages are being generated</string>
@@ -901,7 +856,6 @@
   <string name="setting_display_page_show_user_avatar_title">Show User Avatar</string>
   <string name="setting_display_page_skip_crop_image_desc">Skip crop interface after importing images or taking photos</string>
   <string name="setting_display_page_skip_crop_image_title">Skip Image Editing</string>
-  <string name="setting_display_page_title">Display Settings</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">When enabled, TTS will only read content within quotation marks (including\" \", \' \', “”, ‘’, 「」, 『』)</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS Read Quoted Content Only</string>
   <string name="setting_display_page_tts_read_outside_brackets_desc">When enabled, TTS will not read content inside brackets</string>
@@ -912,7 +866,6 @@
   <string name="setting_files_page_cancel_action">Cancel</string>
   <string name="setting_files_page_clean_action">Clean</string>
   <string name="setting_files_page_clean_all">All files</string>
-  <string name="setting_files_page_clean_confirmation">All files in this category will be permanently deleted. This action cannot be undone.</string>
   <string name="setting_files_page_clean_content_description">Clean files</string>
   <string name="setting_files_page_clean_failed_toast">Some files could not be cleaned</string>
   <string name="setting_files_page_clean_older_than_days">Older than %1$d days</string>
@@ -977,23 +930,16 @@
   <string name="setting_model_image_send_quality_desc">0 uses lossless encoding. 1–100 sets WebP quality. Image size limits still apply.</string>
   <string name="setting_model_page_ocr_model_missing">This model cannot read images, so it cannot be used for OCR</string>
   <string name="setting_model_page_ocr_prompt_vars">No variables: the image is sent to the model separately</string>
-  <string name="setting_model_page_prompt">Prompt</string>
   <string name="setting_model_page_reset_to_default">Reset to default</string>
   <string name="setting_model_page_enable_suggestion">Enable Chat Suggestions</string>
   <string name="setting_model_page_enable_auto_title">Auto-generate Conversation Titles</string>
-  <string name="setting_model_page_suggestion_model">Chat Suggestion Model</string>
-  <string name="setting_model_page_suggestion_model_desc">Model used to generate conversation suggestions. If not set, uses the fast model</string>
   <string name="setting_model_page_suggestion_prompt_vars">Variables: Conversation content: {content}, Language: {locale}</string>
   <string name="setting_model_page_title">Model Settings</string>
-  <string name="setting_model_page_title_model">Title Summary Model</string>
-  <string name="setting_model_page_title_model_desc">Model used to summarize conversation titles. If not set, uses the fast model</string>
   <string name="setting_model_page_translate_model">Translation Model</string>
   <string name="setting_model_page_translate_model_desc">The model used for translation features</string>
   <string name="setting_model_page_translate_prompt_vars">Variables: Source text: {source_text}, Target language: {target_lang}</string>
   <string name="setting_page_about">About</string>
-  <string name="setting_page_about_desc">About this app</string>
   <string name="setting_page_assistant">Assistant</string>
-  <string name="setting_page_assistant_desc">Set up personalized assistants (agents)</string>
   <string name="setting_page_built_in_tools">Built-in Tools</string>
   <string name="setting_page_built_in_tools_desc">Select built-in tools supported by the model. These tools are directly provided by the API without requiring app support. Currently, this feature is only supported by the official Gemini API.</string>
   <string name="setting_page_built_in_tools_image_generation">Image Generation</string>
@@ -1003,22 +949,14 @@
   <string name="setting_page_built_in_tools_url_context">URL Context</string>
   <string name="setting_page_built_in_tools_url_context_desc">Enable URL content processing</string>
   <string name="setting_page_chat_storage">Storage Management</string>
-  <string name="setting_page_chat_storage_desc">%1$d files, %2$.2f MB</string>
   <string name="setting_page_code_display_settings">Code Display</string>
   <string name="setting_page_color_mode">Color Mode</string>
   <string name="setting_page_color_mode_dark">Dark</string>
   <string name="setting_page_color_mode_light">Light</string>
   <string name="setting_page_color_mode_system">System</string>
   <string name="setting_page_config">Configure</string>
-  <string name="setting_page_config_api_desc">You haven\'t configured API and model yet, please configure first</string>
-  <string name="setting_page_config_api_title">Please configure API and model</string>
   <string name="setting_page_data_backup">Data Backup</string>
-  <string name="setting_page_data_backup_desc">Backup and restore app data</string>
-  <string name="setting_page_data_settings">Data Settings</string>
   <string name="setting_page_default_model">Default Model and Prompt</string>
-  <string name="setting_page_default_model_desc">Set default models for each feature</string>
-  <string name="setting_page_display_setting">Display Settings</string>
-  <string name="setting_page_display_setting_desc">Manage display settings</string>
   <string name="setting_page_preferences">Preferences</string>
   <string name="setting_page_agent_settings">Agent settings</string>
   <string name="setting_page_agent_title">Simultaneous agents</string>
@@ -1027,7 +965,6 @@
   <string name="setting_page_tool_parallel_desc">One app-wide limit for every tool call in the outbox (1–12). Calls start in order; anything past the limit waits in a queue without failing. Read-only calls run together, writes run alone.</string>
   <string name="setting_page_agent_depth_title">Maximum nesting depth</string>
   <string name="setting_page_agent_depth_desc">Maximum sub-agent levels below the main conversation (1–8).</string>
-  <string name="setting_page_preferences_desc">Theme, notifications, UI and general settings</string>
   <string name="setting_page_preferences_theme">Theme</string>
   <string name="setting_page_preferences_theme_desc">Dynamic color, theme, AMOLED dark mode</string>
   <string name="setting_page_preferences_notification">Notifications</string>
@@ -1049,17 +986,12 @@
   <string name="setting_page_preferences_network_auto_retry_desc">Retry failed model requests with a custom count, interval and HTTP error codes</string>
   <string name="setting_page_preferences_network_retry_count">Retry count</string>
   <string name="setting_page_preferences_network_retry_count_desc">Maximum retries per request (0-10)</string>
-  <string name="setting_page_preferences_network_retry_count_value">%1$d times</string>
   <string name="setting_page_preferences_network_retry_interval">Retry interval</string>
   <string name="setting_page_preferences_network_retry_interval_desc">Fixed waiting time between retries (1-60 seconds)</string>
-  <string name="setting_page_preferences_network_retry_interval_value">%1$d seconds</string>
   <string name="setting_page_preferences_network_retry_codes">Retry error codes</string>
   <string name="setting_page_preferences_network_retry_codes_desc">HTTP status codes, comma-separated; when empty, only network errors are retried</string>
-  <string name="setting_page_preferences_network_retry_codes_default">Network errors only</string>
   <string name="setting_page_documentation">Documentation</string>
-  <string name="setting_page_documentation_desc">View app usage instructions and help documentation</string>
   <string name="setting_page_donate">Donate</string>
-  <string name="setting_page_donate_desc">If you like it, sponsor the author\'s work</string>
   <string name="launcher_icon">App icon</string>
   <string name="launcher_icon_light">Light</string>
   <string name="launcher_icon_dark">Dark</string>
@@ -1067,13 +999,8 @@
   <string name="setting_page_dynamic_color">Dynamic Color</string>
   <string name="setting_page_dynamic_color_desc">Generate the app theme colors dynamically from your wallpaper</string>
   <string name="setting_page_extensions">Extensions</string>
-  <string name="setting_page_extensions_desc">Manage prompt injections, skills and more</string>
-  <string name="setting_page_general_settings">General Settings</string>
-  <string name="setting_page_interaction_notification_settings">Interaction &amp; Notifications</string>
   <string name="setting_page_mcp">MCP</string>
-  <string name="setting_page_mcp_desc">Configure MCP Servers</string>
   <string name="setting_page_tool_override">Tool Overrides</string>
-  <string name="setting_page_tool_override_desc">Review and override tool definitions and descriptions</string>
   <string name="tool_override_page_intro">Tool definitions and descriptions are sent to the model as-is. Once overridden, the custom content takes precedence and will not be rewritten by app updates, MCP re-syncs, or changing dynamic content. Restore the default from the tool details.</string>
   <string name="tool_override_page_loading">Loading tools</string>
   <string name="tool_override_page_empty">No tools are available to override</string>
@@ -1111,31 +1038,20 @@
   <string name="tool_override_saved">Tool override saved</string>
   <string name="tool_override_reset_done">Restored the default tool content</string>
   <string name="setting_page_message_display_settings">Message Display</string>
-  <string name="setting_page_model_and_services">Models &amp; Services</string>
-  <string name="setting_page_more">More</string>
   <string name="setting_page_no_share_app">No sharing app found</string>
   <string name="setting_page_providers">Providers</string>
-  <string name="setting_page_providers_desc">Configure AI providers</string>
   <string name="setting_page_request_logs">Request Logs</string>
-  <string name="setting_page_request_logs_desc">View HTTP request logs</string>
   <string name="setting_page_search_add_provider">Add Provider</string>
   <string name="setting_page_search_common_options">Common Options</string>
   <string name="setting_page_search_config">Configuration</string>
-  <string name="setting_page_search_delete_provider">Delete Provider</string>
   <string name="setting_page_search_result_size">Result Size</string>
   <string name="setting_page_search_service">Search Service</string>
-  <string name="setting_page_search_service_desc">Set up search service</string>
   <string name="setting_page_search_test">Test Search</string>
   <string name="setting_page_search_test_query_hint">Enter test query…</string>
   <string name="setting_page_search_test_run">Run Test</string>
   <string name="setting_page_search_title">Search Service</string>
   <string name="setting_page_share">Share</string>
-  <string name="setting_page_share_desc">Share this app with friends</string>
   <string name="setting_page_share_text">LWA - Open-source Android AI assistant (RikkaHub fork)\n\nProject: https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf</string>
-  <string name="setting_page_sponsor_alert_confirm">Donate</string>
-  <string name="setting_page_sponsor_alert_desc">You have launched the app over 100 times! If you enjoy using it, please consider supporting the developer.</string>
-  <string name="setting_page_sponsor_alert_dismiss">Not Now</string>
-  <string name="setting_page_sponsor_alert_title">Support the Developer</string>
   <string name="setting_page_theme_setting">Theme</string>
   <string name="setting_page_theme_setting_desc">Customize app color scheme</string>
   <string name="setting_theme_page_preset_themes">Preset Themes</string>
@@ -1360,12 +1276,10 @@
   <string name="setting_palette_page_copied">Copied to clipboard</string>
   <string name="setting_palette_page_failed">File read/write failed</string>
   <string name="setting_page_tts_service">Speech Services</string>
-  <string name="setting_page_tts_service_desc">Configure text-to-speech and speech recognition providers</string>
   <string name="setting_page_tts_settings">TTS Settings</string>
   <string name="setting_page_web_server">Web Server</string>
   <string name="setting_page_web_server_address_note">Address Notes</string>
   <string name="setting_page_web_server_address_note_desc">LAN Address: Uses device WiFi IP, accessible to other devices on the same network. Unavailable on mobile data.\nLocal Address: Uses localhost, accessible on this device only.\nmDNS Address: Uses .local hostname, accessible by name from other devices on the same network without knowing the IP.</string>
-  <string name="setting_page_web_server_desc">Allow you access LWA via Web</string>
   <string name="setting_page_web_server_error">Error</string>
   <string name="setting_page_web_server_jwt_enable">Enable authentication</string>
   <string name="setting_page_web_server_jwt_enable_desc">Require password verification when accessing the web interface</string>
@@ -1396,7 +1310,6 @@
   <string name="setting_page_ssh_note_desc">The SSH password is the web server access password; no second token to maintain. Any username works; l3hub is just an example. Commands: help, conversations, models, send, tail, whoami, exit</string>
   <string name="notification_ssh_server_running">SSH server running</string>
   <string name="setting_provider_page_abilities">Abilities</string>
-  <string name="setting_provider_page_add">Add</string>
   <string name="setting_provider_page_add_model">Add Model</string>
   <string name="setting_provider_page_add_models_hint">Click the button below to add models</string>
   <string name="setting_provider_page_add_new_model">Add New Model</string>
@@ -1470,13 +1383,11 @@
   <string name="setting_provider_page_provider_override_desc">Configure custom provider settings for this specific model. Will inherit common properties from parent provider.</string>
   <string name="setting_provider_page_qr_decode_failed">Failed to parse QR code: %s</string>
   <string name="setting_provider_page_reasoning">Reasoning</string>
-  <string name="setting_provider_page_response_api">Response API</string>
   <string name="setting_provider_page_response_api_warning">Response API is OpenAI\'s next-generation API. Most providers do not support it. If you don\'t know what this is, don\'t enable it.</string>
   <string name="setting_provider_page_save">Save</string>
   <string name="setting_provider_page_save_success">Save successful</string>
   <string name="setting_provider_page_scan_qr_code">Scan QR Code</string>
   <string name="setting_provider_page_search_providers">Search providers</string>
-  <string name="setting_provider_page_recommend">Recommended providers</string>
   <string name="setting_provider_page_select_all">Select All (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">Select from Gallery</string>
   <string name="setting_provider_page_service_account_email">Service Account Email</string>
@@ -1501,13 +1412,10 @@
   <string name="setting_tts_page_default_playback_speed">Default playback speed</string>
   <string name="setting_tts_page_default_playback_speed_description">Applied locally to every TTS provider without changing its synthesis settings.</string>
   <string name="setting_tts_page_edit_provider">Edit Provider</string>
-  <string name="setting_tts_page_emotion">Emotion</string>
-  <string name="setting_tts_page_emotion_description">Emotion style for speech synthesis</string>
   <string name="setting_tts_page_model">Model</string>
   <string name="setting_tts_page_model_description">TTS model to use</string>
   <string name="setting_tts_page_model_placeholder_gemini">gemini-2.5-flash-preview-tts</string>
   <string name="setting_tts_page_model_placeholder_openai">gpt-4o-mini-tts</string>
-  <string name="setting_tts_page_more_options_content_description">More options</string>
   <string name="setting_tts_page_name">Name</string>
   <string name="setting_tts_page_name_description">Custom name for this TTS provider</string>
   <string name="setting_tts_page_name_placeholder">Enter provider name</string>
@@ -1531,7 +1439,6 @@
   <string name="setting_tts_page_speed">Speed</string>
   <string name="setting_tts_page_speed_description">Speech speed (0.25 - 4.0)</string>
   <string name="setting_tts_page_test_text">Hello, this is a text-to-speech test.</string>
-  <string name="setting_tts_page_title">Text-to-Speech</string>
   <string name="setting_tts_page_voice">Voice</string>
   <string name="setting_tts_page_voice_description">Voice to use for speech synthesis</string>
   <string name="setting_tts_page_voice_id">Voice ID</string>
@@ -1573,7 +1480,6 @@
   <string name="skills_page_import_failed">Import failed: %s</string>
   <string name="skills_page_import_from_github">Import from GitHub</string>
   <string name="skills_page_import_success">Skill imported: %s</string>
-  <string name="skills_page_more_actions">More actions</string>
   <string name="skills_page_name_error">Cannot find the name field, please check the frontmatter format</string>
   <string name="skills_page_paste_hint">Paste the full SKILL.md file content</string>
   <string name="skills_page_repo_url_hint">Supports /tree/branch or subdirectory paths</string>
@@ -1606,7 +1512,6 @@
   <string name="tag_input_dialog_placeholder">Enter tag name...</string>
   <string name="tag_input_dialog_tag_exists">Tag with this name already exists</string>
   <string name="tag_input_dialog_title">Add Tag</string>
-  <string name="take_picture">Take Picture</string>
   <string name="test_tts">Test TTS</string>
   <string name="text_area_fullscreen_edit">Fullscreen edit</string>
   <string name="text_area_import_failed">Failed to import file</string>
@@ -1634,7 +1539,6 @@
   <string name="translator_page_translate">Translate</string>
   <string name="tts">TTS</string>
   <string name="unpin_chat">Unpin the Chat</string>
-  <string name="upload_file">Upload File</string>
   <string name="use_web_search">Web Search</string>
   <string name="user_default_name">User</string>
   <string name="video">Video</string>
@@ -1685,12 +1589,9 @@
   <string name="workspace_detail_tool_mode_disabled">Disabled</string>
   <string name="workspace_detail_tool_mode_approval">Needs approval</string>
   <string name="workspace_detail_tool_mode_auto">No approval</string>
-  <string name="workspace_detail_tool_list_files">List Files</string>
   <string name="workspace_detail_tool_read_file">Read File</string>
   <string name="workspace_detail_tool_write_file">Write File</string>
   <string name="workspace_detail_tool_edit_file">Edit File</string>
-  <string name="workspace_detail_tool_delete_file">Delete File</string>
-  <string name="workspace_detail_tool_move_file">Move File</string>
   <string name="workspace_detail_tool_shell">Execute Command</string>
   <string name="workspace_detail_install_rootfs_desc">Will download tar.gz and extract to the linux directory of %s.</string>
   <string name="workspace_detail_download_url">tar.gz download URL</string>
@@ -1704,8 +1605,6 @@
   <string name="workspace_detail_downloading">Downloading %1$s%2$s</string>
   <string name="workspace_detail_extracting">Extracting %1$d items%2$s</string>
   <string name="workspace_detail_install_complete">Installation complete</string>
-  <string name="workspace_terminal_title">Terminal</string>
-  <string name="workspace_terminal_title_with_name">%s · Terminal</string>
   <string name="workspace_terminal_not_installed">Please install Rootfs first</string>
   <string name="workspace_terminal_loading">Loading workspace…</string>
   <string name="workspace_terminal_exited">Terminal exited</string>
@@ -1749,15 +1648,6 @@
   <string name="tool_ui_read_file_default">Read file</string>
   <string name="tool_ui_write_file">Write: %s</string>
   <string name="tool_ui_write_file_default">Write file</string>
-  <string name="tool_ui_list_files">List: %s</string>
-  <string name="tool_ui_list_files_default">List files</string>
-  <string name="tool_ui_list_files_empty">Empty</string>
-  <string name="tool_ui_list_files_items">%1$d items: %2$s</string>
-  <string name="tool_ui_delete_file">Delete: %s</string>
-  <string name="tool_ui_delete_file_default">Delete file</string>
-  <string name="tool_ui_deleted">Deleted %s</string>
-  <string name="tool_ui_delete_failed">Failed to delete %s</string>
-  <string name="tool_ui_move_file">Move file</string>
   <string name="tool_ui_shell">Shell: %s</string>
   <string name="tool_ui_shell_default">Shell</string>
   <string name="tool_ui_shell_timeout">timeout</string>
@@ -1783,7 +1673,6 @@
   <string name="chat_message_tool_calendar_query">Query calendar events</string>
   <string name="chat_message_tool_calendar_create">Create event: %1$s</string>
   <string name="chat_page_move_to_folder">Move to Folder</string>
-  <string name="chat_page_remove_from_folder">Remove from Folder</string>
   <string name="chat_page_create_folder">New Folder</string>
   <string name="chat_page_folder_name">Folder name</string>
   <string name="chat_page_rename_folder">Rename Folder</string>
@@ -1806,10 +1695,7 @@
   <string name="chat_page_delete_folder_generating">Some conversations in this folder are still generating. Please stop them before deleting.</string>
   <string name="assistant_page_context_message_limit">Context Message Limit</string>
   <string name="assistant_page_context_message_limit_desc">Limits the number of recent messages sent to the model</string>
-  <string name="assistant_page_context_message_limit_count">Context message limit: %d</string>
-  <string name="assistant_page_context_message_limit_unlimited">Unlimited context messages</string>
   <string name="assistant_page_context_message_limit_hint">Enter 0 for unlimited; otherwise, larger values are better. Setting it to 0 or at least 20 is recommended.</string>
-  <string name="assistant_page_context_message_limit_too_small">The context message limit cannot be less than %1$d. It has been reset to %1$d.</string>
   <string name="assistant_page_context_message_limit_warning">Limiting context invalidates the prompt cache each time the context is trimmed. A larger limit trims less often; unlimited never trims and keeps the cache fully intact.</string>
   <string name="backup_page_import_overwrite_confirm">Importing a backup will overwrite app data. Continue?</string>
   <string name="setting_provider_page_test_non_streaming">Non-streaming</string>
@@ -1909,7 +1795,6 @@
   <string name="workspace_detail_settings_save_failed">Failed to save settings</string>
   <string name="setting_display_page_background_effect_title">Global effects</string>
   <string name="setting_display_page_background_effect_desc">Apply blur or glass to the input bar, message bubbles, top bar, settings cards and overlays</string>
-  <string name="setting_display_page_background_effect_type">Background effect type</string>
   <string name="setting_display_page_background_effect_blur">Blur</string>
   <string name="setting_display_page_background_effect_glass">Glass</string>
   <string name="setting_display_page_background_effect_off">Off</string>
@@ -1980,7 +1865,6 @@
   <string name="media_creation_page_editing_hint">Editing: the result will become a new version of the original record</string>
   <string name="media_creation_page_stop_editing">Stop editing</string>
   <string name="media_creation_page_generate">Generate</string>
-  <string name="media_creation_page_reference_image">Reference image</string>
   <string name="media_creation_page_remove">Remove</string>
   <string name="media_creation_page_set_as_first_frame">Set as first frame</string>
   <string name="media_creation_page_set_as_last_frame">Set as last frame</string>
@@ -2061,7 +1945,6 @@
   <string name="media_creation_page_select_model_first">Select a model first</string>
   <string name="media_creation_page_submit_failed">Failed to submit</string>
   <string name="setting_page_media">Media</string>
-  <string name="setting_page_media_desc">Image and video generation providers, asset upload</string>
   <string name="setting_media_page_providers">Providers</string>
   <string name="setting_media_page_add_provider">Add provider</string>
   <string name="setting_media_page_empty">No media generation providers yet. Tap + at the top to add one.</string>
@@ -2134,7 +2017,6 @@
   <string name="memory_file_page_title">Title</string>
   <string name="memory_file_page_edit_warning">Try not to edit memories by hand. Ask the AI in chat to remember or change things for you instead.</string>
   <string name="setting_provider_page_context_length">Context Length</string>
-  <string name="setting_provider_page_context_length_custom">Custom</string>
   <string name="setting_provider_page_context_block">Block sending at Input MAX</string>
   <string name="setting_provider_page_context_block_desc">When off, Input reaching MAX only shows a warning and messages are still sent</string>
   <string name="setting_provider_page_context_max">Input limit (MAX)</string>
@@ -2175,9 +2057,6 @@
   <string name="assistant_page_memory_auto_dream_desc">Turn chats into memories in the background once they pause. When off, this only happens when you tap Dream now</string>
   <string name="chat_message_usage_title">Usage</string>
   <string name="chat_message_usage_steps">%1$d steps</string>
-  <string name="chat_message_usage_context_short">%1$s ctx</string>
-  <string name="chat_message_usage_cached_short">(%1$s cached)</string>
-  <string name="chat_message_usage_context">Context</string>
   <string name="chat_message_usage_step_count">Steps</string>
   <string name="chat_message_usage_input">Input</string>
   <string name="chat_message_usage_cached">Cached</string>
@@ -2202,7 +2081,6 @@
   <string name="stats_page_range_1d">1 day</string>
   <string name="stats_page_range_7d">7 days</string>
   <string name="stats_page_range_30d">30 days</string>
-  <string name="stats_page_range_90d">90 days</string>
   <string name="stats_page_range_all">All</string>
   <string name="stats_page_range_custom">Select dates</string>
   <string name="stats_page_cache_hit_rate">Cache hit rate</string>
@@ -2325,14 +2203,6 @@
   <string name="workspace_ssh_editor_key_not_private">This does not look like a private key. Private keys start with -----BEGIN ... PRIVATE KEY-----</string>
   <string name="workspace_ssh_editor_use_home">Home directory</string>
   <string name="workspace_ssh_editor_save_failed">Failed to save</string>
-  <string name="workspace_ssh_editor_jump_host">Jump host</string>
-  <string name="workspace_ssh_editor_jump_host_enable">Connect through a jump host</string>
-  <string name="workspace_ssh_editor_jump_host_enable_desc">Connect to a jump host first and reach the server through it, like ProxyJump in OpenSSH. The host above is resolved from the jump host</string>
-  <string name="workspace_ssh_editor_jump_host_key">Jump host key</string>
-  <string name="workspace_ssh_editor_target_host_key">Server host key</string>
-  <string name="workspace_ssh_editor_jump_host_key_confirm">Confirm jump host key</string>
-  <string name="workspace_ssh_editor_jump_host_key_changed">Jump host key changed</string>
-  <string name="workspace_ssh_editor_missing_jump_fields">Enter the host, port and username of the jump host</string>
   <string name="skills_page_invalid_dirs_title">Unrecognized folders</string>
   <string name="skills_page_invalid_reason_missing_skill_md">Missing SKILL.md</string>
   <string name="skills_page_invalid_reason_missing_name">SKILL.md is missing the name field</string>
@@ -2431,8 +2301,6 @@
 
   <string name="about_page_fork_note">A modified version of RikkaHub</string>
   <string name="about_page_upstream">Upstream project</string>
-  <string name="setting_display_page_show_context_meter_title">Context meter</string>
-  <string name="setting_display_page_show_context_meter_desc">Show the context usage meter above the input bar</string>
 
   <string name="task_tree_expand">Expand</string>
   <string name="task_tree_collapse">Collapse</string>
@@ -2452,26 +2320,17 @@
 
   <string name="chat_page_stats">Stats</string>
   <string name="setting_page_profile">Profile</string>
-  <string name="setting_page_profile_desc">Tap your name to edit it; tap the avatar to change it</string>
 
   <string name="chat_page_week_this">This week</string>
   <string name="chat_page_week_last">Last week</string>
   <string name="chat_page_week_range">%1$s – %2$s</string>
   <string name="setting_display_page_button_shadow_title">Button shadows</string>
   <string name="setting_display_page_button_shadow_desc">Show shadows for buttons and toggles</string>
-  <string name="setting_display_page_context_meter_switch_title">Context meter</string>
-  <string name="setting_display_page_context_meter_switch_desc">Swipe left on the meter for the bar view, right for the ring view</string>
-  <string name="setting_display_page_context_meter_style_off">Off</string>
-  <string name="setting_display_page_context_meter_style_bar">Bar</string>
-  <string name="setting_display_page_context_meter_style_ring">Ring</string>
-  <string name="setting_display_page_context_meter_style_title">Context meter style</string>
-  <string name="setting_display_page_context_meter_style_desc">Show context usage above the input bar as a bar or a ring</string>
   <string name="stats_page_export">Export</string>
   <string name="stats_page_export_title">Export stats</string>
   <string name="stats_page_export_image">Long image</string>
   <string name="stats_page_export_pdf">PDF</string>
   <string name="stats_page_export_cancel">Cancel</string>
-  <string name="stats_page_exporting">Exporting…</string>
   <string name="stats_page_export_done">Saved to %1$s</string>
   <string name="stats_page_export_failed">Export failed: %1$s</string>
   <string name="setting_display_page_blur_opacity_title">Blur opacity</string>
@@ -2501,7 +2360,6 @@
   <string name="setting_provider_group_delete">Delete group</string>
   <string name="setting_provider_proxy_username">Proxy username (optional)</string>
   <string name="setting_provider_proxy_password">Proxy password (optional)</string>
-  <string name="chat_message_translation_swipe">Swipe left to translate</string>
   <string name="chat_message_translation_translating">Translating…</string>
   <string name="app_lock_locked_title">App locked</string>
   <string name="app_lock_locked_desc">Verify your phone\'s lock screen password to continue</string>
@@ -2562,7 +2420,6 @@
   <string name="model_list_clear_filters">Clear filters</string>
   <string name="model_list_results">Show models (%1$d)</string>
   <string name="model_list_search">Search models</string>
-  <string name="model_list_reorder_groups">Reorder groups</string>
   <string name="about_page_original_author">Original author</string>
   <string name="about_page_original_project">Original project</string>
   <string name="about_page_sponsor">Sponsor the original author</string>
@@ -2584,7 +2441,6 @@
   <string name="model_account_group_all">All accounts</string>
   <string name="model_account_group_missing">Account unavailable</string>
   <string name="model_key_group_empty">No models in this group</string>
-  <string name="model_key_group_empty_desc">Add models from Available models; models added here use only this key.</string>
   <string name="memory_export">Export memory</string>
   <string name="memory_import">Import memory</string>
   <string name="memory_export_done">Memory exported</string>
@@ -2639,7 +2495,6 @@
   <string name="todo_nothing_left">Nothing left to do</string>
   <string name="todo_all_done">All done</string>
   <string name="share_sheet_title">Share your LLM model</string>
-  <string name="chat_page_message_copied">Message copied</string>
   <string name="chat_page_pull_release_new_chat">Release to start a new chat</string>
   <string name="chat_page_pull_keep_pulling">Keep pulling to start a new chat</string>
   <string name="chat_page_stop_generating_to_delete">Stop generating before deleting the message</string>
@@ -2716,7 +2571,6 @@
   <string name="workspace_detail_cancel_selection">Cancel selection</string>
   <string name="workspace_detail_export_result">Export result</string>
   <string name="workspace_detail_export_selected">Export (%1$d)</string>
-  <string name="workspace_detail_exporting_progress">Exporting %1$d/%2$d</string>
   <string name="workspace_detail_select_file">Select file</string>
   <string name="workspace_detail_tool_approval_mode_hint">Disabled applies in every assistant permission mode; approval and no-approval apply only in Ask each time. Read-only limits and existing safeguards still apply.</string>
   <string name="workspace_file_editor_load_failed">Couldn\'t read this file</string>
@@ -2725,14 +2579,10 @@
   <string name="setting_display_page_animation_speed_system">Follow system</string>
   <string name="workspace_detail_create_target_failed">Couldn\'t create the target file</string>
   <string name="workspace_detail_open_target_failed">Couldn\'t open the target file</string>
-  <string name="workspace_detail_export_entry_failed">%1$s: %2$s</string>
   <string name="workspace_detail_export_failed">Export failed</string>
-  <string name="workspace_detail_export_summary">Exported %1$d of %2$d files</string>
-  <string name="workspace_detail_export_failed_reason">Export failed: %1$s</string>
   <string name="workspace_detail_load_failed">Couldn\'t load workspace files</string>
   <string name="workspace_detail_delete_failed">Delete failed</string>
   <string name="workspace_detail_import_failed">Import failed</string>
-  <string name="workspace_detail_export_file_failed">Couldn\'t export the file</string>
   <string name="workspace_detail_command_failed">Command failed</string>
   <string name="setting_tts_page_audio_format">Audio Format</string>
   <string name="setting_tts_page_audio_format_desc">Audio encoding returned by Qwen TTS</string>
@@ -2744,7 +2594,6 @@
   <string name="setting_tts_page_instruction">Instruction</string>
   <string name="common_download">Download</string>
   <string name="workspace_review_line_not_found">%1$s has only %2$d lines, cannot locate line %3$d</string>
-  <string name="background_tasks_running">Background tasks: %1$d running</string>
   <string name="background_tasks_title">Background tasks</string>
   <string name="background_tasks_empty">No background tasks in this conversation</string>
   <string name="background_tasks_stopping">Stopping…</string>
@@ -2803,7 +2652,6 @@
   <string name="assistant_page_local_tools_phone_use_restart_service">Turn \"LWA Phone Use\" off and on again in the accessibility settings</string>
   <string name="assistant_page_local_tools_phone_use_floating_window_required">Turn on the background floating window first</string>
   <string name="phone_use_accessibility_description">Lets the AI assistant read the screen and perform taps, swipes and text input for you when you enable the Phone Use tool. Nothing is done unless the assistant is running a task you asked for.</string>
-  <string name="error_title_auto_compress">Auto-compression failed</string>
   <string name="chat_message_tool_phone_use_observe">Read screen</string>
   <string name="chat_message_tool_phone_use_screenshot">Take screenshot</string>
   <string name="chat_message_tool_phone_use_tap">Tap</string>
@@ -2850,8 +2698,6 @@
   <string name="setting_provider_guard_window_empty">No time-window limit configured.</string>
   <string name="setting_provider_guard_window_edit">Edit time-window limit</string>
   <string name="setting_provider_guard_window_amount">Window length</string>
-  <string name="setting_provider_guard_window_unit">Unit</string>
-  <string name="setting_provider_guard_window_metric">Measure</string>
   <string name="setting_provider_guard_window_mode">Window</string>
   <string name="setting_provider_guard_window_mode_rolling">Rolling</string>
   <string name="setting_provider_guard_window_mode_fixed">Fixed</string>
@@ -2940,7 +2786,6 @@
   <string name="setting_provider_guard_unit_month">Month</string>
   <string name="setting_provider_guard_window_summary">%1$s · %2$s %3$s</string>
   <string name="setting_provider_guard_lock_end">Ends %1$s</string>
-  <string name="setting_provider_guard_status_title">Usage</string>
   <string name="setting_provider_page_locked">Locked until %1$s</string>
   <string name="setting_provider_guard_enabled">Enabled</string>
   <string name="setting_provider_page_other_settings">Other Settings</string>
@@ -3035,11 +2880,6 @@
   <string name="floating_bar_item_search">Search chats</string>
   <string name="floating_bar_item_settings">Settings</string>
   <string name="deep_thinking_seconds">Thought for %1$.1f seconds</string>
-  <string name="chat_page_folder_add">New</string>
-  <string name="setting_display_page_auto_compress_title">Auto-compress Context</string>
-  <string name="setting_display_page_auto_compress_desc">After a reply, automatically compress the history into a summary when context usage exceeds the set ratio</string>
-  <string name="setting_display_page_auto_compress_threshold_title">Trigger Ratio</string>
-  <string name="setting_display_page_auto_compress_threshold_desc">Relative to the chat model\'s context window</string>
   <string name="setting_display_page_split_assistant_bubble_title">Split Bubbles by Paragraph</string>
   <string name="setting_display_page_split_assistant_bubble_desc">Show each paragraph of an assistant reply in its own bubble</string>
   <string name="workspace_detail_storage_title">External storage</string>
@@ -3093,7 +2933,6 @@
   <string name="console_logs_title">Console logs</string>
   <string name="files_picker_title">Attachments</string>
   <string name="json_value_title">JSON value</string>
-  <string name="qq_group_title">Join our community</string>
   <string name="request_detail_title">Request details</string>
   <string name="select_icon_title">Select icon</string>
 
@@ -3145,7 +2984,6 @@
   <string name="quick_start_page_deepseek_get_key">Get API Key</string>
   <string name="quick_start_page_deepseek_configure">Set up DeepSeek</string>
   <string name="setting_page_quick_start">Quick Start</string>
-  <string name="setting_page_quick_start_desc">Set up providers and models step by step, or migrate from DeepSeek</string>
   <string name="setting_display_page_chat_scroll_mode_title">After sending</string>
   <string name="setting_display_page_chat_scroll_mode_desc">Keep your message at the top, or scroll along with the reply</string>
   <string name="setting_display_page_chat_scroll_mode_pin">Pin my message</string>
@@ -3176,9 +3014,7 @@
   <string name="setting_swipe_up_new_chat_title">Swipe up to start a new chat</string>
   <string name="setting_swipe_up_new_chat_desc">At the bottom of a chat, pull up until the bar fills, then release.</string>
   <string name="home_page_tab_conversations">Chats</string>
-  <string name="home_page_tab_assistants">Assistants</string>
   <string name="home_page_tab_mine">Me</string>
-  <string name="home_page_edit_assistant">Edit %1$s</string>
   <string name="home_page_replying">Replying…</string>
   <string name="home_page_more">Load more</string>
   <string name="home_page_range">Date range</string>
@@ -3195,11 +3031,9 @@
   <string name="home_page_detail_placeholder">Select a chat to start</string>
   <string name="profile_page_tools">Tools</string>
   <string name="chat_page_select_messages_to_export">Select messages to export</string>
-  <string name="chat_page_open_conversation_list">Conversation list</string>
   <string name="chat_reading_mode">Enter reading mode</string>
   <string name="chat_page_new_conversation">New conversation</string>
   <string name="clear">Clear</string>
-  <string name="download">Download</string>
   <string name="refresh">Refresh</string>
   <string name="chat_message_previous_branch">Previous branch</string>
   <string name="chat_message_next_branch">Next branch</string>
@@ -3222,7 +3056,6 @@
   <string name="workspace_detail_exported_count">Files exported: %1$d/%2$d</string>
   <string name="workspace_detail_create_folder_failed">Failed to create folder</string>
   <string name="workspace_detail_open_source_failed">Cannot open the file</string>
-  <string name="workspace_detail_exit_selection">Exit selection</string>
   <string name="workspace_detail_name_exists">A file or folder with this name already exists</string>
   <string name="stats_page_overview_title">Overview</string>
   <string name="stats_page_overview_subtitle">All-time chats and 52-week activity</string>

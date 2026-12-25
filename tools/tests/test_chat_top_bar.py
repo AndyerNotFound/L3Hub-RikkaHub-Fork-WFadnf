@@ -43,29 +43,6 @@ class ChatTopBarTest(unittest.TestCase):
             self.assertIn(key, page)
         self.assertIn('LocalNoticeCount provides notices.size', page)
 
-    def test_capsule_border_override_preserves_default_shape_and_border(self):
-        capsule = (UI / "components/ai/ChatCapsule.kt").read_text(encoding="utf-8")
-        parameters = capsule.split("internal fun ChatCapsule(", 1)[1].split(
-            "content: @Composable", 1
-        )[0]
-        self.assertRegex(
-            parameters,
-            r"border: BorderStroke\? = if \(\s*"
-            r"displaySetting\.effectiveBackgroundEffect == BackgroundEffectType\.BLUR\s*"
-            r"\) \{\s*BorderStroke\(1\.dp, "
-            r"MaterialTheme\.colorScheme\.outlineVariant\.copy\(alpha = 0\.5f\)\)\s*"
-            r"\} else \{\s*null\s*\}",
-        )
-        modifier = capsule.split("modifier = modifier", 1)[1].split("verticalAlignment =", 1)[0]
-        self.assertRegex(
-            modifier,
-            r"if \(border != null\) \{\s*Modifier\.border\(border, shape\)",
-        )
-        self.assertLess(modifier.index(".chatInputHaze("), modifier.index("Modifier.border("))
-        self.assertNotRegex(modifier, r"\.(?:padding|size|height|width)\(")
-        self.assertIn("RoundedCornerShape(0.dp)", capsule)
-        self.assertIn("RoundedCornerShape(50)", capsule)
-
     def test_composer_replaces_floating_bar_in_both_layouts(self):
         ai = UI / "components/ai"
         source = (ai / "ChatInput.kt").read_text()

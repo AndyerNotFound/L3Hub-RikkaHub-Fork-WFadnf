@@ -28,13 +28,11 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
-import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberAmoledDarkMode
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
 import org.koin.androidx.compose.koinViewModel
 
@@ -44,7 +42,6 @@ fun SettingPreferencesThemePage(embedded: Boolean = false, vm: SettingVM = koinV
     var amoledDarkMode by rememberAmoledDarkMode()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
-    val cards = LocalSettingsCards.current
 
     val content: @Composable () -> Unit = {
         Column(
@@ -53,7 +50,7 @@ fun SettingPreferencesThemePage(embedded: Boolean = false, vm: SettingVM = koinV
                 // 横向内距 16dp；全宽模式下改为只让出刘海安全区
                 .adaptiveHorizontalPadding(16.dp)
                 .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (cards) GridCardGap else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val dynamicColorItem: CardGroupScope.() -> Unit = {
                 switchItem(
@@ -83,23 +80,17 @@ fun SettingPreferencesThemePage(embedded: Boolean = false, vm: SettingVM = koinV
                     HugeIcons.Colors,
                 ) { navController.navigate(Screen.SettingPalette) },
             )
-            if (cards) {
-                CardGroup(content = dynamicColorItem)
-                SettingsLinkGroup(*links)
-                CardGroup(content = amoledItem)
-            } else {
-                CardGroup {
-                    dynamicColorItem()
-                    links.forEach { link ->
-                        item(
-                            onClick = link.onClick,
-                            headlineContent = { Text(stringResource(link.title)) },
-                            supportingContent = { Text(link.subtitle) },
-                            trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
-                        )
-                    }
-                    amoledItem()
+            CardGroup {
+                dynamicColorItem()
+                links.forEach { link ->
+                    item(
+                        onClick = link.onClick,
+                        headlineContent = { Text(stringResource(link.title)) },
+                        supportingContent = { Text(link.subtitle) },
+                        trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
+                    )
                 }
+                amoledItem()
             }
             LauncherIconPicker()
         }

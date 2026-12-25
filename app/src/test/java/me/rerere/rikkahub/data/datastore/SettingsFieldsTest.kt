@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.datastore
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlin.uuid.Uuid
@@ -145,6 +146,15 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `retired developer mode key is ignored without affecting settings`() {
+        val prefs = mutablePreferencesOf(booleanPreferencesKey("developer_mode") to true)
+
+        val settings = prefs.toSettings()
+        assertEquals(true, settings.dynamicColor)
+        assertEquals(settings, prefs.toSettings())
+    }
+
+    @Test
     fun `retired card layout is ignored and dropped without losing other display settings`() {
         for (enabled in listOf(true, false)) {
             val prefs = mutablePreferencesOf(
@@ -253,7 +263,6 @@ private val SAMPLE = Settings(
         light = PaletteColors(primary = 0xFF112233, onPrimary = 0xFF445566),
         dark = PaletteColors(primary = 0xFF778899),
     ),
-    developerMode = true,
     appLockEnabled = true,
     appLockTimeoutMinutes = 15,
     displaySetting = DisplaySetting(userNickname = "me", displayMode = DisplayMode.LANDSCAPE),
@@ -358,7 +367,6 @@ private val STORED_KEYS = setOf(
     "palette",
     "display_setting",
     "network_setting",
-    "developer_mode",
     "app_lock_enabled",
     "app_lock_timeout_minutes",
     "favorite_models",

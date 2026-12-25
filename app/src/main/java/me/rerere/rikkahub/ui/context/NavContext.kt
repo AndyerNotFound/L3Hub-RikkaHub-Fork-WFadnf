@@ -13,7 +13,7 @@ class Navigator(
     private val backStack: MutableList<NavKey>,
     private val childHost: ChildHost? = null,
 ) {
-    /** 独立窗口只持有自己的下钻栈。聊天窗口的首页保留在上一个 Activity。 */
+    /** 独立窗口只持有自己的下钻栈。 */
     interface ChildHost {
         val root: Screen?
         val isSettingsWindow: Boolean get() = false
@@ -21,29 +21,6 @@ class Navigator(
         fun openHome(request: HomeRequest)
         fun close()
         fun openChat(chat: Screen.Chat)
-    }
-
-    private val chatWindow = childHost?.root is Screen.Chat
-
-    /** 设置专页也可由快捷入口直达。共用页面则只在设置首页下钻或卡片窗口内换肤。 */
-    internal fun isSettingsSubpage(screen: Screen): Boolean = when (screen) {
-        Screen.SettingPreferences, Screen.SettingPreferencesGeneral, Screen.SettingPreferencesTheme,
-        Screen.SettingPreferencesUI, Screen.SettingPreferencesNotification, Screen.SettingPreferencesNetwork,
-        Screen.SettingPalette, Screen.SettingTheme, Screen.SettingModels,
-        Screen.SettingProvider, is Screen.SettingProviderDetail, Screen.SettingSearch, is Screen.SettingSearchDetail,
-        Screen.SettingSpeech, Screen.SettingMedia, is Screen.SettingMediaProviderDetail,
-        Screen.SettingMcp, is Screen.SettingMcpDetail, Screen.ToolOverrides, Screen.SettingWeb,
-        Screen.SettingFiles, Screen.SettingAbout, Screen.SettingDonate -> true
-
-        Screen.Assistant, is Screen.AssistantDetail, is Screen.AssistantBasic, is Screen.AssistantPrompt,
-        is Screen.AssistantMemory, is Screen.MemoryFile, is Screen.AssistantRequest, is Screen.AssistantHeartbeat,
-        is Screen.AssistantMcp, is Screen.AssistantLocalTool, is Screen.AssistantInjections,
-        Screen.Extensions, Screen.QuickMessages, Screen.Prompts, Screen.Skills, is Screen.SkillDetail,
-        Screen.Workspaces, is Screen.WorkspaceDetail, is Screen.WorkspaceSshEditor,
-        is Screen.WorkspaceFileEditor, Screen.Backup, Screen.Log, Screen.QuickStart, Screen.Debug ->
-            childHost?.isSettingsWindow == true || Screen.Setting in backStack
-
-        else -> false
     }
 
     fun navigate(screen: Screen, builder: NavigateOptionsBuilder.() -> Unit = {}) {
@@ -71,8 +48,8 @@ class Navigator(
         backStack.add(screen)
     }
 
-    /** [Screen.Home] 固定在栈底，聊天页压在它上面；独立聊天窗口只有自己的下钻栈 */
-    val isImMode: Boolean get() = chatWindow || backStack.firstOrNull() == Screen.Home
+    /** [Screen.Home] 固定在栈底，聊天页压在它上面 */
+    val isImMode: Boolean get() = backStack.firstOrNull() == Screen.Home
 
     /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
     val currentChat: Screen.Chat? get() = backStack.lastOrNull() as? Screen.Chat

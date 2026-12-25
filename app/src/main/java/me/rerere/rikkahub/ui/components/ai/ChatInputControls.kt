@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,111 +11,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowUp02
-import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.appButtonShadow
-
-@Composable
-internal fun SendButton(
-    showStop: Boolean,
-    saving: Boolean,
-    empty: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = when {
-        LocalFullWidthComponents.current -> RoundedCornerShape(0.dp)
-        else -> CircleShape
-    }
-    val containerColor = when {
-        showStop -> MaterialTheme.colorScheme.errorContainer
-        empty -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val contentColor = when {
-        showStop -> MaterialTheme.colorScheme.onErrorContainer
-        empty -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        else -> MaterialTheme.colorScheme.onPrimary
-    }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(30.dp)
-            .testTag("chat_send_button")
-            .clip(shape)
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                // 图标用 tint 单独设色，不会更新 LocalContentColor；涟漪也要跟随按钮前景色。
-                indication = ripple(color = contentColor),
-                enabled = showStop || !empty,
-                onClick = { if (!showStop) onClick() },
-                onLongClick = onLongClick,
-            )
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .appButtonShadow(shape, 2.dp),
-            shape = shape,
-            color = containerColor,
-            content = {},
-        )
-        Icon(
-            imageVector = if (saving) HugeIcons.Tick01 else if (showStop) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
-            contentDescription = stringResource(if (saving) R.string.chat_page_save else if (showStop) R.string.stop else R.string.send),
-            tint = contentColor,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-internal fun BackgroundTasksButton(
-    running: Int,
-    onClick: () -> Unit,
-) {
-    BadgedBox(
-        modifier = Modifier.padding(horizontal = 5.dp),
-        badge = {
-            Badge(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Text(running.toString()) }
-        },
-    ) {
-        ActionIconButton(onClick = onClick) {
-            Icon(
-                imageVector = HugeIcons.ComputerTerminal01,
-                contentDescription = stringResource(R.string.background_tasks_running, running),
-            )
-        }
-    }
-}
 
 @Composable
 internal fun ActionIconButton(

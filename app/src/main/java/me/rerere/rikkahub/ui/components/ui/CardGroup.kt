@@ -32,7 +32,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,15 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import me.rerere.rikkahub.ui.shape.withInterpolatableCorners
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 
 private val CardGroupCorner = 20.dp
 private val CardGroupInnerCorner = 4.dp
@@ -274,7 +270,7 @@ fun CardGroupIcon(
         targetValue = contentColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    val shape = if (LocalSettingsCards.current) gridIconShape(icon.name.hashCode()).toShape() else CircleShape
+    val shape = CircleShape
     Box(
         modifier = modifier
             .size(40.dp)
@@ -319,8 +315,7 @@ private fun CardGroupFormItem(
     count: Int,
     index: Int,
 ) {
-    val cards = LocalSettingsCards.current
-    val shape = subpageCardShape(cardGroupItemShape(index, count))
+    val shape = cardGroupItemShape(index, count)
     val colors = CustomColors.listItemColors
     Surface(
         modifier = item.modifier.fillMaxWidth(),
@@ -345,8 +340,7 @@ private fun CardGroupFormItem(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         item.headlineContent?.let { headline ->
-                            val type = MaterialTheme.typography
-                            ProvideTextStyle(if (cards) type.titleMediumEmphasized else type.bodyLarge, headline)
+                            ProvideTextStyle(MaterialTheme.typography.bodyLarge, headline)
                         }
                         item.supportingContent?.let { supporting ->
                             CompositionLocalProvider(
@@ -395,24 +389,11 @@ private fun MaskReveal(
 }
 
 @Composable
-internal fun cardGroupGap(): Dp = if (LocalSettingsCards.current) GridCardGap else ListItemDefaults.SegmentedGap
+internal fun cardGroupGap(): Dp = ListItemDefaults.SegmentedGap
 
 @Composable
-internal fun cardGroupShapes(index: Int, count: Int): ListItemShapes {
-    return if (LocalSettingsCards.current) {
-        // 仍由 M3 处理长按、焦点和按压动画，圆角与首页卡片一致。
-        ListItemDefaults.shapes(
-            shape = GridCardShape,
-            selectedShape = GridCardShape,
-            pressedShape = RoundedCornerShape(GridCardPressedCorner),
-            focusedShape = GridCardShape,
-            hoveredShape = GridCardShape,
-            draggedShape = GridCardShape,
-        )
-    } else {
-        ListItemDefaults.segmentedShapes(index = index, count = count)
-    }
-}
+internal fun cardGroupShapes(index: Int, count: Int): ListItemShapes =
+    ListItemDefaults.segmentedShapes(index = index, count = count)
 
 @Composable
 private fun CardGroupListItem(
@@ -420,7 +401,6 @@ private fun CardGroupListItem(
     count: Int,
     index: Int,
 ) {
-    val cards = LocalSettingsCards.current
     val base = cardGroupShapes(index, count)
     val prototype = MaterialTheme.shapes.large
     val shapes = remember(base, prototype) { base.withInterpolatableCorners(prototype) }
@@ -440,11 +420,7 @@ private fun CardGroupListItem(
         onLongClick = item.onLongClick,
         interactionSource = interactionSource,
         content = {
-            if (cards) {
-                ProvideTextStyle(MaterialTheme.typography.titleMediumEmphasized) { item.headlineContent?.invoke() }
-            } else {
-                item.headlineContent?.invoke()
-            }
+            item.headlineContent?.invoke()
         },
     )
 }
@@ -457,7 +433,6 @@ fun CardGroup(
 ) {
     val scope = CardGroupScopeImpl()
     scope.content()
-    val cards = LocalSettingsCards.current
     val gap = cardGroupGap()
 
     // 卡片高度不在这里做动画：整卡 animateContentSize 会把不相关的行一起拉伸。
@@ -467,7 +442,7 @@ fun CardGroup(
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 ProvideTextStyle(MaterialTheme.typography.titleSmallEmphasized) {
                     val label = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-                    Box(modifier = if (cards) label.semantics { heading() } else label) {
+                    Box(modifier = label) {
                         title()
                     }
                 }

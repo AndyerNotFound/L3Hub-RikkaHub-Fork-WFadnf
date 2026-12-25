@@ -171,7 +171,6 @@ fun AssistantDetailPage(id: String, fromHomeCard: Boolean) {
                         HugeIcons.Clock01,
                     ) { navController.navigate(Screen.AssistantHeartbeat(id)) },
                     section = SettingsSection.Models,
-                    shapeOffset = 2,
                 )
             }
 
@@ -183,7 +182,6 @@ fun AssistantDetailPage(id: String, fromHomeCard: Boolean) {
                         HugeIcons.Code,
                     ) { navController.navigate(Screen.AssistantRequest(id)) },
                     section = SettingsSection.Data,
-                    shapeOffset = 7,
                 )
             }
         }

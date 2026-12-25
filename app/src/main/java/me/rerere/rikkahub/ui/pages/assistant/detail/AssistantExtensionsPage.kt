@@ -9,7 +9,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
@@ -33,7 +32,6 @@ import me.rerere.rikkahub.ui.components.ui.ExtensionTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -48,8 +46,7 @@ fun AssistantExtensionsPage(id: String) {
     val pagerState = rememberPagerState { ExtensionTab.entries.size }
     val listPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp + FabStripHeight)
     val listColors = ListItemDefaults.segmentedColors(
-        containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-        else CustomColors.listItemColors.containerColor,
+        containerColor = CustomColors.listItemColors.containerColor,
     )
 
     Scaffold(

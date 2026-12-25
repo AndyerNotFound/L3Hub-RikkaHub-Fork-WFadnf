@@ -26,7 +26,6 @@ import me.rerere.rikkahub.ui.components.fab.FabStripHeight
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
-import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.LocalTextStyle
@@ -80,7 +79,6 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantAffectScope
 import me.rerere.rikkahub.data.model.AssistantRegex
-import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.toMessageNode
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -524,7 +522,7 @@ private fun AssistantRegexCard(
     var showDeleteDialog by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = subpageCardShape(shape),
+        shape = shape,
         border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
     ) {

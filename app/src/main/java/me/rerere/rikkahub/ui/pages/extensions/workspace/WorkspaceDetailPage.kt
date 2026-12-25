@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,7 +113,6 @@ import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
-import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.style.Checkbox
@@ -1062,7 +1059,7 @@ private fun TransferProgressCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = subpageCardShape(RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
         border = subpageCardBorder(),
         color = CustomColors.listItemColors.containerColor,
     ) {
@@ -1115,7 +1112,7 @@ private fun WorkspaceFileItem(
             }
         }
     }
-    val shape = subpageCardShape(MaterialTheme.shapes.large)
+    val shape = MaterialTheme.shapes.large
     val containerColor by motionColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer

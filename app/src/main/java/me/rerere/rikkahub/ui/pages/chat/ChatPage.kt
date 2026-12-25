@@ -1,12 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import me.rerere.hugeicons.stroke.BubbleChat
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import kotlin.math.roundToInt
-import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
-import me.rerere.rikkahub.ui.components.message.usageTokenSpeed
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState

@@ -21,7 +21,6 @@ import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.Navigator
-import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +48,7 @@ class SettingsSubpageLayoutTest {
                     LocalSettings provides settings,
                 ) {
                     Box(Modifier.width(360.dp)) {
-                        SettingsSubpageTheme { SettingPreferencesPage() }
+                        SettingPreferencesPage()
                     }
                 }
             }

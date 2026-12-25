@@ -69,12 +69,10 @@ import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.setting.components.PresetThemeButtonGroup
-import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -154,10 +152,7 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .subpageCardFrame(RoundedCornerShape(20.dp))
-                                .background(
-                                    if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-                                    else CustomColors.listItemColors.containerColor
-                                )
+                                .background(CustomColors.listItemColors.containerColor)
                         ) {
                             PresetThemeButtonGroup(
                                 themeId = settings.themeId,

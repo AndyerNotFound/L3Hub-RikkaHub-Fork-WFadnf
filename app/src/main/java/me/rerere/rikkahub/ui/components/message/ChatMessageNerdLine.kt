@@ -309,12 +309,6 @@ private fun ConversationStatsSection(
     }
 }
 
-/** 最近一次请求的输出速度，和 Usage 看板里的 tok/s 一致 */
-fun UIMessage.usageTokenSpeed(): Float? {
-    if (usage == null) return null
-    return listOf(this).conversationNerdStats()?.tps
-}
-
 private data class UsageSegment(val label: String, val tokens: Int, val color: Color)
 
 /** 输入占用只分缓存命中和其余输入。输出在 Token 去向中单列。 */

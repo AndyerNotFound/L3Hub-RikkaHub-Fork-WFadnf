@@ -123,7 +123,6 @@ import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
 import me.rerere.rikkahub.ui.theme.LocalButtonShadow
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
-import me.rerere.rikkahub.ui.theme.SettingsSubpageTheme
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFadeEnter
 import me.rerere.rikkahub.ui.theme.rememberFadeExit
@@ -192,11 +191,6 @@ open class RouteActivity : ComponentActivity() {
     private var navStack: MutableList<NavKey>? = null
     private val pendingIntents = ArrayDeque<Intent>()
 
-    protected fun replaceChatRoot(chat: Screen.Chat) {
-        val stack = navStack ?: return
-        Navigator(stack).clearAndNavigate(chat)
-    }
-
     // Volume key listener registry — last registered handler wins
     internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
 
@@ -224,8 +218,8 @@ open class RouteActivity : ComponentActivity() {
             finish()
             return
         }
-        // 单栏聊天和设置容器窗口也可以继续打开下一级共享元素窗口。
-        if (childHost == null || childHost.isSettingsHomeWindow || childHost.root is Screen.Chat) {
+        // 设置容器窗口也可以继续打开下一级共享元素窗口。
+        if (childHost == null || childHost.isSettingsHomeWindow) {
             setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
             window.exitTransition = null
             window.reenterTransition = null
@@ -625,13 +619,8 @@ open class RouteActivity : ComponentActivity() {
                                     }
                                     NavEntry<NavKey>(screen, metadata = metadata) {
                                         // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
-                                        val settingsPage = remember(navigator, screen) { navigator.isSettingsSubpage(screen) }
                                         CompositionLocalProvider(LocalFabRoute provides screen) {
-                                            if (settingsPage) {
-                                                SettingsSubpageTheme { ScreenContent(screen) }
-                                            } else {
-                                                ScreenContent(screen)
-                                            }
+                                            ScreenContent(screen)
                                         }
                                     }
                                 },
@@ -640,7 +629,7 @@ open class RouteActivity : ComponentActivity() {
                         }
                     }
                     // 各宿主在自己的页面内绘制，不再通过全局窗口标签互相替换。
-                    if (childHost == null || childHost.root is Screen.Chat) {
+                    if (childHost == null) {
                         TTSController(modifier = Modifier.matchParentSize())
                     }
                     AppFabHost(appFab, hidden = fabHider.hidden)

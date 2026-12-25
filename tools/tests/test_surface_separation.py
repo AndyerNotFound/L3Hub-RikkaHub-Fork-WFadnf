@@ -83,10 +83,10 @@ class SurfaceSeparationGuardsTest(unittest.TestCase):
             self.assertNotIn('Modifier.border(border, GridCardShape)', text)
             self.assertIn('subpageCardBorder(containerColor = colors.containerColor)', text)
 
-        # SettingsCards.kt guard contract stays untouched (LocalSettingsCards false, no LocalUiSlots).
-        cards_kt = (THEME / 'SettingsCards.kt').read_text(encoding='utf-8')
-        self.assertIn('LocalSettingsCards provides false', cards_kt)
-        self.assertNotIn('LocalUiSlots', cards_kt)
+        # 旧设置首页与 LocalSettingsCards 分支已经移除，子页统一使用普通列表布局。
+        self.assertFalse((THEME / 'SettingsCards.kt').exists())
+        self.assertNotIn('LocalSettingsCards', (MAIN / 'components/ui/CardGroup.kt').read_text(encoding='utf-8'))
+        self.assertNotIn('LocalSettingsCards', (MAIN / 'pages/setting/SettingsLinks.kt').read_text(encoding='utf-8'))
 
     def test_all_preset_schemes_separate_card_row_and_inner_controls(self):
         presets_dir = THEME / 'presets'

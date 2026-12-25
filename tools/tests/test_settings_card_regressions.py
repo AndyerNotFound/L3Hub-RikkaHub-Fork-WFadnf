@@ -12,23 +12,12 @@ TEST_UI = ROOT / "app/src/test/java/me/rerere/rikkahub/ui"
 
 
 class SettingsCardRegressionsTest(unittest.TestCase):
-    def test_transition_snapshot_does_not_own_the_touch_stream(self):
-        source_path = UI / "pages/setting/SettingsCardSource.kt"
-        self.assertTrue(source_path.is_file(), "A drawing-only transition source is required")
-        source = source_path.read_text(encoding="utf-8")
-        self.assertRegex(source, r"override fun dispatchTouchEvent\([^)]*\)\s*=\s*false")
-        self.assertIn("AbstractComposeView", source)
-        self.assertIn("Surface(", source)
-        self.assertIn("onClick = { onClick(source.value) }", source)
-        self.assertIn("transitionName = transitionName", source)
-        self.assertIn("disposeComposition()", source)
-
     def test_source_window_does_not_reanimate_the_returning_card(self):
         source = (UI.parent / "RouteActivity.kt").read_text(encoding="utf-8")
         main_window = source.split("if (childHost == null ||", 1)[1].split("if (childHost == null) {", 1)[0]
         self.assertIn("childHost.isSettingsHomeWindow", main_window)
         self.assertNotIn("childHost.root == Screen.Setting", main_window)
-        self.assertIn("childHost.root is Screen.Chat", main_window)
+        self.assertNotIn("childHost.root is Screen.Chat", main_window)
         self.assertIn("setExitSharedElementCallback", main_window)
         self.assertIn("window.sharedElementReenterTransition = null", main_window)
         self.assertIn("window.sharedElementsUseOverlay = false", main_window)
@@ -44,14 +33,14 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("finishAfterTransition()", source)
 
     def test_homepage_grid_does_not_restyle_settings_subpages(self):
-        source = (UI / "theme/SettingsCards.kt").read_text(encoding="utf-8")
-        self.assertIn("LocalSettingsCards provides false", source)
-        self.assertNotIn("settingsCardLayout", source)
-        self.assertNotIn("LocalUiSlots", source)
+        self.assertFalse((UI / "theme/SettingsCards.kt").exists())
+        self.assertFalse((UI / "pages/setting/SettingsCardSource.kt").exists())
+        self.assertFalse((UI / "pages/setting/SettingsGrid.kt").exists())
 
         settings = (ROOT / "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingsLinks.kt")
         links = settings.read_text(encoding="utf-8")
-        self.assertIn("if (LocalSettingsCards.current)", links)
+        self.assertNotIn("LocalSettingsCards", links)
+        self.assertNotIn("SettingsGridCard", links)
         self.assertIn("CardGroup(title =", links)
 
     def test_settings_home_is_removed_and_assistant_management_stays_a_list(self):
@@ -126,11 +115,6 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertRegex(render, r"items\.forEachIndexed\s*\{\s*index, item\s*->\s*key\(index\)")
 
     def test_runtime_tests_cover_touch_and_intermediate_animation_frames(self):
-        grid = (TEST_UI / "pages/setting/SettingsGridScrollTest.kt").read_text(encoding="utf-8")
-        self.assertIn("performTouchInput", grid)
-        self.assertIn("swipe(", grid)
-        self.assertIn("canScrollForward", grid)
-        self.assertIn("transitionName", grid)
         reveal = (TEST_UI / "components/ui/CardGroupRevealTest.kt").read_text(encoding="utf-8")
         self.assertIn("MotionScheme.expressive()", reveal)
         self.assertIn("advanceTimeByFrame()", reveal)

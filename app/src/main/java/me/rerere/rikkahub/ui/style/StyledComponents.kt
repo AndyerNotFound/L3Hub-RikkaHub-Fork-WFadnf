@@ -36,7 +36,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -45,11 +44,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import me.rerere.rikkahub.ui.components.ui.glassSwitchColors
-import me.rerere.rikkahub.ui.components.ui.pressedGridCardShape
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
-import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseHorizontal
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.ui.components.SeparateWindowContent
 
 /**
@@ -240,7 +236,7 @@ fun Card(
 ) {
     androidx.compose.material3.Card(
         modifier = modifier,
-        shape = subpageCardShape(shape),
+        shape = shape,
         colors = colors,
         elevation = elevation,
         border = border ?: subpageCardBorder(colors.containerColor),
@@ -260,17 +256,15 @@ fun Card(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val cards = LocalSettingsCards.current
-    val source = interactionSource ?: if (cards) remember { MutableInteractionSource() } else null
     androidx.compose.material3.Card(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = if (cards && source != null) pressedGridCardShape(source) else shape,
+        shape = shape,
         colors = colors,
         elevation = elevation,
         border = border ?: subpageCardBorder(colors.containerColor),
-        interactionSource = source,
+        interactionSource = interactionSource,
         content = content,
     )
 }

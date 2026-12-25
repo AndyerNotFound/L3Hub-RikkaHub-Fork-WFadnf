@@ -33,20 +33,4 @@ class ChatPageViewTest {
     fun singlePaneRestoresInlineTree() {
         assertEquals(ChatPageView.TaskTree, ChatPageView.TaskTree.forLayout(threePane = false))
     }
-
-    @Test
-    fun treeBoundaryUsesOnlyUnconsumedDistanceAndClampsToPage() {
-        assertEquals(0.75f, treeEdgeProgress(1f, 100f, 400f), 0.001f)
-        assertEquals(1f, treeEdgeProgress(0.75f, -200f, 400f), 0.001f)
-        assertEquals(0f, treeEdgeProgress(0.75f, 500f, 400f), 0.001f)
-    }
-
-    @Test
-    fun treeReleaseUsesDistanceUnlessFlingOrCancelled() {
-        assertEquals(true, settlePreview(true, true, 0f, 400f, 0.8f))
-        assertEquals(false, settlePreview(true, true, 0f, 400f, 0.2f))
-        assertEquals(false, settlePreview(true, true, -500f, 400f, 0.9f))
-        assertEquals(true, settlePreview(true, true, 500f, 400f, 0.1f))
-        assertEquals(true, settlePreview(true, false, -500f, 400f, 0.1f))
-    }
 }

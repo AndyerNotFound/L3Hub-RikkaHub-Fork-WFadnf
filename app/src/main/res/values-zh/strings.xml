@@ -5,11 +5,9 @@
   <string name="about_page_system">系统</string>
   <string name="about_page_title">关于</string>
   <string name="about_page_version">版本</string>
-  <string name="about_page_website">官网</string>
   <string name="add">添加</string>
   <string name="app_name">LWA</string>
   <string name="asr_button_content_description">语音识别</string>
-  <string name="asr_button_stop">停止</string>
   <string name="assistant_detail_basic_desc">配置名称、头像、模型和参数</string>
   <string name="assistant_detail_extensions_desc">管理提示词注入、世界书和技能等扩展</string>
   <string name="assistant_detail_local_tools_desc">启用本地工具（如 JavaScript 引擎）</string>
@@ -34,7 +32,6 @@
   <string name="assistant_importer_read_json_failed">读取JSON失败</string>
   <string name="assistant_importer_unsupported_file_type">不支持的文件类型: %s</string>
   <string name="assistant_importer_unsupported_spec">不支持的规格: %s</string>
-  <string name="assistant_page_actions">操作</string>
   <string name="assistant_page_add">添加</string>
   <string name="assistant_page_add_body">添加 Body</string>
   <string name="assistant_page_add_header">添加 Header</string>
@@ -44,20 +41,16 @@
   <string name="assistant_page_background_opacity">背景透明度</string>
   <string name="assistant_page_background_opacity_desc">调整聊天背景图显示透明度</string>
   <string name="assistant_page_background_opacity_value">透明度：%1$d%%</string>
-  <string name="assistant_page_balanced">平衡</string>
   <string name="assistant_page_body_key">Body Key</string>
   <string name="assistant_page_body_value">Body 值 (JSON)</string>
   <string name="assistant_page_cancel">取消</string>
   <string name="assistant_page_change_background">更换背景图片</string>
-  <string name="assistant_page_chaotic">混乱 (危险)</string>
   <string name="assistant_page_chat_background">聊天背景</string>
   <string name="assistant_page_chat_background_desc">设置助手聊天页面的背景图片</string>
   <string name="assistant_page_chat_model">聊天模型</string>
   <string name="assistant_page_chat_model_desc">设置助手的默认聊天模型，如果不设置，则使用全局默认聊天模型</string>
   <string name="assistant_page_clone">复制</string>
   <string name="assistant_page_confirm">确定</string>
-  <string name="assistant_page_creative">创造</string>
-  <string name="assistant_page_current_assistant">当前助手</string>
   <string name="assistant_page_custom_bodies">自定义 Body</string>
   <string name="assistant_page_custom_headers">自定义 Headers</string>
   <string name="assistant_page_default_assistant">默认助手</string>
@@ -120,7 +113,6 @@
   <string name="assistant_page_select_video">从相册选择视频</string>
   <string name="assistant_page_stream_output">流式输出</string>
   <string name="assistant_page_stream_output_desc">是否启用消息的流式输出</string>
-  <string name="assistant_page_strict">严谨</string>
   <string name="assistant_page_system_prompt">系统提示词</string>
   <string name="assistant_page_tab_basic">基础设定</string>
   <string name="assistant_page_tab_extensions">扩展管理</string>
@@ -143,7 +135,6 @@
   <string name="assistant_page_time_reminder_desc">在间隔较大的消息前自动插入时间提醒，帮助 AI 理解对话间隔</string>
   <string name="assistant_page_title">助手设置</string>
   <string name="assistant_page_top_p">Top P</string>
-  <string name="assistant_page_top_p_value">Top P: %s</string>
   <string name="assistant_page_top_p_warning">请不要修改此值, 除非你知道自己在做什么</string>
   <string name="assistant_page_top_k">Top K</string>
   <string name="assistant_page_top_k_warning">只从概率最高的 K 个 token 中采样；并非所有提供商都支持该参数</string>
@@ -154,8 +145,6 @@
   <string name="avatar_change_avatar">更换头像</string>
   <string name="avatar_input_url">输入链接</string>
   <string name="avatar_pick_emoji">选择表情</string>
-  <string name="avatar_pick_image">选择图片</string>
-  <string name="avatar_pick_video">选择视频</string>
   <string name="avatar_reset">重置</string>
   <string name="avatar_url_confirm">确认</string>
   <string name="avatar_url_dialog_title">输入图片链接</string>
@@ -248,9 +237,6 @@
   <string name="backup_page_webdav_backup">WebDAV备份</string>
   <string name="backup_page_webdav_backup_files">WebDav备份文件列表</string>
   <string name="backup_page_webdav_server_address">WebDAV 服务器地址</string>
-  <string name="built_in_search_description">是否启用模型内置的搜索功能</string>
-  <string name="built_in_search_title">模型内置搜索</string>
-  <string name="calculating">计算中...</string>
   <string name="cancel">取消</string>
   <string name="cancel_edit">取消编辑</string>
   <string name="chain_of_thought_collapse">收起</string>
@@ -283,7 +269,6 @@
   <string name="chat_message_tool_search_prefix">搜索: %1$s</string>
   <string name="chat_message_tool_search_results_count">共 %1$d 条结果</string>
   <string name="chat_message_tool_search_web">搜索网页: %1$s</string>
-  <string name="chat_message_tool_submit">提交</string>
   <string name="chat_message_tool_await_sub_agent">等待子代理</string>
   <string name="chat_message_tool_conversation_read">读取对话</string>
   <string name="chat_message_tool_eval_javascript">执行 JavaScript</string>
@@ -317,7 +302,6 @@
   <string name="chat_page_video_recognition_failed">视频识别失败</string>
   <string name="chat_page_context_limit_reached">Input 已达上限，请压缩历史或新建对话</string>
   <string name="chat_page_context_meter_absolute">%1$s / %2$s</string>
-  <string name="chat_page_context_meter_max">MAX</string>
   <string name="chat_page_conversation_system_prompt">对话系统提示</string>
   <string name="chat_page_conversation_system_prompt_clear">清除</string>
   <string name="chat_page_conversation_system_prompt_hint">覆盖此对话的助手系统提示</string>
@@ -385,9 +369,7 @@
   <string name="chat_page_dismiss_error">关闭错误</string>
   <string name="chat_page_edit_nickname">编辑昵称</string>
   <string name="chat_page_edit_title">编辑标题</string>
-  <string name="chat_page_edit_title_warning">请先聊天再编辑标题吧</string>
   <string name="chat_page_export_format">导出格式</string>
-  <string name="chat_page_export_image">导出为图片</string>
   <string name="chat_page_export_image_desc">将对话导出为PNG图片</string>
   <string name="chat_page_export_include_reasoning">导出思维过程</string>
   <string name="chat_page_export_image_expand_reasoning">展开思维过程</string>
@@ -400,7 +382,6 @@
   <string name="chat_page_menu_ai_translator">AI翻译</string>
   <string name="chat_page_menu_image_generation">图像生成</string>
   <string name="chat_page_message_count">%d 条消息</string>
-  <string name="chat_page_move_to_assistant">移至助手</string>
   <string name="chat_page_new_chat">新聊天</string>
   <string name="chat_page_new_message">新消息</string>
   <string name="chat_page_nickname_placeholder">请输入昵称</string>
@@ -495,16 +476,10 @@
   <string name="history_page_delete_all_conversations">删除全部对话</string>
   <string name="history_page_new_conversation">新对话</string>
   <string name="history_page_pin">置顶</string>
-  <string name="history_page_search">搜索</string>
   <string name="history_page_search_messages">搜索消息</string>
   <string name="history_page_title">聊天历史</string>
   <string name="history_page_undo">撤销</string>
   <string name="history_page_unpin">取消置顶</string>
-  <string name="imggen_page_aspect_ratio">图片比例</string>
-  <string name="imggen_page_aspect_ratio_desc">选择生成图片的宽高比</string>
-  <string name="imggen_page_aspect_ratio_landscape">16:9 横屏</string>
-  <string name="imggen_page_aspect_ratio_portrait">9:16 竖屏</string>
-  <string name="imggen_page_aspect_ratio_square">1:1 正方形</string>
   <string name="imggen_page_cancel">取消</string>
   <string name="imggen_page_cancel_generation_message">您确定要取消图片生成吗？</string>
   <string name="imggen_page_cancel_generation_title">取消生成</string>
@@ -515,8 +490,6 @@
   <string name="imggen_page_generation_count">生成数量</string>
   <string name="imggen_page_generation_count_desc">每次生成的图片数量</string>
   <string name="imggen_page_image_saved_success">图片已保存到相册</string>
-  <string name="imggen_page_model_selection">模型选择</string>
-  <string name="imggen_page_model_selection_desc">选择用于图片生成的AI模型</string>
   <string name="imggen_page_no_generated_images">暂无生成的图片</string>
   <string name="imggen_page_prompt_placeholder">描述您想要生成的图片...</string>
   <string name="imggen_page_save">保存</string>
@@ -538,7 +511,6 @@
   <string name="mcp_status_connected">已连接</string>
   <string name="mcp_status_connecting">连接中</string>
   <string name="mcp_status_disconnected">已断开</string>
-  <string name="menu">菜单</string>
   <string name="menu_page_afternoon_greeting">下午好\uD83D\uDC4B</string>
   <string name="menu_page_evening_greeting">晚上好\uD83D\uDC4B</string>
   <string name="menu_page_morning_greeting">早上好\uD83D\uDC4B</string>
@@ -548,7 +520,6 @@
   <string name="mermaid_export_success">导出成功</string>
   <string name="model_list_favorite">收藏</string>
   <string name="model_list_no_providers">没有可用AI提供商, 请在设置添加</string>
-  <string name="model_list_search_placeholder">输入模型名称搜索</string>
   <string name="model_list_select_model">选择模型</string>
   <string name="more_options">更多选项</string>
   <string name="no_text_content_to_copy">暂无可复制的文本内容</string>
@@ -579,10 +550,8 @@
   <string name="permission_microphone_desc">需要麦克风权限以进行语音识别</string>
   <string name="permission_notification">通知</string>
   <string name="permission_notification_desc">发送通知</string>
-  <string name="permission_notification_card_desc">允许通知，以便在通知栏查看 AI 生成、Web 服务器等后台任务的进度</string>
   <string name="permission_permanently_denied">已永久拒绝</string>
   <string name="permission_required">必需</string>
-  <string name="photo">照片</string>
   <string name="pin_chat">置顶聊天</string>
   <string name="pinned_chats">置顶聊天</string>
   <string name="placeholder_char">助手名称</string>
@@ -607,7 +576,6 @@
   <string name="prompt_page_delete">删除</string>
   <string name="prompt_page_description">描述</string>
   <string name="prompt_page_disabled">已禁用</string>
-  <string name="prompt_page_edit">编辑</string>
   <string name="prompt_page_edit_entry">编辑条目</string>
   <string name="prompt_page_edit_lorebook">编辑世界书</string>
   <string name="prompt_page_edit_mode_injection">编辑模式注入</string>
@@ -651,17 +619,11 @@
   <string name="quick_messages_page_empty_title">无快速消息</string>
   <string name="quick_messages_page_untitled">无标题</string>
   <string name="reasoning_auto">自动</string>
-  <string name="reasoning_auto_desc">让模型自动决定推理级别。</string>
-  <string name="reasoning_custom">自定义推理预算</string>
   <string name="reasoning_heavy">高</string>
-  <string name="reasoning_heavy_desc">模型将使用大量推理来回答问题。</string>
   <string name="reasoning_light">低</string>
-  <string name="reasoning_light_desc">模型将使用少量推理来回答问题。</string>
   <string name="reasoning_medium">中等</string>
-  <string name="reasoning_medium_desc">模型将使用更多推理来回答问题。</string>
   <string name="reasoning_minimal">极简</string>
   <string name="reasoning_off">关闭</string>
-  <string name="reasoning_off_desc">关闭推理功能，模型将直接回答问题。</string>
   <string name="reasoning_picker_hint">并非所有模型都支持深度调整。请参考模型和提供商文档。</string>
   <string name="reasoning_picker_model">模型</string>
   <string name="reasoning_picker_title">调整思考深度</string>
@@ -669,8 +631,6 @@
   <string name="continue_generation">继续生成</string>
   <string name="regenerate">重新生成</string>
   <string name="regenerate_confirm_message">确定要重新生成此消息吗？此消息下方所有消息会被清理</string>
-  <string name="render_with_webview">网页视图渲染</string>
-  <string name="rikkahub_provider_description">官方免费 AI 服务，使用用户赞助资金为新用户提供部分免费模型作为备用，无需 API 密钥。有严格速率限制，如已购买自有服务商，请尽量使用自有服务商。</string>
   <string name="safe_mode_assistants">助手</string>
   <string name="safe_mode_copy">复制</string>
   <string name="safe_mode_crash_report">崩溃报告</string>
@@ -726,7 +686,6 @@
   <string name="search_picker_selected_count">已选择 %1$d 个提供商</string>
   <string name="search_picker_done">完成</string>
   <string name="search_picker_select_provider">选择搜索服务商</string>
-  <string name="search_picker_turn_off">关闭搜索</string>
   <string name="select_and_copy">选择复制</string>
   <string name="send">发送</string>
   <string name="setting_asr_configure_api_key">API密钥</string>
@@ -823,8 +782,6 @@
   <string name="setting_display_page_custom_font_move_up">上移</string>
   <string name="setting_display_page_custom_font_remove">移除自定义字体</string>
   <string name="setting_display_page_custom_font_title">自定义字体</string>
-  <string name="setting_display_page_enable_blur_effect_desc">在聊天输入栏启用模糊效果</string>
-  <string name="setting_display_page_enable_blur_effect_title">启用模糊效果</string>
   <string name="setting_display_page_enable_latex_rendering_desc">使用 LaTeX 语法渲染数学表达式和公式</string>
   <string name="setting_display_page_enable_latex_rendering_title">启用 LaTeX 渲染</string>
   <string name="setting_display_page_enable_message_generation_haptic_effect_desc">消息生成时启用触觉反馈效果</string>
@@ -892,7 +849,6 @@
   <string name="setting_display_page_show_user_avatar_title">显示用户头像</string>
   <string name="setting_display_page_skip_crop_image_desc">导入图片或拍照后跳过裁剪界面</string>
   <string name="setting_display_page_skip_crop_image_title">跳过图片编辑</string>
-  <string name="setting_display_page_title">显示设置</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">启用后，TTS 仅朗读引号（包括\" \"、\' \'、“”、‘’、「」、『』）内的内容</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS仅朗读引用内容</string>
   <string name="setting_display_page_tts_read_outside_brackets_desc">启用后，TTS将不朗读括号内的内容</string>
@@ -903,7 +859,6 @@
   <string name="setting_files_page_cancel_action">取消</string>
   <string name="setting_files_page_clean_action">清理</string>
   <string name="setting_files_page_clean_all">全部文件</string>
-  <string name="setting_files_page_clean_confirmation">将永久删除此分类中的全部文件，此操作无法撤销。</string>
   <string name="setting_files_page_clean_content_description">清理文件</string>
   <string name="setting_files_page_clean_failed_toast">部分文件清理失败</string>
   <string name="setting_files_page_clean_older_than_days">%1$d 天前</string>
@@ -966,21 +921,14 @@
   <string name="setting_model_image_send_quality_desc">0 为无损编码，1–100 为 WebP 有损质量。仍受图片尺寸上限约束。</string>
   <string name="setting_model_page_ocr_model_missing">所选模型不支持图片输入，无法用于图像识别</string>
   <string name="setting_model_page_ocr_prompt_vars">无变量：图片会单独发送给模型</string>
-  <string name="setting_model_page_prompt">提示词</string>
   <string name="setting_model_page_reset_to_default">重置为默认</string>
-  <string name="setting_model_page_suggestion_model">聊天建议模型</string>
-  <string name="setting_model_page_suggestion_model_desc">用于生成聊天建议的模型。未设置时使用快速模型</string>
   <string name="setting_model_page_suggestion_prompt_vars">变量: 对话内容: {content}, 语言: {locale}</string>
   <string name="setting_model_page_title">模型设置</string>
-  <string name="setting_model_page_title_model">标题总结模型</string>
-  <string name="setting_model_page_title_model_desc">用于总结对话标题的模型。未设置时使用快速模型</string>
   <string name="setting_model_page_translate_model">翻译模型</string>
   <string name="setting_model_page_translate_model_desc">用于翻译功能的模型</string>
   <string name="setting_model_page_translate_prompt_vars">变量: 原始文本: {source_text}, 目标语言: {target_lang}</string>
   <string name="setting_page_about">关于</string>
-  <string name="setting_page_about_desc">关于本APP</string>
   <string name="setting_page_assistant">助手</string>
-  <string name="setting_page_assistant_desc">设置个性化助手 (智能体)</string>
   <string name="setting_page_built_in_tools">内置工具</string>
   <string name="setting_page_built_in_tools_desc">选择模型支持的内置工具, 这些工具直接由API内置，无需APP提供，当前这个功能仅支持Gemini官方API。</string>
   <string name="setting_page_built_in_tools_image_generation">图像生成</string>
@@ -990,26 +938,16 @@
   <string name="setting_page_built_in_tools_url_context">URL 上下文</string>
   <string name="setting_page_built_in_tools_url_context_desc">启用 URL 内容处理</string>
   <string name="setting_page_chat_storage">存储管理</string>
-  <string name="setting_page_chat_storage_desc">%1$d 个文件，%2$.2f MB</string>
   <string name="setting_page_code_display_settings">代码显示</string>
   <string name="setting_page_color_mode">颜色模式</string>
   <string name="setting_page_color_mode_dark">深色</string>
   <string name="setting_page_color_mode_light">浅色</string>
   <string name="setting_page_color_mode_system">跟随系统</string>
   <string name="setting_page_config">配置</string>
-  <string name="setting_page_config_api_desc">你还没有配置API和模型，请先配置</string>
-  <string name="setting_page_config_api_title">请配置API和模型</string>
   <string name="setting_page_data_backup">数据备份</string>
-  <string name="setting_page_data_backup_desc">备份和恢复应用数据</string>
-  <string name="setting_page_data_settings">数据设置</string>
   <string name="setting_page_default_model">默认模型和提示词</string>
-  <string name="setting_page_default_model_desc">设置各个功能的默认模型</string>
-  <string name="setting_page_display_setting">显示设置</string>
-  <string name="setting_page_display_setting_desc">管理显示设置</string>
   <string name="setting_page_documentation">使用文档</string>
-  <string name="setting_page_documentation_desc">查看应用使用说明和帮助文档</string>
   <string name="setting_page_donate">赞助</string>
-  <string name="setting_page_donate_desc">如果你喜欢这个应用，请赞助作者的工作</string>
   <string name="launcher_icon">桌面图标</string>
   <string name="launcher_icon_light">浅色</string>
   <string name="launcher_icon_dark">深色</string>
@@ -1017,13 +955,8 @@
   <string name="setting_page_dynamic_color">动态颜色</string>
   <string name="setting_page_dynamic_color_desc">是否基于壁纸动态生成 app 主题配色</string>
   <string name="setting_page_extensions">扩展管理</string>
-  <string name="setting_page_extensions_desc">管理提示词注入、技能等扩展</string>
-  <string name="setting_page_general_settings">通用设置</string>
-  <string name="setting_page_interaction_notification_settings">互动与通知</string>
   <string name="setting_page_mcp">MCP</string>
-  <string name="setting_page_mcp_desc">配置MCP服务器</string>
   <string name="setting_page_tool_override">工具覆写</string>
-  <string name="setting_page_tool_override_desc">查看并覆写工具定义与工具说明</string>
   <string name="tool_override_page_intro">工具定义与说明会原样发送给模型。覆写后以自定义内容为准，应用更新、MCP 重新同步或动态内容变化都不会再改写它；需要时可在工具详情里恢复默认。</string>
   <string name="tool_override_page_loading">正在读取工具</string>
   <string name="tool_override_page_empty">当前没有可覆写的工具</string>
@@ -1061,31 +994,20 @@
   <string name="tool_override_saved">已保存工具覆写</string>
   <string name="tool_override_reset_done">已恢复默认工具内容</string>
   <string name="setting_page_message_display_settings">消息显示</string>
-  <string name="setting_page_model_and_services">模型与服务</string>
-  <string name="setting_page_more">更多</string>
   <string name="setting_page_no_share_app">找不到分享应用</string>
   <string name="setting_page_providers">提供商</string>
-  <string name="setting_page_providers_desc">配置AI提供商</string>
   <string name="setting_page_request_logs">请求日志</string>
-  <string name="setting_page_request_logs_desc">查看 HTTP 请求日志</string>
   <string name="setting_page_search_add_provider">添加提供商</string>
   <string name="setting_page_search_common_options">通用选项</string>
   <string name="setting_page_search_config">配置</string>
-  <string name="setting_page_search_delete_provider">删除提供商</string>
   <string name="setting_page_search_result_size">结果数量</string>
   <string name="setting_page_search_service">搜索服务</string>
-  <string name="setting_page_search_service_desc">设置搜索服务</string>
   <string name="setting_page_search_test">测试搜索</string>
   <string name="setting_page_search_test_query_hint">输入测试查询…</string>
   <string name="setting_page_search_test_run">运行测试</string>
   <string name="setting_page_search_title">搜索服务</string>
   <string name="setting_page_share">分享</string>
-  <string name="setting_page_share_desc">分享本APP给朋友</string>
   <string name="setting_page_share_text">LWA - 开源安卓 AI 助手（RikkaHub 分支）\n\n项目地址：https://github.com/AndyerNotFound/L3Hub-RikkaHub-Fork-WFadnf</string>
-  <string name="setting_page_sponsor_alert_confirm">捐赠</string>
-  <string name="setting_page_sponsor_alert_desc">您已启动应用超过100次！如果您喜欢使用它，请考虑支持开发者。</string>
-  <string name="setting_page_sponsor_alert_dismiss">暂不</string>
-  <string name="setting_page_sponsor_alert_title">支持开发者</string>
   <string name="setting_page_theme_setting">主题</string>
   <string name="setting_page_theme_setting_desc">自定义应用配色方案</string>
   <string name="setting_theme_page_preset_themes">预设主题</string>
@@ -1307,14 +1229,12 @@
   <string name="setting_palette_page_copied">已复制到剪贴板</string>
   <string name="setting_palette_page_failed">文件读写失败</string>
   <string name="setting_page_tts_service">语音服务</string>
-  <string name="setting_page_tts_service_desc">配置语音合成与语音识别服务提供商</string>
   <string name="setting_page_tts_settings">TTS设置</string>
   <string name="setting_page_web_server">Web服务器</string>
   <string name="setting_page_web_server_address_note">地址说明</string>
   <string name="setting_page_web_server_address_note_desc">局域网地址：使用设备 WiFi IP，同一网络中的其他设备可访问。移动数据网络下不可用。
 本地地址：使用 localhost，仅限本设备访问。
 mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过名称访问，无需知道 IP。</string>
-  <string name="setting_page_web_server_desc">允许你通过网页访问 LWA</string>
   <string name="setting_page_web_server_error">错误</string>
   <string name="setting_page_web_server_jwt_enable">启用身份验证</string>
   <string name="setting_page_web_server_jwt_enable_desc">访问网页界面时需要密码验证</string>
@@ -1345,7 +1265,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_page_ssh_note_desc">SSH 密码即 Web 服务器访问密码，无需另行维护第二份令牌。用户名任意填写，l3hub 仅为示例。可用命令：help、conversations、models、send、tail、whoami、exit</string>
   <string name="notification_ssh_server_running">SSH 服务运行中</string>
   <string name="setting_provider_page_abilities">能力</string>
-  <string name="setting_provider_page_add">添加</string>
   <string name="setting_provider_page_add_model">添加模型</string>
   <string name="setting_provider_page_add_models_hint">点击下方按钮添加模型</string>
   <string name="setting_provider_page_add_new_model">添加新模型</string>
@@ -1416,13 +1335,11 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_page_provider_override_desc">为此特定模型配置自定义提供商设置。将从父提供商继承通用属性。</string>
   <string name="setting_provider_page_qr_decode_failed">解析二维码失败：%s</string>
   <string name="setting_provider_page_reasoning">推理</string>
-  <string name="setting_provider_page_response_api">Response API</string>
   <string name="setting_provider_page_response_api_warning">Response API是OpenAI新一代API，大部分提供商并不支持，如果你不知道这是什么，不要开启</string>
   <string name="setting_provider_page_save">保存</string>
   <string name="setting_provider_page_save_success">保存成功</string>
   <string name="setting_provider_page_scan_qr_code">扫描二维码</string>
   <string name="setting_provider_page_search_providers">搜索提供商</string>
-  <string name="setting_provider_page_recommend">推荐提供商</string>
   <string name="setting_provider_page_select_all">全选（%1$d）</string>
   <string name="setting_provider_page_select_from_gallery">从相册选择</string>
   <string name="setting_provider_page_service_account_email">服务账户邮箱</string>
@@ -1445,13 +1362,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_tts_page_base_url_placeholder">https://api.openai.com/v1</string>
   <string name="setting_tts_page_default_name">系统TTS</string>
   <string name="setting_tts_page_edit_provider">编辑提供商</string>
-  <string name="setting_tts_page_emotion">情感</string>
-  <string name="setting_tts_page_emotion_description">语音合成的情感风格</string>
   <string name="setting_tts_page_model">模型</string>
   <string name="setting_tts_page_model_description">要使用的TTS模型</string>
   <string name="setting_tts_page_model_placeholder_gemini">gemini-2.5-flash-preview-tts</string>
   <string name="setting_tts_page_model_placeholder_openai">gpt-4o-mini-tts</string>
-  <string name="setting_tts_page_more_options_content_description">更多选项</string>
   <string name="setting_tts_page_name">名称</string>
   <string name="setting_tts_page_name_description">此TTS提供商的自定义名称</string>
   <string name="setting_tts_page_name_placeholder">输入提供商名称</string>
@@ -1475,7 +1389,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_tts_page_speed">语速</string>
   <string name="setting_tts_page_speed_description">语音合成速度 (0.25 - 4.0)</string>
   <string name="setting_tts_page_test_text">你好，这是文字转语音测试。</string>
-  <string name="setting_tts_page_title">语音合成</string>
   <string name="setting_tts_page_voice">语音</string>
   <string name="setting_tts_page_voice_description">用于语音合成的声音</string>
   <string name="setting_tts_page_voice_id">语音 ID</string>
@@ -1517,7 +1430,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="skills_page_import_failed">导入失败：%s</string>
   <string name="skills_page_import_from_github">从 GitHub 导入</string>
   <string name="skills_page_import_success">技能已导入：%s</string>
-  <string name="skills_page_more_actions">更多操作</string>
   <string name="skills_page_name_error">找不到名称字段，请检查 frontmatter 格式</string>
   <string name="skills_page_paste_hint">粘贴完整的SKILL.md文件内容</string>
   <string name="skills_page_repo_url_hint">支持 /tree/branch 或子目录路径</string>
@@ -1550,7 +1462,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="tag_input_dialog_placeholder">请输入标签名称...</string>
   <string name="tag_input_dialog_tag_exists">该名称的标签已存在</string>
   <string name="tag_input_dialog_title">添加标签</string>
-  <string name="take_picture">拍照</string>
   <string name="test_tts">测试语音</string>
   <string name="text_area_fullscreen_edit">全屏编辑</string>
   <string name="text_area_import_failed">导入文件失败</string>
@@ -1577,7 +1488,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="translator_page_translate">翻译</string>
   <string name="tts">语音</string>
   <string name="unpin_chat">取消置顶聊天</string>
-  <string name="upload_file">上传文件</string>
   <string name="use_web_search">网络搜索</string>
   <string name="user_default_name">用户</string>
   <string name="video">视频</string>
@@ -1594,7 +1504,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_page_tool_parallel_desc">发件箱内所有代理的工具调用共用这个上限（1–12）。按调用顺序从前往后开始，超出上限的进入排队，不会报错；只读调用可并行，写入独占执行。</string>
   <string name="setting_page_agent_depth_title">最大嵌套层数</string>
   <string name="setting_page_agent_depth_desc">主会话下方允许的子代理层数（1–8）。</string>
-  <string name="setting_page_preferences_desc">主题、通知、界面和常规设置</string>
   <string name="setting_page_preferences_theme">主题</string>
   <string name="setting_page_preferences_theme_desc">动态配色、主题、AMOLED深色模式</string>
   <string name="setting_page_preferences_notification">通知</string>
@@ -1654,12 +1563,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_tool_mode_disabled">关闭</string>
   <string name="workspace_detail_tool_mode_approval">需审批</string>
   <string name="workspace_detail_tool_mode_auto">免审批</string>
-  <string name="workspace_detail_tool_list_files">列出文件</string>
   <string name="workspace_detail_tool_read_file">读取文件</string>
   <string name="workspace_detail_tool_write_file">写入文件</string>
   <string name="workspace_detail_tool_edit_file">编辑文件</string>
-  <string name="workspace_detail_tool_delete_file">删除文件</string>
-  <string name="workspace_detail_tool_move_file">移动文件</string>
   <string name="workspace_detail_tool_shell">执行命令</string>
   <string name="workspace_detail_install_rootfs_desc">将下载 tar.gz 并解压到 %s 的 Linux 目录。</string>
   <string name="workspace_detail_download_url">tar.gz 下载链接</string>
@@ -1673,8 +1579,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_downloading">正在下载 %1$s%2$s</string>
   <string name="workspace_detail_extracting">提取 %1$d 个项目%2$s</string>
   <string name="workspace_detail_install_complete">安装完成</string>
-  <string name="workspace_terminal_title">终端</string>
-  <string name="workspace_terminal_title_with_name">%s · 终端</string>
   <string name="workspace_terminal_not_installed">请先安装 Rootfs</string>
   <string name="workspace_terminal_loading">正在加载工作区…</string>
   <string name="workspace_terminal_exited">终端已退出</string>
@@ -1710,15 +1614,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="tool_ui_read_file_default">读取文件</string>
   <string name="tool_ui_write_file">写入: %s</string>
   <string name="tool_ui_write_file_default">写入文件</string>
-  <string name="tool_ui_list_files">列表：%s</string>
-  <string name="tool_ui_list_files_default">列出文件</string>
-  <string name="tool_ui_list_files_empty">空</string>
-  <string name="tool_ui_list_files_items">%1$d 项: %2$s</string>
-  <string name="tool_ui_delete_file">删除: %s</string>
-  <string name="tool_ui_delete_file_default">删除文件</string>
-  <string name="tool_ui_deleted">已删除 %s</string>
-  <string name="tool_ui_delete_failed">删除 %s 失败</string>
-  <string name="tool_ui_move_file">移动文件</string>
   <string name="tool_ui_shell">Shell: %s</string>
   <string name="tool_ui_shell_default">Shell</string>
   <string name="tool_ui_shell_timeout">timeout</string>
@@ -1749,7 +1644,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_message_tool_calendar_query">查询日历事件</string>
   <string name="chat_message_tool_calendar_create">创建事件: %1$s</string>
   <string name="chat_page_move_to_folder">移动到文件夹</string>
-  <string name="chat_page_remove_from_folder">移出文件夹</string>
   <string name="chat_page_create_folder">新建文件夹</string>
   <string name="chat_page_folder_name">文件夹名称</string>
   <string name="chat_page_rename_folder">重命名文件夹</string>
@@ -1771,10 +1665,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_page_delete_folder_generating">此文件夹中有对话仍在生成中，请停止后再删除。</string>
   <string name="assistant_page_context_message_limit">上下文消息限制</string>
   <string name="assistant_page_context_message_limit_desc">限制发送给模型的最近消息数量</string>
-  <string name="assistant_page_context_message_limit_count">上下文消息限制: %d</string>
-  <string name="assistant_page_context_message_limit_unlimited">无限上下文消息</string>
   <string name="assistant_page_context_message_limit_hint">输入 0 表示不限制，否则越大越好，推荐设置为 0 或者 20 以上</string>
-  <string name="assistant_page_context_message_limit_too_small">上下文消息限制不能小于 %1$d，已自动重置为 %1$d。</string>
   <string name="assistant_page_context_message_limit_warning">限制上下文会在每次上下文被修剪时使提示词缓存失效。更大的限制修剪频率更低；无限制则从不修剪，并保持缓存完全完好。</string>
   <string name="reasoning_max">最大</string>
   <string name="backup_page_import_overwrite_confirm">导入备份会覆盖 App 数据，是否继续</string>
@@ -1789,13 +1680,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_page_preferences_network_auto_retry_desc">按自定义的次数、间隔和 HTTP 错误码重试失败的模型请求</string>
   <string name="setting_page_preferences_network_retry_count">重试次数</string>
   <string name="setting_page_preferences_network_retry_count_desc">每个请求的最大重试次数（0–10）</string>
-  <string name="setting_page_preferences_network_retry_count_value">%1$d 次</string>
   <string name="setting_page_preferences_network_retry_interval">重试间隔</string>
   <string name="setting_page_preferences_network_retry_interval_desc">两次重试之间的固定等待时间（1–60 秒）</string>
-  <string name="setting_page_preferences_network_retry_interval_value">%1$d 秒</string>
   <string name="setting_page_preferences_network_retry_codes">重试错误码</string>
   <string name="setting_page_preferences_network_retry_codes_desc">HTTP 状态码，逗号分隔；留空时仅重试网络错误</string>
-  <string name="setting_page_preferences_network_retry_codes_default">仅网络错误</string>
   <string name="setting_provider_page_test_non_streaming">非流式</string>
   <string name="setting_provider_page_test_streaming">流式</string>
   <string name="setting_provider_page_test_tool_call">工具调用</string>
@@ -1898,7 +1786,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_settings_save_failed">保存设置失败</string>
   <string name="setting_display_page_background_effect_title">全局特效</string>
   <string name="setting_display_page_background_effect_desc">让输入栏、消息气泡、顶栏、设置卡片与浮层跟随模糊或玻璃效果</string>
-  <string name="setting_display_page_background_effect_type">背景效果类型</string>
   <string name="setting_display_page_background_effect_blur">模糊</string>
   <string name="setting_display_page_background_effect_glass">玻璃</string>
   <string name="setting_display_page_background_effect_off">关闭</string>
@@ -1975,7 +1862,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="media_creation_page_editing_hint">正在修改，生成后成为原记录的新版本</string>
   <string name="media_creation_page_stop_editing">退出修改</string>
   <string name="media_creation_page_generate">生成</string>
-  <string name="media_creation_page_reference_image">参考图</string>
   <string name="media_creation_page_remove">移除</string>
   <string name="media_creation_page_set_as_first_frame">设为首帧</string>
   <string name="media_creation_page_set_as_last_frame">设为尾帧</string>
@@ -2056,7 +1942,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="media_creation_page_select_model_first">请先选择模型</string>
   <string name="media_creation_page_submit_failed">提交失败</string>
   <string name="setting_page_media">媒体</string>
-  <string name="setting_page_media_desc">图像与视频生成提供商、素材上传</string>
   <string name="setting_media_page_providers">提供商</string>
   <string name="setting_media_page_add_provider">添加提供商</string>
   <string name="setting_media_page_empty">还没有媒体生成提供商，点右上角添加</string>
@@ -2119,7 +2004,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="memory_file_page_title">标题</string>
   <string name="memory_file_page_edit_warning">尽量避免手动编辑记忆，推荐在聊天界面让 AI 替你记住或者更改记忆</string>
   <string name="setting_provider_page_context_length">上下文长度</string>
-  <string name="setting_provider_page_context_length_custom">自定义</string>
   <string name="setting_provider_page_context_block">Input 到达 MAX 时阻止发送</string>
   <string name="setting_provider_page_context_block_desc">关闭后，Input 到达 MAX 仅显示提示，消息照常发送</string>
   <string name="setting_provider_page_context_max">Input 上限（MAX）</string>
@@ -2168,9 +2052,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_memory_auto_dream_desc">聊天暂停后，在后台将聊天内容转为记忆。关闭后，仅在点击“立即做梦”时执行此操作</string>
   <string name="chat_message_usage_title">用量</string>
   <string name="chat_message_usage_steps">%1$d 步</string>
-  <string name="chat_message_usage_context_short">%1$s 上下文</string>
-  <string name="chat_message_usage_cached_short">（已缓存 %1$s）</string>
-  <string name="chat_message_usage_context">上下文</string>
   <string name="chat_message_usage_step_count">步数</string>
   <string name="chat_message_usage_input">输入</string>
   <string name="chat_message_usage_cached">缓存</string>
@@ -2195,7 +2076,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="stats_page_range_1d">1 天</string>
   <string name="stats_page_range_7d">7 天</string>
   <string name="stats_page_range_30d">30 天</string>
-  <string name="stats_page_range_90d">90 天</string>
   <string name="stats_page_range_all">全部</string>
   <string name="stats_page_range_custom">选择日期</string>
   <string name="stats_page_cache_hit_rate">缓存命中率</string>
@@ -2321,14 +2201,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_ssh_editor_key_not_private">该内容不是私钥。私钥以 -----BEGIN ... PRIVATE KEY----- 开头</string>
   <string name="workspace_ssh_editor_use_home">主目录</string>
   <string name="workspace_ssh_editor_save_failed">保存失败</string>
-  <string name="workspace_ssh_editor_jump_host">跳板机</string>
-  <string name="workspace_ssh_editor_jump_host_enable">通过跳板机连接</string>
-  <string name="workspace_ssh_editor_jump_host_enable_desc">先连接跳板机，再经它访问服务器，相当于 OpenSSH 的 ProxyJump。上方的主机地址由跳板机解析</string>
-  <string name="workspace_ssh_editor_jump_host_key">跳板机主机密钥</string>
-  <string name="workspace_ssh_editor_target_host_key">服务器主机密钥</string>
-  <string name="workspace_ssh_editor_jump_host_key_confirm">确认跳板机主机密钥</string>
-  <string name="workspace_ssh_editor_jump_host_key_changed">跳板机主机密钥已变更</string>
-  <string name="workspace_ssh_editor_missing_jump_fields">请填写跳板机的主机、端口和用户名</string>
   <string name="skills_page_invalid_dirs_title">无法识别的文件夹</string>
   <string name="skills_page_invalid_reason_missing_skill_md">缺少 SKILL.md</string>
   <string name="skills_page_invalid_reason_missing_name">SKILL.md 缺少 name 字段</string>
@@ -2426,8 +2298,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="about_page_fork_note">基于 RikkaHub 的修改版本</string>
   <string name="about_page_upstream">上游项目</string>
-  <string name="setting_display_page_show_context_meter_title">上下文预警进度条</string>
-  <string name="setting_display_page_show_context_meter_desc">在输入框上方显示上下文占用进度条</string>
 
   <string name="task_tree_expand">展开</string>
   <string name="task_tree_collapse">收起</string>
@@ -2448,26 +2318,17 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="chat_page_stats">统计</string>
   <string name="setting_page_profile">个人资料</string>
-  <string name="setting_page_profile_desc">点击昵称可修改，点击头像可更换</string>
 
   <string name="chat_page_week_this">本周</string>
   <string name="chat_page_week_last">上周</string>
   <string name="chat_page_week_range">%1$s – %2$s</string>
   <string name="setting_display_page_button_shadow_title">按钮阴影</string>
   <string name="setting_display_page_button_shadow_desc">为按钮与开关显示阴影</string>
-  <string name="setting_display_page_context_meter_switch_title">上下文预警</string>
-  <string name="setting_display_page_context_meter_switch_desc">在进度条上左滑切换条形视图，右滑切换环形视图</string>
-  <string name="setting_display_page_context_meter_style_off">关闭</string>
-  <string name="setting_display_page_context_meter_style_bar">条状</string>
-  <string name="setting_display_page_context_meter_style_ring">环状</string>
-  <string name="setting_display_page_context_meter_style_title">上下文预警样式</string>
-  <string name="setting_display_page_context_meter_style_desc">在输入框上方以条状或环状显示上下文占用</string>
   <string name="stats_page_export">导出</string>
   <string name="stats_page_export_title">导出统计</string>
   <string name="stats_page_export_image">长图</string>
   <string name="stats_page_export_pdf">PDF</string>
   <string name="stats_page_export_cancel">取消</string>
-  <string name="stats_page_exporting">正在导出…</string>
   <string name="stats_page_export_done">已保存至 %1$s</string>
   <string name="stats_page_export_failed">导出失败：%1$s</string>
   <string name="setting_display_page_blur_opacity_title">模糊不透明度</string>
@@ -2497,7 +2358,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_group_delete">删除分组</string>
   <string name="setting_provider_proxy_username">代理用户名（可选）</string>
   <string name="setting_provider_proxy_password">代理密码（可选）</string>
-  <string name="chat_message_translation_swipe">左滑翻译</string>
   <string name="chat_message_translation_translating">翻译中…</string>
   <string name="app_lock_locked_title">应用已锁定</string>
   <string name="app_lock_locked_desc">验证手机锁屏密码后继续使用</string>
@@ -2558,7 +2418,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="model_list_clear_filters">清空筛选</string>
   <string name="model_list_results">查看 %1$d 个模型</string>
   <string name="model_list_search">搜索模型</string>
-  <string name="model_list_reorder_groups">分组排序</string>
   <string name="about_page_original_author">原作者</string>
   <string name="about_page_original_project">原版项目</string>
   <string name="about_page_sponsor">赞助原作者</string>
@@ -2582,7 +2441,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="model_account_group_all">全部账号</string>
   <string name="model_account_group_missing">账号不可用</string>
   <string name="model_key_group_empty">这个分组还没有模型</string>
-  <string name="model_key_group_empty_desc">从右下角的「可用模型」添加；从这一页添加的模型只用这个 Key。</string>
   <string name="memory_export">导出记忆</string>
   <string name="memory_import">导入记忆</string>
   <string name="memory_export_done">记忆已导出</string>
@@ -2637,7 +2495,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="todo_nothing_left">已无可做项</string>
   <string name="todo_all_done">全部完成</string>
   <string name="share_sheet_title">分享你的 LLM 模型</string>
-  <string name="chat_page_message_copied">消息已复制</string>
   <string name="chat_page_pull_release_new_chat">松开开始新聊天</string>
   <string name="chat_page_pull_keep_pulling">继续下拉开始新聊天</string>
   <string name="chat_page_stop_generating_to_delete">请先停止生成再删除消息</string>
@@ -2714,7 +2571,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_cancel_selection">取消选择</string>
   <string name="workspace_detail_export_result">导出结果</string>
   <string name="workspace_detail_export_selected">导出（%1$d）</string>
-  <string name="workspace_detail_exporting_progress">正在导出 %1$d/%2$d</string>
   <string name="workspace_detail_select_file">选择文件</string>
   <string name="workspace_detail_tool_approval_mode_hint">关闭在所有助手权限模式下都生效；需审批与免审批只在「逐项确认」下生效。只读限制与原有保护仍然适用。</string>
   <string name="workspace_file_editor_load_failed">无法读取这个文件</string>
@@ -2723,14 +2579,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_animation_speed_system">跟随系统</string>
   <string name="workspace_detail_create_target_failed">无法创建目标文件</string>
   <string name="workspace_detail_open_target_failed">无法打开目标文件</string>
-  <string name="workspace_detail_export_entry_failed">%1$s：%2$s</string>
   <string name="workspace_detail_export_failed">导出失败</string>
-  <string name="workspace_detail_export_summary">已导出 %1$d 个文件（共 %2$d 个）</string>
-  <string name="workspace_detail_export_failed_reason">导出失败：%1$s</string>
   <string name="workspace_detail_load_failed">无法加载工作区文件</string>
   <string name="workspace_detail_delete_failed">删除失败</string>
   <string name="workspace_detail_import_failed">导入失败</string>
-  <string name="workspace_detail_export_file_failed">无法导出文件</string>
   <string name="workspace_detail_command_failed">命令执行失败</string>
   <string name="setting_tts_page_sample_rate">采样率</string>
   <string name="setting_tts_page_language">语言</string>
@@ -2742,7 +2594,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_tts_page_instruction">指令</string>
   <string name="common_download">下载</string>
   <string name="workspace_review_line_not_found">%1$s 只有 %2$d 行，无法定位第 %3$d 行</string>
-  <string name="background_tasks_running">后台任务：%1$d 个运行中</string>
   <string name="background_tasks_title">后台任务</string>
   <string name="background_tasks_empty">此对话中没有后台任务</string>
   <string name="background_tasks_stopping">正在停止…</string>
@@ -2801,7 +2652,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_local_tools_phone_use_restart_service">请在无障碍设置中将 \"LWA Phone Use\" 关闭再重新打开</string>
   <string name="assistant_page_local_tools_phone_use_floating_window_required">请先开启后台悬浮窗</string>
   <string name="phone_use_accessibility_description">启用 Phone Use 工具后，允许 AI 助手读取屏幕并为您执行点按、滑动和文本输入。除非助手正在运行您请求的任务，否则不会执行任何操作。</string>
-  <string name="error_title_auto_compress">自动压缩失败</string>
   <string name="chat_message_tool_phone_use_observe">读取屏幕</string>
   <string name="chat_message_tool_phone_use_screenshot">截图</string>
   <string name="chat_message_tool_phone_use_tap">点击</string>
@@ -2849,8 +2699,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_guard_window_empty">尚未设置时间段限额</string>
   <string name="setting_provider_guard_window_edit">编辑时间段限额</string>
   <string name="setting_provider_guard_window_amount">时间长度</string>
-  <string name="setting_provider_guard_window_unit">单位</string>
-  <string name="setting_provider_guard_window_metric">计量</string>
   <string name="setting_provider_guard_window_mode">窗口算法</string>
   <string name="setting_provider_guard_window_mode_rolling">滚动</string>
   <string name="setting_provider_guard_window_mode_fixed">固定</string>
@@ -2934,7 +2782,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_guard_unit_month">月</string>
   <string name="setting_provider_guard_window_summary">%1$s · %2$s %3$s</string>
   <string name="setting_provider_guard_lock_end">至 %1$s</string>
-  <string name="setting_provider_guard_status_title">用量</string>
   <string name="setting_provider_page_locked">锁定至 %1$s</string>
   <string name="setting_provider_guard_enabled">启用</string>
   <string name="setting_provider_page_other_settings">其它设置</string>
@@ -3029,11 +2876,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="floating_bar_item_search">搜索会话</string>
   <string name="floating_bar_item_settings">设置</string>
   <string name="deep_thinking_seconds">思考了 %1$.1f 秒</string>
-  <string name="chat_page_folder_add">新建</string>
-  <string name="setting_display_page_auto_compress_title">自动压缩上下文</string>
-  <string name="setting_display_page_auto_compress_desc">回复后，当上下文使用率超过设定比例时，自动将历史记录压缩为摘要</string>
-  <string name="setting_display_page_auto_compress_threshold_title">触发比例</string>
-  <string name="setting_display_page_auto_compress_threshold_desc">相对于聊天模型的上下文窗口</string>
   <string name="setting_display_page_split_assistant_bubble_title">按段落拆分气泡</string>
   <string name="setting_display_page_split_assistant_bubble_desc">助手回复的每个段落单独显示成一个气泡</string>
   <string name="workspace_detail_storage_title">外部存储</string>
@@ -3132,7 +2974,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quick_start_page_deepseek_get_key">获取 API Key</string>
   <string name="quick_start_page_deepseek_configure">配置 DeepSeek</string>
   <string name="setting_page_quick_start">快速入门</string>
-  <string name="setting_page_quick_start_desc">一步步配置提供商和模型，或从 DeepSeek 迁移</string>
   <string name="setting_display_page_chat_scroll_mode_title">发送后</string>
   <string name="setting_display_page_chat_scroll_mode_desc">将你的消息固定在顶部，或跟随回复一起滚动</string>
   <string name="setting_display_page_chat_scroll_mode_pin">置顶我的消息</string>
@@ -3163,9 +3004,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_swipe_up_new_chat_title">上滑开启新会话</string>
   <string name="setting_swipe_up_new_chat_desc">在会话底部继续上滑，进度条满后松手即可开启新会话</string>
   <string name="home_page_tab_conversations">会话</string>
-  <string name="home_page_tab_assistants">助手</string>
   <string name="home_page_tab_mine">我的</string>
-  <string name="home_page_edit_assistant">编辑助手「%1$s」</string>
   <string name="home_page_replying">正在回复…</string>
   <string name="home_page_more">加载更多</string>
   <string name="home_page_range">时间段</string>
@@ -3182,11 +3021,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="home_page_detail_placeholder">选择一个会话开始聊天</string>
   <string name="profile_page_tools">工具</string>
   <string name="chat_page_select_messages_to_export">选择要导出的消息</string>
-  <string name="chat_page_open_conversation_list">对话列表</string>
   <string name="chat_reading_mode">进入阅读模式</string>
   <string name="chat_page_new_conversation">新建对话</string>
   <string name="clear">清除</string>
-  <string name="download">下载</string>
   <string name="refresh">刷新</string>
   <string name="chat_message_previous_branch">上一个分支</string>
   <string name="chat_message_next_branch">下一个分支</string>
@@ -3209,7 +3046,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_exported_count">已导出文件：%1$d/%2$d</string>
   <string name="workspace_detail_create_folder_failed">创建文件夹失败</string>
   <string name="workspace_detail_open_source_failed">无法打开文件</string>
-  <string name="workspace_detail_exit_selection">退出选择</string>
   <string name="workspace_detail_name_exists">已存在同名的文件或文件夹</string>
   <string name="stats_page_overview_title">数据总览</string>
   <string name="stats_page_overview_subtitle">累计会话与近一年活跃概况</string>

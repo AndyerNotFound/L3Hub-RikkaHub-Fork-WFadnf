@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,7 +28,6 @@ import me.rerere.rikkahub.ui.components.ai.McpPicker
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -83,8 +81,7 @@ fun AssistantMcpPage(id: String) {
                 bottom = innerPadding.calculateBottomPadding() + 16.dp,
             ),
             colors = ListItemDefaults.segmentedColors(
-                containerColor = if (LocalSettingsCards.current) MaterialTheme.colorScheme.surfaceContainer
-                else CustomColors.listItemColors.containerColor,
+                containerColor = CustomColors.listItemColors.containerColor,
             ),
             assistant = assistant,
             servers = mcpServerConfigs,

@@ -146,12 +146,11 @@ class ChatTokenMeterTest(unittest.TestCase):
         default = ET.parse(RES / "values/strings.xml").getroot()
         values = {entry.get("name"): entry for entry in default}
         for key, expected in (
-            ("chat_page_context_meter_input", "Input"),
-            ("chat_page_context_meter_output", "Output"),
+            ("chat_message_usage_input", "Input"),
+            ("chat_message_usage_output", "Output"),
         ):
             with self.subTest(label=expected):
                 self.assertEqual(expected, values[key].text)
-                self.assertEqual("false", values[key].get("translatable"))
         for locale in ("values", "values-zh", "values-zh-rTW"):
             with self.subTest(locale=locale):
                 entries = {

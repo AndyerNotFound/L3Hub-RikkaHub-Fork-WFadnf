@@ -141,7 +141,6 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         json(PALETTE, Settings::palette) { copy(palette = it) },
         json(DISPLAY_SETTING, Settings::displaySetting) { copy(displaySetting = it) },
         json(NETWORK_SETTING, Settings::networkSetting) { copy(networkSetting = it) },
-        plain(DEVELOPER_MODE, Settings::developerMode) { copy(developerMode = it) },
 
         // 应用锁
         plain(APP_LOCK_ENABLED, Settings::appLockEnabled) { copy(appLockEnabled = it) },

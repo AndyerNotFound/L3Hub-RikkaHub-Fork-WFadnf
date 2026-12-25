@@ -81,13 +81,6 @@
       android:launchMode="singleTop"
       android:theme="@style/Theme.Rikkahub" />
     <activity
-      android:name=".ui.activity.HomeChatActivity"
-      android:configChanges="keyboardHidden|orientation|screenSize"
-      android:exported="false"
-      android:importantForAutofill="noExcludeDescendants"
-      android:theme="@style/Theme.Rikkahub"
-      android:windowSoftInputMode="adjustResize" />
-    <activity
       android:name=".ui.activity.FabPageActivity"
       android:configChanges="keyboardHidden|orientation|screenSize"
       android:exported="false"

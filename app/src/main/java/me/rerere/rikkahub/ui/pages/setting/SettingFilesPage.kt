@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -71,8 +70,6 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
-import me.rerere.rikkahub.ui.components.ui.GridCardCorner
-import me.rerere.rikkahub.ui.components.ui.GridCardMinWidth
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
@@ -84,7 +81,6 @@ import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.style.RadioButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.LocalSettingsCards
 import me.rerere.rikkahub.utils.fileSizeToString
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.SaltModalSheet
@@ -228,9 +224,7 @@ fun SettingFilesPage(
                     verticalItemSpacing = 8.dp,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     state = gridState,
-                    columns = if (LocalSettingsCards.current) {
-                        StaggeredGridCells.Adaptive(GridCardMinWidth)
-                    } else StaggeredGridCells.Fixed(2)
+                    columns = StaggeredGridCells.Fixed(2)
                 ) {
                     items(files, key = { it.id }) { file ->
                         FileItem(
@@ -359,7 +353,7 @@ private fun FileItem(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val corner = if (LocalSettingsCards.current) GridCardCorner else FileItemCorner
+    val corner = FileItemCorner
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(corner),

@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
-import me.rerere.rikkahub.ui.components.ui.subpageCardShape
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -115,7 +114,7 @@ fun SkillDetailPage(skillName: String) {
             if (tree.isNotEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = subpageCardShape(RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
                     border = subpageCardBorder(),
                     color = CustomColors.listItemColors.containerColor,
                 ) {
