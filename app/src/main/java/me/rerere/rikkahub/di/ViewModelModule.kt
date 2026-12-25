@@ -83,7 +83,7 @@ val viewModelModule = module {
     viewModelOf(::BackupVM)
     viewModelOf(::VersionSyncVM)
     viewModelOf(::QuickStartVM)
-    viewModelOf(LegacyImageHistoryVM)
+    viewModelOf(::LegacyImageHistoryVM)
     viewModelOf(::MediaCreationSessionsVM)
     viewModel<MediaCreationVM> {
         MediaCreationVM(

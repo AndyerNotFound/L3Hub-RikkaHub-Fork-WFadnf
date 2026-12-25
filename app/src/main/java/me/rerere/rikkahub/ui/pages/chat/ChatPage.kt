@@ -793,7 +793,7 @@ private fun ChatPageContent(
                 if (!sendActions.submitEdit()) sendActions.send(answer = false)
             },
             onOpenModelList = { chatModelListState.open() },
-            onUpdateAssistant = state.vm[IP]updateAssistant,
+            onUpdateAssistant = state.vm::updateAssistant,
             onMoreClick = {
                 showFilesSheet = true
             },
@@ -914,8 +914,8 @@ private fun ChatPageContent(
                             keyboardController?.hide()
                             folderPicker.open()
                         },
-                        onShowOverview = [IP]wheelShowOverview,
-                        onExport = [IP]wheelExport,
+                        onShowOverview = ::wheelShowOverview,
+                        onExport = ::wheelExport,
                         onDelete = { showDeleteConfirm = true },
                         onToggleDetails = {
                             focusManager.clearFocus(force = true)

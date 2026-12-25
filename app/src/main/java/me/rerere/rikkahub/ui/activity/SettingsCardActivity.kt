@@ -52,9 +52,13 @@ internal val LocalStatsLauncher = androidx.compose.runtime.staticCompositionLoca
 @Composable
 internal fun rememberStatsLauncher(): (ContainerSource) -> Unit {
     val activity = checkNotNull(LocalActivity.current)
-    val launch by androidx.compose.runtime.rememberUpdatedState(rememberContainerLauncher(STATS, rememberRouteResultHandler()))
+    val launch = androidx.compose.runtime.rememberUpdatedState(
+        rememberContainerLauncher(STATS, rememberRouteResultHandler()),
+    )
     return remember(activity) {
-        { source: ContainerSource -> launch(Intent(activity, SettingsCardActivity::class.java).putExtra(EXTRA_ENTRY, STATS), source) }
+        { source: ContainerSource ->
+            launch.value(Intent(activity, SettingsCardActivity::class.java).putExtra(EXTRA_ENTRY, STATS), source)
+        }
     }
 }
 
