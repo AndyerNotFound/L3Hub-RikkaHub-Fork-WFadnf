@@ -14,7 +14,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -112,8 +111,8 @@ internal fun HomeConversationColumn(
                 val initialPosition = savedPositions[targetPage]
                 val listState = remember(targetPage) {
                     LazyListState(
-                        initialFirstVisibleItemIndex = initialPosition?.first ?: 0,
-                        initialFirstVisibleItemScrollOffset = initialPosition?.second ?: 0,
+                        firstVisibleItemIndex = initialPosition?.first ?: 0,
+                        firstVisibleItemScrollOffset = initialPosition?.second ?: 0,
                     )
                 }
                 LaunchedEffect(listState, targetPage) {
