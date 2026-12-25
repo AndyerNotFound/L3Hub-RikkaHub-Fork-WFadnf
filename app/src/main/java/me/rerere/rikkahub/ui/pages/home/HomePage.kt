@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
 import me.rerere.rikkahub.ui.components.fab.HomeDockSpec
+import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -237,17 +238,19 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         ),
         onClick = onFabClick,
         loading = exportOnStats && statsExport.exporting,
-        homeDock = HomeDockSpec(
-            topActions = topActions,
-            position = { pager.currentPage + pager.currentPageOffsetFraction },
-            tabs = HomeTab.entries.map { target ->
-                AppFabSide(
-                    icon = target.icon,
-                    label = stringResource(target.labelRes),
-                    color = SpectrumColors[target.spectrumIndex],
-                    onClick = { showTab(target) },
-                )
-            },
+        content = FloatingBarContent.HomeNavigation(
+            HomeDockSpec(
+                topActions = topActions,
+                position = { pager.currentPage + pager.currentPageOffsetFraction },
+                tabs = HomeTab.entries.map { target ->
+                    AppFabSide(
+                        icon = target.icon,
+                        label = stringResource(target.labelRes),
+                        color = SpectrumColors[target.spectrumIndex],
+                        onClick = { showTab(target) },
+                    )
+                },
+            ),
         ),
         // 轮盘保持原七格七色；新建会话在会话/我的页的中央 FAB，不再塞进末格撞绿色。
         wheel = listOf(

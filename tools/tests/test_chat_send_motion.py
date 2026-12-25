@@ -11,7 +11,7 @@ class ChatSendMotionTest(unittest.TestCase):
         container = (UI / 'components/ai/ChatInputContainer.kt').read_text()
         self.assertNotIn('imeAnimationTarget', source)
         host = (UI / 'components/fab/AppFabHost.kt').read_text()
-        self.assertIn('PublishFab(', container)
+        self.assertIn('PublishFloatingBar(', container)
         self.assertIn('anchor.slot()', container)
         self.assertIn('animateFloatAsState(if (expanded)', host)
         self.assertIn('Constraints(maxWidth = width, maxHeight = height)', host)

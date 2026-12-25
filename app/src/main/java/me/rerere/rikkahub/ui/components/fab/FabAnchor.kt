@@ -71,7 +71,9 @@ internal data class FabDock(val left: Float, val bottom: Float, val width: Int)
 internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Unit) {
     val density = LocalDensity.current
     val anchor = remember(density) { FabAnchor(density) }
-    PublishFab(AppFabSpec(icon, label, onClick), anchor)
+    PublishFloatingBar(
+        FloatingBarSpec(AppFabSpec(icon, label, onClick), FloatingBarContent.ChatEditor(anchor)),
+    )
     Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))
 }
 

@@ -90,28 +90,31 @@ private fun FabOverlay(
 ) {
     // Bridge the short gap between a stack update and the incoming page's first layout.
     // Retain only presentation data: never a stale page callback, editor or gesture.
-    var lastFace by remember { mutableStateOf<AppFabSpec?>(null) }
-    val readySpec = claim?.takeIf { it.anchor == null || it.anchor.dock != null }?.spec
-    val ready = readySpec != null
-    if (readySpec != null) {
+    var lastBar by remember { mutableStateOf<FloatingBarSpec?>(null) }
+    val readyBar = claim?.bar?.takeIf { bar ->
+        val chat = bar.content as? FloatingBarContent.ChatEditor
+        chat == null || chat.anchor.dock != null
+    }
+    val ready = readyBar != null
+    if (readyBar != null) {
         SideEffect {
-            // Preserve the home dock's presentation while a chat anchor waits for its first layout.
-            // Actions are still stripped, so the retained surface cannot click the old page.
-            lastFace = readySpec.copy(onClick = NoFabAction, wheel = emptyList(), sides = emptyList())
+            // Keep only inert presentation while a chat anchor waits for first layout.
+            lastBar = readyBar.presentationOnly()
         }
     }
-    val spec = readySpec ?: lastFace
+    val bar = readyBar ?: lastBar
+    val spec = bar?.action
     val anchor = claim?.anchor
-    val composer = claim?.composer?.takeIf { ready }
+    val composer = (readyBar?.content as? FloatingBarContent.ChatEditor)?.composer
     val slot = anchor?.dock
-    val home = if (ready) readySpec?.homeDock else lastFace?.homeDock
-    val visible = readySpec?.visible == true && (anchor != null || home != null || !hidden)
+    val home = (bar?.content as? FloatingBarContent.HomeNavigation)?.dock
+    val visible = readyBar?.action?.visible == true && (anchor != null || home != null || !hidden)
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready) delay(80)
         retiring = !ready
     }
-    val hideTarget = if (ready) !visible else retiring || lastFace?.visible == false
+    val hideTarget = if (ready) !visible else retiring || lastBar?.visible == false
     val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
     val expanded = composer?.expanded == true || composer?.compact == true || home != null
     val progress by animateFloatAsState(if (expanded) 1f else 0f,
@@ -287,23 +290,23 @@ private fun FabOverlay(
                     key(claim?.owner) {
                         val collapsed = hidden && !holding
                         val hit = when {
-                            readySpec == null || !visible || collapsed || readySpec.loading -> Modifier
-                            else -> fabHit(claim?.owner, readySpec, null, wheelRadius, wheelState)
+                            readyBar?.action == null || !visible || collapsed || readyBar.action.loading -> Modifier
+                            else -> fabHit(claim?.owner, readyBar.action, null, wheelRadius, wheelState)
                                 .onGloballyPositioned {
                                     compactCenter = it.positionInRoot() - origin + Offset(it.size.width / 2f, it.size.height / 2f)
                                 }
                         }
                         HomeDock(
                             dock = home, collapsed = collapsed,
-                            active = readySpec != null && visible && !holding && t == 1f, progress = t,
+                            active = readyBar?.action != null && visible && !holding && t == 1f, progress = t,
                             primaryHit = hit, modifier = Modifier.offset(y = shift),
                         )
                     }
                 }
                 if (ready && composer != null && (expanded || t > 0f)) {
                     key(claim?.owner) {
-                        val hit = if (composer.compact && visible && readySpec != null) {
-                            fabHit(claim?.owner, readySpec, composer, wheelRadius, wheelState)
+                        val hit = if (composer.compact && visible && readyBar?.action != null) {
+                            fabHit(claim?.owner, readyBar.action, composer, wheelRadius, wheelState)
                                 .onGloballyPositioned {
                                     compactCenter = it.positionInRoot() - origin + Offset(it.size.width / 2f, it.size.height / 2f)
                                 }

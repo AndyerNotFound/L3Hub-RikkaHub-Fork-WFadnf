@@ -172,42 +172,46 @@ data class AppFabSpec(
     val wheel: List<AppFabWheelItem> = emptyList(),
     /** 暂时隐藏整组按钮（如输入法弹出），仍保留页面的声明。 */
     val visible: Boolean = true,
-    val homeDock: HomeDockSpec? = null,
 )
 
 internal val LocalFabRoute = staticCompositionLocalOf<Any> { Unit }
 
 internal data class FabClaim(
     val owner: Any,
-    val spec: AppFabSpec,
-    val anchor: FabAnchor?,
-    val composer: FabComposer?,
-)
+    val bar: FloatingBarSpec,
+) {
+    val spec: AppFabSpec get() = bar.action
+    val content: FloatingBarContent? get() = bar.content
+    val anchor: FabAnchor? get() = (content as? FloatingBarContent.ChatEditor)?.anchor
+    val composer: FabComposer? get() = (content as? FloatingBarContent.ChatEditor)?.composer
+}
 
-/** 转场期间两个页面都可能重组。只读取栈顶的声明，不按 SideEffect 的先后抢占。 */
+/** 转场期间两个页面都可能重组。只读取栈顶的一份浮动栏声明，不按 SideEffect 先后抢占。 */
 @Stable
 class AppFabState(private val route: () -> Any? = { Unit }) {
     private val claims = mutableStateMapOf<Any, FabClaim>()
-    private var fallback: AppFabSpec? by mutableStateOf(null)
+    private var fallback: FloatingBarSpec? by mutableStateOf(null)
     private val fallbackOwner = Any()
 
-    /** 页面没声明自己的 FAB 时兜底用这一条；传 null 会移除全局兜底。 */
-    fun presentFallback(spec: AppFabSpec?) { fallback = spec }
+    /** 页面没声明自己的浮动栏时兜底用这一条；传 null 会移除全局兜底。 */
+    fun presentFallback(spec: AppFabSpec?) { fallback = spec?.let(::FloatingBarSpec) }
 
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
 
     // 在消息列表的绘制阶段读取本页锚点；转场时不借用另一页的输入栏进度。
-    internal fun composerExpansion(screen: Any): Float = claims[screen]?.anchor?.expansion ?: 0f
+    internal fun composerExpansion(screen: Any): Float =
+        (claims[screen]?.content as? FloatingBarContent.ChatEditor)?.anchor?.expansion ?: 0f
 
     internal val active: FabClaim?
-        get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it, null, null) }
+        get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it) }
     val current: AppFabSpec? get() = active?.spec
 
-    internal fun present(
-        owner: Any, spec: AppFabSpec, screen: Any = Unit,
-        anchor: FabAnchor? = null, composer: FabComposer? = null,
-    ) {
-        claims[screen] = FabClaim(owner, spec, anchor, composer)
+    internal fun present(owner: Any, bar: FloatingBarSpec, screen: Any = Unit) {
+        claims[screen] = FabClaim(owner, bar)
+    }
+
+    internal fun present(owner: Any, action: AppFabSpec, screen: Any = Unit) {
+        present(owner, FloatingBarSpec(action), screen)
     }
 
     internal fun release(owner: Any, screen: Any = Unit) {
@@ -215,10 +219,10 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     }
 }
 
-/** 挂在 AppRoutes 上：FAB 的外观和位置归应用，做什么归当前页面。 */
+/** 挂在 AppRoutes 上：应用持有同一条浮动栏外壳，各页面声明内容与动作。 */
 val LocalAppFab = staticCompositionLocalOf<AppFabState> { error("No AppFabState provided") }
 
-/** 让当前页面把主操作交给全局 FAB；离开组合时自动收回。 */
+/** 让当前页面发布统一浮动栏；离开组合时自动收回。 */
 @Composable
 fun ProvideAppFab(
     icon: ImageVector,
@@ -231,17 +235,23 @@ fun ProvideAppFab(
     highlight: Float = 0f,
     wheel: List<AppFabWheelItem> = emptyList(),
     visible: Boolean = true,
-    homeDock: HomeDockSpec? = null,
+    content: FloatingBarContent? = null,
 ) {
-    PublishFab(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible, homeDock))
+    PublishFloatingBar(
+        FloatingBarSpec(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible), content),
+    )
 }
 
 @Composable
-internal fun PublishFab(spec: AppFabSpec, anchor: FabAnchor? = null, composer: FabComposer? = null) {
+internal fun PublishFloatingBar(action: AppFabSpec, content: FloatingBarContent) =
+    PublishFloatingBar(FloatingBarSpec(action, content))
+
+@Composable
+internal fun PublishFloatingBar(bar: FloatingBarSpec) {
     val state = LocalAppFab.current
     val screen = LocalFabRoute.current
     val owner = remember(screen) { Any() }
-    SideEffect { state.present(owner, spec, screen, anchor, composer) }
+    SideEffect { state.present(owner, bar, screen) }
     DisposableEffect(state, screen, owner) {
         onDispose { state.release(owner, screen) }
     }

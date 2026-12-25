@@ -29,7 +29,9 @@ import me.rerere.rikkahub.ui.components.fab.AppFabSpec
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
 import me.rerere.rikkahub.ui.components.fab.FabAnchor
 import me.rerere.rikkahub.ui.components.fab.FabComposer
-import me.rerere.rikkahub.ui.components.fab.PublishFab
+import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
+import me.rerere.rikkahub.ui.components.fab.FloatingBarSpec
+import me.rerere.rikkahub.ui.components.fab.PublishFloatingBar
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.fab.StartFabVoice
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
@@ -108,37 +110,41 @@ internal fun ChatInputContainer(
     val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
         color
     } else Color.Transparent
-    PublishFab(
-        spec = AppFabSpec(icon, description, onClick, containerColor = fabColor(appearance), wheel = items),
-        anchor = anchor,
-        composer = FabComposer(
-            expanded = expanded,
-            compact = !expanded,
-            fullscreen = fullscreenProgress,
-            editorColor = editorColor,
-            opaqueColor = color,
-            ring = appearance.ring,
-            microphone = mic,
-            noticeCount = LocalNoticeCount.current,
-            voiceLabel = voiceLabel,
-            startVoice = startVoice,
-            onBounds = { surfaceBounds.rect = it },
-            decoration = { shape -> Modifier.chatInputHaze(haze, settings, color, shape) },
-            water = { t -> Modifier.fabWater(usage, expansion = t, expanded = expanded) },
-            editor = { ready, compactHit ->
-                androidx.compose.runtime.CompositionLocalProvider(locals) {
-                    androidx.compose.runtime.CompositionLocalProvider(LocalComposerOverlay provides overlay) {
-                        editor(ready, compactHit)
-                    }
-                }
-            },
-            overlay = {
-                overlay.panel?.let { panel ->
-                    androidx.compose.runtime.CompositionLocalProvider(locals) {
-                        androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel, surfaceBounds) }
-                    }
-                }
-            },
+    PublishFloatingBar(
+        FloatingBarSpec(
+            action = AppFabSpec(icon, description, onClick, containerColor = fabColor(appearance), wheel = items),
+            content = FloatingBarContent.ChatEditor(
+                anchor = anchor,
+                composer = FabComposer(
+                    expanded = expanded,
+                    compact = !expanded,
+                    fullscreen = fullscreenProgress,
+                    editorColor = editorColor,
+                    opaqueColor = color,
+                    ring = appearance.ring,
+                    microphone = mic,
+                    noticeCount = LocalNoticeCount.current,
+                    voiceLabel = voiceLabel,
+                    startVoice = startVoice,
+                    onBounds = { surfaceBounds.rect = it },
+                    decoration = { shape -> Modifier.chatInputHaze(haze, settings, color, shape) },
+                    water = { t -> Modifier.fabWater(usage, expansion = t, expanded = expanded) },
+                    editor = { ready, compactHit ->
+                        androidx.compose.runtime.CompositionLocalProvider(locals) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalComposerOverlay provides overlay) {
+                                editor(ready, compactHit)
+                            }
+                        }
+                    },
+                    overlay = {
+                        overlay.panel?.let { panel ->
+                            androidx.compose.runtime.CompositionLocalProvider(locals) {
+                                androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel, surfaceBounds) }
+                            }
+                        }
+                    },
+                ),
+            ),
         ),
     )
     // 给原先位于 FAB 两侧的读数留出独立一行。长按期间只淡出，不改变占位。

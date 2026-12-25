@@ -108,8 +108,9 @@ class AppFabIdentityTest {
                         Box(Modifier.align(Alignment.BottomCenter).then(pageInsets)) {
                             Spacer(Modifier.fillMaxWidth().testTag("chat-slot").then(anchor.slot()))
                         }
-                        PublishFab(
-                            AppFabSpec(HugeIcons.BubbleChat, "write", {}, wheel = compactWheel), anchor,
+                        PublishFloatingBar(
+                            AppFabSpec(HugeIcons.BubbleChat, "write", {}, wheel = compactWheel),
+                            FloatingBarContent.ChatEditor(anchor,
                             FabComposer(
                                 expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
@@ -119,6 +120,7 @@ class AppFabIdentityTest {
                                 editor = { _, hit ->
                                     Spacer(Modifier.testTag("draft").fillMaxWidth().height(editorHeight()).then(hit))
                                 },
+                                ),
                             ),
                         )
                         AppFabHost(state)
@@ -355,14 +357,16 @@ class AppFabIdentityTest {
                         if (route.value == "chat") {
                             CompositionLocalProvider(LocalFabRoute provides "chat") {
                                 Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
-                                PublishFab(
-                                    AppFabSpec(icon, "write", { clicks += "chat" }), anchor,
+                                PublishFloatingBar(
+                                    AppFabSpec(icon, "write", { clicks += "chat" }),
+                                    FloatingBarContent.ChatEditor(anchor,
                                     FabComposer(
                                         expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
                                         onBounds = {}, decoration = { Modifier }, water = { Modifier },
                                         editor = { _, _ -> Spacer(Modifier.height(96.dp).testTag("editor")) },
+                                        ),
                                     ),
                                 )
                             }
@@ -421,7 +425,7 @@ class AppFabIdentityTest {
                                     icon = HugeIcons.MessageAdd01,
                                     label = "new",
                                     onClick = {},
-                                    homeDock = homeDock,
+                                    content = FloatingBarContent.HomeNavigation(homeDock),
                                 )
                             }
                         }
@@ -430,8 +434,9 @@ class AppFabIdentityTest {
                                 if (chatSlotReady.value) {
                                     Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
                                 }
-                                PublishFab(
-                                    AppFabSpec(icon, "write", {}), anchor,
+                                PublishFloatingBar(
+                                    AppFabSpec(icon, "write", {}),
+                                    FloatingBarContent.ChatEditor(anchor,
                                     FabComposer(
                                         expanded = false, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
@@ -439,6 +444,7 @@ class AppFabIdentityTest {
                                         onBounds = {}, decoration = { Modifier }, water = { Modifier },
                                         compact = true,
                                         editor = { _, _ -> Spacer(Modifier.height(64.dp).testTag("editor")) },
+                                        ),
                                     ),
                                 )
                             }

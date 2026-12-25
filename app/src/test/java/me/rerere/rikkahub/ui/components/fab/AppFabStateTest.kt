@@ -29,10 +29,13 @@ class AppFabStateTest {
         assertEquals("home", state.current?.label)
         route.value = "chat"
         assertNull(state.current)
-        state.present(chat, spec("chat"), "chat", FabAnchor())
+        state.present(chat, FloatingBarSpec(spec("chat"), FloatingBarContent.ChatEditor(FabAnchor())), "chat")
         state.present(home, spec("updated"), "home")
         assertEquals("chat", state.current?.label)
+        assertTrue(state.active?.content is FloatingBarContent.ChatEditor)
         route.value = "home"
+        assertEquals("home", state.current?.label)
+        assertNull(state.active?.content)
         state.release(chat, "chat")
         assertEquals("updated", state.current?.label)
     }

@@ -48,7 +48,7 @@ class HomeDockTest {
                 CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
                         val action = if (selected.value == 1) "export" else "chat"
-                        ProvideAppFab(icon, action, { clicks += action }, homeDock = dock,
+                        ProvideAppFab(icon, action, { clicks += action }, content = FloatingBarContent.HomeNavigation(dock),
                             wheel = listOf(topActions.first(), item("middle"), topActions.last()))
                         AppFabHost(state, hidden = hidden.value)
                     }

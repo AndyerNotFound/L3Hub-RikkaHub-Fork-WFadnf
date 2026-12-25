@@ -37,7 +37,8 @@ import me.rerere.rikkahub.ui.components.fab.AppFabState
 import me.rerere.rikkahub.ui.components.fab.FabAnchor
 import me.rerere.rikkahub.ui.components.fab.FabComposer
 import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.PublishFab
+import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
+import me.rerere.rikkahub.ui.components.fab.PublishFloatingBar
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -72,8 +73,9 @@ class ComposerMenuTransitionTest {
                         Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(ime)) {
                             Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
                         }
-                        PublishFab(
-                            AppFabSpec(HugeIcons.BubbleChat, "write", {}), anchor,
+                        PublishFloatingBar(
+                            AppFabSpec(HugeIcons.BubbleChat, "write", {}),
+                            FloatingBarContent.ChatEditor(anchor,
                             FabComposer(
                                 expanded = true, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
@@ -94,6 +96,7 @@ class ComposerMenuTransitionTest {
                                     }
                                 },
                                 overlay = { overlay.panel?.let { key(it) { ComposerMenuLayer(it, surface) } } },
+                                ),
                             ),
                         )
                         AppFabHost(state)
