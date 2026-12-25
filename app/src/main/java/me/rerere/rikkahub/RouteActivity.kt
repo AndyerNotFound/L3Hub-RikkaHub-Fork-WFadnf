@@ -34,7 +34,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,6 +114,7 @@ import me.rerere.rikkahub.ui.context.LocalSharedTransitionScope
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.ui.context.ensureHomeRoot
 import me.rerere.rikkahub.ui.hooks.rememberCustomAsrState
 import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.navigation.ScreenContent
@@ -433,13 +433,9 @@ open class RouteActivity : ComponentActivity() {
                 ?: intent.getStringExtra(EXTRA_CONVERSATION_ID)?.let { conversationId ->
                     val chat = Screen.Chat(conversationId)
                     val navigator = Navigator(backStack)
-                    // IM 模式下聊天页要紧挨着栈底的 Home，宽屏才能并排显示
-                    if (navigator.isImMode) {
-                        if (navigator.currentChat?.id != conversationId) navigator.navigateToChat(chat)
-                        null
-                    } else {
-                        chat
-                    }
+                    // 主窗口始终是 IM 形态：聊天页紧挨栈底的 Home，宽屏才能并排显示
+                    if (navigator.currentChat?.id != conversationId) navigator.navigateToChat(chat)
+                    null
                 }
         }
         if (destination != null && backStack.lastOrNull() != destination) {
@@ -491,7 +487,6 @@ open class RouteActivity : ComponentActivity() {
         if (childHost != null) {
             BackHandler(enabled = backStack.size == 1) { childHost.close() }
         }
-        val imMode by remember(backStack) { derivedStateOf { backStack.firstOrNull() == Screen.Home } }
         // IM 模式宽屏时首页和聊天页并排；返回键先关掉右侧的会话，和手机上从聊天页返回首页一致
         val directive = homePaneDirective()
         val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
@@ -499,6 +494,8 @@ open class RouteActivity : ComponentActivity() {
             directive = directive,
         )
         SideEffect {
+            // 旧 saved state 的栈底可能还是设置页或其他页面，先把主栈的 Home 根补齐再处理跳转
+            if (childHost == null) ensureHomeRoot(backStack)
             navStack = backStack
             while (pendingIntents.isNotEmpty()) {
                 handleIntent(pendingIntents.removeFirst())
@@ -508,7 +505,6 @@ open class RouteActivity : ComponentActivity() {
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
         val settingsPagePushOffset = rememberSettingsPagePushSpec()
-        val chatTransitions = rememberChatRouteTransitions()
         val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
         val destinationNow = backStack.lastOrNull()
         val openFromFab = rememberFabLauncher(navigator)
@@ -610,11 +606,7 @@ open class RouteActivity : ComponentActivity() {
                                         Screen.Home -> ListDetailSceneStrategy.listPane(
                                             detailPlaceholder = { HomeDetailPlaceholder() },
                                         )
-                                        is Screen.Chat -> if (imMode) {
-                                            ListDetailSceneStrategy.detailPane()
-                                        } else {
-                                            chatTransitions
-                                        }
+                                        is Screen.Chat -> ListDetailSceneStrategy.detailPane()
                                         else -> emptyMap()
                                     }
                                     NavEntry<NavKey>(screen, metadata = metadata) {

@@ -23,7 +23,7 @@ class FabPageActivityTest {
         val context = RuntimeEnvironment.getApplication()
         val pages = listOf(
             Screen.Translator, Screen.MediaCreationSessions, Screen.MessageSearch, Screen.SettingProvider,
-            Screen.Assistant, Screen.Favorite, Screen.History, Screen.Stats, Screen.ImageGen,
+            Screen.Assistant, Screen.Favorite, Screen.History, Screen.Stats,
             Screen.Workspaces, Screen.Prompts, Screen.QuickMessages, Screen.SettingMcp,
         )
         for (page in pages) {

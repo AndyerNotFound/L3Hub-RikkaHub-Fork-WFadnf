@@ -26,8 +26,6 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 fun AssistantBackground(
     setting: Settings,
     modifier: Modifier,
-    // 背景图上的全屏渐变遮罩：竖屏留着压住亮部、保证正文可读；横屏三栏里去掉
-    scrim: Boolean = true,
     // 生成中停掉网格背景的漂移：它是所有模糊效果的源，相位一动整屏模糊就要重算
     animateGradient: Boolean = true,
     assistant: Assistant = setting.getCurrentAssistant(),
@@ -86,16 +84,14 @@ fun AssistantBackground(
                 )
             }
 
-            if (scrim) {
-                // 全屏渐变遮罩
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(listOf(base.copy(alpha = .2f), base.copy(alpha = .5f)))
-                        )
-                )
-            }
+            // 全屏渐变遮罩：压住背景亮部、保证正文可读
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(listOf(base.copy(alpha = .2f), base.copy(alpha = .5f)))
+                    )
+            )
         }
     } else {
         Box(backdrop)

@@ -3,8 +3,6 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.State
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Job
@@ -21,7 +19,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 /**
  * 聊天页装配所需的只读上下文。
  *
- * 页面层负责算派生值，这里只做承载：加一个字段不用再改函数签名和两个布局分支的调用点。
+ * 页面层负责算派生值，这里只做承载：加一个字段不用再改函数签名。
  * 会话正文仍按 [conversationState] 传入，页面只读派生出来的字段，逐 token 的重组留给消息列表。
  */
 internal data class ChatPageUiState(
@@ -48,14 +46,10 @@ internal data class ChatPageUiState(
     val backgroundHazeState: HazeState,
     val chromeHazeState: HazeState,
 
-    // 布局：两个布局分支的差异只落在这三个字段上
-    val threePane: Boolean = false,
-    val sidebarOpen: Boolean = false,
-    val rightPaneWidth: Dp = 0.dp,
     val chromeFraction: Float = 1f,
 )
 
-/** 聊天页向上的动作。两个布局分支只覆盖自己需要的槽位。 */
+/** 聊天页向上的动作。 */
 internal data class ChatPageActions(
     val onStartVoiceMode: () -> Unit,
     val onCreateNewChat: () -> Unit,
@@ -63,6 +57,6 @@ internal data class ChatPageActions(
     val onViewChange: (ChatPageView) -> Unit,
     val onDismissError: (Uuid) -> Unit,
     val onClearAllErrors: () -> Unit,
+    /** 聊天槽位回到会话列表（主窗口里就是退回首页）。 */
     val onOpenSidebar: () -> Unit = {},
-    val onChatResize: (Dp) -> Unit = {},
 )

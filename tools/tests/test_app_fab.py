@@ -95,7 +95,7 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))", anchor)
         history = (PAGES / "history/HistoryPage.kt").read_text(encoding="utf-8")
         self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", history)
-        imggen = (PAGES / "imggen/ImgGenPage.kt").read_text(encoding="utf-8")
+        imggen = (PAGES / "imggen/LegacyImageHistoryPage.kt").read_text(encoding="utf-8")
         self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", imggen)
         stats = (PAGES / "stats/StatsPage.kt").read_text(encoding="utf-8")
         self.assertIn("bottomInset: Dp = 0.dp", stats)

@@ -273,7 +273,6 @@
   <string name="chat_page_history">История чата</string>
   <string name="chat_page_conversation_history">История бесед</string>
   <string name="chat_page_menu_ai_translator">AI-переводчик</string>
-  <string name="chat_page_menu_image_generation">Генерация изображений</string>
   <string name="chat_page_message_count">%d сообщений</string>
   <string name="chat_page_new_chat">Новый чат</string>
   <string name="chat_page_new_message">Новое сообщение</string>
@@ -374,21 +373,12 @@
   <string name="history_page_undo">Отменить</string>
   <string name="history_page_unpin">Открепить</string>
   <string name="imggen_page_cancel">Отмена</string>
-  <string name="imggen_page_cancel_generation_message">Вы уверены, что хотите отменить генерацию изображения?</string>
-  <string name="imggen_page_cancel_generation_title">Отменить генерацию</string>
-  <string name="imggen_page_confirm">Подтвердить</string>
   <string name="imggen_page_delete">Удалить</string>
   <string name="imggen_page_gallery">Галерея</string>
-  <string name="imggen_page_generate_image">Сгенерировать изображение</string>
-  <string name="imggen_page_generation_count">Количество генераций</string>
-  <string name="imggen_page_generation_count_desc">Количество изображений для генерации за раз</string>
   <string name="imggen_page_image_saved_success">Изображение сохранено в галерею</string>
   <string name="imggen_page_no_generated_images">Нет сгенерированных изображений</string>
-  <string name="imggen_page_prompt_placeholder">Опишите изображение, которое хотите сгенерировать…</string>
   <string name="imggen_page_save">Сохранить</string>
   <string name="imggen_page_save_failed">Не удалось сохранить: %1$s</string>
-  <string name="imggen_page_settings_title">Настройки генерации изображений</string>
-  <string name="imggen_page_title">Генерация изображений</string>
   <string name="language_english">🇺🇸 Английский</string>
   <string name="language_french">🇫🇷 Французский</string>
   <string name="language_german">🇩🇪 Немецкий</string>
@@ -1460,7 +1450,6 @@
   <string name="chat_page_compress_conversation_changed">Диалог изменился во время сжатия. Повторите попытку.</string>
   <string name="sketch">Эскиз</string>
   <string name="sketch_draw_on_image">Рисовать на изображении</string>
-  <string name="imggen_page_deprecated_warning">Эта функция устарела и будет удалена в будущей версии. Вместо неё используйте %1$s</string>
   <string name="chat_page_sort_conversations">Сортировать чаты</string>
   <string name="chat_page_sort_by_update_time">По последнему обновлению</string>
   <string name="chat_page_sort_by_create_time">По дате создания</string>

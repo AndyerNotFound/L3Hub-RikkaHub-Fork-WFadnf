@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Database02
-import me.rerere.hugeicons.stroke.Image02
 import me.rerere.hugeicons.stroke.ImageToVideo
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.LanguageCircle
@@ -201,12 +200,6 @@ fun ProfilePage(
                                     icon = HugeIcons.ImageToVideo,
                                     label = stringResource(R.string.media_creation_title),
                                     onClick = { navController.navigate(Screen.MediaCreationSessions) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ToolGridItem(
-                                    icon = HugeIcons.Image02,
-                                    label = stringResource(R.string.chat_page_menu_image_generation),
-                                    onClick = { navController.navigate(Screen.ImageGen) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }

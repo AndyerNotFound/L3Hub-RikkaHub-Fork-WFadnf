@@ -82,14 +82,12 @@ class SettingsCardRegressionsTest(unittest.TestCase):
         self.assertIn("navigator.navigateToChat(screen)", launcher)
         self.assertNotIn("HomeChatActivity.intentFor(context, screen)", launcher)
 
-    def test_settings_launch_sources_include_popup_and_scaled_drawer_avatar(self):
+    def test_settings_launch_sources_include_popup_and_chat_entry(self):
         chat = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
-        drawer = (UI / "pages/chat/ChatDrawer.kt").read_text(encoding="utf-8")
         profile = (UI / "pages/home/ProfilePage.kt").read_text(encoding="utf-8")
         for page in (chat, profile):
             self.assertIn("rememberSettingsLauncher()", page)
             self.assertNotIn("navigate(Screen.Setting)", page)
-        self.assertIn("onOpenSettings(settingsSource)", drawer)
         self.assertIn("openFromFab(Screen.Setting)", chat)
         self.assertIn("actions.onOpenSettings(source ?: ContainerSource())", chat)
         popup = (UI / "components/ai/SettingsMenuSource.kt").read_text(encoding="utf-8")

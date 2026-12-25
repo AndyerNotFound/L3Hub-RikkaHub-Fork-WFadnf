@@ -26,7 +26,7 @@ enum class FloatingBarItem {
     /** 用量统计 */
     STATS,
 
-    /** 图像生成 */
+    /** 图像生成（旧菜单保留；入口已并入媒体创作） */
     IMAGE_GEN,
 
     /** 工作区设置 */

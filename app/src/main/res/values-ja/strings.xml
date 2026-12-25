@@ -273,7 +273,6 @@
   <string name="chat_page_history">チャット履歴</string>
   <string name="chat_page_conversation_history">会話履歴</string>
   <string name="chat_page_menu_ai_translator">AI翻訳</string>
-  <string name="chat_page_menu_image_generation">画像生成</string>
   <string name="chat_page_message_count">%d件のメッセージ</string>
   <string name="chat_page_new_chat">新しいチャット</string>
   <string name="chat_page_new_message">新しいメッセージ</string>
@@ -374,21 +373,12 @@
   <string name="history_page_undo">元に戻す</string>
   <string name="history_page_unpin">ピン留め解除</string>
   <string name="imggen_page_cancel">キャンセル</string>
-  <string name="imggen_page_cancel_generation_message">画像生成をキャンセルしますか？</string>
-  <string name="imggen_page_cancel_generation_title">生成をキャンセル</string>
-  <string name="imggen_page_confirm">確認</string>
   <string name="imggen_page_delete">削除</string>
   <string name="imggen_page_gallery">ギャラリー</string>
-  <string name="imggen_page_generate_image">画像を生成</string>
-  <string name="imggen_page_generation_count">生成数</string>
-  <string name="imggen_page_generation_count_desc">一度に生成する画像の数</string>
   <string name="imggen_page_image_saved_success">画像をギャラリーに保存しました</string>
   <string name="imggen_page_no_generated_images">生成された画像がありません</string>
-  <string name="imggen_page_prompt_placeholder">生成したい画像を説明してください...</string>
   <string name="imggen_page_save">保存</string>
   <string name="imggen_page_save_failed">保存に失敗しました: %1$s</string>
-  <string name="imggen_page_settings_title">画像生成設定</string>
-  <string name="imggen_page_title">画像生成</string>
   <string name="language_english">🇺🇸 English</string>
   <string name="language_french">🇫🇷 Français</string>
   <string name="language_german">🇩🇪 Deutsch</string>
@@ -1454,7 +1444,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="chat_page_compress_conversation_changed">圧縮中に会話が変更されました。もう一度お試しください。</string>
   <string name="sketch">スケッチ</string>
   <string name="sketch_draw_on_image">画像に描画</string>
-  <string name="imggen_page_deprecated_warning">この機能は非推奨であり、将来のバージョンで削除される予定です。代わりに %1$s を使用してください</string>
   <string name="chat_page_sort_conversations">チャットを並べ替え</string>
   <string name="chat_page_sort_by_update_time">最終更新順</string>
   <string name="chat_page_sort_by_create_time">作成日時順</string>

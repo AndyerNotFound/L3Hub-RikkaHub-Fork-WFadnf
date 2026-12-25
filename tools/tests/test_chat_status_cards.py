@@ -21,7 +21,7 @@ class ChatStatusCardsTest(unittest.TestCase):
         self.assertIn('onLongClick = onEdit', source)
 
     def test_guidance_moves_to_draft_in_both_layouts(self):
-        for name in ('ChatPage', 'ChatPaneHost'):
+        for name in ('ChatPage',):
             self.assertIn('vm::editGuidance', (CHAT / f'{name}.kt').read_text())
         vm = (CHAT / 'ChatVM.kt').read_text().split('fun editGuidance(', 1)[1].split('\n    }', 1)[0]
         self.assertIn('inputState.isEditing()', vm)

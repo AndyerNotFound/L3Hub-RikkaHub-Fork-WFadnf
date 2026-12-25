@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.ui.unit.IntOffset
-import androidx.navigation3.ui.NavDisplay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -20,14 +19,6 @@ class RouteMotionTest {
     private val spatial = tween<Float>(durationMillis = 333)
     private val specs = RouteMotionSpecs(effects, offset, spatial)
     private val snapSpecs = RouteMotionSpecs(snap(), snap(), snap())
-
-    @Test
-    fun chatOverridesAllThreeNavigationPaths() {
-        val expected = NavDisplay.transitionSpec { null } +
-            NavDisplay.popTransitionSpec { null } +
-            NavDisplay.predictivePopTransitionSpec { null }
-        assertEquals(expected.keys, chatRouteTransitions(specs).keys)
-    }
 
     @Test
     fun rootFadeUsesProvidedEffectSpec() {

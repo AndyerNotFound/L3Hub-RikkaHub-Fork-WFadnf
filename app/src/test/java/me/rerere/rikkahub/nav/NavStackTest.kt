@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.ui.context.ensureHomeRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +48,37 @@ class NavStackTest {
         assertEquals(fresh, main.currentChat)
         main.popBackStack()
         assertEquals(listOf(Screen.Home), mainStack)
+    }
+
+    @Test
+    fun `main stacks restored from old state get home at the bottom`() {
+        val restored = mutableListOf<NavKey>(Screen.Setting, Screen.Backup)
+        assertTrue(ensureHomeRoot(restored))
+        assertEquals(listOf(Screen.Home, Screen.Setting, Screen.Backup), restored)
+        assertFalse(ensureHomeRoot(restored))
+    }
+
+    @Test
+    fun `opening a chat from a legacy non-home stack rebuilds an IM stack`() {
+        val restored = mutableListOf<NavKey>(Screen.Setting, Screen.Backup)
+        val main = Navigator(restored)
+        val selected = Screen.Chat("chat-3")
+
+        main.navigateToChat(selected)
+
+        assertEquals(listOf(Screen.Home, selected), restored)
+        assertTrue(main.isImMode)
+    }
+
+    @Test
+    fun `home request recovers from a legacy non-home stack`() {
+        val restored = mutableListOf<NavKey>(Screen.Setting, Screen.Backup)
+        val main = Navigator(restored)
+
+        main.openHome(HomeRequest.Conversations)
+
+        assertEquals(listOf(Screen.Home), restored)
+        assertEquals(HomeRequest.Conversations, main.consumeHomeRequest())
     }
 
     @Test

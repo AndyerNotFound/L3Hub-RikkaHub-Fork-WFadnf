@@ -7,7 +7,7 @@ MAIN = ROOT / "app/src/main/java/me/rerere/rikkahub"
 SETTING = MAIN / "ui/pages/setting"
 GUARD_SETTINGS = SETTING / "components/ProviderGuardSettings.kt"
 LOCK_DRAFT = SETTING / "components/LockScheduleDraft.kt"
-IMG_GEN_VM = MAIN / "ui/pages/imggen/ImgGenVM.kt"
+IMG_GEN_VM = MAIN / "ui/pages/imggen/LegacyImageHistoryVM.kt"
 PROVIDER_GATE = MAIN / "data/ai/ProviderGate.kt"
 PROVIDER_GUARD = ROOT / "ai/src/main/java/me/rerere/ai/provider/ProviderGuard.kt"
 
@@ -75,27 +75,17 @@ class ProviderLockTest(unittest.TestCase):
             "private fun LockScheduleSheet(", 1
         )[1].split("@Composable\nprivate fun PickerRow(", 1)[0])
 
-    def test_image_generation_and_edit_check_lock_before_request(self):
+    def test_retired_image_page_keeps_legacy_history_without_generation(self):
         source = IMG_GEN_VM.read_text(encoding="utf-8")
-        self.assertIn("private val providerGate: ProviderGate,", source)
-        self.assertIn("import me.rerere.rikkahub.data.ai.ProviderGate", source)
-
-        generate = source.split("fun generateImage() {", 1)[1].split("fun editImage() {", 1)[0]
-        edit = source.split("fun editImage() {", 1)[1].split("fun cancelGeneration() {", 1)[0]
-        for body, call in (
-            (generate, "providerManager.getProviderByType(provider)"),
-            (edit, "providerManager.getProviderByType(provider)"),
-        ):
-            self.assertIn("providerGate.requireUnlocked(provider)", body)
-            self.assertLess(
-                body.index("providerGate.requireUnlocked(provider)"),
-                body.index(call),
-            )
-            self.assertIn("providerGate.requireUnlocked(provider)", body.split(call, 1)[0])
+        self.assertNotIn("ProviderGate", source)
+        self.assertNotIn("generateImage", source)
+        self.assertNotIn("editImage", source)
+        self.assertIn("GenMediaRepository", source)
+        self.assertIn("deleteImages", source)
 
         vm_module = (ROOT / "app/src/main/java/me/rerere/rikkahub/di/ViewModelModule.kt").read_text(encoding="utf-8")
         self.assertTrue(
-            any("ImgGenVM" in line and "viewModelOf" in line for line in vm_module.splitlines())
+            any("LegacyImageHistoryVM" in line and "viewModelOf" in line for line in vm_module.splitlines())
         )
         ds_module = (ROOT / "app/src/main/java/me/rerere/rikkahub/di/DataSourceModule.kt").read_text(encoding="utf-8")
         self.assertIn("ProviderGate(", ds_module)

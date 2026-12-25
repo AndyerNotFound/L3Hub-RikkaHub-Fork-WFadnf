@@ -41,7 +41,6 @@ class ChatArchiveTest {
                         conversationTitle = if (status.value == ChatStatus.Archived) "Achieve" else "Work",
                         status = status.value,
                         hasMessages = true,
-                        threePane = false,
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onShowOverview = {},

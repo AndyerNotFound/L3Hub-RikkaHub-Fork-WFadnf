@@ -4,8 +4,8 @@ import me.rerere.rikkahub.ui.pages.assistant.AssistantVM
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailVM
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.ui.pages.backup.VersionSyncVM
-import me.rerere.rikkahub.ui.pages.chat.ChatDrawerVM
 import me.rerere.rikkahub.ui.pages.chat.ChatVM
+import me.rerere.rikkahub.ui.pages.chat.FolderSettingsVM
 import me.rerere.rikkahub.ui.pages.debug.DebugVM
 import me.rerere.rikkahub.ui.pages.extensions.PromptVM
 import me.rerere.rikkahub.ui.pages.extensions.QuickMessagesVM
@@ -18,7 +18,7 @@ import me.rerere.rikkahub.ui.pages.favorite.FavoriteVM
 import me.rerere.rikkahub.ui.pages.history.HistoryVM
 import me.rerere.rikkahub.ui.pages.home.HomeVM
 import me.rerere.rikkahub.ui.pages.home.ProfileVM
-import me.rerere.rikkahub.ui.pages.imggen.ImgGenVM
+import me.rerere.rikkahub.ui.pages.imggen.LegacyImageHistoryVM
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsVM
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationVM
 import me.rerere.rikkahub.ui.pages.memory.MemoryFileVM
@@ -48,7 +48,7 @@ val viewModelModule = module {
             appScope = get(),
         )
     }
-    viewModelOf(::ChatDrawerVM)
+    viewModelOf(::FolderSettingsVM)
     viewModelOf(::HomeVM)
     viewModelOf(::ProfileVM)
     viewModelOf(::SettingVM)
@@ -83,7 +83,7 @@ val viewModelModule = module {
     viewModelOf(::BackupVM)
     viewModelOf(::VersionSyncVM)
     viewModelOf(::QuickStartVM)
-    viewModelOf(::ImgGenVM)
+    viewModelOf(LegacyImageHistoryVM)
     viewModelOf(::MediaCreationSessionsVM)
     viewModel<MediaCreationVM> {
         MediaCreationVM(

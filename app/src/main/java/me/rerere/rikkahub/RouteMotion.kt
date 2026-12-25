@@ -14,7 +14,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
-import androidx.navigation3.ui.NavDisplay
 import me.rerere.rikkahub.ui.pages.setting.isSettingsSidebarDestination
 import me.rerere.rikkahub.ui.pages.setting.settingsSidebarSwitchForward
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
@@ -38,20 +37,6 @@ internal fun rememberRouteMotionSpecs(): RouteMotionSpecs {
 
 internal fun routeFade(specs: RouteMotionSpecs): ContentTransform =
     fadeIn(specs.effects) togetherWith fadeOut(specs.effects)
-
-// 只共享配置，每次创建独立的 ContentTransform，避免跨转场共享可变的层级和尺寸配置。
-internal fun chatRouteTransitions(specs: RouteMotionSpecs): Map<String, Any> {
-    fun fade(): ContentTransform = routeFade(specs)
-    return NavDisplay.transitionSpec { fade() } +
-        NavDisplay.popTransitionSpec { fade() } +
-        NavDisplay.predictivePopTransitionSpec { fade() }
-}
-
-@Composable
-internal fun rememberChatRouteTransitions(): Map<String, Any> {
-    val specs = rememberRouteMotionSpecs()
-    return remember(specs) { chatRouteTransitions(specs) }
-}
 
 internal fun routeEnter(isRoot: Boolean, specs: RouteMotionSpecs): ContentTransform = if (isRoot) {
     routeFade(specs)

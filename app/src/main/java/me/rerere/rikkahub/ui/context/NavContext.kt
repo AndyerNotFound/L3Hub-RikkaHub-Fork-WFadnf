@@ -48,7 +48,7 @@ class Navigator(
         backStack.add(screen)
     }
 
-    /** [Screen.Home] 固定在栈底，聊天页压在它上面 */
+    /** 主窗口的 [Screen.Home] 固定在栈底，聊天页压在它上面 */
     val isImMode: Boolean get() = backStack.firstOrNull() == Screen.Home
 
     /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
@@ -59,8 +59,14 @@ class Navigator(
     /** 打开聊天页：只保留栈底的 Home */
     fun navigateToChat(screen: Screen.Chat) {
         if (childHost != null) return childHost.openChat(screen)
-        // 不 clear 再加回 Home，避免 Home 的 entry 被当成出栈而丢掉状态
-        while (backStack.size > 1) backStack.removeLastOrNull()
+        if (backStack.firstOrNull() != Screen.Home) {
+            // 旧 saved state 的栈底可能不是 Home；宁可重建，也不要留下非 IM 栈
+            backStack.clear()
+            backStack.add(Screen.Home)
+        } else {
+            // 不 clear 再加回 Home，避免 Home 的 entry 被当成出栈而丢掉状态
+            while (backStack.size > 1) backStack.removeLastOrNull()
+        }
         backStack.add(screen)
     }
 
@@ -70,8 +76,11 @@ class Navigator(
 
     internal fun openHome(request: HomeRequest) {
         if (childHost != null) return childHost.openHome(request)
-        if (backStack.firstOrNull() != Screen.Home) return
         while (backStack.size > 1) backStack.removeLastOrNull()
+        if (backStack.firstOrNull() != Screen.Home) {
+            backStack.clear()
+            backStack.add(Screen.Home)
+        }
         homeRequest = request
     }
 
@@ -97,10 +106,24 @@ class Navigator(
 }
 
 /**
- * 侧边栏一级目的地始终各自成栈底；切换即替换，不再保留 Screen.Setting 或旧卡片根。
+ * 主窗口恢复旧 saved state 时补回栈底的 [Screen.Home]；其余导航语义不变。
  */
-internal fun settingsSidebarTargetStack(stack: List<Screen>, target: Screen): List<Screen> =
-    if (stack.size == 1 && stack.firstOrNull() == target) stack else listOf(target)
+internal fun ensureHomeRoot(stack: MutableList<NavKey>): Boolean {
+    if (stack.firstOrNull() == Screen.Home) return false
+    stack.add(0, Screen.Home)
+    return true
+}
+
+/**
+ * 侧边栏一级目的地始终各自成栈底；切换即替换，不再保留 Screen.Setting 或旧卡片根。
+ * 主窗口的栈底是 Home，切设置一级页时保留它，返回键才能先关设置再回首页。
+ */
+internal fun settingsSidebarTargetStack(stack: List<Screen>, target: Screen): List<Screen> = when {
+    stack.size == 1 && stack.firstOrNull() == target -> stack
+    stack.firstOrNull() == Screen.Home && stack.size == 2 && stack.lastOrNull() == target -> stack
+    stack.firstOrNull() == Screen.Home -> listOf(Screen.Home, target)
+    else -> listOf(target)
+}
 
 class NavigateOptionsBuilder {
     internal var popUpToScreen: Screen? = null

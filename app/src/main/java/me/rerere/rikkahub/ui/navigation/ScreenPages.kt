@@ -31,7 +31,7 @@ import me.rerere.rikkahub.ui.pages.favorite.FavoritePage
 import me.rerere.rikkahub.ui.pages.history.HistoryPage
 import me.rerere.rikkahub.ui.pages.home.HomePage
 import me.rerere.rikkahub.ui.pages.home.ProfilePage
-import me.rerere.rikkahub.ui.pages.imggen.ImageGenPage
+import me.rerere.rikkahub.ui.pages.imggen.LegacyImageHistoryPage
 import me.rerere.rikkahub.ui.pages.log.LogPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
@@ -117,7 +117,7 @@ fun ScreenContent(screen: Screen) {
         Screen.Setting -> ScreenContent(SETTINGS_DEFAULT_SCREEN)
 
         Screen.Backup -> { BackupPage() }
-        Screen.ImageGen -> { ImageGenPage() }
+        Screen.ImageGen -> { LegacyImageHistoryPage() }
         Screen.MediaCreationSessions -> { MediaCreationSessionsPage() }
 
         is Screen.MediaCreation -> MediaCreationPage(screen.id)

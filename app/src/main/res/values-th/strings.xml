@@ -232,7 +232,6 @@
   <string name="chat_page_export_success">ส่งออกไปยัง %1$s แล้ว</string>
   <string name="chat_page_history">ประวัติแชท</string>
   <string name="chat_page_menu_ai_translator">ตัวแปลด้วย AI</string>
-  <string name="chat_page_menu_image_generation">การสร้างรูปภาพ</string>
   <string name="chat_page_message_count">%d ข้อความ</string>
   <string name="chat_message_tool_call_result">ผลลัพธ์การเรียก</string>
   <string name="chat_message_tool_call_title">การเรียกเครื่องมือ</string>
@@ -353,8 +352,6 @@
   <string name="history_page_undo">เลิกทำ</string>
   <string name="imggen_page_save">บันทึก</string>
   <string name="imggen_page_save_failed">บันทึกไม่สำเร็จ: %1$s</string>
-  <string name="imggen_page_settings_title">การตั้งค่าการสร้างภาพ</string>
-  <string name="imggen_page_title">การสร้างภาพ</string>
   <string name="language_english">🇺🇸 English</string>
   <string name="language_french">🇫🇷 Français</string>
   <string name="language_german">🇩🇪 Deutsch</string>
@@ -372,17 +369,10 @@
   <string name="notification_channel_chat_completed">ตอบกลับเสร็จสิ้น</string>
   <string name="history_page_unpin">เลิกปักหมุด</string>
   <string name="imggen_page_cancel">ยกเลิก</string>
-  <string name="imggen_page_cancel_generation_message">คุณแน่ใจหรือไม่ว่าต้องการยกเลิกการสร้างรูปภาพ?</string>
-  <string name="imggen_page_cancel_generation_title">ยกเลิกการสร้าง</string>
-  <string name="imggen_page_confirm">ยืนยัน</string>
   <string name="imggen_page_delete">ลบ</string>
   <string name="imggen_page_gallery">แกลเลอรี</string>
-  <string name="imggen_page_generate_image">สร้างรูปภาพ</string>
-  <string name="imggen_page_generation_count">จำนวนการสร้าง</string>
-  <string name="imggen_page_generation_count_desc">จำนวนรูปภาพที่จะสร้างในแต่ละครั้ง</string>
   <string name="imggen_page_image_saved_success">บันทึกรูปภาพไปยังแกลเลอรีแล้ว</string>
   <string name="imggen_page_no_generated_images">ยังไม่มีรูปภาพที่สร้างขึ้น</string>
-  <string name="imggen_page_prompt_placeholder">อธิบายรูปภาพที่คุณต้องการสร้าง...</string>
   <string name="placeholder_model_name">ชื่อโมเดล</string>
   <string name="placeholder_nickname">ชื่อเล่นผู้ใช้</string>
   <string name="placeholder_system_version">เวอร์ชันระบบ</string>
@@ -1375,7 +1365,6 @@
   <string name="chat_page_compress_conversation_changed">บทสนทนาเปลี่ยนแปลงระหว่างการบีบอัด โปรดลองอีกครั้ง</string>
   <string name="sketch">สเก็ตช์</string>
   <string name="sketch_draw_on_image">วาดบนรูปภาพ</string>
-  <string name="imggen_page_deprecated_warning">ฟีเจอร์นี้เลิกใช้งานแล้วและจะถูกนำออกในเวอร์ชันอนาคต โปรดใช้ %1$s แทน</string>
   <string name="chat_page_sort_conversations">เรียงลำดับแชท</string>
   <string name="chat_page_sort_by_update_time">ตามเวลาที่อัปเดตล่าสุด</string>
   <string name="chat_page_sort_by_create_time">ตามวันที่สร้าง</string>

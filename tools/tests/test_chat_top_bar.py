@@ -145,8 +145,7 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertRegex(picker, r"onDismissRequest\(\)\s+onOpenModelList\(\)")
         self.assertNotIn("SheetSlidePages", picker)
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
-        self.assertIn("onOpenModelList = { openPane(ChatSidePane.ModelPicker) }", page)
-        self.assertIn("ChatSidePane.ModelPicker -> chatModelListState.open()", page)
+        self.assertIn("onOpenModelList = { chatModelListState.open() }", page)
         self.assertNotIn("ReasoningRow(", page)
 
     def test_model_pill_reserves_icons_and_truncates_expanded_name(self):
@@ -163,18 +162,16 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("maxLines = 1", name)
         self.assertIn("overflow = TextOverflow.Ellipsis", name)
 
-    def test_landscape_side_pane_keeps_model_selection(self):
-        source = (CHAT / "ChatPaneHost.kt").read_text(encoding="utf-8")
+    def test_model_sheet_keeps_model_selection(self):
+        source = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         self.assertRegex(
             source,
-            r"ChatSidePane.ModelPicker -> ModelListContent\(\s*"
-            r"state = chatModelListState,\s*onSelect =",
+            r"ModelListSheet\(\s*"
+            r"state = chatModelListState,\s*"
+            r"\) \{ model ->\s*"
+            r"state\.vm\.setChatModel\(model\)\s*\}",
         )
-        self.assertRegex(
-            source,
-            r"(?s)ChatSidePane.ModelPicker -> ModelListContent\(.*?"
-            r"onSelect = \{ model -> vm.setChatModel\(model\) \},",
-        )
+        self.assertNotIn("ChatSidePane", source)
 
 
 if __name__ == "__main__":

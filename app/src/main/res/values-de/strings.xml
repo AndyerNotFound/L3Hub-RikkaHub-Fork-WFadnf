@@ -257,7 +257,6 @@
   <string name="chat_page_history">Chat-Verlauf</string>
   <string name="chat_page_conversation_history">Gesprächsverlauf</string>
   <string name="chat_page_menu_ai_translator">KI-Übersetzer</string>
-  <string name="chat_page_menu_image_generation">Bildgenerierung</string>
   <string name="chat_page_message_count">%d Nachrichten</string>
   <string name="chat_page_conversation_system_prompt_save">Speichern</string>
   <string name="chat_page_delete">Löschen</string>
@@ -338,8 +337,6 @@
   <string name="history_page_undo">Rückgängig</string>
   <string name="history_page_unpin">Anheften aufheben</string>
   <string name="imggen_page_cancel">Abbrechen</string>
-  <string name="imggen_page_cancel_generation_message">Möchtest du die Bildgenerierung wirklich abbrechen?</string>
-  <string name="imggen_page_cancel_generation_title">Generierung abbrechen</string>
   <string name="donate_page_title">Spenden</string>
   <string name="edit">Bearbeiten</string>
   <string name="editing">Bearbeitung</string>
@@ -360,19 +357,12 @@
   <string name="error_title_generation">Nachrichtengenerierung fehlgeschlagen</string>
   <string name="error_title_operation">Vorgang fehlgeschlagen</string>
   <string name="error_title_regenerate_message">Erneutes Generieren der Nachricht fehlgeschlagen</string>
-  <string name="imggen_page_confirm">Bestätigen</string>
   <string name="imggen_page_delete">Löschen</string>
   <string name="imggen_page_gallery">Galerie</string>
-  <string name="imggen_page_generate_image">Bild generieren</string>
-  <string name="imggen_page_generation_count">Anzahl Generierungen</string>
-  <string name="imggen_page_generation_count_desc">Anzahl der Bilder, die jeweils generiert werden</string>
   <string name="imggen_page_image_saved_success">Bild in Galerie gespeichert</string>
   <string name="imggen_page_no_generated_images">Keine generierten Bilder</string>
-  <string name="imggen_page_prompt_placeholder">Beschreibe das Bild, das du generieren möchtest...</string>
   <string name="imggen_page_save">Speichern</string>
   <string name="imggen_page_save_failed">Speichern fehlgeschlagen: %1$s</string>
-  <string name="imggen_page_settings_title">Einstellungen für die Bildgenerierung</string>
-  <string name="imggen_page_title">Bildgenerierung</string>
   <string name="language_english">🇺🇸 English</string>
   <string name="language_french">🇫🇷 Français</string>
   <string name="language_german">🇩🇪 Deutsch</string>
@@ -1486,7 +1476,6 @@
   <string name="chat_page_compress_conversation_changed">Die Unterhaltung hat sich während der Komprimierung geändert. Bitte versuche es erneut.</string>
   <string name="sketch">Skizze</string>
   <string name="sketch_draw_on_image">Auf dem Bild zeichnen</string>
-  <string name="imggen_page_deprecated_warning">Diese Funktion ist veraltet und wird in einer zukünftigen Version entfernt. Verwende stattdessen %1$s</string>
   <string name="chat_page_sort_conversations">Chats sortieren</string>
   <string name="chat_page_sort_by_update_time">Nach letzter Aktualisierung</string>
   <string name="media_creation_page_select">Auswählen</string>

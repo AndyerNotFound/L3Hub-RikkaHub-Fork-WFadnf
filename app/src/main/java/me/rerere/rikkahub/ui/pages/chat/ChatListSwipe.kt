@@ -19,9 +19,6 @@ internal enum class ChatPageView {
         TaskTree -> Map
         Map, Reading, Messages -> Messages
     }
-
-    fun forLayout(threePane: Boolean): ChatPageView =
-        if (threePane && this == TaskTree) Map else this
 }
 
 // 输入栏和消息必须使用同一个图层变换，不能各自启动动画。

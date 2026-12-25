@@ -126,7 +126,6 @@ internal fun TopBar(
     subtitle: String,
     status: ChatStatus,
     hasMessages: Boolean,
-    threePane: Boolean,
     onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
     onShowOverview: () -> Unit,
@@ -141,7 +140,7 @@ internal fun TopBar(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 ChatPageMenu(
                     enabled = hasMessages,
-                    onToggleDetails = onToggleDetails.takeUnless { threePane },
+                    onToggleDetails = onToggleDetails,
                     onShowOverview = onShowOverview,
                     onExport = onExport,
                     onDelete = onDelete.takeUnless { status == ChatStatus.Archived },
@@ -231,7 +230,7 @@ private fun ChatTitlePill(
 @Composable
 private fun ChatPageMenu(
     enabled: Boolean,
-    onToggleDetails: (() -> Unit)?,
+    onToggleDetails: () -> Unit,
     onShowOverview: () -> Unit,
     onExport: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -282,29 +281,26 @@ private fun ChatPageMenu(
                     containerColor = color,
 
                 ) {
-                    val count = if (onToggleDetails == null) 2 else 3
-                    if (onToggleDetails != null) {
-                        MenuItem(
-                            text = stringResource(R.string.chat_page_details_button),
-                            icon = HugeIcons.Layers01,
-                            index = 0,
-                            count = count,
-                            itemEnabled = true,
-                            onClick = onToggleDetails,
-                        )
-                    }
+                    MenuItem(
+                        text = stringResource(R.string.chat_page_details_button),
+                        icon = HugeIcons.Layers01,
+                        index = 0,
+                        count = 3,
+                        itemEnabled = true,
+                        onClick = onToggleDetails,
+                    )
                     MenuItem(
                         text = stringResource(R.string.chat_page_conversation_map),
                         icon = HugeIcons.LeftToRightListBullet,
-                        index = count - 2,
-                        count = count,
+                        index = 1,
+                        count = 3,
                         onClick = onShowOverview,
                     )
                     MenuItem(
                         text = stringResource(R.string.export_title),
                         icon = HugeIcons.Share04,
-                        index = count - 1,
-                        count = count,
+                        index = 2,
+                        count = 3,
                         onClick = onExport,
                     )
                 }

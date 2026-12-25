@@ -56,7 +56,7 @@ class StatsPageTest(unittest.TestCase):
 
     def test_usage_board_sheet_is_scrollable(self):
         chat = read(APP / "pages/chat/ChatPage.kt")
-        sheet = chat.split("visible = showUsageSheet && !state.threePane", 1)[1].split("ConversationUsageDetails(", 1)[0]
+        sheet = chat.split("visible = showUsageSheet,", 1)[1].split("ConversationUsageDetails(", 1)[0]
         self.assertIn(".verticalScroll(rememberScrollState())", sheet)
 
     def test_stats_uses_conversation_shell_and_export_fab_without_topbar_export(self):

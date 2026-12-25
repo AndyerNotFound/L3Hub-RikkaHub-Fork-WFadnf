@@ -73,7 +73,6 @@ import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
-import me.rerere.rikkahub.ui.components.message.LocalConversationStatusInSidePanel
 import me.rerere.rikkahub.ui.components.message.StatusRows
 import me.rerere.rikkahub.ui.components.message.TodoReminderUi
 import me.rerere.rikkahub.ui.components.ui.KeepScreenOn
@@ -378,9 +377,7 @@ internal fun ChatInput(
                     todos.isNotEmpty() && todos.all { it.status == TodoStatus.COMPLETED }
                 val showTodoSection = todos.isNotEmpty() && !hideCompletedTodos
                 // 最后一项移除时保留完整卡片退场，间距也跟着收起。
-                val cards = if (!LocalConversationStatusInSidePanel.current &&
-                    (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty())
-                ) {
+                val cards = if (showTodoSection || visibleQueue.guidances.isNotEmpty() || pendingAskUser.isNotEmpty()) {
                     listOf(InputStatus(if (showTodoSection) todos else emptyList(), visibleQueue.guidances, pendingAskUser))
                 } else emptyList()
                 StatusRows(cards, id = { Unit }, cardOwner = state) { _, card ->

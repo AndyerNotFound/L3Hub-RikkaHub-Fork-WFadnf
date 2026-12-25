@@ -40,6 +40,29 @@ class SettingsSidebarLogicTest {
     }
 
     @Test
+    fun `main window settings switch keeps home at the bottom`() {
+        assertEquals(
+            listOf(Screen.Home, Screen.SettingModels),
+            settingsSidebarTargetStack(listOf(Screen.Home, Screen.Setting, Screen.Backup), Screen.SettingModels),
+        )
+        assertEquals(
+            listOf(Screen.Home, Screen.SettingProvider),
+            settingsSidebarTargetStack(listOf(Screen.Home, Screen.SettingProvider), Screen.SettingProvider),
+        )
+
+        val backStack = mutableListOf<androidx.navigation3.runtime.NavKey>(
+            Screen.Home,
+            Screen.SettingProvider,
+        )
+        val navigator = Navigator(backStack)
+        navigator.selectSettingsDestination(Screen.SettingSearch)
+        assertEquals(listOf(Screen.Home, Screen.SettingSearch), backStack)
+        assertTrue(navigator.isImMode)
+        navigator.selectSettingsDestination(Screen.SettingSearch)
+        assertEquals(listOf(Screen.Home, Screen.SettingSearch), backStack)
+    }
+
+    @Test
     fun `active highlight maps detail pages to parent entry and legacy home to preferences`() {
         assertEquals(
             SettingsEntry.Providers.name,

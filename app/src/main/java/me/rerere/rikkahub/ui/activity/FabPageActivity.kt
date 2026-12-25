@@ -28,7 +28,6 @@ private enum class FabPage(val screen: Screen) {
     Favorite(Screen.Favorite),
     History(Screen.History),
     Stats(Screen.Stats),
-    ImageGen(Screen.ImageGen),
     Workspaces(Screen.Workspaces),
     Prompts(Screen.Prompts),
     QuickMessages(Screen.QuickMessages),

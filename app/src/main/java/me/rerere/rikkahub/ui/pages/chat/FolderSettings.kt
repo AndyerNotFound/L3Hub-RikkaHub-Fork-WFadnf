@@ -81,11 +81,11 @@ internal fun FolderSettingsAnchor(
 
 @Composable
 internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
-    val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
+    val folderSettingsVm: FolderSettingsVM = koinViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val navController = LocalNavController.current
-    val bindableWorkspaces by drawerVm.workspaces.collectAsStateWithLifecycle()
+    val bindableWorkspaces by folderSettingsVm.workspaces.collectAsStateWithLifecycle()
     // 重命名文件夹对话框
     settings.rename?.let { folder ->
         var name by remember(folder.id) { mutableStateOf(folder.name) }
@@ -105,7 +105,7 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
                 TextButton(
                     onClick = {
                         dismissThen {
-                            drawerVm.renameFolder(folder.id, name)
+                            folderSettingsVm.renameFolder(folder.id, name)
                             settings.rename = null
                         }
                     },
@@ -131,7 +131,7 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
                 val dismissThen = rememberDialogDismiss()
                 TextButton(
                     onClick = {
-                        if (drawerVm.deleteFolder(folder.id)) {
+                        if (folderSettingsVm.deleteFolder(folder.id)) {
                             dismissThen { settings.delete = null }
                         } else {
                             toaster.show(context.getString(R.string.chat_page_delete_folder_generating), type = ToastType.Warning)
@@ -160,7 +160,7 @@ internal fun FolderSettingsDialogs(settings: FolderSettingsState) {
         onSelect = { ids ->
             val parsed = ids.mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() }.toSet()
             folderWorkspaceDraft = parsed
-            binding?.let { folder -> drawerVm.updateFolderWorkspaces(folder.id, parsed) }
+            binding?.let { folder -> folderSettingsVm.updateFolderWorkspaces(folder.id, parsed) }
         },
         onManage = {
             settings.bind = null

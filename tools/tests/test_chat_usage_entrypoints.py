@@ -13,10 +13,10 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
     def test_page_passes_one_usage_action_to_meter(self):
         source = (CHAT / "ChatPage.kt").read_text()
         self.assertIn(
-            f"val {CALLBACK} = {{ openPane(ChatSidePane.Usage) }}",
+            f"val {CALLBACK} = {{ showUsageSheet = true }}",
             source,
         )
-        self.assertEqual(1, source.count("openPane(ChatSidePane.Usage)"))
+        self.assertEqual(1, source.count(f"val {CALLBACK} = {{ showUsageSheet = true }}"))
         meter = source.split("FabUsage(", 1)[1]
         self.assertIn(f"onShowUsage = {CALLBACK},", meter)
         self.assertIn("stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,", meter)
@@ -57,27 +57,18 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertIn('ContainerSnapshot(bounds, output)', source)
         self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
 
-    def test_shared_usage_host_preserves_portrait_and_landscape_routing(self):
+    def test_shared_usage_host_keeps_single_sheet_routing(self):
         source = (CHAT / "ChatPage.kt").read_text()
-        open_pane = source.split("fun openPane(pane: ChatSidePane)", 1)[1].split(
-            f"val {CALLBACK}", 1
-        )[0]
-        self.assertRegex(
-            open_pane,
-            r"if \(state.threePane\)\s*\{\s*paneTabs.open\(pane\)\s*return",
-        )
-        self.assertIn("ChatSidePane.Usage -> showUsageSheet = true", open_pane)
-        self.assertIn("visible = showUsageSheet && !state.threePane,", source)
-        sheet = source.split("visible = showUsageSheet && !state.threePane,", 1)[1]
+        self.assertIn("val onShowConversationUsage = { showUsageSheet = true }", source)
+        self.assertIn("visible = showUsageSheet,", source)
+        sheet = source.split("visible = showUsageSheet,", 1)[1]
         self.assertIn("onDismissRequest = { showUsageSheet = false },", sheet)
         self.assertIn("conversation = state.conversationState.value,", sheet)
         self.assertIn("inputLimit = state.currentChatModel?.inputTokenLimit,", sheet)
-        pane = (CHAT / "ChatPaneHost.kt").read_text().split("ChatSidePane.Usage ->", 1)[1]
-        self.assertIn("conversation = conversationState.value,", pane)
-        self.assertIn("inputLimit = chatModel?.inputTokenLimit,", pane)
+        self.assertNotIn("ChatSidePane", source)
 
     def test_all_context_displays_use_input_max_not_the_compression_budget(self):
-        for path in (CHAT / "ChatPage.kt", CHAT / "ChatPaneHost.kt",
+        for path in (CHAT / "ChatPage.kt",
                      CHAT / "ConversationDetailsPanel.kt", UI / "components/ai/FilesPicker.kt"):
             with self.subTest(path=path):
                 source = path.read_text()
