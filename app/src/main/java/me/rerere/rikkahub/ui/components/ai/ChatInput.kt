@@ -88,6 +88,7 @@ import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
+import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
@@ -195,6 +196,7 @@ internal fun ChatInput(
     val expanded = fullscreen || fullscreenProgress > 0f || voiceState.isActive || showEditor(
         intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
     )
+    val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp, label = "composerEdgeInset")
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
         when {
             state.requestGuidanceFocus -> intent = InputIntent.Automatic
@@ -238,7 +240,7 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
-    val canFold = expanded && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
+    val canFold = expanded && !draft && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
         !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     fun foldComposer() {
         // 只切换展示意图，不改草稿、附件或正在编辑的消息。不要清掉其他输入框的焦点。
@@ -361,8 +363,8 @@ internal fun ChatInput(
                     val child = measurable.measure(constraints.copy(maxHeight = cap.coerceAtLeast(constraints.minHeight)))
                     layout(child.width, child.height) { child.placeRelative(0, 0) }
                 }
-                .padding(horizontal = 8.dp * (1f - fullscreenProgress))
-                .padding(bottom = (8.dp + liftedBy) * (1f - fullscreenProgress)),
+                .padding(horizontal = edgeInset * (1f - fullscreenProgress))
+                .padding(bottom = (edgeInset + liftedBy) * (1f - fullscreenProgress)),
         ) {
             Column(Modifier.clipToBounds().layout { measurable, constraints ->
                 val child = measurable.measure(constraints.copy(minHeight = 0))

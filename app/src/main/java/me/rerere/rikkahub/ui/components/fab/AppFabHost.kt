@@ -430,8 +430,13 @@ private fun EditorSlot(composer: FabComposer, t: Float, compactHit: Modifier) {
         delay(250)
         armed = true
     }
-    // 图标到 1/3 才完全淡出，编辑器提前接入，避免一帧空壳。
-    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((t - 0.2f) / 0.8f).coerceIn(0f, 1f) }) {
+    // 输入栏入场/退场只做 Fade；外壳尺寸仍按 dock progress 做连续形变。
+    val editorAlpha by animateFloatAsState(
+        if (t >= 0.5f) 1f else 0f,
+        rememberEffectsSpec(),
+        label = "composerFade",
+    )
+    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = editorAlpha }) {
         composer.editor(armed && t == 1f, compactHit)
     }
 }

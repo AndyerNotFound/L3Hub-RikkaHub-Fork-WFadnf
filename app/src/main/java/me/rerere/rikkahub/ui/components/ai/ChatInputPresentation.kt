@@ -17,6 +17,7 @@ internal fun showEditor(
     requested -> true
     recording -> intent == InputIntent.Automatic
     focused -> true
+    draft -> true
     intent == InputIntent.Reading -> false
     else -> draft
 }

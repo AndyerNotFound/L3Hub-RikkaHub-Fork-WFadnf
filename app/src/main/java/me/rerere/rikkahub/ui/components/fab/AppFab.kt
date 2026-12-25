@@ -72,7 +72,7 @@ internal const val APP_FAB_TAG = "app_fab"
 internal const val FAB_IDLE_REVEAL_MILLIS = 450L
 
 /** FAB 距导航栏的底距，与滚动区域的尺寸无关。 */
-internal val FabStripPadding = 10.dp
+internal val FabStripPadding = 19.dp
 
 // 尺寸先写成 dp 数值：条的几何（高亮点落在哪）要能脱离 Compose 单测
 internal const val SIDE_BUTTON_DP = 48f

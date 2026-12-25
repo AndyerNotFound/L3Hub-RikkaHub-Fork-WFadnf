@@ -48,6 +48,7 @@ class ChatSendMotionTest(unittest.TestCase):
         source = (UI / 'components/ai/ChatInput.kt').read_text()
         policy = source.split('val canFold = ', 1)[1].split('fun foldComposer()', 1)[0]
         self.assertNotIn('!fieldFocused', policy)
+        self.assertIn('!draft', policy)
         for guard in ('!state.requestGuidanceFocus', '!recording', '!voiceState.isActive',
                       '!fullscreen', '!menuOpen', '!showQueue', '!showReasoningPicker', '!isEditingReasoning'):
             self.assertIn(guard, policy)
@@ -56,6 +57,20 @@ class ChatSendMotionTest(unittest.TestCase):
             self.assertIn(action, fold)
         self.assertNotIn('state.clear', fold)
         self.assertNotIn('!fieldFocused', fold)
+
+    def test_composer_fades_in_and_stays_separated_from_send_action(self):
+        chat = (UI / 'components/ai/ChatInput.kt').read_text()
+        host = (UI / 'components/fab/AppFabHost.kt').read_text()
+        actions = (UI / 'components/ai/ComposerActions.kt').read_text()
+        self.assertIn('val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp', chat)
+        self.assertIn('val editorAlpha by animateFloatAsState(', host)
+        self.assertIn('label = "composerFade"', host)
+        self.assertIn('val right = unit + (unit + 2.dp) * extras + 6.dp * sending', actions)
+        self.assertIn('JoinedAction(\n                    unit * sending, true, true,', actions)
+        home_dock = (UI / 'components/fab/HomeDock.kt').read_text()
+        fab = (UI / 'components/fab/AppFab.kt').read_text()
+        self.assertIn('internal val HomeDockInset = 16.dp', home_dock)
+        self.assertIn('internal val FabStripPadding = 19.dp', fab)
 
     def test_only_consumed_user_scroll_reaches_composer(self):
         listing = (UI / 'pages/chat/ChatList.kt').read_text()

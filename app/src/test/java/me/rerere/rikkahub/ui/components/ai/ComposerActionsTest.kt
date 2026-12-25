@@ -24,13 +24,14 @@ class ComposerActionsTest {
     }
 
     @Test
-    fun readingFoldsDraftUntilExplicitlyReopened() {
+    fun readingKeepsNonEmptyDraftVisibleAndFoldsOnlyWhenEmpty() {
+        assertEquals(false, showEditor(InputIntent.Reading, false, false, false, false))
         assertEquals(48.dp, ComposerButtonSize)
         assertEquals(64.dp, ChatFabSize)
         assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, false, false, true, false))
-        assertEquals(false, showEditor(InputIntent.Reading, false, false, true, false))
+        assertEquals(true, showEditor(InputIntent.Reading, false, false, true, false))
         assertEquals(true, showEditor(InputIntent.Reading, false, true, true, false))
     }
 

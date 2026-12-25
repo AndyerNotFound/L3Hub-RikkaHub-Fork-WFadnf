@@ -59,7 +59,7 @@ data class HomeDockSpec(
 
 private val RowHeight = 48.dp
 private val Gap = 4.dp
-internal val HomeDockInset = 8.dp
+internal val HomeDockInset = 16.dp
 internal val HomeDockShift = (RowHeight + Gap) / 2
 // 列表一直按两行避让，滚动收起时不改变末项的滚动范围。
 internal val HomeDockClearance = RowHeight * 2 + Gap + HomeDockInset * 4

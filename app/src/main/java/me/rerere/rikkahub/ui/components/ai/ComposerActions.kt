@@ -155,7 +155,7 @@ internal fun ComposerRow(
         val interrupt = reveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
         val unit = ComposerButtonSize
-        val right = unit + (unit + 2.dp) * extras
+        val right = unit + (unit + 2.dp) * extras + 6.dp * sending
         val modelBase by motionDpAsState(if (hasReasoning) 72.dp else unit, label = "composerModel")
         val iconSlideSpec = rememberOffsetSpec()
         val left = unit + modelBase + 4.dp
@@ -193,9 +193,9 @@ internal fun ComposerRow(
                 ) { Icon(HugeIcons.Voice, stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)) }
             }
             if (sending > 0f) {
-                Spacer(Modifier.width(2.dp * sending))
+                Spacer(Modifier.width(8.dp * sending))
                 JoinedAction(
-                    unit * sending, false, true, click = if (actions.stop) cancel else send,
+                    unit * sending, true, true, click = if (actions.stop) cancel else send,
                     modifier = Modifier.testTag("chat_send_button"),
                     hold = if (actions.stop) null else holdSend,
                     enabled = actions.send && (!actions.stop || ready), primary = true, stop = actions.stop,
