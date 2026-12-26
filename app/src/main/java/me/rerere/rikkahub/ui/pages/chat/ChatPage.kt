@@ -17,12 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import me.rerere.rikkahub.ui.components.fab.AnchoredAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -122,8 +122,6 @@ import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
 import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
 import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
-import me.rerere.rikkahub.ui.components.message.tools.LocalToolDetailHost
-import me.rerere.rikkahub.ui.components.message.tools.ToolDetailHostState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.TextButton
@@ -132,7 +130,7 @@ import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
@@ -231,8 +229,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         }
     }
 
-    // 横屏的工具调用详情：挂在页面最外层，从右侧滑入，不另开窗口
-    val toolDetailHost = remember { ToolDetailHostState() }
     // 页面层的只读上下文与动作收成两个对象，不再把二十多个实参各写一遍。
     var currentView by rememberSaveable(conversationId.toString()) { mutableStateOf(ChatPageView.Messages) }
     val hasMessages = conversationMessageCount > 0
@@ -287,17 +283,10 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         onClearAllErrors = { vm.clearAllErrors() },
     )
 
-    CompositionLocalProvider(
-        LocalToolDetailHost provides toolDetailHost,
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ChatPageContent(
-                state = pageState,
-                actions = pageActions.copy(onOpenSidebar = { navController.popBackStack() }),
-            )
-            ToolDetailSidePanel(host = toolDetailHost)
-        }
-    }
+    ChatPageContent(
+        state = pageState,
+        actions = pageActions.copy(onOpenSidebar = { navController.popBackStack() }),
+    )
 }
 
 @Composable
@@ -812,7 +801,7 @@ private fun ChatPageContent(
                     FloatingBarItem.CHAT -> actions.onOpenSidebar()
                     FloatingBarItem.MEDIA_CREATION -> open(Screen.MediaCreationSessions)
                     FloatingBarItem.TRANSLATOR -> open(Screen.Translator)
-                    FloatingBarItem.ASSISTANT -> open(Screen.Assistant)
+                    FloatingBarItem.ASSISTANT -> open(Screen.AssistantSettings())
                     FloatingBarItem.FAVORITE -> open(Screen.Favorite)
                     FloatingBarItem.HISTORY -> open(Screen.History)
                     FloatingBarItem.STATS -> open(Screen.Stats)
@@ -882,6 +871,16 @@ private fun ChatPageContent(
         val showChrome = fraction > 0f
         val insets = ScaffoldDefaults.contentWindowInsets
         val hasComposerBar = view == ChatPageView.Messages && canWrite && showChrome
+        val showPreviewDock = view.showsPreview
+        if (showPreviewDock) {
+            ProvidePageDock(
+                primary = AppFabWheelItem(
+                    icon = me.rerere.hugeicons.HugeIcons.BubbleChat,
+                    label = stringResource(R.string.chat_page_details_messages),
+                    onClick = { actions.onViewChange(ChatPageView.Messages) },
+                ),
+            )
+        }
         val densityForInsets = LocalDensity.current
         Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
         Scaffold(
@@ -928,18 +927,7 @@ private fun ChatPageContent(
                 }
             },
             bottomBar = {
-                if (view.showsPreview) {
-                    Box(
-                        Modifier.fillMaxWidth().padding(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 8.dp),
-                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) {
-                        AnchoredAppFab(
-                            icon = me.rerere.hugeicons.HugeIcons.BubbleChat,
-                            label = stringResource(R.string.home_page_tab_conversations),
-                            onClick = { actions.onViewChange(ChatPageView.Messages) },
-                        )
-                    }
-                } else if (hasComposerBar) {
+                if (hasComposerBar) {
                     // 输入框常驻在 bottomBar：空会话时只是一层位移把它抬到英雄卡下面，
                     // 发送首条消息时它自己滑下去，列表的底部留白也始终按它的实际高度算。
                     // 测量放在外层，位移加在里层，免得抬升量把自己量进去形成反馈。
@@ -961,7 +949,7 @@ private fun ChatPageContent(
             containerColor = Color.Transparent,
             contentWindowInsets = insets,
             // 有输入区或预览槽时，Scaffold 已按 bottomBar 的实测高度给过尾距。
-            fabClearance = if (view.showsPreview || hasComposerBar) 0.dp else FabStripHeight,
+            fabClearance = if (hasComposerBar || showPreviewDock) 0.dp else PageDockClearance,
         ) { innerPadding ->
             // 浏览页为返回 FAB 和系统栏保留空间。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()

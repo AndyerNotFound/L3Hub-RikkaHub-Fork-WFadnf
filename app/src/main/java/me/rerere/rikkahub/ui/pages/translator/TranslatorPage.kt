@@ -2,37 +2,21 @@ package me.rerere.rikkahub.ui.pages.translator
 
 import android.content.ClipData
 import android.content.Intent
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Surface
@@ -63,7 +47,6 @@ import kotlinx.coroutines.launch
 import me.rerere.ai.provider.ModelType
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDataTransferVertical
-import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.ClipboardPaste
 import me.rerere.hugeicons.stroke.Copy01
@@ -76,22 +59,20 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
 import me.rerere.rikkahub.ui.components.ai.TranslationLanguages
 import me.rerere.rikkahub.ui.components.ai.translationLanguageName
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalIconButton
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
-import me.rerere.rikkahub.ui.style.DropdownMenu
 import me.rerere.rikkahub.ui.style.IconButton
-import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.style.TopAppBar
-import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.getText
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -120,6 +101,27 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
             toaster.show(error.message ?: errorText, type = ToastType.Error)
         }
     }
+
+    var languageMenuOpen by remember { mutableStateOf(false) }
+    val canTranslate = inputText.isNotBlank() && !modelMissing
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            icon = if (translating) HugeIcons.Stop else HugeIcons.Translate,
+            label = stringResource(if (translating) R.string.translator_page_cancel else R.string.translator_page_translate),
+            onClick = {
+                if (translating) vm.cancelTranslation() else if (canTranslate) vm.translate()
+            },
+        ),
+        sides = listOf(
+            AppFabWheelItem(
+                icon = HugeIcons.LanguageCircle,
+                label = translationLanguageName(targetLanguage),
+                color = MaterialTheme.colorScheme.onSurface,
+                onClick = { languageMenuOpen = true },
+            ),
+        ),
+        avoidIme = true,
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -154,7 +156,7 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp + FabStripHeight),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = PageDockClearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (modelMissing) {
@@ -223,18 +225,30 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
                 }
             }
 
-            TranslateToolbar(
-                targetLanguage = targetLanguage,
-                onLanguageSelected = vm::updateTargetLanguage,
-                translating = translating,
-                canTranslate = inputText.isNotBlank() && !modelMissing,
-                onTranslate = vm::translate,
-                onCancel = vm::cancelTranslation,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .imePadding()
-                    .offset(y = -(ScreenOffset + FabStripHeight)),
-            )
+            if (languageMenuOpen) {
+                Popup(
+                    alignment = Alignment.BottomStart,
+                    onDismissRequest = { languageMenuOpen = false },
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraSmall,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 8.dp,
+                    ) {
+                        androidx.compose.foundation.layout.Column {
+                            TranslationLanguages.forEach { language ->
+                                DropdownMenuItem(
+                                    text = { Text(translationLanguageName(language)) },
+                                    onClick = {
+                                        languageMenuOpen = false
+                                        vm.updateTargetLanguage(language)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -384,93 +398,6 @@ private fun ResultCard(
                     FilledTonalIconButton(onClick = onCopy) {
                         Icon(HugeIcons.Copy01, contentDescription = stringResource(R.string.copy))
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TranslateToolbar(
-    targetLanguage: Locale,
-    onLanguageSelected: (Locale) -> Unit,
-    translating: Boolean,
-    canTranslate: Boolean,
-    onTranslate: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    // transitionSpec 是普通 lambda，不能在里面调用 @Composable 的 remember*Spec；
-    // 先在组合期取好，转场开始时直接读这两个值。
-    val iconFadeSpec = rememberEffectsSpec<Float>()
-    val iconScaleSpec = rememberSpatialSpec<Float>()
-
-    HorizontalFloatingToolbar(
-        expanded = true,
-        modifier = modifier,
-        colors = CustomColors.floatingToolbarColors,
-        floatingActionButton = {
-            FloatingToolbarDefaults.VibrantFloatingActionButton(
-                onClick = {
-                    when {
-                        translating -> onCancel()
-                        canTranslate -> onTranslate()
-                    }
-                },
-            ) {
-                AnimatedContent(
-                    targetState = translating,
-                    // 图标按住的那一下同理：进出取同一档，关了动效直接换图
-                    transitionSpec = {
-                        (fadeIn(iconFadeSpec) + scaleIn(animationSpec = iconScaleSpec))
-                            .togetherWith(
-                                fadeOut(iconFadeSpec) + scaleOut(animationSpec = iconScaleSpec)
-                            )
-                    },
-                ) { isTranslating ->
-                    if (isTranslating) {
-                        Icon(HugeIcons.Stop, contentDescription = stringResource(R.string.translator_page_cancel))
-                    } else {
-                        Icon(HugeIcons.Translate, contentDescription = stringResource(R.string.translator_page_translate))
-                    }
-                }
-            }
-        },
-    ) {
-        Box {
-            TextButton(
-                onClick = { menuExpanded = true },
-                // 默认是 primary，在 vibrant 工具栏上看不清
-                colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-            ) {
-                Icon(
-                    imageVector = HugeIcons.LanguageCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(translationLanguageName(targetLanguage))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Icon(
-                    imageVector = HugeIcons.ArrowDown01,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-            }
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                TranslationLanguages.forEach { language ->
-                    DropdownMenuItem(
-                        text = { Text(translationLanguageName(language)) },
-                        onClick = {
-                            onLanguageSelected(language)
-                            menuExpanded = false
-                        },
-                    )
                 }
             }
         }

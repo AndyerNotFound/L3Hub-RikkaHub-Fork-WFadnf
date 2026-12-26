@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
@@ -108,7 +109,9 @@ private fun FabOverlay(
     val composer = (readyBar?.content as? FloatingBarContent.ChatEditor)?.composer
     val slot = anchor?.dock
     val home = (bar?.content as? FloatingBarContent.HomeNavigation)?.dock
-    val visible = readyBar?.action?.visible == true && (anchor != null || home != null || !hidden)
+    val pageDock = (bar?.content as? FloatingBarContent.PageActions)?.dock
+    val docked = home != null || pageDock != null
+    val visible = readyBar?.action?.visible == true && (anchor != null || docked || !hidden)
     var retiring by remember { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready) delay(80)
@@ -116,7 +119,7 @@ private fun FabOverlay(
     }
     val hideTarget = if (ready) !visible else retiring || lastBar?.visible == false
     val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
-    val expanded = composer?.expanded == true || composer?.compact == true || home != null
+    val expanded = composer?.expanded == true || composer?.compact == true || docked
     val progress by animateFloatAsState(if (expanded) 1f else 0f,
         rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
     val dockProgress = progress.coerceIn(0f, 1f)
@@ -128,7 +131,7 @@ private fun FabOverlay(
     val round = holding || wheelState.voiceHeld || composer?.microphone == true
     // 轮盘只收拢外壳。编辑器按原宽度挂载，页面占位和手势原点不跟随外壳缩小。
     val squeeze by key(claim?.owner) {
-        fabSidesToWheel((home != null && holding) || (composer?.compact == true && (holding || wheelState.voiceHeld)))
+        fabSidesToWheel((docked && holding) || (composer?.compact == true && (holding || wheelState.voiceHeld)))
     }
     val t = dockProgress * (1f - squeeze)
     if (anchor != null) SideEffect { anchor.wheelActive = holding || wheelState.voiceHeld }
@@ -147,13 +150,13 @@ private fun FabOverlay(
         ?: FloatingActionButtonDefaults.containerColor
     val tint by animateColorAsState(target, rememberEffectsSpec(), label = "fabTint")
     val editorRadius = when {
-        home != null -> 32.dp
+        docked -> 32.dp
         composer != null -> 32.dp * (1f - composer.fullscreen)
         else -> lastEditor.radius
     }
     val shape = RoundedCornerShape(androidx.compose.ui.unit.lerp(radius, editorRadius, t))
     val surface = when {
-        home != null -> LocalUiSlots.current.inputBar
+        docked -> LocalUiSlots.current.inputBar
         composer != null -> lerp(composer.editorColor, composer.opaqueColor.copy(alpha = 1f), composer.fullscreen)
         else -> lastEditor.color
     }
@@ -164,11 +167,14 @@ private fun FabOverlay(
     val navBottom = WindowInsets.navigationBars.getBottom(density)
     var origin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        val bottom = constraints.maxHeight - navBottom
+        val bottomInset = if (pageDock?.avoidIme == true) {
+            maxOf(navBottom, WindowInsets.ime.getBottom(density))
+        } else navBottom
+        val bottom = constraints.maxHeight - bottomInset
         val centerX = constraints.maxWidth / 2f
         val stripCenter = with(density) { bottom - FabDockOffset.toPx() }
         val interactive = visible && !expanded && hide < 1f && dockProgress == 0f
-        val homeDock = if (home != null) {
+        val dockRect = if (docked) {
             val safe = WindowInsets.safeDrawing
             val direction = LocalLayoutDirection.current
             val inset = with(density) { HomeDockInset.roundToPx() }
@@ -176,7 +182,7 @@ private fun FabOverlay(
             val right = constraints.maxWidth - safe.getRight(density, direction) - inset
             FabDock(left.toFloat(), (bottom - inset).toFloat(), (right - left).coerceAtLeast(1))
         } else null
-        val width = (homeDock?.width ?: slot?.width ?: constraints.maxWidth)
+        val width = (dockRect?.width ?: slot?.width ?: constraints.maxWidth)
             .coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
         // 聊天页的轮盘沿用首页的半径，手势原点取单行栏的实测中心。
         val fabSize = APP_FAB_DP.dp
@@ -239,7 +245,7 @@ private fun FabOverlay(
         val label = if (extended) spec?.label.orEmpty() else lastLabel
         val restCenter = Offset(centerX, stripCenter)
         val editorDock = when {
-            homeDock != null -> Offset(homeDock.left + width / 2f, homeDock.bottom)
+            dockRect != null -> Offset(dockRect.left + width / 2f, dockRect.bottom)
             composer != null && slot != null -> Offset(slot.left + slot.width / 2f, slot.bottom) - origin
             else -> null
         }
@@ -285,7 +291,7 @@ private fun FabOverlay(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = t), shape)
             .then(if (composer == null) Modifier else composer.water(t))
         Box(placement, contentAlignment = Alignment.Center) {
-            Box(body.fabBounds(anchor, side, width, t, dockProgress, composer, home != null, lastEditor), contentAlignment = Alignment.Center) {
+            Box(body.fabBounds(anchor, side, width, t, dockProgress, composer, docked, lastEditor), contentAlignment = Alignment.Center) {
                 if (home != null && spec != null) {
                     key(claim?.owner) {
                         val collapsed = hidden && !holding
@@ -300,6 +306,23 @@ private fun FabOverlay(
                             dock = home, collapsed = collapsed,
                             active = readyBar?.action != null && visible && !holding && t == 1f, progress = t,
                             primaryHit = hit, modifier = Modifier.offset(y = shift),
+                        )
+                    }
+                }
+                if (pageDock != null && spec != null) {
+                    key(claim?.owner) {
+                        val hit = when {
+                            readyBar?.action == null || !visible || readyBar.action.loading -> Modifier
+                            else -> fabHit(claim?.owner, readyBar.action, null, wheelRadius, wheelState)
+                                .onGloballyPositioned {
+                                    compactCenter = it.positionInRoot() - origin + Offset(it.size.width / 2f, it.size.height / 2f)
+                                }
+                        }
+                        PageDock(
+                            dock = pageDock,
+                            active = readyBar?.action != null && visible && !holding && t == 1f,
+                            progress = t,
+                            primaryHit = hit,
                         )
                     }
                 }
@@ -318,7 +341,7 @@ private fun FabOverlay(
                     val foreground = if (composer == null) contentColorFor(target)
                         else if (tint.luminance() > 0.18f) Color.Black else Color.White
                     // 圆形 FAB 比单行栏高；不让图标参与编辑器测量，否则长按会挤动消息。
-                    val face = if (home != null || composer?.compact == true) {
+                    val face = if (docked || composer?.compact == true) {
                         Modifier.matchParentSize().wrapContentSize(unbounded = true)
                     } else Modifier
                     Box(face, contentAlignment = Alignment.Center) {
@@ -390,9 +413,9 @@ private class EditorGeometry {
 // Measure long drafts at their final width once, not at every intermediate animation width.
 private fun Modifier.fabBounds(
     anchor: FabAnchor?, side: Dp, width: Int, t: Float, dockProgress: Float,
-    composer: FabComposer?, home: Boolean, lastEditor: EditorGeometry,
+    composer: FabComposer?, docked: Boolean, lastEditor: EditorGeometry,
 ) = layout { measurable, limits ->
-    val hasComposer = composer != null || home
+    val hasComposer = composer != null || docked
     val height = anchor?.heightLimit?.takeIf { it > 0 }?.coerceAtMost(limits.maxHeight) ?: limits.maxHeight
     val child = measurable.measure(Constraints(maxWidth = width, maxHeight = height))
     val start = side.toPx()

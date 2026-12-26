@@ -149,7 +149,9 @@ data class AppFabSide(
 data class AppFabWheelItem(
     val icon: ImageVector,
     val label: String,
-    val color: Color,
+    val color: Color = Color.Unspecified,
+    val loading: Boolean = false,
+    val containerColor: Color = Color.Unspecified,
     val onClick: () -> Unit,
 )
 
@@ -196,6 +198,8 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
     /** 页面没声明自己的浮动栏时兜底用这一条；传 null 会移除全局兜底。 */
     fun presentFallback(spec: AppFabSpec?) { fallback = spec?.let(::FloatingBarSpec) }
 
+    fun presentFallback(bar: FloatingBarSpec?) { fallback = bar }
+
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
 
     // 在消息列表的绘制阶段读取本页锚点；转场时不借用另一页的输入栏进度。
@@ -239,6 +243,40 @@ fun ProvideAppFab(
 ) {
     PublishFloatingBar(
         FloatingBarSpec(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible), content),
+    )
+}
+
+/**
+ * 普通页面发布固定式悬浮栏。
+ * 单操作占满整行；一个辅助操作放在主操作之前，两个则分列两侧。
+ */
+@Composable
+fun ProvidePageDock(
+    primary: AppFabWheelItem,
+    sides: List<AppFabWheelItem> = emptyList(),
+    wheel: List<AppFabWheelItem> = emptyList(),
+    visible: Boolean = true,
+    avoidIme: Boolean = false,
+) {
+    val actions = when (sides.size) {
+        0 -> listOf(primary)
+        1 -> listOf(sides[0], primary)
+        2 -> listOf(sides[0], primary, sides[1])
+        else -> error("Page dock accepts at most two side actions")
+    }
+    PublishFloatingBar(
+        FloatingBarSpec(
+            AppFabSpec(
+                icon = primary.icon,
+                label = primary.label,
+                onClick = primary.onClick,
+                loading = primary.loading,
+                containerColor = primary.containerColor,
+                wheel = wheel,
+                visible = visible,
+            ),
+            FloatingBarContent.PageActions(PageDockSpec(actions, avoidIme)),
+        ),
     )
 }
 

@@ -65,9 +65,29 @@ class AppFabHostTest(unittest.TestCase):
                 self.assertRegex(source, r"\bScaffold\s*[({]", page)
         self.assertNotIn("FabStripHeight", ROUTE.read_text(encoding="utf-8"))
         chat = (PAGES / "chat/ChatPage.kt").read_text(encoding="utf-8")
-        self.assertIn("fabClearance = if (view.showsPreview || hasComposerBar) 0.dp else FabStripHeight", chat)
+        self.assertIn("fabClearance = if (hasComposerBar || showPreviewDock) 0.dp else PageDockClearance", chat)
         general = (PAGES / "setting/SettingPreferencesGeneralPage.kt").read_text(encoding="utf-8")
         self.assertIn("fabClearance = 0.dp", general)
+
+    def test_preview_and_translation_use_fixed_page_actions(self):
+        for page in PAGES.rglob("*.kt"):
+            self.assertNotRegex(page.read_text(), r"(?:AnchoredAppFab|FloatingActionButton)\s*\(", page)
+        chat = (PAGES / "chat/ChatPage.kt").read_text()
+        preview = chat.split("val showPreviewDock = view.showsPreview", 1)[1].split("val densityForInsets", 1)[0]
+        self.assertIn("ProvidePageDock(", preview)
+        self.assertIn("actions.onViewChange(ChatPageView.Messages)", preview)
+        translator = (PAGES / "translator/TranslatorPage.kt").read_text()
+        dock = translator.split("ProvidePageDock(", 1)[1].split("Scaffold(", 1)[0]
+        self.assertEqual(dock.count("AppFabWheelItem("), 2)
+        self.assertIn("translationLanguageName(targetLanguage)", dock)
+        self.assertIn("if (translating) vm.cancelTranslation() else if (canTranslate) vm.translate()", dock)
+        self.assertIn("avoidIme = true", dock)
+        self.assertNotIn("HorizontalFloatingToolbar", translator)
+        self.assertIn("bottom = PageDockClearance", translator)
+        self.assertIn("1 -> listOf(sides[0], primary)", APP_FAB.read_text())
+        row = APP_FAB.with_name("HomeDock.kt").read_text()
+        self.assertIn("primaryIndex = dock.primaryIndex", row)
+        self.assertIn("primaryIndex: Int get() = actions.size / 2", row)
 
     def test_fixed_headers_do_not_shorten_the_scrolling_viewport(self):
         for name in ("assistant/AssistantPage", "assistant/detail/AssistantMemoryPage",
@@ -83,11 +103,11 @@ class AppFabHostTest(unittest.TestCase):
         for name in ("SettingProviderDetailPage", "SettingProviderModels"):
             provider = (PAGES / "setting" / (name + ".kt")).read_text(encoding="utf-8")
             self.assertNotIn("bottom = 128.dp", provider)
-            self.assertIn("FabStripHeight", provider)
+            self.assertIn("PageDockClearance", provider)
         for name in ("Basic", "LocalTool", "Prompt", "Request"):
             form = (PAGES / f"assistant/detail/Assistant{name}Page.kt").read_text(encoding="utf-8")
             self.assertIn("innerPadding = innerPadding.viewport", form)
-            self.assertLess(form.index(".verticalScroll("), form.index("bottom = 16.dp + FabStripHeight"))
+            self.assertLess(form.index(".verticalScroll("), form.index("bottom = 16.dp + PageDockClearance"))
 
     def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
         anchor = APP_FAB.with_name("FabAnchor.kt").read_text(encoding="utf-8")
@@ -97,9 +117,9 @@ class AppFabHostTest(unittest.TestCase):
         self.assertNotIn("wheelActive", slot)
         self.assertIn("Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))", anchor)
         history = (PAGES / "history/HistoryPage.kt").read_text(encoding="utf-8")
-        self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", history)
+        self.assertIn("Box(Modifier.padding(bottom = PageDockClearance))", history)
         imggen = (PAGES / "imggen/LegacyImageHistoryPage.kt").read_text(encoding="utf-8")
-        self.assertIn("Box(Modifier.padding(bottom = FabStripHeight))", imggen)
+        self.assertIn("Box(Modifier.padding(bottom = PageDockClearance))", imggen)
         stats = (PAGES / "stats/StatsPage.kt").read_text(encoding="utf-8")
         self.assertIn("bottomInset: Dp = 0.dp", stats)
         self.assertIn("Spacer(Modifier.height(bottomInset))", stats)
@@ -226,7 +246,7 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_pages_hand_their_primary_action_to_the_global_fab(self):
         pages = [
-            "home/HomePage.kt", "stats/StatsPage.kt",
+            "stats/StatsPage.kt",
             "extensions/QuickMessagesPage.kt",
             "extensions/skills/SkillsPage.kt",
             "extensions/skills/SkillDetailPage.kt",
@@ -236,8 +256,11 @@ class AppFabHostTest(unittest.TestCase):
         ]
         for page in pages:
             source = (PAGES / page).read_text(encoding="utf-8")
-            self.assertIn("ProvideAppFab(", source, page)
+            self.assertIn("ProvidePageDock(", source, page)
             self.assertNotIn("floatingActionButton = {", source, page)
+        home = (PAGES / "home/HomePage.kt").read_text(encoding="utf-8")
+        self.assertIn("ProvideAppFab(", home)
+        self.assertIn("FloatingBarContent.HomeNavigation(", home)
 
     def test_general_preferences_omits_generic_fab_but_provider_detail_keeps_its_own(self):
         route = ROUTE.read_text(encoding="utf-8")
@@ -245,4 +268,4 @@ class AppFabHostTest(unittest.TestCase):
         self.assertNotIn("route != Screen.SettingPreferencesUI", route)
         self.assertIn("fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }", route)
         provider = (PAGES / "setting/SettingProviderDetailPage.kt").read_text(encoding="utf-8")
-        self.assertIn("ProvideAppFab(", provider)
+        self.assertIn("ProvidePageDock(", provider)
