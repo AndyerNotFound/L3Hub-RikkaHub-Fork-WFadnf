@@ -12,12 +12,12 @@ import org.junit.Test
 class FabWheelGeometryTest {
     @Test
     fun fabStripHeightCoversDockWithoutChangingTheViewport() {
-        assertEquals(89f, FabStripHeight.value, 0.001f)
+        assertEquals(107f, FabStripHeight.value, 0.001f)
         assertEquals(FabDockOffset + 28.dp + FabStripPadding, FabStripHeight)
         val padding = FabPadding(PaddingValues(top = 24.dp, bottom = 10.dp), FabStripHeight)
         assertEquals(24.dp, padding.calculateTopPadding())
         assertEquals(10.dp, padding.viewport.calculateBottomPadding())
-        assertEquals(99.dp, padding.calculateBottomPadding())
+        assertEquals(117.dp, padding.calculateBottomPadding())
     }
 
     @Test

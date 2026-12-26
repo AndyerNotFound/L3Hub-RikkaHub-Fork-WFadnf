@@ -19,7 +19,8 @@ class FloatingBarTest {
 
     @Test
     fun homeAndChatAreContentModesOfOneBarClaim() {
-        val state = AppFabState()
+        var route = "home"
+        val state = AppFabState { route }
         val homeOwner = Any()
         val chatOwner = Any()
         val anchor = FabAnchor()
@@ -36,6 +37,8 @@ class FloatingBarTest {
         state.present(homeOwner, home, "home")
         state.present(chatOwner, chat, "chat")
         assertSame(home.content, state.active?.content)
+        route = "chat"
+        assertSame(chat.content, state.active?.content)
         state.present(chatOwner, home, "chat")
         assertTrue(state.active?.content is FloatingBarContent.HomeNavigation)
         assertEquals(0f, state.composerExpansion("chat"))
@@ -59,7 +62,7 @@ class FloatingBarTest {
         )
         val inert = home.presentationOnly()
         inert.action.onClick()
-        inert.action.wheel.single().onClick()
+        assertTrue(inert.action.wheel.isEmpty())
         val content = inert.content as FloatingBarContent.HomeNavigation
         content.dock.topActions.single().onClick()
         content.dock.tabs.forEach { it.onClick() }

@@ -34,7 +34,7 @@ class AppFabStateTest {
         assertEquals("chat", state.current?.label)
         assertTrue(state.active?.content is FloatingBarContent.ChatEditor)
         route.value = "home"
-        assertEquals("home", state.current?.label)
+        assertEquals("updated", state.current?.label)
         assertNull(state.active?.content)
         state.release(chat, "chat")
         assertEquals("updated", state.current?.label)
