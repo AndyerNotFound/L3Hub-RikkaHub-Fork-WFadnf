@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 internal val ChatFabSize = 64.dp
 
 /** The page owns insets and pane placement; the host owns the surface and its measured height. */
-internal class FabAnchor(
+class FabAnchor(
     val density: Density? = null,
     private val imeLift: WindowInsets = WindowInsets(),
 ) {
@@ -43,7 +43,7 @@ internal class FabAnchor(
     }
 
     // 只发布不随编辑高度变化的底边；键盘位移留给宿主在放置时读取。
-    var dock by mutableStateOf<FabDock?>(null)
+    internal var dock by mutableStateOf<FabDock?>(null)
         private set
     var heightLimit by mutableIntStateOf(0)
         private set
@@ -78,10 +78,10 @@ internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Uni
 }
 
 /** Start only after crossing the wheel. A non-null result stops that session on release. */
-internal typealias StartFabVoice = () -> (() -> Unit)?
+typealias StartFabVoice = () -> (() -> Unit)?
 
 /** Editor-specific behavior is supplied by the page; no chat view model lives in the host. */
-internal class FabComposer(
+class FabComposer(
     val expanded: Boolean,
     val fullscreen: Float,
     val editorColor: Color,
