@@ -5,15 +5,8 @@ import androidx.core.net.toUri
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.pages.assistant.AssistantPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantBasicPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantExtensionsPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantHeartbeatPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantLocalToolPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantMcpPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantMemoryPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantPromptPage
-import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantRequestPage
+import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantSettingsPage
+import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantSettingsTab
 import me.rerere.rikkahub.ui.pages.backup.BackupPage
 import me.rerere.rikkahub.ui.pages.chat.ChatPage
 import me.rerere.rikkahub.ui.pages.debug.DebugPage
@@ -97,20 +90,23 @@ fun ScreenContent(screen: Screen) {
         Screen.Favorite -> { FavoritePage() }
         Screen.Assistant -> { AssistantPage() }
 
-        is Screen.AssistantDetail -> { AssistantDetailPage(screen.id, screen.fromHomeCard) }
-        is Screen.AssistantBasic -> { AssistantBasicPage(screen.id) }
-        is Screen.AssistantPrompt -> { AssistantPromptPage(screen.id) }
-        is Screen.AssistantMemory -> { AssistantMemoryPage(screen.id) }
+        is Screen.AssistantSettings -> { AssistantSettingsPage(id = screen.id) }
+
+        // 旧 saved state 里的详情首页与各子页路由统一落到带分类标签的助手设置页。
+        is Screen.AssistantDetail -> { AssistantSettingsPage(id = screen.id) }
+        is Screen.AssistantBasic -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.BASIC.ordinal) }
+        is Screen.AssistantPrompt -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.PROMPT.ordinal) }
 
         is Screen.MemoryFile -> {
             MemoryFilePage(memoryId = screen.memoryId, path = screen.path)
         }
 
-        is Screen.AssistantRequest -> { AssistantRequestPage(screen.id) }
-        is Screen.AssistantHeartbeat -> { AssistantHeartbeatPage(screen.id) }
-        is Screen.AssistantMcp -> { AssistantMcpPage(screen.id) }
-        is Screen.AssistantLocalTool -> { AssistantLocalToolPage(screen.id) }
-        is Screen.AssistantInjections -> { AssistantExtensionsPage(screen.id) }
+        is Screen.AssistantMemory -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.MEMORY.ordinal) }
+        is Screen.AssistantRequest -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.REQUEST.ordinal) }
+        is Screen.AssistantHeartbeat -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.HEARTBEAT.ordinal) }
+        is Screen.AssistantMcp -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.MCP.ordinal) }
+        is Screen.AssistantLocalTool -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.LOCAL_TOOL.ordinal) }
+        is Screen.AssistantInjections -> { AssistantSettingsPage(id = screen.id, initialTab = AssistantSettingsTab.EXTENSIONS.ordinal) }
 
         Screen.Translator -> { TranslatorPage() }
         // 兼容旧 saved state：旧设置首页路由直接渲染默认侧边栏页面，不再提供概览页。

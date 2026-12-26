@@ -59,9 +59,9 @@ import me.rerere.rikkahub.data.datastore.removeProvider
 import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
-import me.rerere.rikkahub.ui.components.fab.AppFabSide
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
@@ -159,34 +159,36 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     LaunchedEffect(modelsTab) {
         if (!modelsTab) modelFabActions.resetSelection()
     }
-    ProvideAppFab(
-        icon = if (modelsTab) HugeIcons.Package01 else HugeIcons.FloppyDisk,
-        label = stringResource(
-            if (modelsTab) R.string.setting_provider_page_avaliable_models
-            else R.string.setting_provider_page_save
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            icon = if (modelsTab) HugeIcons.Package01 else HugeIcons.FloppyDisk,
+            label = stringResource(
+                if (modelsTab) R.string.setting_provider_page_avaliable_models
+                else R.string.setting_provider_page_save
+            ),
+            onClick = if (modelsTab) modelFabActions[IP]openCatalog else { { saveConfig(internalProvider) } },
         ),
-        onClick = if (modelsTab) modelFabActions::openCatalog else { { saveConfig(internalProvider) } },
         sides = when {
             configTab -> listOf(
-                AppFabSide(
+                AppFabWheelItem(
                     icon = HugeIcons.Connect,
                     label = stringResource(R.string.setting_provider_page_test_connection),
                     color = SpectrumColors.first(),
                 ) { showTestSheet = true },
-                AppFabSide(
+                AppFabWheelItem(
                     icon = HugeIcons.Delete01,
                     label = stringResource(R.string.delete),
                     color = SpectrumColors.last(),
                 ) { showDeleteDialog = true },
             )
             modelsTab -> listOf(
-                AppFabSide(
+                AppFabWheelItem(
                     icon = HugeIcons.Add01,
                     label = stringResource(R.string.setting_provider_page_add_new_model),
                     color = SpectrumColors.first(),
-                    onClick = modelFabActions::addModel,
+                    onClick = modelFabActions[IP]Model,
                 ),
-                AppFabSide(
+                AppFabWheelItem(
                     icon = HugeIcons.Tick01,
                     label = stringResource(
                         when {
@@ -197,7 +199,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         }
                     ),
                     color = SpectrumColors.last(),
-                    onClick = modelFabActions::selectOrMove,
+                    onClick = modelFabActions[IP]selectOrMove,
                 ),
             )
             else -> emptyList()
@@ -568,7 +570,7 @@ private fun SettingProviderConfigPage(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
-                .padding(bottom = if (WindowInsets.isImeVisible) 0.dp else FabStripHeight),
+                .padding(bottom = if (WindowInsets.isImeVisible) 0.dp else PageDockClearance),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ProviderConfigure(

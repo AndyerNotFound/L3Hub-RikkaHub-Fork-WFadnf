@@ -15,7 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
 import androidx.compose.material3.Icon
@@ -85,10 +86,11 @@ fun SkillDetailPage(skillName: String) {
     val scrollState = rememberScrollState()
 
     if (!readOnly) {
-        ProvideAppFab(
-            icon = HugeIcons.Add01,
-            label = stringResource(R.string.skill_detail_page_new_file),
-            onClick = { showAddDialog = true },
+        ProvidePageDock(
+            primary = AppFabWheelItem(
+                HugeIcons.Add01,
+                stringResource(R.string.skill_detail_page_new_file),
+            ) { showAddDialog = true },
         )
     }
 

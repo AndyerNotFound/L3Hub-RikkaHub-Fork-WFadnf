@@ -77,6 +77,23 @@ class SettingsSidebarLogicTest {
     }
 
     @Test
+    fun `assistant management entry maps to assistants sidebar and settings remains a child route`() {
+        assertEquals(Screen.Assistant, SettingsEntry.Assistants.screen)
+        assertTrue(SettingsEntry.Assistants.screen != Screen.AssistantSettings())
+        assertEquals(SettingsEntry.Assistants.name, activeSettingsSidebarKey(listOf(Screen.AssistantSettings())))
+        assertEquals(
+            SettingsEntry.Assistants.name,
+            activeSettingsSidebarKey(listOf(Screen.AssistantSettings("id"), Screen.MemoryFile("m"))),
+        )
+        assertEquals(SettingsEntry.Assistants.name, activeSettingsSidebarKey(listOf(Screen.Assistant)))
+        assertTrue(shouldShowSettingsSidebar(listOf(Screen.AssistantSettings()), isSettingsWindow = true))
+        assertFalse(shouldShowSettingsSidebar(listOf(Screen.AssistantSettings()), isSettingsWindow = false))
+        assertFalse(isSettingsSidebarDestination(Screen.AssistantSettings()))
+        assertFalse(isSettingsSidebarDestination(Screen.AssistantSettings("id")))
+        assertTrue(isSettingsSidebarDestination(Screen.Assistant))
+    }
+
+    @Test
     fun `sidebar visibility survives deep settings subpages and excludes non settings tops`() {
         assertFalse(shouldShowSettingsSidebar(listOf(Screen.Stats), isSettingsWindow = true))
         assertFalse(

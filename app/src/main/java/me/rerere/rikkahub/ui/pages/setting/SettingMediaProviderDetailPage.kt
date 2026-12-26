@@ -46,7 +46,7 @@ import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.PagerTab
@@ -195,7 +195,7 @@ fun SettingMediaProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 visible = !WindowInsets.isImeVisible,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset(y = -(ScreenOffset + FabStripHeight)),
+                    .offset(y = -(ScreenOffset + PageDockClearance)),
                 enter = rememberScaleFadeEnter(),
                 exit = rememberScaleFadeExit(),
             ) {

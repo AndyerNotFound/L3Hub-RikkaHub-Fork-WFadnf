@@ -640,9 +640,6 @@
   <string name="setting_display_page_skip_crop_image_title">画像編集をスキップ</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">有効にすると、TTSは引用符内のコンテンツのみを読み上げます</string>
   <string name="setting_display_page_tts_only_read_quoted_title">引用部分のみTTSで読み上げ</string>
-  <string name="setting_display_page_volume_key_scroll_desc">音量キーでページをスクロール、電子ペーパー画面に最適</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">スクロロール量</string>
-  <string name="setting_display_page_volume_key_scroll_title">音量キーでページスクロール</string>
   <string name="setting_files_page_cancel_action">キャンセル</string>
   <string name="setting_files_page_clean_action">クリーンアップ</string>
   <string name="setting_files_page_clean_content_description">ファイルをクリーンアップ</string>
@@ -1982,8 +1979,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_display_page_background_effect_off">Off</string>
   <string name="setting_display_page_blur_opacity_desc">ブラー効果中のバブル、入力バー、トップバーのボタンの下地の濃度です。値が低いほど透けて見えます</string>
   <string name="setting_display_page_blur_opacity_title">ブラーの不透明度</string>
-  <string name="setting_display_page_button_shadow_desc">ボタンとスイッチに影を表示します</string>
-  <string name="setting_display_page_button_shadow_title">ボタンの影</string>
   <string name="setting_display_page_disable_animations_desc">画面遷移やカードの展開などを直接切り替え、Material のアニメーションを使用しません</string>
   <string name="setting_display_page_disable_animations_title">すべてのアニメーションを無効化</string>
   <string name="setting_display_page_empty_slogan_desc">新しい会話画面でアシスタントのアイコンの下に表示される文言です。空欄の場合は既定の文言を使用します</string>
@@ -2004,8 +1999,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_display_page_show_thinking_summary_title">思考タイトルに最初の文を使用</string>
   <string name="setting_display_page_show_tool_call_output_desc">オンにすると、すべてのツール呼び出しの結果を既定で展開します（MCP、ローカルツールなども含む）</string>
   <string name="setting_display_page_show_tool_call_output_title">ツール呼び出しの出力を表示</string>
-  <string name="setting_display_page_ui_corner_radius_desc">%1$d dp。チャットバブル、入力バー、サイドバーに適用されます</string>
-  <string name="setting_display_page_ui_corner_radius_title">画面の角丸</string>
   <string name="setting_display_page_usage_pie_desc">使用量ダッシュボードでコンテキスト使用量を円グラフで表示します</string>
   <string name="setting_display_page_usage_pie_title">使用量の円グラフ</string>
   <string name="setting_display_page_use_l3hub_reasoning_desc">思考強度のアイコンを色表示に変更し（Off はグレー、Auto から Ultra にかけて緑から赤へ変化）、スライダーは丸いつまみ付きのバー形式にします</string>

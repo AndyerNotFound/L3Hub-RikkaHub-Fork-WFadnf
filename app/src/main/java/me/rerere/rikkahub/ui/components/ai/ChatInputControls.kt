@@ -29,7 +29,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
-import me.rerere.rikkahub.ui.theme.appButtonShadow
 
 @Composable
 internal fun ActionIconButton(
@@ -44,7 +43,6 @@ internal fun ActionIconButton(
     Surface(
         modifier = Modifier
             .size(30.dp)
-            .appButtonShadow(shape, 2.dp)
             .clip(shape)
             .combinedClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick, onLongClick = onLongClick),
         shape = shape,

@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
@@ -65,10 +66,11 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
 
-    ProvideAppFab(
-        icon = HugeIcons.Add01,
-        label = stringResource(R.string.workspace_page_create),
-        onClick = { showTypeSheet = true },
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            HugeIcons.Add01,
+            stringResource(R.string.workspace_page_create),
+        ) { showTypeSheet = true },
     )
 
     Scaffold(

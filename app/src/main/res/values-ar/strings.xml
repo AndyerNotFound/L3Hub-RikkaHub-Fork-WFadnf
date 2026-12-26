@@ -785,9 +785,6 @@
   <string name="setting_display_page_tts_only_read_quoted_title">قراءة TTS للمحتوى المقتبس فقط</string>
   <string name="setting_display_page_tts_read_outside_brackets_desc">عند التمكين، لن يقرأ TTS المحتوى الموجود داخل الأقواس</string>
   <string name="setting_display_page_tts_read_outside_brackets_title">تخطي TTS للمحتوى بين الأقواس</string>
-  <string name="setting_display_page_volume_key_scroll_desc">تمرير الصفحات باستخدام مفاتيح الصوت، مثالي لشاشات الحبر الإلكتروني</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">مقدار التمرير</string>
-  <string name="setting_display_page_volume_key_scroll_title">تمرير الصفحات بمفاتيح الصوت</string>
   <string name="setting_files_page_cancel_action">إلغاء</string>
   <string name="setting_files_page_clean_action">تنظيف</string>
   <string name="setting_files_page_clean_all">جميع الملفات</string>
@@ -1980,8 +1977,6 @@
   <string name="setting_display_page_background_effect_off">إيقاف</string>
   <string name="setting_display_page_blur_opacity_desc">شدة لون خلفية الفقاعات وحقل الإدخال وأزرار الشريط العلوي تحت تأثير الضبابية؛ وكلما انخفضت القيمة زاد الشفافية</string>
   <string name="setting_display_page_blur_opacity_title">عتامة الضبابية</string>
-  <string name="setting_display_page_button_shadow_desc">إظهار الظلال للأزرار والمفاتيح</string>
-  <string name="setting_display_page_button_shadow_title">ظلال الأزرار</string>
   <string name="setting_display_page_disable_animations_desc">انتقالات الصفحات وتوسيع البطاقات تحدث مباشرة دون حركات Material</string>
   <string name="setting_display_page_disable_animations_title">تعطيل كل الحركات</string>
   <string name="setting_display_page_empty_slogan_desc">السطر الظاهر أسفل صورة المساعد في المحادثات الجديدة؛ واتركه فارغًا لاستخدام النص الافتراضي</string>
@@ -2002,8 +1997,6 @@
   <string name="setting_display_page_show_thinking_summary_title">عنوان التفكير من الجملة الأولى</string>
   <string name="setting_display_page_show_tool_call_output_desc">عند التفعيل تُوسَّع نتيجة كل استدعاء أداة افتراضيًا، بما في ذلك MCP والأدوات المحلية</string>
   <string name="setting_display_page_show_tool_call_output_title">إظهار مخرجات استدعاء الأدوات</string>
-  <string name="setting_display_page_ui_corner_radius_desc">%1$d dp، تُطبَّق على فقاعات المحادثة وحقل الإدخال والشريط الجانبي</string>
-  <string name="setting_display_page_ui_corner_radius_title">زوايا الواجهة الدائرية</string>
   <string name="setting_display_page_usage_pie_desc">إظهار استخدام السياق كمخطط دائري في لوحة الاستخدام</string>
   <string name="setting_display_page_usage_pie_title">مخطط استخدام دائري</string>
   <string name="setting_display_page_use_l3hub_reasoning_desc">استبدال أيقونات شدة التفكير بمؤشرات لونية (Off رمادي، ومن Auto إلى Ultra بتدرج من الأخضر إلى الأحمر)، واستخدام شريط بمقبض دائري</string>

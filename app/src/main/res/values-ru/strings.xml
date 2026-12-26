@@ -642,9 +642,6 @@
   <string name="setting_display_page_skip_crop_image_title">Пропустить редактирование изображения</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">Если включено, TTS читает только текст в кавычках</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS читать только цитированный контент</string>
-  <string name="setting_display_page_volume_key_scroll_desc">Прокрутка страниц клавишами громкости, идеально для экранов электронных чернил</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">Величина прокрутки</string>
-  <string name="setting_display_page_volume_key_scroll_title">Прокрутка страниц клавишами громкости</string>
   <string name="setting_files_page_cancel_action">Отмена</string>
   <string name="setting_files_page_clean_action">Очистить</string>
   <string name="setting_files_page_clean_content_description">Очистить файлы</string>
@@ -1988,8 +1985,6 @@
   <string name="setting_display_page_background_effect_off">Off</string>
   <string name="setting_display_page_blur_opacity_desc">Насыщенность подложки пузырей, поля ввода и кнопок верхней панели при размытии; чем меньше значение, тем прозрачнее</string>
   <string name="setting_display_page_blur_opacity_title">Непрозрачность размытия</string>
-  <string name="setting_display_page_button_shadow_desc">Показывать тени у кнопок и переключателей</string>
-  <string name="setting_display_page_button_shadow_title">Тени кнопок</string>
   <string name="setting_display_page_disable_animations_desc">Переходы страниц и раскрытие карточек происходят мгновенно, без анимаций Material</string>
   <string name="setting_display_page_disable_animations_title">Отключить все анимации</string>
   <string name="setting_display_page_empty_slogan_desc">Строка под аватаром ассистента на экране нового диалога; если оставить пустой, используется текст по умолчанию</string>
@@ -2010,8 +2005,6 @@
   <string name="setting_display_page_show_thinking_summary_title">Заголовок рассуждения по первому предложению</string>
   <string name="setting_display_page_show_tool_call_output_desc">Если включено, результат каждого вызова инструмента раскрыт по умолчанию (включая MCP и локальные инструменты)</string>
   <string name="setting_display_page_show_tool_call_output_title">Показывать вывод вызова инструментов</string>
-  <string name="setting_display_page_ui_corner_radius_desc">%1$d dp; применяется к пузырям чата, полю ввода и боковой панели</string>
-  <string name="setting_display_page_ui_corner_radius_title">Скругление интерфейса</string>
   <string name="setting_display_page_usage_pie_desc">Показывать занятость контекста в виде круговой диаграммы на панели использования</string>
   <string name="setting_display_page_usage_pie_title">Круговая диаграмма использования</string>
   <string name="setting_display_page_use_l3hub_reasoning_desc">Заменить значки силы рассуждения цветовыми индикаторами (Off — серый, от Auto до Ultra — от зелёного к красному) и использовать ползунок-полосу с круглым бегунком</string>

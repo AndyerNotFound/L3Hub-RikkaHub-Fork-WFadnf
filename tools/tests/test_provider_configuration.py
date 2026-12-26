@@ -10,20 +10,20 @@ class ProviderConfigurationTest(unittest.TestCase):
     def test_detail_owns_the_config_fab_even_when_the_pager_disposes_the_form(self):
         page = (SETTING / 'SettingProviderDetailPage.kt').read_text()
         detail, form = page.split('private fun SettingProviderConfigPage(', 1)
-        self.assertEqual(page.count('ProvideAppFab('), 1)
-        fab = detail.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
-        self.assertLess(detail.index('ProvideAppFab('), detail.index('HorizontalPager('))
+        self.assertEqual(page.count('ProvidePageDock('), 1)
+        fab = detail.split('ProvidePageDock(', 1)[1].split('Scaffold(', 1)[0]
+        self.assertLess(detail.index('ProvidePageDock('), detail.index('HorizontalPager('))
         self.assertIn('visible = (configTab || modelsTab) && !WindowInsets.isImeVisible', fab)
-        self.assertNotIn('ProvideAppFab(', form)
+        self.assertNotIn('ProvidePageDock(', form)
         self.assertNotIn('HorizontalFloatingToolbar(', page)
         self.assertIn('.imePadding()', form)
 
     def test_config_fab_saves_the_draft_and_opens_the_existing_sheet_and_confirmation(self):
         page = (SETTING / 'SettingProviderDetailPage.kt').read_text()
-        fab = page.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
+        fab = page.split('ProvidePageDock(', 1)[1].split('Scaffold(', 1)[0]
         center = fab.split('sides = when {', 1)[0]
         config_wings = fab.split('configTab -> listOf(', 1)[1].split('modelsTab -> listOf(', 1)[0]
-        left, right = config_wings.split('AppFabSide(')[1:]
+        left, right = config_wings.split('AppFabWheelItem(')[1:]
         for token in ('HugeIcons.FloppyDisk', 'setting_provider_page_save', 'saveConfig(internalProvider)'):
             self.assertIn(token, center)
         self.assertIn('onEdit(draft.copyProvider(name = draft.name.trim()))', page)
@@ -48,7 +48,7 @@ class ProviderConfigurationTest(unittest.TestCase):
         detail = (SETTING / 'SettingProviderDetailPage.kt').read_text()
         page = (SETTING / 'SettingProviderModels.kt').read_text()
         card = (SETTING / 'SettingProviderModelCard.kt').read_text()
-        fab = detail.split('ProvideAppFab(', 1)[1].split('Scaffold(', 1)[0]
+        fab = detail.split('ProvidePageDock(', 1)[1].split('Scaffold(', 1)[0]
         self.assertIn('visible = (configTab || modelsTab) && !WindowInsets.isImeVisible', fab)
         self.assertIn('if (modelsTab) R.string.setting_provider_page_avaliable_models', fab)
         for token in ('modelFabActions::openCatalog', 'HugeIcons.Add01', 'modelFabActions::addModel',

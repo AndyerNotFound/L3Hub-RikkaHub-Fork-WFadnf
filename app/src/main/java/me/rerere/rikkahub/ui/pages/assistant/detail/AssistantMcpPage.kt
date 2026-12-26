@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -32,8 +33,9 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun AssistantMcpPage(id: String) {
+fun AssistantMcpPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -42,6 +44,41 @@ fun AssistantMcpPage(id: String) {
     val mcpServerConfigs by vm.mcpServerConfigs.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    val content: @Composable (PaddingValues) -> Unit = { contentPadding ->
+        if (mcpServerConfigs.none { it.commonOptions.enable }) {
+            Box(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+                ExtensionEmptyState(
+                    message = stringResource(R.string.setting_mcp_page_no_mcp_servers_found),
+                    buttonText = stringResource(R.string.mcp_picker_title),
+                    onAction = { navController.navigate(Screen.SettingMcp) },
+                    icon = HugeIcons.McpServer,
+                )
+            }
+        } else {
+            val layoutDirection = LocalLayoutDirection.current
+            McpPicker(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                    top = contentPadding.calculateTopPadding(),
+                    end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                ),
+                colors = ListItemDefaults.segmentedColors(
+                    containerColor = CustomColors.listItemColors.containerColor,
+                ),
+                assistant = assistant,
+                servers = mcpServerConfigs,
+                onUpdateAssistant = { vm.update(it) }
+            )
+        }
+    }
+
+    if (embedded) {
+        content(PaddingValues(top = 8.dp, bottom = PageDockClearance))
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -59,33 +96,6 @@ fun AssistantMcpPage(id: String) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
-        if (mcpServerConfigs.none { it.commonOptions.enable }) {
-            Box(modifier = Modifier.padding(innerPadding)) {
-                ExtensionEmptyState(
-                    message = stringResource(R.string.setting_mcp_page_no_mcp_servers_found),
-                    buttonText = stringResource(R.string.mcp_picker_title),
-                    onAction = { navController.navigate(Screen.SettingMcp) },
-                    icon = HugeIcons.McpServer,
-                )
-            }
-            return@Scaffold
-        }
-
-        val layoutDirection = LocalLayoutDirection.current
-        McpPicker(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,
-                top = innerPadding.calculateTopPadding(),
-                end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                bottom = innerPadding.calculateBottomPadding() + 16.dp,
-            ),
-            colors = ListItemDefaults.segmentedColors(
-                containerColor = CustomColors.listItemColors.containerColor,
-            ),
-            assistant = assistant,
-            servers = mcpServerConfigs,
-            onUpdateAssistant = { vm.update(it) }
-        )
+        content(innerPadding)
     }
 }

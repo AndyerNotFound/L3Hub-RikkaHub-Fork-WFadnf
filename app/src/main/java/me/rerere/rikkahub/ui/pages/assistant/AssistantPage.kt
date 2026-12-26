@@ -189,7 +189,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                     memoryCount = memories.size,
                     canDelete = settings.assistants.size > 1,
                     onEdit = {
-                        navController.navigate(Screen.AssistantDetail(id = assistant.id.toString())) {
+                        navController.navigate(Screen.AssistantSettings(id = assistant.id.toString())) {
                             launchSingleTop = true
                         }
                     },

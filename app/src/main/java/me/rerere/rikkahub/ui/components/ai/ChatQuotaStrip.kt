@@ -66,7 +66,6 @@ import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
-import me.rerere.rikkahub.ui.theme.appButtonShadow
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
@@ -117,7 +116,6 @@ internal fun ChatQuotaStrip(
                     end = adaptiveHorizontalPaddingValue(12.dp),
                     bottom = 6.dp,
                 )
-                .appButtonShadow(shape, 2.dp)
                 .clip(shape)
                 .background(if (effect == BackgroundEffectType.OFF) containerColor else Color.Transparent)
                 .chatInputHaze(

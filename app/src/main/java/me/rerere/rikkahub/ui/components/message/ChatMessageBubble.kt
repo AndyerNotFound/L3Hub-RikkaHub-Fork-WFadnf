@@ -68,7 +68,7 @@ internal fun ChatMessageBubble(
     val pressProgress by animatePressProgress(interactionSource)
     val fullWidth = LocalFullWidthComponents.current
     val displaySetting = LocalSettings.current.displaySetting
-    val radius = adaptiveCornerRadius(displaySetting.uiCornerRadius.dp)
+    val radius = adaptiveCornerRadius(24.dp)
     val corner = lerp(radius, minOf(radius, BubblePressedCorner), pressProgress)
     val tail = minOf(BubbleTailCorner, radius * 0.25f)
     // 接缝那一侧不能再留小尾巴，否则两条气泡之间会露一个豁口

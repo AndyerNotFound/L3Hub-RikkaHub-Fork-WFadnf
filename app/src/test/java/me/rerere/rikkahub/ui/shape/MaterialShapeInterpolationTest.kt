@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import me.rerere.rikkahub.data.datastore.CornerStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -33,8 +32,7 @@ import org.junit.Test
  * 收进同一个可插值族，并让四个逻辑角的来源、次序、端点、夹取和 group key 都保持可预测。
  *
  * 全部断言只读取 [CornerBasedShape] 的角值（`CornerSize.toPx`）或经 [RecordingCornerShape]
- * 观察 `createOutline` 的入参，不构造任何 Android `Path`：Wavy / Scoop / Notch / Smooth /
- * Squircle 只被当作角值容器读取，不渲染轮廓，因此这份测试可以在无图形栈的 JVM 上跑。
+ * 观察 `createOutline` 的入参，不构造 Android `Path`，因此可以在无图形栈的 JVM 上跑。
  */
 class MaterialShapeInterpolationTest {
 
@@ -45,9 +43,9 @@ class MaterialShapeInterpolationTest {
             shape = RoundedCornerShape(CornerSize(2f)),
             selectedShape = RoundedCornerShape(CornerSize(6f)),
             pressedShape = RectangleShape,
-            focusedShape = styledShape(CornerStyle.SMOOTH, 8.dp),
+            focusedShape = CutCornerShape(8.dp),
             hoveredShape = RoundedCornerShape(CornerSize(14f)),
-            draggedShape = styledShape(CornerStyle.NOTCH, 20.dp),
+            draggedShape = CutCornerShape(20.dp),
         )
 
         val wrapped = base.withInterpolatableCorners(prototype)
@@ -66,7 +64,7 @@ class MaterialShapeInterpolationTest {
         val prototype = RecordingCornerShape()
         val base = ToggleButtonShapes(
             shape = CircleShape,
-            pressedShape = styledShape(CornerStyle.SCOOP, 10.dp),
+            pressedShape = CutCornerShape(10.dp),
             checkedShape = RoundedCornerShape(CornerSize(16f)),
         )
 
@@ -78,82 +76,6 @@ class MaterialShapeInterpolationTest {
         assertEquals(3, corners.map { it.topStart.toPx(bigSquare, unitDensity) }.distinct().size)
 
         assertInterleaves(corners, "ToggleButtonShapes")
-    }
-
-    @Test
-    fun `styledShape exposes raw corner slots for every corner style without rendering`() {
-        val expectedNames = listOf("ROUNDED", "CUT", "SQUIRCLE", "SMOOTH", "WAVY", "SCOOP", "NOTCH")
-        val styles = CornerStyle.entries
-        assertTrue("CornerStyle 应覆盖 7 种，实际 ${styles.size}", styles.size >= expectedNames.size)
-        assertTrue(
-            "CornerStyle 缺少 ${expectedNames - styles.map { it.name }}",
-            styles.map { it.name }.containsAll(expectedNames),
-        )
-
-        val expectedType = mapOf(
-            CornerStyle.ROUNDED to RoundedCornerShape::class,
-            CornerStyle.CUT to CutCornerShape::class,
-            CornerStyle.SMOOTH to ContinuousRoundedRectangle::class,
-            CornerStyle.WAVY to WavyShape::class,
-            CornerStyle.SCOOP to ScoopShape::class,
-            CornerStyle.NOTCH to NotchShape::class,
-        )
-        val radii = listOf(4f, 8f, 12f, 16f)
-
-        val built = styles.associateWith { style ->
-            styledShape(
-                style = style,
-                topStart = CornerSize(radii[0]),
-                topEnd = CornerSize(radii[1]),
-                bottomEnd = CornerSize(radii[2]),
-                bottomStart = CornerSize(radii[3]),
-            )
-        }
-
-        // 每种风格都要落到自己的实现分支；SquircleShape 来自外部库，这里不写死它的类名，
-        // 用「N 种风格 N 种实现」锁住分派，将来新增风格也会在这里被点名。
-        assertEquals(
-            "每种 CornerStyle 都应有独立的形状实现",
-            styles.size,
-            built.values.map { it::class }.distinct().size,
-        )
-
-        for ((style, shape) in built) {
-            expectedType[style]?.let { expected ->
-                assertEquals("style=$style 分支实现类", expected, shape::class)
-            }
-
-            // 只读角值、不调 createOutline：Wavy / Notch 的 Path 依赖不会进入 JVM 测试
-            val actual = shape.cornerPx()
-            assertEquals("style=$style 槽位数", 4, actual.size)
-            radii.forEachIndexed { index, radius ->
-                assertEquals(
-                    "style=$style 第 $index 个槽位应只被 cornerScale 缩放一次",
-                    radius * style.scaleRatio,
-                    actual[index],
-                    TOLERANCE,
-                )
-            }
-
-            val pressed = shape.copy(CornerSize(24f))
-            val listGroup = ListItemShapes(shape, pressed, pressed, pressed, pressed, pressed)
-                .withInterpolatableCorners(shape)
-            assertEquals(
-                "style=$style 列表实际状态组必须可插值",
-                (actual[0] + 24f) / 2f,
-                listGroup.shape.asCornerShape().lerped(listGroup.pressedShape.asCornerShape(), 0.5f)
-                    .topStart.toPx(bigSquare, unitDensity),
-                TOLERANCE,
-            )
-            val tabGroup = ToggleButtonShapes(CircleShape, pressed, shape).withInterpolatableCorners(shape)
-            assertEquals(
-                "style=$style 分页胶囊与选中状态必须可插值",
-                (200f + actual[0]) / 2f,
-                tabGroup.shape.asCornerShape().lerped(tabGroup.checkedShape.asCornerShape(), 0.5f)
-                    .topStart.toPx(bigSquare, unitDensity),
-                TOLERANCE,
-            )
-        }
     }
 
     @Test
@@ -279,7 +201,7 @@ class MaterialShapeInterpolationTest {
             shape = RoundedCornerShape(CornerSize(4f)),
             selectedShape = RoundedCornerShape(CornerSize(8f)),
             pressedShape = RectangleShape,
-            focusedShape = styledShape(CornerStyle.NOTCH, 12.dp),
+            focusedShape = CutCornerShape(12.dp),
             hoveredShape = RoundedCornerShape(CornerSize(16f)),
             draggedShape = RectangleShape,
         )
@@ -315,33 +237,10 @@ class MaterialShapeInterpolationTest {
     }
 
     @Test
-    fun `styled corners are not scaled twice and prototype corners are ignored`() {
-        for (style in listOf(CornerStyle.SCOOP, CornerStyle.NOTCH)) {
-            // prototype 自己的角被 cornerScale 缩放一次：24dp * 0.65 * 0.4
-            val prototype = styledShape(style, 24.dp, scale = 0.4f)
-            assertEquals(
-                "style=$style prototype 角只缩放一次",
-                24f * 0.65f * 0.4f,
-                prototype.topStart.toPx(bigSquare, unitDensity),
-                TOLERANCE,
-            )
-
-            val shape = RoundedCornerShape(CornerSize(10f)).withInterpolatableCorners(prototype).asCornerShape()
-            assertEquals(
-                "style=$style 包装后的角来自来源形状，不再乘 prototype 的 scale",
-                10f,
-                shape.topStart.toPx(bigSquare, unitDensity),
-                TOLERANCE,
-            )
-
-            val other = RoundedCornerShape(CornerSize(20f)).withInterpolatableCorners(prototype).asCornerShape()
-            assertEquals(
-                "style=$style 中段也不受 prototype 角影响",
-                15f,
-                shape.lerped(other, 0.5f, "style=$style").topStart.toPx(bigSquare, unitDensity),
-                TOLERANCE,
-            )
-        }
+    fun `prototype corners are ignored for cut corner prototype`() {
+        val prototype = CutCornerShape(24.dp)
+        val shape = RoundedCornerShape(CornerSize(10f)).withInterpolatableCorners(prototype).asCornerShape()
+        assertEquals("包装后的角来自来源形状，不取 prototype 的角", 10f, shape.topStart.toPx(bigSquare, unitDensity), TOLERANCE)
     }
 
     @Test

@@ -72,9 +72,9 @@ class StatsPageTest(unittest.TestCase):
         self.assertIn("val graphicsLayer = rememberGraphicsLayer()", page)
 
         # 导出 FAB 取代右上角导出按钮：内嵌由 HomePage 声明，独立统计页自己声明。
-        self.assertEqual(page.count("ProvideAppFab("), 1)
+        self.assertEqual(page.count("ProvidePageDock("), 1)
         standalone_fab = page.split("if (!embedded) {", 1)[1].split("if (embedded) {", 1)[0]
-        self.assertIn("ProvideAppFab(", standalone_fab)
+        self.assertIn("ProvidePageDock(", standalone_fab)
         self.assertIn("icon = HugeIcons.Download04", page)
         self.assertIn("loading = exportController.exporting", page)
         self.assertIn("if (exportController.dialogVisible)", page)

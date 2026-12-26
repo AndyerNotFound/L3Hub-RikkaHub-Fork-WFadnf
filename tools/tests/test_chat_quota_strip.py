@@ -46,7 +46,7 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn("ChatQuotaStrip(", layer)
 
     def test_summary_and_dashboard_share_one_surface_in_all_background_modes(self):
-        for modifier in (".appButtonShadow(", ".chatInputHaze(", ".border("):
+        for modifier in (".chatInputHaze(", ".border("):
             self.assertEqual(1, self.source.count(modifier))
         self.assertRegex(self.card, QUOTA_BORDER)
         self.assertNotIn("if (effect == BackgroundEffectType.BLUR)", self.card)
@@ -72,7 +72,7 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn("start = adaptiveHorizontalPaddingValue(12.dp),", self.card)
         self.assertIn("end = adaptiveHorizontalPaddingValue(12.dp),", self.card)
         self.assertIn("bottom = 6.dp,", self.card)
-        self.assertIn(".appButtonShadow(shape, 2.dp)", self.card)
+        self.assertNotIn(".appButtonShadow(", self.card)
         self.assertIn(".clickable(onClick = onToggle)", self.summary)
         self.assertIn(".padding(horizontal = 14.dp, vertical = 9.dp)", self.summary)
         self.assertIn("text = provider.name,", self.summary)

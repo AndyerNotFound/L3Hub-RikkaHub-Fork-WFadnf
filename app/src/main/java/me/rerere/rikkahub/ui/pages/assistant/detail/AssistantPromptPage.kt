@@ -22,7 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
@@ -109,8 +109,9 @@ import sh.calvin.reorderable.ReorderableColumn
 import kotlin.uuid.Uuid
 
 @Composable
-fun AssistantPromptPage(id: String) {
+fun AssistantPromptPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -118,6 +119,16 @@ fun AssistantPromptPage(id: String) {
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (embedded) {
+        AssistantPromptContent(
+            innerPadding = PaddingValues(top = 8.dp),
+            assistant = assistant,
+            settings = settings,
+            onUpdate = { vm.update(it) }
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -162,7 +173,7 @@ private fun AssistantPromptContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp + FabStripHeight),
+            .padding(bottom = 16.dp + PageDockClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CardGroup {

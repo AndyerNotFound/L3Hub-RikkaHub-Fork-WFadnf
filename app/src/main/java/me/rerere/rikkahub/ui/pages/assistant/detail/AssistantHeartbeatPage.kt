@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.pages.assistant.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -41,8 +43,9 @@ import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
 
 @Composable
-fun AssistantHeartbeatPage(id: String) {
+fun AssistantHeartbeatPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -61,27 +64,12 @@ fun AssistantHeartbeatPage(id: String) {
         vm.update(assistant.copy(heartbeat = block(heartbeat)))
     }
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_heartbeat))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.pageContainerColor,
-    ) { innerPadding ->
+    val content: @Composable (PaddingValues) -> Unit = { contentPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
+                .padding(contentPadding)
                 // 横向 16dp 对齐上游：CardGroup 自身不带外距，内距由列给
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -183,12 +171,36 @@ fun AssistantHeartbeatPage(id: String) {
                 }
             }
         }
+
+        ModelListSheet(
+            state = modelState,
+            onSelect = { model ->
+                update { it.copy(modelId = model.id) }
+            },
+        )
     }
 
-    ModelListSheet(
-        state = modelState,
-        onSelect = { model ->
-            update { it.copy(modelId = model.id) }
+    if (embedded) {
+        content(PaddingValues(top = 8.dp, bottom = 16.dp + PageDockClearance))
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(stringResource(R.string.assistant_page_tab_heartbeat))
+                },
+                navigationIcon = {
+                    BackButton()
+                },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
         },
-    )
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.pageContainerColor,
+    ) { innerPadding ->
+        content(innerPadding)
+    }
 }

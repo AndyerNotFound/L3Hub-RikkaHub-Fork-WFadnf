@@ -17,7 +17,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.animatedItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
@@ -91,8 +91,9 @@ import org.koin.core.parameter.parametersOf
 import kotlin.uuid.Uuid
 
 @Composable
-fun AssistantLocalToolPage(id: String) {
+fun AssistantLocalToolPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -100,6 +101,16 @@ fun AssistantLocalToolPage(id: String) {
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (embedded) {
+        AssistantLocalToolContent(
+            innerPadding = PaddingValues(top = 8.dp),
+            assistant = assistant,
+            assistants = settings.assistants,
+            onUpdate = { vm.update(it) }
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -236,7 +247,7 @@ private fun AssistantLocalToolContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp + FabStripHeight),
+            .padding(bottom = 16.dp + PageDockClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CardGroup {

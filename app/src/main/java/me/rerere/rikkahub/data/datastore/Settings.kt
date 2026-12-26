@@ -224,24 +224,6 @@ enum class ContextMeterStyle {
     RING,
 }
 
-/**
- * 屏幕方向。落到窗口上的映射在 RouteActivity 里（DisplayModeOrientation.kt）。
- *
- * 注意 Android 16 起，targetSdk 36+ 在最小宽度 ≥ 600dp 的屏幕上会忽略固定方向，
- * 竖屏/横屏只是手机上的行为；自动与跟随系统不受这条限制。
- */
-@Serializable
-enum class DisplayMode {
-    PORTRAIT,
-    LANDSCAPE,
-
-    /** 按重力感应转，不管系统有没有开自动旋转 */
-    AUTO,
-
-    /** 不表态，系统自动旋转开关说了算 */
-    SYSTEM,
-}
-
 /** 页面/列表过渡的速度手感，只在没关动效时生效。 */
 @Serializable
 enum class AnimationSpeed {
@@ -253,56 +235,6 @@ enum class AnimationSpeed {
 
     /** 摊开：慢一点，尾段拖得长一点 */
     GENTLE,
-}
-
-/**
- * 组件轮廓的形状类型，取自 ImageToolbox 的 ShapeType（T8RIN，Apache-2.0）。
- *
- * 与那个工程的差别：那边是带 `strength` 的 sealed class，每个实例自带强度；
- * 这里拆成 enum + 独立的 [DisplaySetting.cornerScale]，一是能直接序列化进设置，
- * 二是「形状」与「大小」本来就是两个设置项，合成一个对象反而不好存回 DataStore。
- *
- * [scaleRatio]：Scoop / Notch 在同样的半径下视觉上更夸张，源工程按 0.65 打薄，
- * 照搬这个比例，两种形状才不会比圆角大一圈。
- */
-enum class CornerStyle(val scaleRatio: Float) {
-    /** 普通圆角（Compose `RoundedCornerShape`） */
-    ROUNDED(1f),
-
-    /** 切角（Compose `CutCornerShape`） */
-    CUT(1f),
-
-    /** 超椭圆，四角像 iOS 图标那样更"方"一点 */
-    SQUIRCLE(1f),
-
-    /** 连续圆角：圆角与直边的过渡带一段曲率过渡（`kyant0:capsule`） */
-    SMOOTH(1f),
-
-    /** 波浪边：直边按正弦起伏 */
-    WAVY(1f),
-
-    /** 凹角：圆角向内挖 */
-    SCOOP(0.65f),
-
-    /** 缺口角：圆角处切成直角缺口 */
-    NOTCH(0.65f),
-}
-
-/**
- * 触感强度。
- *
- * SYSTEM 是默认值：不接管 `LocalHapticFeedback`，行为与没有这个设置时完全一致。
- * 其余两档用 `FLAG_IGNORE_GLOBAL_SETTING` 发震动，绕过系统里"触摸时震动"的开关。
- */
-enum class HapticsStrength {
-    /** 沿用系统默认实现 */
-    SYSTEM,
-
-    /** 短促一下（`CONTEXT_CLICK`） */
-    LIGHT,
-
-    /** 重一些（`LONG_PRESS`） */
-    STRONG,
 }
 
 @Serializable
@@ -341,8 +273,6 @@ data class DisplaySetting(
     val tokenStatsDisplay: TokenStatsDisplay? = null,
     // 使用 L3Hub 的思考强度图标和圆形滑块
     val useL3HubReasoningStyle: Boolean = false,
-    // 为按钮与开关显示阴影
-    val buttonShadow: Boolean = false,
     // 任务清单全部完成后从输入框上方收起；回看走输入框左边的「+」菜单
     val hideCompletedTodoCard: Boolean = true,
     // Usage 看板的上下文占用用饼图显示
@@ -365,12 +295,6 @@ data class DisplaySetting(
     // 整个界面的缩放（0.5–2.0）：改的是应用自己的密度，dp 与 sp 一起缩放
     val uiScale: Float = 1.0f,
     val enableMessageGenerationHapticEffect: Boolean = false,
-    // 全局触感强度：只影响走 LocalHapticFeedback 的震动，不影响消息生成那条独立的开关
-    val hapticsStrength: HapticsStrength = HapticsStrength.SYSTEM,
-    // 组件轮廓：形状类型、边角大小倍率（0f–2f，1f 为设计值）、改变按压轮廓时的节流（毫秒）
-    val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
-    val cornerScale: Float = 1f,
-    val cornerAnimThrottle: Int = 128,
     val skipCropImage: Boolean = true,
     val enableNotificationOnMessageGeneration: Boolean = false,
     val enableLiveUpdateNotification: Boolean = false,
@@ -408,7 +332,6 @@ data class DisplaySetting(
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,
     val showToolCallOutput: Boolean = true,
-    val uiCornerRadius: Int = 24,
     // 全宽组件：气泡/卡片撑满父宽、圆角收成直角、贴边组件去掉左右内边距
     val fullWidthComponents: Boolean = false,
     // 模糊特效下气泡/输入框/顶栏的底色不透明度
@@ -425,11 +348,7 @@ data class DisplaySetting(
     val chatCustomFontNames: List<String> = emptyList(),
     // 聊天字体是否应用到整个应用（不限于聊天界面）
     val fontApplyGlobal: Boolean = false,
-    val enableVolumeKeyScroll: Boolean = false,
-    val volumeKeyScrollRatio: Float = 1.0f,
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
-    // 屏幕方向：竖屏 / 横屏 / 自动 / 跟随系统
-    val displayMode: DisplayMode = DisplayMode.SYSTEM,
 )
 
 @Serializable

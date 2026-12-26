@@ -9,7 +9,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -36,36 +36,24 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun AssistantExtensionsPage(id: String) {
-    val vm: AssistantDetailVM = koinViewModel(parameters = { parametersOf(id) })
+fun AssistantExtensionsPage(id: String, embedded: Boolean = false) {
+    val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
+        parameters = { parametersOf(id) }
+    )
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val skills by vm.skills.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pagerState = rememberPagerState { ExtensionTab.entries.size }
-    val listPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp + FabStripHeight)
+    val listPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp + PageDockClearance)
     val listColors = ListItemDefaults.segmentedColors(
         containerColor = CustomColors.listItemColors.containerColor,
     )
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.assistant_extensions_page_title)) },
-                navigationIcon = { BackButton() },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.pageContainerColor,
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding.viewport)
-        ) {
+    val body: @Composable (Modifier) -> Unit = { bodyModifier ->
+        Column(modifier = bodyModifier) {
             PagerTabs(
                 pagerState = pagerState,
                 tabs = ExtensionTab.entries,
@@ -178,5 +166,25 @@ fun AssistantExtensionsPage(id: String) {
                 }
             }
         }
+    }
+
+    if (embedded) {
+        body(Modifier.fillMaxSize())
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.assistant_extensions_page_title)) },
+                navigationIcon = { BackButton() },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.pageContainerColor,
+    ) { innerPadding ->
+        body(Modifier.fillMaxSize().padding(innerPadding.viewport))
     }
 }

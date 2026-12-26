@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,14 +29,24 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun AssistantRequestPage(id: String) {
+fun AssistantRequestPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
     )
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (embedded) {
+        AssistantRequestContent(
+            innerPadding = PaddingValues(top = 8.dp),
+            assistant = assistant,
+            onUpdate = { vm.update(it) }
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -76,7 +86,7 @@ internal fun AssistantRequestContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp + FabStripHeight),
+            .padding(bottom = 16.dp + PageDockClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CustomHeaders(

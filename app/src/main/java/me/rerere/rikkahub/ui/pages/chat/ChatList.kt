@@ -14,7 +14,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.util.fastCoerceAtLeast
 import me.rerere.rikkahub.utils.plus
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animate
@@ -29,7 +28,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +59,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -419,41 +416,9 @@ private fun ChatListNormal(
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
-    val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
-    // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
-    val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
     val appFab = LocalAppFab.current
     val fabRoute = LocalFabRoute.current
     val bottomGap = 32.dp * chromeFraction
-    val currentGap by rememberUpdatedState(bottomGap)
-    val currentInnerPadding by rememberUpdatedState(innerPadding)
-
-    DisposableEffect(Unit) {
-        val listener: (Boolean) -> Boolean = { isVolumeUp ->
-            val displaySetting = currentDisplaySetting
-            if (displaySetting.enableVolumeKeyScroll) {
-                // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
-                val padding = currentInnerPadding
-                val coveredPx = with(density) {
-                    (padding.calculateTopPadding() + currentGap + padding.calculateBottomPadding()).toPx()
-                }
-                val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
-                    displaySetting.volumeKeyScrollRatio
-                scope.launch {
-                    val lock = currentFollow
-                    scrollAnchor.pinned = false
-                    lock.input(false)
-                    state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount)
-                    lock.input(!isVolumeUp && !state.canScrollForward)
-                }
-                true
-            } else false
-        }
-        activity?.volumeKeyListeners?.add(listener)
-        onDispose {
-            activity?.volumeKeyListeners?.remove(listener)
-        }
-    }
 
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
     val selectedItems = selectionState.selectedItems

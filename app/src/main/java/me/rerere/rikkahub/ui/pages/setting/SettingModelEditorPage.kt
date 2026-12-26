@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -86,7 +83,6 @@ import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.ui.components.SaltModalSheet
 import org.koin.androidx.compose.koinViewModel
 
@@ -222,17 +218,10 @@ private fun ModelSettingsForm(
     parentProvider: ProviderSetting? = null,
     modifier: Modifier = Modifier,
 ) {
-    // 横屏宽屏：标签 / 基础字段 / 其余选项分三列，一屏看全，不用来回翻页
-    val windowDpSize = currentWindowDpSize()
-    val wide = windowDpSize.width > windowDpSize.height && windowDpSize.width >= 700.dp
-    if (wide) {
-        ModelSettingsWideForm(model, onModelChange, isEdit, parentProvider, modifier)
-    } else {
-        ModelSettingsPagerForm(model, onModelChange, isEdit, parentProvider, modifier)
-    }
+    ModelSettingsPagerForm(model, onModelChange, isEdit, parentProvider, modifier)
 }
 
-/** 窄屏：原来的标签 + 翻页 */
+/** 标签 + 翻页在所有窗口尺寸下共用。 */
 @Composable
 private fun ModelSettingsPagerForm(
     model: Model,
@@ -314,146 +303,7 @@ private fun ModelSettingsPagerForm(
     }
 }
 
-/**
- * 宽屏：最左是标签，中列是模型 ID / 名称 / 类型，右列是当前标签的其余选项。
- *
- * 中列常驻：切标签时只有右列换内容，改完 ID 再去看高级设置不用滚回去找字段。
- */
-@Composable
-private fun ModelSettingsWideForm(
-    model: Model,
-    onModelChange: (Model) -> Unit,
-    isEdit: Boolean,
-    parentProvider: ProviderSetting?,
-    modifier: Modifier = Modifier,
-) {
-    var selectedTab by rememberSaveable { mutableStateOf(ModelFormTab.BASIC) }
-
-    Row(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .width(176.dp)
-                .fillMaxHeight()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            ModelFormTab.entries.forEach { tab ->
-                ModelFormTabItem(
-                    tab = tab,
-                    selected = tab == selectedTab,
-                    onClick = { selectedTab = tab },
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .width(280.dp)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            ModelIdentityFields(
-                model = model,
-                onModelChange = onModelChange,
-                isEdit = isEdit,
-                allowOcr = parentProvider.supportsOcrModels(),
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-        ) {
-            Crossfade(
-                targetState = selectedTab,
-                animationSpec = rememberEffectsSpec<Float>(),
-                modifier = Modifier.fillMaxSize(),
-                label = "modelFormTab",
-            ) { tab ->
-                when (tab) {
-                    ModelFormTab.BASIC -> Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    ModelBasicOptions(model, onModelChange)
-                }
-
-                ModelFormTab.ADVANCED -> Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    ModelAdvancedOptions(model, onModelChange, parentProvider)
-                }
-
-                ModelFormTab.OTHER -> Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    ModelOtherOptions(model, onModelChange)
-                }
-
-                    ModelFormTab.BUILT_IN_TOOLS -> BuiltInToolsSettings(
-                        tools = model.tools,
-                        onUpdateTools = { tools ->
-                            onModelChange(model.copy(tools = tools))
-                        },
-                        parentProvider = parentProvider,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModelFormTabItem(
-    tab: ModelFormTab,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            Color.Transparent
-        },
-        contentColor = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = tab.icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(text = tab.label, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/** 模型身份：ID、名称、类型。窄屏在基础页顶部，宽屏固定在中列 */
+/** 模型身份：ID、名称、类型，在基础标签页顶部编辑。 */
 @Composable
 private fun ModelIdentityFields(
     model: Model,

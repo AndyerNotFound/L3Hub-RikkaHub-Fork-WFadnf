@@ -163,8 +163,7 @@ internal fun ChatInput(
     val containerColor = LocalUiSlots.current.inputBar
     val focusManager = LocalFocusManager.current
 
-    // 内层圆角按固定的 8dp 内缩算，左右内边距怎么调都不会影响上下观感
-    val innerShape = adaptiveShape((settings.displaySetting.uiCornerRadius - 8).coerceAtLeast(2).dp)
+    val innerShape = adaptiveShape(16.dp)
     var isEditingReasoning by remember { mutableStateOf(false) }
     // 退出编辑态时收起思考编辑器，否则下次编辑另一条带思考的消息会自己弹出来
     LaunchedEffect(state.isEditing()) {

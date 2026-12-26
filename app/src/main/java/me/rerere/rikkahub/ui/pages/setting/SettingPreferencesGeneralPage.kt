@@ -3,7 +3,6 @@ package me.rerere.rikkahub.ui.pages.setting
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
 import androidx.compose.material3.Text
@@ -37,9 +35,7 @@ import kotlin.math.roundToInt
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
-import me.rerere.rikkahub.data.datastore.CornerStyle
 import me.rerere.rikkahub.data.datastore.DisplaySetting
-import me.rerere.rikkahub.data.datastore.HapticsStrength
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
@@ -347,77 +343,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                     supportingContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_desc)) },
                     headlineContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_title)) },
                 )
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_haptics_strength_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_haptics_strength_desc)) },
-                ) {
-                    ConnectedChoiceButtons(
-                        options = HapticsStrength.entries,
-                        selected = displaySetting.hapticsStrength,
-                        onSelect = { strength ->
-                            updateDisplaySetting(displaySetting.copy(hapticsStrength = strength))
-                        },
-                    ) { strength, selected ->
-                        ConnectedChoiceLabel(
-                            text = when (strength) {
-                                HapticsStrength.SYSTEM -> stringResource(R.string.setting_display_page_haptics_strength_system)
-                                HapticsStrength.LIGHT -> stringResource(R.string.setting_display_page_haptics_strength_light)
-                                HapticsStrength.STRONG -> stringResource(R.string.setting_display_page_haptics_strength_strong)
-                            },
-                            selected = selected,
-                        )
-                    }
-                }
-                // 轮廓：形状类型 / 边角大小 / 按压轮廓的节流，取自 ImageToolbox 的「布局」分组
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_corner_style_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_corner_style_desc)) },
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CornerStyle.entries.forEach { style ->
-                            FilterChip(
-                                selected = displaySetting.cornerStyle == style,
-                                onClick = {
-                                    updateDisplaySetting(displaySetting.copy(cornerStyle = style))
-                                },
-                                label = { Text(cornerStyleLabel(style)) },
-                            )
-                        }
-                    }
-                }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_corner_scale_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_corner_scale_desc)) },
-                    trailingContent = {
-                        CardGroupValue("${(displaySetting.cornerScale * 100).roundToInt()}%")
-                    },
-                ) {
-                    AppSlider(
-                        value = displaySetting.cornerScale,
-                        onValueChange = { scale ->
-                            updateDisplaySetting(displaySetting.copy(cornerScale = scale))
-                        },
-                        valueRange = 0f..2f,
-                    )
-                }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_display_page_corner_throttle_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_corner_throttle_desc)) },
-                    trailingContent = {
-                        CardGroupValue("${displaySetting.cornerAnimThrottle} ms")
-                    },
-                ) {
-                    NumberSlider(
-                        value = displaySetting.cornerAnimThrottle,
-                        onValueChange = { throttle ->
-                            updateDisplaySetting(displaySetting.copy(cornerAnimThrottle = throttle))
-                        },
-                        valueRange = 0..500,
-                    )
-                }
             }
 
             CardGroup {
@@ -446,32 +371,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                                 updateDisplaySetting(displaySetting.copy(pasteLongTextThreshold = it))
                             },
                             valueRange = 100..10_000,
-                        )
-                    }
-            }
-
-            CardGroup {
-                switchItem(
-                    checked = displaySetting.enableVolumeKeyScroll,
-                    onCheckedChange = { updateDisplaySetting(displaySetting.copy(enableVolumeKeyScroll = it)) },
-                    supportingContent = { Text(stringResource(R.string.setting_display_page_volume_key_scroll_desc)) },
-                    headlineContent = { Text(stringResource(R.string.setting_display_page_volume_key_scroll_title)) },
-                )
-                    animatedFormItem(
-                        visible = { displaySetting.enableVolumeKeyScroll },
-                        headlineContent = { Text(text = stringResource(R.string.setting_display_page_volume_key_scroll_ratio)) },
-                        trailingContent = {
-                            CardGroupValue("${(displaySetting.volumeKeyScrollRatio * 100).toInt()}%")
-                        },
-                    ) {
-                        AppSlider(
-                            value = displaySetting.volumeKeyScrollRatio,
-                            onValueChange = {
-                                updateDisplaySetting(displaySetting.copy(volumeKeyScrollRatio = it))
-                            },
-                            valueRange = 0.25f..1.0f,
-                            steps = 2,
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
             }
@@ -685,18 +584,3 @@ private fun LanguagePickerDialog(
         },
     )
 }
-
-/** 形状类型的中文/英文标签；只给设置页用，别在别处重复一份。 */
-@Composable
-private fun cornerStyleLabel(style: CornerStyle): String = stringResource(
-    when (style) {
-        CornerStyle.ROUNDED -> R.string.setting_display_page_corner_style_rounded
-        CornerStyle.CUT -> R.string.setting_display_page_corner_style_cut
-        CornerStyle.SQUIRCLE -> R.string.setting_display_page_corner_style_squircle
-        CornerStyle.SMOOTH -> R.string.setting_display_page_corner_style_smooth
-        CornerStyle.WAVY -> R.string.setting_display_page_corner_style_wavy
-        CornerStyle.SCOOP -> R.string.setting_display_page_corner_style_scoop
-        CornerStyle.NOTCH -> R.string.setting_display_page_corner_style_notch
-    }
-)
-

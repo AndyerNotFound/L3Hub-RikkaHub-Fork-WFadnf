@@ -69,7 +69,6 @@ import me.rerere.rikkahub.ui.modifier.rememberShapeByInteraction
 import me.rerere.rikkahub.ui.style.TopAppBar
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
-import me.rerere.rikkahub.ui.theme.appButtonShadow
 import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.rememberContentTransition
 import me.rerere.ui.components.SeparateWindowContent

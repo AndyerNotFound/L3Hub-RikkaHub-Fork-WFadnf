@@ -21,6 +21,8 @@ private fun settingsEntryForSubpage(screen: Screen): SettingsEntry? = when (scre
     is Screen.SettingMediaProviderDetail -> SettingsEntry.Media
     is Screen.SettingMcpDetail -> SettingsEntry.Mcp
 
+    Screen.Assistant,
+    is Screen.AssistantSettings,
     is Screen.AssistantDetail,
     is Screen.AssistantBasic,
     is Screen.AssistantPrompt,

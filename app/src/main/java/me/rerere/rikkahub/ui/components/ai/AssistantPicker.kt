@@ -199,7 +199,7 @@ private fun AssistantPickerSheet(
                             onEdit = {
                                 dismissSheet {
                                     onDismiss()
-                                    navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
+                                    navController.navigate(Screen.AssistantSettings(assistant.id.toString()))
                                 }
                             }
                         )

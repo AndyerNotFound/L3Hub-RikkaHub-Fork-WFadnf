@@ -1,12 +1,10 @@
 package me.rerere.rikkahub
 
 import me.rerere.rikkahub.ui.navigation.migrateRetiredNavigationState
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -84,7 +82,6 @@ import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.rememberFabLauncher
-import me.rerere.rikkahub.ui.activity.activityOrientation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.BubbleChat
@@ -94,9 +91,11 @@ import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserCircle
-import me.rerere.rikkahub.ui.components.fab.AppFabSide
 import me.rerere.rikkahub.ui.components.fab.AppFabSpec
 import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
+import me.rerere.rikkahub.ui.components.fab.FloatingBarSpec
+import me.rerere.rikkahub.ui.components.fab.PageDockSpec
 import me.rerere.rikkahub.ui.components.fab.SpectrumColors
 import me.rerere.rikkahub.ui.components.fab.AppFabHost
 import me.rerere.rikkahub.ui.components.fab.AppFabState
@@ -121,7 +120,6 @@ import me.rerere.rikkahub.ui.navigation.ScreenContent
 import me.rerere.rikkahub.ui.pages.assistant.rememberAssistantDetailTransitions
 import me.rerere.rikkahub.ui.pages.home.HomeDetailPlaceholder
 import me.rerere.rikkahub.ui.pages.home.homePaneDirective
-import me.rerere.rikkahub.ui.theme.LocalButtonShadow
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFadeEnter
@@ -191,21 +189,6 @@ open class RouteActivity : ComponentActivity() {
     private var navStack: MutableList<NavKey>? = null
     private val pendingIntents = ArrayDeque<Intent>()
 
-    // Volume key listener registry — last registered handler wins
-    internal val volumeKeyListeners = mutableListOf<(isVolumeUp: Boolean) -> Boolean>()
-
-    @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val isVolumeUp = when (event.keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP -> true
-                KeyEvent.KEYCODE_VOLUME_DOWN -> false
-                else -> return super.dispatchKeyEvent(event)
-            }
-            if (volumeKeyListeners.lastOrNull()?.invoke(isVolumeUp) == true) return true
-        }
-        return super.dispatchKeyEvent(event)
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
@@ -257,12 +240,6 @@ open class RouteActivity : ComponentActivity() {
                 var locked by remember { mutableStateOf(appLockState.shouldLock()) }
                 val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
                 val awaitingSettings = settings.init && !locked && appLockState.leftAt != 0L
-
-                // 显示模式：竖屏 / 横屏 / 自动 / 跟随系统。改动即时生效；
-                // 大屏机型上系统会忽略固定方向，见 DisplayModeOrientation.kt
-                LaunchedEffect(settings.displaySetting.displayMode) {
-                    requestedOrientation = settings.displaySetting.displayMode.activityOrientation
-                }
 
                 fun launchLockActivity() {
                     if (isFinishing || isDestroyed) return
@@ -509,31 +486,39 @@ open class RouteActivity : ComponentActivity() {
         val destinationNow = backStack.lastOrNull()
         val openFromFab = rememberFabLauncher(navigator)
 
-        val fallbackFab = AppFabSpec(
-            icon = HugeIcons.MessageAdd01,
-            label = stringResource(R.string.history_page_new_conversation),
-            onClick = { navigator.openHome(HomeRequest.NewChat) },
-            sides = listOf(
-                AppFabSide(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                AppFabSide(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+        val fallbackFab = FloatingBarSpec(
+            AppFabSpec(
+                icon = HugeIcons.MessageAdd01,
+                label = stringResource(R.string.history_page_new_conversation),
+                onClick = { navigator.openHome(HomeRequest.NewChat) },
+                wheel = listOf(
+                    AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                    AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
+                    AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
+                        openFromFab(Screen.Translator)
+                    },
+                    AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
+                        openFromFab(Screen.MediaCreationSessions)
+                    },
+                    AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+                        openFromFab(Screen.MessageSearch)
+                    },
+                    AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+                        openFromFab(Screen.SettingProvider)
+                    },
+                    AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+                ),
             ),
-            highlight = 0.5f,
-            wheel = listOf(
-                AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
-                AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
-                    openFromFab(Screen.Translator)
-                },
-                AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
-                    openFromFab(Screen.MediaCreationSessions)
-                },
-                AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
-                    openFromFab(Screen.MessageSearch)
-                },
-                AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
-                    openFromFab(Screen.SettingProvider)
-                },
-                AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+            FloatingBarContent.PageActions(
+                PageDockSpec(
+                    listOf(
+                        AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                        AppFabWheelItem(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation), SpectrumColors[1]) {
+                            navigator.openHome(HomeRequest.NewChat)
+                        },
+                        AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+                    ),
+                ),
             ),
         )
         SideEffect {
@@ -548,7 +533,6 @@ open class RouteActivity : ComponentActivity() {
                 LocalNavController provides navigator,
                 LocalSharedTransitionScope provides this,
                 LocalSettings provides settings,
-                LocalButtonShadow provides settings.displaySetting.buttonShadow,
                 LocalToaster provides toastState,
                 LocalTTSState provides tts,
                 LocalASRState provides asr,

@@ -640,9 +640,6 @@
   <string name="setting_display_page_skip_crop_image_title">이미지 편집 건너뛰기</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">활성화하면 TTS가 따옴표 안의 내용만 읽습니다</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS가 인용 콘텐츠만 읽기</string>
-  <string name="setting_display_page_volume_key_scroll_desc">볼륨 키로 페이지를 스크롤합니다. 전자 잉크 화면에 적합합니다.</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">스크롤 양</string>
-  <string name="setting_display_page_volume_key_scroll_title">볼륨 키 페이지 스크롤</string>
   <string name="setting_files_page_cancel_action">취소</string>
   <string name="setting_files_page_clean_action">정리</string>
   <string name="setting_files_page_clean_content_description">파일 정리</string>
@@ -1982,8 +1979,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_display_page_background_effect_off">Off</string>
   <string name="setting_display_page_blur_opacity_desc">흐림 효과에서 말풍선, 입력창, 상단 바 버튼의 배경 색 농도입니다. 값이 낮을수록 더 투명합니다</string>
   <string name="setting_display_page_blur_opacity_title">흐림 불투명도</string>
-  <string name="setting_display_page_button_shadow_desc">버튼과 스위치에 그림자를 표시합니다</string>
-  <string name="setting_display_page_button_shadow_title">버튼 그림자</string>
   <string name="setting_display_page_disable_animations_desc">화면 전환과 카드 펼침 등이 Material 애니메이션 없이 즉시 바뀝니다</string>
   <string name="setting_display_page_disable_animations_title">모든 애니메이션 끄기</string>
   <string name="setting_display_page_empty_slogan_desc">새 대화 화면에서 어시스턴트 아바타 아래에 표시되는 문구입니다. 비워 두면 기본 문구를 사용합니다</string>
@@ -2004,8 +1999,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_display_page_show_thinking_summary_title">사고 제목에 첫 문장 사용</string>
   <string name="setting_display_page_show_tool_call_output_desc">켜면 모든 도구 호출의 결과가 기본으로 펼쳐집니다(MCP, 로컬 도구 등 포함)</string>
   <string name="setting_display_page_show_tool_call_output_title">도구 호출 출력 표시</string>
-  <string name="setting_display_page_ui_corner_radius_desc">%1$d dp, 채팅 말풍선, 입력창, 사이드바에 적용됩니다</string>
-  <string name="setting_display_page_ui_corner_radius_title">UI 모서리 둥글기</string>
   <string name="setting_display_page_usage_pie_desc">사용량 대시보드에서 컨텍스트 사용량을 원형 차트로 표시합니다</string>
   <string name="setting_display_page_usage_pie_title">사용량 원형 차트</string>
   <string name="setting_display_page_use_l3hub_reasoning_desc">사고 강도 아이콘을 색상 표시로 바꾸고(Off 회색, Auto에서 Ultra까지 초록에서 빨강으로 변화) 슬라이더를 둥근 손잡이가 있는 막대 형태로 바꿉니다</string>

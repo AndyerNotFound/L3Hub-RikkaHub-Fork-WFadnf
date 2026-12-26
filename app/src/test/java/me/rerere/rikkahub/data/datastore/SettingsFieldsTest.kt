@@ -121,28 +121,25 @@ class SettingsFieldsTest {
     }
 
     @Test
-    fun `legacy switch slider and update fields import without resetting corner and shadow settings`() {
+    fun `retired display fields import and drop without resetting other display settings`() {
         val prefs = mutablePreferencesOf(
             SettingsStore.DISPLAY_SETTING to """{
                 "switchType":"PIXEL","sliderType":"FANCY",
                 "updateCheckDisabledUntilEpochMillis":123456789,
-                "userNickname":"legacy","cornerStyle":"CUT","cornerScale":1.25,
-                "cornerAnimThrottle":64,"buttonShadow":true
+                "userNickname":"legacy","displayMode":"LANDSCAPE",
+                "cornerStyle":"CUT","cornerScale":1.25,
+                "cornerAnimThrottle":64,"hapticsStrength":"STRONG","buttonShadow":true
             }""",
         )
         val display = prefs.toSettings().displaySetting
         assertEquals("legacy", display.userNickname)
-        assertEquals(CornerStyle.CUT, display.cornerStyle)
-        assertEquals(1.25f, display.cornerScale)
-        assertEquals(64, display.cornerAnimThrottle)
-        assertEquals(true, display.buttonShadow)
 
-        prefs.putSettings(prefs.toSettings())
+        prefs.putSettings(display)
         val stored = prefs[SettingsStore.DISPLAY_SETTING].orEmpty()
-        assertFalse(stored.contains("switchType"))
-        assertFalse(stored.contains("sliderType"))
-        assertFalse(stored.contains("updateCheckDisabledUntilEpochMillis"))
-        assertEquals(CornerStyle.CUT, prefs.toSettings().displaySetting.cornerStyle)
+        for (retired in listOf("switchType", "sliderType", "updateCheckDisabledUntilEpochMillis", "cornerStyle", "cornerScale", "cornerAnimThrottle", "hapticsStrength", "buttonShadow", "displayMode")) {
+            assertFalse(stored.contains(retired))
+        }
+        assertEquals("legacy", prefs.toSettings().displaySetting.userNickname)
     }
 
     @Test
@@ -265,7 +262,7 @@ private val SAMPLE = Settings(
     ),
     appLockEnabled = true,
     appLockTimeoutMinutes = 15,
-    displaySetting = DisplaySetting(userNickname = "me", displayMode = DisplayMode.LANDSCAPE),
+    displaySetting = DisplaySetting(userNickname = "me"),
     networkSetting = NetworkSetting(
         userAgent = "agent",
         retryMaxCount = 5,

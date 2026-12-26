@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
@@ -68,10 +69,11 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
     val isGuideTab = selectedTab == TAB_GUIDES
     val messages = if (isGuideTab) settings.guideMessages else settings.quickMessages
 
-    ProvideAppFab(
-        icon = HugeIcons.Add01,
-        label = stringResource(R.string.quick_messages_page_add_title),
-        onClick = { showAddDialog = true },
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            HugeIcons.Add01,
+            stringResource(R.string.quick_messages_page_add_title),
+        ) { showAddDialog = true },
     )
 
     Scaffold(

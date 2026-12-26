@@ -12,7 +12,7 @@ class ChatAvatarDestinationTest {
 
     @Test
     fun assistantOpensItsOwnSettings() {
-        assertEquals(Screen.AssistantDetail(id.toString()), avatarDestination(MessageRole.ASSISTANT, id, true))
+        assertEquals(Screen.AssistantSettings(id.toString()), avatarDestination(MessageRole.ASSISTANT, id, true))
         assertNull(avatarDestination(MessageRole.ASSISTANT, null, true))
     }
 

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
 import me.rerere.rikkahub.ui.components.ui.animatedItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -39,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -116,8 +119,9 @@ private enum class MemoryTab(
 }
 
 @Composable
-fun AssistantMemoryPage(id: String) {
+fun AssistantMemoryPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -202,50 +206,47 @@ fun AssistantMemoryPage(id: String) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_memory))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                actions = {
-                    if (MemoryTab.entries[pagerState.currentPage] == MemoryTab.FILES) {
-                        IconButton(onClick = {
-                            exportMemory.launch(
-                                "memory-${assistant.name.ifBlank { "assistant" }}-${System.currentTimeMillis()}.json"
-                            )
-                        }) {
-                            Icon(HugeIcons.ArrowDown01, contentDescription = stringResource(R.string.memory_export))
-                        }
-                        IconButton(onClick = { importMemory.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                            Icon(HugeIcons.ArrowUp01, contentDescription = stringResource(R.string.memory_import))
-                        }
-                        IconButton(onClick = { navController.navigate(Screen.MemoryFile(vm.memoryId, null)) }) {
-                            Icon(HugeIcons.Add01, contentDescription = stringResource(R.string.add))
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.pageContainerColor,
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding.viewport)
-        ) {
-            PagerTabs(
-                pagerState = pagerState,
-                tabs = MemoryTab.entries,
-                modifier = Modifier.padding(bottom = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            )
+    val actions: @Composable RowScope.() -> Unit = {
+        if (MemoryTab.entries[pagerState.currentPage] == MemoryTab.FILES) {
+            IconButton(onClick = {
+                exportMemory.launch(
+                    "memory-${assistant.name.ifBlank { "assistant" }}-${System.currentTimeMillis()}.json"
+                )
+            }) {
+                Icon(HugeIcons.ArrowDown01, contentDescription = stringResource(R.string.memory_export))
+            }
+            IconButton(onClick = { importMemory.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                Icon(HugeIcons.ArrowUp01, contentDescription = stringResource(R.string.memory_import))
+            }
+            IconButton(onClick = { navController.navigate(Screen.MemoryFile(vm.memoryId, null)) }) {
+                Icon(HugeIcons.Add01, contentDescription = stringResource(R.string.add))
+            }
+        }
+    }
+
+    val body: @Composable (Modifier, Boolean) -> Unit = { bodyModifier, inlineActions ->
+        Column(modifier = bodyModifier) {
+            if (inlineActions) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PagerTabs(
+                        pagerState = pagerState,
+                        tabs = MemoryTab.entries,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    )
+                    actions()
+                }
+            } else {
+                PagerTabs(
+                    pagerState = pagerState,
+                    tabs = MemoryTab.entries,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                )
+            }
 
             HorizontalPager(
                 state = pagerState,
@@ -273,6 +274,36 @@ fun AssistantMemoryPage(id: String) {
                 }
             }
         }
+    }
+
+    if (embedded) {
+        body(Modifier.fillMaxSize(), true)
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(stringResource(R.string.assistant_page_tab_memory))
+                },
+                navigationIcon = {
+                    BackButton()
+                },
+                actions = actions,
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.pageContainerColor,
+    ) { innerPadding ->
+        body(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding.viewport),
+            false,
+        )
     }
 }
 
@@ -339,7 +370,7 @@ private fun MemorySettingsTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = FabStripHeight)
+            .padding(bottom = PageDockClearance)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -553,7 +584,7 @@ private fun MemoryFilesTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = FabStripHeight)
+            .padding(bottom = PageDockClearance)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

@@ -143,7 +143,7 @@ class NavStackTest {
         val stack = mutableListOf<NavKey>(host.root)
         val child = Navigator(stack, host)
         assertTrue(child.isCurrent(Screen.Assistant))
-        child.navigate(Screen.AssistantDetail("id"))
+        child.navigate(Screen.AssistantSettings("id"))
         assertFalse(child.isCurrent(Screen.Assistant))
         child.popBackStack()
         assertEquals(0, host.closes)

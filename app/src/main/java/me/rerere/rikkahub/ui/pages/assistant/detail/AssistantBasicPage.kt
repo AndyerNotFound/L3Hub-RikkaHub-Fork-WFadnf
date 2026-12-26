@@ -15,7 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
@@ -80,8 +80,9 @@ import kotlin.uuid.Uuid
 import me.rerere.rikkahub.data.model.Tag as DataTag
 
 @Composable
-fun AssistantBasicPage(id: String) {
+fun AssistantBasicPage(id: String, embedded: Boolean = false) {
     val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
         parameters = {
             parametersOf(id)
         }
@@ -91,6 +92,19 @@ fun AssistantBasicPage(id: String) {
     val tags by vm.tags.collectAsStateWithLifecycle()
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (embedded) {
+        AssistantBasicContent(
+            innerPadding = PaddingValues(top = 8.dp),
+            assistant = assistant,
+            providers = providers,
+            tags = tags,
+            workspaces = workspaces,
+            onUpdate = { vm.update(it) },
+            vm = vm
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -150,7 +164,7 @@ internal fun AssistantBasicContent(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp + FabStripHeight),
+            .padding(bottom = 16.dp + PageDockClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(

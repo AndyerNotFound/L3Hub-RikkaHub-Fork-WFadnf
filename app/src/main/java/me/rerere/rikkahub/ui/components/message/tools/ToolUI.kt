@@ -67,14 +67,8 @@ data class ToolUIContext(
  * 在 [ToolUIRegistry] 注册后, 聊天消息中对应的工具调用将使用该渲染器展示;
  * 未注册的工具沿用默认渲染：已知内置工具显示本地化标题，其余显示工具原名。
  */
-/**
- * 详情内容的高度。
- *
- * BottomSheet 里留 20% 给手势区；右侧看板里没有这个顾虑，铺满更好看。
- */
-@Composable
-fun Modifier.toolPreviewSize(): Modifier =
-    if (LocalToolPreviewFullHeight.current) fillMaxSize() else fillMaxHeight(0.8f)
+/** 详情预览在底部弹层里为手势和标题区留出空间。 */
+fun Modifier.toolPreviewSize(): Modifier = fillMaxHeight(0.8f)
 
 interface ToolUIRenderer {
     /** 渲染器对应的工具名 */

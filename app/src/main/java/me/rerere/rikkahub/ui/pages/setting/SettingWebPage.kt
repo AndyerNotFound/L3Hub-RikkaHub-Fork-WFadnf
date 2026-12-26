@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
@@ -167,42 +168,43 @@ fun SettingWebPage() {
         toaster.show(copiedText)
     }
 
-    ProvideAppFab(
-        icon = if (serverState.isRunning) HugeIcons.Stop else HugeIcons.Play,
-        label = stringResource(
-            if (serverState.isRunning) {
-                R.string.setting_page_web_server_stop
-            } else {
-                R.string.setting_page_web_server_start
-            }
-        ),
-        loading = serverState.isLoading,
-        expanded = true,
-        containerColor = if (serverState.isRunning) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.primaryContainer
-        },
-        onClick = {
-            if (!serverState.isLoading) {
-                if (!serverState.isRunning) {
-                    if (permissionState.allPermissionsGranted) {
-                        startWebServer()
-                    } else {
-                        pendingStart = true
-                        permissionState.requestPermissions()
-                    }
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            icon = if (serverState.isRunning) HugeIcons.Stop else HugeIcons.Play,
+            label = stringResource(
+                if (serverState.isRunning) {
+                    R.string.setting_page_web_server_stop
                 } else {
-                    val intent = Intent(context, WebServerService::class.java).apply {
-                        action = WebServerService.ACTION_STOP_WEB
-                    }
-                    context.startService(intent)
-                    scope.launch {
-                        settingsStore.update { it.copy(webServerEnabled = false) }
+                    R.string.setting_page_web_server_start
+                }
+            ),
+            loading = serverState.isLoading,
+            containerColor = if (serverState.isRunning) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            onClick = {
+                if (!serverState.isLoading) {
+                    if (!serverState.isRunning) {
+                        if (permissionState.allPermissionsGranted) {
+                            startWebServer()
+                        } else {
+                            pendingStart = true
+                            permissionState.requestPermissions()
+                        }
+                    } else {
+                        val intent = Intent(context, WebServerServi[IP]lass.java).apply {
+                            action = WebServerService.ACTION_STOP_WEB
+                        }
+                        context.startService(intent)
+                        scope.launch {
+                            settingsStore.update { it.copy(webServerEnabled = false) }
+                        }
                     }
                 }
-            }
-        },
+            },
+        ),
     )
 
     Scaffold(

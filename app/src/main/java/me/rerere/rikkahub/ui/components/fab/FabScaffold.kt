@@ -36,7 +36,7 @@ internal fun FabScaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
-    fabClearance: Dp = FabStripHeight,
+    fabClearance: Dp = PageDockClearance,
     content: @Composable (FabPadding) -> Unit,
 ) {
     Scaffold(

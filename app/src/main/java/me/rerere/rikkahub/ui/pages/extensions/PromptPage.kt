@@ -32,7 +32,7 @@ import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVertica
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
 import me.rerere.rikkahub.ui.components.ui.cardGroupGap
@@ -232,7 +232,7 @@ private fun ModeInjectionTab(
                         onExpand = { expanded = true },
                         onCollapse = { expanded = false }
                     ),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp + FabStripHeight),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp + PageDockClearance),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = lazyListState
             ) {
@@ -257,7 +257,7 @@ private fun ModeInjectionTab(
             colors = CustomColors.floatingToolbarColors,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -(ScreenOffset + FabStripHeight)),
+                .offset(y = -(ScreenOffset + PageDockClearance)),
             leadingContent = {
                 IconButton(onClick = { importer.importFromFile() }) {
                     Icon(HugeIcons.FileImport, null)
@@ -627,7 +627,7 @@ private fun LorebookTab(
                         onExpand = { expanded = true },
                         onCollapse = { expanded = false }
                     ),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp + FabStripHeight),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp + PageDockClearance),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = lazyListState
             ) {
@@ -652,7 +652,7 @@ private fun LorebookTab(
             colors = CustomColors.floatingToolbarColors,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -(ScreenOffset + FabStripHeight)),
+                .offset(y = -(ScreenOffset + PageDockClearance)),
             leadingContent = {
                 IconButton(onClick = { importer.importFromFile() }) {
                     Icon(HugeIcons.FileImport, null)

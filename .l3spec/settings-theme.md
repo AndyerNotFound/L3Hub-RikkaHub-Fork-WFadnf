@@ -119,9 +119,9 @@
 | 调色板 | 选择内置调色板，或逐项自定义颜色 | 跳转 + `ArrowRight01` |
 | AMOLED 暗色模式 | 在暗色主题中使用纯黑背景，适合 AMOLED 屏幕 | **开关** |
 
-**常规**（`SettingPreferencesGeneralPage.kt`，9 张 `CardGroup`，顺序）：①资料行 ②语言（trailing 值胶囊） ③启动时新建对话 / 按Enter发送 / 消息队列（开关） ④消息导航按钮 / 消息导航按钮位置（依赖上一项）/ 自动滚动（开关） ⑤全局特效（分段：关闭/模糊/玻璃）+ 模糊不透明度/玻璃透明度（滑块，按特效类型择一显示）+ 全宽组件（开关）+ 输入框布局（分段：单行/双行）+ 消息生成触觉反馈（开关）+ 触感强度（分段：跟随系统/轻/重）+ 形状类型（FilterChip）、边角大小（滑块 %）、边角动画节流（数字滑块 ms）、开关类型（8 个 FilterChip）、滑块类型（4 个 FilterChip） ⑥跳过图片编辑 / 粘贴长文本为文件 / 文本长度阈值 ⑦音量键翻页 / 滚动幅度 ⑧「TTS设置」：默认播放速度 / TTS仅朗读引用内容 / TTS不朗读括号内的内容 / 生成后自动播放TTS / 语音模式回复时继续聆听 ⑨「隐私」：应用锁 / 离开后锁定（分段：立即 / 1 / 5 / 15 分钟）。
+**常规**（`SettingPreferencesGeneralPage.kt`，9 张 `CardGroup`，顺序）：①资料行 ②语言（trailing 值胶囊） ③启动时新建对话 / 按Enter发送 / 消息队列（开关） ④消息导航按钮 / 消息导航按钮位置（依赖上一项）/ 自动滚动（开关） ⑤全局特效（分段：关闭/模糊/玻璃）+ 模糊不透明度/玻璃透明度（滑块，按特效类型择一显示）+ 全宽组件（开关）+ 消息生成触觉反馈（开关） ⑥跳过图片编辑 / 粘贴长文本为文件 / 文本长度阈值 ⑧「TTS设置」：默认播放速度 / TTS仅朗读引用内容 / TTS不朗读括号内的内容 / 生成后自动播放TTS / 语音模式回复时继续聆听 ⑨「隐私」：应用锁 / 离开后锁定（分段：立即 / 1 / 5 / 15 分钟）。
 
-**界面偏好**（`SettingPreferencesUIPage.kt`，7 张 `CardGroup`）：①显示模式（trailing 值胶囊 + 选择弹窗） ②「消息显示」：显示用户头像、显示助手消息气泡、按段落拆分气泡（依赖上一项）、新对话标语、气泡不透明度 ③：聊天列表模型图标、显示模型名称、按钮阴影、完成后收起任务清单、在消息中显示日期和时间、使用 L3Hub 思考强度图标、显示Token和上下文统计、限额显示、以二进制量计数、用量饼图、上下文预警 ④显示工具调用输出、界面圆角（数字滑块 0–32）、输入框左右内边距（滑块 0–16）、关闭所有动画、动画速度（跟随系统/轻快/柔和三选一，`optionGroup` 随「关闭所有动画」收起） ⑤「悬浮栏」：显示悬浮栏、自动隐藏、悬浮栏大小、槽位管理 ⑥聊天字体（四格 `ConnectedChoiceButtons`，`minHeight = 64.dp`）、应用到全局、自定义字体、界面缩放、聊天字体大小 ⑦「代码显示」：代码块自动换行、代码块自动折叠、显示行号。
+**界面偏好**（`SettingPreferencesUIPage.kt`，7 张 `CardGroup`）：①显示模式（trailing 值胶囊 + 选择弹窗） ②「消息显示」：显示用户头像、显示助手消息气泡、按段落拆分气泡（依赖上一项）、新对话标语、气泡不透明度 ③：聊天列表模型图标、显示模型名称、完成后收起任务清单、在消息中显示日期和时间、使用 L3Hub 思考强度图标、限额显示、以二进制量计数、用量饼图、显示Token和上下文统计、生成速度、数字格式 ④显示工具调用输出、输入框左右内边距（滑块 0–16）、关闭所有动画、动画速度（跟随系统/轻快/柔和三选一，`optionGroup` 随「关闭所有动画」收起） ⑤「悬浮栏」：显示悬浮栏、自动隐藏、悬浮栏大小、槽位管理 ⑥聊天字体（四格 `ConnectedChoiceButtons`，`minHeight = 64.dp`）、应用到全局、自定义字体、界面缩放、聊天字体大小 ⑦「代码显示」：代码块自动换行、代码块自动折叠、显示行号。
 
 ---
 
@@ -337,19 +337,7 @@
 
 ### 4.4 形状与圆角
 
-M3 五档来自 `MaterialTheme.shapes`，默认值：`extraSmall 4dp`、`small 8dp`、`medium 12dp`、`large 16dp`、`extraLarge 28dp`。`RikkahubTheme` 把五档按「形状类型 × 边角大小」重建（`styledShape(style, radius, scale)`）：
-
-| 形状类型（`CornerStyle`） | 实现 | scaleRatio |
-|---|---|---|
-| `ROUNDED`（默认） | `RoundedCornerShape` | 1.0 |
-| `CUT` | `CutCornerShape` | 1.0 |
-| `SQUIRCLE` | `SquircleShape`（`CornerSmoothing.Medium`） | 1.0 |
-| `SMOOTH` | `ContinuousRoundedRectangle`（`Continuity.Default`） | 1.0 |
-| `WAVY` | `WavyShape`（直边正弦起伏） | 1.0 |
-| `SCOOP` | `ScoopShape`（圆角向内挖） | 0.65 |
-| `NOTCH` | `NotchShape`（圆角处切直角缺口） | 0.65 |
-
-`cornerScale`（「边角大小」）默认 **1f**，范围 0–2，实际半径 = `半径 × cornerScale × scaleRatio`。「全宽组件」打开 → 五档全变 `0dp`，且 `adaptiveCornerRadius()` 直接返回 0。
+M3 五档来自 `MaterialTheme.shapes`，默认值：`extraSmall 4dp`、`small 8dp`、`medium 12dp`、`large 16dp`、`extraLarge 28dp`。形状类型、边角大小等自定义轮廓设置已移除，`RikkahubTheme` 直接使用 `MaterialTheme.shapes`；「全宽组件」打开 → 五档全变 `0dp`，且 `adaptiveCornerRadius()` 直接返回 0。
 
 具体圆角清单（原型最常用）：
 

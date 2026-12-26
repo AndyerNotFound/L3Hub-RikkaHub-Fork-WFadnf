@@ -60,7 +60,8 @@ import me.rerere.rikkahub.data.skills.SkillValidationError
 import me.rerere.rikkahub.data.skills.SkillValidationException
 import me.rerere.rikkahub.data.skills.SkillValidator
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
@@ -123,10 +124,11 @@ fun SkillsPage() {
         }
     }
 
-    ProvideAppFab(
-        icon = HugeIcons.Add01,
-        label = stringResource(R.string.skills_page_add_title),
-        onClick = { showImportSheet = true },
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            HugeIcons.Add01,
+            stringResource(R.string.skills_page_add_title),
+        ) { showImportSheet = true },
     )
 
     Scaffold(

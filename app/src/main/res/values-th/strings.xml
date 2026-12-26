@@ -634,9 +634,6 @@
   <string name="setting_display_page_show_thinking_content_title">แสดงเนื้อหาการคิด</string>
   <string name="setting_display_page_show_token_usage_desc">แสดงการใช้ Token และจำนวนข้อความ</string>
   <string name="setting_display_page_show_token_usage_title">แสดงสถิติ Token &amp; บริบท</string>
-  <string name="setting_display_page_volume_key_scroll_desc">เลื่อนหน้าด้วยปุ่มปรับระดับเสียง เหมาะสำหรับหน้าจอ e-ink</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">ระยะการเลื่อน</string>
-  <string name="setting_display_page_volume_key_scroll_title">เลื่อนหน้าด้วยปุ่มปรับระดับเสียง</string>
   <string name="setting_files_page_cancel_action">ยกเลิก</string>
   <string name="setting_files_page_clean_action">ล้าง</string>
   <string name="setting_files_page_clean_all">ไฟล์ทั้งหมด</string>

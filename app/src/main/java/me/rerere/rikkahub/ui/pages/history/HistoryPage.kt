@@ -24,7 +24,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
-import me.rerere.rikkahub.ui.components.fab.FabStripHeight
+import me.rerere.rikkahub.ui.components.fab.PageDockClearance
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -139,11 +139,11 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
                 }
             )
         },
-        fabClearance = if (selectedIds == null) FabStripHeight else 0.dp,
+        fabClearance = if (selectedIds == null) PageDockClearance else 0.dp,
         bottomBar = {
             val selected = selectedIds
             if (selected != null) {
-                Box(Modifier.padding(bottom = FabStripHeight)) {
+                Box(Modifier.padding(bottom = PageDockClearance)) {
                     HistorySelectionBar(
                         selectedCount = selected.size,
                         onExit = { selectedIds = null },

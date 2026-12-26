@@ -208,13 +208,13 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         HugeIcons.MessageAdd01,
         stringResource(R.string.history_page_new_conversation),
         SpectrumColors[1],
-        ::newConversation,
+        onClick = ::newConversation,
     )
     val viewConversationsAction = AppFabWheelItem(
         HugeIcons.Filter,
         stringResource(R.string.home_page_filter),
         SpectrumColors[0],
-        picker::open,
+        onClick = picker::open,
     )
     val statsImageAction = AppFabWheelItem(
         HugeIcons.Image02,
@@ -317,7 +317,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                             onFilterChange = ::applyFilter,
                             onOpenConversation = { row -> navController.navigateToChat(Screen.Chat(row.id.toString())) },
                             onOpenAssistantSettings = { assistant ->
-                                navController.navigate(Screen.AssistantDetail(assistant.id.toString()))
+                                navController.navigate(Screen.AssistantSettings(assistant.id.toString()))
                             },
                             onOpenAssistantManagement = { navController.navigate(Screen.Assistant) },
                             onTogglePinned = vm::togglePinned,

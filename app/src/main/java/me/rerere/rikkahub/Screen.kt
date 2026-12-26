@@ -29,9 +29,16 @@ sealed interface Screen : NavKey {
     @Serializable
     data object Favorite : Screen
 
+    /** 助手管理列表（增删复制排序），保留给首页长按、浮动栏与 FAB。 */
     @Serializable
     data object Assistant : Screen
 
+    /** 统一助手设置表单页：[id] 为 null 时落到当前默认助手。 */
+    @Serializable
+    data class AssistantSettings(val id: String? = null) : Screen
+
+    // 以下 AssistantDetail / Assistant* 子页路由仅为旧 saved state 保留序列化兼容，
+    // ScreenContent 统一渲染 AssistantSettingsPage，不再提供链接中转首页。
     @Serializable
     data class AssistantDetail(val id: String, val fromHomeCard: Boolean = false) : Screen
 

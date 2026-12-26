@@ -24,7 +24,7 @@ private enum class FabPage(val screen: Screen) {
     Media(Screen.MediaCreationSessions),
     Search(Screen.MessageSearch),
     Providers(Screen.SettingProvider),
-    Assistant(Screen.Assistant),
+    Assistant(Screen.AssistantSettings()),
     Favorite(Screen.Favorite),
     History(Screen.History),
     Stats(Screen.Stats),

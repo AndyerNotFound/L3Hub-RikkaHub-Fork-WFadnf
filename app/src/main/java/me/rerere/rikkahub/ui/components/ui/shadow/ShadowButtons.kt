@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import me.rerere.rikkahub.ui.components.ui.glassColor
-import me.rerere.rikkahub.ui.theme.appButtonShadow
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.FilledIconButton as MaterialFilledIconButton
 import androidx.compose.material3.FilledTonalButton as MaterialFilledTonalButton
@@ -40,7 +39,7 @@ fun Button(
 ) {
     MaterialButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -68,7 +67,7 @@ fun Button(
     MaterialButton(
         onClick = onClick,
         shapes = shapes,
-        modifier = if (enabled) modifier.appButtonShadow(shapes.shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         colors = colors,
         elevation = elevation,
@@ -97,7 +96,7 @@ fun FilledTonalButton(
 ) {
     MaterialFilledTonalButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -128,7 +127,7 @@ fun FilledTonalButton(
     MaterialFilledTonalButton(
         onClick = onClick,
         shapes = shapes,
-        modifier = if (enabled) modifier.appButtonShadow(shapes.shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         colors = colors,
         elevation = elevation,
@@ -158,7 +157,7 @@ fun OutlinedButton(
 ) {
     MaterialOutlinedButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -188,7 +187,7 @@ fun TextButton(
 ) {
     MaterialTextButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -235,7 +234,7 @@ fun FilledIconButton(
 ) {
     MaterialFilledIconButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -257,7 +256,7 @@ fun FilledIconButton(
     MaterialFilledIconButton(
         onClick = onClick,
         shapes = shapes,
-        modifier = if (enabled) modifier.appButtonShadow(shapes.shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,
@@ -277,7 +276,7 @@ fun FilledTonalIconButton(
 ) {
     MaterialFilledTonalIconButton(
         onClick = onClick,
-        modifier = if (enabled) modifier.appButtonShadow(shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -299,7 +298,7 @@ fun FilledTonalIconButton(
     MaterialFilledTonalIconButton(
         onClick = onClick,
         shapes = shapes,
-        modifier = if (enabled) modifier.appButtonShadow(shapes.shape) else modifier,
+        modifier = modifier,
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,

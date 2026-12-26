@@ -16,7 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
+import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
+import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItem
@@ -27,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,18 +74,16 @@ fun MediaCreationSessionsPage(vm: MediaCreationSessionsVM = koinViewModel()) {
     var renaming by remember { mutableStateOf<MediaCreationSession?>(null) }
     var deleting by remember { mutableStateOf<MediaCreationSession?>(null) }
     val listState = rememberLazyListState()
-    // 列表滚动后把按钮收成只剩图标，少挡一点内容
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
 
     val open: (Uuid) -> Unit = { id ->
         navController.navigate(Screen.MediaCreation(id.toString())) { launchSingleTop = true }
     }
 
-    ProvideAppFab(
-        icon = HugeIcons.Add01,
-        label = stringResource(R.string.media_creation_page_new_session),
-        onClick = { vm.newSession(open) },
-        expanded = fabExpanded,
+    ProvidePageDock(
+        primary = AppFabWheelItem(
+            HugeIcons.Add01,
+            stringResource(R.string.media_creation_page_new_session),
+        ) { vm.newSession(open) },
     )
 
     Scaffold(

@@ -19,13 +19,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import me.rerere.rikkahub.ui.theme.LocalCornerThrottle
 import me.rerere.rikkahub.ui.theme.motionFastFloatAsState
 
 /**
  * 按下时在 [shape] 与 [pressedShape] 之间插值，松手弹回。取自 ImageToolbox 的
- * `shapeByInteraction`（T8RIN，Apache-2.0），去掉了它那份 settings 节流：
- * 这里的按压态只是一次按下 / 松开，不值得为它加一层 `throttleLatest`。
+ * `shapeByInteraction`（T8RIN，Apache-2.0）：
+ * 这里的按压态只是一次按下 / 松开，节流默认关闭（[throttleMs] 传 0）。
  *
  * 只对「圆角矩形类」形状做逐角插值——`Outline.Rounded` 之间可以按四个角半径线性过渡。
  * 遇到不是圆角矩形的形状（`CircleShape`、自定义 Path）就整块切换，不做路径变形：
@@ -40,7 +39,7 @@ fun rememberShapeByInteraction(
     pressedShape: Shape,
     interactionSource: InteractionSource?,
     enabled: Boolean = true,
-    throttleMs: Int = LocalCornerThrottle.current,
+    throttleMs: Int = 0,
 ): Shape {
     if (!enabled || interactionSource == null) return shape
     val pressed = rememberPressed(interactionSource, throttleMs)
@@ -58,7 +57,7 @@ fun rememberShapeByInteraction(
 /**
  * 按住或获得焦点时返回 true；焦点也算按下，键盘 / 手柄操作才有同样的轮廓反馈。
  *
- * [throttleMs] 是设置里的「边角动画节流」：每个状态变化先立刻生效，随后 [throttleMs] 内的
+ * [throttleMs] 是按压状态的节流窗口：每个状态变化先立刻生效，随后 [throttleMs] 内的
  * 连续变化只在窗口结束时补最后那一个（`Channel.CONFLATED` 天然只留最新值）。
  * 连点时轮廓不会每一下都弹一遍，但也不会漏掉松开那一下。
  */

@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * M3 的动画器只负责推进进度，真正的插值仍要由形状的 lerp 实现。
- * CornerBasedShape 默认返回 null，自定义 Path 轮廓因此会在进度 0.5 处硬切。
+ * CornerBasedShape 默认返回 null，非圆角轮廓因此会在进度 0.5 处硬切。
  *
  * 各状态保留自己的角尺寸，但统一用主题的同一个 prototype 绘制：它只承载轮廓算法，
- * 不提供角尺寸，也不再次应用 cornerScale。这样 ToggleButton 的固定 CircleShape
+ * 不提供角尺寸。这样 ToggleButton 的固定 CircleShape
  * 与主题的按下/选中形状也属于同一可插值族。默认全圆角组合保持 M3 原有实现不动。
  * 按压、焦点、选中、反向打断和动效开关仍全部由 M3 的原生动画器处理。
  */

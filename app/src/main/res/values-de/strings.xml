@@ -730,9 +730,6 @@
   <string name="setting_mcp_page_enable">Aktivieren</string>
   <string name="setting_mcp_page_enable_desc">Ob dieser MCP-Server aktiviert werden soll</string>
   <string name="setting_mcp_page_header_name">Header-Name</string>
-  <string name="setting_display_page_volume_key_scroll_desc">Seiten mit den Lautstärketasten scrollen, ideal für E-Ink-Bildschirme</string>
-  <string name="setting_display_page_volume_key_scroll_ratio">Scrollmenge</string>
-  <string name="setting_display_page_volume_key_scroll_title">Seitenscrollen mit Lautstärketasten</string>
   <string name="setting_files_page_cancel_action">Abbrechen</string>
   <string name="setting_files_page_clean_action">Bereinigen</string>
   <string name="setting_files_page_clean_all">Alle Dateien</string>
@@ -1983,8 +1980,6 @@
   <string name="setting_display_page_background_effect_off">Off</string>
   <string name="setting_display_page_blur_opacity_desc">Deckkraft der Grundfarbe von Blasen, Eingabefeld und Schaltflächen der oberen Leiste unter dem Unschärfeeffekt; niedrigere Werte wirken transparenter</string>
   <string name="setting_display_page_blur_opacity_title">Unschärfe-Deckkraft</string>
-  <string name="setting_display_page_button_shadow_desc">Schatten für Schaltflächen und Schalter anzeigen</string>
-  <string name="setting_display_page_button_shadow_title">Schaltflächenschatten</string>
   <string name="setting_display_page_disable_animations_desc">Seitenwechsel und Kartenaufklappen springen direkt, ohne Material-Animationen</string>
   <string name="setting_display_page_disable_animations_title">Alle Animationen deaktivieren</string>
   <string name="setting_display_page_empty_slogan_desc">Der Text unter dem Avatar des Assistenten in neuen Unterhaltungen; leer lassen für den Standardtext</string>
@@ -2005,8 +2000,6 @@
   <string name="setting_display_page_show_thinking_summary_title">Denktitel aus erstem Satz</string>
   <string name="setting_display_page_show_tool_call_output_desc">Wenn an, klappt jeder Tool-Aufruf standardmäßig sein Ergebnis auf, auch MCP und lokale Tools</string>
   <string name="setting_display_page_show_tool_call_output_title">Tool-Ausgabe anzeigen</string>
-  <string name="setting_display_page_ui_corner_radius_desc">%1$d dp, angewendet auf Chat-Blasen, Eingabefeld und Seitenleiste</string>
-  <string name="setting_display_page_ui_corner_radius_title">Eckenradius der Oberfläche</string>
   <string name="setting_display_page_usage_pie_desc">Kontextnutzung in der Nutzungsübersicht als Kreisdiagramm anzeigen</string>
   <string name="setting_display_page_usage_pie_title">Nutzungs-Kreisdiagramm</string>
   <string name="setting_display_page_use_l3hub_reasoning_desc">Ersetzt die Symbole der Denkintensität durch Farbindikatoren (Off grau, Auto bis Ultra von Grün nach Rot) und nutzt einen Balkenregler mit rundem Knopf</string>

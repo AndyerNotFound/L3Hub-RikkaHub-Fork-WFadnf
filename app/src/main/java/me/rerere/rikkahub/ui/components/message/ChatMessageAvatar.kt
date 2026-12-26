@@ -29,7 +29,7 @@ internal fun avatarDestination(role: MessageRole, assistantId: Uuid?, enabled: B
     if (!enabled) return null
     return when (role) {
         MessageRole.USER -> Screen.Profile
-        MessageRole.ASSISTANT -> assistantId?.let { Screen.AssistantDetail(id = it.toString()) }
+        MessageRole.ASSISTANT -> assistantId?.let { Screen.AssistantSettings(id = it.toString()) }
         else -> null
     }
 }
