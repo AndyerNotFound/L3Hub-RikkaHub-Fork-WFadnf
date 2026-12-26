@@ -166,7 +166,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 if (modelsTab) R.string.setting_provider_page_avaliable_models
                 else R.string.setting_provider_page_save
             ),
-            onClick = if (modelsTab) modelFabActions[IP]openCatalog else { { saveConfig(internalProvider) } },
+            onClick = if (modelsTab) modelFabActions::openCatalog else { { saveConfig(internalProvider) } },
         ),
         sides = when {
             configTab -> listOf(
@@ -186,7 +186,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     icon = HugeIcons.Add01,
                     label = stringResource(R.string.setting_provider_page_add_new_model),
                     color = SpectrumColors.first(),
-                    onClick = modelFabActions[IP]Model,
+                    onClick = modelFabActions::addModel,
                 ),
                 AppFabWheelItem(
                     icon = HugeIcons.Tick01,
@@ -199,7 +199,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         }
                     ),
                     color = SpectrumColors.last(),
-                    onClick = modelFabActions[IP]selectOrMove,
+                    onClick = modelFabActions::selectOrMove,
                 ),
             )
             else -> emptyList()

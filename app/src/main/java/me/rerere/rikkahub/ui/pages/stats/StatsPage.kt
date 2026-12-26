@@ -134,7 +134,7 @@ fun StatsPage(
                 icon = HugeIcons.Download04,
                 label = stringResource(R.string.stats_page_export),
                 loading = exportController.exporting,
-                onClick = exportController[IP]requestExport,
+                onClick = exportController::requestExport,
             ),
         )
     }

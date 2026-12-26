@@ -194,7 +194,7 @@ fun SettingWebPage() {
                             permissionState.requestPermissions()
                         }
                     } else {
-                        val intent = Intent(context, WebServerServi[IP]lass.java).apply {
+                        val intent = Intent(context, WebServerService::class.java).apply {
                             action = WebServerService.ACTION_STOP_WEB
                         }
                         context.startService(intent)

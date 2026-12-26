@@ -51,8 +51,8 @@ class ProviderConfigurationTest(unittest.TestCase):
         fab = detail.split('ProvidePageDock(', 1)[1].split('Scaffold(', 1)[0]
         self.assertIn('visible = (configTab || modelsTab) && !WindowInsets.isImeVisible', fab)
         self.assertIn('if (modelsTab) R.string.setting_provider_page_avaliable_models', fab)
-        for token in ('modelFabActions[IP]openCatalog', 'HugeIcons.Add01', 'modelFabActions[IP]Model',
-                      'HugeIcons.Tick01', 'modelFabActions[IP]selectOrMove'):
+        for token in ('modelFabActions::openCatalog', 'HugeIcons.Add01', 'modelFabActions::addModel',
+                      'HugeIcons.Tick01', 'modelFabActions::selectOrMove'):
             self.assertIn(token, fab)
         self.assertNotIn('HorizontalFloatingToolbar(', page)
         self.assertIn('selectionMode = selectionMode', page)
