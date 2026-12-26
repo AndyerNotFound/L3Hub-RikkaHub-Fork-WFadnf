@@ -117,7 +117,7 @@ private fun FabOverlay(
         if (!ready) delay(80)
         retiring = !ready
     }
-    val hideTarget = if (ready) !visible else retiring || lastBar?.visible == false
+    val hideTarget = if (ready) !visible else retiring || lastBar?.action?.visible == false
     val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
     val expanded = composer?.expanded == true || composer?.compact == true || docked
     val progress by animateFloatAsState(if (expanded) 1f else 0f,

@@ -195,7 +195,6 @@ internal fun ChatInput(
     val expanded = fullscreen || fullscreenProgress > 0f || voiceState.isActive || showEditor(
         intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
     )
-    val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp, label = "composerEdgeInset")
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
         when {
             state.requestGuidanceFocus -> intent = InputIntent.Automatic
@@ -220,6 +219,7 @@ internal fun ChatInput(
     val ime = WindowInsets.ime
     val inputDensity = androidx.compose.ui.platform.LocalDensity.current
     val keyboardVisible by remember(ime, inputDensity) { derivedStateOf { ime.getBottom(inputDensity) > 0 } }
+    val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp, label = "composerEdgeInset")
     val keyboard = LocalSoftwareKeyboardController.current
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars

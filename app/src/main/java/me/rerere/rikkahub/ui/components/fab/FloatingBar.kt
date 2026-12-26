@@ -8,7 +8,7 @@ sealed interface FloatingBarContent {
     data class PageActions(val dock: PageDockSpec) : FloatingBarContent
 
     /** Page-owned editor state stays with the chat route; the host only renders it. */
-    data class ChatEditor internal constructor(
+    internal data class ChatEditor internal constructor(
         val anchor: FabAnchor,
         val composer: FabComposer? = null,
     ) : FloatingBarContent
