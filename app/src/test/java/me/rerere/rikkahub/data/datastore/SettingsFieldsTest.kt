@@ -134,7 +134,7 @@ class SettingsFieldsTest {
         val display = prefs.toSettings().displaySetting
         assertEquals("legacy", display.userNickname)
 
-        prefs.putSettings(display)
+        prefs[SettingsStore.DISPLAY_SETTING] = JsonInstant.encodeToString(display)
         val stored = prefs[SettingsStore.DISPLAY_SETTING].orEmpty()
         for (retired in listOf("switchType", "sliderType", "updateCheckDisabledUntilEpochMillis", "cornerStyle", "cornerScale", "cornerAnimThrottle", "hapticsStrength", "buttonShadow", "displayMode")) {
             assertFalse(stored.contains(retired))
