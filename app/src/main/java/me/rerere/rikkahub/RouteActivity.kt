@@ -91,19 +91,19 @@ import me.rerere.hugeicons.stroke.LanguageCircle
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.UserCircle
-import me.rerere.rikkahub.ui.components.fab.AppFabSpec
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
-import me.rerere.rikkahub.ui.components.fab.FloatingBarSpec
-import me.rerere.rikkahub.ui.components.fab.PageDockSpec
-import me.rerere.rikkahub.ui.components.fab.SpectrumColors
-import me.rerere.rikkahub.ui.components.fab.AppFabHost
-import me.rerere.rikkahub.ui.components.fab.AppFabState
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
+import me.rerere.rikkahub.ui.components.dock.DockActionSpec
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
+import me.rerere.rikkahub.ui.components.dock.FloatingBarSpec
+import me.rerere.rikkahub.ui.components.dock.PageDockSpec
+import me.rerere.rikkahub.ui.components.dock.SpectrumColors
+import me.rerere.rikkahub.ui.components.dock.DockHost
+import me.rerere.rikkahub.ui.components.dock.DockState
+import me.rerere.rikkahub.ui.components.dock.LocalDock
+import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.pages.setting.SettingsSidebarShell
-import me.rerere.rikkahub.ui.components.fab.rememberAppFabHider
-import me.rerere.rikkahub.ui.components.fab.rememberAppFabScrollModifier
+import me.rerere.rikkahub.ui.components.dock.rememberDockHider
+import me.rerere.rikkahub.ui.components.dock.rememberDockScrollModifier
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalASRState
@@ -482,41 +482,41 @@ open class RouteActivity : ComponentActivity() {
         val assistantTransitions = rememberAssistantDetailTransitions()
         val routeMotion = rememberRouteMotionSpecs()
         val settingsPagePushOffset = rememberSettingsPagePushSpec()
-        val appFab = remember(backStack) { AppFabState { backStack.lastOrNull() } }
+        val appFab = remember(backStack) { DockState { backStack.lastOrNull() } }
         val destinationNow = backStack.lastOrNull()
         val openFromFab = rememberFabLauncher(navigator)
 
         val fallbackFab = FloatingBarSpec(
-            AppFabSpec(
+            DockActionSpec(
                 icon = HugeIcons.MessageAdd01,
                 label = stringResource(R.string.history_page_new_conversation),
                 onClick = { navigator.openHome(HomeRequest.NewChat) },
                 wheel = listOf(
-                    AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                    AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
-                    AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
+                    DockAction(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                    DockAction(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
+                    DockAction(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
                         openFromFab(Screen.Translator)
                     },
-                    AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
+                    DockAction(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
                         openFromFab(Screen.MediaCreationSessions)
                     },
-                    AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+                    DockAction(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
                         openFromFab(Screen.MessageSearch)
                     },
-                    AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+                    DockAction(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
                         openFromFab(Screen.SettingProvider)
                     },
-                    AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+                    DockAction(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
                 ),
             ),
             FloatingBarContent.PageActions(
                 PageDockSpec(
                     listOf(
-                        AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                        AppFabWheelItem(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation), SpectrumColors[1]) {
+                        DockAction(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
+                        DockAction(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation), SpectrumColors[1]) {
                             navigator.openHome(HomeRequest.NewChat)
                         },
-                        AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
+                        DockAction(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
                     ),
                 ),
             ),
@@ -526,8 +526,8 @@ open class RouteActivity : ComponentActivity() {
                 fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }
             )
         }
-        val fabHider = rememberAppFabHider()
-        val fabScroll = rememberAppFabScrollModifier(fabHider)
+        val fabHider = rememberDockHider()
+        val fabScroll = rememberDockScrollModifier(fabHider)
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides navigator,
@@ -536,7 +536,7 @@ open class RouteActivity : ComponentActivity() {
                 LocalToaster provides toastState,
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
-                LocalAppFab provides appFab,
+                LocalDock provides appFab,
                 LocalFabLauncher provides openFromFab,
             ) {
                 Box(
@@ -608,7 +608,7 @@ open class RouteActivity : ComponentActivity() {
                     if (childHost == null) {
                         TTSController(modifier = Modifier.matchParentSize())
                     }
-                    AppFabHost(appFab, hidden = fabHider.hidden)
+                    DockHost(appFab, hidden = fabHider.hidden)
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",

@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -29,8 +29,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, qualifiers = "w480dp-h960dp-mdpi")
 class FabWheelTransitionTest {
     @get:Rule val compose = createComposeRule()
-    private val state = AppFabState()
-    private val button get() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true)
+    private val state = DockState()
+    private val button get() = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true)
     private val actions = mutableListOf<Int>()
     private var taps = 0
 
@@ -44,17 +44,17 @@ class FabWheelTransitionTest {
 
     private fun mount() {
         val wheel = List(5) { index ->
-            AppFabWheelItem(HugeIcons.BubbleChat, "cell$index", Color.Blue) {
+            DockAction(HugeIcons.BubbleChat, "cell$index", Color.Blue) {
                 actions += index
             }
         }
-        val sides = listOf(wheel.first(), wheel.last()).map { AppFabSide(it.icon, it.label, it.color, it.onClick) }
-        state.present(Any(), AppFabSpec(HugeIcons.MessageAdd01, "home", { taps++ }, sides = sides, wheel = wheel))
+        val sides = listOf(wheel.first(), wheel.last()).map { DockSideAction(it.icon, it.label, it.color, it.onClick) }
+        state.present(Any(), DockActionSpec(HugeIcons.MessageAdd01, "home", { taps++ }, sides = sides, wheel = wheel))
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
-                        AppFabHost(state)
+                        DockHost(state)
                     }
                 }
             }

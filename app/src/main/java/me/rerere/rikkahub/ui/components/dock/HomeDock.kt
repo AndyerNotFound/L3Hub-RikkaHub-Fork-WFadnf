@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -50,8 +50,8 @@ import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 
 /** 与轮盘复用同一份快捷操作；只有下行读取 Pager 的逐帧偏移。 */
 data class HomeDockSpec(
-    val topActions: List<AppFabWheelItem>,
-    val tabs: List<AppFabSide>,
+    val topActions: List<DockAction>,
+    val tabs: List<DockSideAction>,
     val position: () -> Float,
 ) {
     init {
@@ -62,7 +62,7 @@ data class HomeDockSpec(
 
 /** 普通页面的一行固定操作栏；双操作时末项为主操作，三操作时中间为主操作。 */
 data class PageDockSpec(
-    val actions: List<AppFabWheelItem>,
+    val actions: List<DockAction>,
     val avoidIme: Boolean = false,
 ) {
     init {
@@ -88,12 +88,13 @@ internal fun HomeDock(
     collapsed: Boolean,
     active: Boolean,
     progress: Float,
+    contentProgress: Float = 1f,
     primaryHit: Modifier,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier.fillMaxWidth().padding(HomeDockInset)
-            .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) * contentProgress }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
     ) {
         val actions = dock.topActions
@@ -120,6 +121,7 @@ internal fun PageDock(
     dock: PageDockSpec,
     active: Boolean,
     progress: Float,
+    contentProgress: Float = 1f,
     primaryHit: Modifier,
     modifier: Modifier = Modifier,
 ) {
@@ -131,14 +133,14 @@ internal fun PageDock(
         primaryHit = primaryHit,
         primaryTag = "page_primary",
         modifier = modifier.fillMaxWidth().padding(HomeDockInset).height(RowHeight)
-            .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) * contentProgress }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
     )
 }
 
 @Composable
 private fun DockActionRow(
-    actions: List<AppFabWheelItem>,
+    actions: List<DockAction>,
     active: Boolean,
     collapsed: Boolean,
     primaryHit: Modifier,
@@ -176,7 +178,7 @@ private fun DockActionRow(
 
 @Composable
 private fun DockAction(
-    action: AppFabWheelItem,
+    action: DockAction,
     primary: Boolean,
     enabled: Boolean,
     primaryHit: Modifier,

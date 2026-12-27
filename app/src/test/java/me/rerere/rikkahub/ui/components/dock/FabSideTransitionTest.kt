@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -30,18 +30,18 @@ class FabSideTransitionTest {
     @get:Rule val compose = createComposeRule()
 
     private val clicks = mutableListOf<String>()
-    private val left = AppFabSide(HugeIcons.BubbleChat, "test", SpectrumColors.first()) { clicks += "test" }
-    private val right = AppFabSide(HugeIcons.BubbleChat, "delete", SpectrumColors.last()) { clicks += "delete" }
+    private val left = DockSideAction(HugeIcons.BubbleChat, "test", SpectrumColors.first()) { clicks += "test" }
+    private val right = DockSideAction(HugeIcons.BubbleChat, "delete", SpectrumColors.last()) { clicks += "delete" }
     private val sides = mutableStateOf(listOf(left, right))
 
     private fun mount(motion: Boolean = true) {
-        val state = AppFabState()
+        val state = DockState()
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides motion) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides motion) {
                     Box(Modifier.fillMaxSize()) {
-                        ProvideAppFab(HugeIcons.BubbleChat, "main", {}, sides = sides.value)
-                        AppFabHost(state)
+                        ProvideDock(HugeIcons.BubbleChat, "main", {}, sides = sides.value)
+                        DockHost(state)
                     }
                 }
             }

@@ -59,10 +59,10 @@ import me.rerere.rikkahub.data.datastore.removeProvider
 import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
-import me.rerere.rikkahub.ui.components.fab.PageDockClearance
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
-import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
+import me.rerere.rikkahub.ui.components.dock.SpectrumColors
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -88,7 +88,7 @@ import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
-import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 
 private enum class ProviderDetailTab(
     override val icon: ImageVector,
@@ -160,7 +160,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         if (!modelsTab) modelFabActions.resetSelection()
     }
     ProvidePageDock(
-        primary = AppFabWheelItem(
+        primary = DockAction(
             icon = if (modelsTab) HugeIcons.Package01 else HugeIcons.FloppyDisk,
             label = stringResource(
                 if (modelsTab) R.string.setting_provider_page_avaliable_models
@@ -170,25 +170,25 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         ),
         sides = when {
             configTab -> listOf(
-                AppFabWheelItem(
+                DockAction(
                     icon = HugeIcons.Connect,
                     label = stringResource(R.string.setting_provider_page_test_connection),
                     color = SpectrumColors.first(),
                 ) { showTestSheet = true },
-                AppFabWheelItem(
+                DockAction(
                     icon = HugeIcons.Delete01,
                     label = stringResource(R.string.delete),
                     color = SpectrumColors.last(),
                 ) { showDeleteDialog = true },
             )
             modelsTab -> listOf(
-                AppFabWheelItem(
+                DockAction(
                     icon = HugeIcons.Add01,
                     label = stringResource(R.string.setting_provider_page_add_new_model),
                     color = SpectrumColors.first(),
                     onClick = modelFabActions::addModel,
                 ),
-                AppFabWheelItem(
+                DockAction(
                     icon = HugeIcons.Tick01,
                     label = stringResource(
                         when {

@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.ui.components.fab.PageDockClearance
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled

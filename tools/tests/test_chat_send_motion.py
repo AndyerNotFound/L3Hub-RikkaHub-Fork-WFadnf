@@ -10,7 +10,7 @@ class ChatSendMotionTest(unittest.TestCase):
         source = (UI / 'components/ai/ChatInput.kt').read_text()
         container = (UI / 'components/ai/ChatInputContainer.kt').read_text()
         self.assertNotIn('imeAnimationTarget', source)
-        host = (UI / 'components/fab/AppFabHost.kt').read_text()
+        host = (UI / 'components/dock/DockHost.kt').read_text()
         self.assertIn('PublishFloatingBar(', container)
         self.assertIn('anchor.slot()', container)
         self.assertIn('animateFloatAsState(if (expanded)', host)
@@ -60,7 +60,7 @@ class ChatSendMotionTest(unittest.TestCase):
 
     def test_composer_fades_in_and_stays_separated_from_send_action(self):
         chat = (UI / 'components/ai/ChatInput.kt').read_text()
-        host = (UI / 'components/fab/AppFabHost.kt').read_text()
+        host = (UI / 'components/dock/DockHost.kt').read_text()
         actions = (UI / 'components/ai/ComposerActions.kt').read_text()
         self.assertIn('val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp', chat)
         self.assertIn('val editorAlpha by animateFloatAsState(', host)
@@ -68,8 +68,8 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('val right = unit + (unit + 2.dp) * extras', actions)
         self.assertIn('Spacer(Modifier.width(2.dp * sending))', actions)
         self.assertIn('JoinedAction(\n                    unit * sending, true, true,', actions)
-        home_dock = (UI / 'components/fab/HomeDock.kt').read_text()
-        fab = (UI / 'components/fab/AppFab.kt').read_text()
+        home_dock = (UI / 'components/dock/HomeDock.kt').read_text()
+        fab = (UI / 'components/dock/Dock.kt').read_text()
         self.assertIn('internal val HomeDockInset = 16.dp', home_dock)
         self.assertIn('internal val FabStripPadding = 19.dp', fab)
 
@@ -81,7 +81,7 @@ class ChatSendMotionTest(unittest.TestCase):
         actions = (UI / 'components/ai/ComposerActions.kt').read_text()
         self.assertIn('click = if (actions.stop) cancel else send', actions)
         self.assertIn('enabled = actions.send && (!actions.stop || ready)', actions)
-        fab = (UI / 'components/fab/AppFabHost.kt').read_text()
+        fab = (UI / 'components/dock/DockHost.kt').read_text()
         self.assertNotIn('onCancelClick', fab)
 
     def test_placement_is_independent_of_first_entry(self):

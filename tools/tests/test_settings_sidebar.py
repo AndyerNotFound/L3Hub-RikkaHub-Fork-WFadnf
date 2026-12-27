@@ -14,7 +14,7 @@ class SettingsSidebarTest(unittest.TestCase):
         self.assertEqual(route.count('SettingsSidebarShell('), 1)
         self.assertEqual(route.count('NavDisplay('), 1)
         self.assertLess(route.index('SettingsSidebarShell('), route.index('NavDisplay('))
-        self.assertLess(route.index('NavDisplay('), route.index('AppFabHost(appFab'))
+        self.assertLess(route.index('NavDisplay('), route.index('DockHost(appFab'))
         self.assertIn('navigator.selectSettingsDestination(target)', route)
         self.assertIn('settingsSidebarSceneSwitchForward(', route)
         self.assertIn('rememberSettingsPagePushSpec()', route)

@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -38,7 +38,7 @@ class FabWheelGestureTest {
 
     private fun mount(granted: Boolean = true) {
         val items = List(5) { index ->
-            AppFabWheelItem(HugeIcons.BubbleChat, "item$index", Color.Blue) { events += "pick$index" }
+            DockAction(HugeIcons.BubbleChat, "item$index", Color.Blue) { events += "pick$index" }
         }
         val start: StartFabVoice = {
             events += "start"

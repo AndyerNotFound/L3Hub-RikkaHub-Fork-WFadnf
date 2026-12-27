@@ -16,8 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
-import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
-import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
+import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.dock.HomeDockClearance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,8 +40,8 @@ import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.home.HomeHeaderScrim
@@ -130,7 +130,7 @@ fun StatsPage(
     if (!embedded) {
         // 独立统计页只拥有自己的导出悬浮栏，不借用全局的新建会话兜底。
         ProvidePageDock(
-            primary = AppFabWheelItem(
+            primary = DockAction(
                 icon = HugeIcons.Download04,
                 label = stringResource(R.string.stats_page_export),
                 loading = exportController.exporting,

@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -35,7 +35,7 @@ class FabPaddingTest {
         val inset = 12.dp
         val clearance = mutableStateOf(FabStripHeight)
         compose.setContent {
-            FabScaffold(
+            DockScaffold(
                 modifier = Modifier.height(224.dp).testTag("page"),
                 contentWindowInsets = WindowInsets(bottom = inset),
                 fabClearance = clearance.value,

@@ -64,7 +64,7 @@ class StatsPageTest(unittest.TestCase):
         metric_cards = read(STATS / "StatsMetricCards.kt")
         chart_cards = read(STATS / "StatsChartCards.kt")
 
-        # 与首页内嵌统计共用会话页外壳：固定紧凑页头、透明 FabScaffold、同色顶部渐隐。
+        # 与首页内嵌统计共用会话页外壳：固定紧凑页头、透明 DockScaffold、同色顶部渐隐。
         self.assertIn("HomeTabHeader(", page)
         self.assertIn("HomeHeaderScrim(", page)
         self.assertIn("containerColor = Color.Transparent", page)

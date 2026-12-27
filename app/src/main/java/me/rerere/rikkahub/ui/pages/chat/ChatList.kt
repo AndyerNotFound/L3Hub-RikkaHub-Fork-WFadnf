@@ -112,8 +112,8 @@ import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.canContinueMessage
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
+import me.rerere.rikkahub.ui.components.dock.LocalDock
+import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
@@ -416,7 +416,7 @@ private fun ChatListNormal(
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
-    val appFab = LocalAppFab.current
+    val appFab = LocalDock.current
     val fabRoute = LocalFabRoute.current
     val bottomGap = 32.dp * chromeFraction
 

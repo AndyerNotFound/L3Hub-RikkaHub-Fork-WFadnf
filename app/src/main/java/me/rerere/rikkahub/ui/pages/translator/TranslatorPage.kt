@@ -21,7 +21,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -63,9 +63,9 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
 import me.rerere.rikkahub.ui.components.ai.TranslationLanguages
 import me.rerere.rikkahub.ui.components.ai.translationLanguageName
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.PageDockClearance
-import me.rerere.rikkahub.ui.components.fab.ProvidePageDock
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
+import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
@@ -109,7 +109,7 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
     var languageMenuOpen by remember { mutableStateOf(false) }
     val canTranslate = inputText.isNotBlank() && !modelMissing
     ProvidePageDock(
-        primary = AppFabWheelItem(
+        primary = DockAction(
             icon = if (translating) HugeIcons.Stop else HugeIcons.Translate,
             label = stringResource(if (translating) R.string.translator_page_cancel else R.string.translator_page_translate),
             onClick = {
@@ -117,7 +117,7 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
             },
         ),
         sides = listOf(
-            AppFabWheelItem(
+            DockAction(
                 icon = HugeIcons.LanguageCircle,
                 label = translationLanguageName(targetLanguage),
                 color = MaterialTheme.colorScheme.onSurface,

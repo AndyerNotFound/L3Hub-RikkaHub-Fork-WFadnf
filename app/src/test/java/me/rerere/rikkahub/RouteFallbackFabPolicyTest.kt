@@ -4,8 +4,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import me.rerere.rikkahub.ui.components.fab.AppFabSpec
-import me.rerere.rikkahub.ui.components.fab.AppFabState
+import me.rerere.rikkahub.ui.components.dock.DockActionSpec
+import me.rerere.rikkahub.ui.components.dock.DockState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,12 +21,12 @@ class RouteFallbackFabPolicyTest {
         viewportHeight = 24f,
     ).build()
 
-    private fun spec(label: String) = AppFabSpec(icon = icon, label = label, onClick = {})
+    private fun spec(label: String) = DockActionSpec(icon = icon, label = label, onClick = {})
 
     @Test
     fun `general preferences page omits only the generic fallback and provider page keeps its own FAB`() {
         val route = mutableStateOf<NavKey?>(Screen.SettingPreferencesGeneral)
-        val state = AppFabState { route.value }
+        val state = DockState { route.value }
         val generic = spec("generic")
 
         assertFalse(shouldShowGenericFallbackFab(route.value))

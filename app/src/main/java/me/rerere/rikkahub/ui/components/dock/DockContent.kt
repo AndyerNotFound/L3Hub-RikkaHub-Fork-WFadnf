@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 /** One app-owned floating surface with content-specific interaction/rendering modes. */
 sealed interface FloatingBarContent {
@@ -9,14 +9,14 @@ sealed interface FloatingBarContent {
 
     /** Page-owned editor state stays with the chat route; the host only renders it. */
     data class ChatEditor internal constructor(
-        val anchor: FabAnchor,
-        val composer: FabComposer? = null,
+        val anchor: DockAnchor,
+        val composer: DockComposer? = null,
     ) : FloatingBarContent
 }
 
 /** The action face and its optional persistent bar content are published as one route claim. */
 data class FloatingBarSpec(
-    val action: AppFabSpec,
+    val action: DockActionSpec,
     val content: FloatingBarContent? = null,
 )
 

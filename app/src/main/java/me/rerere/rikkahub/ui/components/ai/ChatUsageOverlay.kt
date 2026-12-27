@@ -32,8 +32,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.LocalFabRoute
+import me.rerere.rikkahub.ui.components.dock.LocalDock
+import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
@@ -55,7 +55,7 @@ internal fun rememberUsageAlpha(visible: Boolean, generation: Int): State<Float>
 @Composable
 internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
     val usage = LocalFabUsage.current
-    val appFab = LocalAppFab.current
+    val appFab = LocalDock.current
     val route = LocalFabRoute.current
     val composer = if (appFab.isCurrentRoute(route)) appFab.active?.composer else null
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()

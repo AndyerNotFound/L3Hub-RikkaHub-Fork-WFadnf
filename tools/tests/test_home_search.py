@@ -19,7 +19,7 @@ class HomeSearchTest(unittest.TestCase):
         home = (PAGES / "home/HomePage.kt").read_text()
         self.assertNotIn("SearchBar(", home)
         wheel = resolved_wheel(home)
-        items = wheel.split("AppFabWheelItem(")[1:]
+        items = wheel.split("DockAction(")[1:]
         self.assertEqual(len(items), 7)
         fifth = items[4].split("}", 1)[0]
         self.assertIn("R.string.floating_bar_item_search", fifth)
@@ -34,7 +34,7 @@ class HomeSearchTest(unittest.TestCase):
         self.assertIn("Conversations(R.string.home_page_tab_conversations, HugeIcons.BubbleChat, 1)", enum)
         self.assertIn("Stats(R.string.stats_page_title, HugeIcons.ChartColumn, 0)", enum)
         self.assertIn("Profile(R.string.home_page_tab_mine, HugeIcons.UserCircle, 6)", enum)
-        fab = home.split("ProvideAppFab(", 1)[1].split("HorizontalPager(", 1)[0]
+        fab = home.split("ProvideDock(", 1)[1].split("HorizontalPager(", 1)[0]
         self.assertIn("color = SpectrumColors[target.spectrumIndex]", fab)
         wheel = resolved_wheel(home)
         pattern = r"SpectrumColors\[(\d+)\]"

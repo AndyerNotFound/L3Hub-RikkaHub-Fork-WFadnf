@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 internal val ChatFabSize = 64.dp
 
 /** The page owns insets and pane placement; the host owns the surface and its measured height. */
-class FabAnchor(
+class DockAnchor(
     val density: Density? = null,
     private val imeLift: WindowInsets = WindowInsets(),
 ) {
@@ -68,11 +68,11 @@ class FabAnchor(
 internal data class FabDock(val left: Float, val bottom: Float, val width: Int)
 
 @Composable
-internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun AnchoredDockAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     val density = LocalDensity.current
-    val anchor = remember(density) { FabAnchor(density) }
+    val anchor = remember(density) { DockAnchor(density) }
     PublishFloatingBar(
-        FloatingBarSpec(AppFabSpec(icon, label, onClick), FloatingBarContent.ChatEditor(anchor)),
+        FloatingBarSpec(DockActionSpec(icon, label, onClick), FloatingBarContent.ChatEditor(anchor)),
     )
     Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))
 }
@@ -81,7 +81,7 @@ internal fun AnchoredAppFab(icon: ImageVector, label: String, onClick: () -> Uni
 typealias StartFabVoice = () -> (() -> Unit)?
 
 /** Editor-specific behavior is supplied by the page; no chat view model lives in the host. */
-class FabComposer(
+class DockComposer(
     val expanded: Boolean,
     val fullscreen: Float,
     val editorColor: Color,

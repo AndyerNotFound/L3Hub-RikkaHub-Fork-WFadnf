@@ -5,26 +5,26 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "app/src/main/java/me/rerere/rikkahub"
 ROUTE = APP / "RouteActivity.kt"
-APP_FAB = APP / "ui/components/fab/AppFab.kt"
+APP_FAB = APP / "ui/components/dock/Dock.kt"
 PAGES = APP / "ui/pages"
 
 
-class AppFabHostTest(unittest.TestCase):
+class DockHostTest(unittest.TestCase):
     def test_route_hosts_the_fab_and_reserves_its_height(self):
         route = ROUTE.read_text(encoding="utf-8")
-        self.assertIn("LocalAppFab provides appFab", route)
-        self.assertIn("AppFabHost(appFab, hidden = fabHider.hidden)", route)
+        self.assertIn("LocalDock provides appFab", route)
+        self.assertIn("DockHost(appFab, hidden = fabHider.hidden)", route)
         self.assertIn("Column(modifier = Modifier.fillMaxSize())", route)
         self.assertIn(".weight(1f)", route)
         self.assertNotIn("FabStripSpace", route)
         self.assertNotIn("consumeWindowInsets(WindowInsets.navigationBars)", route)
-        self.assertLess(route.index("NavDisplay("), route.index("AppFabHost(appFab"))
+        self.assertLess(route.index("NavDisplay("), route.index("DockHost(appFab"))
 
     def test_fab_strip_is_only_drawn_while_a_page_claims_it(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        host = APP_FAB.with_name("DockHost.kt").read_text()
         self.assertNotIn("state.active ?: return", host)
-        self.assertEqual(host.count(".testTag(APP_FAB_TAG)"), 1)
+        self.assertEqual(host.count(".testTag(DOCK_TAG)"), 1)
         self.assertNotIn("reservesStrip", fab)
         self.assertNotIn("FabStripSpace", fab)
         self.assertIn("StripWithSides(", host)
@@ -36,7 +36,7 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("claims[screen]?.owner === owner", fab)
 
     def test_clipped_surface_keeps_badge_and_ring_outside(self):
-        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        host = APP_FAB.with_name("DockHost.kt").read_text()
         body = host.split("val body = Modifier.graphicsLayer", 1)[1].split("Box(placement,", 1)[0]
         self.assertLess(body.index(".shadow("), body.index(".clip(shape)"))
         for layer in (".then(decoration)", ".background(background)", "composer.water(t)"):
@@ -51,17 +51,17 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_fab_only_adds_scroll_tail_not_window_insets(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        scaffold = APP_FAB.with_name("FabScaffold.kt").read_text(encoding="utf-8")
-        self.assertIn("internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding", fab)
+        scaffold = APP_FAB.with_name("DockScaffold.kt").read_text(encoding="utf-8")
+        self.assertIn("internal val FabStripHeight = FabDockOffset + DockSize / 2 + FabStripPadding", fab)
         self.assertIn("contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets", scaffold)
         self.assertIn("contentWindowInsets = contentWindowInsets,", scaffold)
         self.assertIn("viewport.calculateBottomPadding() + clearance", scaffold)
-        self.assertNotIn("withAppFabStrip", scaffold)
+        self.assertNotIn("withDockStrip", scaffold)
         self.assertNotIn(".padding(", scaffold)
         for page in sorted(PAGES.rglob("*.kt")):
             source = page.read_text(encoding="utf-8")
             self.assertNotIn("import androidx.compose.material3.Scaffold\n", source, page)
-            if "FabScaffold as Scaffold" in source:
+            if "DockScaffold as Scaffold" in source:
                 self.assertRegex(source, r"\bScaffold\s*[({]", page)
         self.assertNotIn("FabStripHeight", ROUTE.read_text(encoding="utf-8"))
         chat = (PAGES / "chat/ChatPage.kt").read_text(encoding="utf-8")
@@ -71,14 +71,14 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_preview_and_translation_use_fixed_page_actions(self):
         for page in PAGES.rglob("*.kt"):
-            self.assertNotRegex(page.read_text(), r"(?:AnchoredAppFab|FloatingActionButton)\s*\(", page)
+            self.assertNotRegex(page.read_text(), r"(?:AnchoredDockAction|FloatingActionButton)\s*\(", page)
         chat = (PAGES / "chat/ChatPage.kt").read_text()
         preview = chat.split("val showPreviewDock = view.showsPreview", 1)[1].split("val densityForInsets", 1)[0]
         self.assertIn("ProvidePageDock(", preview)
         self.assertIn("actions.onViewChange(ChatPageView.Messages)", preview)
         translator = (PAGES / "translator/TranslatorPage.kt").read_text()
         dock = translator.split("ProvidePageDock(", 1)[1].split("Scaffold(", 1)[0]
-        self.assertEqual(dock.count("AppFabWheelItem("), 2)
+        self.assertEqual(dock.count("DockAction("), 2)
         self.assertIn("translationLanguageName(targetLanguage)", dock)
         self.assertIn("if (translating) vm.cancelTranslation() else if (canTranslate) vm.translate()", dock)
         self.assertIn("avoidIme = true", dock)
@@ -110,7 +110,7 @@ class AppFabHostTest(unittest.TestCase):
             self.assertLess(form.index(".verticalScroll("), form.index("bottom = 16.dp + PageDockClearance"))
 
     def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
-        anchor = APP_FAB.with_name("FabAnchor.kt").read_text(encoding="utf-8")
+        anchor = APP_FAB.with_name("DockAnchor.kt").read_text(encoding="utf-8")
         self.assertIn("(FabStripHeight - 8.dp).toPx()", anchor)
         slot = anchor.split("fun slot(): Modifier", 1)[1].split("internal data class FabDock", 1)[0]
         self.assertNotIn("compact", slot)
@@ -137,8 +137,22 @@ class AppFabHostTest(unittest.TestCase):
         skills = (PAGES / "extensions/skills/SkillsPage.kt").read_text(encoding="utf-8")
         self.assertNotIn("16.dp + 72.dp", skills)
 
+    def test_expanded_dock_handoff_uses_last_placed_surface(self):
+        host = APP_FAB.with_name("DockHost.kt").read_text()
+        self.assertIn("val transitionKey = if (docked) claim?.owner else mode", host)
+        self.assertIn("val startFrame = remember(transitionKey)", host)
+        self.assertIn("if (waiting) lastEditor.frame else startFrame", host)
+        self.assertIn("contentProgress = fraction", host)
+        dock = APP_FAB.with_name("HomeDock.kt").read_text()
+        self.assertIn("* contentProgress", dock)
+        self.assertIn("FabFrame(center.copy(y = center.y - lift)", host)
+        self.assertIn("lerp(source.center, destination, fraction)", host)
+        for axis in ("width", "height"):
+            target = "target" + axis.capitalize()
+            self.assertIn(f"lerp(source?.{axis} ?: {target}, {target}, fraction)", host)
+
     def test_compact_composer_keeps_the_dock_and_editor_while_wheel_morphs(self):
-        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        host = APP_FAB.with_name("DockHost.kt").read_text()
         self.assertIn("composer?.compact == true && (holding || wheelState.voiceHeld)", host)
         self.assertIn("val t = dockProgress * (1f - squeeze)", host)
         self.assertIn("anchor.expansion = if (hasComposer) dockProgress else 0f", host)
@@ -151,9 +165,15 @@ class AppFabHostTest(unittest.TestCase):
         self.assertLess(row.index(".then(compactHit)"), row.index("more(unit)"))
         self.assertIn("modelBase + spare * progress", row)
         fields = (APP_FAB.parents[1] / "ai/ChatInputFields.kt").read_text()
-        self.assertIn("lerp(ComposerButtonSize, 200.dp, t)", fields)
+        self.assertIn("CompactComposerHeight = 36.dp", row)
+        self.assertIn("ComposerButtonSize = 48.dp", row)
+        self.assertIn("lerp(CompactComposerHeight, ComposerButtonSize, progress)", row)
+        self.assertIn(".height(rowHeight)", row)
+        self.assertIn("padding(vertical = 8.dp * progress)", row)
+        self.assertIn("CompactComposerHeight - lineHeight", fields)
+        self.assertIn("lerp(CompactComposerHeight, 200.dp, t)", fields)
         self.assertIn("anchor.editorHeight = dockHeight", host)
-        wheel = APP_FAB.with_name("FabWheel.kt").read_text()
+        wheel = APP_FAB.with_name("DockWheel.kt").read_text()
         self.assertIn("(change.position - down.position).getDistance() > viewConfiguration.touchSlop", wheel)
         overlay = (APP_FAB.parents[1] / "ai/ChatUsageOverlay.kt").read_text()
         self.assertIn("anchor?.wheelActive == false", overlay)
@@ -162,7 +182,7 @@ class AppFabHostTest(unittest.TestCase):
     def test_fab_and_wheel_pages_do_not_capture_a_transition_source(self):
         route = ROUTE.read_text(encoding="utf-8")
         launcher = (APP / "ui/activity/FabPageActivity.kt").read_text()
-        sources = [APP_FAB, APP_FAB.with_name("AppFabHost.kt"), APP_FAB.with_name("FabWheel.kt"),
+        sources = [APP_FAB, APP_FAB.with_name("DockHost.kt"), APP_FAB.with_name("DockWheel.kt"),
                    PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt", ROUTE,
                    APP / "ui/activity/ContainerLauncher.kt", APP / "ui/components/ai/ChatUsageOverlay.kt"]
         for path in sources:
@@ -188,20 +208,20 @@ class AppFabHostTest(unittest.TestCase):
         fab = APP_FAB.read_text(encoding="utf-8")
         route = ROUTE.read_text(encoding="utf-8")
         self.assertIn("FAB_IDLE_REVEAL_MILLIS", fab)
-        self.assertIn("rememberAppFabHider()", route)
+        self.assertIn("rememberDockHider()", route)
         self.assertIn(".then(fabScroll)", route)
-        fab_source = (Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/components/fab/AppFab.kt").read_text()
+        fab_source = (Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/components/dock/Dock.kt").read_text()
         self.assertIn("Modifier.nestedScroll(connection)", fab_source)
-        self.assertIn("AppFabHost(appFab, hidden = fabHider.hidden)", route)
+        self.assertIn("DockHost(appFab, hidden = fabHider.hidden)", route)
         self.assertIn("if (consumed.y != 0f) hider.onScroll()", fab)
 
     def test_fab_keeps_its_place_and_rolls_its_icon_across_pages(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        host = APP_FAB.with_name("AppFabHost.kt").read_text()
+        host = APP_FAB.with_name("DockHost.kt").read_text()
         self.assertIn("label = \"appFabIconRoll\"", fab)
         self.assertIn("slideInVertically { it }", fab)
         self.assertIn("slideOutVertically { -it }", fab)
-        transition = APP_FAB.with_name("FabSideTransition.kt").read_text(encoding="utf-8")
+        transition = APP_FAB.with_name("DockSideTransition.kt").read_text(encoding="utf-8")
         self.assertNotIn("key(sideSpec.sides.size)", host)
         self.assertIn("fabSideIndex(position, sideCount)", fab)
         self.assertIn("travelTo(index, x)", fab)
@@ -218,7 +238,7 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("wheelCenters.getOrNull(slot)", fab)
         self.assertIn("translationX = dx * travel", fab)
         self.assertIn("translationY = dy * travel", fab)
-        wheel = APP_FAB.with_name("FabWheel.kt").read_text(encoding="utf-8")
+        wheel = APP_FAB.with_name("DockWheel.kt").read_text(encoding="utf-8")
         self.assertIn("FabSpectrumButton(", wheel)
         self.assertEqual(fab.count("FabSpectrumButton("), 2, "side button + definition only")
         self.assertIn("shadowElevation = if (emphasis > 0.5f) 6.dp else 2.dp", fab)
@@ -230,7 +250,7 @@ class AppFabHostTest(unittest.TestCase):
 
     def test_only_visual_content_rolls_inside_the_existing_side_button(self):
         fab = APP_FAB.read_text(encoding="utf-8")
-        transition = APP_FAB.with_name("FabSideTransition.kt").read_text(encoding="utf-8")
+        transition = APP_FAB.with_name("DockSideTransition.kt").read_text(encoding="utf-8")
         self.assertIn("FabSideFace(val icon: ImageVector, val label: String)", transition)
         self.assertIn("targetState = face", transition)
         self.assertIn("slideInVertically(slide)", transition)
@@ -259,7 +279,7 @@ class AppFabHostTest(unittest.TestCase):
             self.assertIn("ProvidePageDock(", source, page)
             self.assertNotIn("floatingActionButton = {", source, page)
         home = (PAGES / "home/HomePage.kt").read_text(encoding="utf-8")
-        self.assertIn("ProvideAppFab(", home)
+        self.assertIn("ProvideDock(", home)
         self.assertIn("FloatingBarContent.HomeNavigation(", home)
 
     def test_general_preferences_omits_generic_fab_but_provider_detail_keeps_its_own(self):
@@ -269,3 +289,27 @@ class AppFabHostTest(unittest.TestCase):
         self.assertIn("fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }", route)
         provider = (PAGES / "setting/SettingProviderDetailPage.kt").read_text(encoding="utf-8")
         self.assertIn("ProvidePageDock(", provider)
+
+class DockGlobalContractTest(unittest.TestCase):
+    def test_dock_owns_global_action_state_and_route_host(self):
+        app = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub"
+        component = app / "ui/components/dock"
+        self.assertTrue((component / "Dock.kt").is_file())
+        self.assertTrue((component / "DockHost.kt").is_file())
+        dock = (component / "Dock.kt").read_text(encoding="utf-8")
+        host = (component / "DockHost.kt").read_text(encoding="utf-8")
+        route = (app / "RouteActivity.kt").read_text(encoding="utf-8")
+        for api in ("data class DockAction", "data class DockActionSpec", "class DockState", "fun ProvideDock("):
+            self.assertIn(api, dock)
+        self.assertIn("fun DockHost(state: DockState", host)
+        self.assertIn("DockHost(appFab", route)
+        self.assertIn("LocalDock provides appFab", route)
+
+    def test_no_legacy_fab_package_or_public_fab_host_api_remains(self):
+        app = Path(__file__).resolve().parents[2] / "app/src"
+        sources = [p for base in (app / "main", app / "test") for p in base.rglob("*.kt")]
+        all_kotlin = "\n".join(p.read_text(encoding="utf-8") for p in sources)
+        self.assertNotIn("ui.components.fab", all_kotlin)
+        for retired in ("class AppFabState", "fun AppFabHost(", "fun ProvideAppFab(", "data class AppFabSpec"):
+            self.assertNotIn(retired, all_kotlin)
+        self.assertFalse((app / "main/java/me/rerere/rikkahub/ui/components/fab").exists())

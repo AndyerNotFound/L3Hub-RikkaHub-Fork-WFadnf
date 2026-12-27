@@ -30,15 +30,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChat
-import me.rerere.rikkahub.ui.components.fab.APP_FAB_TAG
-import me.rerere.rikkahub.ui.components.fab.AppFabHost
-import me.rerere.rikkahub.ui.components.fab.AppFabSpec
-import me.rerere.rikkahub.ui.components.fab.AppFabState
-import me.rerere.rikkahub.ui.components.fab.FabAnchor
-import me.rerere.rikkahub.ui.components.fab.FabComposer
-import me.rerere.rikkahub.ui.components.fab.LocalAppFab
-import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
-import me.rerere.rikkahub.ui.components.fab.PublishFloatingBar
+import me.rerere.rikkahub.ui.components.dock.DOCK_TAG
+import me.rerere.rikkahub.ui.components.dock.DockHost
+import me.rerere.rikkahub.ui.components.dock.DockActionSpec
+import me.rerere.rikkahub.ui.components.dock.DockState
+import me.rerere.rikkahub.ui.components.dock.DockAnchor
+import me.rerere.rikkahub.ui.components.dock.DockComposer
+import me.rerere.rikkahub.ui.components.dock.LocalDock
+import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
+import me.rerere.rikkahub.ui.components.dock.PublishFloatingBar
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,12 +61,12 @@ class ComposerMenuTransitionTest {
     private var selections = 0
 
     private fun mount(right: Boolean, animated: Boolean = true) {
-        val state = AppFabState()
-        val anchor = FabAnchor(compose.density, ime)
+        val state = DockState()
+        val anchor = DockAnchor(compose.density, ime)
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
-                    LocalAppFab provides state, LocalComposerOverlay provides overlay,
+                    LocalDock provides state, LocalComposerOverlay provides overlay,
                     LocalAnimationsEnabled provides animated,
                 ) {
                     Box(Modifier.fillMaxSize().padding(start = 12.dp, top = 24.dp, end = 12.dp)) {
@@ -74,9 +74,9 @@ class ComposerMenuTransitionTest {
                             Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
                         }
                         PublishFloatingBar(
-                            AppFabSpec(HugeIcons.BubbleChat, "write", {}),
+                            DockActionSpec(HugeIcons.BubbleChat, "write", {}),
                             FloatingBarContent.ChatEditor(anchor,
-                            FabComposer(
+                            DockComposer(
                                 expanded = true, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
@@ -99,7 +99,7 @@ class ComposerMenuTransitionTest {
                                 ),
                             ),
                         )
-                        AppFabHost(state)
+                        DockHost(state)
                     }
                 }
             }
@@ -117,7 +117,7 @@ class ComposerMenuTransitionTest {
         val shell = compose.onAllNodesWithTag("composer_menu_surface", useUnmergedTree = true)
             .fetchSemanticsNodes().singleOrNull()?.boundsInWindow ?: return null
         val source = bounds("source")
-        val editor = bounds(APP_FAB_TAG)
+        val editor = bounds(DOCK_TAG)
         val t = (shell.width - source.width) / (300f - source.width)
         assertTrue("shell=$shell source=$source", t in 0f..1f)
         assertEquals(source.center.x + (editor.center.x - source.center.x) * t, shell.center.x, 1.5f)
@@ -175,12 +175,12 @@ class ComposerMenuTransitionTest {
     @Test
     fun disabledMotionAndLongMenuStillFitAboveTheEditor() {
         mount(right = true, animated = false)
-        val lift = bounds(APP_FAB_TAG).top.toInt() - 140
+        val lift = bounds(DOCK_TAG).top.toInt() - 140
         compose.runOnIdle { ime.insets = WindowInsets(bottom = lift) }
         node("source").performClick()
         val menu = bounds("composer_menu_surface")
         assertEquals(300f, menu.width, 0f)
-        assertEquals(bounds(APP_FAB_TAG).top, menu.bottom, 1f)
+        assertEquals(bounds(DOCK_TAG).top, menu.bottom, 1f)
         assertTrue(menu.top >= 8f && menu.height in 80f..140f)
         node("item").performClick()
         compose.waitForIdle()

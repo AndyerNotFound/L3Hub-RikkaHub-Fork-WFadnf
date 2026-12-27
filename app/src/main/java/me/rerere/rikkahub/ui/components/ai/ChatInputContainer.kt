@@ -25,15 +25,15 @@ import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.wheelItems
-import me.rerere.rikkahub.ui.components.fab.AppFabSpec
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.FabAnchor
-import me.rerere.rikkahub.ui.components.fab.FabComposer
-import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
-import me.rerere.rikkahub.ui.components.fab.FloatingBarSpec
-import me.rerere.rikkahub.ui.components.fab.PublishFloatingBar
-import me.rerere.rikkahub.ui.components.fab.SpectrumColors
-import me.rerere.rikkahub.ui.components.fab.StartFabVoice
+import me.rerere.rikkahub.ui.components.dock.DockActionSpec
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.DockAnchor
+import me.rerere.rikkahub.ui.components.dock.DockComposer
+import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
+import me.rerere.rikkahub.ui.components.dock.FloatingBarSpec
+import me.rerere.rikkahub.ui.components.dock.PublishFloatingBar
+import me.rerere.rikkahub.ui.components.dock.SpectrumColors
+import me.rerere.rikkahub.ui.components.dock.StartFabVoice
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import me.rerere.rikkahub.ui.pages.chat.editingOrange
 import me.rerere.rikkahub.ui.pages.chat.noticeBlue
@@ -74,7 +74,7 @@ internal fun ChatInputContainer(
     editor: @Composable (ready: Boolean, compactHit: Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
-    val anchor = remember(density, imeLift) { FabAnchor(density, imeLift) }
+    val anchor = remember(density, imeLift) { DockAnchor(density, imeLift) }
     val usage = LocalFabUsage.current
     val wheel = remember(settings.fabWheelItems) { settings.fabWheelItems.wheelItems() }
     val mic = appearance.microphone
@@ -103,7 +103,7 @@ internal fun ChatInputContainer(
         val accent = if (index == 0) {
             if (dark) Color.White else Color.Black
         } else SpectrumColors[(index - 1) % SpectrumColors.size]
-        AppFabWheelItem(item.icon, item.label(), accent) { onWheelAction(item) }
+        DockAction(item.icon, item.label(), accent) { onWheelAction(item) }
     }
     val surfaceBounds = remember { ComposerSurfaceBounds() }
     val locals = currentCompositionLocalContext
@@ -112,10 +112,10 @@ internal fun ChatInputContainer(
     } else Color.Transparent
     PublishFloatingBar(
         FloatingBarSpec(
-            action = AppFabSpec(icon, description, onClick, containerColor = fabColor(appearance), wheel = items),
+            action = DockActionSpec(icon, description, onClick, containerColor = fabColor(appearance), wheel = items),
             content = FloatingBarContent.ChatEditor(
                 anchor = anchor,
-                composer = FabComposer(
+                composer = DockComposer(
                     expanded = expanded,
                     compact = !expanded,
                     fullscreen = fullscreenProgress,

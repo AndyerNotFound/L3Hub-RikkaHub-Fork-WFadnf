@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -60,7 +60,7 @@ internal class FabWheelState {
 @Composable
 internal fun fabWheelGesture(
     owner: Any?,
-    items: List<AppFabWheelItem>,
+    items: List<DockAction>,
     radius: Dp,
     voiceLabel: String,
     tap: () -> Unit,
@@ -168,7 +168,7 @@ internal fun fabWheelGesture(
  */
 @Composable
 internal fun FabWheelTargets(
-    items: List<AppFabWheelItem>,
+    items: List<DockAction>,
     centers: List<Offset>,
     fabCenter: Offset,
     diameter: Dp,

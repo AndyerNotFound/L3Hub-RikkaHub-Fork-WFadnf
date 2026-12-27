@@ -109,7 +109,7 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
         self.assertIn('R.string.setting_provider_section_routing_title', form)
         self.assertIn('ListItemDefaults.colors(containerColor = Color.Transparent)', form)
         self.assertIn('CardGroup {', form)
-        self.assertNotIn('ProvideAppFab(', form)
+        self.assertNotIn('ProvideDock(', form)
 
     def test_strings_exist_in_all_locales_and_xml_is_valid(self):
         keys = {

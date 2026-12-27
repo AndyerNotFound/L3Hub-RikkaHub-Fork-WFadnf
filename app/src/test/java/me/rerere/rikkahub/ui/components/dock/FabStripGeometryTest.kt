@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

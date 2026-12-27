@@ -23,7 +23,7 @@ class ProviderConfigurationTest(unittest.TestCase):
         fab = page.split('ProvidePageDock(', 1)[1].split('Scaffold(', 1)[0]
         center = fab.split('sides = when {', 1)[0]
         config_wings = fab.split('configTab -> listOf(', 1)[1].split('modelsTab -> listOf(', 1)[0]
-        left, right = config_wings.split('AppFabWheelItem(')[1:]
+        left, right = config_wings.split('DockAction(')[1:]
         for token in ('HugeIcons.FloppyDisk', 'setting_provider_page_save', 'saveConfig(internalProvider)'):
             self.assertIn(token, center)
         self.assertIn('onEdit(draft.copyProvider(name = draft.name.trim()))', page)

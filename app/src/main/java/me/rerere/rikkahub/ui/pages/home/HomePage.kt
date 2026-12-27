@@ -14,10 +14,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import me.rerere.rikkahub.ui.components.fab.FabScaffold as Scaffold
-import me.rerere.rikkahub.ui.components.fab.HomeDockClearance
-import me.rerere.rikkahub.ui.components.fab.HomeDockSpec
-import me.rerere.rikkahub.ui.components.fab.FloatingBarContent
+import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
+import me.rerere.rikkahub.ui.components.dock.HomeDockClearance
+import me.rerere.rikkahub.ui.components.dock.HomeDockSpec
+import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,10 +62,10 @@ import me.rerere.hugeicons.stroke.Download04
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.Filter
 import me.rerere.hugeicons.stroke.Image02
-import me.rerere.rikkahub.ui.components.fab.AppFabSide
-import me.rerere.rikkahub.ui.components.fab.AppFabWheelItem
-import me.rerere.rikkahub.ui.components.fab.ProvideAppFab
-import me.rerere.rikkahub.ui.components.fab.SpectrumColors
+import me.rerere.rikkahub.ui.components.dock.DockSideAction
+import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.ProvideDock
+import me.rerere.rikkahub.ui.components.dock.SpectrumColors
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -198,30 +198,30 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         HomeCenterAction.StatsExport -> ({ statsExport.requestExport() })
         HomeCenterAction.NewChat -> ({ newConversation() })
     }
-    val search = AppFabWheelItem(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
+    val search = DockAction(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
         openFromFab(Screen.MessageSearch)
     }
-    val providers = AppFabWheelItem(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
+    val providers = DockAction(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
         openFromFab(Screen.SettingProvider)
     }
-    val newConversationAction = AppFabWheelItem(
+    val newConversationAction = DockAction(
         HugeIcons.MessageAdd01,
         stringResource(R.string.history_page_new_conversation),
         SpectrumColors[1],
         onClick = ::newConversation,
     )
-    val viewConversationsAction = AppFabWheelItem(
+    val viewConversationsAction = DockAction(
         HugeIcons.Filter,
         stringResource(R.string.home_page_filter),
         SpectrumColors[0],
         onClick = picker::open,
     )
-    val statsImageAction = AppFabWheelItem(
+    val statsImageAction = DockAction(
         HugeIcons.Image02,
         stringResource(R.string.stats_page_export_image),
         SpectrumColors[2],
     ) { statsExport.requestExport(StatsExportFormat.Image) }
-    val statsPdfAction = AppFabWheelItem(
+    val statsPdfAction = DockAction(
         HugeIcons.File02,
         stringResource(R.string.stats_page_export_pdf),
         SpectrumColors[3],
@@ -231,7 +231,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         HomeTab.Stats -> listOf(statsImageAction, statsPdfAction)
         HomeTab.Profile -> emptyList()
     }
-    ProvideAppFab(
+    ProvideDock(
         icon = if (exportOnStats) HugeIcons.Download04 else HugeIcons.MessageAdd01,
         label = stringResource(
             if (exportOnStats) R.string.stats_page_export else R.string.history_page_new_conversation,
@@ -243,7 +243,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 topActions = topActions,
                 position = { pager.currentPage + pager.currentPageOffsetFraction },
                 tabs = HomeTab.entries.map { target ->
-                    AppFabSide(
+                    DockSideAction(
                         icon = target.icon,
                         label = stringResource(target.labelRes),
                         color = SpectrumColors[target.spectrumIndex],
@@ -254,21 +254,21 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
         ),
         // 轮盘保持原七格七色；新建会话在会话/我的页的中央 FAB，不再塞进末格撞绿色。
         wheel = listOf(
-            AppFabWheelItem(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
+            DockAction(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) {
                 showTab(HomeTab.Stats)
             },
-            AppFabWheelItem(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) {
+            DockAction(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) {
                 showTab(HomeTab.Conversations)
             },
-            AppFabWheelItem(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
+            DockAction(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
                 openFromFab(Screen.Translator)
             },
-            AppFabWheelItem(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
+            DockAction(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
                 openFromFab(Screen.MediaCreationSessions)
             },
             search,
             providers,
-            AppFabWheelItem(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
+            DockAction(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) {
                 showTab(HomeTab.Profile)
             },
         ),

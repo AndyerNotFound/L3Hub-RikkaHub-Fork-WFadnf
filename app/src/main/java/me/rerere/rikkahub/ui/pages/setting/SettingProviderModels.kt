@@ -79,7 +79,7 @@ import me.rerere.rikkahub.ui.components.ai.belongsToKeyGroup
 import me.rerere.rikkahub.ui.components.ai.keyGroupLabel
 import me.rerere.rikkahub.ui.components.ai.keyGroups
 import me.rerere.rikkahub.ui.components.ai.singleKeyLabel
-import me.rerere.rikkahub.ui.components.fab.PageDockClearance
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton

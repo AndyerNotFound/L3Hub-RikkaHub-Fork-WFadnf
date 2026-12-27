@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -44,24 +44,24 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class AppFabIdentityTest {
+class DockIdentityTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
     fun `extended button traverses intermediate widths without moving its center`() {
-        val state = AppFabState()
+        val state = DockState()
         val extended = mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
-                        ProvideAppFab(HugeIcons.BubbleChat, "New conversation", {}, expanded = extended.value)
-                        AppFabHost(state)
+                        ProvideDock(HugeIcons.BubbleChat, "New conversation", {}, expanded = extended.value)
+                        DockHost(state)
                     }
                 }
             }
         }
-        fun bounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun bounds() = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val small = bounds()
         compose.mainClock.autoAdvance = false
         // A state change is published to the host before its animation starts. Sample both
@@ -95,23 +95,23 @@ class AppFabIdentityTest {
 
     private fun setChatContent(
         expanded: State<Boolean>,
-        anchor: FabAnchor = FabAnchor(),
+        anchor: DockAnchor = DockAnchor(),
         pageInsets: Modifier = Modifier,
         editorHeight: () -> Dp = { 192.dp },
-        compactWheel: List<AppFabWheelItem> = emptyList(),
+        compactWheel: List<DockAction> = emptyList(),
     ) {
-        val state = AppFabState()
+        val state = DockState()
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.align(Alignment.BottomCenter).then(pageInsets)) {
                             Spacer(Modifier.fillMaxWidth().testTag("chat-slot").then(anchor.slot()))
                         }
                         PublishFloatingBar(
-                            AppFabSpec(HugeIcons.BubbleChat, "write", {}, wheel = compactWheel),
+                            DockActionSpec(HugeIcons.BubbleChat, "write", {}, wheel = compactWheel),
                             FloatingBarContent.ChatEditor(anchor,
-                            FabComposer(
+                            DockComposer(
                                 expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
@@ -123,14 +123,14 @@ class AppFabIdentityTest {
                                 ),
                             ),
                         )
-                        AppFabHost(state)
+                        DockHost(state)
                     }
                 }
             }
         }
     }
 
-    private fun chatBounds(tag: String = APP_FAB_TAG) =
+    private fun chatBounds(tag: String = DOCK_TAG) =
         compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun nextChatFrame(): Rect {
@@ -146,7 +146,7 @@ class AppFabIdentityTest {
         setChatContent(
             mutableStateOf(false), pageInsets = Modifier.windowInsetsPadding(WindowInsets(bottom = 8.dp)),
             editorHeight = { 64.dp }, compactWheel = List(7) { index ->
-                AppFabWheelItem(HugeIcons.BubbleChat, "choice$index", Color.Blue) { picks += index }
+                DockAction(HugeIcons.BubbleChat, "choice$index", Color.Blue) { picks += index }
             },
         )
         val field = compose.onNodeWithTag("draft", useUnmergedTree = true)
@@ -216,7 +216,7 @@ class AppFabIdentityTest {
         val nav = WindowInsets(bottom = 24)
         val expanded = mutableStateOf(false)
         setChatContent(
-            expanded, FabAnchor(compose.density, ime.exclude(nav)),
+            expanded, DockAnchor(compose.density, ime.exclude(nav)),
             Modifier.windowInsetsPadding(ime).windowInsetsPadding(nav),
         )
         val start = chatBounds()
@@ -292,24 +292,24 @@ class AppFabIdentityTest {
 
     @Test
     fun `two wings flank the center and hiding the group keeps its claim`() {
-        val state = AppFabState()
+        val state = DockState()
         val visible = mutableStateOf(true)
         val clicks = mutableListOf<String>()
         val icon = HugeIcons.BubbleChat
-        state.presentFallback(AppFabSpec(icon, "fallback", {}))
+        state.presentFallback(DockActionSpec(icon, "fallback", {}))
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides false) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides false) {
                     Box(Modifier.fillMaxSize()) {
-                        ProvideAppFab(
+                        ProvideDock(
                             icon, "save", { clicks += "save" },
                             sides = listOf(
-                                AppFabSide(icon, "test", SpectrumColors.first()) { clicks += "test" },
-                                AppFabSide(icon, "delete", SpectrumColors.last()) { clicks += "delete" },
+                                DockSideAction(icon, "test", SpectrumColors.first()) { clicks += "test" },
+                                DockSideAction(icon, "delete", SpectrumColors.last()) { clicks += "delete" },
                             ),
                             visible = visible.value,
                         )
-                        AppFabHost(state)
+                        DockHost(state)
                     }
                 }
             }
@@ -339,28 +339,28 @@ class AppFabIdentityTest {
         val route = mutableStateOf("home")
         val hidden = mutableStateOf(false)
         val expanded = mutableStateOf(false)
-        val state = AppFabState { route.value }
-        val anchor = FabAnchor()
+        val state = DockState { route.value }
+        val anchor = DockAnchor()
         val clicks = mutableListOf<String>()
         val icon = HugeIcons.BubbleChat
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides false) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides false) {
                     Box(Modifier.fillMaxSize()) {
                         CompositionLocalProvider(LocalFabRoute provides "home") {
-                            ProvideAppFab(
+                            ProvideDock(
                                 HugeIcons.MessageAdd01, "new", { clicks += "home" },
-                                sides = List(4) { AppFabSide(icon, "side$it", Color.Blue) {} },
-                                wheel = listOf(AppFabWheelItem(icon, "wheel", Color.Red) {}),
+                                sides = List(4) { DockSideAction(icon, "side$it", Color.Blue) {} },
+                                wheel = listOf(DockAction(icon, "wheel", Color.Red) {}),
                             )
                         }
                         if (route.value == "chat") {
                             CompositionLocalProvider(LocalFabRoute provides "chat") {
                                 Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
                                 PublishFloatingBar(
-                                    AppFabSpec(icon, "write", { clicks += "chat" }),
+                                    DockActionSpec(icon, "write", { clicks += "chat" }),
                                     FloatingBarContent.ChatEditor(anchor,
-                                    FabComposer(
+                                    DockComposer(
                                         expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
@@ -371,12 +371,12 @@ class AppFabIdentityTest {
                                 )
                             }
                         }
-                        AppFabHost(state, hidden = hidden.value)
+                        DockHost(state, hidden = hidden.value)
                     }
                 }
             }
         }
-        fun bodyId() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true).fetchSemanticsNode().id
+        fun bodyId() = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true).fetchSemanticsNode().id
         val id = bodyId()
         compose.onNodeWithContentDescription("new").performClick()
         compose.runOnIdle { hidden.value = true }
@@ -399,29 +399,29 @@ class AppFabIdentityTest {
     fun `home dock stays visible while the incoming chat anchor is waiting for layout`() {
         val route = mutableStateOf("home")
         val chatSlotReady = mutableStateOf(false)
-        val state = AppFabState { route.value }
-        val anchor = FabAnchor()
+        val state = DockState { route.value }
+        val anchor = DockAnchor()
         val icon = HugeIcons.BubbleChat
         val homeDock = HomeDockSpec(
             topActions = listOf(
-                AppFabWheelItem(icon, "search", Color.Blue) {},
-                AppFabWheelItem(icon, "new", Color.Blue) {},
-                AppFabWheelItem(icon, "view", Color.Blue) {},
+                DockAction(icon, "search", Color.Blue) {},
+                DockAction(icon, "new", Color.Blue) {},
+                DockAction(icon, "view", Color.Blue) {},
             ),
             tabs = listOf(
-                AppFabSide(icon, "conversations", Color.Blue) {},
-                AppFabSide(icon, "stats", Color.Blue) {},
-                AppFabSide(icon, "profile", Color.Blue) {},
+                DockSideAction(icon, "conversations", Color.Blue) {},
+                DockSideAction(icon, "stats", Color.Blue) {},
+                DockSideAction(icon, "profile", Color.Blue) {},
             ),
             position = { 0f },
         )
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides false) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides false) {
                     Box(Modifier.fillMaxSize()) {
                         if (route.value == "home") {
                             CompositionLocalProvider(LocalFabRoute provides "home") {
-                                ProvideAppFab(
+                                ProvideDock(
                                     icon = HugeIcons.MessageAdd01,
                                     label = "new",
                                     onClick = {},
@@ -435,9 +435,9 @@ class AppFabIdentityTest {
                                     Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(anchor.slot()))
                                 }
                                 PublishFloatingBar(
-                                    AppFabSpec(icon, "write", {}),
+                                    DockActionSpec(icon, "write", {}),
                                     FloatingBarContent.ChatEditor(anchor,
-                                    FabComposer(
+                                    DockComposer(
                                         expanded = false, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
@@ -449,12 +449,12 @@ class AppFabIdentityTest {
                                 )
                             }
                         }
-                        AppFabHost(state)
+                        DockHost(state)
                     }
                 }
             }
         }
-        fun bodyBounds() = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true)
+        fun bodyBounds() = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
 
         val homeBounds = bodyBounds()

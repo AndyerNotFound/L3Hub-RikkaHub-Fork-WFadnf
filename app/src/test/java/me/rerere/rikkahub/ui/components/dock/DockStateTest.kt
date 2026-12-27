@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class AppFabStateTest {
+class DockStateTest {
     private val icon = ImageVector.Builder(
         name = "test",
         defaultWidth = 24.dp,
@@ -17,19 +17,19 @@ class AppFabStateTest {
         viewportHeight = 24f,
     ).build()
 
-    private fun spec(label: String) = AppFabSpec(icon = icon, label = label, onClick = {})
+    private fun spec(label: String) = DockActionSpec(icon = icon, label = label, onClick = {})
 
     @Test
     fun `outgoing recomposition cannot steal the active route`() {
         val route = androidx.compose.runtime.mutableStateOf("home")
-        val state = AppFabState { route.value }
+        val state = DockState { route.value }
         val home = Any()
         val chat = Any()
         state.present(home, spec("home"), "home")
         assertEquals("home", state.current?.label)
         route.value = "chat"
         assertNull(state.current)
-        state.present(chat, FloatingBarSpec(spec("chat"), FloatingBarContent.ChatEditor(FabAnchor())), "chat")
+        state.present(chat, FloatingBarSpec(spec("chat"), FloatingBarContent.ChatEditor(DockAnchor())), "chat")
         state.present(home, spec("updated"), "home")
         assertEquals("chat", state.current?.label)
         assertTrue(state.active?.content is FloatingBarContent.ChatEditor)
@@ -42,7 +42,7 @@ class AppFabStateTest {
 
     @Test
     fun `same page updates its own fab while other pages take over`() {
-        val state = AppFabState()
+        val state = DockState()
         val firstPage = Any()
         val secondPage = Any()
         val second = spec("second")
@@ -55,7 +55,7 @@ class AppFabStateTest {
 
     @Test
     fun `leaving page only clears the fab it still owns`() {
-        val state = AppFabState()
+        val state = DockState()
         val firstPage = Any()
         val secondPage = Any()
         val second = spec("second")
@@ -68,10 +68,10 @@ class AppFabStateTest {
     }
 }
 
-class AppFabHiderTest {
+class DockHiderTest {
     @Test
     fun scrollingHidesTheFabAndQuietTimeRevealsIt() {
-        val hider = AppFabHider()
+        val hider = DockHider()
         assertFalse(hider.hidden)
         val before = hider.tick
         hider.onScroll()

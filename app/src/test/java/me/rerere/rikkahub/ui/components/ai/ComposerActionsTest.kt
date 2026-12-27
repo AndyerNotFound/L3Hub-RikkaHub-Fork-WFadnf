@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.ui.unit.dp
-import me.rerere.rikkahub.ui.components.fab.ChatFabSize
+import me.rerere.rikkahub.ui.components.dock.ChatFabSize
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test

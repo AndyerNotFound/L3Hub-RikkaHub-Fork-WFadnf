@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -66,7 +66,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
-internal const val APP_FAB_TAG = "app_fab"
+internal const val DOCK_TAG = "app_fab"
 
 /** 滚完停手多久把 FAB 放回来。 */
 internal const val FAB_IDLE_REVEAL_MILLIS = 450L
@@ -77,28 +77,28 @@ internal val FabStripPadding = 19.dp
 // 尺寸先写成 dp 数值：条的几何（高亮点落在哪）要能脱离 Compose 单测
 internal const val SIDE_BUTTON_DP = 48f
 internal const val STRIP_GAP_DP = 12f
-internal const val APP_FAB_DP = 56f
+internal const val DOCK_ACTION_DP = 56f
 private const val DOT_DP = 7f
 
 private val SideButtonSize = SIDE_BUTTON_DP.dp
-private val AppFabSize = APP_FAB_DP.dp
+private val DockSize = DOCK_ACTION_DP.dp
 private val HighlightDotSize = DOT_DP.dp
 internal val FabDotGap = 6.dp
 // FAB 中心离导航栏上沿的距离：底距 + 高亮点 + 点间距 + 半个 FAB。所有页面都用这一个位置。
-internal val FabDockOffset = FabStripPadding + HighlightDotSize + FabDotGap + AppFabSize / 2
+internal val FabDockOffset = FabStripPadding + HighlightDotSize + FabDotGap + DockSize / 2
 // 列表末项和固定操作的避让距离，不是窗口 inset；滚动收起不改列表的滚动范围。
-internal val FabStripHeight = FabDockOffset + AppFabSize / 2 + FabStripPadding
+internal val FabStripHeight = FabDockOffset + DockSize / 2 + FabStripPadding
 
 internal fun fabSideCenterDp(index: Int, sideCount: Int = 4): Float {
     require(sideCount == 2 || sideCount == 4)
     require(index in 0 until sideCount)
     // 右半排的中心还要跨过中央 FAB 和多出来的一段间距。
     val center = SIDE_BUTTON_DP / 2f + index * (SIDE_BUTTON_DP + STRIP_GAP_DP)
-    return center + if (index >= sideCount / 2) APP_FAB_DP + STRIP_GAP_DP else 0f
+    return center + if (index >= sideCount / 2) DOCK_ACTION_DP + STRIP_GAP_DP else 0f
 }
 
 internal fun fabRowWidthDp(sideCount: Int = 4): Float =
-    SIDE_BUTTON_DP * sideCount + STRIP_GAP_DP * sideCount + APP_FAB_DP
+    SIDE_BUTTON_DP * sideCount + STRIP_GAP_DP * sideCount + DOCK_ACTION_DP
 
 /**
  * 侧翼是否高亮：双翼的 highlight=0.5 表示当前项在中央 FAB（指示点居中），两侧都不点亮。
@@ -137,7 +137,7 @@ internal fun fabHighlightColor(highlight: Float, sideCount: Int = 4): Color {
 
 /** FAB 两侧的常驻按钮，按行内顺序传入。 */
 @Immutable
-data class AppFabSide(
+data class DockSideAction(
     val icon: ImageVector,
     val label: String,
     val color: Color,
@@ -146,7 +146,7 @@ data class AppFabSide(
 
 /** 长按拉起的轮盘里的一格。 */
 @Immutable
-data class AppFabWheelItem(
+data class DockAction(
     val icon: ImageVector,
     val label: String,
     val color: Color = Color.Unspecified,
@@ -157,7 +157,7 @@ data class AppFabWheelItem(
 
 /** 当前页面对全局 FAB 的声明：图标、说法、点下去做什么。 */
 @Immutable
-data class AppFabSpec(
+data class DockActionSpec(
     val icon: ImageVector,
     val label: String,
     val onClick: () -> Unit,
@@ -167,11 +167,11 @@ data class AppFabSpec(
     val loading: Boolean = false,
     val containerColor: Color = Color.Unspecified,
     /** 两个或四个常驻按钮；为空就只画中间的 FAB。 */
-    val sides: List<AppFabSide> = emptyList(),
+    val sides: List<DockSideAction> = emptyList(),
     /** 高亮点在 sides 上的位置，横划时带小数。 */
     val highlight: Float = 0f,
     /** 长按拉起的轮盘；为空就没有长按。 */
-    val wheel: List<AppFabWheelItem> = emptyList(),
+    val wheel: List<DockAction> = emptyList(),
     /** 暂时隐藏整组按钮（如输入法弹出），仍保留页面的声明。 */
     val visible: Boolean = true,
 )
@@ -182,21 +182,21 @@ internal data class FabClaim(
     val owner: Any,
     val bar: FloatingBarSpec,
 ) {
-    val spec: AppFabSpec get() = bar.action
+    val spec: DockActionSpec get() = bar.action
     val content: FloatingBarContent? get() = bar.content
-    val anchor: FabAnchor? get() = (content as? FloatingBarContent.ChatEditor)?.anchor
-    val composer: FabComposer? get() = (content as? FloatingBarContent.ChatEditor)?.composer
+    val anchor: DockAnchor? get() = (content as? FloatingBarContent.ChatEditor)?.anchor
+    val composer: DockComposer? get() = (content as? FloatingBarContent.ChatEditor)?.composer
 }
 
 /** 转场期间两个页面都可能重组。只读取栈顶的一份浮动栏声明，不按 SideEffect 先后抢占。 */
 @Stable
-class AppFabState(private val route: () -> Any? = { Unit }) {
+class DockState(private val route: () -> Any? = { Unit }) {
     private val claims = mutableStateMapOf<Any, FabClaim>()
     private var fallback: FloatingBarSpec? by mutableStateOf(null)
     private val fallbackOwner = Any()
 
     /** 页面没声明自己的浮动栏时兜底用这一条；传 null 会移除全局兜底。 */
-    fun presentFallback(spec: AppFabSpec?) { fallback = spec?.let(::FloatingBarSpec) }
+    fun presentFallback(spec: DockActionSpec?) { fallback = spec?.let(::FloatingBarSpec) }
 
     fun presentFallback(bar: FloatingBarSpec?) { fallback = bar }
 
@@ -208,13 +208,13 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
 
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it) }
-    val current: AppFabSpec? get() = active?.spec
+    val current: DockActionSpec? get() = active?.spec
 
     internal fun present(owner: Any, bar: FloatingBarSpec, screen: Any = Unit) {
         claims[screen] = FabClaim(owner, bar)
     }
 
-    internal fun present(owner: Any, action: AppFabSpec, screen: Any = Unit) {
+    internal fun present(owner: Any, action: DockActionSpec, screen: Any = Unit) {
         present(owner, FloatingBarSpec(action), screen)
     }
 
@@ -224,25 +224,25 @@ class AppFabState(private val route: () -> Any? = { Unit }) {
 }
 
 /** 挂在 AppRoutes 上：应用持有同一条浮动栏外壳，各页面声明内容与动作。 */
-val LocalAppFab = staticCompositionLocalOf<AppFabState> { error("No AppFabState provided") }
+val LocalDock = staticCompositionLocalOf<DockState> { error("No DockState provided") }
 
 /** 让当前页面发布统一浮动栏；离开组合时自动收回。 */
 @Composable
-fun ProvideAppFab(
+fun ProvideDock(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     expanded: Boolean = false,
     loading: Boolean = false,
     containerColor: Color = Color.Unspecified,
-    sides: List<AppFabSide> = emptyList(),
+    sides: List<DockSideAction> = emptyList(),
     highlight: Float = 0f,
-    wheel: List<AppFabWheelItem> = emptyList(),
+    wheel: List<DockAction> = emptyList(),
     visible: Boolean = true,
     content: FloatingBarContent? = null,
 ) {
     PublishFloatingBar(
-        FloatingBarSpec(AppFabSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible), content),
+        FloatingBarSpec(DockActionSpec(icon, label, onClick, expanded, loading, containerColor, sides, highlight, wheel, visible), content),
     )
 }
 
@@ -252,9 +252,9 @@ fun ProvideAppFab(
  */
 @Composable
 fun ProvidePageDock(
-    primary: AppFabWheelItem,
-    sides: List<AppFabWheelItem> = emptyList(),
-    wheel: List<AppFabWheelItem> = emptyList(),
+    primary: DockAction,
+    sides: List<DockAction> = emptyList(),
+    wheel: List<DockAction> = emptyList(),
     visible: Boolean = true,
     avoidIme: Boolean = false,
 ) {
@@ -266,7 +266,7 @@ fun ProvidePageDock(
     }
     PublishFloatingBar(
         FloatingBarSpec(
-            AppFabSpec(
+            DockActionSpec(
                 icon = primary.icon,
                 label = primary.label,
                 onClick = primary.onClick,
@@ -281,12 +281,12 @@ fun ProvidePageDock(
 }
 
 @Composable
-internal fun PublishFloatingBar(action: AppFabSpec, content: FloatingBarContent) =
+internal fun PublishFloatingBar(action: DockActionSpec, content: FloatingBarContent) =
     PublishFloatingBar(FloatingBarSpec(action, content))
 
 @Composable
 internal fun PublishFloatingBar(bar: FloatingBarSpec) {
-    val state = LocalAppFab.current
+    val state = LocalDock.current
     val screen = LocalFabRoute.current
     val owner = remember(screen) { Any() }
     SideEffect { state.present(owner, bar, screen) }
@@ -300,7 +300,7 @@ internal fun PublishFloatingBar(bar: FloatingBarSpec) {
  * 收下去的那段高度照旧留着，滚动的列表不会跟着跳。
  */
 @Stable
-class AppFabHider {
+class DockHider {
     var hidden by mutableStateOf(false)
         private set
 
@@ -318,8 +318,8 @@ class AppFabHider {
 }
 
 @Composable
-fun rememberAppFabHider(): AppFabHider {
-    val hider = remember { AppFabHider() }
+fun rememberDockHider(): DockHider {
+    val hider = remember { DockHider() }
     LaunchedEffect(hider) {
         // 每次滚动都把倒计时重新拉起，安静够久才放回来
         snapshotFlow { hider.tick }.collectLatest {
@@ -332,7 +332,7 @@ fun rememberAppFabHider(): AppFabHider {
 
 /** 挂在装着页面的那一层上：只看纵向滚动，横划翻页不算。 */
 @Composable
-fun rememberAppFabScrollModifier(hider: AppFabHider): Modifier {
+fun rememberDockScrollModifier(hider: DockHider): Modifier {
     val connection = remember(hider) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -352,7 +352,7 @@ internal fun fabSidesToWheel(holding: Boolean) = animateFloatAsState(
 
 @Composable
 internal fun StripWithSides(
-    spec: AppFabSpec,
+    spec: DockActionSpec,
     enabled: Boolean,
     holding: Boolean,
     travel: Float,
@@ -426,7 +426,7 @@ internal fun StripWithSides(
     ) {
         // 两种布局共用同一对内侧槽。外侧槽淡出不改变测量宽度，也不挤动内侧槽。
         val rowWidth = fabRowWidthDp()
-        Box(Modifier.width(rowWidth.dp).height(AppFabSize), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(rowWidth.dp).height(DockSize), contentAlignment = Alignment.Center) {
             repeat(4) { position ->
                 val index = fabSideIndex(position, sideCount)
                 val x = (fabSideCenterDp(position) - rowWidth / 2f).dp
@@ -459,11 +459,11 @@ internal fun StripWithSides(
 
 @Composable
 private fun SideSlot(
-    side: AppFabSide?, lit: Boolean, enabled: Boolean, opacity: Float,
+    side: DockSideAction?, lit: Boolean, enabled: Boolean, opacity: Float,
     modifier: Modifier, onClick: () -> Unit,
 ) {
     // 离场只留图案，不保留上一页的回调或读屏动作；反向切换从当前透明度继续。
-    var previous by remember { mutableStateOf<AppFabSide?>(null) }
+    var previous by remember { mutableStateOf<DockSideAction?>(null) }
     if (side != null) {
         SideEffect { previous = side.copy(onClick = NoFabAction) }
     }
@@ -534,7 +534,7 @@ internal fun FabSpectrumButton(
 }
 
 @Composable
-internal fun FabIcon(spec: AppFabSpec, size: Dp) {
+internal fun FabIcon(spec: DockActionSpec, size: Dp) {
     // 加载指示器也参与图标切换，避免销毁整段动画。
     AnimatedContent(
         targetState = if (spec.loading) null else spec.icon,

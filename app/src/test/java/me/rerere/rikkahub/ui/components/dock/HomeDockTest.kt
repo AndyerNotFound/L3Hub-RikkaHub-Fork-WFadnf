@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
@@ -34,23 +34,23 @@ class HomeDockTest {
     private val clicks = mutableListOf<String>()
 
     private fun mount() {
-        val state = AppFabState()
+        val state = DockState()
         val icon = HugeIcons.BubbleChat
-        fun item(name: String) = AppFabWheelItem(icon, name, Color.Blue) { clicks += name }
+        fun item(name: String) = DockAction(icon, name, Color.Blue) { clicks += name }
         val topActions = listOf(item("search"), item("new"), item("view"))
         val dock = HomeDockSpec(
             topActions = topActions,
-            tabs = List(3) { i -> AppFabSide(icon, "tab$i", Color.Red) { selected.value = i } },
+            tabs = List(3) { i -> DockSideAction(icon, "tab$i", Color.Red) { selected.value = i } },
             position = { selected.value.toFloat() },
         )
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAppFab provides state, LocalAnimationsEnabled provides true) {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
                         val action = if (selected.value == 1) "export" else "chat"
-                        ProvideAppFab(icon, action, { clicks += action }, content = FloatingBarContent.HomeNavigation(dock),
+                        ProvideDock(icon, action, { clicks += action }, content = FloatingBarContent.HomeNavigation(dock),
                             wheel = listOf(topActions.first(), item("middle"), topActions.last()))
-                        AppFabHost(state, hidden = hidden.value)
+                        DockHost(state, hidden = hidden.value)
                     }
                 }
             }
@@ -82,20 +82,20 @@ class HomeDockTest {
     @Test
     fun wheelShrinksAroundPrimaryActionAndReleasesToSameDock() {
         mount()
-        val body = bounds(APP_FAB_TAG)
+        val body = bounds(DOCK_TAG)
         val primary = bounds("home_primary")
-        val host = compose.onNodeWithTag(APP_FAB_TAG, useUnmergedTree = true)
+        val host = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true)
         host.performTouchInput {
             val start = primary.center - body.topLeft
             down(start)
             moveTo(start, delayMillis = viewConfiguration.longPressTimeoutMillis + 100)
         }
-        val circle = bounds(APP_FAB_TAG)
+        val circle = bounds(DOCK_TAG)
         assertEquals(72f, circle.width, 1f)
         assertEquals(circle.width, circle.height, 1f)
         assertEquals(primary.center.y, circle.center.y, 1f)
         host.performTouchInput { moveTo(center - Offset(0f, 132f)); up() }
-        assertEquals(body, bounds(APP_FAB_TAG))
+        assertEquals(body, bounds(DOCK_TAG))
         assertEquals(listOf("middle"), clicks)
     }
 }

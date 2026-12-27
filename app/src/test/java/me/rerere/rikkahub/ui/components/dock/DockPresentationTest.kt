@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.ui.components.fab
+package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -20,18 +20,18 @@ class FloatingBarTest {
     @Test
     fun homeAndChatAreContentModesOfOneBarClaim() {
         var route = "home"
-        val state = AppFabState { route }
+        val state = DockState { route }
         val homeOwner = Any()
         val chatOwner = Any()
-        val anchor = FabAnchor()
+        val anchor = DockAnchor()
         val home = FloatingBarSpec(
-            AppFabSpec(icon, "home", {}),
+            DockActionSpec(icon, "home", {}),
             FloatingBarContent.HomeNavigation(
-                HomeDockSpec(emptyList(), List(3) { i -> AppFabSide(icon, "tab$i", Color.Blue) {} }) { 0f },
+                HomeDockSpec(emptyList(), List(3) { i -> DockSideAction(icon, "tab$i", Color.Blue) {} }) { 0f },
             ),
         )
         val chat = FloatingBarSpec(
-            AppFabSpec(icon, "chat", {}),
+            DockActionSpec(icon, "chat", {}),
             FloatingBarContent.ChatEditor(anchor),
         )
         state.present(homeOwner, home, "home")
@@ -52,11 +52,11 @@ class FloatingBarTest {
     fun presentationOnlyStripsAllCallbacksFromRetainedBar() {
         var taps = 0
         val home = FloatingBarSpec(
-            AppFabSpec(icon, "action", { taps++ }, wheel = listOf(AppFabWheelItem(icon, "w", Color.Red) { taps++ })),
+            DockActionSpec(icon, "action", { taps++ }, wheel = listOf(DockAction(icon, "w", Color.Red) { taps++ })),
             FloatingBarContent.HomeNavigation(
                 HomeDockSpec(
-                    listOf(AppFabWheelItem(icon, "top", Color.Blue) { taps++ }),
-                    List(3) { AppFabSide(icon, "tab", Color.Blue) { taps++ } },
+                    listOf(DockAction(icon, "top", Color.Blue) { taps++ }),
+                    List(3) { DockSideAction(icon, "tab", Color.Blue) { taps++ } },
                 ) { 0f },
             ),
         )

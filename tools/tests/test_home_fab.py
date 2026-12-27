@@ -13,7 +13,7 @@ class HomeFabTest(unittest.TestCase):
         page = HOME.read_text(encoding="utf-8")
         scaffold = page.split("Scaffold(", 1)[1].split(") { innerPadding ->", 1)[0]
         self.assertNotIn("floatingActionButton", scaffold)
-        self.assertEqual(page.count("ProvideAppFab("), 1)
+        self.assertEqual(page.count("ProvideDock("), 1)
         fab = page.split("val statsExport =", 1)[1].split("HorizontalPager(", 1)[0]
 
         # 中央 FAB 只绑主操作：统计页导出，会话/我的页新建会话；不再绑 showTab(tab) 空操作。
@@ -44,7 +44,7 @@ class HomeFabTest(unittest.TestCase):
 
         # 轮盘回到纯七格七色（0..6 不重复），新建会话不再作为第八格撞绿色塞进轮盘。
         wheel = fab.split("wheel = listOf(", 1)[1].split("),\n    )", 1)[0]
-        self.assertEqual(wheel.count("AppFabWheelItem("), 5)
+        self.assertEqual(wheel.count("DockAction("), 5)
         self.assertIn("search,\n            providers,", wheel)
         self.assertNotIn("R.string.history_page_new_conversation", wheel)
         self.assertNotIn("HugeIcons.MessageAdd01", wheel)
@@ -66,9 +66,9 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("HomeTab.Conversations, HomeTab.Profile -> HomeCenterAction.NewChat", page)
 
     def test_dock_has_three_actions_and_persistent_pager_tabs(self):
-        components = HOME_DIR.parents[1] / "components/fab"
+        components = HOME_DIR.parents[1] / "components/dock"
         dock = (components / "HomeDock.kt").read_text()
-        host = (components / "AppFabHost.kt").read_text()
+        host = (components / "DockHost.kt").read_text()
         top = dock.split("visible = !collapsed && actions.isNotEmpty(),", 1)[1].split("HomeTabs(dock, active)", 1)[0]
         self.assertIn("DockActionRow(", top)
         row = dock.split("private fun DockActionRow(", 1)[1].split("private fun DockAction(", 1)[0]
@@ -82,7 +82,7 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("val collapsed = hidden && !holding", host)
         self.assertIn("docked && holding", host)
         self.assertIn("lastBar = readyBar.presentationOnly()", host)
-        floating = (components / "FloatingBar.kt").read_text()
+        floating = (components / "DockContent.kt").read_text()
         self.assertIn("sides = emptyList(),", floating)
         self.assertIn("val home = (bar?.content as? FloatingBarContent.HomeNavigation)?.dock", host)
         self.assertIn("fabClearance = HomeDockClearance", HOME.read_text())
@@ -91,7 +91,7 @@ class HomeFabTest(unittest.TestCase):
         self.assertEqual(stats.count("fabClearance = HomeDockClearance"), 1)
 
     def test_dock_primary_tabs_and_action_transitions(self):
-        dock = (HOME_DIR.parents[1] / "components/fab/HomeDock.kt").read_text()
+        dock = (HOME_DIR.parents[1] / "components/dock/HomeDock.kt").read_text()
         actions, tabs = dock.split("private fun HomeTabs(")
         self.assertIn("tint = colors.primary", tabs)
         self.assertIn("color = colors.primary", tabs)
