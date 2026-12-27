@@ -160,7 +160,8 @@ internal fun ComposerRow(
         val modelBase by motionDpAsState(if (hasReasoning) 72.dp else unit, label = "composerModel")
         val iconSlideSpec = rememberOffsetSpec()
         val left = unit + modelBase + 4.dp
-        val rowWidth = maxOf(maxWidth, left + right)
+        val availableWidth = maxWidth
+        val rowWidth = maxOf(availableWidth, left + right)
         val spare = rowWidth - left - right
         // 窄屏或队列按钮挤满底行时把文字抬到上面，不能把编辑区压成零宽。
         val lift = expanded || spare < 50.dp
@@ -171,7 +172,7 @@ internal fun ComposerRow(
             field(SingleLineExpansion(progress, left, right + 2.dp))
             // 后绘制的按钮优先命中；中间留白才接管轻点聚焦、长按轮盘和上划语音。
             if (!expanded) Box(Modifier.matchParentSize().then(compactHit))
-            val overflow = if (rowWidth > maxWidth) {
+            val overflow = if (rowWidth > availableWidth) {
                 Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
             } else Modifier
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth).height(rowHeight)) {
