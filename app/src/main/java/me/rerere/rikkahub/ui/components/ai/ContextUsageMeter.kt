@@ -149,8 +149,9 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
         val percent = data.fraction?.let { contextUsagePercent(data.input ?: 0, data.limit) }
         if (data.showSpeed) {
             val stats = data.stats
+            val speed = if (stats != null) stats.tps else null
             Text(
-                text = stats?.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
+                text = speed?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
                 style = mono,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
