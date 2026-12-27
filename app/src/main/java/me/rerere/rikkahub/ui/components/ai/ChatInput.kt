@@ -491,7 +491,7 @@ internal fun ChatInput(
                 startVoice = if (mic) ::startFabVoice else null,
                 onWheelAction = { onFloatingBarItemClick(it, null, true) },
             ) { ready, compactHit ->
-                Box(Modifier.padding(8.dp)) {
+                Box(Modifier.padding(horizontal = 8.dp)) {
                     val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {
                         settings.getQuickMessagesOfAssistant(assistant)
                     }

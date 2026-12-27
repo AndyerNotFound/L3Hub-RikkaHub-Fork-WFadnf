@@ -231,7 +231,7 @@ internal fun TextInputRow(
         val t = expansion.progress
         val editorPadding = PaddingValues(
             horizontal = 6.dp,
-            vertical = lerp(((ComposerButtonSize - lineHeight) / 2f).coerceAtLeast(0.dp), 8.dp, t),
+            vertical = lerp(((CompactComposerHeight - lineHeight) / 2f).coerceAtLeast(0.dp), 8.dp, t),
         )
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
@@ -254,7 +254,7 @@ internal fun TextInputRow(
                     bottom = ComposerButtonSize * t,
                 )
                 // 与 editorBounds 的常规高度上限衔接，长草稿收起时逐帧收窄视口。
-                .then(if (t < 1f) Modifier.heightIn(max = lerp(ComposerButtonSize, 200.dp, t)) else Modifier)
+                .then(if (t < 1f) Modifier.heightIn(max = lerp(CompactComposerHeight, 200.dp, t)) else Modifier)
                 .editorEdgeDrag(editorScroll, fullscreen, onFullscreen)
                 .editorBounds(editorScroll, fullscreenProgress)
                 .motionContentSize()
