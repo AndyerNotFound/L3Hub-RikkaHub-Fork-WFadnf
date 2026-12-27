@@ -175,6 +175,7 @@ internal fun ComposerRow(
         val unit = ComposerButtonSize
         val left = composerLeftButtonsWidth(unit)
         val right = composerRightButtonsWidth(unit, extras)
+        val iconSlideSpec = rememberOffsetSpec()
         val availableWidth = maxWidth
         val rowWidth = maxOf(availableWidth, left + right)
         val spare = rowWidth - left - right
