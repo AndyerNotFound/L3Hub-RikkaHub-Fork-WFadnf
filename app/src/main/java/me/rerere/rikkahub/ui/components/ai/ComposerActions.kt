@@ -40,11 +40,17 @@ import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val CompactComposerHeight = 44.dp
-internal val ComposerButtonSize = 48.dp
+// 所有按钮唯一的正方形边长：宽度、高度、展开收起都用这一个值。
+internal val ComposerButtonSize = 40.dp
+internal val ComposerButtonIconSize = 24.dp
 internal val ComposerCornerRadius = 22.dp
 internal val ComposerButtonMargin = 4.dp
-// 底行所有按钮共享同一个行高，视觉高度与端头圆角不再各自写死。
-internal val LocalJoinedActionHeight = compositionLocalOf { ComposerButtonSize }
+
+internal fun composerLeftButtonsWidth(unit: Dp = ComposerButtonSize): Dp =
+    unit + ComposerButtonMargin + unit
+
+internal fun composerRightButtonsWidth(unit: Dp = ComposerButtonSize, extras: Float): Dp =
+    unit + (ComposerButtonMargin + unit) * extras
 
 @Composable
 internal fun composerExpansionProgress(lift: Boolean): State<Float> = animateFloatAsState(
@@ -99,9 +105,8 @@ internal fun JoinedAction(
             }
         }
     }
-    val height = LocalJoinedActionHeight.current
-    val start by motionDpAsState(if (first || down) height / 2 else 4.dp, label = "joinedStart")
-    val end by motionDpAsState(if (last || down) height / 2 else 4.dp, label = "joinedEnd")
+    val start by motionDpAsState(if (first || down) ComposerButtonSize / 2 else 4.dp, label = "joinedStart")
+    val end by motionDpAsState(if (last || down) ComposerButtonSize / 2 else 4.dp, label = "joinedEnd")
     val colors = MaterialTheme.colorScheme
     val defaultContent = LocalContentColor.current
     // primary（发送/中止）保留原不透明底与原前景色；其余按钮用 M3 Standard 全透明底。
@@ -118,7 +123,7 @@ internal fun JoinedAction(
     val background by motionColorAsState(bg, label = "joinedBackground")
     val foreground by motionColorAsState(fg, label = "joinedForeground")
     Box(
-        modifier.width(width).height(height)
+        modifier.width(width).height(ComposerButtonSize)
             .clip(RoundedCornerShape(start, end, end, start))
             .background(background)
             .semantics { if (toggled != null) selected = toggled }
@@ -134,7 +139,6 @@ internal fun JoinedAction(
 
 @Composable
 private fun reveal(visible: Boolean): Float {
-    // Slot widths also determine the model pill's remaining width. Never overshoot.
     val fraction by motionFloatAsState(
         if (visible) 1f else 0f, 200, label = "composerReveal",
     )
@@ -159,7 +163,6 @@ internal fun ComposerRow(
     more: @Composable (Dp) -> Unit,
     tapModel: () -> Unit,
     holdModel: () -> Unit,
-    hasReasoning: Boolean,
     model: @Composable () -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
     field: @Composable (SingleLineExpansion) -> Unit,
@@ -170,66 +173,59 @@ internal fun ComposerRow(
         val interrupt = reveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
         val unit = ComposerButtonSize
-        // 右侧组总宽 = quick(unit) + 各插槽(外边距 + 按钮宽)，与下方 Row 实际占位逐项相等。
-        val right = unit + (ComposerButtonMargin + unit) * extras
-        val modelBase by motionDpAsState(if (hasReasoning) 72.dp else unit, label = "composerModel")
-        val iconSlideSpec = rememberOffsetSpec()
-        // 左侧组总宽 = 加号宽 + 外边距 + 模型块宽；外边距由外层 Box 的 ComposerButtonMargin 提供。
-        val left = unit + ComposerButtonMargin + modelBase
+        val left = composerLeftButtonsWidth(unit)
+        val right = composerRightButtonsWidth(unit, extras)
         val availableWidth = maxWidth
         val rowWidth = maxOf(availableWidth, left + right)
         val spare = rowWidth - left - right
         // 窄屏或队列按钮挤满底行时把文字抬到上面，不能把编辑区压成零宽。
         val lift = expanded || spare < 50.dp
         val progress by composerExpansionProgress(lift)
-        // 单行视觉高度统一由 CompactComposerHeight 驱动，按钮高度和圆角同源。
-        val rowHeight = androidx.compose.ui.unit.lerp(CompactComposerHeight, ComposerButtonSize, progress)
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp * progress)) {
-            CompositionLocalProvider(LocalJoinedActionHeight provides rowHeight) {
-                field(SingleLineExpansion(progress, left, right))
-                // 后绘制的按钮优先命中；中间留白才接管轻点聚焦、长按轮盘和上划语音。
-                if (!expanded) Box(Modifier.matchParentSize().then(compactHit))
-                val overflow = if (rowWidth > availableWidth) {
-                    Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
-                } else Modifier
-                Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth).height(rowHeight)) {
-                    more(unit)
-                    Spacer(Modifier.width(ComposerButtonMargin))
+        // 按钮高度固定为 ComposerButtonSize，展开收起不缩放；上下边距只决定外壳留白。
+        Box(Modifier.fillMaxWidth().padding(vertical = (CompactComposerHeight - ComposerButtonSize) / 2)) {
+            field(SingleLineExpansion(progress, left, right))
+            // 后绘制的按钮优先命中；中间留白才接管轻点聚焦、长按轮盘和上划语音。
+            if (!expanded) Box(Modifier.matchParentSize().then(compactHit))
+            val overflow = if (rowWidth > availableWidth) {
+                Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = true)
+            } else Modifier
+            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().then(overflow).width(rowWidth).height(ComposerButtonSize)) {
+                more(unit)
+                Spacer(Modifier.width(ComposerButtonMargin))
+                JoinedAction(
+                    unit, false, false,
+                    click = tapModel, hold = holdModel,
+                ) {
+                    model()
+                }
+                Spacer(Modifier.weight(1f))
+                quick(unit, extras == 0f)
+                if (interrupt > 0f) {
+                    Spacer(Modifier.width(ComposerButtonMargin * interrupt))
+                    InterjectAction(actions, unit * interrupt, recordingSlot + sending == 0f, interject, openQueue)
+                }
+                if (recordingSlot > 0f) {
+                    Spacer(Modifier.width(ComposerButtonMargin * recordingSlot))
                     JoinedAction(
-                        modelBase + spare * progress, false, true,
-                        click = tapModel, hold = holdModel,
+                        unit * recordingSlot, false, sending == 0f, toggleMic,
+                        hold = toggleMic, enabled = mic, toggled = recording,
+                    ) { Icon(HugeIcons.Voice, stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)) }
+                }
+                if (sending > 0f) {
+                    Spacer(Modifier.width(ComposerButtonMargin * sending))
+                    JoinedAction(
+                        unit * sending, true, true, click = if (actions.stop) cancel else send,
+                        modifier = Modifier.testTag("chat_send_button"),
+                        hold = if (actions.stop) null else holdSend,
+                        enabled = actions.send && (!actions.stop || ready), primary = true, stop = actions.stop,
                     ) {
-                        model()
-                    }
-                    Spacer(Modifier.weight(1f))
-                    quick(unit, extras == 0f)
-                    if (interrupt > 0f) {
-                        Spacer(Modifier.width(ComposerButtonMargin * interrupt))
-                        InterjectAction(actions, unit * interrupt, recordingSlot + sending == 0f, interject, openQueue)
-                    }
-                    if (recordingSlot > 0f) {
-                        Spacer(Modifier.width(ComposerButtonMargin * recordingSlot))
-                        JoinedAction(
-                            unit * recordingSlot, false, sending == 0f, toggleMic,
-                            hold = toggleMic, enabled = mic, toggled = recording,
-                        ) { Icon(HugeIcons.Voice, stringResource(if (audioInput) R.string.chat_record_audio else R.string.asr_button_content_description)) }
-                    }
-                    if (sending > 0f) {
-                        Spacer(Modifier.width(ComposerButtonMargin * sending))
-                        JoinedAction(
-                            unit * sending, true, true, click = if (actions.stop) cancel else send,
-                            modifier = Modifier.testTag("chat_send_button"),
-                            hold = if (actions.stop) null else holdSend,
-                            enabled = actions.send && (!actions.stop || ready), primary = true, stop = actions.stop,
-                        ) {
-                            AnimatedContent(actions.stop to actions.editingQueue, transitionSpec = {
-                                slideInVertically(iconSlideSpec) { it } togetherWith slideOutVertically(iconSlideSpec) { -it }
-                            }) { (stopping, saving) ->
-                                when {
-                                    saving -> Icon(HugeIcons.Tick01, stringResource(R.string.chat_page_save))
-                                    stopping -> Icon(HugeIcons.Cancel01, stringResource(R.string.stop))
-                                    else -> Icon(HugeIcons.ArrowUp02, stringResource(R.string.send))
-                                }
+                        AnimatedContent(actions.stop to actions.editingQueue, transitionSpec = {
+                            slideInVertically(iconSlideSpec) { it } togetherWith slideOutVertically(iconSlideSpec) { -it }
+                        }) { (stopping, saving) ->
+                            when {
+                                saving -> Icon(HugeIcons.Tick01, stringResource(R.string.chat_page_save))
+                                stopping -> Icon(HugeIcons.Cancel01, stringResource(R.string.stop))
+                                else -> Icon(HugeIcons.ArrowUp02, stringResource(R.string.send))
                             }
                         }
                     }

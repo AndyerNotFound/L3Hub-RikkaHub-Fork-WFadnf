@@ -65,7 +65,7 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp', chat)
         self.assertIn('val editorAlpha by animateFloatAsState(', host)
         self.assertIn('label = "composerFade"', host)
-        self.assertIn('val right = unit + (ComposerButtonMargin + unit) * extras', actions)
+        self.assertIn('val right = composerRightButtonsWidth(unit, extras)', actions)
         self.assertIn('Spacer(Modifier.width(ComposerButtonMargin * sending))', actions)
         self.assertRegex(actions, r'JoinedAction\(\s*unit \* sending, true, true,')
         self.assertIn('ComposerButtonMargin = 4.dp', actions)

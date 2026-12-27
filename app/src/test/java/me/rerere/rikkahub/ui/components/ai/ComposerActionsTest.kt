@@ -26,13 +26,18 @@ class ComposerActionsTest {
     @Test
     fun compactComposerGeometryIsSelfConsistent() {
         assertEquals(44.dp, CompactComposerHeight)
+        assertEquals(40.dp, ComposerButtonSize)
         assertEquals(4.dp, ComposerButtonMargin)
+        assertEquals(24.dp, ComposerButtonIconSize)
         assertEquals(22.dp, ComposerCornerRadius)
         assertEquals(CompactComposerHeight / 2, ComposerCornerRadius)
-        // 32dp 模型图标加垂直 padding 恰好等于按钮行高，紧凑态不再压扁图标。
-        assertEquals(6.dp, modelPillVerticalPadding(CompactComposerHeight))
-        assertEquals(CompactComposerHeight, modelPillVerticalPadding(CompactComposerHeight) * 2 + 32.dp)
-        assertEquals(8.dp, modelPillVerticalPadding(ComposerButtonSize))
+        // 上下外边距固定后外壳高度恰为 44dp；按钮宽高同值，左右组宽度公式与 Row 子项一一对应。
+        assertEquals(2.dp, (CompactComposerHeight - ComposerButtonSize) / 2)
+        assertEquals(CompactComposerHeight, ComposerButtonSize + 2.dp * 2)
+        assertEquals(84.dp, composerLeftButtonsWidth())
+        assertEquals(40.dp, composerRightButtonsWidth(extras = 0f))
+        assertEquals(84.dp, composerRightButtonsWidth(extras = 1f))
+        assertEquals(128.dp, composerRightButtonsWidth(extras = 2f))
         // 水位条外框底边恒等于外壳顶边（内部 8dp bottom padding 形成净间距），与 32dp 底边距无关。
         for ((top, originY) in listOf(500f to 0f, 320f to 24f, 880.5f to 10.25f)) {
             val offsetY = usageStripOffsetYPx(top, 192, originY)
@@ -44,7 +49,7 @@ class ComposerActionsTest {
     @Test
     fun readingKeepsNonEmptyDraftVisibleAndFoldsOnlyWhenEmpty() {
         assertEquals(false, showEditor(InputIntent.Reading, false, false, false, false))
-        assertEquals(48.dp, ComposerButtonSize)
+        assertEquals(40.dp, ComposerButtonSize)
         assertEquals(64.dp, ChatFabSize)
         assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
         assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))

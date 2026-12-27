@@ -526,9 +526,8 @@ internal fun ChatInput(
                         tapModel = {
                             if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
                         },
-                        hasReasoning = reasoningSupported,
                         model = {
-                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported }, expanded)
+                            ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported })
                         },
                         quick = { width, last ->
                             QuickMessageButton(

@@ -148,19 +148,22 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("onOpenModelList = { chatModelListState.open() }", page)
         self.assertNotIn("ReasoningRow(", page)
 
-    def test_model_pill_reserves_icons_and_truncates_expanded_name(self):
+    def test_model_pill_is_fixed_square_icon_with_reasoning_badge(self):
         source = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
-        pill = source.split("fun ChatInputModelPill(", 1)[1].split("\n}", 1)[0]
-        icons, name = pill.split("targetState = name.takeIf { expanded }", 1)
-        self.assertIn("ChatInputModelIcon(model)", icons)
-        self.assertIn("Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = modelPillVerticalPadding(buttonHeight))", icons)
-        self.assertIn("if (reasoning != null)", icons)
-        self.assertIn("modifier = Modifier.width(24.dp)", icons)
-        self.assertIn("modifier = Modifier.weight(1f)", name)
+        body = source.split("fun ChatInputModelPill(", 1)[1]
+        pill = body.split("\n}\n", 1)[0]
+        self.assertIn("fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?)", source)
+        self.assertIn("Box(modifier = Modifier.size(ComposerButtonSize), contentAlignment = Alignment.Center)", pill)
+        self.assertIn("ChatInputModelIcon(model)", pill)
+        self.assertIn("if (reasoning != null)", pill)
+        self.assertIn("modifier = Modifier.align(Alignment.BottomEnd)", pill)
+        self.assertNotIn("weight(1f)", pill)
+        self.assertNotIn("spare", pill)
         self.assertIn("internal fun ChatInputModelIcon(model: Model?)", source)
-        self.assertIn("Modifier.size(32.dp)", source)
-        self.assertIn("maxLines = 1", name)
-        self.assertIn("overflow = TextOverflow.Ellipsis", name)
+        self.assertIn("Modifier.size(ComposerButtonIconSize)", source)
+        chat = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
+        self.assertIn("ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported })", chat)
+        self.assertIn("R.string.chat_input_placeholder_expanded, modelName", chat)
 
     def test_model_sheet_keeps_model_selection(self):
         source = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
