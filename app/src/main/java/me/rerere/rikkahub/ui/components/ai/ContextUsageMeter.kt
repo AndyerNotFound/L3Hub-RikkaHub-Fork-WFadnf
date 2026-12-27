@@ -139,7 +139,7 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
             .background(slots.topBar)
             .then(source.modifier)
             .drawWithContent {
-                layer.record { drawContent() }
+                layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             }
             .then(click)
@@ -150,7 +150,7 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
         if (data.showSpeed) {
             val stats = data.stats
             Text(
-                text = stats.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
+                text = stats?.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
                 style = mono,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.util.fastCoerceAtLeast
@@ -64,6 +65,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -419,6 +421,7 @@ private fun ChatListNormal(
     val appFab = LocalDock.current
     val fabRoute = LocalFabRoute.current
     var listOffset by remember { mutableStateOf(Offset.Zero) }
+    var listHeightPx by remember { mutableIntStateOf(0) }
     val bottomGap = 32.dp * chromeFraction
 
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
@@ -589,7 +592,10 @@ private fun ChatListNormal(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .onGloballyPositioned { listOffset = it.positionInWindow() }
+                    .onGloballyPositioned {
+                        listOffset = it.positionInWindow()
+                        listHeightPx = it.size.height
+                    }
                     // Drop it during generation or compression to avoid blurring every new token.
                     .then(
                         if (contentSource != null && !loading && !compressing) {
@@ -612,9 +618,9 @@ private fun ChatListNormal(
                                     bounds.top - listOffset.y
                                 } else {
                                     // 尚未测到外壳时退回底栏扣除键盘后的输入区顶边。
-                                    size.height - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
+                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
                                 }
-                                dockTop.coerceIn(0f, size.height)
+                                dockTop.coerceIn(0f, listHeightPx.toFloat())
                             },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
                             chromeAlpha = { chromeFraction },
