@@ -39,8 +39,8 @@ class ComposerActionsTest {
         // 模型槽基准占两格，推理档再加一格；左右组宽度公式与 Row 子项一一对应。
         assertEquals(76.dp, composerModelButtonsWidth())
         assertEquals(116.dp, composerModelButtonsWidth(hasReasoning = true))
-        assertEquals(76.dp, composerLeftButtonsWidth())
-        assertEquals(116.dp, composerLeftButtonsWidth(hasReasoning = true))
+        assertEquals(116.dp, composerLeftButtonsWidth())
+        assertEquals(156.dp, composerLeftButtonsWidth(hasReasoning = true))
         assertEquals(36.dp, composerRightButtonsWidth(extras = 0f))
         assertEquals(76.dp, composerRightButtonsWidth(extras = 1f))
         assertEquals(116.dp, composerRightButtonsWidth(extras = 2f))
