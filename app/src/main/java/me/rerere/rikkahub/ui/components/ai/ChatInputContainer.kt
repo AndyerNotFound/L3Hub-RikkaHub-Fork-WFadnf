@@ -119,6 +119,7 @@ internal fun ChatInputContainer(
                     expanded = expanded,
                     compact = !expanded,
                     fullscreen = fullscreenProgress,
+                    cornerRadius = ComposerCornerRadius,
                     editorColor = editorColor,
                     opaqueColor = color,
                     ring = appearance.ring,

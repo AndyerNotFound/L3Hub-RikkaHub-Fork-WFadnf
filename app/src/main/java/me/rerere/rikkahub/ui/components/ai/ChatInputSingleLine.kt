@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.core.ReasoningLevel
@@ -52,12 +53,18 @@ internal fun ChatInputModelIcon(model: Model?) {
     }
 }
 
+internal fun modelPillVerticalPadding(buttonHeight: Dp): Dp = ((buttonHeight - 32.dp) / 2f).coerceAtLeast(0.dp)
+
 @Composable
 internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?, expanded: Boolean) {
     val name = model?.displayName ?: stringResource(R.string.model_list_select_model)
     val rollSlideSpec = rememberOffsetSpec()
     val rollFadeSpec = rememberEffectsSpec<Float>()
-    Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val buttonHeight = LocalJoinedActionHeight.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = modelPillVerticalPadding(buttonHeight)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ChatInputModelIcon(model)
         if (reasoning != null) {
             val tint = motionColorAsState(reasoning.indicatorColor(), label = "reasoningTint")

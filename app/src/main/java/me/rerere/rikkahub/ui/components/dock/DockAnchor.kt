@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -50,6 +51,8 @@ class DockAnchor(
     var editorHeight by mutableIntStateOf(0)
     var expansion by mutableFloatStateOf(0f)
     var wheelActive by mutableStateOf(false)
+    // 宿主实测外壳在根坐标系中的矩形，供外部读数条贴顶边对齐，不再猜底边距。
+    internal var surfaceBounds by mutableStateOf(Rect.Zero)
 
     fun slot(): Modifier = Modifier.layout { measurable, constraints ->
         heightLimit = constraints.maxHeight
@@ -98,4 +101,5 @@ class DockComposer(
     // 单行输入栏与展开编辑器都占用整块停靠区，只有前者接收轮盘手势。
     val compact: Boolean = false,
     val overlay: @Composable () -> Unit = {},
+    val cornerRadius: Dp = 32.dp,
 )

@@ -153,7 +153,7 @@ class ChatTopBarTest(unittest.TestCase):
         pill = source.split("fun ChatInputModelPill(", 1)[1].split("\n}", 1)[0]
         icons, name = pill.split("targetState = name.takeIf { expanded }", 1)
         self.assertIn("ChatInputModelIcon(model)", icons)
-        self.assertIn("Modifier.fillMaxWidth().padding(8.dp)", icons)
+        self.assertIn("Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = modelPillVerticalPadding(buttonHeight))", icons)
         self.assertIn("if (reasoning != null)", icons)
         self.assertIn("modifier = Modifier.width(24.dp)", icons)
         self.assertIn("modifier = Modifier.weight(1f)", name)

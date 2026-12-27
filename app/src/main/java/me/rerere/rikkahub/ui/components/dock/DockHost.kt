@@ -170,7 +170,7 @@ private fun FabOverlay(
     val tint by animateColorAsState(target, rememberEffectsSpec(), label = "fabTint")
     val editorRadius = when {
         docked -> 32.dp
-        composer != null -> 32.dp * (1f - composer.fullscreen)
+        composer != null -> composer.cornerRadius * (1f - composer.fullscreen)
         else -> lastEditor.radius
     }
     val shape = RoundedCornerShape(androidx.compose.ui.unit.lerp(radius, editorRadius, t))
@@ -482,6 +482,8 @@ private fun Modifier.fabBounds(
         if (composer != null) coordinates?.let {
             val pos = it.positionInWindow()
             composer.onBounds(Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height))
+            val rootPos = it.positionInRoot()
+            anchor?.surfaceBounds = Rect(rootPos.x, rootPos.y, rootPos.x + w, rootPos.y + h)
         }
         child.place((w - child.width) / 2, (h - child.height) / 2)
     }
