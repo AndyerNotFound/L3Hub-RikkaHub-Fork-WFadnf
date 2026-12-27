@@ -22,7 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
@@ -37,7 +37,7 @@ import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
-internal val UsageStripHeight = 64.dp
+internal val UsageStripHeight = 96.dp
 
 internal fun usageStripOffsetYPx(targetTopPx: Float, stripHeightPx: Int, containerOriginYPx: Float): Int =
     (targetTopPx - stripHeightPx - containerOriginYPx).roundToInt()
@@ -85,10 +85,15 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
     // 外框底边精确贴在实测外壳顶边，内部 bottom=8dp 留出与输入栏的净间距（总占位仍为 UsageStripHeight）。
     // 切页淡出时沿用最后一份外壳矩形，不跟随新页面锚点跳动。
     val density = LocalDensity.current
+    var windowOrigin by remember { mutableStateOf(Offset.Zero) }
     var containerOrigin by remember { mutableStateOf(Offset.Zero) }
     val lastBounds = remember { FloatArray(4) }
     val stripHeightPx = with(density) { UsageStripHeight.roundToPx() }
-    Box(modifier.fillMaxSize().onGloballyPositioned { containerOrigin = it.positionInRoot() }) {
+    Box(modifier.fillMaxSize().onGloballyPositioned {
+        windowOrigin = it.positionInWindow()
+        containerOrigin = it.positionInRoot()
+    }) {
+        val cardMaxWidthPx = with(density) { 420.dp.roundToPx() }
         Box(
             Modifier
                 .absoluteOffset {
@@ -100,17 +105,21 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
                         lastBounds[3] = 1f
                     }
                     if (lastBounds[3] == 0f) return@absoluteOffset IntOffset.Zero
+                    val cardWidth = lastBounds[2].roundToInt().coerceAtMost(cardMaxWidthPx)
+                    val left = lastBounds[0] + (lastBounds[2] - cardWidth) / 2f
                     IntOffset(
-                        x = usageStripOffsetXPx(lastBounds[0], containerOrigin.x),
-                        y = usageStripOffsetYPx(lastBounds[1], stripHeightPx, containerOrigin.y),
+                        x = usageStripOffsetXPx(left - windowOrigin.x, containerOrigin.x),
+                        y = usageStripOffsetYPx(lastBounds[1] - windowOrigin.y, stripHeightPx, containerOrigin.y),
                     )
                 }
                 .layout { measurable, constraints ->
-                    val w = lastBounds[2].roundToInt().coerceIn(0, constraints.maxWidth)
+                    val w = lastBounds[2].roundToInt()
+                        .coerceIn(0, constraints.maxWidth)
+                        .coerceAtMost(cardMaxWidthPx)
                     val child = measurable.measure(
                         constraints.copy(minWidth = w, maxWidth = w, minHeight = stripHeightPx, maxHeight = stripHeightPx),
                     )
-                    layout(w, stripHeightPx) { child.place(0, 0) }
+                    layout(w, stripHeightPx) { child.place((w - child.width) / 2, 0) }
                 }
                 .graphicsLayer { alpha = opacity.value }
                 .then(if (interactive) Modifier else Modifier.clearAndSetSemantics {}),

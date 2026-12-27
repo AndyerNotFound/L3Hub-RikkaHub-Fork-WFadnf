@@ -18,6 +18,25 @@ class ChatPagesTest(unittest.TestCase):
         self.assertNotIn('.previewSwipeGesture(', LIST)
         self.assertIn('checked = displaySetting.swipeUpToNewChat', settings_page)
 
+    def test_chat_view_swipe_replaces_map_and_tree_buttons(self):
+        page = PAGE
+        self.assertIn(".chatViewSwipe(", page)
+        self.assertIn("onLeftSwipe = {", page)
+        self.assertIn("ChatPageView.TaskTree", page)
+        self.assertIn("onRightSwipe = {", page)
+        self.assertIn("ChatPageView.Map", page)
+        self.assertIn("enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen", page)
+        gesture = page.split("internal fun Modifier.chatViewSwipe(", 1)[1].split("\ninternal fun Modifier.onChatBlankTap", 1)[0]
+        self.assertIn("awaitEachGesture", gesture)
+        self.assertIn("viewConfiguration.touchSlop", gesture)
+        self.assertIn("val swipeThresholdPx = 72.dp.toPx()", gesture)
+        self.assertIn("if (totalX < 0f) onLeftSwipe() else onRightSwipe()", gesture)
+        top = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
+        self.assertNotIn("chat_page_conversation_map", top)
+        self.assertNotIn("chat_task_tree_button", top)
+        self.assertIn("FloatingBarItem.MAP -> Unit", page)
+        self.assertIn("FloatingBarItem.TASK_TREE -> Unit", page)
+
     def test_more_features_terminal_uses_one_bottom_sheet_in_both_layouts(self):
         route = PAGE.split("FloatingBarItem.TERMINAL ->", 1)[1].split("FloatingBarItem.SEARCH", 1)[0]
         self.assertIn("showTerminalSheet = true", route)

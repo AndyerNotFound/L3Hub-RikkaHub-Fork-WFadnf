@@ -40,14 +40,20 @@ import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal val CompactComposerHeight = 44.dp
-// 所有按钮唯一的正方形边长：宽度、高度、展开收起都用这一个值。
-internal val ComposerButtonSize = 40.dp
+// 所有按钮唯一的正方形边长；四边留白同值，22dp 外壳圆角减去 4dp 留白正好是 18dp 按钮圆角。
+internal val ComposerButtonSize = 36.dp
 internal val ComposerButtonIconSize = 24.dp
 internal val ComposerCornerRadius = 22.dp
 internal val ComposerButtonMargin = 4.dp
 
-internal fun composerLeftButtonsWidth(unit: Dp = ComposerButtonSize): Dp =
-    unit + ComposerButtonMargin + unit
+/** 模型槽基准占两个按钮位；推理档位显示时再加一格给推理图标。 */
+internal fun composerModelButtonsWidth(unit: Dp = ComposerButtonSize, hasReasoning: Boolean = false): Dp =
+    (unit + ComposerButtonMargin + unit) + if (hasReasoning) unit + ComposerButtonMargin else 0.dp
+
+internal fun composerLeftButtonsWidth(
+    unit: Dp = ComposerButtonSize,
+    hasReasoning: Boolean = false,
+): Dp = unit + ComposerButtonMargin + composerModelButtonsWidth(unit, hasReasoning)
 
 internal fun composerRightButtonsWidth(unit: Dp = ComposerButtonSize, extras: Float): Dp =
     unit + (ComposerButtonMargin + unit) * extras
@@ -105,8 +111,8 @@ internal fun JoinedAction(
             }
         }
     }
-    val start by motionDpAsState(if (first || down) ComposerButtonSize / 2 else 4.dp, label = "joinedStart")
-    val end by motionDpAsState(if (last || down) ComposerButtonSize / 2 else 4.dp, label = "joinedEnd")
+    val start by motionDpAsState(if (first || down) ComposerCornerRadius - ComposerButtonMargin else ComposerButtonMargin, label = "joinedStart")
+    val end by motionDpAsState(if (last || down) ComposerCornerRadius - ComposerButtonMargin else ComposerButtonMargin, label = "joinedEnd")
     val colors = MaterialTheme.colorScheme
     val defaultContent = LocalContentColor.current
     // primary（发送/中止）保留原不透明底与原前景色；其余按钮用 M3 Standard 全透明底。
@@ -163,7 +169,8 @@ internal fun ComposerRow(
     more: @Composable (Dp) -> Unit,
     tapModel: () -> Unit,
     holdModel: () -> Unit,
-    model: @Composable () -> Unit,
+    hasReasoning: Boolean,
+    model: @Composable (Float) -> Unit,
     quick: @Composable (Dp, Boolean) -> Unit,
     field: @Composable (SingleLineExpansion) -> Unit,
 ) {
@@ -173,7 +180,8 @@ internal fun ComposerRow(
         val interrupt = reveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
         val unit = ComposerButtonSize
-        val left = composerLeftButtonsWidth(unit)
+        val modelBase = composerModelButtonsWidth(unit, hasReasoning)
+        val left = composerLeftButtonsWidth(unit, hasReasoning)
         val right = composerRightButtonsWidth(unit, extras)
         val iconSlideSpec = rememberOffsetSpec()
         val availableWidth = maxWidth
@@ -182,8 +190,8 @@ internal fun ComposerRow(
         // 窄屏或队列按钮挤满底行时把文字抬到上面，不能把编辑区压成零宽。
         val lift = expanded || spare < 50.dp
         val progress by composerExpansionProgress(lift)
-        // 按钮高度固定为 ComposerButtonSize，展开收起不缩放；上下边距只决定外壳留白。
-        Box(Modifier.fillMaxWidth().padding(vertical = (CompactComposerHeight - ComposerButtonSize) / 2)) {
+        // 四边留白统一为 ComposerButtonMargin，外壳圆角 22dp 与按钮端头 18dp 同心。
+        Box(Modifier.fillMaxWidth().padding(vertical = ComposerButtonMargin)) {
             field(SingleLineExpansion(progress, left, right))
             // 后绘制的按钮优先命中；中间留白才接管轻点聚焦、长按轮盘和上划语音。
             if (!expanded) Box(Modifier.matchParentSize().then(compactHit))
@@ -194,10 +202,10 @@ internal fun ComposerRow(
                 more(unit)
                 Spacer(Modifier.width(ComposerButtonMargin))
                 JoinedAction(
-                    unit, false, false,
+                    modelBase + spare * progress, false, true,
                     click = tapModel, hold = holdModel,
                 ) {
-                    model()
+                    model(progress)
                 }
                 Spacer(Modifier.weight(1f))
                 quick(unit, extras == 0f)

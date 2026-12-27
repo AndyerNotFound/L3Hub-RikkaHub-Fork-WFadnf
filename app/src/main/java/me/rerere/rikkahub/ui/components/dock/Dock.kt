@@ -43,6 +43,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -202,9 +203,12 @@ class DockState(private val route: () -> Any? = { Unit }) {
 
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
 
-    // 在消息列表的绘制阶段读取本页锚点；转场时不借用另一页的输入栏进度。
+    // 在消息列表的绘制阶段读取本页锚点；转场时不借用另一页的输入栏进度或矩形。
     internal fun composerExpansion(screen: Any): Float =
         (claims[screen]?.content as? FloatingBarContent.ChatEditor)?.anchor?.expansion ?: 0f
+
+    internal fun dockBounds(screen: Any): Rect =
+        (claims[screen]?.content as? FloatingBarContent.ChatEditor)?.anchor?.surfaceBounds ?: Rect.Zero
 
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it) }

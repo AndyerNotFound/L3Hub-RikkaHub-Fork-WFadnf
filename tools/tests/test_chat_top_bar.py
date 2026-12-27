@@ -124,7 +124,7 @@ class ChatTopBarTest(unittest.TestCase):
 
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
-        self.assertIn("ChatInputModelPill(chatModel,", source)
+        self.assertIn("ChatInputModelPill(\n                                chatModel,", source)
         self.assertIn("if (reasoningSupported) showReasoningPicker = true else onOpenModelList()", source)
         self.assertIn("holdModel = onOpenModelList,", source)
         self.assertEqual(source.count("onOpenModelList = onOpenModelList,"), 1)
@@ -148,21 +148,23 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("onOpenModelList = { chatModelListState.open() }", page)
         self.assertNotIn("ReasoningRow(", page)
 
-    def test_model_pill_is_fixed_square_icon_with_reasoning_badge(self):
+    def test_model_pill_reserves_two_slots_and_truncates_expanded_name(self):
         source = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
         body = source.split("fun ChatInputModelPill(", 1)[1]
         pill = body.split("\n}\n", 1)[0]
-        self.assertIn("fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?)", source)
-        self.assertIn("Box(modifier = Modifier.size(ComposerButtonSize), contentAlignment = Alignment.Center)", pill)
+        self.assertIn("fun ChatInputModelPill(\n    model: Model?,\n    reasoning: ReasoningLevel?,\n    expansion: Float,\n)", source)
+        self.assertIn("Modifier.fillMaxWidth().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize))", pill)
         self.assertIn("ChatInputModelIcon(model)", pill)
         self.assertIn("if (reasoning != null)", pill)
-        self.assertIn("modifier = Modifier.align(Alignment.BottomEnd)", pill)
-        self.assertNotIn("weight(1f)", pill)
-        self.assertNotIn("spare", pill)
+        self.assertIn("modifier = Modifier.weight(1f)", pill)
+        self.assertIn("targetState = name.takeIf { expansion > 0f }", pill)
+        self.assertIn("maxLines = 1", pill)
+        self.assertIn("overflow = TextOverflow.Ellipsis", pill)
         self.assertIn("internal fun ChatInputModelIcon(model: Model?)", source)
         self.assertIn("Modifier.size(ComposerButtonIconSize)", source)
         chat = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
-        self.assertIn("ChatInputModelPill(chatModel, assistant.reasoningLevel.takeIf { reasoningSupported })", chat)
+        self.assertIn("hasReasoning = reasoningSupported,", chat)
+        self.assertIn("ChatInputModelPill(\n                                chatModel,", chat)
         self.assertIn("R.string.chat_input_placeholder_expanded, modelName", chat)
 
     def test_model_sheet_keeps_model_selection(self):

@@ -3,9 +3,12 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import androidx.compose.animation.fadeIn
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.core.ReasoningLevel
@@ -48,22 +52,46 @@ internal fun ChatInputModelIcon(model: Model?) {
     }
 }
 
+internal fun modelPillHorizontalPadding(buttonHeight: Dp): Dp =
+    ((buttonHeight - ComposerButtonIconSize) / 2f).coerceAtLeast(0.dp)
+
 @Composable
-internal fun ChatInputModelPill(model: Model?, reasoning: ReasoningLevel?) {
+internal fun ChatInputModelPill(
+    model: Model?,
+    reasoning: ReasoningLevel?,
+    expansion: Float,
+) {
+    val name = model?.displayName ?: stringResource(R.string.model_list_select_model)
     val rollSlideSpec = rememberOffsetSpec()
     val rollFadeSpec = rememberEffectsSpec<Float>()
-    // 固定正方形内容，模型名由展开态占位文案和顶栏展示，不再撑宽模型按钮。
-    Box(modifier = Modifier.size(ComposerButtonSize), contentAlignment = Alignment.Center) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ChatInputModelIcon(model)
         if (reasoning != null) {
             val tint = motionColorAsState(reasoning.indicatorColor(), label = "reasoningTint")
             AnimatedContent(
                 targetState = reasoning,
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier.padding(start = 4.dp),
                 transitionSpec = { modelRoll(rollSlideSpec, rollFadeSpec) },
                 label = "composerReasoning",
             ) { level ->
-                Icon(level.icon(), level.badgeText(), Modifier.size(12.dp), tint = tint.value)
+                Icon(level.icon(), level.badgeText(), Modifier.size(16.dp), tint = tint.value)
+            }
+        }
+        AnimatedContent(
+            targetState = name.takeIf { expansion > 0f },
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+            transitionSpec = { modelRoll(rollSlideSpec, rollFadeSpec) },
+            label = "composerModelName",
+        ) { title ->
+            if (title != null) {
+                Text(
+                    title, Modifier.padding(start = 4.dp), maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

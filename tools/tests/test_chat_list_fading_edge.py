@@ -71,8 +71,9 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertNotIn(".background(", fade)
 
 
-    def test_bottom_mask_preserves_the_seam_and_fades_towards_the_keyboard(self) -> None:
+    def test_bottom_scrim_covers_80_percent_instead_of_100(self) -> None:
         source_text = source("ChatListFadingEdge.kt")
+        self.assertIn("internal const val BottomScrimEndAlpha = 0.8f", source_text)
         brush = source_text.split("val bottomBrush = Brush.verticalGradient(", 1)[1].split("startY", 1)[0]
         stops = []
         for line in brush.splitlines():
@@ -80,26 +81,41 @@ class ChatListFadingEdgeTest(unittest.TestCase):
                 continue
             position, color = line.strip().rstrip(",").split(" to ")
             if "alpha = " in color:
-                alpha = float(color.split("alpha = ")[1].rstrip(")f"))
+                alpha_expr = color.split("alpha = ")[1].rstrip(")f")
+                if alpha_expr == "1f - scrimEnd":
+                    alpha = 0.2
+                elif alpha_expr == "1f - 0.85f * scrimEnd":
+                    alpha = 0.32
+                else:
+                    alpha = float(alpha_expr)
             else:
                 alpha = 0.0 if color == "Color.Transparent" else 1.0
             stops.append((float(position.removesuffix("f")), alpha))
         self.assertEqual(stops[0], (0.0, 1.0))
-        self.assertEqual(stops[-1], (1.0, 0.0))
+        self.assertAlmostEqual(stops[-1][0], 1.0)
+        self.assertAlmostEqual(stops[-1][1], 0.2)
         for (x, a), (y, b) in zip(stops, stops[1:]):
             self.assertLess(x, y)
             self.assertGreaterEqual(a, b)
 
-    def test_bottom_fade_masks_content_alpha_over_the_input_bar_without_color(self) -> None:
+    def test_bottom_scrim_follows_dock_surface_without_color(self) -> None:
         source_text = source("ChatListFadingEdge.kt")
         combined = source_text.split("internal fun Modifier.messageFadingEdges", 1)[1]
         self.assertIn("compositingStrategy = CompositingStrategy.Offscreen", combined)
         self.assertIn("BlendMode.DstIn", combined)
-        self.assertIn("bottom().coerceIn(0f, bottomEdge)", combined)
+        self.assertIn("bottomEdge - bottom().coerceAtLeast(0f)", combined)
         self.assertIn("bottomOffset().coerceAtLeast(0f)", combined)
+        self.assertIn("scrimEnd = scrimEndAlpha * chromeAlpha()", combined)
         self.assertIn("size = Size(size.width, bottomHeight)", combined)
         listing = source("ChatList.kt")
-        self.assertIn("bottomOffset = { imeInsets.getBottom(density).toFloat() }", listing)
+        self.assertIn("val bounds = appFab.dockBounds(fabRoute)", listing)
+        self.assertIn("bounds.top - listOffset.y", listing)
+        self.assertIn("var listOffset by remember { mutableStateOf(Offset.Zero) }", listing)
+        self.assertIn("listOffset = it.positionInWindow()", listing)
+        self.assertIn("bottomOffset = { imeInsets.getBottom(density).toFloat() },", listing)
+        self.assertIn("chromeAlpha = { chromeFraction },", listing)
+        dock = (ROOT / "app/src/main/java/me/rerere/rikkahub/ui/components/dock/Dock.kt").read_text(encoding="utf-8")
+        self.assertIn("internal fun dockBounds(screen: Any): Rect =", dock)
         self.assertNotIn(".background(", combined)
         chat_input = (ROOT / "app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt").read_text(encoding="utf-8")
         self.assertNotIn("drawBehind", chat_input)
@@ -107,12 +123,10 @@ class ChatListFadingEdgeTest(unittest.TestCase):
         self.assertNotIn("showScrim", chat_input)
         self.assertNotIn("scrimAlpha", chat_input)
         self.assertIn("imeInsets: WindowInsets", listing)
-        self.assertIn("(bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction", listing)
+        self.assertIn("(bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)", listing)
         page = source("ChatPage.kt")
         self.assertIn("imeInsets = imeInsets,", page)
         self.assertIn("contentWindowInsets = insets,", page)
-        self.assertIn("val expansion = appFab.composerExpansion(fabRoute)", listing)
-        self.assertIn("* chromeFraction * expansion", listing)
 
     def test_list_keeps_generation_haze_guard_without_scroll_blur(self) -> None:
         modifier = message_list_modifier()

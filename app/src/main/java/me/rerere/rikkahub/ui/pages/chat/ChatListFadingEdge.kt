@@ -36,15 +36,22 @@ internal fun Modifier.topFadingEdge(height: Dp): Modifier {
         }
 }
 
+/** 底部遮罩尽头的不透明度：80% 而不是 100%，仍留 20% 消息透出。 */
+internal const val BottomScrimEndAlpha = 0.8f
+
 /**
  * 消息列表上下两条内容渐隐共用同一个离屏图层：顶部让标题栏下面的内容淡出，
- * 底部只在输入栏展开时往键盘上沿渐隐。两者都用 DstIn 改内容 alpha，
+ * 底部跟着 Dock 实测外壳顶边走，尽头只盖到 80%。两者都用 DstIn 改内容 alpha，
  * 不叠主题色，所以背景图和动态背景不会被染出一条色带。
+ *
+ * [bottom] 返回渐隐带顶边（Dock 外壳顶边）在列表内的 y 坐标，[bottomOffset] 是列表底边到键盘上沿的距离。
  */
 internal fun Modifier.messageFadingEdges(
     top: Dp,
     bottom: () -> Float,
     bottomOffset: () -> Float = { 0f },
+    scrimEndAlpha: Float = BottomScrimEndAlpha,
+    chromeAlpha: () -> Float = { 1f },
 ): Modifier {
     return this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -62,14 +69,15 @@ internal fun Modifier.messageFadingEdges(
                 if (topHeight > 0f) {
                     drawRect(topBrush, size = Size(size.width, topHeight), blendMode = BlendMode.DstIn)
                 }
-                // 键盘弹起时底部渐隐落在输入栏到键盘上沿之间，不跟着键盘藏到屏幕外。
+                // 遮罩带顶部贴 Dock 外壳顶边，底部落在键盘上沿，不跟着键盘藏到屏幕外。
                 val bottomEdge = (size.height - bottomOffset().coerceAtLeast(0f)).coerceAtLeast(0f)
-                val bottomHeight = bottom().coerceIn(0f, bottomEdge)
-                if (bottomHeight > 0f) {
+                val bottomHeight = (bottomEdge - bottom().coerceAtLeast(0f)).coerceIn(0f, bottomEdge)
+                val scrimEnd = scrimEndAlpha * chromeAlpha()
+                if (bottomHeight > 0f && scrimEnd > 0f) {
                     val bottomBrush = Brush.verticalGradient(
                         0f to Color.Black,
-                        0.4f to Color.Black.copy(alpha = 0.15f),
-                        1f to Color.Transparent,
+                        0.4f to Color.Black.copy(alpha = 1f - 0.85f * scrimEnd),
+                        1f to Color.Black.copy(alpha = 1f - scrimEnd),
                         startY = 0f,
                         endY = bottomHeight,
                     )

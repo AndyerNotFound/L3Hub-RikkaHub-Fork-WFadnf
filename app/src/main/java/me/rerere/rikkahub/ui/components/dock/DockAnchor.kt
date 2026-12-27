@@ -51,7 +51,7 @@ class DockAnchor(
     var editorHeight by mutableIntStateOf(0)
     var expansion by mutableFloatStateOf(0f)
     var wheelActive by mutableStateOf(false)
-    // 宿主实测外壳在根坐标系中的矩形，供外部读数条贴顶边对齐，不再猜底边距。
+    // 宿主实测外壳在窗口坐标系中的矩形，供外部读数条和底部遮罩贴顶边对齐，不再猜底边距。
     internal var surfaceBounds by mutableStateOf(Rect.Zero)
 
     fun slot(): Modifier = Modifier.layout { measurable, constraints ->

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.dock
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,10 @@ class FloatingBarTest {
         assertEquals(0f, state.composerExpansion("chat"))
         state.present(chatOwner, chat, "chat")
         assertTrue(state.active?.content is FloatingBarContent.ChatEditor)
+        assertEquals(Rect.Zero, state.dockBounds("chat"))
+        anchor.surfaceBounds = Rect(12f, 640f, 780f, 700f)
+        assertEquals(Rect(12f, 640f, 780f, 700f), state.dockBounds("chat"))
+        assertEquals(Rect.Zero, state.dockBounds("home"))
         state.release(homeOwner, "home")
         assertEquals("chat", state.current?.label)
     }

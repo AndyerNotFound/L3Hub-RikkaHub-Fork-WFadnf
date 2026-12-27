@@ -482,8 +482,7 @@ private fun Modifier.fabBounds(
         if (composer != null) coordinates?.let {
             val pos = it.positionInWindow()
             composer.onBounds(Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height))
-            val rootPos = it.positionInRoot()
-            anchor?.surfaceBounds = Rect(rootPos.x, rootPos.y, rootPos.x + w, rootPos.y + h)
+            anchor?.surfaceBounds = Rect(pos.x, pos.y, pos.x + w, pos.y + h)
         }
         child.place((w - child.width) / 2, (h - child.height) / 2)
     }

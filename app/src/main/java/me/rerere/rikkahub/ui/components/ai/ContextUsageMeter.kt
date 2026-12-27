@@ -4,21 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +34,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -66,8 +62,6 @@ internal data class FabUsage(
     val detailed: Boolean,
     val showSpeed: Boolean,
     val onShowUsage: () -> Unit,
-    val onMap: () -> Unit = {},
-    val onTree: () -> Unit = {},
     val output: Int? = null,
     val outputLimit: Int = 0,
 ) {
@@ -89,103 +83,163 @@ internal fun contextUsageColor(level: Float): androidx.compose.ui.graphics.Color
     }
 }
 
-private val UsageHitShape = RoundedCornerShape(16.dp)
-
-// 两侧各自向 FAB 对齐。外层分配空间，只有包住文字的内层才接收点击。
-private fun Modifier.usageTarget() = widthIn(min = 48.dp).height(56.dp).clip(UsageHitShape)
-
-/**
- * FAB 左右两块读数：左边是会话中有效步骤的平均性能，右边是上下文占用和会话累计的
- * 输入 / 缓存 / 输出 token。保留透明底色，按压反馈与长按转场共用圆角。
- */
+/** 单卡上下文统计：直接展示当前上下文占用、最近一次输入/输出水位和会话累计。 */
 @Composable
 internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
     val style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+    val mono = style.copy(fontFamily = FontFamily.Monospace)
     val accent = data.accent()
     val display = LocalSettings.current.displaySetting
     val binaryUnits = display.binaryUnits
-    Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            val performance = data.stats?.takeIf {
-                data.showSpeed || it.avgTtftMillis != null || (data.detailed && it.avgLatencyMillis != null)
-            }
-            // 读数出现或消失时淡入淡出，增减行时平滑调整尺寸。流式数字刷新不反复启动动画。
-            UsageLines(performance, Alignment.CenterEnd) { stats ->
-                if (stats != null) {
-                    UsagePanel(Modifier, interactive && performance != null, data.onShowUsage) {
-                        Column(
-                            modifier = Modifier.animateContentSize(rememberFixedSpec(170), alignment = Alignment.CenterEnd),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            if (data.showSpeed) {
-                                Text(stats.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
-                                    style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val slots = LocalUiSlots.current
+    val source = remember { ContainerSource(RoundedCornerShape(16.dp)) }
+    val launch = LocalStatsLauncher.current
+    val layer = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    var capturing by remember { mutableStateOf(false) }
+    val opaqueColor = slots.topBar.toArgb()
+
+    val onLongClick: (() -> Unit)? = launch?.let { showStats ->
+        {
+            if (!capturing) {
+                val bounds = source.bounds()
+                if (bounds == null) {
+                    showStats(source)
+                } else {
+                    capturing = true
+                    scope.launch {
+                        try {
+                            val image = try {
+                                layer.toImageBitmap().asAndroidBitmap()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: RuntimeException) {
+                                null
                             }
-                            stats.avgTtftMillis?.let {
-                                Text("TTFT ${it}ms", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (data.detailed) stats.avgLatencyMillis?.let {
-                                Text("AVG ${it}ms", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            showStats(ContainerSource(RoundedCornerShape(16.dp), opaqueSnapshot(bounds, image, opaqueColor)))
+                        } finally {
+                            capturing = false
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.width(80.dp))
-        val hit = if (interactive) Modifier.combinedClickable(
-            role = Role.Button,
-            onClick = data.onMap,
-            onClickLabel = stringResource(R.string.chat_page_conversation_map),
-            onLongClickLabel = stringResource(R.string.chat_task_tree_button),
-            onLongClick = data.onTree,
-        ) else Modifier
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Column(
-                modifier = Modifier.usageTarget().then(hit).padding(horizontal = 8.dp)
-                    .animateContentSize(rememberFixedSpec(170), alignment = Alignment.CenterStart),
-                verticalArrangement = Arrangement.Center,
+    }
+    val onShowUsage = data.onShowUsage
+    val click = if (interactive) Modifier.combinedClickable(
+        role = Role.Button,
+        onClick = onShowUsage,
+        onLongClickLabel = stringResource(R.string.stats_page_title),
+        onLongClick = onLongClick,
+    ) else Modifier
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(slots.topBar)
+            .then(source.modifier)
+            .drawWithContent {
+                layer.record { drawContent() }
+                drawLayer(layer)
+            }
+            .then(click)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val percent = data.fraction?.let { contextUsagePercent(data.input ?: 0, data.limit) }
+        if (data.showSpeed) {
+            val stats = data.stats
+            Text(
+                text = stats.tps?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
+                style = mono,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        val inputText = if (data.input != null && data.limit > 0) {
+            "${formatUsageNumber(data.input, display.usageNumberFormat, binaryUnits)} / " +
+                formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits)
+        } else {
+            stringResource(R.string.chat_message_usage_empty)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chat_message_usage_input),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                text = inputText,
+                style = mono,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (percent != null) {
+                Text(
+                    text = "$percent%",
+                    style = mono,
+                    color = accent,
+                    maxLines = 1,
+                )
+            }
+        }
+        data.outputFraction?.let { output ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val input = data.input
-                if (input != null && data.limit > 0) {
-                    val percent = contextUsagePercent(input, data.limit)
+                Text(
+                    text = stringResource(R.string.chat_message_usage_output),
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${formatUsageNumber(data.output ?: 0, display.usageNumberFormat, binaryUnits)} / " +
+                        formatUsageNumber(data.outputLimit, display.usageNumberFormat, binaryUnits),
+                    style = mono,
+                    color = contextUsageColor(output),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = contextUsagePercent(data.output ?: 0, data.outputLimit).let { "$it%" },
+                    style = mono,
+                    color = contextUsageColor(output),
+                    maxLines = 1,
+                )
+            }
+        }
+        UsageLines(data.stats, Alignment.CenterStart) { stats ->
+            if (stats != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${stringResource(R.string.chat_message_usage_input)} $percent% · " +
-                            "${formatUsageNumber(input, display.usageNumberFormat, binaryUnits)} / " +
-                            formatUsageNumber(data.limit, display.usageNumberFormat, binaryUnits),
-                        color = accent,
+                        text = "${stringResource(R.string.chat_message_usage_input)} " +
+                            "${formatUsageNumber(stats.total.promptTokens, display.usageNumberFormat, binaryUnits)} · " +
+                            "${stringResource(R.string.chat_message_usage_cached)} " +
+                            formatUsageNumber(stats.total.cachedTokens, display.usageNumberFormat, binaryUnits),
                         style = style,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                UsageLines(data.stats, Alignment.CenterStart) { stats ->
-                    Column {
-                        if (stats != null) {
-                            Text(
-                                text = "${stringResource(R.string.chat_message_usage_input)} " +
-                                    "${formatUsageNumber(stats.total.promptTokens, display.usageNumberFormat, binaryUnits)} · " +
-                                    "${stringResource(R.string.chat_message_usage_cached)} " +
-                                    formatUsageNumber(stats.total.cachedTokens, display.usageNumberFormat, binaryUnits),
-                                style = style,
-                                maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "${stringResource(R.string.chat_message_usage_output)} " +
-                                    "${formatUsageNumber(stats.total.completionTokens, display.usageNumberFormat, binaryUnits)} · " +
-                                    "${stringResource(R.string.chat_message_usage_total)} " +
-                                    formatUsageNumber(stats.total.promptTokens + stats.total.completionTokens, display.usageNumberFormat, binaryUnits),
-                                style = style,
-                                maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            )
-                        } else {
-                            Text(stringResource(R.string.chat_page_conversation_map), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(R.string.chat_task_tree_button), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    Text(
+                        text = "${stringResource(R.string.chat_message_usage_output)} " +
+                            "${formatUsageNumber(stats.total.completionTokens, display.usageNumberFormat, binaryUnits)} · " +
+                            "${stringResource(R.string.chat_message_usage_total)} " +
+                            formatUsageNumber(stats.total.promptTokens + stats.total.completionTokens, display.usageNumberFormat, binaryUnits),
+                        style = style,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -208,7 +262,7 @@ private fun UsageLines(
     ) { sample -> content(sample) }
 }
 
-/** 跟随「用量数字格式」设置：完整=原样整数，简要=紧凑量级，自动=在这个半宽读数区按简要显示。 */
+/** 跟随「用量数字格式」设置：完整=原样整数，简要=紧凑量级，自动=在这个卡片宽度内按简要显示。 */
 private fun formatUsageNumber(count: Int, format: UsageNumberFormat, binary: Boolean): String =
     if (format == UsageNumberFormat.FULL) {
         count.toString()
@@ -216,65 +270,6 @@ private fun formatUsageNumber(count: Int, format: UsageNumberFormat, binary: Boo
         compactMagnitude(count.toLong(), binary)?.let { (value, unit) -> "%.1f%s".format(value, unit) }
             ?: count.toString()
     }
-
-@Composable
-private fun UsagePanel(
-    modifier: Modifier,
-    interactive: Boolean,
-    onShowUsage: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val shape = UsageHitShape
-    val source = remember { ContainerSource(shape) }
-    val launch = LocalStatsLauncher.current
-    val layer = rememberGraphicsLayer()
-    val scope = rememberCoroutineScope()
-    val slots = LocalUiSlots.current
-    val opaqueColor = slots.topBar.toArgb()
-    var capturing by remember { mutableStateOf(false) }
-    // 长按进入统计页：快照底色直接取统计页的页面底色，展开时不会换一次底色。
-    val onLongClick: (() -> Unit)? = launch?.let { showStats ->
-        {
-            if (!capturing) {
-                val bounds = source.bounds()
-                if (bounds == null) {
-                    showStats(source)
-                } else {
-                    capturing = true
-                    scope.launch {
-                        try {
-                            val image = try {
-                                layer.toImageBitmap().asAndroidBitmap()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: RuntimeException) {
-                                null
-                            }
-                            showStats(ContainerSource(shape, opaqueSnapshot(bounds, image, opaqueColor)))
-                        } finally {
-                            capturing = false
-                        }
-                    }
-                }
-            }
-        }
-    }
-    val hit = if (interactive) Modifier.combinedClickable(
-        role = Role.Button,
-        onClick = onShowUsage,
-        onLongClickLabel = stringResource(R.string.stats_page_title),
-        onLongClick = onLongClick,
-    ) else Modifier
-    Column(
-        modifier = modifier.usageTarget().then(source.modifier)
-            .drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            }.then(hit).padding(horizontal = 8.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.Center,
-    ) { content() }
-}
 
 private fun opaqueSnapshot(bounds: Rect, image: Bitmap?, color: Int): ContainerSnapshot {
     val output = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888)

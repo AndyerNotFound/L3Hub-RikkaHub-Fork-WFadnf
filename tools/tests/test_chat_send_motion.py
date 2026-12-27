@@ -69,6 +69,8 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('Spacer(Modifier.width(ComposerButtonMargin * sending))', actions)
         self.assertRegex(actions, r'JoinedAction\(\s*unit \* sending, true, true,')
         self.assertIn('ComposerButtonMargin = 4.dp', actions)
+        self.assertIn('ComposerCornerRadius - ComposerButtonMargin', actions)
+        self.assertIn('padding(vertical = ComposerButtonMargin)', actions)
         self.assertIn('Box(Modifier.padding(horizontal = ComposerButtonMargin))', chat)
         home_dock = (UI / 'components/dock/HomeDock.kt').read_text()
         fab = (UI / 'components/dock/Dock.kt').read_text()

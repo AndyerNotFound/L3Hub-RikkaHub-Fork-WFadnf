@@ -418,6 +418,7 @@ private fun ChatListNormal(
     val density = LocalDensity.current
     val appFab = LocalDock.current
     val fabRoute = LocalFabRoute.current
+    var listOffset by remember { mutableStateOf(Offset.Zero) }
     val bottomGap = 32.dp * chromeFraction
 
     // 聊天选择（状态放在外层，顶栏菜单也能直接进入多选）
@@ -588,6 +589,7 @@ private fun ChatListNormal(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    .onGloballyPositioned { listOffset = it.positionInWindow() }
                     // Drop it during generation or compression to avoid blurring every new token.
                     .then(
                         if (contentSource != null && !loading && !compressing) {
@@ -603,12 +605,19 @@ private fun ChatListNormal(
                         if (chromeFraction == 0f) Modifier else Modifier.messageFadingEdges(
                             top = minOf(innerPadding.calculateTopPadding() + 24.dp, 160.dp) * chromeFraction,
                             bottom = {
-                                // 只为展开的输入栏淡出消息。折成 FAB 后，消息照常从按钮后面滚过。
-                                val expansion = appFab.composerExpansion(fabRoute)
+                                // 跟着 Dock 实测外壳顶边走；切页时只认本页锚点，转场淡出由 chromeAlpha 统一带。
+                                val bounds = appFab.dockBounds(fabRoute)
                                 val bottomBar = with(density) { innerPadding.calculateBottomPadding().toPx() }
-                                (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) * chromeFraction * expansion
+                                val dockTop = if (bounds.height > 0f) {
+                                    bounds.top - listOffset.y
+                                } else {
+                                    // 尚未测到外壳时退回底栏扣除键盘后的输入区顶边。
+                                    size.height - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
+                                }
+                                dockTop.coerceIn(0f, size.height)
                             },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
+                            chromeAlpha = { chromeFraction },
                         )
                     )
                     .then(pullObserver)

@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -580,15 +581,13 @@ private fun ChatPageContent(
                 .distinctBy { it.id }
                 .conversationNerdStats() }
     }
-    val fabUsage = if (canWrite && hasMessages && view == ChatPageView.Messages) {
+    val fabUsage = if (canWrite && hasMessages && view == ChatPageView.Messages && meterLimit != null && contextUsage != null) {
         FabUsage(
-            input = contextTokens.takeIf { meterLimit != null },
-            limit = meterLimit ?: 0,
+            input = contextTokens,
+            limit = meterLimit,
             output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF },
             outputLimit = state.currentChatModel?.maxOutputTokens ?: 0,
             stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,
-            onMap = { selectionState.cancel(); actions.onViewChange(ChatPageView.Map) },
-            onTree = { selectionState.cancel(); actions.onViewChange(ChatPageView.TaskTree) },
             running = generating,
             detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
             showSpeed = display.showGenerationSpeed,
@@ -671,12 +670,6 @@ private fun ChatPageContent(
         // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
         actions.onViewChange(ChatPageView.Messages)
         selectionState.start(state.conversationState.value.messageNodes.map { it.id })
-    }
-
-    fun wheelShowOverview() {
-        if (!hasMessages) return
-        selectionState.cancel()
-        actions.onViewChange(ChatPageView.Map)
     }
 
     fun wheelShowNotices() {
@@ -835,12 +828,9 @@ private fun ChatPageContent(
                     FloatingBarItem.PROVIDERS -> open(Screen.SettingProvider)
                     FloatingBarItem.READING -> wheelRead()
                     FloatingBarItem.EXPORT -> wheelExport()
-                    FloatingBarItem.MAP -> wheelShowOverview()
+                    FloatingBarItem.MAP -> Unit
                     FloatingBarItem.NOTICES -> wheelShowNotices()
-                    FloatingBarItem.TASK_TREE -> if (hasMessages) {
-                        selectionState.cancel()
-                        actions.onViewChange(ChatPageView.TaskTree)
-                    }
+                    FloatingBarItem.TASK_TREE -> Unit
                     FloatingBarItem.MCP -> open(Screen.SettingMcp)
                 }
             },
@@ -915,7 +905,6 @@ private fun ChatPageContent(
                             keyboardController?.hide()
                             folderPicker.open()
                         },
-                        onShowOverview = ::wheelShowOverview,
                         onExport = ::wheelExport,
                         onDelete = { showDeleteConfirm = true },
                         onToggleDetails = {
@@ -957,7 +946,22 @@ private fun ChatPageContent(
                 top = innerPadding.calculateTopPadding(),
                 bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding()),
             )
-            Box(modifier = Modifier.fillMaxSize().onChatBlankTap(foldRequests)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onChatBlankTap(foldRequests)
+                    .chatViewSwipe(
+                        enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen,
+                        onLeftSwipe = {
+                            selectionState.cancel()
+                            actions.onViewChange(ChatPageView.TaskTree)
+                        },
+                        onRightSwipe = {
+                            selectionState.cancel()
+                            actions.onViewChange(ChatPageView.Map)
+                        },
+                    ),
+            ) {
                 ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
                     // 普通消息和子代理通知共用同一段删除判断，生成中一律拦下
                     val deleteMessage: (UIMessage) -> Unit = { message ->
@@ -1313,6 +1317,43 @@ private fun ChatPageContent(
                 state.vm.handleToolAnswer(toolCallId, answer)
             },
         )
+    }
+}
+
+/** 聊天页左右滑：左滑开任务树，右滑开对话地图。只在非边缘起手、横向位移明显超过纵向时触发。 */
+internal fun Modifier.chatViewSwipe(
+    enabled: Boolean,
+    onLeftSwipe: () -> Unit,
+    onRightSwipe: () -> Unit,
+): Modifier = if (!enabled) {
+    this
+} else {
+    pointerInput(onLeftSwipe, onRightSwipe) {
+        val swipeThresholdPx = 72.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.type != PointerType.Touch) return@awaitEachGesture
+            val touchSlop = viewConfiguration.touchSlop
+            var horizontal = false
+            var totalX = 0f
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                if (!horizontal && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                    horizontal = true
+                }
+                if (horizontal) {
+                    totalX = dx
+                    change.consume()
+                }
+            }
+            if (horizontal && kotlin.math.abs(totalX) >= swipeThresholdPx) {
+                if (totalX < 0f) onLeftSwipe() else onRightSwipe()
+            }
+        }
     }
 }
 
