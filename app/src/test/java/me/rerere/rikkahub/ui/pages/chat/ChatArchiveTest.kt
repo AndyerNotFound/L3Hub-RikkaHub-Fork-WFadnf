@@ -43,7 +43,6 @@ class ChatArchiveTest {
                         hasMessages = true,
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
-                        onShowOverview = {},
                         onExport = {},
                         onDelete = {},
                         onToggleDetails = {},
