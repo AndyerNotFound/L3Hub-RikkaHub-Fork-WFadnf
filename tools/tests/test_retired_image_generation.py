@@ -79,7 +79,7 @@ class RetiredImageGenerationTest(unittest.TestCase):
         page = (PAGES / "chat/ChatPage.kt").read_text(encoding="utf-8")
         self.assertIn("FloatingBarItem.IMAGE_GEN -> open(Screen.MediaCreationSessions)", page)
         sheet = (PAGES / "setting/MoreFeaturesSheet.kt").read_text(encoding="utf-8")
-        self.assertIn("it == FloatingBarItem.IMAGE_GEN || it in selected", sheet)
+        self.assertIn("it == FloatingBarItem.IMAGE_GEN || it == FloatingBarItem.TASK_TREE || it in selected", sheet)
 
         profile = (PAGES / "home/ProfilePage.kt").read_text(encoding="utf-8")
         self.assertNotIn("Screen.ImageGen", profile)

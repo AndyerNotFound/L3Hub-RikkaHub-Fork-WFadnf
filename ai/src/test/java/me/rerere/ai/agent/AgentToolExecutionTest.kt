@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolInboxMode
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
@@ -357,6 +358,58 @@ class AgentToolExecutionTest {
         assertIdle(outbox)
     }
 
+    @Test
+    fun `mixed batch blocks before first launch and releases before automatic read`() = runTest {
+        var held = false
+        var blocks = 0
+        var drains = 0
+        val bypass = Tool("launch", "launch", execute = {
+            assertTrue(held)
+            output("started")
+        }, inboxModeForArguments = { ToolInboxMode.BYPASS })
+        val review = Tool("review", "review", isReadOnly = true, execute = {
+            assertTrue(held)
+            output("reviewed")
+        })
+        val bound = request(listOf(bypass, review)).copy(blockToolInbox = {
+            blocks++
+            held = true
+            AutoCloseable { held = false }
+        })
+        val boundary = object : AgentHooks by hooks {
+            override suspend fun pendingParts(current: UIMessage?): List<UIMessagePart> {
+                assertFalse(held)
+                assertTrue(checkNotNull(current).getTools().all { it.isExecuted })
+                drains++
+                return emptyList()
+            }
+        }
+        runAgent(bound, boundary).toList()
+        assertEquals(1, blocks)
+        assertEquals(1, drains)
+        assertFalse(held)
+    }
+
+    @Test
+    fun `bypass alone never blocks and cancelled external wait releases inbox`() = runTest {
+        var held = 0
+        val block = { held++; AutoCloseable { held-- } }
+        val bypass = Tool("launch", "launch", execute = { output("started") },
+            inboxModeForArguments = { ToolInboxMode.BYPASS })
+        runAgent(request(listOf(bypass)).copy(blockToolInbox = { error("unexpected block") }), hooks).toList()
+            .let { assertFalse((it.last() as AgentEvent.Finished).message.tool("launch").executionError) }
+        val wait = Tool("wait", "wait", waitsForExternalResult = true, execute = { awaitCancellation() })
+        val outbox = ToolOutbox { 1 }
+        val bound = request(listOf(wait), outbox = outbox).copy(blockToolInbox = block)
+        val job = launch { runAgent(bound, hooks).toList() }
+        runCurrent()
+        assertEquals(1, held)
+        assertEquals(0, outbox.runningCount)
+        job.cancelAndJoin()
+        assertEquals(0, held)
+        assertIdle(outbox)
+    }
+
     private fun call(name: String) = UIMessagePart.Tool(
         toolCallId = name,
         toolName = name,
@@ -371,6 +424,5 @@ class AgentToolExecutionTest {
     private fun assertIdle(outbox: ToolOutbox) {
         assertEquals(0, outbox.runningCount)
         assertEquals(0, outbox.queuedCount)
-        assertEquals(0, outbox.queuedChildCount)
     }
 }

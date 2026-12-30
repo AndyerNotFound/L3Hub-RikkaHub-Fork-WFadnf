@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -22,7 +23,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.AppScope
-import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.db.AppDatabase
@@ -117,20 +117,26 @@ class ConversationRepository(
     fun getLatestConversationAssistantId(): Flow<Uuid?> =
         conversationDAO.getLatestConversationAssistantId().map { id -> id?.let { Uuid.parseOrNull(it) } }
 
+    fun getAssistantIdsByConversationOrder(
+        sortOrder: ConversationSortOrder,
+        ascending: Boolean,
+    ): Flow<List<Uuid>> = conversationDAO.getAssistantIdsByConversationOrder(
+        sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
+        ascending = ascending,
+    ).map { ids -> ids.mapNotNull { Uuid.parseOrNull(it) } }
+
     // 只查有状态的会话，移动或归档时由 Room 更新归属。分批避免超过 SQLite 的绑定参数上限。
     internal fun observeUnarchivedOwners(ids: Set<Uuid>): Flow<ConversationStatusOwners> {
-        val queries = ids.map { it.toString() }.chunked(900).map(conversationDAO::observeUnarchivedOwners) +
-            conversationDAO.observeSubAgentStateOwners(SUB_AGENT_STATE_FAILED)
+        val queries = ids.map { it.toString() }.chunked(900).map(conversationDAO::observeUnarchivedOwners)
+        if (queries.isEmpty()) return flowOf(ConversationStatusOwners(emptyMap()))
         return combine(queries) { batches ->
             val owners = mutableMapOf<Uuid, Uuid>()
-            val subAgentFailed = mutableSetOf<Uuid>()
             for (batch in batches) for (row in batch) {
                 val id = Uuid.parseOrNull(row.id) ?: continue
                 val owner = Uuid.parseOrNull(row.assistantId) ?: continue
                 owners[id] = owner
-                if (row.subAgentState == SUB_AGENT_STATE_FAILED) subAgentFailed += id
             }
-            ConversationStatusOwners(owners, subAgentFailed)
+            ConversationStatusOwners(owners)
         }
     }
 
@@ -423,6 +429,13 @@ class ConversationRepository(
         return conversationDAO.existsById(uuid.toString())
     }
 
+    suspend fun getChildSubAgentSummaries(parentId: Uuid): List<SubAgentSummaryRow> =
+        conversationDAO.getChildSummaries(parentId.toString())
+
+    /** 读取 id → parentConversationId 映射（无父会话为空串），供层数限制与父子归属校验快查 */
+    suspend fun getParentLinks(ids: Collection<String>): Map<String, String> =
+        conversationDAO.getParentLinks(ids.toList()).associate { it.id to it.parentConversationId }
+
     suspend fun countConversations(): Int {
         return conversationDAO.countAll()
     }
@@ -514,6 +527,18 @@ class ConversationRepository(
             messageFtsManager.search(keyword, MessageSearchSort.RELEVANCE, assistantIds.map { it.toString() })
         }
 
+    /** 只在指定的一条子代理会话里做全文检索，按相关度排序 */
+    suspend fun searchMessagesOfConversation(keyword: String, conversationId: Uuid, limit: Int = 50) =
+        withIndexRecovery(emptyList()) {
+            messageFtsManager.search(
+                keyword = keyword,
+                sort = MessageSearchSort.RELEVANCE,
+                assistantIds = null,
+                conversationIds = listOf(conversationId.toString()),
+                limit = limit.coerceIn(1, 200),
+            )
+        }
+
     /**
      * 消息索引只是搜索用的派生数据，出错不能连累会话的保存和删除。
      * 索引报 SQLITE_CORRUPT 且主库完好时，重置索引表、在后台重建全部索引，本次操作返回 [fallback]；
@@ -578,8 +603,8 @@ class ConversationRepository(
             folderId = conversation.folderId?.toString() ?: "",
             config = conversation.config?.let { JsonInstant.encodeToString(it).replaceLoneSurrogates() } ?: "",
             parentConversationId = conversation.parentConversationId?.toString() ?: "",
-            subAgentTask = conversation.subAgentTask ?: "",
-            subAgentState = conversation.subAgentState ?: "",
+            subAgentTask = conversation.subAgentTask.replaceLoneSurrogates(),
+            subAgentState = conversation.subAgentState,
             todos = encodeTodos(conversation.todos, conversation.todosOwnerNodeId),
             preview = conversation.computePreview().replaceLoneSurrogates(),
         )
@@ -608,8 +633,8 @@ class ConversationRepository(
             folderId = Uuid.parseOrNull(conversationEntity.folderId),
             config = decodeOptionalMetadata<ConversationConfig>(conversationEntity.config),
             parentConversationId = Uuid.parseOrNull(conversationEntity.parentConversationId),
-            subAgentTask = conversationEntity.subAgentTask.ifEmpty { null },
-            subAgentState = conversationEntity.subAgentState.ifEmpty { null },
+            subAgentTask = conversationEntity.subAgentTask,
+            subAgentState = conversationEntity.subAgentState,
             todos = decodedTodos.first,
             // 归属优先用落库时记下的节点；老数据没有这个字段（压缩后 todo_write 所在节点也可能被裁掉），
             // 这才退回「最后一个含 todo_write 的节点」的推断
@@ -622,42 +647,11 @@ class ConversationRepository(
         )
     }
 
-    suspend fun getChildConversations(parentId: Uuid): List<Conversation> =
-        conversationDAO.getChildrenOf(parentId.toString()).map { entity ->
-            conversationEntityToConversation(entity, loadMessageNodes(entity.id))
-        }
-
-    /** 只带会话本身（标题/状态/清单），不读消息：任务树轮询用 */
+    /** 只带会话标题、状态与清单，不读消息。 */
     suspend fun getConversationSummary(uuid: Uuid): Conversation? {
         val entity = conversationDAO.getConversationById(uuid.toString()) ?: return null
         return conversationEntityToConversation(entity, emptyList())
     }
-
-    /** 子会话摘要，同样不读消息 */
-    suspend fun getChildConversationSummaries(parentId: Uuid): List<Conversation> =
-        conversationDAO.getChildrenOf(parentId.toString()).map { entity ->
-            conversationEntityToConversation(entity, emptyList())
-        }
-
-    /** 仅当任务仍处于预期状态时变更，供并发调度认领 Queued 任务。 */
-    suspend fun updateSubAgentStateIfCurrent(
-        conversationId: Uuid,
-        expectedState: String,
-        state: String,
-    ): Boolean = conversationDAO.updateSubAgentStateIfCurrent(
-        id = conversationId.toString(),
-        expectedState = expectedState,
-        state = state,
-    ) > 0
-
-    /** 上次进程中断留下的 running / queued / waiting 任务不再有执行者。 */
-    suspend fun failInterruptedSubAgents(): Int = conversationDAO.failInterruptedSubAgents()
-
-    /** 全 APP 指定状态的子代理摘要；调度上限跨根会话共用，不能只看一棵树 */
-    suspend fun getSubAgentSummariesInStates(states: List<String>): List<Conversation> =
-        conversationDAO.getSubAgentsInStates(states).map { entity ->
-            conversationEntityToConversation(entity, emptyList())
-        }
 
     fun getPinnedConversations(): Flow<List<Conversation>> {
         return conversationDAO
@@ -842,10 +836,7 @@ data class LightConversationEntity(
     val preview: String = "",
 )
 
-internal data class ConversationStatusOwners(
-    val owners: Map<Uuid, Uuid>,
-    val subAgentFailed: Set<Uuid>,
-)
+internal data class ConversationStatusOwners(val owners: Map<Uuid, Uuid>)
 
 data class ConversationPageResult(
     val items: List<Conversation>,

@@ -168,12 +168,12 @@ private fun ReplyLoadingRow(loading: Boolean, processingStatus: String?) {
 /**
  * 气泡分组用的角色：只有普通的气泡消息才参与分组。
  *
- * 压缩检查点、子代理通知在界面上是独立卡片，不是气泡，所以返回 null 打断分组；
+ * 压缩检查点在界面上是独立卡片，不是气泡，所以返回 null 打断分组；
  * SYSTEM / TOOL 这类不走气泡样式的节点同理，各自单独成组。空消息不占高度，也打断分组。
  */
 private fun MessageNode.bubbleGroupRole(): MessageRole? {
     val message = messages.getOrNull(selectIndex) ?: return null
-    if (message.isContextCheckpoint || message.isSubAgentNotice) return null
+    if (message.isContextCheckpoint) return null
     if (message.parts.isEmptyUIMessage()) return null
     return when (message.role) {
         MessageRole.USER, MessageRole.ASSISTANT -> message.role
@@ -214,7 +214,6 @@ internal fun ChatList(
     previewProgress: Animatable<Float, *>,
     view: ChatPageView,
     onViewChange: (ChatPageView) -> Unit,
-    onOpenConversation: (Uuid) -> Unit,
     settings: Settings,
     bubbleHazeState: HazeState? = null,
     // 输入区与旧版浮层可取样消息列表，气泡本身只使用背景源。
@@ -225,9 +224,6 @@ internal fun ChatList(
     onRegenerate: (UIMessage) -> Unit = {},
     onContinue: ((UIMessage) -> Unit)? = null,
     onEdit: (UIMessage) -> Unit = {},
-    // 子代理通知的编辑/删除；都不传时通知只读（预览、导出这类复用）
-    onEditSubAgentNotice: ((UIMessage, String) -> Unit)? = null,
-    onDeleteSubAgentNotice: ((UIMessage) -> Unit)? = null,
     onForkMessage: (UIMessage) -> Unit = {},
     onDelete: (UIMessage) -> Unit = {},
     onUpdateMessage: (MessageNode) -> Unit = {},
@@ -248,7 +244,6 @@ internal fun ChatList(
     val currentView by rememberUpdatedState(view)
     val currentOnViewChange by rememberUpdatedState(onViewChange)
     val conversationId by remember(conversationState) { derivedStateOf { conversationState.value.id } }
-    val treeProgress = key(conversationId) { rememberPreviewSwipeProgress(view == ChatPageView.TaskTree) }
     val savedPages = key(conversationId) { rememberSaveableStateHolder() }
     // 归档后仍能翻看、分享其它分支，但只改页面的副本，不写回选中下标。
     val archived by remember(conversationState) { derivedStateOf { conversationState.value.isArchived } }
@@ -260,14 +255,11 @@ internal fun ChatList(
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
     val showNormal by remember(previewProgress) { derivedStateOf { previewProgress.value < 1f } }
-    val showPreview by remember(previewProgress, treeProgress) {
-        derivedStateOf { previewProgress.value > 0f && treeProgress.value < 1f }
+    val showPreview by remember(previewProgress) {
+        derivedStateOf { previewProgress.value > 0f }
     }
     LaunchedEffect(showPreview, view) {
         if (!showPreview && !view.showsPreview) savedPages.removeState("map")
-    }
-    val showTree by remember(treeProgress) {
-        derivedStateOf { currentView == ChatPageView.TaskTree || treeProgress.value > 0f }
     }
 
     Box(
@@ -299,8 +291,6 @@ internal fun ChatList(
                     onRegenerate = onRegenerate,
                     onContinue = onContinue,
                     onEdit = onEdit.takeUnless { archived },
-                    onEditSubAgentNotice = onEditSubAgentNotice.takeUnless { archived },
-                    onDeleteSubAgentNotice = onDeleteSubAgentNotice.takeUnless { archived },
                     onForkMessage = onForkMessage.takeUnless { archived },
                     onDelete = onDelete.takeUnless { archived },
                     onUpdateMessage = { node ->
@@ -330,7 +320,7 @@ internal fun ChatList(
         val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         if (showPreview) {
             Box(Modifier.fillMaxSize().graphicsLayer {
-                val offset = 1f - previewProgress.value - treeProgress.value
+                val offset = 1f - previewProgress.value
                 translationX = offset * size.width * layoutDirectionSign
                 alpha = 1f - kotlin.math.abs(offset) * 0.6f
             }.windowInsetsPadding(sideInsets)) {
@@ -344,20 +334,6 @@ internal fun ChatList(
                         onJumpToMessage = onJumpToMessage,
                     )
                 }
-            }
-        }
-        if (showTree) {
-            savedPages.SaveableStateProvider("tree") {
-                SubAgentTaskTree(
-                    conversationId = conversationId,
-                    onOpenConversation = onOpenConversation,
-                    innerPadding = browsePadding,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        val p = treeProgress.value
-                        translationX = (1f - p) * size.width * layoutDirectionSign
-                        alpha = 0.4f + p * 0.6f
-                    }.windowInsetsPadding(sideInsets),
-                )
             }
         }
     }
@@ -386,8 +362,6 @@ private fun ChatListNormal(
     onRegenerate: (UIMessage) -> Unit,
     onContinue: ((UIMessage) -> Unit)?,
     onEdit: ((UIMessage) -> Unit)?,
-    onEditSubAgentNotice: ((UIMessage, String) -> Unit)?,
-    onDeleteSubAgentNotice: ((UIMessage) -> Unit)?,
     onForkMessage: ((UIMessage) -> Unit)?,
     onDelete: ((UIMessage) -> Unit)?,
     onUpdateMessage: (MessageNode) -> Unit,
@@ -632,7 +606,7 @@ private fun ChatListNormal(
             itemsIndexed(
                 items = conversation.messageNodes,
                 key = { _, item -> item.id },
-                // 普通消息、压缩检查点、子代理通知的 item 结构不同：标出类型，LazyColumn 才能在
+                // 普通消息与压缩检查点的 item 结构不同：标出类型，LazyColumn 才能在
                 // 滚出屏幕后按类型复用组合槽位，不必为换了一种节点重建整条 item。
                 contentType = { _, item -> item.currentMessage.role },
             ) { index, node ->
@@ -719,7 +693,7 @@ private fun ChatListNormal(
                                             shownMessageId = shownMessageId,
                                             selectedMessageId = currentMessageId,
                                         ),
-                                        allowRegenerate = !conversation.isArchived && conversation.config?.bridgeDelegation == null,
+                                        allowRegenerate = !conversation.isArchived,
                                         onContinue = if (onContinue != null && !loading && !compressing &&
                                             index == lastMessageIndex && conversation.canContinueMessage(shownMessageId)
                                         ) {
@@ -730,10 +704,6 @@ private fun ChatListNormal(
                                         },
                                         onEdit = onEdit?.let { action ->
                                             { action(shownNode.currentMessage) }
-                                        },
-                                        onEditSubAgentNotice = onEditSubAgentNotice,
-                                        onDeleteSubAgentNotice = onDeleteSubAgentNotice?.let { delete ->
-                                            { delete(shownNode.currentMessage) }
                                         },
                                         onFork = onForkMessage?.let { action ->
                                             { action(shownNode.currentMessage) }

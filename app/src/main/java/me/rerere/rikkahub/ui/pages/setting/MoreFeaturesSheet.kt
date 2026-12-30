@@ -67,7 +67,7 @@ internal fun MoreFeaturesSheet(
             val selected = enabled
             // IMAGE_GEN 只为旧菜单保留；入口统一落到媒体创作，不再出现在可选列表里
             val available = FloatingBarItem.entries.filterNot {
-                it == FloatingBarItem.IMAGE_GEN || it in selected
+                it == FloatingBarItem.IMAGE_GEN || it == FloatingBarItem.TASK_TREE || it in selected
             }
             val up = stringResource(R.string.setting_display_page_floating_bar_move_up)
             val down = stringResource(R.string.setting_display_page_floating_bar_move_down)

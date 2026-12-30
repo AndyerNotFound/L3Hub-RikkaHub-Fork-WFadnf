@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.datastore
 
+import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.withContextMaxPreset
 
 /** 读盘后和每次修改后都要过一遍，保证内存里的设置始终是规整的。 */
@@ -57,9 +58,6 @@ internal fun Settings.withoutInvalidReferences(): Settings {
     val validModeInjectionIds = settings.modeInjections.map { it.id }.toSet()
     val validLorebookIds = settings.lorebooks.map { it.id }.toSet()
     val validQuickMessageIds = settings.quickMessages.map { it.id }.toSet()
-    // 只有仍然存在的子代理才能被派发；删掉目标或取消「设为子代理」后，
-    // 清理失效目标；空列表继续保持无授权，旧数据不自动扩权。
-    val validSubAgentIds = settings.assistants.filter { it.isSubAgent }.map { it.id }.toSet()
     val validModelIds by lazy { settings.providers.flatMap { it.models }.mapTo(HashSet()) { it.id } }
     val asrProviders = settings.asrProviders.distinctBy { it.id }
     return settings.copy(
@@ -90,10 +88,6 @@ internal fun Settings.withoutInvalidReferences(): Settings {
                 quickMessageIds = assistant.quickMessageIds.filter { id ->
                     id in validQuickMessageIds
                 }.toSet(),
-                // 过滤掉不存在的、已取消子代理标记的、以及自己的 id
-                allowedSubAgentIds = assistant.allowedSubAgentIds.filter { id ->
-                    id != assistant.id && id in validSubAgentIds
-                }.toSet()
             )
         },
         ttsProviders = settings.ttsProviders.distinctBy { it.id },
@@ -102,6 +96,7 @@ internal fun Settings.withoutInvalidReferences(): Settings {
             ?.takeIf { id -> asrProviders.any { provider -> provider.id == id } }
             ?: asrProviders.firstOrNull()?.id,
         favoriteModels = settings.favoriteModels.filter { it in validModelIds }.distinct(),
+        subAgentModelIds = settings.subAgentModelIds.filter { it in validModelIds }.distinct(),
         modeInjections = settings.modeInjections.distinctBy { it.id },
         lorebooks = settings.lorebooks.distinctBy { it.id },
         quickMessages = settings.quickMessages.distinctBy { it.id },
@@ -115,6 +110,9 @@ internal fun Settings.withoutInvalidReferences(): Settings {
         toolRuntime = settings.toolRuntime
             .mapValues { (_, value) -> value.normalized() }
             .filterValues { !it.isDefault },
+        // TASK_TREE is kept in the enum only to decode old settings.
+        floatingBarItems = settings.floatingBarItems.filterNot { it == FloatingBarItem.TASK_TREE },
+        fabWheelItems = settings.fabWheelItems.filterNot { it == FloatingBarItem.TASK_TREE },
     )
 }
 
@@ -122,9 +120,7 @@ internal fun Settings.withoutInvalidReferences(): Settings {
 private fun Settings.withValuesInRange(): Settings = copy(
     searchServiceSelected = searchServiceSelected.coerceIn(0, (searchServices.size - 1).coerceAtLeast(0)),
     defaultTTSPlaybackSpeed = defaultTTSPlaybackSpeed.coerceIn(0.5f, 2.0f),
-    subAgentMaxParallel = subAgentMaxParallel.coerceIn(1, 4),
     toolMaxParallel = toolMaxParallel.coerceIn(1, 12),
-    subAgentMaxDepth = subAgentMaxDepth.coerceIn(1, 8),
 )
 
 // 自动预填未设的 MAX，保留已保存的值

@@ -5,6 +5,7 @@ import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,15 +70,14 @@ class ConversationMessagesTest {
     }
 
     @Test
-    fun `editing a sub-agent notice rewrites it in place and keeps the flag`() {
+    fun `editing a legacy sub-agent notice follows regular message editing`() {
         val notice = UIMessage.user("result").copy(isSubAgentNotice = true)
         val conversation = conversationOf(notice.toMessageNode())
 
         val node = conversation.editMessage(notice.id, listOf(UIMessagePart.Text("edited"))).messageNodes.single()
 
-        // 通知没有分支选择器，改写必须原地生效，否则界面上既看不到新分支也删不掉旧正文
-        assertEquals(listOf(notice.id), node.messages.map { it.id })
-        assertTrue(node.currentMessage.isSubAgentNotice)
+        assertEquals(2, node.messages.size)
+        assertFalse(node.currentMessage.isSubAgentNotice)
         assertEquals("edited", node.currentMessage.toText())
     }
 

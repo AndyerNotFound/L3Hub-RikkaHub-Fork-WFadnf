@@ -35,18 +35,6 @@
       "select_conversation": "请选择会话"
     }
   },
-  "subagents": {
-    "button": "子代理",
-    "title": "子代理任务",
-    "description": "当前会话派发出去的子代理，点一行打开它自己的会话",
-    "loading": "正在读取子代理任务",
-    "empty": "当前会话还没有派发过子代理",
-    "state_running": "进行中",
-    "state_queued": "排队中",
-    "state_waiting": "等待子代理",
-    "state_completed": "已完成",
-    "state_failed": "失败"
-  },
   "context_meter": {
     "usage_title": "上下文占用",
     "context_used": "当前 Input",

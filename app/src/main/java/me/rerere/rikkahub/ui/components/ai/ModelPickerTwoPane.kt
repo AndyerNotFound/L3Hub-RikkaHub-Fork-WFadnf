@@ -43,11 +43,13 @@ internal fun ModelPickerTwoPane(
     onExpandedChange: (Boolean) -> Unit,
     maximum: Int,
     currentModel: Uuid?,
+    selectedModelIds: Set<Uuid>? = null,
     providers: List<ProviderSetting>,
     modelTypes: Set<ModelType>,
     assignments: Map<String, String>,
     favoriteIds: List<Uuid>,
     onSelect: (Model) -> Unit,
+    onMultiSelect: ((Set<Uuid>) -> Unit)? = null,
     onToggleFavorite: (Uuid) -> Unit,
     onDismiss: () -> Unit,
     onOpenProvider: (ProviderSetting) -> Unit,
@@ -183,11 +185,29 @@ internal fun ModelPickerTwoPane(
                             }
                         }
                         items(models, key = { "${it.second.id}:${it.first.id}" }) { (model, provider) ->
+                            val selected = if (selectedModelIds != null) {
+                                model.id in selectedModelIds
+                            } else {
+                                model.id == currentModel
+                            }
+                            val selectedIds = selectedModelIds.orEmpty()
                             ModelItem(
                                 model = model,
                                 providerSetting = provider,
-                                select = model.id == currentModel,
-                                onSelect = { onSelect(model) },
+                                select = selected,
+                                onSelect = {
+                                    if (onMultiSelect == null) {
+                                        onSelect(model)
+                                    } else {
+                                        onMultiSelect(
+                                            if (model.id in selectedIds) {
+                                                selectedIds - model.id
+                                            } else {
+                                                selectedIds + model.id
+                                            }
+                                        )
+                                    }
+                                },
                                 onDismiss = onDismiss,
                                 onLongClick = { onEditModel(model, provider) },
                                 modifier = Modifier.animateItem(),

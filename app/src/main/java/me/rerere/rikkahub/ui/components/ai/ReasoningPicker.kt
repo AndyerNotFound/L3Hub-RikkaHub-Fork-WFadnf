@@ -140,6 +140,55 @@ fun ReasoningPicker(
     onOpenModelList: (() -> Unit)? = null,
     useL3HubStyle: Boolean = false,
 ) {
+    SaltModalSheet(visible = visible, onDismissRequest = onDismissRequest) {
+        ReasoningPickerContent(
+            reasoningLevel = reasoningLevel,
+            onUpdateReasoningLevel = onUpdateReasoningLevel,
+            modelName = modelName,
+            onSelectModel = onOpenModelList?.let { openModel ->
+                {
+                    onDismissRequest()
+                    openModel()
+                }
+            },
+            useL3HubStyle = useL3HubStyle,
+            enabled = visible,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp),
+        )
+    }
+}
+
+/** The dock reuses the picker controls inside its component-morph menu. */
+@Composable
+internal fun ReasoningMenuContent(
+    reasoningLevel: ReasoningLevel,
+    onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
+    modelName: String?,
+    onOpenModelList: (() -> Unit)?,
+    useL3HubStyle: Boolean,
+    afterClose: (() -> Unit) -> Unit,
+) {
+    ReasoningPickerContent(
+        reasoningLevel = reasoningLevel,
+        onUpdateReasoningLevel = onUpdateReasoningLevel,
+        modelName = modelName,
+        onSelectModel = onOpenModelList?.let { openModel -> { afterClose(openModel) } },
+        useL3HubStyle = useL3HubStyle,
+        enabled = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ReasoningPickerContent(
+    reasoningLevel: ReasoningLevel,
+    onUpdateReasoningLevel: (ReasoningLevel) -> Unit,
+    modelName: String?,
+    onSelectModel: (() -> Unit)?,
+    useL3HubStyle: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val currentIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
     val sliderState = remember {
         SliderState(
@@ -165,111 +214,103 @@ fun ReasoningPicker(
         }
     }
 
-    SaltModalSheet(visible = visible, onDismissRequest = onDismissRequest) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (onOpenModelList != null) {
-                Surface(
-                    onClick = {
-                        onDismissRequest()
-                        onOpenModelList()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (onSelectModel != null) {
+            Surface(
+                onClick = onSelectModel,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.Brain02,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = modelName ?: stringResource(R.string.model_list_select_model),
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = stringResource(R.string.reasoning_picker_model),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Icon(
+                        imageVector = HugeIcons.Brain02,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = modelName ?: stringResource(R.string.model_list_select_model),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.reasoning_picker_model),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            PickerValueHeader(
-                title = stringResource(R.string.reasoning_picker_title),
-                value = previewLevel,
-                hint = stringResource(R.string.reasoning_picker_hint),
-                label = { it.label() },
-            ) {
-                // 等级越高形状越「激烈」
-                PickerHero(
-                    shapes = levelShapes,
-                    index = levels.indexOf(previewLevel),
-                    icon = previewLevel.icon(),
-                    letter = if (useL3HubStyle) previewLevel.letter() else null,
-                    containerColor = when {
-                        useL3HubStyle -> previewLevel.indicatorColor()
-                        !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
-                        previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    contentColor = when {
-                        useL3HubStyle -> Color.White
-                        !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                        previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onPrimaryContainer
-                    },
-                )
-            }
+        }
+        PickerValueHeader(
+            title = stringResource(R.string.reasoning_picker_title),
+            value = previewLevel,
+            hint = stringResource(R.string.reasoning_picker_hint),
+            label = { it.label() },
+        ) {
+            // 等级越高形状越「激烈」
+            PickerHero(
+                shapes = levelShapes,
+                index = levels.indexOf(previewLevel),
+                icon = previewLevel.icon(),
+                letter = if (useL3HubStyle) previewLevel.letter() else null,
+                containerColor = when {
+                    useL3HubStyle -> previewLevel.indicatorColor()
+                    !previewLevel.isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                },
+                contentColor = when {
+                    useL3HubStyle -> Color.White
+                    !previewLevel.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                    previewLevel >= ReasoningLevel.HIGH -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onPrimaryContainer
+                },
+            )
+        }
 
-            if (useL3HubStyle) {
-                LinearReasoningSlider(
-                    sliderState = sliderState,
-                    committed = reasoningLevel,
-                    enabled = visible,
-                    onCommit = { onUpdateReasoningLevel(it) },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            } else {
-                Slider(
-                    state = sliderState,
-                    onValueChange = { sliderState.value = it },
-                    onValueChangeFinished = {
-                        val snappedIndex = sliderState.value.roundToInt().coerceIn(0, levelCount - 1)
-                        sliderState.value = snappedIndex.toFloat()
-                        onUpdateReasoningLevel(levels[snappedIndex])
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    interactionSource = interactionSource,
-                    thumb = {
-                        SliderDefaults.Thumb(
-                            interactionSource = interactionSource,
-                            isVertical = false,
-                            thumbSize = DpSize(4.dp, 52.dp),
-                        )
-                    },
-                    track = { sliderState ->
-                        SliderDefaults.Track(
-                            sliderState = sliderState,
-                            trackCornerSize = 12.dp,
-                            modifier = Modifier.height(40.dp),
-                        )
-                    }
-                )
-            }
+        if (useL3HubStyle) {
+            LinearReasoningSlider(
+                sliderState = sliderState,
+                committed = reasoningLevel,
+                enabled = enabled,
+                onCommit = onUpdateReasoningLevel,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        } else {
+            Slider(
+                state = sliderState,
+                onValueChange = { sliderState.value = it },
+                onValueChangeFinished = {
+                    val snappedIndex = sliderState.value.roundToInt().coerceIn(0, levelCount - 1)
+                    sliderState.value = snappedIndex.toFloat()
+                    onUpdateReasoningLevel(levels[snappedIndex])
+                },
+                modifier = Modifier.fillMaxWidth(),
+                interactionSource = interactionSource,
+                thumb = {
+                    SliderDefaults.Thumb(
+                        interactionSource = interactionSource,
+                        isVertical = false,
+                        thumbSize = DpSize(4.dp, 52.dp),
+                    )
+                },
+                track = { sliderState ->
+                    SliderDefaults.Track(
+                        sliderState = sliderState,
+                        trackCornerSize = 12.dp,
+                        modifier = Modifier.height(40.dp),
+                    )
+                }
+            )
         }
     }
 }

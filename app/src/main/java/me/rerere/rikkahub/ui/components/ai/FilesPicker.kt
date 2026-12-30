@@ -93,7 +93,7 @@ private enum class FilesPickerPage(val depth: Int) {
 internal fun FilesPicker(
     conversation: Conversation,
     // 会话所在文件夹绑了工作区时传文件夹名：工作区入口只展示这份绑定，改要回文件夹上改。
-    // null 表示不接管；空串表示接管了但文件夹名查不到（子代理会话跟的父会话文件夹）
+    // null 表示不接管；空串表示接管了但文件夹名查不到（历史父子会话继承的文件夹）
     folderWorkspaceName: String? = null,
     // 会话视角下的助手和模型：会话开始后以会话上固定的配置为准
     assistant: Assistant,

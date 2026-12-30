@@ -119,6 +119,7 @@ class SettingsStore internal constructor(
 
         // 模型选择
         val FAVORITE_MODELS = stringPreferencesKey("favorite_models")
+        val SUB_AGENT_MODELS = stringPreferencesKey("sub_agent_models")
         val SELECT_MODEL = stringPreferencesKey("chat_model")
         val FAST_MODEL = stringPreferencesKey("fast_model")
         val FAST_MODEL_REASONING_LEVEL = stringPreferencesKey("fast_model_reasoning_level")
@@ -150,9 +151,7 @@ class SettingsStore internal constructor(
 
         // 助手
         val SELECT_ASSISTANT = stringPreferencesKey("select_assistant")
-        val SUB_AGENT_MAX_PARALLEL = intPreferencesKey("sub_agent_max_parallel")
         val TOOL_MAX_PARALLEL = intPreferencesKey("tool_max_parallel")
-        val SUB_AGENT_MAX_DEPTH = intPreferencesKey("sub_agent_max_depth")
         val ASSISTANTS = stringPreferencesKey("assistants")
         val ASSISTANT_TAGS = stringPreferencesKey("assistant_tags")
 

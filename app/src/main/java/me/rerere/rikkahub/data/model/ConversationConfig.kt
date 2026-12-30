@@ -27,7 +27,6 @@ data class ConversationConfig(
     val workspaceId: Uuid? = null,
     val workspaceIds: Set<Uuid> = emptySet(),
     val enabledSkills: Set<String> = emptySet(),
-    val bridgeDelegation: me.rerere.rikkahub.data.ai.subagent.SubAgentDelegation? = null,
 )
 
 // 内置搜索是模型的开关，不在助手上，由调用方另行填入
@@ -70,7 +69,6 @@ fun Conversation.withAssistantUpdate(updated: Assistant, settings: Settings): Co
     } else {
         copy(
             config = updated.toConversationConfig().copy(
-                bridgeDelegation = config.bridgeDelegation,
                 builtInSearch = if (updated.chatModelId == config.chatModelId) {
                     config.builtInSearch
                 } else {

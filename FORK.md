@@ -45,7 +45,7 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 | 状态模式 | 只有工作区工具有，等同点击整行的三态；抽屉里直接选目标值 |
 | 回传开关 | 关掉后只回传失败信息与调用参数，读取类结果也一起压成回执，失败原因照旧保留 |
 | 调用频率 | 滑块 1..12 轮，`1` 不限流；轮次按「一批工具调用」计，提前调用不执行，回一句 `Please wait N more round(s) before using this tool (<name>).` |
-| 存储 | 工作区工具存 `workspaces.tool_runtime`（Room 43 → 44）；本地 / MCP / 子代理工具存 `Settings.toolRuntime`，按工具名生效 |
+| 存储 | 工作区工具存 `workspaces.tool_runtime`（Room 43 → 44）；本地 / MCP 工具存 `Settings.toolRuntime`，按工具名生效 |
 | 多工作区 | 限流取最严格的一档；回传按调用实际落到的工作区求值 |
 
 改动文件：
@@ -196,76 +196,12 @@ SSH 工作区原本只有读工具（列表 / 读文件 / shell），写文件�
     不带 `--`）；组杀不可用时退回 `pkill -g`，再退回 `pkill -P` + 单进程
 - 单测用嵌入式 Mina SSHD 覆盖退出码 / 日志区间读 / 工作目录 / kill（含孙进程）
 
-## 子代理（Sub-Agent，fork 新增）
-
-子代理跑在 L3Hub 自己的 Kotlin 循环里：一条子会话就是一条普通会话，带 `parentConversationId`，
-用 `ChatService.sendMessage` 开跑。没有独立进程，也没有反代回调——模型请求、工具执行、审批、
-压缩全部走这条会话本来就有的那条路。
-
-这一段是往回走过一次的结果。曾经有一版把子代理循环搬进随包分发的 Rust 内核（`liblll_agent_bridge.so`），
-再让宿主把模型请求、工具调用与审批反代回去；子代理能跑，但鉴权、传输和结果回传都得跨进程重做，
-而把主循环也搬过去的那一半没做完就停了。Rust 内核与它的交叉编译、校验步骤在 2026-12 移除，
-子代理回到 Kotlin 循环；那次搬家的排程笔记（`TRANS/`）一并清掉，只剩工具层的缺陷清单。
-
-派发、等待、任务树三个工具挂在助手设置上：
-
-1. **助手 → 基础**：打开「设为子代理」，这个助手才会出现在别的助手的派发列表里
-2. **助手 → 本地工具**：打开「派发子代理」，主助手拿到 `dispatch_sub_agent`（`assistant` / `task` / 可选 `wait` / `timeout_seconds`）、`await_sub_agent`（`conversation_id` / 可选 `timeout_seconds`）与 `list_agents` 三个工具
-   - 开关下方的「允许派发的子代理」可以多选目标：勾选后工具目录与 `SubAgentRunner` 都只认这些助手。**一项都不勾表示不授权任何目标**，老配置里的空列表按无授权处理
-3. **聊天页右上角**：任务树按钮，展开当前会话下所有子代理会话，以及每个会话里执行过的工具调用与输出
-
-### 派发与上限
-
-- 派发一律并行：调用立即返回，子代理跑完一轮就把结果投回父会话。`wait=true` 才阻塞，默认 600 秒，可传 `timeout_seconds`（夹在 30–1800）
-- 最多三代（主 → 子 → 孙），`SubAgentRunner` 按 `parentConversationId` 往上数层数，第三层拒绝再派
-- 并行数取设置里的「子代理并行上限」（1–8，默认 3），同一时刻 `running` 的直接子代理超过它就拒绝派发
-- 子代理继续派发下一层时用它自己那份限制；不能派给自己
-
-### 运行与回传
-
-- 子代理会话就是普通会话：出现在侧边栏与历史里，能被搜索，能打开、能续聊；`parentConversationId` 只用来画任务树
-- 每跑完一轮，`SubAgentGateway.reportSubAgentRound` 把这一轮的正文排进父会话的待投递队列；由被孙代理回传结果触发的新一轮同样会回传，所以中间层不会只回传第一次
-- 待投递结果落在 `filesDir/sub_agent_results`（`SubAgentResultStore`）：父会话正忙、停在审批上、没打开、或者进程被杀，都不会丢。写盘先写 `.tmp` 再 rename
-- 记账按「排队数 − 欠账数」：正常结尾 +1；被 `await_sub_agent` 当场接走 +1 后立刻 -1；异常中止（中断、卡审批、空回复）-1 记一笔欠账；回传被父会话收下就清掉这一段
-- 父会话空闲时直接把结果当一条通知送进去；正在生成时由 `takeSubAgentNotices` 在工具间隙插进当前这一轮；两条路共用同一把投递锁，不会送两遍
-- 回投的那条消息是系统通知，不是用户发言：为了各家 provider 都能带进请求，它存的角色是 USER，但带 `isSubAgentNotice` 标记，聊天页按「子代理任务完成 · 系统自动回传」的卡片渲染，导出 XML 记为 `system`
-- 进程重启后按磁盘上的队列补投一次；父会话已经被删的，结果一起清掉
-
-### 工具审批
-
-- 子会话的审批就是那条会话自己的审批：工具卡长在子会话里，点确认/拒绝/回答后接着跑
-- 卡在审批上没人回答的子代理按「没有结果」处理：标失败、记一笔欠账、叫醒在 `await_sub_agent` 里等的调用方，不让父代理干等
-- `ask_user` 的自由文字答案走工具结果，不走审批回复
-
-### 能力快照
-
-派发时按「父 ∩ 子」算一份能力快照（工作区取交集、本地工具取交集、MCP 服务器取交集、启用的
-技能取交集、联网搜索两边都开才开；执行权限取更严的一侧；近期会话引用一律关闭；记忆要两边
-都开全局记忆才留），存在会话配置列 `bridgeDelegation`（`SubAgentDelegation`）里，**不涉及数据库迁移**。
-
-这一份只在桥接时代写入过；内核回到 Kotlin 之后，新派发的子会话暂时不写快照，`createContext`
-仍然会读老会话里那一份。补写这一块时不需要动数据库，只是把 `SubAgentRunner` 建会话时那一行补上。
-
-### 相关文件
-
-```
-app/.../data/ai/subagent/SubAgentRunner.kt        派发、目标解析、层数与并行上限、等待
-app/.../data/ai/subagent/SubAgentWaits.kt         等待者登记与叫醒
-app/.../data/ai/subagent/SubAgentResultStore.kt   待投递结果落盘与记账
-app/.../data/ai/subagent/SubAgentResults.kt       通知正文与轮次格式
-app/.../data/ai/subagent/SubAgentCandidates.kt    可派发目标的过滤
-app/.../data/ai/subagent/SubAgentDelegation.kt    能力快照（存在会话配置列里）
-app/.../service/SubAgentGateway.kt                回报、认领、结算、补投
-app/.../data/ai/tools/local/SubAgentTool.kt       三个工具的 schema 与入口
-```
-
-
 ## 备份覆盖范围（fork 备注）
 
 备份包结构：`settings.json` + 数据库快照 + `upload/`、`images/`、`skills/`、`fonts/`、`media_creation/`。
 
 L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化（`encodeDefaults = true`），包括：
-消息队列开关、MAX 拦截、上下文预警与门限、主题/调色板、SSH 工作区配置、助手上的子代理开关与本地工具。
+消息队列开关、MAX 拦截、上下文预警与门限、主题/调色板、SSH 工作区配置与助手本地工具。
 
 `app_language` 不在 `Settings` 里（`attachBaseContext` 要同步读，只能放 SharedPreferences），
 所以备份时单独写进 `settings.json` 的 `appLanguageTag` 字段，恢复时在 `applyPendingRestore` 里回写 SharedPreferences。
@@ -315,7 +251,6 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 - 界面偏好：新增「上下文预警进度条」开关（`DisplaySetting.showContextMeter`），关闭后输入框上方的进度条整行隐藏
 - 思考卡标题：折叠时用思考内容的第一句当标题（`DisplaySetting.showThinkingSummary`，默认开），没有正文或关掉开关就退回「思考了 N 秒」；截句是 `utils/MarkdownUtils.kt` 里的纯函数 `extractThinkingSummary()`，带单测
 - 压缩检查点：分隔线默认折叠时露出两行摘要预览，展开可看完整摘要并编辑/删除
-- 任务树：工具调用改为等宽字体代码块，输入按 JSON 格式化、shell 输出拆出 exit code 与 stdout，长内容折叠，可逐条展开
 
 ## 侧边栏改版（fork）
 
@@ -331,7 +266,6 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 
 - 通知设置新增「请求电池优化白名单」：已加入白名单时显示状态，未加入时点击拉起系统授权（没有弹窗的系统退回电池优化列表页）；对应 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限
 - 消息视图双层折叠：最后一段正文之前的块整体折叠成「展开前面的 N 步」，展开后思考/工具仍按上游方式折叠；正文前只有一条工具循环链（合并成一个 ChainOfThought 块）时同样折叠，纯思考块仍交给上游折叠；生成中与含待审批工具时不折叠
-- 子代理默认后台执行：`dispatch_sub_agent` 立即返回，子代理跑完后结果自动投递回父会话；父会话正在生成时先缓冲，空闲后合并成一条用户消息投递。确实要等结果时可以传 `wait=true`，在工具调用里阻塞等待，不必空转或轮询
 
 ## 流式生成不掉帧（fork）
 
@@ -454,7 +388,7 @@ background 加 Surface 底色），设置页卡片只有 style 里那一层（�
 
 本轮迁移的调用点（36 个文件）：输入框与浮动条、语音按钮、推理标题、消息气泡与引用、代码块、
 选择器头部与模式按钮、翻译卡、Tab 指示、设置页（关于 / 语音 / MCP / 搜索）、会话列表段落收放、
-子代理窗口、工作区与媒体生成列表。页面里剩下的裸 `tween` 只在无限循环内部与 `MotionBlur` 自身的
+工作区与媒体生成列表。页面里剩下的裸 `tween` 只在无限循环内部与 `MotionBlur` 自身的
 attack 段，前者由 `motionAnimationsEnabled()` 兜住。
 
 > 本轮改动未编译验证（Termux 侧禁止编译）：已做括号与 import 的静态检查，行为验证待下一次出包。
@@ -859,8 +793,8 @@ sshd-common 的 jar 合计约 2.7 MB，R8 会裁掉一部分用不到的算法/�
   现取文件夹的绑定，盖在 `Settings.getAssistantOf(conversation)` 上（`Assistant.withWorkspaceBinding`）。
 - 好处是换绑立即对全组生效，会话移出文件夹就自动回到自己的绑定；坏处是每次取助手多一次轻查询，
   而且聊天页那份助手带着「不是自己的」工作区——所以写回要还原（见下）。
-- 子代理会话自己没有分组，解析时沿 `parentConversationId` 往上找父会话的文件夹（最多 3 跳），
-  否则派出去的活会落在另一个工作区里。
+- 历史父子会话没有自己的分组时，解析会沿 `parentConversationId` 往上找父会话的文件夹（最多 3 跳），
+  以保留旧会话的工作区继承关系。
 
 生效点：
 
@@ -1097,8 +1031,6 @@ app/.../ui/pages/extensions/QuickMessages*.kt    两个 Tab，预设增删改
   模型选择器与顶栏显示余额或订阅用量。对应网关的 `/__gw/bal`。
 - **引导提示词**：生成中插话走 `POST /api/conversations/{id}/guidance`（会话收件箱），
   支持单轮 / 多轮、预设、取消；对应网关对 SSE 流的「插话」篡改。
-- **子代理任务**：`GET /api/conversations/{id}/subagents` 读 `getChildConversationSummaries`，
-  面板按树列出直接子会话，点一行跳到子会话；回投消息按 `isSubAgentNotice` 画成系统卡片。
   对应网关的 `/__gw/mcp`。
 - **文件夹绑定工作区**：文件夹菜单多选工作区、星标主工作区，走已有的
   `POST /api/folders/{id}/workspaces`；`GET /api/workspaces` 只回名称与类型。
@@ -1346,7 +1278,7 @@ AGPL-3.0。分发 APK 或对外提供网络服务时，必须一并提供完整�
 
 - 采用上游重写的 `ChatExportSheet`：先选 Markdown / 图片 / XML，再选**保存**（系统另存为）
   或**分享**；文件先写临时目录，保存时等用户选完位置再拷贝
-- fork 原有的 XML 导出保留为第三种格式，`buildXmlExport` 仍把子代理回投记成 `system`
+- fork 原有的 XML 导出保留为第三种格式，`buildXmlExport` 继续把带历史通知标记的旧消息记成 `system`
 
 ### 其他并入项
 
@@ -1366,7 +1298,7 @@ AGPL-3.0。分发 APK 或对外提供网络服务时，必须一并提供完整�
 
 ## 横屏三栏（2026-11-09）
 
-横屏时屏幕只有 400dp 出头的高度，聊天页原来那些 `ModalBottomSheet`（附件面板、用量、任务树、模型列表、后台任务）
+横屏时屏幕只有 400dp 出头的高度，聊天页原来那些 `ModalBottomSheet`（附件面板、用量、模型列表、后台任务）
 一开就把聊天区压在下面。现在横屏改成三列：左列是原来的会话抽屉，中间是聊天区，右列是标签页式的看板，
 整块 UI 缩到 75%。竖屏照旧走原来的弹层。
 
@@ -1383,12 +1315,12 @@ AGPL-3.0。分发 APK 或对外提供网络服务时，必须一并提供完整�
 
 ### 右列：浏览器标签页
 
-- `ChatSidePanel.kt` 的 `ChatSidePane` 枚举是能开的看板：会话详情、任务树、本轮改动、用量、附件与工具、
+- `ChatSidePanel.kt` 的 `ChatSidePane` 枚举是能开的看板：会话详情、本轮改动、用量、附件与工具、
   模型、后台任务；看板自己不再画标题行，标题归标签条
 - `ChatSidePanelColumn` 画玻璃底板和 `SecondaryScrollableTabRow` 标签条，末尾的 `+` 打开「新建标签页」菜单
   （已经开着的打勾）；标签上的 × 关闭，关完最后一个退化成「新标签页」列表
 - 和上一版的浮窗不同：不是模态的，不盖聊天区，点聊天区也不会收起来，没有返回键接管
-- 顶栏在横屏只留菜单（收合左栏）、新建会话、会话菜单三项；模型胶囊、详情、任务树都收进右列标签页
+- 顶栏在横屏只留菜单（收合左栏）、新建会话、会话菜单三项；模型胶囊与详情都收进右列标签页
 
 ### 本轮改动
 
@@ -1402,7 +1334,6 @@ AGPL-3.0。分发 APK 或对外提供网络服务时，必须一并提供完整�
 | 内容 | 抽出 | 竖屏外壳 |
 |---|---|---|
 | 附件 / 工作区 / 搜索 / 扩展 | `ChatFilesPickerContent` | `ChatFilesPickerSheet` |
-| 子代理任务树 | `SubAgentTaskTree` | `SubAgentTaskSheet` |
 | 后台命令 | `BackgroundTasksContent` | `BackgroundTasksSheet` |
 | 模型列表 | `ModelListContent`（新增 `modifier`） | `ModelListSheet` |
 | 会话详情 | `ConversationDetailsPanel`（新增 `embedded`、`showHeader`） | 顶栏下方的浮层 |

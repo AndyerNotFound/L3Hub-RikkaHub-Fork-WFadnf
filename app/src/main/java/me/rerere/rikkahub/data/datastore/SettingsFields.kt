@@ -148,6 +148,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 模型选择
         json(FAVORITE_MODELS, Settings::favoriteModels) { copy(favoriteModels = it) },
+        json(SUB_AGENT_MODELS, Settings::subAgentModelIds) { copy(subAgentModelIds = it) },
         uuid(SELECT_MODEL, Settings::chatModelId) { copy(chatModelId = it) },
         uuid(FAST_MODEL, Settings::fastModelId) { copy(fastModelId = it) },
         reasoningLevel(FAST_MODEL_REASONING_LEVEL, Settings::fastModelReasoningLevel) {
@@ -194,9 +195,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 助手
         uuid(SELECT_ASSISTANT, Settings::assistantId) { copy(assistantId = it) },
-        plain(SUB_AGENT_MAX_PARALLEL, Settings::subAgentMaxParallel) { copy(subAgentMaxParallel = it) },
         plain(TOOL_MAX_PARALLEL, Settings::toolMaxParallel) { copy(toolMaxParallel = it) },
-        plain(SUB_AGENT_MAX_DEPTH, Settings::subAgentMaxDepth) { copy(subAgentMaxDepth = it) },
         json(ASSISTANTS, Settings::assistants) { copy(assistants = it) },
         json(ASSISTANT_TAGS, Settings::assistantTags) { copy(assistantTags = it) },
 

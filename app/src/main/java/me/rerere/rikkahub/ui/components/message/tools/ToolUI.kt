@@ -28,9 +28,6 @@ import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.WORKSPACE_GIT_TOOL_NAME
-import me.rerere.rikkahub.data.ai.tools.local.SUB_AGENT_AWAIT_TOOL_NAME
-import me.rerere.rikkahub.data.ai.tools.local.SUB_AGENT_LIST_TOOL_NAME
-import me.rerere.rikkahub.data.ai.tools.local.SUB_AGENT_TOOL_NAME
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.richtext.ZoomableAsyncImage
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
@@ -85,9 +82,6 @@ interface ToolUIRenderer {
             "conversation_read" -> R.string.chat_message_tool_conversation_read
             "eval_javascript" -> R.string.chat_message_tool_eval_javascript
             TODO_WRITE_TOOL_NAME -> R.string.chat_message_tool_todo_write
-            SUB_AGENT_TOOL_NAME -> R.string.assistant_page_local_tools_sub_agent_title
-            SUB_AGENT_AWAIT_TOOL_NAME -> R.string.chat_message_tool_await_sub_agent
-            SUB_AGENT_LIST_TOOL_NAME -> R.string.chat_message_tool_list_agents
             "workspace_list" -> R.string.workspace_detail_tool_list
             "workspace_glob" -> R.string.workspace_detail_tool_glob
             "workspace_grep" -> R.string.workspace_detail_tool_grep

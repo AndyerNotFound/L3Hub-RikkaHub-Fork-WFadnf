@@ -125,10 +125,8 @@ class ChatArchiveTest(unittest.TestCase):
         self.assertLess(page.index("ChatList("), page.index("if (!canWrite) return@Surface"))
         self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
         messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
-        tree_visibility = messages.split("val showTree by", 1)[1].split("\n    }", 1)[0]
-        self.assertNotIn("archived", tree_visibility.lower())
-        self.assertNotIn("canWrite", tree_visibility)
-        self.assertRegex(messages, r'if \(showTree\) \{\s*savedPages.SaveableStateProvider\("tree"\) \{\s*SubAgentTaskTree\(')
+        self.assertNotIn("showTree", messages)
+        self.assertNotIn("SubAgentTaskTree", messages)
         for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",
                        "onOpenAskUserSheet", "onConversationSystemPromptChange", "onToggleFavorite"):
             self.assertIn(f"{action} = {action}.takeUnless {{ archived }}", messages)

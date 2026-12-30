@@ -38,6 +38,7 @@ data class ConversationEntity(
     val config: String = "",
     @ColumnInfo("parent_conversation_id", defaultValue = "")
     val parentConversationId: String = "",
+    // 子代理任务摘要与运行状态；两列早已在数据库中，直接复用不触发 schema 变更。
     @ColumnInfo("sub_agent_task", defaultValue = "")
     val subAgentTask: String = "",
     @ColumnInfo("sub_agent_state", defaultValue = "")

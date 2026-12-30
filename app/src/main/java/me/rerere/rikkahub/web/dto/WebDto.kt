@@ -212,18 +212,6 @@ data class GuidanceDto(
     val mode: String,
 )
 
-@Serializable
-data class SubAgentConversationDto(
-    val id: String,
-    val parentId: String,
-    val assistantId: String,
-    val title: String,
-    val task: String? = null,
-    val state: String? = null,
-    val isGenerating: Boolean = false,
-    val updateAt: Long,
-)
-
 // 提供商额度：余额或订阅用量窗口，由各 Provider 的 getQuota 返回
 @Serializable
 data class ProviderQuotaDto(
@@ -278,10 +266,6 @@ data class ConversationDto(
     // 多工作区：workspaceId -> 相对工作区文件区的路径
     val workspaceCwds: Map<String, String> = emptyMap(),
     val folderId: String? = null,
-    // 子代理会话：挂在哪个父会话下，以及派发的任务与当前状态
-    val parentConversationId: String? = null,
-    val subAgentTask: String? = null,
-    val subAgentState: String? = null,
     val createAt: Long,
     val updateAt: Long,
     val isGenerating: Boolean = false
@@ -311,8 +295,6 @@ data class MessageDto(
     val stepCount: Int? = null,
     val translation: String? = null,
     val isContextCheckpoint: Boolean = false,
-    // 系统自动生成的通知（后台子代理回投），不是用户输入
-    val isSubAgentNotice: Boolean = false,
 )
 
 @Serializable
@@ -435,9 +417,6 @@ fun Conversation.toDto(isGenerating: Boolean = false) = ConversationDto(
     workspaceCwd = workspaceCwd,
     workspaceCwds = workspaceCwds,
     folderId = folderId?.toString(),
-    parentConversationId = parentConversationId?.toString(),
-    subAgentTask = subAgentTask,
-    subAgentState = subAgentState,
     createAt = createAt.toEpochMilli(),
     updateAt = updateAt.toEpochMilli(),
     isGenerating = isGenerating
@@ -464,5 +443,4 @@ fun UIMessage.toDto() = MessageDto(
     stepCount = stepCount,
     translation = translation,
     isContextCheckpoint = isContextCheckpoint,
-    isSubAgentNotice = isSubAgentNotice,
 )

@@ -15,7 +15,7 @@ import me.rerere.rikkahub.utils.JsonInstant
  * - [returnDetails] 为 null 时默认完整回传；false 时只回传失败信息与调用参数；
  * - [minRounds] 为 1 时不限流，N 表示同一个工具每 N 轮才允许调一次；
  *
- * 工作区工具按「工具 × 工作区」各存一份，其余工具（本地、MCP、子代理）按工具名存一份。
+ * 工作区工具按「工具 × 工作区」各存一份，其余工具（本地、MCP）按工具名存一份。
  */
 @Serializable
 data class ToolRuntimeSetting(

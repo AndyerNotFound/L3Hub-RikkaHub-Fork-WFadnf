@@ -5,8 +5,6 @@ import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.AgentScheduler
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
-import me.rerere.rikkahub.data.ai.subagent.SubAgentRunner
-import me.rerere.rikkahub.data.ai.subagent.SubAgentWaits
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -35,19 +33,6 @@ val appModule = module {
     }
 
     single {
-        SubAgentWaits()
-    }
-
-    single {
-        SubAgentRunner(
-            settingsStore = get(),
-            conversationRepository = get(),
-            chatServiceProvider = { get() },
-            subAgentWaits = get(),
-        )
-    }
-
-    single {
         HeartbeatScheduler(
             context = get(),
             scope = get(),
@@ -67,7 +52,6 @@ val appModule = module {
             eventBus = get(),
             ttsManager = get(),
             settingsStore = get(),
-            subAgentRunner = get(),
             phoneUseManager = get(),
             filesManager = get(),
             conversationRepository = get(),
@@ -181,9 +165,6 @@ val appModule = module {
             filesManager = get(),
             folderRepository = get(),
             draftStore = get(),
-            subAgentResultStore = get(),
-            subAgentWaits = get(),
-            subAgentRunner = get(),
             backgroundShellManager = get(),
             chatDraftStore = get(),
         )

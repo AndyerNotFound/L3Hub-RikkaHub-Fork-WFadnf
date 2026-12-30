@@ -412,7 +412,7 @@ private suspend fun writeXmlExport(
 
 /**
  * 会话导出成 XML：一条 message 一个节点，附件、工具调用和输出都在各自的子节点里，
- * 子代理回投的消息记为 system，免得导出记录看起来像用户说过这句话。
+ * 历史子代理回投消息保留 system 语义，免得导出记录看起来像用户说过这句话。
  */
 private fun buildXmlExport(
     conversation: Conversation,

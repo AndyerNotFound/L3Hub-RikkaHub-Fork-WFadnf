@@ -7,7 +7,7 @@
 阅读范围（行数）：
 `ui/pages/chat/ChatTopBar.kt(494)`、`ChatEmptyState.kt(174)`、`ChatList.kt(1006)`、`ChatPage.kt(部分: 930-1069)`、
 `ui/components/ai/ChatInput.kt(1078)`、`ChatInputFields.kt(99-338)`、`ChatInputSingleLine.kt(283)`、`ContextUsageMeter.kt(531)`、`AttachmentChips.kt(301)`、`MessageQueuePanel.kt(193)`、`ChatCapsule.kt(96)`、`ChatQuotaStrip.kt(130-329)`、`TokenSpeed.kt(节选)`、
-`ui/components/message/*` 全部（ChatMessage 1528、ChatMessageActions 633、ChatMessageTools 683、ChatMessageReasoning 430、ChatMessageCot 102、ChatMessageSubAgentNotice 368、ChatMessageEditedFiles 567、ChatMessageNerdLine 420、Avatar/Branch/Notices/Cot 全文）。
+`ui/components/message/*` 全部（ChatMessage 1528、ChatMessageActions 633、ChatMessageTools 683、ChatMessageReasoning 430、ChatMessageCot 102、ChatMessageEditedFiles 567、ChatMessageNerdLine 420、Avatar/Branch/Notices/Cot 全文）。
 未读：`web-ui/`、`web/`（按约束跳过）。
 
 ---
@@ -45,9 +45,8 @@
 | 序 | 图标 | 尺寸 | 文案/语义 | 显示条件 |
 |---|---|---|---|---|
 | 1 | `HugeIcons.Layers01` | 22.5dp | 「详情」（`chat_page_details_button`） | `!threePane`；详情面板展开时 tint `primary` |
-| 2 | `HugeIcons.Flowchart01` | 22.5dp | 「任务树」（`chat_task_tree_button`） | `!threePane` |
-| 3 | `HugeIcons.PencilEdit01` | 22.5dp | contentDescription 硬编码英文 "New Message"（未走资源） | 始终 |
-| 4 | `HugeIcons.MoreVertical` | 22.5dp | 「更多选项」（`more_options`） | 始终 |
+| 2 | `HugeIcons.PencilEdit01` | 22.5dp | contentDescription 硬编码英文 "New Message"（未走资源） | 始终 |
+| 3 | `HugeIcons.MoreVertical` | 22.5dp | 「更多选项」（`more_options`） | 始终 |
 
 右上角「更多」下拉（`DropdownMenuPopup`，分两组，组间距 `MenuDefaults.GroupSpacing`）：
 - 组一：`LeftToRightListBullet` +「对话地图」（`chat_page_conversation_map`）→ `Share04` +「导出」（`export_title`）
@@ -216,16 +215,7 @@
 - 三个状态：`Collapsed`（收起）、`Preview`（生成中展开时只给 100dp 预览）、`Expanded`。
 - 行为：生成中若 `showThinkingContent` 开，自动进入预览并贴底滚动；生成结束后按 `autoCloseThinking` 决定收起或保持展开；断在半路的段显示为失败态（进度条转 `error`）。
 
-### 3.5 子代理卡片
-两种情况，代码里是两套东西：
-1. **派发调用 `dispatch_sub_agent`**（`SUB_AGENT_TOOL_NAME`，`data/ai/tools/local/SubAgentTool.kt`）：`ToolUIRegistry` 里没有为它注册渲染器（注册表见 `ToolUI.kt:121-141`），所以它走默认渲染：图标 `HugeIcons.Tools` 16dp，标题「调用工具 dispatch_sub_agent」（`chat_message_tool_call_generic`）。「推测」：产品上想要的「子代理卡片」若指这一步，需要新增渲染器，当前代码没有。
-2. **子代理回传通知卡**（`ChatMessageSubAgentNotice`，`isSubAgentNotice` 的消息）：
-   - 标题行（可点折叠，长按出菜单）：`padding(horizontal = 12dp, vertical = 2dp)`，`spacedBy(6dp)`：`HugeIcons.AiBrain01` 14dp tint `primary` →「子代理任务完成」（`chat_message_sub_agent_notice_title`，`labelMedium`，`primary`）→「系统自动回传」（`chat_message_sub_agent_notice_hint`，`labelSmall`，`onSurfaceVariant`，`weight(1f)`）→ 16dp `ArrowUp01`/`ArrowDown01`。
-   - 正文容器（展开后）：`Surface` fillMaxWidth，底色 `surfaceContainerLow`，圆角 `MaterialTheme.shapes.medium`，内边距 `h12 v10`，内容为该消息文本的 Markdown。
-   - 默认收起。长按菜单两项：编辑（弹「编辑子代理结果」`chat_message_sub_agent_notice_edit_title` 对话框，输入框 `heightIn(min = 120dp, max = 320dp)`，确认「确定」`common_confirm`，取消「取消」`cancel`）、删除。
-   - 外层 Column `spacedBy(6dp)`。
-
-### 3.6 图片生成卡片
+### 3.5 图片生成卡片
 代码里**没有**独立的「图片生成」卡片渲染器：`BuiltInTools.ImageGeneration` 只是模型能力枚举（`ai/src/main/java/me/rerere/ai/provider/Model.kt:88`），`ToolUIRegistry` 中也没有图片生成渲染器。生图结果以 `UIMessagePart.Image` 出现：
 - 在消息正文里：`ZoomableAsyncImage`，高 `72dp`，圆角 `shapes.large`；URL 未就绪时占位 `size(72dp)` + `surfaceVariant` + shimmer。
 - 在工具输出里：折叠头展开后的 `LazyRow`，每张高 `64dp`。
@@ -387,5 +377,5 @@
 ## 附：本文没有写的内容（避免编造）
 - 主题里 `adaptiveShape` / `adaptiveCornerRadius` / `appButtonShadow` / `chatInputHaze` 的具体实现（取色、模糊半径、阴影参数）在 `ui/theme/` 与 `ui/components/ai/ChatInputHaze.kt`，本次未读，只写调用点与传入值。
 - `LocalUiSlots.userBubble` / `aiBubble` / `inputBar` / `pageBackground` 的具体色值（由 UI 槽位/主题决定），只记 token 名。
-- 回复建议（`ChatSuggestionsColumn`）、对话地图、导出表、任务树/右栏等页面级浮层只提了入口，未逐项展开。
-- 图片生成的独立卡片：代码中不存在，见 3.6 的说明。
+- 回复建议（`ChatSuggestionsColumn`）、对话地图、导出表与右栏等页面级浮层只提了入口，未逐项展开。
+- 图片生成的独立卡片：代码中不存在，见 3.5 的说明。

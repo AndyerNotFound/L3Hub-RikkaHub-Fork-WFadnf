@@ -118,8 +118,12 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
     val generatingIds by vm.generatingIds.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val defaultAssistantId by vm.defaultAssistantId.collectAsStateWithLifecycle()
-    val filteredAssistants = remember(settings.assistants, filter.assistantTagIds) {
-        settings.assistants.filterByTags(filter.assistantTagIds.map { it.toString() })
+    val assistantOrder by vm.assistantOrder.collectAsStateWithLifecycle()
+    val filteredAssistants = remember(settings.assistants, filter.assistantTagIds, assistantOrder) {
+        sortAssistantsByConversationOrder(
+            settings.assistants.filterByTags(filter.assistantTagIds.map { it.toString() }),
+            assistantOrder,
+        )
     }
     val preferredAssistantId = filter.assistantId ?: defaultAssistantId ?: settings.assistantId
     val selectedAssistantId = filteredAssistants.firstOrNull { it.id == preferredAssistantId }?.id

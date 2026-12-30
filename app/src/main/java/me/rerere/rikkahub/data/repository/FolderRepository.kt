@@ -122,7 +122,7 @@ class FolderRepository(
      * 会话实际使用的工作区。
      *
      * 会话有自己的文件夹就用文件夹的绑定（文件夹没绑工作区就是不接管）；
-     * 子代理会话自己没有分组，跟着父会话走，否则派出去的活会落在另一个工作区里。
+     * 历史父子会话没有自己的分组时，继续沿父级关系继承工作区。
      */
     suspend fun workspaceBindingOf(folderId: Uuid?, parentConversationId: Uuid?): WorkspaceBinding {
         if (folderId != null) return workspaceBindingOf(folderId)
@@ -164,7 +164,7 @@ class FolderRepository(
     }
 
     private companion object {
-        /** 子代理最多三层，往回找父会话时留一点余量 */
+        /** 历史父级链最多三层，往回找时留一点余量 */
         const val MAX_PARENT_HOPS = 3
     }
 }

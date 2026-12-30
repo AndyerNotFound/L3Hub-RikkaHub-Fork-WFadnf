@@ -49,6 +49,7 @@ enum class FloatingBarItem {
     MCP,
     READING,
     EXPORT,
+    /** Retained only for decoding old saved menus; normalization removes it. */
     TASK_TREE,
     MAP,
     NOTICES,

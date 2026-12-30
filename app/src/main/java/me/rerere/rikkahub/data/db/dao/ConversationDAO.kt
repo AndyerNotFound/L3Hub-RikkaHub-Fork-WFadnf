@@ -25,11 +25,29 @@ interface ConversationDAO {
     @Query("SELECT assistant_id FROM conversationentity ORDER BY update_at DESC, create_at DESC LIMIT 1")
     fun getLatestConversationAssistantId(): Flow<String?>
 
-    @Query("SELECT id, assistant_id AS assistantId, sub_agent_state AS subAgentState FROM conversationentity WHERE is_archived = 0 AND id IN (:ids)")
-    fun observeUnarchivedOwners(ids: List<String>): Flow<List<ConversationOwner>>
+    @Query(
+        """SELECT assistant_id
+            FROM conversationentity
+            GROUP BY assistant_id
+            ORDER BY MAX(is_pinned) DESC,
+                CASE WHEN :ascending THEN
+                    COALESCE(
+                        MIN(CASE WHEN is_pinned = 1 THEN CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END END),
+                        MIN(CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END)
+                    )
+                END ASC,
+                CASE WHEN NOT :ascending THEN
+                    COALESCE(
+                        MAX(CASE WHEN is_pinned = 1 THEN CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END END),
+                        MAX(CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END)
+                    )
+                END DESC,
+                assistant_id ASC"""
+    )
+    fun getAssistantIdsByConversationOrder(sortByCreateTime: Boolean, ascending: Boolean): Flow<List<String>>
 
-    @Query("SELECT id, assistant_id AS assistantId, sub_agent_state AS subAgentState FROM conversationentity WHERE is_archived = 0 AND sub_agent_state = :state")
-    fun observeSubAgentStateOwners(state: String): Flow<List<ConversationOwner>>
+    @Query("SELECT id, assistant_id AS assistantId FROM conversationentity WHERE is_archived = 0 AND id IN (:ids)")
+    fun observeUnarchivedOwners(ids: List<String>): Flow<List<ConversationOwner>>
 
     @Query(
         """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
@@ -138,13 +156,6 @@ interface ConversationDAO {
     @Query("SELECT * FROM conversationentity WHERE id = :id")
     fun getConversationFlowById(id: String): Flow<ConversationEntity?>
 
-    @Query("SELECT * FROM conversationentity WHERE parent_conversation_id = :parentId ORDER BY create_at ASC")
-    suspend fun getChildrenOf(parentId: String): List<ConversationEntity>
-
-    /** 全 APP 指定状态的子代理；调度上限跨根会话共用，不能只看一棵树 */
-    @Query("SELECT * FROM conversationentity WHERE sub_agent_state IN (:states) ORDER BY create_at ASC")
-    suspend fun getSubAgentsInStates(states: List<String>): List<ConversationEntity>
-
     @Query("SELECT id FROM conversationentity")
     suspend fun getAllIds(): List<String>
 
@@ -154,11 +165,18 @@ interface ConversationDAO {
     @Query("SELECT EXISTS(SELECT 1 FROM conversationentity WHERE id = :id)")
     suspend fun existsById(id: String): Boolean
 
-    @Query("UPDATE conversationentity SET sub_agent_state = :state WHERE id = :id AND sub_agent_state = :expectedState")
-    suspend fun updateSubAgentStateIfCurrent(id: String, expectedState: String, state: String): Int
+    /** 直接子代理列表：只取列表需要的轻量列，不加载 nodes 消息 JSON。 */
+    @Query(
+        """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
+            create_at as createAt, update_at as updateAt, folder_id as folderId, preview,
+            sub_agent_task as subAgentTask, sub_agent_state as subAgentState
+            FROM conversationentity WHERE parent_conversation_id = :parentId AND is_archived = 0 ORDER BY create_at ASC"""
+    )
+    suspend fun getChildSummaries(parentId: String): List<SubAgentSummaryRow>
 
-    @Query("UPDATE conversationentity SET sub_agent_state = 'failed' WHERE sub_agent_state IN ('running', 'queued', 'waiting')")
-    suspend fun failInterruptedSubAgents(): Int
+    /** 指定 id 的父子关系链，用于校验调用方有没有权限操作目标子代理与计算层数 */
+    @Query("SELECT id, parent_conversation_id as parentConversationId FROM conversationentity WHERE id IN (:ids)")
+    suspend fun getParentLinks(ids: List<String>): List<ParentLinkRow>
 
     /** 只取分组和父会话归属，解析工作区绑定时用，不加载消息树 */
     @Query(
@@ -250,4 +268,20 @@ data class ConversationDayCount(val day: String, val count: Int)
 
 data class AssistantConversationCount(val assistantId: String, val count: Int)
 
-data class ConversationOwner(val id: String, val assistantId: String, val subAgentState: String)
+data class ConversationOwner(val id: String, val assistantId: String)
+
+data class ParentLinkRow(val id: String, val parentConversationId: String)
+
+data class SubAgentSummaryRow(
+    val id: String,
+    val assistantId: String,
+    val title: String,
+    val isPinned: Boolean,
+    val isArchived: Boolean,
+    val createAt: Long,
+    val updateAt: Long,
+    val folderId: String = "",
+    val preview: String = "",
+    val subAgentTask: String = "",
+    val subAgentState: String = "",
+)

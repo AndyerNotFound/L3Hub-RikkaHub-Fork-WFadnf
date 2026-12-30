@@ -102,8 +102,6 @@ class ChatToolFactory(
                 localTools.getTools(
                     options = assistant.localTools,
                     conversationId = conversationId,
-                    assistants = settings.assistants,
-                    dispatcher = assistant,
                 )
             )
             if (assistant.enableRecentChatsReference) {
@@ -178,11 +176,8 @@ class ChatToolFactory(
             .map { availableWorkspaceTools[it.name] ?: it }
 
         return buildList {
-            localTools.getCatalogTools(
-                conversationId = catalogConversationId,
-                assistants = settings.assistants,
-                dispatcher = assistant,
-            ).forEach { add(it.toCatalogEntry(ToolCatalogGroup.LOCAL, catalogModel)) }
+            localTools.getCatalogTools(conversationId = catalogConversationId)
+                .forEach { add(it.toCatalogEntry(ToolCatalogGroup.LOCAL, catalogModel)) }
 
             buildMemoryTools(
                 repository = memoryRepository,

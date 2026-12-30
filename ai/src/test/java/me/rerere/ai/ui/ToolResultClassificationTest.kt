@@ -26,8 +26,7 @@ class ToolResultClassificationTest {
             "get_time_info",
             "inspect",
             "list_agents",
-            "dispatch_sub_agent",
-            "await_sub_agent",
+            "review_subagent",
         ).forEach { name ->
             assertEquals(name, ToolResultType.READ, knownToolResultType(name))
         }
@@ -39,6 +38,10 @@ class ToolResultClassificationTest {
         assertEquals(ToolResultType.WRITE, knownToolResultType("write_file"))
         assertEquals(ToolResultType.WRITE, knownToolResultType("workspace_write_file"))
         assertEquals(ToolResultType.WRITE, knownToolResultType("calendar_create"))
+        assertEquals(ToolResultType.WRITE, knownToolResultType("send_subagent"))
+        assertEquals(ToolResultType.WRITE, knownToolResultType("stop_subagent"))
+        assertEquals(ToolResultType.WRITE, knownToolResultType("patch_subagent"))
+        assertEquals(ToolResultType.READ, knownToolResultType("review_subagent"))
     }
 
     @Test

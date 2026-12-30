@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.uuid.Uuid
 
-/** 只关心用户输入的测试用：下一轮是发送用户输入时返回它 */
+/** 收件箱派发消息的测试辅助方法。 */
 internal fun ConversationInbox.nextMessage(): QueuedMessage? = (takeNext() as? InboxTurn.Message)?.message
 
 internal fun ConversationInbox.removeMessage(id: Uuid): QueuedMessage? = remove(id) as QueuedMessage?
@@ -25,17 +25,15 @@ class ConversationInboxTest {
         val inbox = ConversationInbox()
         inbox.enqueue(text("A"))
         inbox.post("status", notice("status"))
-        inbox.enqueue(text("system"), notice = true)
         inbox.enqueue(text("B"))
         inbox.enqueue(text("C"))
         val original = inbox.state.value
-        val (a, b, c) = original.userMessages
-        assertEquals(3, original.userMessages.size)
+        val (a, b, c) = original.messages
+        assertEquals(3, original.messages.size)
         assertTrue(inbox.moveMessage(c.id, a.id))
-        assertEquals(original.items.slice(1..2), inbox.state.value.items.slice(1..2))
+        assertEquals(original.items[1], inbox.state.value.items[1])
         assertEquals(c, inbox.nextMessage())
         assertFalse(inbox.moveMessage(c.id, b.id))
-        assertEquals(original.messages.single { it.notice }, inbox.nextMessage())
         assertEquals(a, inbox.nextMessage())
         assertEquals(b, inbox.nextMessage())
     }
@@ -44,13 +42,13 @@ class ConversationInboxTest {
     fun `queue edit locks position and cancellation keeps original parts`() {
         val inbox = ConversationInbox()
         listOf("A", "B", "C").forEach { inbox.enqueue(text(it)) }
-        val (a, b, c) = inbox.state.value.userMessages
+        val (a, b, c) = inbox.state.value.messages
         inbox.beginEdit(b.id)
         assertFalse(inbox.moveMessage(a.id, c.id))
         inbox.finishEdit(b.id, null)
-        assertEquals(listOf(a, b, c), inbox.state.value.userMessages)
+        assertEquals(listOf(a, b, c), inbox.state.value.messages)
         assertTrue(inbox.moveMessage(a.id, c.id))
-        assertEquals(listOf(b, c, a), inbox.state.value.userMessages)
+        assertEquals(listOf(b, c, a), inbox.state.value.messages)
     }
 
     @Test

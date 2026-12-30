@@ -12,27 +12,20 @@ internal enum class UnqueuedSend {
 
     /** 正在生成或等工具审批：打断这一轮，这一轮收尾后立刻发 */
     Interrupt,
-
-    /** 系统回投（子代理结果）：不是用户输入，忙时留在调用方，不打断当前回复 */
-    DeferNotice,
 }
 
 /**
  * 判定顺序就是优先级：
  *
- * - 系统回投永远不打断正在进行的任何工作，只在完全空闲时投递
  * - 正在生成（压缩上下文也占着任务槽）：直接打断
  * - 等工具审批同样算「占着这一轮」：用户这时发消息就是不要这半截了，
  *   排进收件箱并跳过审批（审批中的工具由新一轮开头标成取消）
  * - 剩下就是立刻派发
  */
 internal fun decideUnqueuedSend(
-    notice: Boolean,
     hasJob: Boolean,
     awaitingApproval: Boolean,
 ): UnqueuedSend = when {
-    notice && (hasJob || awaitingApproval) -> UnqueuedSend.DeferNotice
-    notice -> UnqueuedSend.Dispatch
     hasJob -> UnqueuedSend.Interrupt
     awaitingApproval -> UnqueuedSend.Interrupt
     else -> UnqueuedSend.Dispatch

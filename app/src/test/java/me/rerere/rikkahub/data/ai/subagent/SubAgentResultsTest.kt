@@ -1,5 +1,15 @@
 package me.rerere.rikkahub.data.ai.subagent
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.hasToolError
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,50 +17,115 @@ import kotlin.uuid.Uuid
 
 class SubAgentResultsTest {
     @Test
-    fun `single result keeps the header and the answer`() {
-        val text = formatSubAgentResults(listOf("子代理「X」已完成\n\n答案"))
-        assertTrue(text.startsWith("1 parallel sub-agent task(s) have finished"))
-        assertTrue(text.endsWith("## 1\n子代理「X」已完成\n\n答案"))
+    fun `timeout before completion forwards the late answer once per caller`() = runTest {
+        val caller = Uuid.random()
+        val wait = SubAgentHandoff(caller, wait = true)
+        val bypass = SubAgentHandoff(caller, wait = false)
+        val error = wait.runCall { wait.awaitReply(1) }
+        assertEquals("Timed out waiting for sub-agent after 1s.", error.text)
+        assertTrue(hasToolError(listOf(error)))
+        wait.finish(UIMessagePart.Text("late"))
+        val turn = TurnCompletion("late", caller, listOf(wait, bypass))
+        assertEquals(setOf(caller), turn.pendingRecipients())
     }
 
     @Test
-    fun `several results merge into one message in completion order`() {
-        val text = formatSubAgentResults(listOf("第一份", "第二份"))
-        assertTrue(text.contains("2 parallel sub-agent task(s) have finished"))
-        assertTrue(text.indexOf("## 1") < text.indexOf("第一份"))
-        assertTrue(text.indexOf("第一份") < text.indexOf("## 2"))
-        assertTrue(text.indexOf("## 2") < text.indexOf("第二份"))
+    fun `completion followed by cancellation before return falls back to inbox`() = runTest {
+        val caller = Uuid.random()
+        val wait = SubAgentHandoff(caller, wait = true)
+        val received = CompletableDeferred<Unit>()
+        val reader = launch {
+            wait.runCall {
+                assertEquals("done", wait.awaitReply(1).text)
+                received.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        wait.finish(UIMessagePart.Text("done"))
+        received.await()
+        val turn = TurnCompletion("done", caller, listOf(wait))
+        val recipients = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { turn.pendingRecipients() }
+        assertFalse(recipients.isCompleted)
+        reader.cancelAndJoin()
+        assertEquals(setOf(caller), recipients.await())
     }
 
     @Test
-    fun `notice body never claims to be user input`() {
-        val text = formatSubAgentResults(listOf("结果"))
-        assertFalse(text.contains("用户输入"))
+    fun `one accepted interjection suppresses only its own callers duplicate`() = runTest {
+        val parent = Uuid.random()
+        val ancestor = Uuid.random()
+        val wait = SubAgentHandoff(parent, wait = true)
+        wait.finish(UIMessagePart.Text("done"))
+        val calls = listOf(wait, SubAgentHandoff(parent, false), SubAgentHandoff(ancestor, false))
+        val turn = TurnCompletion("done", parent, calls)
+        assertEquals("done", wait.runCall { wait.awaitReply(1) }.text)
+        assertEquals(setOf(ancestor), turn.pendingRecipients())
+        assertEquals(setOf(parent), TurnCompletion("next", parent, emptyList()).pendingRecipients())
     }
 
     @Test
-    fun `each result is trimmed but inner blank lines survive`() {
-        val text = formatSubAgentResults(listOf("  第一段\n\n第二段  "))
-        assertTrue(text.endsWith("## 1\n第一段\n\n第二段"))
+    fun `stopped without answer is not a timeout`() = runTest {
+        val wait = SubAgentHandoff(Uuid.random(), wait = true)
+        wait.stop()
+        val error = wait.runCall { wait.awaitReply(1) }
+        assertEquals("Sub-agent was stopped or interrupted.", error.text)
+        assertTrue(hasToolError(listOf(error)))
     }
 
     @Test
-    fun `each round of the same sub-agent is told apart`() {
-        val id = Uuid.random()
-        val first = formatSubAgentRoundResult("X", id, 1, "  第一轮的答案  ")
-        val second = formatSubAgentRoundResult("X", id, 2, "第二轮的答案")
-        assertTrue(first.contains("finished round 1"))
-        assertTrue(second.contains("finished round 2"))
-        assertTrue(first.endsWith("第一轮的答案"))
-        assertTrue(second.endsWith("第二轮的答案"))
-        assertFalse(first.contains("its own sub-agents sent back"))
-        assertTrue(second.contains("its own sub-agents sent back"))
+    fun `only final reply text reaches both the waiter and the inbox`() = runTest {
+        val message = UIMessage.assistant("准备调用工具").copy(
+            parts = listOf(
+                UIMessagePart.Text("准备调用工具"),
+                UIMessagePart.Tool("id", "read", "{}", output = listOf(UIMessagePart.Text("工具输出"))),
+                UIMessagePart.Text("过程说明"),
+                UIMessagePart.Notice("通知", "其他任务"),
+                UIMessagePart.Reasoning("推理"),
+                UIMessagePart.Text("    第一段\n\n第二段"),
+                UIMessagePart.Text("末尾\n"),
+            )
+        )
+        val result = subAgentTurnResult(message, failure = null, awaitingApproval = false)
+        val caller = Uuid.random()
+        val wait = SubAgentHandoff(caller, wait = true)
+        wait.finish(result)
+        val turn = TurnCompletion(result.text, caller, listOf(wait))
+        assertEquals("    第一段\n\n第二段\n末尾\n", turn.result)
+        assertEquals(turn.result, wait.runCall { wait.awaitReply(1) }.text)
+        assertFalse(hasToolError(listOf(result)))
+        assertTrue(turn.pendingRecipients().isEmpty())
     }
 
     @Test
-    fun `a nameless sub-agent falls back to its conversation id`() {
-        val id = Uuid.random()
-        val text = formatSubAgentRoundResult("", id, 1, "答案")
-        assertTrue(text.contains(id.toString()))
+    fun `JSON answer is neither re-encoded nor mistaken for a tool error`() {
+        val body = """{"error":"example","ok":false}"""
+        val result = subAgentTurnResult(UIMessage.assistant(body), failure = null, awaitingApproval = false)
+        assertEquals(body, result.text)
+        assertFalse(hasToolError(listOf(result)))
+    }
+
+    @Test
+    fun `failed turn returns only the error and acknowledges it once`() = runTest {
+        val caller = Uuid.random()
+        val wait = SubAgentHandoff(caller, wait = true)
+        val error = "请求失败\n服务不可用"
+        val result = subAgentTurnResult(UIMessage.assistant("未完成"), IllegalStateException(error), false)
+        wait.finish(result)
+        assertEquals(error, wait.runCall { wait.awaitReply(1) }.text)
+        assertTrue(hasToolError(listOf(result)))
+        assertTrue(TurnCompletion(result.text, caller, listOf(wait)).pendingRecipients().isEmpty())
+    }
+
+    @Test
+    fun `approval and missing text never return partial replies or user messages`() {
+        val pending = subAgentTurnResult(UIMessage.assistant("未完成"), failure = null, awaitingApproval = true)
+        assertEquals("Sub-agent is waiting for tool approval.", pending.text)
+        assertTrue(hasToolError(listOf(pending)))
+        val toolOnly = UIMessage.assistant("进度").let { it.copy(parts = it.parts + UIMessagePart.Tool("id", "read", "{}")) }
+        for (message in listOf(null, UIMessage.user("新任务"), UIMessage.assistant("   "), toolOnly)) {
+            val result = subAgentTurnResult(message, failure = null, awaitingApproval = false)
+            assertEquals("Sub-agent returned no text.", result.text)
+            assertTrue(hasToolError(listOf(result)))
+        }
     }
 }

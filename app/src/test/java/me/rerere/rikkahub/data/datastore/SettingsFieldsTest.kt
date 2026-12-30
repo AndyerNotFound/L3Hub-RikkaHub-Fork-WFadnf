@@ -166,9 +166,17 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `sub-agent models survive a preferences round trip`() {
+        val preferences = mutablePreferencesOf(SettingsStore.SUB_AGENT_MODELS to """["${id(1)}","${id(2)}"]""")
+
+        assertEquals(listOf(id(1), id(2)), preferences.toSettings().subAgentModelIds)
+    }
+
+    @Test
     fun `missing keys read as first launch values`() {
         val settings = emptyPreferences().toSettings()
 
+        assertEquals(emptyList<Uuid>(), settings.subAgentModelIds)
         assertEquals(DEFAULT_AUTO_MODEL_ID, settings.chatModelId)
         assertEquals(DEFAULT_AUTO_MODEL_ID, settings.fastModelId)
         assertEquals(DEFAULT_AUTO_MODEL_ID, settings.translateModeId)
@@ -270,6 +278,7 @@ private val SAMPLE = Settings(
         retryErrorCodes = "429,500",
     ),
     favoriteModels = listOf(id(30)),
+    subAgentModelIds = listOf(id(1), id(2)),
     chatModelId = id(1),
     fastModelId = id(2),
     fastModelReasoningLevel = ReasoningLevel.LOW,
@@ -349,9 +358,7 @@ private val SAMPLE = Settings(
     sshServerEnabled = true,
     sshServerPort = 2223,
     sshServerAllowLan = true,
-    subAgentMaxParallel = 4,
     toolMaxParallel = 9,
-    subAgentMaxDepth = 4,
     backupReminderConfig = BackupReminderConfig(enabled = true),
     backupFormat = "FULL",
     sponsorAlertDismissedAt = 7,
@@ -367,6 +374,7 @@ private val STORED_KEYS = setOf(
     "app_lock_enabled",
     "app_lock_timeout_minutes",
     "favorite_models",
+    "sub_agent_models",
     "chat_model",
     "fast_model",
     "fast_model_reasoning_level",
@@ -394,9 +402,7 @@ private val STORED_KEYS = setOf(
     "provider_proxy_passwords",
     "custom_ca_certificates",
     "select_assistant",
-    "sub_agent_max_parallel",
     "tool_max_parallel",
-    "sub_agent_max_depth",
     "assistants",
     "assistant_tags",
     "search_services",

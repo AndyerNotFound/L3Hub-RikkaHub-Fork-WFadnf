@@ -18,7 +18,7 @@ import me.rerere.rikkahub.web.NotFoundException
 /**
  * 会话的加载与接手收尾：从库里读、缺库时按需新建、补上一轮被进程杀掉留下的草稿与思考段。
  *
- * 从 ChatService 拆出，它自己不认识发送、压缩、子代理这些上层逻辑；那边按需经 [withLoaded] 或
+ * 从 ChatService 拆出，它自己不认识发送、压缩这些上层逻辑；那边按需经 [withLoaded] 或
  * [ensureInitialized] 拿到已加载的会话，再在自己的写锁里做事。
  */
 internal class ConversationLifecycle(
@@ -38,21 +38,29 @@ internal class ConversationLifecycle(
         createIfMissing: Boolean = true,
         newConversationAssistantId: Uuid? = null,
         block: suspend (ConversationSession) -> T,
+        newConversationInitializer: (suspend (Conversation) -> Conversation)? = null,
     ): T = sessionManager.withSession(conversationId) { session ->
         session.initialize(
             load = { loadConversation(conversationId) },
             create = {
                 if (!createIfMissing) throw NotFoundException("Conversation not found")
-                newConversation(conversationId, newConversationAssistantId)
+                val base = newConversation(conversationId, newConversationAssistantId)
+                newConversationInitializer?.invoke(base) ?: base
             },
         )
         block(session)
     }
 
-    suspend fun ensureInitialized(session: ConversationSession) {
+    suspend fun ensureInitialized(
+        session: ConversationSession,
+        newConversationInitializer: (suspend (Conversation) -> Conversation)? = null,
+    ) {
         session.initialize(
             load = { loadConversation(session.id) },
-            create = { newConversation(session.id) },
+            create = {
+                val base = newConversation(session.id)
+                newConversationInitializer?.invoke(base) ?: base
+            },
         )
         recoverInterruptedTurn(session)
     }

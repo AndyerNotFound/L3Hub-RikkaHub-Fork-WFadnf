@@ -106,7 +106,7 @@ internal data class TodoReminderUi(
  *
  * [onTodosChange] 非空时开启手动模式：点标记完成/取消完成, 行尾「⋮」改状态、取消或移除,
  * 展开后底部能直接添加一条。写入走和 todo_write 同一个入口, 模型下一轮看到的就是改完的结果。
- * 子代理那张只读卡片传 null。
+ * 只读卡片传 null。
  */
 @Composable
 internal fun ConversationTodoCard(
@@ -470,7 +470,7 @@ private fun TodoRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .weight(1f)
-                // 竖直 padding 不放在 editable 分支里：只读卡片（子代理那张）的行距全靠它撑开，
+                // 竖直 padding 不放在 editable 分支里：只读卡片的行距全靠它撑开，
                 // 少了它 1dp 的 spacedBy 会让整块挤成一团
                 .padding(vertical = 3.dp)
                 .then(

@@ -182,7 +182,7 @@ internal fun ChatInput(
     val overlay = remember(state) { ComposerOverlayState() }
     val moreMenu = remember(state, enabledActions != null) { mutableStateOf(false) }
     val quickMenu = remember(state) { mutableStateOf(false) }
-    val menuOpen = moreMenu.value || quickMenu.value || overlay.panel != null
+    val menuOpen = showReasoningPicker || moreMenu.value || quickMenu.value || overlay.panel != null
     val asr = LocalASRState.current
     val asrState by asr.state.collectAsState()
     val audioInput = chatModel?.inputModalities?.contains(Modality.AUDIO) == true &&
@@ -227,7 +227,7 @@ internal fun ChatInput(
     // 关闭消息队列后，插话用的临时项只会停留几毫秒，别让它闪一下「待发送」。
     // 后台通知由页面单独展示，不能让它影响底部临时消息的显隐。
     val visibleQueue = remember(messageQueue, settings.enableMessageQueue) {
-        val messages = messageQueue.userMessages
+        val messages = messageQueue.messages
         val hideTransient = !settings.enableMessageQueue && !messageQueue.paused &&
             messages.all { it.sentWithoutQueue }
         messageQueue.copy(items = if (hideTransient) emptyList() else messages)
@@ -528,11 +528,26 @@ internal fun ChatInput(
                             if (reasoningSupported) showReasoningPicker = true else onOpenModelList()
                         },
                         model = { expansion ->
-                            ChatInputModelPill(
-                                chatModel,
-                                assistant.reasoningLevel.takeIf { reasoningSupported },
-                                expansion,
-                            )
+                            ComposerMenu(
+                                expanded = showReasoningPicker,
+                                onDismiss = { showReasoningPicker = false },
+                                button = {
+                                    ChatInputModelPill(
+                                        chatModel,
+                                        assistant.reasoningLevel.takeIf { reasoningSupported },
+                                        expansion,
+                                    )
+                                },
+                            ) { afterClose ->
+                                ReasoningMenuContent(
+                                    reasoningLevel = assistant.reasoningLevel,
+                                    onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
+                                    modelName = chatModel?.displayName,
+                                    onOpenModelList = onOpenModelList,
+                                    useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
+                                    afterClose = afterClose,
+                                )
+                            }
                         },
                         quick = { width, last ->
                             QuickMessageButton(
@@ -573,16 +588,6 @@ internal fun ChatInput(
             isEditingReasoning = false
         }
     }
-
-    ReasoningPicker(
-        visible = showReasoningPicker,
-        reasoningLevel = assistant.reasoningLevel,
-        onDismissRequest = { showReasoningPicker = false },
-        onUpdateReasoningLevel = { onUpdateAssistant(assistant.copy(reasoningLevel = it)) },
-        modelName = chatModel?.displayName,
-        onOpenModelList = onOpenModelList,
-        useL3HubStyle = settings.displaySetting.useL3HubReasoningStyle,
-    )
 }
 
 internal fun composerHeadroomPx(topBar: Int, safeTop: Int, gap: Int): Int =

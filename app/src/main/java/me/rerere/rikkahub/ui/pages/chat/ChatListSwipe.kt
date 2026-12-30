@@ -11,14 +11,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 
 internal enum class ChatPageView {
-    Messages, Reading, Map, TaskTree;
+    Messages, Reading, Map;
 
-    val showsPreview: Boolean get() = this == Map || this == TaskTree
+    val showsPreview: Boolean get() = this == Map
 
-    fun back(): ChatPageView = when (this) {
-        TaskTree -> Map
-        Map, Reading, Messages -> Messages
-    }
+    fun back(): ChatPageView = Messages
 }
 
 // 输入栏和消息必须使用同一个图层变换，不能各自启动动画。

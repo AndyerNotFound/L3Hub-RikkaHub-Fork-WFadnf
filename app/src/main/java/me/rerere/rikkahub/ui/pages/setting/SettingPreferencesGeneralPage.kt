@@ -377,21 +377,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
 
             CardGroup(title = { Text(stringResource(R.string.setting_page_agent_settings)) }) {
                 formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_page_agent_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_page_agent_desc)) },
-                    trailingContent = {
-                        CardGroupValue("${settings.subAgentMaxParallel}")
-                    },
-                ) {
-                    NumberSlider(
-                        value = settings.subAgentMaxParallel,
-                        onValueChange = { value ->
-                            vm.updateSettings { it.copy(subAgentMaxParallel = value) }
-                        },
-                        valueRange = 1..4,
-                    )
-                }
-                formItem(
                     headlineContent = { Text(text = stringResource(R.string.setting_page_tool_parallel_title)) },
                     supportingContent = { Text(stringResource(R.string.setting_page_tool_parallel_desc)) },
                     trailingContent = {
@@ -404,21 +389,6 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                             vm.updateSettings { it.copy(toolMaxParallel = value) }
                         },
                         valueRange = 1..12,
-                    )
-                }
-                formItem(
-                    headlineContent = { Text(text = stringResource(R.string.setting_page_agent_depth_title)) },
-                    supportingContent = { Text(stringResource(R.string.setting_page_agent_depth_desc)) },
-                    trailingContent = {
-                        CardGroupValue("${settings.subAgentMaxDepth}")
-                    },
-                ) {
-                    NumberSlider(
-                        value = settings.subAgentMaxDepth,
-                        onValueChange = { value ->
-                            vm.updateSettings { it.copy(subAgentMaxDepth = value) }
-                        },
-                        valueRange = 1..8,
                     )
                 }
             }

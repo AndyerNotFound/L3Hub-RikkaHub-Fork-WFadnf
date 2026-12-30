@@ -51,7 +51,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.ChatRequestPreview
 import me.rerere.rikkahub.data.ai.ChatRequestPreviewInjection
 import me.rerere.rikkahub.data.ai.ChatRequestPreviewTool
-import me.rerere.rikkahub.data.ai.subagent.dispatchableSubAgents
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
@@ -113,14 +112,11 @@ internal fun ConversationDetailsPanel(
             }
         }
     val usableWorkspace = boundWorkspaces.any { it.shellStatus == WorkspaceShellStatus.READY.name }
-    val subAgentDispatchable =
-        dispatchableSubAgents(assistant, settings.assistants).isNotEmpty()
     val toolTags = buildToolTags(
         assistant = assistant,
         model = model,
         mcpServers = mcpServers,
         usableWorkspace = usableWorkspace,
-        subAgentDispatchable = subAgentDispatchable,
     )
 
     val provider = model?.findProvider(settings.providers)
@@ -519,7 +515,6 @@ private fun buildToolTags(
     model: Model?,
     mcpServers: List<Pair<String, Int>>,
     usableWorkspace: Boolean,
-    subAgentDispatchable: Boolean,
 ): List<String> {
     val tags = mutableListOf<String>()
     if (assistant.enableMemory) {
@@ -537,8 +532,6 @@ private fun buildToolTags(
         tags += stringResource(R.string.chat_page_details_tool_workspace, permission)
     }
     assistant.localTools.forEach { option ->
-        // 派发工具还要有可派发的目标，光勾了开关并不生成 dispatch_sub_agent
-        if (option == LocalToolOption.SubAgent && !subAgentDispatchable) return@forEach
         tags += option.displayLabel()
     }
     if (assistant.enableWebSearch && model?.tools?.contains(BuiltInTools.Search) != true) {
@@ -577,8 +570,8 @@ private fun LocalToolOption.displayLabel(): String = stringResource(
         LocalToolOption.ScreenTime -> R.string.assistant_page_local_tools_screen_time_title
         LocalToolOption.Calendar -> R.string.assistant_page_local_tools_calendar_title
         LocalToolOption.ChartDisplay -> R.string.assistant_page_local_tools_chart_display_title
-        LocalToolOption.PhoneUse -> R.string.assistant_page_local_tools_phone_use_title
         LocalToolOption.SubAgent -> R.string.assistant_page_local_tools_sub_agent_title
+        LocalToolOption.PhoneUse -> R.string.assistant_page_local_tools_phone_use_title
         LocalToolOption.Todo -> R.string.assistant_page_local_tools_todo_title
     }
 )

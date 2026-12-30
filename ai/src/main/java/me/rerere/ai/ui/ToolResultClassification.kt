@@ -59,9 +59,9 @@ private val READ_TOOL_NAMES = setOf(
     "text_to_speech",
     "ask_user",
     "todo_write",
-    // 派发类工具回传的是子代理会话 id 与状态，模型没有它就接不上后续
-    "dispatch_sub_agent",
-    "await_sub_agent",
+    // 子代理工具回传的是子会话 id / 状态 / 搜索结果，模型没有它就接不上后续；
+    // 只有会改变子代理运行状态的 send / stop / patch 在下方按参数判 WRITE
+    "review_subagent",
 )
 
 /** 命令类工具：读还是写取决于这条命令本身。 */

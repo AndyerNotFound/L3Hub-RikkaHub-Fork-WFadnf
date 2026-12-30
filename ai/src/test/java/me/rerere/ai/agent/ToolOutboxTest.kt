@@ -145,28 +145,17 @@ class ToolOutboxTest {
     }
 
     @Test
-    fun `step gate never exceeds its permits`() = runTest {
-        val gate = StepGate(maxPermits = { 2 })
-        val release = CompletableDeferred<Unit>()
-        var peak = 0
-
-        coroutineScope {
-            val jobs = (1..4).map {
-                launch {
-                    gate.withPermit {
-                        synchronized(gate) { peak = maxOf(peak, gate.activeCount) }
-                        release.await()
-                    }
-                }
-            }
-            awaitUntil { gate.activeCount == 2 && gate.queuedCount == 2 }
-            assertEquals(2, gate.activeCount)
-
-            release.complete(Unit)
-            jobs.forEach { it.join() }
+    fun `external wait from a write tool does not hold the only slot or the write lock`() = runTest {
+        val outbox = ToolOutbox { 1 }
+        val wait = outbox.submit(readOnly = false, counts = false)
+        wait.awaitStart()
+        try {
+            assertEquals(0, outbox.runningCount)
+            assertEquals("child", outbox.run(readOnly = false) { "child" })
+        } finally {
+            wait.finish()
         }
-
-        assertEquals(2, peak)
-        assertEquals(0, gate.activeCount)
+        assertEquals(0, outbox.runningCount)
+        assertEquals(0, outbox.queuedCount)
     }
 }

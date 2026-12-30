@@ -205,18 +205,6 @@ internal fun AssistantBasicContent(
                     singleLine = true,
                 )
             }
-            switchItem(
-                checked = assistant.isSubAgent,
-                onCheckedChange = {
-                    onUpdate(
-                        assistant.copy(
-                            isSubAgent = it
-                        )
-                    )
-                },
-                headlineContent = { Text(stringResource(R.string.assistant_page_sub_agent)) },
-                supportingContent = { Text(stringResource(R.string.assistant_page_sub_agent_desc)) },
-            )
             // 会话也可以从文件夹继承工作区，不要求助手直接绑定。
             if (workspaces.isNotEmpty() || assistant.allWorkspaceIds.isNotEmpty()) {
                 formItem(

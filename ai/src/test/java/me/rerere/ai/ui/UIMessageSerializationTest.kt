@@ -23,7 +23,7 @@ class UIMessageSerializationTest {
     }
 
     @Test
-    fun `sub agent notice marker survives serialization and defaults to false`() {
+    fun `legacy system notice marker survives serialization and defaults to false`() {
         val notice = UIMessage.user("result").copy(isSubAgentNotice = true)
         assertTrue(Json.decodeFromString<UIMessage>(Json.encodeToString(notice)).isSubAgentNotice)
 

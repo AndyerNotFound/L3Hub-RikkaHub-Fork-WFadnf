@@ -6,11 +6,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,24 +60,12 @@ data class BackgroundShellTask(
     val endedAt: Long? = null,
 )
 
-/** 发给会话收件箱的通知变化, 由 ChatService 转给对应会话; [key] 对应 [QueuedNotice.key] */
-sealed interface BackgroundShellNoticeEvent {
-    val conversationId: Uuid
-    val key: String
-
-    /** 命令自行结束, 或被用户终止 */
-    data class Posted(
-        override val conversationId: Uuid,
-        override val key: String,
-        val notice: UIMessagePart.Notice,
-    ) : BackgroundShellNoticeEvent
-
-    /** 模型已经读到了全部输出或终止了命令, 还没发出的通知不用再发 */
-    data class Withdrawn(
-        override val conversationId: Uuid,
-        override val key: String,
-    ) : BackgroundShellNoticeEvent
-}
+/** 命令只产生一次终态事件；读取日志不向收件箱发撤回事件。 */
+data class BackgroundShellNoticeEvent(
+    val conversationId: Uuid,
+    val key: String,
+    val notice: UIMessagePart.Notice,
+)
 
 /** 一次读取的结果, [output] 为上次读取之后的新输出, 超出上限时跳过了中间的 [skippedBytes] 字节 */
 class BackgroundShellOutput(
@@ -97,7 +84,7 @@ data class BackgroundShellLogTail(
  * AI 在工作区里启动的后台命令, 按会话归属: 模型只能读取和终止自己会话启动的命令。
  *
  * 命令自行结束时把结束通知发到会话收件箱 (见 [ConversationInbox]), 模型不需要轮询;
- * 模型在通知送达前已经读过结果或终止了命令时撤回。
+ * 读取增量日志只推进该命令的字节游标，与完成通知的未读/已读无关。
  *
  * 任务只保存在内存里, 进程随应用进程一起结束, 应用重启后不再存在。
  * 有命令在运行时由 [BackgroundShellForegroundService] 让进程留在前台。
@@ -116,18 +103,18 @@ class BackgroundShellManager(
         @Volatile
         var stoppedByUser = false
 
-        // 只在 readMutex 内读写
+        val readMutex = Mutex()
         var readOffset = 0L
     }
 
     private val handles = ConcurrentHashMap<String, Handle>()
-    private val readMutex = Mutex()
 
     private val _tasks = MutableStateFlow<Map<String, BackgroundShellTask>>(emptyMap())
     val tasks: StateFlow<Map<String, BackgroundShellTask>> = _tasks.asStateFlow()
 
-    private val _noticeEvents = MutableSharedFlow<BackgroundShellNoticeEvent>(extraBufferCapacity = 64)
-    val noticeEvents: SharedFlow<BackgroundShellNoticeEvent> = _noticeEvents.asSharedFlow()
+    // 只有 ChatService 消费。退出线程不挂起，收集器尚未启动或短暂积压时也不能丢终态。
+    private val _noticeEvents = Channel<BackgroundShellNoticeEvent>(Channel.UNLIMITED)
+    val noticeEvents = _noticeEvents.receiveAsFlow()
 
     fun tasksOf(conversationId: Uuid): List<BackgroundShellTask> =
         _tasks.value.values.filter { it.conversationId == conversationId }.sortedBy { it.startedAt }
@@ -176,13 +163,12 @@ class BackgroundShellManager(
         if (waitMillis > 0) {
             withTimeoutOrNull(waitMillis) { handle.exited.await() }
         }
-        return readMutex.withLock {
-            // 先取状态再读日志: 状态已是结束时, 读到的就是全部输出
-            val finished = handle.exited.isCompleted
+        return handle.readMutex.withLock {
+            // 状态先于日志取快照；读日志期间退出，不能拿之前的半截日志配上之后的 EXITED。
+            val snapshot = requireTask(conversationId, id)
+            val finished = snapshot.status != BackgroundShellStatus.RUNNING
             val (output, skipped) = withContext(Dispatchers.IO) { readNewOutput(handle, finished) }
-            // 模型已经读到了全部输出, 结束通知就不用再发了
-            if (finished) withdrawNotice(conversationId, id)
-            BackgroundShellOutput(requireTask(conversationId, id), output, skipped)
+            BackgroundShellOutput(snapshot, output, skipped)
         }
     }
 
@@ -190,8 +176,6 @@ class BackgroundShellManager(
         val handle = requireHandle(conversationId, id)
         terminate(handle)
         withTimeoutOrNull(KILL_EXIT_WAIT_MS) { handle.exited.await() }
-        // 模型自己终止的命令不发结束通知
-        withdrawNotice(conversationId, id)
         return requireTask(conversationId, id)
     }
 
@@ -258,15 +242,15 @@ class BackgroundShellManager(
             ))
         }
         // 结束通知只在这里发出, 内容也在这里定下来, 之后每次请求都原样发送。
-        // 要在标记结束之前发出: 读取输出看到结束后会撤回通知, 撤回必须排在发出之后
+        // 先交给收件箱通道，再唤醒 wait；若终止请求晚于自然退出，不撤回已产生的结果。
         val notice = _tasks.value[id]?.let { task ->
             when {
                 stoppedByUser -> buildStoppedNotice(context, task)
                 killed -> null
                 else -> buildNotice(context, task)
-            }?.let { BackgroundShellNoticeEvent.Posted(task.conversationId, noticeKey(id), it) }
+            }?.let { BackgroundShellNoticeEvent(task.conversationId, noticeKey(id), it) }
         }
-        notice?.let(_noticeEvents::tryEmit)
+        if (notice != null) _noticeEvents.trySend(notice).getOrThrow()
         handle.exited.complete(Unit)
         BackgroundShellForegroundService.release(context, id)
     }
@@ -281,10 +265,6 @@ class BackgroundShellManager(
         val length = if (finished) bytes.size else bytes.completeUtf8Length()
         handle.readOffset = offset + skipped + length
         return bytes.decodeToString(0, length) to skipped
-    }
-
-    private fun withdrawNotice(conversationId: Uuid, id: String) {
-        _noticeEvents.tryEmit(BackgroundShellNoticeEvent.Withdrawn(conversationId, noticeKey(id)))
     }
 
     private fun requireTask(conversationId: Uuid, id: String): BackgroundShellTask =

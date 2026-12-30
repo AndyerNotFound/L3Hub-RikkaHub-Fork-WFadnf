@@ -41,10 +41,12 @@ data class Conversation(
     val workspaceCwds: Map<String, String> = emptyMap(),
     // 所属文件夹（助手内分组），null 表示未归入任何文件夹
     val folderId: Uuid? = null,
-    // 子代理会话：由父会话的 dispatch_sub_agent 工具创建
+    // 子代理会话记录派生它的父会话；历史会话也借此保留工作区继承关系
     val parentConversationId: Uuid? = null,
-    val subAgentTask: String? = null,
-    val subAgentState: String? = null,
+    // 子代理最近一次收到的任务摘要（列 sub_agent_task，无需迁移）
+    val subAgentTask: String = "",
+    // 子代理最近一次运行状态（列 sub_agent_state，无需迁移）
+    val subAgentState: String = "",
     // 会话级任务清单，由 todo_write 工具维护
     val todos: List<TodoItem> = emptyList(),
     // 写下这份清单的消息节点：删掉或重新生成这条消息时清单一起清空

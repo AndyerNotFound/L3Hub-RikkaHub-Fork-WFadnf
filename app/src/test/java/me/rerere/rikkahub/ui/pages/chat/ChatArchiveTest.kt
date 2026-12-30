@@ -72,7 +72,7 @@ class ChatArchiveTest {
             failure.copy(timestamp = 99L),
         )
         fun status(archived: Boolean = false, running: Boolean = false, errors: List<ChatError> = unrelated) =
-            chatStatus(id, archived, running, generationStartedAt = 100L, errors = errors, subAgentFailed = false)
+            chatStatus(id, archived, running, generationStartedAt = 100L, errors = errors)
 
         assertEquals(ChatStatus.Done, status())
         assertEquals(ChatStatus.Failed, status(errors = unrelated + failure))

@@ -21,12 +21,10 @@ import {
 } from "~/components/extended/conversation";
 import { ContextUsageMeter } from "~/components/chat/context-usage-meter";
 import { GuidancePanel } from "~/components/chat/guidance-panel";
-import { SubAgentDialog } from "~/components/chat/subagent-dialog";
 import { ChatInput } from "~/components/input/chat-input";
 import { GuidanceButton } from "~/components/input/guidance-button";
 import { ProviderQuotaBadge } from "~/components/input/provider-quota-badge";
 import { ChatMessage } from "~/components/message/chat-message";
-import { Button } from "~/components/ui/button";
 import { Drawer, DrawerContent } from "~/components/ui/drawer";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { TypingIndicator } from "~/components/ui/typing-indicator";
@@ -60,7 +58,7 @@ import {
   type UIMessagePart,
   isNoticeOnly,
 } from "~/types";
-import { GitBranch, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import Logo from "~/components/logo";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import { useTranslation } from "react-i18next";
@@ -793,7 +791,6 @@ function ConversationsPageInner() {
     useConversationDetail(activeId, updateConversationSummary);
   const { currentModel, currentProvider } = useCurrentModel(detail);
   const guidance = useGuidance(activeId);
-  const [subAgentOpen, setSubAgentOpen] = React.useState(false);
 
   const selectedMessages = React.useMemo(
     () => selectedNodeMessages.map(({ message }) => message),
@@ -1296,19 +1293,6 @@ function ConversationsPageInner() {
               </div>
             ) : null}
           </div>
-          {activeId ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="shrink-0 gap-1.5 rounded-full px-2 text-xs"
-              title={t("subagents.button")}
-              onClick={() => setSubAgentOpen(true)}
-            >
-              <GitBranch className="size-4" />
-              <span className="hidden sm:inline">{t("subagents.button")}</span>
-            </Button>
-          ) : null}
         </div>
 
         {!isMobile ? (
@@ -1340,13 +1324,6 @@ function ConversationsPageInner() {
         ) : (
           chatContent
         )}
-
-        <SubAgentDialog
-          open={subAgentOpen}
-          onOpenChange={setSubAgentOpen}
-          conversationId={activeId}
-          onOpenConversation={handleSelect}
-        />
 
         {isMobile && panel ? (
           <Drawer

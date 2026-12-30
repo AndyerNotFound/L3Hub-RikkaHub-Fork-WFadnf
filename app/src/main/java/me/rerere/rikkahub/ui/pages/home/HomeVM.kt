@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
@@ -53,6 +54,11 @@ internal fun resolveHomeAssistantId(settings: Settings, latestConversationAssist
     return latestConversationAssistantId?.takeIf { it in validIds }
         ?: settings.assistantId.takeIf { it in validIds }
         ?: settings.assistants.firstOrNull()?.id
+}
+
+internal fun sortAssistantsByConversationOrder(assistants: List<Assistant>, orderedIds: List<Uuid>): List<Assistant> {
+    val ranks = orderedIds.withIndex().associate { (index, id) -> id to index }
+    return assistants.sortedBy { ranks[it.id] ?: Int.MAX_VALUE }
 }
 
 internal fun assistantIdsMatchingFilter(assistants: List<Assistant>, filter: HomeFilter): Set<Uuid> =
@@ -103,6 +109,15 @@ class HomeVM(
 
     private val order = settingsStore.settingsFlow.map { it.displaySetting.conversationSortOrder }
         .distinctUntilChanged()
+    internal val assistantOrder: StateFlow<List<Uuid>> = combine(
+        order,
+        filter.map { it.ascending }.distinctUntilChanged(),
+    ) { sortOrder, ascending -> sortOrder to ascending }
+        .distinctUntilChanged()
+        .flatMapLatest { (sortOrder, ascending) ->
+            conversationRepo.getAssistantIdsByConversationOrder(sortOrder, ascending)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val today = MutableStateFlow(LocalDate.now())
     internal fun refreshDay() { today.value = LocalDate.now() }
 
@@ -182,7 +197,7 @@ class HomeVM(
         )
     }.distinctUntilChanged().flatMapLatest { status ->
         conversationRepo.observeUnarchivedOwners(status.ids).map { owners ->
-            status.copy(failed = status.failed + owners.subAgentFailed).byAssistant(owners.owners)
+            status.byAssistant(owners.owners)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 

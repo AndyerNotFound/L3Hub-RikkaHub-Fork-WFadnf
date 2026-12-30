@@ -157,7 +157,7 @@ internal fun FloatingBarItem.label(): String = stringResource(
         FloatingBarItem.PROVIDERS -> R.string.setting_page_providers
         FloatingBarItem.READING -> R.string.chat_reading_mode
         FloatingBarItem.EXPORT -> R.string.export_title
-        FloatingBarItem.TASK_TREE -> R.string.chat_task_tree_button
+        FloatingBarItem.TASK_TREE -> R.string.chat_page_conversation_map
         FloatingBarItem.MAP -> R.string.chat_page_conversation_map
         FloatingBarItem.NOTICES -> R.string.chat_notice_list
         FloatingBarItem.MCP -> R.string.setting_page_mcp

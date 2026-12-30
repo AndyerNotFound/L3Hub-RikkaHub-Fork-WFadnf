@@ -22,13 +22,13 @@ data class QueuedMessage(
     val parts: List<UIMessagePart>,
     val answer: Boolean = true,
     val isEditing: Boolean = false,
-    // 系统自动生成的通知（后台子代理回投），不是用户输入
-    val notice: Boolean = false,
     // 关闭消息队列时提交的消息：只在收件箱里过渡到派发，界面别把它当成「排队中」。
     // 它照样可能碰上等审批，由 dispatchInbox 在关闭队列时整体放行（新一轮开头会取消待审批的工具）
     val sentWithoutQueue: Boolean = false,
     // Optional in-memory observer; null result means the queued message was withdrawn.
     val reply: CompletableDeferred<String?>? = null,
+    /** 由子代理运行时写入的追踪标签：标识这条输入属于哪次工具调用，用于同步等待与通知去重 */
+    val originTag: String? = null,
 ) : InboxItem
 
 /**
@@ -42,16 +42,22 @@ data class QueuedNotice(
     override val id: Uuid = Uuid.random(),
     val key: String,
     val notice: UIMessagePart.Notice,
-    /** 事件来源：后台命令、子代理回传等，界面据此分组 */
+    /** 事件来源，仅用于识别运行时通知类型 */
     val origin: NoticeOrigin = NoticeOrigin.RUNTIME,
 ) : InboxItem
+
+/** 重试、裸续跑可以共享同一个 user 消息，不能用会话 ID 或用户轮数去重。 */
+internal fun subAgentNoticeKey(childConversationId: Uuid, turnId: Uuid): String =
+    "sub_agent:$childConversationId:$turnId"
+
+internal enum class ResultReadState { UNREAD, READ }
 
 /** 收件箱事件的来源，只用于展示与统计，不参与排序 */
 enum class NoticeOrigin {
     /** 后台命令结束 */
     BACKGROUND_SHELL,
 
-    /** 子代理回传 */
+    /** 子代理任务回传 */
     SUB_AGENT,
 
     /** 其它运行时事件 */
@@ -65,7 +71,6 @@ data class InboxState(
     val guidances: List<Guidance> = emptyList(),
 ) {
     val messages: List<QueuedMessage> get() = items.filterIsInstance<QueuedMessage>()
-    val userMessages: List<QueuedMessage> get() = messages.filterNot { it.notice }
     val notices: List<QueuedNotice> get() = items.filterIsInstance<QueuedNotice>()
 }
 
@@ -101,13 +106,37 @@ class ConversationInbox {
     private val mutableState = MutableStateFlow(InboxState())
     val state = mutableState.asStateFlow()
 
+    // 同一个监视器串行化占用、入箱、取件与标记。只留结果键，不在会话历史之外再缓存正文。
+    private val toolBlocks = mutableSetOf<Any>()
+    private val resultStates = mutableMapOf<String, ResultReadState>()
+
+    /** 只挡自动派发，不持锁执行工具、不拦生产者、不改变用户 pause/resume。重复归还安全。 */
+    @Synchronized
+    internal fun blockForTools(): AutoCloseable {
+        val token = Any()
+        toolBlocks.add(token)
+        return AutoCloseable { synchronized(this) { toolBlocks.remove(token) } }
+    }
+
+    @Synchronized
+    internal fun resultReadState(key: String): ResultReadState? = resultStates[key]
+
+    /** 一个任务的一次终态只投递一次；同一结果的重放不能覆盖未读或复活已读。 */
+    @Synchronized
+    internal fun postResult(key: String, notice: UIMessagePart.Notice, origin: NoticeOrigin): Boolean {
+        if (key in resultStates) return false
+        resultStates[key] = ResultReadState.UNREAD
+        post(key, notice, origin)
+        return true
+    }
+
     @Synchronized
     fun enqueue(
         parts: List<UIMessagePart>,
         answer: Boolean = true,
         reply: CompletableDeferred<String?>? = null,
-        notice: Boolean = false,
         sentWithoutQueue: Boolean = false,
+        originTag: String? = null,
     ) {
         if (parts.isEmptyInputMessage()) {
             reply?.complete(null)
@@ -118,18 +147,28 @@ class ConversationInbox {
                 parts = parts.toList(),
                 answer = answer,
                 reply = reply,
-                notice = notice,
                 sentWithoutQueue = sentWithoutQueue,
+                originTag = originTag,
             ),
         )
     }
 
     /** 插话用：插到队首，生成任务结束后第一个被派发 */
     @Synchronized
-    fun enqueueFirst(parts: List<UIMessagePart>, answer: Boolean = true, notice: Boolean = false) {
-        if (parts.isEmptyInputMessage()) return
+    fun enqueueFirst(
+        parts: List<UIMessagePart>,
+        answer: Boolean = true,
+        reply: CompletableDeferred<String?>? = null,
+        originTag: String? = null,
+    ) {
+        if (parts.isEmptyInputMessage()) {
+            reply?.complete(null)
+            return
+        }
         mutableState.value = state.value.copy(
-            items = listOf(QueuedMessage(parts = parts.toList(), answer = answer, notice = notice)) + state.value.items,
+            items = listOf(
+                QueuedMessage(parts = parts.toList(), answer = answer, reply = reply, originTag = originTag)
+            ) + state.value.items,
         )
     }
 
@@ -152,8 +191,20 @@ class ConversationInbox {
     /** 撤回还没发出的通知；已经发出的不受影响 */
     @Synchronized
     fun withdraw(key: String) {
+        forgetPendingResult(key)
         mutableState.value = state.value.copy(
             items = state.value.items.filterNot { it is QueuedNotice && it.key == key },
+        )
+    }
+
+    /** 按前缀撤回还没发出的通知（例如 stop/interrupt 时清掉还没被消费的子代理插话通知） */
+    @Synchronized
+    fun withdrawByPrefix(prefix: String) {
+        val matches = state.value.notices.filter { it.key.startsWith(prefix) }
+        if (matches.isEmpty()) return
+        matches.forEach { forgetPendingResult(it.key) }
+        mutableState.value = state.value.copy(
+            items = state.value.items.filterNot { it is QueuedNotice && it.key.startsWith(prefix) },
         )
     }
 
@@ -164,7 +215,7 @@ class ConversationInbox {
     @Synchronized
     fun takeNext(): InboxTurn? {
         val current = state.value
-        if (current.paused) return null
+        if (current.paused || toolBlocks.isNotEmpty()) return null
         val head = current.messages.firstOrNull()
         if (head != null && !head.isEditing) {
             mutableState.value = current.copy(items = current.items.filterNot { it.id == head.id })
@@ -175,12 +226,39 @@ class ConversationInbox {
 
     /** 取出全部通知，按放入顺序；不受暂停影响 */
     @Synchronized
-    fun takeNotices(): List<UIMessagePart.Notice> {
+    fun takeNotices(): List<UIMessagePart.Notice> = takeNoticesWithKeys().map { it.notice }
+
+    /** 唯一自动读取入口。takeNext 只是调度探测，回读走原始会话/日志，均不消费结果。 */
+    @Synchronized
+    fun takeNoticesWithKeys(): List<QueuedNotice> {
+        if (toolBlocks.isNotEmpty()) return emptyList()
         val current = state.value
         val notices = current.notices
         if (notices.isEmpty()) return emptyList()
+        val taken = notices.filter { item ->
+            when (resultStates[item.key]) {
+                null -> true // 普通通知、父代理插话等不参与结果去重
+                ResultReadState.READ -> false
+                ResultReadState.UNREAD -> {
+                    resultStates[item.key] = ResultReadState.READ
+                    true
+                }
+            }
+        }
         mutableState.value = current.copy(items = current.items.filterNot { it is QueuedNotice })
-        return notices.map { it.notice }
+        return taken
+    }
+
+    /** 归档、删除等丢弃路径不是模型读取，不能把未投递的结果标成已读。 */
+    @Synchronized
+    internal fun discardNotices() {
+        val current = state.value
+        current.notices.forEach { forgetPendingResult(it.key) }
+        mutableState.value = current.copy(items = current.items.filterNot { it is QueuedNotice })
+    }
+
+    private fun forgetPendingResult(key: String) {
+        if (resultStates[key] == ResultReadState.UNREAD) resultStates.remove(key)
     }
 
     /** 加入一条引导；单轮和多轮的区别只在取出时 */
@@ -237,7 +315,7 @@ class ConversationInbox {
     @Synchronized
     fun moveMessage(fromId: Uuid, toId: Uuid): Boolean {
         val current = state.value
-        val messages = current.userMessages.toMutableList()
+        val messages = current.messages.toMutableList()
         val from = messages.indexOfFirst { it.id == fromId }
         val to = messages.indexOfFirst { it.id == toId }
         if (from < 0 || to < 0 || from == to) return false
@@ -245,7 +323,7 @@ class ConversationInbox {
         messages.add(to, messages.removeAt(from))
         val ordered = messages.iterator()
         mutableState.value = current.copy(items = current.items.map {
-            if (it is QueuedMessage && !it.notice) ordered.next() else it
+            if (it is QueuedMessage) ordered.next() else it
         })
         return true
     }
@@ -253,6 +331,7 @@ class ConversationInbox {
     @Synchronized
     fun remove(id: Uuid): InboxItem? {
         val removed = state.value.items.find { it.id == id } ?: return null
+        if (removed is QueuedNotice) forgetPendingResult(removed.key)
         mutableState.value = state.value.copy(items = state.value.items.filterNot { it.id == id })
         (removed as? QueuedMessage)?.reply?.complete(null)
         return removed

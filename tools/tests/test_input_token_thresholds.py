@@ -42,15 +42,13 @@ class InputTokenThresholdsTest(unittest.TestCase):
             service,
         )
 
-    def test_session_and_sub_agent_send_gates_share_checkpoint_aware_input(self):
-        for path in ("service/SessionLimits.kt", "service/SubAgentGateway.kt"):
-            with self.subTest(path=path):
-                source = (APP / path).read_text(encoding="utf-8")
-                self.assertIn(
-                    "isContextLimitReached(conversation.lastContextTokens(), model?.maxContextTokens)",
-                    source,
-                )
-                self.assertNotIn("promptTokens +", source)
+    def test_session_send_gate_uses_checkpoint_aware_input(self):
+        source = (APP / "service/SessionLimits.kt").read_text(encoding="utf-8")
+        self.assertIn(
+            "isContextLimitReached(conversation.lastContextTokens(), model?.maxContextTokens)",
+            source,
+        )
+        self.assertNotIn("promptTokens +", source)
 
     def test_existing_MAX_field_and_values_are_kept_for_saved_settings(self):
         model = (AI / "provider/Model.kt").read_text(encoding="utf-8")

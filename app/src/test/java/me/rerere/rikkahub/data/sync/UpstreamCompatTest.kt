@@ -78,6 +78,15 @@ class UpstreamCompatTest {
     }
 
     @Test
+    fun `keeps sub-agent models as an unknown key the original can ignore`() {
+        val json = downgrade("""{"subAgentModelIds":["00000000-0000-0000-0000-000000000001"]}""")
+        assertEquals(
+            "00000000-0000-0000-0000-000000000001",
+            json["subAgentModelIds"]!!.jsonArray.single().jsonPrimitive.content,
+        )
+    }
+
+    @Test
     fun `replaces video avatars with the empty one`() {
         val assistants = downgrade(settings)["assistants"]!!.jsonArray
         assertEquals(

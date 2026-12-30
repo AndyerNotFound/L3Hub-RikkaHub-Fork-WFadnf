@@ -68,9 +68,9 @@ internal fun MessageQueueSheet(
     // 收起动画期间消息可能已经被删除或编辑完，用最后一份非空内容把退场演完
     var shownState by remember { mutableStateOf(state) }
     LaunchedEffect(state) {
-        if (state.userMessages.isNotEmpty()) shownState = state
+        if (state.messages.isNotEmpty()) shownState = state
     }
-    val messages = shownState.userMessages
+    val messages = shownState.messages
     val editing = messages.any { it.isEditing }
     if (messages.isEmpty()) {
         LaunchedEffect(Unit) { onDismiss() }
@@ -89,8 +89,8 @@ internal fun MessageQueueSheet(
             }
         }
     }
-    LaunchedEffect(state.userMessages.isEmpty()) {
-        if (state.userMessages.isEmpty()) hideThen(null)
+    LaunchedEffect(state.messages.isEmpty()) {
+        if (state.messages.isEmpty()) hideThen(null)
     }
     val list = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(list) { from, to ->

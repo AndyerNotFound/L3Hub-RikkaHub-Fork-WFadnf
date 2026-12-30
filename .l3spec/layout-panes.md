@@ -2,7 +2,7 @@
 
 用于把 Android Compose 界面复刻成 HTML 原型。所有数值取自代码里的字面量；代码里没有的东西写「代码中未定义」，凭推理补的标「推测」。
 
-取证范围（全部只读）：`RouteActivity.kt`、`ui/pages/chat/{ChatPage,ChatTopBar,ChatList,ChatListOverlays,ChatEmptyState,ChatDrawer,ChatSidePanel,ChatPaneHost,ChatWorkspaceFilesPane,ChatWorkspaceTerminalPane,ChatPickerSheets,ChatSelection,ChatConversationStatusPane,ConversationDetailsPanel,ToolDetailSidePanel,SubAgentTaskSheet,SubAgentConversationWindow,Background,MeshGradientBackground}.kt`、`ui/pages/setting/SettingRail.kt`、`ui/navigation/StackHost.kt`、`ui/theme/{MotionSpecs,MotionEasing}.kt`、`ui/components/ai/{ChatInput,ChatFloatingBar}.kt`、`ui/components/ui/ColumnResizeHandle.kt`、`ui/components/message/ChatMessageSubAgentNotice.kt`、`app/src/main/res/values-zh/strings.xml`（简体中文资源；仓库里没有 `values-zh-rCN`，简中值在 `values-zh`）。
+取证范围（全部只读）：`RouteActivity.kt`、`ui/pages/chat/{ChatPage,ChatTopBar,ChatList,ChatListOverlays,ChatEmptyState,ChatDrawer,ChatSidePanel,ChatPaneHost,ChatWorkspaceFilesPane,ChatWorkspaceTerminalPane,ChatPickerSheets,ChatSelection,ChatConversationStatusPane,ConversationDetailsPanel,ToolDetailSidePanel,Background,MeshGradientBackground}.kt`、`ui/pages/setting/SettingRail.kt`、`ui/navigation/StackHost.kt`、`ui/theme/{MotionSpecs,MotionEasing}.kt`、`ui/components/ai/{ChatInput,ChatFloatingBar}.kt`、`ui/components/ui/ColumnResizeHandle.kt`、`app/src/main/res/values-zh/strings.xml`（简体中文资源；仓库里没有 `values-zh-rCN`，简中值在 `values-zh`）。
 
 ---
 
@@ -64,7 +64,7 @@
 
 【尺寸/阈值】
 - 顶栏：按钮 `45.dp`，图标 `22.5.dp`，按钮间距 `6.dp`，无标题时标题位留给会话胶囊（高 45dp）。
-- 顶栏内容随三栏变化：`threePane = true` 时标题位不画模型/文件夹胶囊，右侧胶囊里只剩「新建 + 更多」，详情与任务树入口被右栏标签页取代。
+- 顶栏内容随三栏变化：`threePane = true` 时标题位不画模型/文件夹胶囊，右侧胶囊里只剩「新建 + 更多」，详情入口被右栏标签页取代。
 - 消息列表内边距：水平 `adaptiveHorizontalPaddingValue(16.dp)`，垂直上 16dp、下 `32.dp + innerPadding.bottom`；列表尾部有一个 `5.dp` 的 `ScrollBottomKey` 占位项用于「滚到底」定位。
 - 输入区外层：水平 `adaptiveHorizontalPadding(8.dp)`，底部 `8.dp + liftedBy`，列间距 `8.dp`；Ime inset 由 `imePadding().navigationBarsPadding()` 承担，空会话时改成只 `navigationBarsPadding()`（键盘位移交给页面绘制期平移）。
 
@@ -72,11 +72,11 @@
 
 ### 2.2 顶栏内部顺序
 
-【结构】`TopBar` = 导航位（菜单按钮）→ 标题位（会话文件夹胶囊 + 模型图标，仅非三栏）→ 右侧胶囊（详情 / 任务树 / 新建 / 更多，横屏时去掉前两个，中间用细分割线隔开）。下方可选 `ChatQuotaStrip`（折叠条）。
+【结构】`TopBar` = 导航位（菜单按钮）→ 标题位（会话文件夹胶囊 + 模型图标，仅非三栏）→ 右侧胶囊（详情 / 新建 / 更多，横屏时去掉详情，中间用细分割线隔开）。下方可选 `ChatQuotaStrip`（折叠条）。
 
 【尺寸/阈值】胶囊高 `45.dp`；`LocalFullWidthComponents` 打开时导航按钮形状从 `CircleShape` 变 `RoundedCornerShape(0.dp)`。
 
-【文案】详情按钮「详情」；任务树按钮「任务树」；更多「更多选项」；会话菜单三项「对话地图 / 导出 / 删除」（空会话时整组置灰）；文件夹选单标题「会话文件夹」，未归类「未归类」，空态「暂无文件夹」，末尾「新建文件夹」。
+【文案】详情按钮「详情」；更多「更多选项」；会话菜单三项「对话地图 / 导出 / 删除」（空会话时整组置灰）；文件夹选单标题「会话文件夹」，未归类「未归类」，空态「暂无文件夹」，末尾「新建文件夹」。
 
 【触发】`showCapsuleBackground = 列表可以向上滚` —— 滚到标题栏下面时胶囊才铺背景，页面顶部时按钮直接浮在背景上。
 
@@ -158,13 +158,13 @@
 
 【尺寸/阈值】行 `padding(start 8.dp, end 4.dp, top 6.dp)`；`edgePadding = 0.dp`、`minTabWidth = 104.dp`；Tab `height 38.dp`、`widthIn(104.dp, 200.dp)`，内部 `padding(start 14.dp, end 2.dp)`、间距 `2.dp`；关闭按钮 `28.dp`、图标 `14.dp`；「+」按钮 `40.dp`、图标 `20.dp`。菜单里已打开的 pane 带勾（`Tick01`，18dp）。
 
-【文案】10 个 pane 的标题：「详情、任务树、本轮改动、清单与引导、用量、附件与工具、工作区文件、工作区终端、模型、后台任务」；关闭标签 `contentDescription = "关闭标签页"`，「+」`contentDescription = "新建标签页"`。
+【文案】9 个 pane 的标题：「详情、本轮改动、清单与引导、用量、附件与工具、工作区文件、工作区终端、模型、后台任务」；关闭标签 `contentDescription = "关闭标签页"`，「+」`contentDescription = "新建标签页"`。
 
 【触发】标签顺序 = 打开顺序；默认只开 `Details` 且选中它；关掉当前标签后落到剩下的最后一个。收起方式只有两个：标签上的 ×，或点「+」菜单切走 —— 面板不是模态的，点聊天区不会收起。
 
 ### 3.3 空标签页
 
-【结构】竖排：标题 → 说明 → 10 个可直接打开的卡片。
+【结构】竖排：标题 → 说明 → 9 个可直接打开的卡片。
 
 【尺寸/阈值】`padding(h16, v12)`，间距 `8.dp`；卡片 `RoundedCornerShape(16.dp)` + `surfaceContainerHigh`，内文 `padding(h16, v12)`。
 
@@ -179,8 +179,6 @@
 【尺寸/阈值】节内标签列宽 `DetailsLabelWidth = 52.dp`；竖屏浮层形态下宽 `fillMaxWidth - 24dp`、高 `screenHeight × 0.75`、圆角 22dp、玻璃下限 0.88f；右栏形态下无底板、无标题行。
 【文案】`会话详情`、`会话`、`助手`、`模型`、`推理`、`上下文`、`消息`（`%d 条消息`）、`工作区`、`未绑定工作区`、`由文件夹「%1$s」接管`、`由会话文件夹接管`、`工具`、`未启用工具`、`工具定义`、`未注册工具`、`工具说明`、`无工具说明`、`当前提示词`、`%1$s 字符`、`无系统提示词`、`提示注入`、`未触发注入`、`无模型`、上下文格式 `%1$s / %2$s`；收起按钮 `contentDescription = "收起详情"`（右栏形态换成「关闭」）。
 【触发】选中该标签；或竖屏点顶栏「详情」（顶栏按钮同时提亮）。
-
-**任务树 `TaskTree`**（= `SubAgentTaskTree(showTitle = false)`）→ 见第 4 节。
 
 **本轮改动 `Changes`**（= `TurnChangesPane`）
 【结构】`EditedFilesList(initiallyExpanded = true, isLastMessage = true)`，外层 `verticalScroll`。
@@ -236,57 +234,9 @@
 | 详情 | 顶栏下方展开浮层 | 高 `screenHeight × 0.75`，水平 12dp 内边距，圆角 22dp |
 | 用量 | `SaltModalSheet` | 水平 20dp，底部 24dp |
 | 附件与工具 | `SaltModalSheet` | 内容自适应 |
-| 任务树 | `SubAgentTaskSheet` | 见第 4 节 |
 | 模型 | `ModelListSheet` | 组件默认 |
 | 后台任务 | `BackgroundTasksSheet` | 组件默认 |
 | 工作区文件 / 工作区终端 / 本轮改动 / 清单与引导 | 无竖屏入口（文件、终端从输入区与悬浮栏进整页；改动行与清单卡留在消息与输入区里） | — |
-
----
-
-## 4. 子代理
-
-### 4.1 任务树（右栏标签页 / 竖屏任务树弹层）
-
-【结构】`SubAgentTaskTree` = 可选标题行 + 左右两列：左列平铺的代理关系（按 `depth` 缩进），中间 1dp 分隔线，右列选中代理的详情。
-
-【尺寸/阈值】
-- 弹层形态：主体高度 `min(560.dp, screenHeightDp × 0.75)`，再加标题行 `TaskTreeTitleHeight = 40.dp`；标题 `titleMedium` + `padding(h20, v8)`。
-- 左列：`LazyColumn(width 140.dp)`，`contentPadding(h8, v8)`，行间距 `4.dp`。
-- 代理行：`RoundedCornerShape(10.dp)`，选中 `primaryContainer`、否则 `surfaceContainerLow`；内 padding `start = 8.dp + depth × 10.dp`、`end 6.dp`、`top/bottom 6.dp`，行内间距 `2.dp`；状态圆点 `6.dp` + 间隔 `4.dp`；第一行是助手名（`labelMedium`，空则退回会话标题，再空则 `?`），第二行是会话标题或子代理任务（`labelSmall`，最多 2 行）。
-- 右列详情：`LazyColumn(contentPadding 12.dp, spacedBy 8.dp)`；头部 = 助手名（`titleSmall`）+ 「第 %1$d 代」+ 状态徽章；标题 `bodySmall` 3 行；子代理才有「打开会话」一行；`任务` 用 `CodeBlock(maxLines = 10)`；有 todos 时插 `ConversationTodoCard(initiallyExpanded = true)`；`工具调用 · N` 分节；工具行卡片圆角 `10dp`、`padding(h10, v8)`、间距 `6.dp`、工具图标 `14.dp`、名字等宽 `labelMedium`、状态 `labelSmall`、展开箭头 `12.dp`；展开后输入最多 12 行、输出最多 16 行（`11sp / lineHeight 15sp`，超出显示「展开 / 收起」）。
-- 树深上限 `MAX_TREE_DEPTH = 6`；树里跑着任务或主会话在生成时每 `1000ms` 轮询一次，否则停。
-
-【文案】`任务树`、空态「暂无子代理任务。请在助手的本地工具中开启「派发子代理」，并将另一助手设为子代理」、`打开会话`、`任务`、`工具调用`、`无工具调用`、`第 %1$d 代`、`展开`、`收起`、`进行中`、`已完成`、`失败`。
-
-【状态色】
-- 任务树（`AgentRow` 圆点 / `StateBadge`）：`running → primary`、`completed → tertiary`、`failed → error`、其他 `→ outline`。
-- 子代理小窗（`StateDot`）：`running → tertiary`、`completed → primary`、`failed → error`，其他 `outline`。两处 running/completed 的取色是反的，复刻时如需一致要单独决定（代码现状如此）。
-
-【触发】横屏由右栏「任务树」标签进入（顶栏按钮在横屏隐藏）；竖屏由顶栏「任务树」按钮打开 `SubAgentTaskSheet`。
-
-### 4.2 子代理会话小窗
-
-【结构】`AnimatedDialog(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)`：全屏遮罩 + 从屏幕顶部滑下的面板（贴顶、只给下缘圆角）。
-
-【尺寸/阈值】面板 `fillMaxWidth()` + `fillMaxHeight(0.62f)`，圆角 `bottomStart/bottomEnd 24.dp`，`surfaceContainerLow`，`tonalElevation 3.dp`；遮罩 `scrim alpha 0.32f`；进入/退出动画固定 `180ms`（`rememberFixedSpec`），退出先播完再移除（`delay(180)`）；跑动中的会话每 `1200ms` 刷新一次，结束即停。头部：标题 `titleSmall` 1 行 + 「打开完整会话」`labelSmall`（primary）+ 状态点 `8.dp` + 关闭图标 `20.dp`（左内边距 8dp）；下方 1dp 分割线（`outlineVariant 0.4f`）；正文只读 `LazyColumn(padding 8dp, spacedBy 6dp)`，消息按 `ChatMessage` 渲染（无回调）。
-
-【文案】`打开完整会话`、`正在读取会话…`、`这个会话已不存在`、关闭 `contentDescription = "关闭"`。
-
-【触发】任务树右列点「打开会话」；内部的「打开完整会话」关掉小窗并导航到该会话。
-
-### 4.3 子代理结果通知（列表内的一条消息）
-
-【结构】标题行（`AiBrain01` 图标 14dp + 「子代理任务完成」+ 「系统自动回传」+ 展开箭头 16dp）+ 可折叠正文卡片（`surfaceContainerLow`，`shapes.medium`，内 padding `h12/v10`，Markdown 渲染）。长按标题行弹出小菜单。
-
-【尺寸/阈值】标题行 `padding(h12, v2)`、间距 `6.dp`；菜单 `widthIn(172.dp, 220.dp)`，从 `0.88f` 缩放展开，`tonalElevation 3.dp`、`shadowElevation 8.dp`，外边距 `8.dp`；菜单项 `padding(h16, v14)`、间距 `12.dp`、图标 `20.dp`。编辑对话框输入框 `heightIn(120.dp, 320.dp)`。
-
-【文案】`子代理任务完成`、`系统自动回传`、`编辑内容`、`编辑子代理结果`、`删除`。
-
-【触发】后台子代理跑完自动回投；无编辑/删除回调时整条只读、不给长按。
-
-### 4.4 字段说明（重要）
-
-【结论】上述子代理界面里**没有「模型」和「耗时」字段**：树里用「助手名 + 第 N 代」标识执行者，没有模型名，也没有时长或 token 统计；小窗只有标题、状态点、只读消息流。若 HTML 原型要展示模型/耗时，属于**新增设计**，不是复刻（代码中未定义）。
 
 ---
 
@@ -319,7 +269,6 @@
 | 消息跳转按钮 | `slideInHorizontally / slideOutHorizontally` | `spatialSpec`，`±it × 2` |
 | 详情浮层（竖屏） | `expandVertically(Top) + fadeIn` / `shrinkVertically(Top) + fadeOut` | 尺寸用 `spatialSpec`，透明度用 `effectsSpec` |
 | 工具详情侧滑面板 | 遮罩 `fadeIn/fadeOut(effectsSpec)`；面板 `slideInHorizontally(spatialSpec) + fadeIn(effectsSpec)` | 进出同参 |
-| 子代理小窗 | `slideInVertically / slideOutVertically` | 固定 `180ms`，`initialOffsetY = -it`（从上方进来） |
 | 限额看板 / 后台任务弹层 | Material3 内置（读 `MaterialTheme.motionScheme`） | 随动画档位切换 |
 
 【档位到 MotionScheme 的映射】`SYSTEM → MotionScheme.expressive()`（Compose Material3 自带，数值不在本仓库）；`FAST → spring(damping 0.9, stiffness 900)` / `effects tween 120ms`；`GENTLE → spring(damping 0.8, stiffness 220)` / `effects tween 320ms`（`slowSpatial` 分别为 `0.95/1400` 与 `0.75/150`）。

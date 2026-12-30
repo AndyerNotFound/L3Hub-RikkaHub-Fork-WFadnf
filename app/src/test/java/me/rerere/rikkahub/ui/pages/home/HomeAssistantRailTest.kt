@@ -159,6 +159,16 @@ class HomeAssistantRailTest {
     }
 
     @Test
+    fun assistantsFollowConversationOrderAndKeepUnusedAssistantsAtTheEnd() {
+        val third = Assistant(name = "Gamma")
+
+        assertEquals(
+            listOf(second, first, third),
+            sortAssistantsByConversationOrder(listOf(first, second, third), listOf(second.id, first.id)),
+        )
+    }
+
+    @Test
     fun tagSelectionAndAssistantSelectionAreCombined() {
         val tagId = Uuid.random()
         val tagged = first.copy(tags = listOf(tagId))

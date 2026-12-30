@@ -4,9 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -19,7 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -32,17 +36,22 @@ import me.rerere.hugeicons.stroke.AiBrain01
 import me.rerere.hugeicons.stroke.AiEditing
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.BubbleChat
+import me.rerere.hugeicons.stroke.Flowchart01
 import me.rerere.hugeicons.stroke.ScanText
 import me.rerere.hugeicons.stroke.Translate
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
+import me.rerere.rikkahub.ui.components.ai.ModelMultiListSheet
 import me.rerere.rikkahub.ui.components.ai.ReasoningButton
 import me.rerere.rikkahub.ui.components.ai.modelSettingItem
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.NumberSlider
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
@@ -50,6 +59,8 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
 import org.koin.androidx.compose.koinViewModel
+
+private const val DisplayedSubAgentIcons = 4
 
 private enum class ModelSettingTab(
     override val icon: ImageVector,
@@ -152,6 +163,11 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
         types = setOf(ModelType.CHAT, ModelType.OCR),
+    )
+    val subAgentModels = rememberModelListState(
+        modelId = null,
+        providers = settings.providers,
+        type = ModelType.CHAT,
     )
 
     LazyColumn(
@@ -258,6 +274,56 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
             }
         }
         item {
+            val containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            val selectedSubAgentModels = settings.subAgentModelIds.mapNotNull { modelId ->
+                settings.providers.findModelById(modelId)
+            }
+            CardGroup {
+                item(
+                    onClick = { subAgentModels.open() },
+                    leadingContent = {
+                        CardGroupIcon(
+                            icon = HugeIcons.Flowchart01,
+                            containerColor = containerColor,
+                            contentColor = contentColor,
+                        )
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_sub_agent_models)) },
+                    supportingContent = { Text(stringResource(R.string.setting_model_page_sub_agent_models_desc)) },
+                    trailingContent = {
+                        if (selectedSubAgentModels.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.setting_model_page_sub_agent_models_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                selectedSubAgentModels.take(DisplayedSubAgentIcons).forEach { model ->
+                                    AutoAIIcon(
+                                        name = model.modelId,
+                                        modifier = Modifier.size(28.dp),
+                                        color = Color.Transparent,
+                                    )
+                                }
+                                if (selectedSubAgentModels.size > DisplayedSubAgentIcons) {
+                                    Text(
+                                        text = "+${selectedSubAgentModels.size - DisplayedSubAgentIcons}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        item {
             val containerColor = MaterialTheme.colorScheme.secondaryContainer
             val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             // 只在明确选了一个看不了图的模型时提示；没配过 OCR 模型属于正常情况
@@ -325,4 +391,16 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     ModelListSheet(state = ocrModel) {
         vm.updateSettings { latest -> latest.copy(ocrModelId = it.id) }
     }
+    ModelMultiListSheet(
+        state = subAgentModels,
+        selectedModelIds = settings.subAgentModelIds.toSet(),
+        onSelectionChange = { selected ->
+            // 保留选择顺序：已有项维持原位，新勾选的按选择结果追加。
+            vm.updateSettings { latest ->
+                val ordered = latest.subAgentModelIds.filter { it in selected }
+                    .let { kept -> kept + selected.filter { it !in kept } }
+                latest.copy(subAgentModelIds = ordered)
+            }
+        },
+    )
 }

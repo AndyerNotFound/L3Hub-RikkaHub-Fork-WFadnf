@@ -38,17 +38,12 @@ data class AgentRequest(
      */
     val toolOutbox: ToolOutbox? = null,
     /**
-     * 全 APP 共用的模型请求闸门（「同时运行的代理数」）。只包住请求模型这一段，
-     * 不包工具执行，否则父代理等子代理时会一直占着名额。
-     */
-    val stepLimiter: StepLimiter? = null,
-    /** 这个代理属于哪条通道：用户会话是主通道，子代理是子通道 */
-    val lane: AgentLane = AgentLane.PRIMARY,
-    /**
      * 已完成工具的同步检查点。结果收集器先记录再发事件；调用方在取消后的 finally 合并它，
      * 不依赖 flowOn 缓冲中的 MessageUpdated 一定能送达。这里只保存结果，不重放工具。
      */
     val toolResultCheckpoint: ToolResultCheckpoint? = null,
+    /** 由会话提供；同批阻塞调用共用一个占用凭证，归还时不改变用户的暂停设置。 */
+    val blockToolInbox: (() -> AutoCloseable)? = null,
 )
 
 /** 调用方在循环各个节点上的介入点 */

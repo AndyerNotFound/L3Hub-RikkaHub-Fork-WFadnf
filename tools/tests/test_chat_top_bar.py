@@ -124,10 +124,14 @@ class ChatTopBarTest(unittest.TestCase):
 
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
-        self.assertIn("ChatInputModelPill(\n                                chatModel,", source)
+        self.assertIn("ChatInputModelPill(\n                                        chatModel,", source)
         self.assertIn("if (reasoningSupported) showReasoningPicker = true else onOpenModelList()", source)
         self.assertIn("holdModel = onOpenModelList,", source)
         self.assertEqual(source.count("onOpenModelList = onOpenModelList,"), 1)
+        self.assertIn("ComposerMenu(\n                                expanded = showReasoningPicker,", source)
+        self.assertIn("ReasoningMenuContent(", source)
+        self.assertIn("afterClose = afterClose,", source)
+        self.assertNotIn("ReasoningPicker(\n        visible = showReasoningPicker", source)
         single = (UI / "components/ai/ChatInputSingleLine.kt").read_text(encoding="utf-8")
         self.assertIn("ChatInputModelIcon(model)", single)
         self.assertNotIn("ModelListSheet(", source)
@@ -142,7 +146,9 @@ class ChatTopBarTest(unittest.TestCase):
     def test_reasoning_picker_opens_chat_model_picker_without_nested_pages(self):
         picker = (UI / "components/ai/ReasoningPicker.kt").read_text(encoding="utf-8")
         self.assertIn("PickerValueHeader(", picker)
-        self.assertRegex(picker, r"onDismissRequest\(\)\s+onOpenModelList\(\)")
+        self.assertIn("onSelectModel = onOpenModelList?.let { openModel ->", picker)
+        self.assertIn("onDismissRequest()\n                    openModel()", picker)
+        self.assertIn("onSelectModel = onOpenModelList?.let { openModel -> { afterClose(openModel) } },", picker)
         self.assertNotIn("SheetSlidePages", picker)
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         self.assertIn("onOpenModelList = { chatModelListState.open() }", page)
@@ -164,7 +170,7 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertIn("Modifier.size(ComposerButtonIconSize)", source)
         chat = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")
         self.assertIn("hasReasoning = reasoningSupported,", chat)
-        self.assertIn("ChatInputModelPill(\n                                chatModel,", chat)
+        self.assertIn("ChatInputModelPill(\n                                        chatModel,", chat)
         self.assertIn("R.string.chat_input_placeholder_expanded, modelName", chat)
 
     def test_model_sheet_keeps_model_selection(self):

@@ -24,7 +24,7 @@ import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
 import me.rerere.ui.components.SaltModalSheet
 
-/** 子代理那组工具共用一个抽屉时，顶部列出来供切换的一项。 */
+/** 顶部列出来供切换的一项。 */
 data class ToolRuntimeChoice(
     val name: String,
     val label: String,
@@ -36,7 +36,7 @@ data class ToolRuntimeChoice(
  * 高度吃满整屏（[SheetDetent.Large]），Salt 自己按 `contentInsets` 的顶部安全区让开状态栏，
  * 所以内容不需要再补 statusBarsPadding。改动即时上报，调用方负责落库。
  *
- * 状态模式只有工作区工具才有（[mode] 为 null 时整段不出现）；其余两项对本地、MCP、子代理工具同样适用。
+ * 状态模式只有工作区工具才有（[mode] 为 null 时整段不出现）；其余两项对本地和 MCP 工具同样适用。
  */
 @OptIn(UnstableSaltUiApi::class)
 @Composable

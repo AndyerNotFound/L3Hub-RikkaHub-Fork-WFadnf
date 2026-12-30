@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.stroke.PencilEdit01
-import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.service.ChatService
@@ -62,7 +61,6 @@ internal fun conversationBadge(chat: Conversation, running: Boolean): ChatStatus
         running = running,
         generationStartedAt = service.generationStartIfLoaded(id),
         errors = errors,
-        subAgentFailed = chat.subAgentState == SUB_AGENT_STATE_FAILED,
     ).forDisplay(pending.any { it.conversationId == id }, editing)
 }
 
@@ -89,11 +87,10 @@ internal fun chatStatus(
     running: Boolean,
     generationStartedAt: Long?,
     errors: List<ChatError>,
-    subAgentFailed: Boolean,
 ): ChatStatus = when {
     archived -> ChatStatus.Archived
     running -> ChatStatus.Running
-    subAgentFailed || errors.any {
+    errors.any {
         it.conversationId == conversationId && (generationStartedAt == null || it.timestamp >= generationStartedAt)
     } -> ChatStatus.Failed
     else -> ChatStatus.Done

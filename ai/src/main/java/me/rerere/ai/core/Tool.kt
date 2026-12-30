@@ -44,10 +44,10 @@ data class Tool(
     @Transient
     val minRoundsForArguments: (JsonElement) -> Int = { 1 },
     /**
-     * 这个工具只是等一个外部结果（子代理、后台命令），自己几乎不占执行资源。
+     * 这个工具只是等一个外部结果（例如后台命令），自己几乎不占执行资源。
      *
-     * 等待型工具不占用发件箱名额：否则上限调到 1 时，等子代理的工具会占着唯一名额，
-     * 子代理永远排不进来。
+     * 等待型工具不占用发件箱名额：否则上限调到 1 时，等待本身会占着唯一名额，
+     * 外部任务永远排不进来。
      */
     @Transient
     val waitsForExternalResult: Boolean = false,
@@ -63,7 +63,18 @@ data class Tool(
      */
     @Transient
     val returnDetailsForResult: ((JsonElement, List<UIMessagePart>) -> Boolean?)? = null,
+    /** 只管当前会话收件箱，和发件箱的读写互斥、外部等待、结果详情策略无关。 */
+    @Transient
+    val inboxModeForArguments: (JsonElement) -> ToolInboxMode = { ToolInboxMode.BLOCKING },
 )
+
+enum class ToolInboxMode {
+    /** 本批调用直接交回结果。批次提交前收件箱只收不发。 */
+    BLOCKING,
+
+    /** 工具只返回启动回执，后续结果由生产者投递到收件箱。 */
+    BYPASS,
+}
 
 @Serializable
 enum class ToolResultType {

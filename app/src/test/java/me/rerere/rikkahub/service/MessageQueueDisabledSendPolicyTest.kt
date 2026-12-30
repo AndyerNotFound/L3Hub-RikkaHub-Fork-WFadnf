@@ -6,14 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 关闭消息队列后，发送不允许再进队列：能在当前状态开的立刻发，开不了的拒绝。
+ * 关闭消息队列后，发送不允许再进队列：空闲时直接发，忙时打断当前轮。
  */
 class MessageQueueDisabledSendPolicyTest {
     private fun decide(
-        notice: Boolean = false,
         hasJob: Boolean = false,
         awaitingApproval: Boolean = false,
-    ) = decideUnqueuedSend(notice, hasJob, awaitingApproval)
+    ) = decideUnqueuedSend(hasJob, awaitingApproval)
 
     @Test
     fun `idle conversation sends immediately`() {
@@ -30,13 +29,6 @@ class MessageQueueDisabledSendPolicyTest {
         // 等审批同样是「占着这一轮」：发送要能立刻开新一轮，审批中的工具交给新一轮开头取消
         assertEquals(UnqueuedSend.Interrupt, decide(awaitingApproval = true))
         assertEquals(UnqueuedSend.Interrupt, decide(hasJob = true, awaitingApproval = true))
-    }
-
-    @Test
-    fun `sub agent results never interrupt running work`() {
-        assertEquals(UnqueuedSend.DeferNotice, decide(notice = true, hasJob = true))
-        assertEquals(UnqueuedSend.DeferNotice, decide(notice = true, awaitingApproval = true))
-        assertEquals(UnqueuedSend.Dispatch, decide(notice = true))
     }
 
     private fun canDispatch(

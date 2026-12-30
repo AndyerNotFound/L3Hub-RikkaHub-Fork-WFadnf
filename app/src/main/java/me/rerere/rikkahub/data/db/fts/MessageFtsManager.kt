@@ -168,15 +168,30 @@ class MessageFtsManager(private val database: AppDatabase) {
         sort: MessageSearchSort = MessageSearchSort.RELEVANCE,
         // 只搜这些助手的对话，null 表示不限
         assistantIds: Collection<String>? = null,
+        // 只搜这些会话的对话（例如单个子代理会话），null 表示不限
+        conversationIds: Collection<String>? = null,
+        limit: Int = 50,
     ): List<MessageSearchResult> = withContext(Dispatchers.IO) {
         val results = mutableListOf<MessageSearchResult>()
         if (assistantIds != null && assistantIds.isEmpty()) return@withContext results
+        if (conversationIds != null && conversationIds.isEmpty()) return@withContext results
         val matchQuery = buildFtsMatchQuery(keyword, ::simpleQuery) ?: return@withContext results
         val assistantFilter = if (assistantIds != null) {
             "AND conversation.assistant_id IN (${assistantIds.joinToString { "?" }})"
         } else {
             ""
         }
+        val conversationFilter = if (conversationIds != null) {
+            "AND message_fts.conversation_id IN (${conversationIds.joinToString { "?" }})"
+        } else {
+            ""
+        }
+        val args = buildList {
+            add(matchQuery)
+            assistantIds?.let { addAll(it) }
+            conversationIds?.let { addAll(it) }
+        }.toTypedArray()
+        val safeLimit = limit.coerceIn(1, 200)
         // 标题和更新时间以会话表为准，改标题、发消息都不用改写索引
         val cursor = db.query(
             """
@@ -187,10 +202,11 @@ class MessageFtsManager(private val database: AppDatabase) {
             JOIN conversationentity AS conversation ON conversation.id = message_fts.conversation_id
             WHERE message_fts.text MATCH ?
             $assistantFilter
+            $conversationFilter
             ORDER BY ${sort.orderBy}
-            LIMIT 50
+            LIMIT $safeLimit
             """.trimIndent(),
-            arrayOf(matchQuery, *assistantIds.orEmpty().toTypedArray())
+            args
         )
         Log.i(TAG, "search: $keyword")
         cursor.use {

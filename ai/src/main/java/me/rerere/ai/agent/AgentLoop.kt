@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.core.ToolInboxMode
 import me.rerere.ai.core.sum
 import me.rerere.ai.provider.PriceRuleContext
 import me.rerere.ai.provider.TextGenerationParams
@@ -149,23 +150,10 @@ internal class AgentLoop(
                 modelId = params.model.id,
             )
         val stepAtMillis = System.currentTimeMillis()
-        // 全 APP 的「同时运行的代理数」只卡请求模型这一段：工具执行和等待结果不占名额，
-        // 否则父代理等子代理时会互相等死
-        val limiter = request.stepLimiter
-        val output = if (limiter == null) {
-            if (request.stream) {
-                stream(modelMessages, params, base, stepAtMillis)
-            } else {
-                generate(modelMessages, params, base, stepAtMillis)
-            }
+        val output = if (request.stream) {
+            stream(modelMessages, params, base, stepAtMillis)
         } else {
-            limiter.withPermit {
-                if (request.stream) {
-                    stream(modelMessages, params, base, stepAtMillis)
-                } else {
-                    generate(modelMessages, params, base, stepAtMillis)
-                }
-            }
+            generate(modelMessages, params, base, stepAtMillis)
         }
         // 上下文挤占导致输出被截断（没写满配置的输出上限）：去掉未执行的工具调用——参数可能写到一半，
         // 发给模型会被拒绝——保留已生成的正文，结束本轮。调用方把半截回复压进摘要后重新请求，
@@ -302,7 +290,7 @@ internal class AgentLoop(
     }
 
     // 一批工具按调用顺序进发件箱，超过并行上限的排队；写操作由发件箱独占，不会和别的调用交错。
-    // 等待型工具（等子代理、后台命令）不占名额，否则上限调到 1 时会把自己等死。
+    // 等待型工具不占名额，否则上限调到 1 时会把自己等死。
     private suspend fun executeTools() {
         val current = checkNotNull(message)
         val tools = current.parts.mapIndexedNotNull { index, part ->
@@ -314,7 +302,10 @@ internal class AgentLoop(
         // 一批工具算一轮：限流按这个粒度数，模型等下一轮才有机会再调
         currentRound++
         // 没接发件箱（记忆整理、库的单独使用）时按原来的规则：只读并发、写串行
-        val outbox = request.toolOutbox ?: return executeToolsSequentially(tools)
+        val outbox = request.toolOutbox
+        val blockInbox = request.blockToolInbox
+        if (outbox == null && blockInbox == null) return executeToolsSequentially(tools)
+        var inboxLease: AutoCloseable? = null
         // 从第一个 submit 起就受 finally 保护，包括参数回调和启动计时事件抛错的窗口。
         val tickets = mutableMapOf<Int, ToolTicket>()
         val failures = mutableMapOf<Int, List<UIMessagePart>>()
@@ -326,8 +317,13 @@ internal class AgentLoop(
                 val definition = findTool(tool.toolName)
                 val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }.getOrNull()
                 val waits = try {
-                    args != null && definition?.waitsForExternalResultForArguments
-                        ?.invoke(args) == true
+                    // 在启动任何协程之前占用，避免混合批次中先完成的旁路结果抢在手动读取前被取走。
+                    if (blockInbox != null && args != null && definition != null &&
+                        definition.inboxModeForArguments(args) == ToolInboxMode.BLOCKING && inboxLease == null
+                    ) {
+                        inboxLease = blockInbox()
+                    }
+                    outbox != null && args != null && definition?.waitsForExternalResultForArguments?.invoke(args) == true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -336,11 +332,19 @@ internal class AgentLoop(
                     return@forEach
                 }
                 currentCoroutineContext().ensureActive()
+                if (outbox == null) return@forEach
                 tickets[invocation.partIndex] = outbox.submit(
-                    readOnly = waits || definition?.isReadOnly == true,
-                    lane = request.lane,
+                    readOnly = definition?.isReadOnly == true,
                     counts = !waits,
                 )
+            }
+            if (outbox == null) {
+                for (invocation in tools) {
+                    val failure = failures[invocation.partIndex] ?: continue
+                    commitToolResult(CompletedTool(invocation, failure, Clock.System.now()))
+                    events.emit(AgentEvent.MessageUpdated(checkNotNull(message)))
+                }
+                return executeToolsSequentially(tools.filterNot { it.partIndex in failures })
             }
             val started = Clock.System.now()
             tools.forEach { invocation ->
@@ -351,8 +355,10 @@ internal class AgentLoop(
             collectToolResults(tools, tickets, failures)
         } finally {
             // 也覆盖尚未启动的协程；finish/cancel 幂等，允许这里重复归还已完成票据。
-            withContext(NonCancellable) {
-                tickets.values.forEach { it.cancel() }
+            try {
+                withContext(NonCancellable) { tickets.values.forEach { it.cancel() } }
+            } finally {
+                inboxLease?.close()
             }
         }
     }

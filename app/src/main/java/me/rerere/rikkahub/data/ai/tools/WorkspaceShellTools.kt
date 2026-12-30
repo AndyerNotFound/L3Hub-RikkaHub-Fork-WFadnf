@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.core.ToolInboxMode
 import me.rerere.ai.core.ToolResultType
 import me.rerere.ai.ui.ToolExecutionStatus
 import me.rerere.ai.ui.UIMessagePart
@@ -89,6 +90,13 @@ internal fun createShellTool(
     background: BackgroundShell? = null,
 ) = Tool(
     name = WORKSPACE_SHELL_TOOL_NAME,
+    inboxModeForArguments = { args ->
+        // 仅托管任务有后续回传。普通前台和只返回 pid/log 的 detached 仍然直接交回工具结果。
+        val params = args as? JsonObject
+        if (background != null && params != null && params.string("run_in_background")?.toBooleanStrictOrNull() == true &&
+            targets.resolve(params).supportsBackgroundShell
+        ) ToolInboxMode.BYPASS else ToolInboxMode.BLOCKING
+    },
     description = buildString {
         append(
             "Run a shell command in the selected workspace. The workspace files area is at ${targets.workspaceDirHint}. "
@@ -162,7 +170,7 @@ internal fun createShellTool(
                         put(
                             "description",
                             "Start the command in the background and return a task id immediately instead of waiting for it. " +
-                                "You will be notified with its exit code and the last lines of its output when it finishes, so do not poll it. " +
+                                "You will be notified of its final status and exit code. Use workspace_shell_output for logs. " +
                                 "Use workspace_shell_output to check on it earlier. Defaults to false."
                         )
                     })
@@ -303,7 +311,7 @@ internal fun createShellOutputTool(background: BackgroundShell) = Tool(
         Read the output of a background command started by workspace_shell with run_in_background.
         Returns the combined stdout and stderr produced since the previous read, the command status,
         and the exit code once it has finished. You are notified automatically when a background command
-        finishes, so only use this when you need its output before then, such as checking that a server started.
+        finishes. Reading logs does not consume the completion notice.
     """.trimIndent().replace("\n", " "),
     parameters = {
         InputSchema.Obj(

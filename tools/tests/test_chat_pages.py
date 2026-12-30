@@ -1,12 +1,11 @@
 """Non-building layout contract checks; gestures still need device verification."""
 from pathlib import Path
-import re
 import unittest
+import xml.etree.ElementTree as ET
 
 CHAT = Path(__file__).resolve().parents[2] / "app/src/main/java/me/rerere/rikkahub/ui/pages/chat"
 PAGE = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
 LIST = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
-TREE = (CHAT / "SubAgentTaskTree.kt").read_text(encoding="utf-8")
 
 
 class ChatPagesTest(unittest.TestCase):
@@ -18,11 +17,11 @@ class ChatPagesTest(unittest.TestCase):
         self.assertNotIn('.previewSwipeGesture(', LIST)
         self.assertIn('checked = displaySetting.swipeUpToNewChat', settings_page)
 
-    def test_chat_view_swipe_replaces_map_and_tree_buttons(self):
+    def test_chat_view_swipe_only_opens_map(self):
         page = PAGE
         self.assertIn(".chatViewSwipe(", page)
-        self.assertIn("onLeftSwipe = {", page)
-        self.assertIn("ChatPageView.TaskTree", page)
+        self.assertNotIn("onLeftSwipe", page)
+        self.assertNotIn("ChatPageView.TaskTree", page)
         self.assertIn("onRightSwipe = {", page)
         self.assertIn("ChatPageView.Map", page)
         self.assertIn("enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen", page)
@@ -30,12 +29,10 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn("awaitEachGesture", gesture)
         self.assertIn("viewConfiguration.touchSlop", gesture)
         self.assertIn("val swipeThresholdPx = 72.dp.toPx()", gesture)
-        self.assertIn("if (totalX < 0f) onLeftSwipe() else onRightSwipe()", gesture)
+        self.assertIn("if (horizontal && totalX >= swipeThresholdPx) onRightSwipe()", gesture)
         top = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         self.assertNotIn("chat_page_conversation_map", top)
         self.assertNotIn("chat_task_tree_button", top)
-        self.assertIn("FloatingBarItem.MAP -> Unit", page)
-        self.assertIn("FloatingBarItem.TASK_TREE -> Unit", page)
 
     def test_more_features_terminal_uses_one_bottom_sheet_in_both_layouts(self):
         route = PAGE.split("FloatingBarItem.TERMINAL ->", 1)[1].split("FloatingBarItem.SEARCH", 1)[0]
@@ -61,24 +58,92 @@ class ChatPagesTest(unittest.TestCase):
         self.assertEqual(1, LIST.count(".messagePageMotion(previewProgress,"))
         self.assertIn(".messagePageMotion(previewProgress,", LIST.split("ChatListNormal(", 1)[0])
 
-    def test_both_browsing_pages_ignore_composer_height(self):
+    def test_browsing_page_uses_conversation_map_without_task_tree(self):
         self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding())", PAGE)
-        for component in ("ChatListPreview", "SubAgentTaskTree"):
-            arguments = LIST.split(component + "(", 1)[1].split(")", 1)[0]
-            self.assertIn("innerPadding = browsePadding", arguments)
-        self.assertNotIn("task_tree_title", TREE)
-        self.assertIn(".topFadingEdge(top)", TREE)
+        arguments = LIST.split("ChatListPreview(", 1)[1].split(")", 1)[0]
+        self.assertIn("innerPadding = browsePadding", arguments)
+        self.assertNotIn("SubAgentTaskTree", LIST)
+        self.assertNotIn("TaskTree", LIST)
 
-    def test_tree_expansion_uses_theme_motion(self):
-        for flag in ("expanded", "open"):
-            self.assertIn(f"MotionExpandCollapse(visible = {flag})", TREE)
-            self.assertIn(f".expansionArrow({flag})", TREE)
-        self.assertIn(".motionContentSize()", TREE)
-        self.assertIn("rows(collapsed - transitions.keys)", TREE)
-        self.assertIn("val motions = row.ancestors.mapNotNull(transitions::get)", TREE)
-        self.assertIn("Modifier.taskTreeReveal", TREE)
-        self.assertIn("motions.fold(1f)", TREE)
-        motion = (CHAT / "TaskTreeMotion.kt").read_text(encoding="utf-8")
-        self.assertIn("internal fun Modifier.taskTreeReveal(progress: () -> Float)", motion)
-        self.assertIn("child.height * fraction", motion)
-        self.assertIn("progress.animateTo(if (closing) 0f else 1f, spec)", TREE)
+
+class RetiredSubAgentEntryPointsTest(unittest.TestCase):
+    def test_android_and_web_conversation_entrypoints_are_removed(self):
+        root = Path(__file__).resolve().parents[2]
+        app = root / "app/src/main/java/me/rerere/rikkahub"
+        web = root / "web-ui/app"
+        routes = (app / "web/routes/ConversationRoutes.kt").read_text(encoding="utf-8")
+        dto = (app / "web/dto/WebDto.kt").read_text(encoding="utf-8")
+        self.assertNotIn("/subagents", routes)
+        self.assertNotIn("SubAgentConversationDto", dto)
+
+        web_route = (web / "routes/conversations.tsx").read_text(encoding="utf-8")
+        web_message = (web / "components/message/chat-message.tsx").read_text(encoding="utf-8")
+        self.assertNotIn("useSubAgents", web_route)
+        self.assertNotIn("SubAgentDialog", web_route)
+        self.assertNotIn("SubAgentNoticeCard", web_message)
+        for retired in (
+            web / "hooks/use-subagents.ts",
+            web / "components/chat/subagent-dialog.tsx",
+        ):
+            self.assertFalse(retired.exists(), str(retired))
+
+
+class SubAgentConfigurationEntryPointsTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(__file__).resolve().parents[2]
+        self.app = root / "app/src/main/java/me/rerere/rikkahub"
+
+    def test_model_settings_reuses_multi_select_drawer_and_shows_selected_icons(self):
+        model_page = (self.app / "ui/pages/setting/SettingModelPage.kt").read_text(encoding="utf-8")
+        self.assertIn("setting_model_page_sub_agent_models", model_page)
+        self.assertIn("ModelMultiListSheet(", model_page)
+        self.assertIn("state = subAgentModels", model_page)
+        self.assertIn("selectedSubAgentModels.take(DisplayedSubAgentIcons)", model_page)
+        self.assertIn("AutoAIIcon(", model_page)
+        self.assertIn("subAgentModelIds = ordered", model_page)
+
+        model_list = (self.app / "ui/components/ai/ModelList.kt").read_text(encoding="utf-8")
+        self.assertIn("fun ModelMultiListSheet(", model_list)
+        self.assertIn("onMultiSelect = { selected ->", model_list)
+        self.assertIn("onSelectionChange(selected)", model_list)
+        self.assertIn("if (onMultiSelect == null) {", model_list)
+        self.assertIn("onSelect = onSelect,", model_list)
+
+        picker = (self.app / "ui/components/ai/ModelPickerTwoPane.kt").read_text(encoding="utf-8")
+        self.assertIn("selectedModelIds: Set<Uuid>? = null", picker)
+        self.assertIn("model.id in selectedModelIds", picker)
+        self.assertIn("selectedIds - model.id", picker)
+        self.assertIn("selectedIds + model.id", picker)
+
+    def test_assistant_local_tools_restore_dispatch_switch_and_return_details(self):
+        page = (self.app / "ui/pages/assistant/detail/AssistantLocalToolPage.kt").read_text(encoding="utf-8")
+        self.assertIn("checked = LocalToolOption.SubAgent in assistant.localTools", page)
+        self.assertIn("onLongClick = { openRuntime(LocalToolOption.SubAgent) }", page)
+        self.assertIn("assistant_page_local_tools_sub_agent_title", page)
+        self.assertIn("assistant_page_local_tools_sub_agent_send", page)
+        self.assertIn("assistant_page_local_tools_sub_agent_stop", page)
+        self.assertIn("assistant_page_local_tools_sub_agent_patch", page)
+        self.assertIn("assistant_page_local_tools_sub_agent_review", page)
+
+        options = (self.app / "data/ai/tools/local/LocalToolOptionNames.kt").read_text(encoding="utf-8")
+        self.assertIn(
+            'LocalToolOption.SubAgent -> listOf("send_subagent", "stop_subagent", "patch_subagent", "review_subagent")',
+            options,
+        )
+
+    def test_new_subagent_labels_exist_in_supported_locales(self):
+        root = Path(__file__).resolve().parents[2] / "app/src/main/res"
+        keys = {
+            "setting_model_page_sub_agent_models",
+            "setting_model_page_sub_agent_models_desc",
+            "setting_model_page_sub_agent_models_empty",
+            "assistant_page_local_tools_sub_agent_title",
+            "assistant_page_local_tools_sub_agent_desc",
+            "assistant_page_local_tools_sub_agent_send",
+            "assistant_page_local_tools_sub_agent_stop",
+            "assistant_page_local_tools_sub_agent_patch",
+            "assistant_page_local_tools_sub_agent_review",
+        }
+        for locale in ("values", "values-zh", "values-zh-rTW"):
+            names = {node.attrib["name"] for node in ET.parse(root / locale / "strings.xml").getroot().findall("string")}
+            self.assertTrue(keys <= names, (locale, keys - names))

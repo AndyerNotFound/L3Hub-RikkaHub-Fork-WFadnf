@@ -233,7 +233,7 @@ class ChatVM(
     }
 
     // 会话所在文件夹绑定的工作区。文件夹是分组的单位：换绑、移进移出都要立刻反映到界面上。
-    // 子代理会话自己没有分组，跟父会话走，父链要现查一次（这里不像普通会话那样有现成的 Flow 可跟）
+    // 旧父子会话没有自己的分组时跟父会话走，父链要现查一次（这里不像普通会话那样有现成的 Flow 可跟）
     val folderWorkspaceBinding: StateFlow<WorkspaceBinding> = conversation
         .map { it.folderId to it.parentConversationId }
         .distinctUntilChanged()

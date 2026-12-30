@@ -336,6 +336,42 @@ fun ModelListSheet(
     header: (@Composable () -> Unit)? = null,
     onSelect: (Model) -> Unit,
 ) {
+    ModelListSheetContent(
+        state = state,
+        header = header,
+        onSelect = onSelect,
+        onMultiSelect = null,
+    )
+}
+
+@Composable
+fun ModelMultiListSheet(
+    state: ModelListState,
+    selectedModelIds: Set<Uuid>,
+    header: (@Composable () -> Unit)? = null,
+    onSelectionChange: (Set<Uuid>) -> Unit,
+) {
+    var selection by remember(state, selectedModelIds) { mutableStateOf(selectedModelIds) }
+    ModelListSheetContent(
+        state = state,
+        header = header,
+        onSelect = {},
+        selectedModelIds = selection,
+        onMultiSelect = { selected ->
+            selection = selected
+            onSelectionChange(selected)
+        },
+    )
+}
+
+@Composable
+private fun ModelListSheetContent(
+    state: ModelListState,
+    header: (@Composable () -> Unit)?,
+    onSelect: (Model) -> Unit,
+    selectedModelIds: Set<Uuid>? = null,
+    onMultiSelect: ((Set<Uuid>) -> Unit)?,
+) {
     // 页面被导航走时就地关掉，回来时这张 sheet 不会自己再冒出来
     DisposableEffect(Unit) {
         onDispose { state.close() }
@@ -358,6 +394,8 @@ fun ModelListSheet(
             state = state,
             header = header,
             onSelect = onSelect,
+            selectedModelIds = selectedModelIds,
+            onMultiSelect = onMultiSelect,
             onDismiss = { state.close() },
         )
     }
@@ -369,6 +407,8 @@ fun ModelListContent(
     onSelect: (Model) -> Unit,
     onDismiss: () -> Unit,
     header: (@Composable () -> Unit)? = null,
+    selectedModelIds: Set<Uuid>? = null,
+    onMultiSelect: ((Set<Uuid>) -> Unit)? = null,
     // 高度由外层决定：底部弹层里是 80% 半屏，横屏右侧栏里铺满整栏
     modifier: Modifier = Modifier.fillMaxHeight(0.8f),
 ) {
@@ -396,9 +436,13 @@ fun ModelListContent(
             modelTypes = state.types,
             assignments = settings.providerGroupAssignments,
             favoriteIds = settings.favoriteModels,
+            selectedModelIds = selectedModelIds,
+            onMultiSelect = onMultiSelect,
             onSelect = {
-                onSelect(it)
-                onDismiss()
+                if (onMultiSelect == null) {
+                    onSelect(it)
+                    onDismiss()
+                }
             },
             onToggleFavorite = { modelId ->
                 coroutineScope.launch {

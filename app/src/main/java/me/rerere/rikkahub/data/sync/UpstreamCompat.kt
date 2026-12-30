@@ -50,7 +50,7 @@ internal object UpstreamCompat {
     /** 原版 `ModelType` 的取值；OCR 模型原版没有，留着同样会让整份设置解码失败 */
     private val MODEL_TYPES = setOf("CHAT", "IMAGE", "EMBEDDING")
 
-    /** 原版 `LocalToolOption` 认得的本地工具；Fork 的 `sub_agent` 会让助手列表整份解码失败 */
+    /** 原版 `LocalToolOption` 认得的本地工具；旧版助手中的 `sub_agent` 会让列表整份解码失败 */
     private val LOCAL_TOOLS = setOf(
         "ask_user",
         "calendar",

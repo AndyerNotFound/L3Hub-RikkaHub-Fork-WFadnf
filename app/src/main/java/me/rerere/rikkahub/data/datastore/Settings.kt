@@ -46,6 +46,8 @@ data class Settings(
     val displaySetting: DisplaySetting = DisplaySetting(),
     val networkSetting: NetworkSetting = NetworkSetting(),
     val favoriteModels: List<Uuid> = emptyList(),
+    // 可选为子代理执行模型的候选列表；为空表示尚未配置，不隐式回退到默认模型
+    val subAgentModelIds: List<Uuid> = emptyList(),
     val chatModelId: Uuid = Uuid.random(),
     val fastModelId: Uuid = Uuid.random(),
     val fastModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
@@ -83,12 +85,8 @@ data class Settings(
     val appLockTimeoutMinutes: Int = 5,
     // 额外信任的自签 CA（PEM 文本）
     val customCaCertificates: List<String> = emptyList(),
-    // 全 APP 同时运行的代理数（1..4，默认 3）；所有会话与子代理共用，满载时排队
-    val subAgentMaxParallel: Int = 3,
     // 全 APP 共用的工具并行上限（1..12，默认 4）；超出的调用排队，不报错
     val toolMaxParallel: Int = 4,
-    // 主会话下方允许的子代理层数（1..8，默认 2）
-    val subAgentMaxDepth: Int = 2,
     val assistants: List<Assistant> = DEFAULT_ASSISTANTS,
     val assistantTags: List<Tag> = emptyList(),
     val searchServices: List<SearchServiceOptions> = listOf(SearchServiceOptions.DEFAULT),

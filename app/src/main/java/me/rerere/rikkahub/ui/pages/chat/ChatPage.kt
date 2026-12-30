@@ -85,7 +85,6 @@ import me.rerere.rikkahub.ui.activity.ContainerSource
 import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.activity.rememberSettingsLauncher
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_FAILED
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.transformers.collectLorebookInjections
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
@@ -175,9 +174,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     val archived by remember(conversationState) {
         derivedStateOf { conversationState.value.isArchived }
     }
-    val subAgentFailed by remember(conversationState) {
-        derivedStateOf { conversationState.value.subAgentState == SUB_AGENT_STATE_FAILED }
-    }
     val generationStartedAt by vm.generationStartedAt.collectAsStateWithLifecycle()
     val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
     val replyMessageId by vm.replyMessageId.collectAsStateWithLifecycle()
@@ -193,7 +189,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     }
     val folderBinding by vm.folderWorkspaceBinding.collectAsStateWithLifecycle()
     // 文件夹绑了工作区时，工作区入口只展示这份绑定，改要去文件夹菜单里改。
-    // 子代理会话自己没有分组，工作区来自父会话的文件夹，那个文件夹可能属于别的助手、这里查不到名字，
+    // 历史子会话自己没有分组，工作区来自父会话的文件夹，那个文件夹可能属于别的助手、这里查不到名字，
     // 所以空串表示「被文件夹接管，但名字未知」
     val folderWorkspaceName = remember(ownFolder, folderBinding) {
         when {
@@ -262,7 +258,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
             running = loadingJob != null,
             generationStartedAt = generationStartedAt,
             errors = errors,
-            subAgentFailed = subAgentFailed,
         ),
         messageCount = conversationMessageCount,
         folderWorkspaceName = folderWorkspaceName,
@@ -528,7 +523,7 @@ private fun ChatPageContent(
     val messageQueue by state.vm.messageQueue.collectAsStateWithLifecycle()
     LaunchedEffect(messageQueue.items, canWrite) {
         val id = queueEditor?.editingMessage ?: return@LaunchedEffect
-        if (!canWrite || messageQueue.userMessages.none { it.id == id && it.isEditing }) finishQueueEdit(false)
+        if (!canWrite || messageQueue.messages.none { it.id == id && it.isEditing }) finishQueueEdit(false)
     }
 
     // 在分屏或抽屉里归档当前会话时，旧对话框和键盘也要一起退出。
@@ -952,10 +947,6 @@ private fun ChatPageContent(
                     .onChatBlankTap(foldRequests)
                     .chatViewSwipe(
                         enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen,
-                        onLeftSwipe = {
-                            selectionState.cancel()
-                            actions.onViewChange(ChatPageView.TaskTree)
-                        },
                         onRightSwipe = {
                             selectionState.cancel()
                             actions.onViewChange(ChatPageView.Map)
@@ -963,7 +954,7 @@ private fun ChatPageContent(
                     ),
             ) {
                 ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
-                    // 普通消息和子代理通知共用同一段删除判断，生成中一律拦下
+                    // 消息删除共用同一段判断，生成中一律拦下
                     val deleteMessage: (UIMessage) -> Unit = { message ->
                         if (state.loadingJob != null) {
                             state.vm.showDeleteBlockedWhileGeneratingError()
@@ -990,10 +981,6 @@ private fun ChatPageContent(
                         previewProgress = previewProgress,
                         view = view,
                         onViewChange = actions.onViewChange,
-                        onOpenConversation = { id ->
-                            actions.onViewChange(ChatPageView.Messages)
-                            navigateToChatPage(state.navController, chatId = id)
-                        },
                         settings = state.setting,
                         bubbleHazeState = state.backgroundHazeState,
                         contentSource = state.chromeHazeState,
@@ -1010,13 +997,6 @@ private fun ChatPageContent(
                             state.inputState.editingMessage = it.id
                             state.inputState.setContents(it.parts)
                         },
-                        onEditSubAgentNotice = { message, text ->
-                            // 子代理通知的正文改写：直接写回会话，不进输入框的编辑状态
-                            state.vm.handleMessageEdit(
-                                parts = listOf(UIMessagePart.Text(text)),
-                                messageId = message.id,
-                            )
-                        },
                         onForkMessage = {
                             scope.launch {
                                 val fork = state.vm.forkMessage(message = it)
@@ -1024,7 +1004,6 @@ private fun ChatPageContent(
                             }
                         },
                         onDelete = deleteMessage,
-                        onDeleteSubAgentNotice = deleteMessage,
                         onUpdateMessage = { newNode ->
                             state.vm.selectMessageNode(newNode.id, newNode.selectIndex)
                         },
@@ -1122,7 +1101,7 @@ private fun ChatPageContent(
             }
         }
 
-        // 与输入栏的可替换分支分离：切换地图、任务树或阅读模式时，读数仍能完成退场。
+        // 与输入栏的可替换分支分离：切换地图或阅读模式时，读数仍能完成退场。
         key(state.conversationId) {
             ChatUsageOverlay(Modifier.align(Alignment.BottomCenter))
         }
@@ -1225,7 +1204,7 @@ private fun ChatPageContent(
             }
         }
 
-        // 以下弹窗会修改会话或输入草稿。上面的用量、任务树和导出仍可查看。
+        // 以下弹窗会修改会话或输入草稿。上面的用量和导出仍可查看。
         if (!canWrite) return@Surface
         ConversationDetailsTopSheet(
             visible = renameTitle != null,
@@ -1320,15 +1299,14 @@ private fun ChatPageContent(
     }
 }
 
-/** 聊天页左右滑：左滑开任务树，右滑开对话地图。只在非边缘起手、横向位移明显超过纵向时触发。 */
+/** 右滑打开对话地图；只在横向位移明显超过纵向时触发。 */
 internal fun Modifier.chatViewSwipe(
     enabled: Boolean,
-    onLeftSwipe: () -> Unit,
     onRightSwipe: () -> Unit,
 ): Modifier = if (!enabled) {
     this
 } else {
-    pointerInput(onLeftSwipe, onRightSwipe) {
+    pointerInput(onRightSwipe) {
         val swipeThresholdPx = 72.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -1347,12 +1325,10 @@ internal fun Modifier.chatViewSwipe(
                 }
                 if (horizontal) {
                     totalX = dx
-                    change.consume()
+                    if (dx > 0f) change.consume()
                 }
             }
-            if (horizontal && kotlin.math.abs(totalX) >= swipeThresholdPx) {
-                if (totalX < 0f) onLeftSwipe() else onRightSwipe()
-            }
+            if (horizontal && totalX >= swipeThresholdPx) onRightSwipe()
         }
     }
 }

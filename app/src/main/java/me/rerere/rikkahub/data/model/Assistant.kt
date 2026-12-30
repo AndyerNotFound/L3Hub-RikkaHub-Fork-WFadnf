@@ -27,8 +27,6 @@ data class Assistant(
     val id: Uuid = Uuid.random(),
     val chatModelId: Uuid? = null, // 如果为null, 使用全局默认模型
     val name: String = "",
-    // 标记为子代理：允许父会话通过 dispatch_sub_agent 把任务派发进来
-    val isSubAgent: Boolean = false,
     val avatar: Avatar = Avatar.Dummy,
     val useAssistantAvatar: Boolean = false, // 使用助手头像替代模型头像
     val tags: List<Uuid> = emptyList(),
@@ -87,8 +85,6 @@ data class Assistant(
     val timeReminderIntervalMinutes: Int = 60, // 时间提醒间隔（分钟，至少 1 分钟）
     val allowConversationSystemPrompt: Boolean = false, // 允许对话单独重写 system prompt
     val heartbeat: HeartbeatSetting = HeartbeatSetting(), // 定时主动说话；没配模型时只当闹钟
-    // 允许派发的子代理（助手 id）；空集合不授权任何目标，仅显式选择的目标可被派发
-    val allowedSubAgentIds: Set<Uuid> = emptySet(),
 ) {
     /** 主工作区在前，兼容只写过 [workspaceId] 的旧助手。 */
     val allWorkspaceIds: Set<Uuid>
@@ -116,9 +112,14 @@ fun Assistant.todoRemindersOn(): Boolean =
 private object AssistantSerializer : JsonTransformingSerializer<Assistant>(Assistant.generatedSerializer()) {
     override fun transformDeserialize(element: JsonElement): JsonElement {
         val fields = element as? JsonObject ?: return element
+        val cleaned = fields.toMutableMap().apply {
+            // 旧版「设为子代理」与目标和回传解耦；localTools 里的 sub_agent 开关保留。
+            remove("isSubAgent")
+            remove("allowedSubAgentIds")
+        }
         val planMode = fields["planMode"]
         val legacyReadWrite = fields["executionPermission"] == JsonPrimitive("READ_WRITE")
-        if (planMode == null && !legacyReadWrite && "autoCompressThreshold" !in fields) return fields
+        if (planMode == null && !legacyReadWrite && "autoCompressThreshold" !in fields) return JsonObject(cleaned)
 
         val migrated = when {
             // 损坏的旧标记不能当作关闭计划模式处理。
@@ -126,7 +127,7 @@ private object AssistantSerializer : JsonTransformingSerializer<Assistant>(Assis
             legacyReadWrite -> ExecutionPermission.APPROVAL
             else -> null
         }
-        return JsonObject(fields.toMutableMap().apply {
+        return JsonObject(cleaned.apply {
             remove("planMode")
             remove("autoCompressThreshold")
             if (migrated != null) put("executionPermission", JsonPrimitive(migrated.name))

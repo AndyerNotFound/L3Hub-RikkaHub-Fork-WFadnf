@@ -24,7 +24,8 @@ internal suspend fun ConversationSession.collectAgentWithToolRecovery(
 ) {
     val checkpoint = ToolResultCheckpoint()
     try {
-        runAgent(request.copy(toolResultCheckpoint = checkpoint), hooks).flowOn(dispatcher).collect(collect)
+        val bound = request.copy(toolResultCheckpoint = checkpoint, blockToolInbox = inbox::blockForTools)
+        runAgent(bound, hooks).flowOn(dispatcher).collect(collect)
     } finally {
         checkpoint.message?.let { completed ->
             update { current ->

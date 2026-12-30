@@ -151,7 +151,7 @@
 图片实际影响主题强调色等配色时才可能改窗口颜色。总开关关闭时不提供这些颜色，组件保留默认样式。
 
 `SeparateWindowContent` 标记独立窗口，`SheetWindowTheme` 把静态色交给 Salt 实际的面板容器。
-共享对话框、两类 Select 下拉、聊天菜单、子代理通知和 Emoji 肤色 Popup、暂停更新提示等消费这些机制。
+共享对话框、两类 Select 下拉、聊天菜单、Emoji 肤色 Popup、暂停更新提示等消费这些机制。
 `advancedMaterial` 与旧 `GlassSurface` 在被标记的窗口都忽略父 `HazeState`。全屏图片预览如符合第 4 节，
 是独立窗口自己绘制同一张受管图，不是采样父窗口。
 

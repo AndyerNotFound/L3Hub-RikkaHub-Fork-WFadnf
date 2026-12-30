@@ -8,7 +8,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import me.rerere.ai.agent.AgentHooks
-import me.rerere.ai.agent.AgentLane
 import me.rerere.ai.agent.AgentRequest
 import me.rerere.ai.agent.StepRequest
 import me.rerere.ai.agent.expandNotices
@@ -33,7 +32,6 @@ import me.rerere.rikkahub.data.ai.GUIDANCE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.TODO_REMINDER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.injectedToolFallback
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryPrompt
-import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_NOTICE_FRAMING
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
@@ -139,22 +137,13 @@ class ChatRequestFactory(
     suspend fun createContext(
         settings: Settings,
         conversation: Conversation,
-        capabilityLimit: Assistant? = null,
     ): ChatTurnContext {
         // 模型、思考级别、搜索、工具等以会话上固定的配置为准；
         // 会话所在文件夹绑了工作区时，那一组盖在上面（工具、提醒、工作目录都跟着走）
         val assistant = settings.getAssistantOf(conversation)
             .withWorkspaceBinding(folderRepository.workspaceBindingOf(conversation))
-            .let { current ->
-                val limit = capabilityLimit ?: conversation.config?.bridgeDelegation?.capabilitySnapshot
-                if (limit == null) current else me.rerere.rikkahub.data.ai.subagent.delegatedCapabilities(limit, current)
-            }
-        val model = (settings.getChatModelOf(conversation)
-            ?: throw IllegalStateException("No chat model selected")).let { selected ->
-            if (conversation.config?.bridgeDelegation?.allowBuiltInSearch == false) {
-                selected.copy(tools = selected.tools - me.rerere.ai.provider.BuiltInTools.Search)
-            } else selected
-        }
+        val model = settings.getChatModelOf(conversation)
+            ?: throw IllegalStateException("No chat model selected")
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
         val workspaceCwds = conversation.effectiveWorkspaceCwds(assistant)
         val toolSet = chatToolFactory.createTools(
@@ -272,8 +261,6 @@ class ChatRequestFactory(
         liveTodos: suspend () -> List<TodoItem> = { turn.todos },
         // 价目表可能在一轮里被改：每一步请求前按最新设置取一次价目，取不到再用轮次快照
         livePricing: suspend (Model) -> ModelPricing? = { null },
-        // 这条请求属于哪条通道：子代理会话走子通道，排队情况和主会话分开统计
-        lane: AgentLane = AgentLane.PRIMARY,
     ): Pair<AgentRequest, AgentHooks> {
         val injectedMessages = mutableListOf<UIMessage>()
         val request = AgentRequest(
@@ -291,10 +278,8 @@ class ChatRequestFactory(
             ),
             stream = turn.assistant.streamOutput,
             retry = turn.settings.retryPolicy(),
-            // 全 APP 共用的工具发件箱与请求闸门：工具排队、代理排队都在这里
+            // 全 APP 共用的工具发件箱：超过工具并行上限的调用排队
             toolOutbox = agentScheduler.toolOutbox,
-            stepLimiter = agentScheduler.stepGate,
-            lane = lane,
         )
         val hooks = object : AgentHooks {
             override suspend fun prepareStep(messages: List<UIMessage>): StepRequest {
@@ -474,10 +459,7 @@ class ChatRequestFactory(
             }
             addAll(
                 contextMessages.map { message ->
-                    // 子代理回投走 USER 角色（provider 都认），这里补一句说明，模型才不会当成用户说的
-                    if (!message.isSubAgentNotice) message else message.copy(
-                        parts = listOf(UIMessagePart.Text(SUB_AGENT_NOTICE_FRAMING)) + message.parts,
-                    )
+                    message
                 }
             )
         }

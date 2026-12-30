@@ -290,6 +290,11 @@ class ConversationSession(
     @Volatile
     var autoCompressedReplyId: Uuid? = null
 
+    // executeTurn 内部捕获异常后会返回 TurnResult.Failed（协程本身 cause 仍为 null）；
+    // 记录本轮真实失败原因，供轮末回调区分「正常完成」与「接口报错后暂停」。
+    @Volatile
+    var lastTurnFailure: Throwable? = null
+
     val isInUse: Boolean
         get() = refCount.get() > 0 || _generationJob.value != null ||
             inbox.state.value.items.isNotEmpty()

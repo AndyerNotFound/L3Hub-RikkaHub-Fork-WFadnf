@@ -212,9 +212,8 @@ class MemoryConsolidator(
                 stream = false,
                 maxSteps = MAX_STEPS,
                 retry = settings.retryPolicy(),
-                // 后台记忆整理也算一个代理：和对话共用工具发件箱与代理名额
+                // 后台记忆整理和对话共用工具发件箱
                 toolOutbox = agentScheduler.toolOutbox,
-                stepLimiter = agentScheduler.stepGate,
             ),
             hooks = hooks,        ).filterIsInstance<AgentEvent.Finished>().single()
         if (finished.reason == AgentFinishReason.StepLimitReached) {

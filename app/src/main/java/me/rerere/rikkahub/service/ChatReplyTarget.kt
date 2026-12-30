@@ -15,7 +15,7 @@ internal class ReplyTarget(val history: List<UIMessage>, val nodeId: Uuid) {
 internal fun Conversation.canContinueMessage(messageId: Uuid): Boolean {
     val last = messageNodes.lastOrNull()?.currentMessage ?: return false
     return last.id == messageId && last.role == MessageRole.ASSISTANT &&
-        !isArchived && config?.bridgeDelegation == null &&
+        !isArchived &&
         last.getTools().all { it.isExecuted } && !isAwaitingToolApproval
 }
 

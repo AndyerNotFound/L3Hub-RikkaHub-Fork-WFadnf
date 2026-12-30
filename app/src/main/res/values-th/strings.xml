@@ -1437,6 +1437,7 @@
   <string name="media_creation_page_select_all">เลือกทั้งหมด</string>
   <string name="search_picker_status_off">ปิดอยู่</string>
   <string name="search_picker_off_description">โมเดลจะตอบจากสิ่งที่รู้อยู่แล้วเท่านั้น และจะไม่เข้าถึงเว็บ</string>
+  <string name="chat_message_sub_agent_notice_title">งานของเอเจนต์ย่อยเสร็จสิ้น</string>
   <string name="chat_page_compress_checkpoint_title">ข้อความก่อนหน้าถูกบีบอัดเป็นบทสรุป</string>
   <string name="chat_page_compress_checkpoint_hint">ข้อความที่อยู่เหนือเส้นนี้จะไม่ถูกส่งไปยังโมเดลอีกต่อไป บทสรุปนี้จะแทนที่ข้อความเหล่านั้น ลบบทสรุปเพื่อส่งประวัติทั้งหมดอีกครั้ง</string>
   <string name="chat_page_compress_blocked_generating">หยุดการสร้างก่อนบีบอัดบริบท</string>
@@ -1782,7 +1783,6 @@
   <string name="setting_display_page_chat_scroll_mode_desc">ให้ข้อความของคุณอยู่ด้านบน หรือเลื่อนตามการตอบกลับ</string>
   <string name="setting_display_page_chat_scroll_mode_pin">ปักหมุดข้อความของฉัน</string>
   <string name="setting_display_page_chat_scroll_mode_follow">ติดตามการตอบกลับ</string>
-  <string name="assistant_page_allowed_sub_agents_summary_none">ยังไม่ได้อนุญาตตัวแทนย่อยใด</string>
   <string name="setting_display_page_chain_of_thought_style_title">รูปแบบการคิด &amp; ขั้นตอนเครื่องมือ</string>
   <string name="setting_display_page_chain_of_thought_style_card">การ์ด</string>
   <string name="setting_display_page_chain_of_thought_style_text">ข้อความ</string>
