@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -20,6 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +43,7 @@ class ChatArchiveTest {
                         conversationTitle = if (status.value == ChatStatus.Archived) "Achieve" else "Work",
                         status = status.value,
                         hasMessages = true,
+                        isSubAgent = true,
                         onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onExport = {},
@@ -50,6 +53,8 @@ class ChatArchiveTest {
                 }
             }
         }
+        val badge = RuntimeEnvironment.getApplication().getString(R.string.sub_agent_badge)
+        compose.onNodeWithText(badge, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Work").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(600L)
         compose.runOnIdle { assertEquals(listOf("title"), actions) }

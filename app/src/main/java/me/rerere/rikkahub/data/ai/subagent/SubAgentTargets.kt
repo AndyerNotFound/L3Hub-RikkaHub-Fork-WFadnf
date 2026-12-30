@@ -1,7 +1,9 @@
 package me.rerere.rikkahub.data.ai.subagent
 
 import kotlin.uuid.Uuid
+import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelType
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
@@ -9,6 +11,7 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.bindConfig
 import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.isAwaitingToolApproval
@@ -34,47 +37,61 @@ internal fun resolveTargetAssistant(settings: Settings, parent: Conversation, as
         settings.getAssistantById(parent.assistantId) ?: settings.getCurrentAssistant()
     }
 
-/**
- * 解析子代理使用的模型。
- *
- * - 显式传 [modelIdRaw]：必须在 `subAgentModelIds` 白名单内（白名单为空表示不限制）；
- * - 不传：按「助手默认模型 → 父会话模型 → 全局默认模型 → 白名单第一个」的顺序挑第一个允许的模型。
- */
+/** 工具说明、review 和实际选模使用同一份有序候选。空白名单表示不限制。 */
+internal fun Settings.subAgentModels(): List<Model> {
+    val available = providers.asSequence().filter { it.enabled }.flatMap { it.models }
+        .filter { it.type == ModelType.CHAT }.associateBy { it.id }
+    return if (subAgentModelIds.isEmpty()) available.values.toList()
+    else subAgentModelIds.mapNotNull(available::get)
+}
+
+/** 先限制候选再匹配，避免不同提供商的同名模型绕过白名单或选错账号。 */
+internal fun Settings.resolveRequestedSubAgentModel(raw: String): Model {
+    val key = raw.trim()
+    val allowed = subAgentModels()
+    val uuid = runCatching { Uuid.parse(key) }.getOrNull()
+    if (uuid != null) allowed.firstOrNull { it.id == uuid }?.let { return it }
+    val matches = allowed.filter {
+        it.modelId.equals(key, ignoreCase = true) || it.displayName.equals(key, ignoreCase = true)
+    }
+    require(matches.isNotEmpty()) { "Unknown or disallowed model: $key. Use a model listed in send_subagent." }
+    require(matches.size == 1) { "Ambiguous model: $key. Use the UUID from send_subagent." }
+    return matches.single()
+}
+
+/** 新建且未指定时按助手 → 父会话 → 全局 → 首个可用候选（优先白名单顺序）选取。 */
 internal fun resolveSubAgentModel(
     settings: Settings,
     assistant: Assistant,
     parent: Conversation,
     modelIdRaw: String?,
-    allowList: List<Uuid>,
 ): Model {
-    if (modelIdRaw != null) {
-        val model = runCatching { Uuid.parse(modelIdRaw.trim()) }.getOrNull()
-            ?.let { settings.findModelById(it) }
-            ?: settings.providers.flatMap { it.models }.firstOrNull {
-                it.modelId.equals(modelIdRaw.trim(), ignoreCase = true) ||
-                    it.displayName.equals(modelIdRaw.trim(), ignoreCase = true)
-            }
-        requireNotNull(model) { "model_id \"$modelIdRaw\" was not found in configured models." }
-        require(allowList.isEmpty() || model.id in allowList) {
-            "Model \"${model.displayName.ifBlank { model.modelId }}\" is not in the allowed sub-agent model list. " +
-                "Add it in Settings → Model → Sub-agent model configuration, or omit model_id to use an allowed model."
-        }
-        return model
-    }
-
+    if (modelIdRaw != null) return settings.resolveRequestedSubAgentModel(modelIdRaw)
+    val allowed = settings.subAgentModels()
     val candidates = listOfNotNull(
-        assistant.chatModelId?.let { settings.findModelById(it) },
+        settings.findModelById(assistant.chatModelId),
         settings.getChatModelOf(parent),
         settings.findModelById(settings.chatModelId),
     )
-    candidates.firstOrNull { allowList.isEmpty() || it.id in allowList }?.let { return it }
-    if (allowList.isNotEmpty()) {
-        val fromAllow = settings.findModelById(allowList.first())
-        if (fromAllow != null) return fromAllow
-    }
-    throw IllegalArgumentException(
-        "No usable sub-agent model resolved. Configure sub-agent models in Settings → Model → Sub-agent model configuration."
-    )
+    return candidates.firstOrNull { candidate -> allowed.any { it.id == candidate.id } }
+        ?: allowed.firstOrNull()
+        ?: throw IllegalArgumentException(
+            "No usable sub-agent model. Configure sub-agent models in Settings → Model."
+        )
+}
+
+/** 出队才切换，只改子会话自己的模型和随模型变化的内置搜索，不改助手默认值。 */
+internal fun Conversation.withSubAgentModel(settings: Settings, modelId: Uuid): Conversation {
+    require(parentConversationId != null) { "Cannot switch a main conversation via send_subagent." }
+    val model = settings.subAgentModels().firstOrNull { it.id == modelId }
+        ?: throw IllegalArgumentException("Sub-agent model $modelId is no longer available or allowed.")
+    val bound = bindConfig(settings)
+    val current = checkNotNull(bound.config)
+    if (current.chatModelId == model.id) return bound
+    return bound.copy(config = current.copy(
+        chatModelId = model.id,
+        builtInSearch = current.enableWebSearch && BuiltInTools.Search in model.tools,
+    ))
 }
 
 internal fun requireSubAgentEnabledOnCaller(settings: Settings, caller: Conversation) {

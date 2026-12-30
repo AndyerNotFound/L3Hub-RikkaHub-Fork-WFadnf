@@ -18,6 +18,7 @@ internal fun subAgentTurnResult(
     reply: UIMessage?,
     failure: Throwable?,
     awaitingApproval: Boolean,
+    returnContent: String? = null,
 ): UIMessagePart.Text {
     if (failure != null) {
         return subAgentError(failure.message?.takeIf { it.isNotBlank() } ?: failure.javaClass.simpleName)
@@ -25,12 +26,12 @@ internal fun subAgentTurnResult(
     if (awaitingApproval) return subAgentError("Sub-agent is waiting for tool approval.")
 
     // 同一条助手消息包含多步生成；最后一次工具调用或通知之前的文字是过程说明。
-    val body = reply?.takeIf { it.role == MessageRole.ASSISTANT && !it.isContextCheckpoint }
+    val body = returnContent ?: reply?.takeIf { it.role == MessageRole.ASSISTANT && !it.isContextCheckpoint }
         ?.parts.orEmpty()
         .takeLastWhile { it !is UIMessagePart.Tool && it !is UIMessagePart.Notice }
         .filterIsInstance<UIMessagePart.Text>()
         .joinToString("\n") { it.text }
-    if (body.isBlank()) return subAgentError("Sub-agent returned no text.")
+    if (returnContent == null && body.isBlank()) return subAgentError("Sub-agent returned no text.")
     // 正文可能恰好是带 error 字段的 JSON，不能让通用工具层把它误判成执行失败。
     return UIMessagePart.Text(body).withToolExecutionStatus(ToolExecutionStatus())
 }

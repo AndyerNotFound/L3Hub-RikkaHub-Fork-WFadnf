@@ -31,6 +31,26 @@ import kotlin.uuid.Uuid
 
 class ConversationSessionTest {
     @Test
+    fun `return content is frozen for completion and late invocations cannot affect the next turn`() = runTest {
+        val child = Conversation.ofId(Uuid.random()).copy(parentConversationId = Uuid.random())
+        val delivered = mutableListOf<String?>()
+        lateinit var session: ConversationSession
+        session = ConversationSession(child.id, child, backgroundScope, FakeConversationStore(child), {}) { _, _, _ ->
+            delivered.add(session.subAgentReturnContent)
+        }
+        val first = launch(start = CoroutineStart.LAZY) { }
+        session.setJob(first)
+        val stale = session.subAgentReturnSink(first)
+        stale("first")
+        first.join()
+        val second = launch(start = CoroutineStart.LAZY) { }
+        session.setJob(second)
+        stale("too late")
+        second.join()
+        assertEquals(listOf("first", null), delivered)
+    }
+
+    @Test
     fun `archive locks content without moving it or rewriting history and unarchive restores editing`() = runBlocking {
         val id = Uuid.random()
         val original = Conversation.ofId(id).copy(title = "original", folderId = Uuid.random(), isPinned = true)

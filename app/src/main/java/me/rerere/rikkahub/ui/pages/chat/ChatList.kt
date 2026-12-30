@@ -214,6 +214,7 @@ internal fun ChatList(
     previewProgress: Animatable<Float, *>,
     view: ChatPageView,
     onViewChange: (ChatPageView) -> Unit,
+    onOpenConversation: (Uuid) -> Unit,
     settings: Settings,
     bubbleHazeState: HazeState? = null,
     // 输入区与旧版浮层可取样消息列表，气泡本身只使用背景源。
@@ -254,12 +255,11 @@ internal fun ChatList(
     val currentConversationState by rememberUpdatedState(displayedState)
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-    val showNormal by remember(previewProgress) { derivedStateOf { previewProgress.value < 1f } }
-    val showPreview by remember(previewProgress) {
-        derivedStateOf { previewProgress.value > 0f }
-    }
-    LaunchedEffect(showPreview, view) {
-        if (!showPreview && !view.showsPreview) savedPages.removeState("map")
+    val showNormal by remember(previewProgress) { derivedStateOf { kotlin.math.abs(previewProgress.value) < 1f } }
+    val showMap by remember(previewProgress) { derivedStateOf { previewProgress.value < 0f } }
+    val showTree by remember(previewProgress) { derivedStateOf { previewProgress.value > 0f } }
+    LaunchedEffect(showMap, view) {
+        if (!showMap && view != ChatPageView.Map) savedPages.removeState("map")
     }
 
     Box(
@@ -318,12 +318,13 @@ internal fun ChatList(
         }
 
         val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-        if (showPreview) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                val offset = 1f - previewProgress.value
-                translationX = offset * size.width * layoutDirectionSign
-                alpha = 1f - kotlin.math.abs(offset) * 0.6f
-            }.windowInsetsPadding(sideInsets)) {
+        fun previewModifier(page: ChatPageView) = Modifier.fillMaxSize().graphicsLayer {
+            val offset = page.offset - previewProgress.value
+            translationX = offset * size.width * layoutDirectionSign
+            alpha = 1f - kotlin.math.abs(offset) * 0.6f
+        }.windowInsetsPadding(sideInsets)
+        if (showMap) {
+            Box(previewModifier(ChatPageView.Map)) {
                 savedPages.SaveableStateProvider("map") {
                     ChatListPreview(
                         innerPadding = browsePadding,
@@ -334,6 +335,17 @@ internal fun ChatList(
                         onJumpToMessage = onJumpToMessage,
                     )
                 }
+            }
+        }
+        if (showTree && !archived) {
+            savedPages.SaveableStateProvider("tree") {
+                SubAgentTaskTree(
+                    conversationId = conversationId,
+                    settings = settings,
+                    onOpenConversation = onOpenConversation,
+                    innerPadding = browsePadding,
+                    modifier = previewModifier(ChatPageView.TaskTree),
+                )
             }
         }
     }

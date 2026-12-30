@@ -40,7 +40,8 @@ private const val SUB_AGENT_ROLE_PROMPT =
     "You are a delegated sub-agent working on a focused task from a parent agent. " +
         "Work autonomously using your available tools, do not ask the end user for confirmation, " +
         "and finish with a concise, self-contained report of what you found or changed, including exact paths, " +
-        "identifiers and unresolved issues. Your latest assistant reply is returned to the parent agent automatically."
+        "identifiers and unresolved issues. Your final reply goes to the parent unless you use return_content; " +
+        "then only the last content you set this turn is returned."
 
 /**
  * 子代理运行时：拉起、投递消息（中断/插话/排队）、掐断、抄起来接着打、按搜索回读。
@@ -48,8 +49,8 @@ private const val SUB_AGENT_ROLE_PROMPT =
  * 与聊天页共用同一份 [ConversationSession] 和生成循环，不另起私有循环：
  * - 队列/中断消息走 `ConversationInbox` 正式入队派发；
  * - 正在跑的子代理「插话」走 `ConversationInbox` 的 `Notice` 通道，在工具间隙并入当前轮，不中断正在执行的工具；
- * - `wait=true` 占用调用会话的收件箱，但不占全局发件箱名额；
- * - 同步 `wait=true` 已经接走结果的那一轮不再往父会话收件箱塞重复 Notice；超时未接走的轮次照常异步回传，保证不丢。
+ * - `bypass=false` 占用调用会话的收件箱，但不占全局发件箱名额；
+ * - 同步 `bypass=false` 已经接走结果的那一轮不再往父会话收件箱塞重复 Notice；超时未接走的轮次照常异步回传，保证不丢。
  */
 internal class SubAgentRuntime(
     private val settingsStore: SettingsStore,
@@ -137,7 +138,7 @@ internal class SubAgentRuntime(
         val isInterruptCancelled = turnFailure is CancellationException && !isExplicitStop
 
         // 被 stop 或 interrupt 终结时，把还没注入模型的插话 Notice 撤回，防止它在下一条无关指令里突然冒出来；
-        // 这些插话的 wait=true 等待者也要立刻结掉，否则会干等到超时。
+        // 这些插话的 bypass=false 等待者也要立刻结掉，否则会干等到超时。
         if (isExplicitStop || isInterruptCancelled) {
             session.inbox.withdrawByPrefix(INTERJECT_NOTICE_KEY_PREFIX)
             val abandoned = synchronized(trackerLock) {
@@ -202,6 +203,7 @@ internal class SubAgentRuntime(
             },
             failure = turnFailure,
             awaitingApproval = status == SUB_AGENT_STATE_AWAITING_APPROVAL,
+            returnContent = session.subAgentReturnContent,
         )
         participants.forEach { it.finish(result) }
         return TurnCompletion(result.text, parentId, participants)
@@ -260,7 +262,6 @@ internal class SubAgentRuntime(
             val targetId = request.conversationId?.let { parseUuidOrThrow(it, "conversation_id") }
 
             val childId: Uuid
-            val createdNew: Boolean
 
             if (targetId == null) {
                 requireSubAgentEnabledOnCaller(settings, caller)
@@ -269,7 +270,7 @@ internal class SubAgentRuntime(
                     settings = settings,
                     request = request,
                 )
-                createdNew = true
+                deliverNewChildFirstTurn(childId, request.message, tracker)
             } else {
                 require(targetId != callerId) {
                     "conversation_id cannot be your own conversation. Omit conversation_id to spawn a new sub-agent."
@@ -277,23 +278,14 @@ internal class SubAgentRuntime(
                 val target = requireConversationSnapshot(targetId)
                 requireSubAgentInCallerTree(caller, targetId, target)
                 require(!target.isArchived) { "Sub-agent conversation $targetId is archived (read-only)." }
+                // 必须先过归属和选模校验再动正在跑的任务，尤其是 interrupt。
+                val modelId = request.modelId?.let { settings.resolveRequestedSubAgentModel(it).id }
                 childId = targetId
-                createdNew = false
-            }
-
-            if (createdNew) {
-                deliverNewChildFirstTurn(childId, request.message, tracker)
-            } else {
-                deliverToExistingChild(childId, request.message, request.mode, tracker)
+                deliverToExistingChild(childId, request.message, request.mode, tracker, modelId)
             }
 
             if (request.wait) tracker.awaitReply(request.timeoutSeconds) else UIMessagePart.Text(childId.toString())
         }
-
-    private enum class DeliveryOutcome {
-        QUEUED_NEW_TURN,
-        INTERJECTED_INTO_RUNNING_TURN,
-    }
 
     private suspend fun createChildSession(
         parent: Conversation,
@@ -306,8 +298,7 @@ internal class SubAgentRuntime(
         }
 
         val assistant = resolveTargetAssistant(settings, parent, request.assistantId)
-        val allowList = settings.subAgentModelIds
-        val resolvedModel = resolveSubAgentModel(settings, assistant, parent, request.modelId, allowList)
+        val resolvedModel = resolveSubAgentModel(settings, assistant, parent, request.modelId)
         val builtInSearch = BuiltInTools.Search in resolvedModel.tools && assistant.enableWebSearch
 
         // 活跃任务和未派发的输入都会保活会话；不能把进程重启前残留的 running 当作还在占位。
@@ -390,11 +381,12 @@ internal class SubAgentRuntime(
         message: String,
         mode: SubAgentDeliveryMode,
         tracker: SubAgentHandoff,
-    ): DeliveryOutcome {
+        modelId: Uuid?,
+    ) {
         val session = sessionManager.getOrCreate(childId)
         lifecycle.ensureInitialized(session)
 
-        return when (mode) {
+        when (mode) {
             SubAgentDeliveryMode.INTERRUPT -> {
                 val jobs = synchronized(session) {
                     session.inbox.pause()
@@ -407,7 +399,7 @@ internal class SubAgentRuntime(
                 synchronized(session) {
                     clearQueuedMessages(session)
                     session.update { current ->
-                        current.settleInterruptedTools("Interrupted by parent agent (send_subagent mode=interrupt).")
+                        current.settleInterruptedTools("Interrupted by parent agent (send_subagent type=interrupt).")
                             .withoutEmptyAssistantNodes()
                             .copy(
                                 subAgentState = SUB_AGENT_STATE_QUEUED,
@@ -416,64 +408,55 @@ internal class SubAgentRuntime(
                     }
                     session.inbox.resume()
                     registerTracker(tracker)
-                    session.inbox.enqueueFirst(parts = parts, answer = true, originTag = tracker.tag)
+                    session.inbox.enqueueFirst(parts = parts, originTag = tracker.tag, subAgentModelId = modelId)
                 }
                 withContext(NonCancellable) { session.flush() }
                 dispatchInbox(childId)
-                DeliveryOutcome.QUEUED_NEW_TURN
             }
 
-            SubAgentDeliveryMode.INTERJECT -> {
-                val body = formatInboundMessage(message, mode)
-                // 与 setJob 的轮末回调在同一个会话锁内判断、绑定、投递，不能跨轮注册。
-                val activeJob = synchronized(session) {
-                    if (session.getJob()?.isActive == true) {
-                        val noticeKey = INTERJECT_NOTICE_KEY_PREFIX + tracker.tag
+            SubAgentDeliveryMode.INTERJECT, SubAgentDeliveryMode.QUEUE -> {
+                // 一轮生成的模型和供应商是快照。运行中指定不同模型时整条排队，不能把指令给旧模型。
+                val clearedApproval = synchronized(session) {
+                    val active = session.getJob()?.isActive == true
+                    val runningModel = session.submittingMessage?.subAgentModelId ?: session.state.value.config?.chatModelId
+                    val delivery = mode.forRunningModel(active, runningModel, modelId)
+                    if (delivery == SubAgentDeliveryMode.INTERJECT && active) {
                         registerTracker(tracker)
+                        val noticeKey = INTERJECT_NOTICE_KEY_PREFIX + tracker.tag
                         recordInterjectBinding(childId, noticeKey, tracker.tag)
                         session.inbox.post(
                             key = noticeKey,
-                            notice = UIMessagePart.Notice(title = "Parent agent instruction", text = body),
+                            notice = UIMessagePart.Notice(
+                                title = "Parent agent instruction",
+                                text = formatInboundMessage(message, delivery),
+                            ),
                             origin = NoticeOrigin.SUB_AGENT,
                         )
-                        true
+                        false
                     } else {
-                        val parts = listOf(UIMessagePart.Text(body))
-                        session.update { current ->
-                            current.settleInterruptedTools("Approval cleared by parent interject (idle/awaiting approval).")
-                                .withoutEmptyAssistantNodes()
-                                .copy(subAgentTask = message.take(200))
+                        if (delivery == SubAgentDeliveryMode.INTERJECT) {
+                            session.update { current ->
+                                current.settleInterruptedTools("Approval cleared by parent interject (idle/awaiting approval).")
+                                    .withoutEmptyAssistantNodes()
+                                    .copy(subAgentTask = message.take(200))
+                            }
                         }
                         session.inbox.resume()
                         registerTracker(tracker)
-                        session.inbox.enqueue(parts = parts, answer = true, originTag = tracker.tag)
-                        false
+                        session.inbox.enqueue(
+                            parts = listOf(UIMessagePart.Text(formatInboundMessage(message, delivery))),
+                            originTag = tracker.tag,
+                            subAgentModelId = modelId,
+                        )
+                        delivery == SubAgentDeliveryMode.INTERJECT
                     }
                 }
-                if (activeJob) {
-                    dispatchInbox(childId)
-                    DeliveryOutcome.INTERJECTED_INTO_RUNNING_TURN
-                } else {
+                if (clearedApproval) {
                     withContext(NonCancellable) { session.flush() }
                     sessionManager.approvals.refresh(session.state.value)
-                    dispatchInbox(childId)
-                    DeliveryOutcome.QUEUED_NEW_TURN
                 }
-            }
-
-            SubAgentDeliveryMode.QUEUE -> {
-                val parts = listOf(UIMessagePart.Text(formatInboundMessage(message, mode)))
-                synchronized(session) {
-                    session.inbox.resume()
-                    registerTracker(tracker)
-                    session.inbox.enqueue(parts = parts, answer = true, originTag = tracker.tag)
-                }
-                // 仅在不在审批中时立即尝试派发；在审批中时排在后面等审批结束自然轮转到，
-                // 避免用户关掉全局消息队列开关时 canDispatchInbox 放行并打断审批中的工具。
-                if (!session.state.value.isAwaitingToolApproval) {
-                    dispatchInbox(childId)
-                }
-                DeliveryOutcome.QUEUED_NEW_TURN
+                // 排队消息不能绕开审批（即使用户关闭了全局消息队列）。
+                if (!session.state.value.isAwaitingToolApproval) dispatchInbox(childId)
             }
         }
     }

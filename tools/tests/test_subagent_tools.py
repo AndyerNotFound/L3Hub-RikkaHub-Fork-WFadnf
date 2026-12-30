@@ -1,4 +1,4 @@
-"""Non-Gradle verification for the four sub-agent tools and their persistence/FTS queries."""
+"""Non-Gradle verification for sub-agent tools and their persistence/FTS queries."""
 from pathlib import Path
 import re
 import sqlite3
@@ -73,6 +73,34 @@ class SubAgentSqlAndFtsTest(unittest.TestCase):
         self.assertEqual(["c1", "c2"], [r["id"] for r in rows])
         self.assertEqual("task 2", rows[1]["subAgentTask"])
         self.assertEqual("running", rows[1]["subAgentState"])
+
+    def test_task_tree_tracks_only_reachable_branches_in_creation_order(self):
+        self.db.executemany(
+            "INSERT INTO conversationentity "
+            "(id, parent_conversation_id, create_at, assistant_id, title, update_at, is_archived) "
+            "VALUES (?,?,?,?,'task',12,?)",
+            [
+                ("root", "grandchild", 0, "a", 0),  # malformed cycle back to root
+                ("second", "root", 1, "b", 0), ("first", "root", 1, "a", 0),
+                ("grandchild", "first", 2, "b", 0), ("third", "grandchild", 3, "c", 0),
+                ("too_deep", "third", 4, "c", 0), ("unrelated", "other", 5, "b", 0),
+                ("archived", "root", 6, "a", 1), ("hidden", "archived", 7, "a", 0),
+            ],
+        )
+        sql = dao_query(self.dao, "observeTaskBranches")
+
+        def ids(depth):
+            rows = self.db.execute(sql, {"rootId": "root", "maxDepth": depth}).fetchall()
+            return [(r["id"], r["parentConversationId"]) for r in rows]
+
+        direct = [("first", "root"), ("second", "root")]
+        self.assertEqual(ids(0), [])
+        self.assertEqual(ids(1), direct)
+        self.assertEqual(ids(3), direct + [("grandchild", "first"), ("third", "grandchild")])
+        self.db.execute("UPDATE conversationentity SET is_archived = 1 WHERE id = 'first'")
+        self.assertEqual(ids(3), [("second", "root")])
+        self.db.execute("DELETE FROM conversationentity WHERE id = 'second'")
+        self.assertEqual(ids(3), [])
 
     def execute_room(self, sql: str, params: dict):
         """Expand `:name` list bindings the way Room does (`IN (:ids)` -> `IN (?, ?, ?)`)."""
@@ -172,7 +200,8 @@ class SubAgentWiringTest(unittest.TestCase):
     def test_four_tools_registered_when_sub_agent_option_enabled(self):
         local_tools = read("data/ai/tools/local/LocalTools.kt")
         self.assertIn("if (options.contains(LocalToolOption.SubAgent) && conversationId != null)", local_tools)
-        self.assertIn("tools.addAll(buildSubAgentTools(conversationId))", local_tools)
+        self.assertIn("tools.addAll(buildSubAgentTools(conversationId,", local_tools)
+        self.assertIn(".subAgentModels()", local_tools)
         self.assertNotIn("SubAgent is only a persisted opt-in", local_tools)
 
         names_src = read("data/ai/tools/local/LocalToolOptionNames.kt")
@@ -187,10 +216,62 @@ class SubAgentWiringTest(unittest.TestCase):
             "buildReviewSubAgentTool",
         ):
             self.assertIn(f"fun {cls}(", tools_src)
-        # wait=true must not hog ToolOutbox slots (critical when toolMaxParallel == 1)
+        # bypass=false must not hog ToolOutbox slots (critical when toolMaxParallel == 1)
         self.assertGreaterEqual(tools_src.count("waitsForExternalResultForArguments"), 2)
         # review is read-only, state-changing tools are not marked isReadOnly
         self.assertIn("isReadOnly = true", tools_src)
+
+    def test_type_and_bypass_are_the_only_advertised_delivery_parameters(self):
+        tools = read("data/ai/tools/local/SubAgentTools.kt")
+        self.assertIn('put("bypass", boolProp(', tools)
+        self.assertEqual(2, tools.count("                subAgentResultParameters()"))
+        self.assertIn("SubAgentDeliveryMode.entries.map { JsonPrimitive(it.wire) }", tools)
+        self.assertNotIn('"mode"', tools)
+        self.assertNotIn('"wait"', tools)
+        self.assertNotIn("wait=true", tools)
+        self.assertNotIn('mode="', tools)
+
+    def test_scheduler_and_handoff_share_new_and_legacy_argument_resolution(self):
+        protocol = read("data/ai/subagent/SubAgentProtocol.kt")
+        tools = read("data/ai/tools/local/SubAgentTools.kt")
+        self.assertIn('val type = this["type"]', protocol)
+        self.assertIn('SubAgentDeliveryMode.parse(stringOrNull("mode"))', protocol)
+        self.assertIn('null, JsonNull -> boolOrDefault(false, "wait")', protocol)
+        self.assertIn('else -> !boolOrDefault(true, "bypass")', protocol)
+        self.assertEqual(2, protocol.count("wait = args.waitsForSubAgentResult()"))
+        self.assertIn("(args as? JsonObject)?.waitsForSubAgentResult() == true", tools)
+
+    def test_sub_agent_model_selection_is_bound_to_dispatch(self):
+        tools = read("data/ai/tools/local/SubAgentTools.kt")
+        runtime = read("data/ai/subagent/SubAgentRuntime.kt")
+        service = read("service/ChatService.kt")
+        self.assertIn('put("model", stringProp(', tools)
+        self.assertIn("modelChoices(models)", tools)
+        self.assertIn("settings.resolveRequestedSubAgentModel(it)", runtime)
+        self.assertIn("mode.forRunningModel(", runtime)
+        self.assertEqual(2, runtime.count("subAgentModelId = modelId"))
+        dispatch = service.split("private fun sendQueuedMessage(", 1)[1].split("private fun sendQueuedNotices(", 1)[0]
+        self.assertLess(dispatch.index("withSubAgentModel("), dispatch.index("runTurn(session)"))
+
+    def test_only_implicit_model_selection_falls_back_to_first_allowed_chat_model(self):
+        targets = read("data/ai/subagent/SubAgentTargets.kt")
+        explicit = targets.index("if (modelIdRaw != null) return settings.resolveRequestedSubAgentModel(modelIdRaw)")
+        self.assertLess(explicit, targets.index("?: allowed.firstOrNull()"))
+        self.assertIn("if (subAgentModelIds.isEmpty()) available.values.toList()", targets)
+        self.assertIn("else subAgentModelIds.mapNotNull(available::get)", targets)
+
+    def test_return_content_requires_a_parent_and_uses_the_shared_result_path(self):
+        request = read("data/ai/ChatRequestFactory.kt")
+        factory = read("data/ai/tools/ChatToolFactory.kt")
+        runtime = read("data/ai/subagent/SubAgentRuntime.kt")
+        tools = read("data/ai/tools/local/SubAgentTools.kt")
+        self.assertIn("onReturnContent.takeIf { conversation.parentConversationId != null }", request)
+        self.assertIn("if (onReturnContent != null) add(buildReturnContentTool(onReturnContent))", factory)
+        self.assertNotIn("buildReturnContentTool", tools.split("private fun currentChatService", 1)[0])
+        self.assertIn('setOf("search_web", SEND_SUBAGENT_TOOL_NAME, PATCH_SUBAGENT_TOOL_NAME)', factory)
+        self.assertIn("returnContent = session.subAgentReturnContent", runtime)
+        self.assertIn("participants.forEach { it.finish(result) }", runtime)
+        self.assertIn("TurnCompletion(result.text, parentId, participants)", runtime)
 
     def test_chat_service_wires_runtime_lifecycle_and_failure_propagation(self):
         service = read("service/ChatService.kt")

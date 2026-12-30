@@ -40,13 +40,16 @@ internal data class HomeFilter(
     val folderId: Uuid? = null,
     val unfiledOnly: Boolean = false,
     val unreadOnly: Boolean = false,
+    val showSubAgentConversations: Boolean = false,
     val dates: ClosedRange<LocalDate>? = null,
     val history: Boolean = false,
     val byFolder: Boolean = false,
     val ascending: Boolean = false,
 ) {
-    val filtered get() = assistantTagIds.isNotEmpty() || folderId != null || unfiledOnly || unreadOnly || dates != null
-    val recentOnly get() = !history && !filtered
+    // 切换可见性不应顺带放开最近七天的时间范围。
+    private val narrowed get() = assistantTagIds.isNotEmpty() || folderId != null || unfiledOnly || unreadOnly || dates != null
+    val filtered get() = narrowed || showSubAgentConversations
+    val recentOnly get() = !history && !narrowed
 }
 
 internal fun resolveHomeAssistantId(settings: Settings, latestConversationAssistantId: Uuid?): Uuid? {
@@ -84,10 +87,11 @@ class HomeVM(
     draftStore: ChatDraftStore,
 ) : ViewModel() {
     private val selection = MutableStateFlow(HomeFilter())
+    private val showSubAgents = selection.map { it.showSubAgentConversations }.distinctUntilChanged()
     private val assistants = settingsStore.settingsFlow.map { it.assistants }.distinctUntilChanged()
     internal val defaultAssistantId: StateFlow<Uuid?> = combine(
         settingsStore.settingsFlow,
-        conversationRepo.getLatestConversationAssistantId(),
+        showSubAgents.flatMapLatest { conversationRepo.getLatestConversationAssistantId(it) },
     ) { settings, latest -> resolveHomeAssistantId(settings, latest) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     internal val filter: StateFlow<HomeFilter> = combine(selection, assistants, defaultAssistantId) { value, list, preferred ->
@@ -105,17 +109,22 @@ class HomeVM(
     private val unread = combine(approvals.pending, approvals.results) { pending, results ->
         (pending.filterNot { it.dismissed } + results).map { it.conversationId }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val unreadCount = unread.map { it.size }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val unreadCount = combine(unread, showSubAgents) { ids, show -> ids to show }
+        .flatMapLatest { (ids, show) ->
+            conversationRepo.observeUnarchivedOwners(ids.toSet(), show).map { owners ->
+                ids.count { it in owners.owners }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     private val order = settingsStore.settingsFlow.map { it.displaySetting.conversationSortOrder }
         .distinctUntilChanged()
     internal val assistantOrder: StateFlow<List<Uuid>> = combine(
         order,
         filter.map { it.ascending }.distinctUntilChanged(),
-    ) { sortOrder, ascending -> sortOrder to ascending }
-        .distinctUntilChanged()
-        .flatMapLatest { (sortOrder, ascending) ->
-            conversationRepo.getAssistantIdsByConversationOrder(sortOrder, ascending)
+        showSubAgents,
+    ) { sortOrder, ascending, show -> Triple(sortOrder, ascending, show) }
+        .flatMapLatest { (sortOrder, ascending, show) ->
+            conversationRepo.getAssistantIdsByConversationOrder(sortOrder, ascending, show)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val today = MutableStateFlow(LocalDate.now())
@@ -123,11 +132,10 @@ class HomeVM(
 
     internal val hasOlder = combine(order, today, filter, assistants) { order, day, filter, assistants ->
         val matchingIds = assistantIdsMatchingFilter(assistants, filter)
-        if (filter.recentOnly && matchingIds.isNotEmpty()) Triple(order, day.minusDays(6).midnight(), matchingIds) else null
-    }.distinctUntilChanged().flatMapLatest { cutoff ->
-        if (cutoff == null) flowOf(false)
-        else conversationRepo.hasOlderChats(cutoff.first, cutoff.second, cutoff.third)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+        if (filter.recentOnly && matchingIds.isNotEmpty()) {
+            conversationRepo.hasOlderChats(order, day.minusDays(6).midnight(), matchingIds, filter.showSubAgentConversations)
+        } else flowOf(false)
+    }.flatMapLatest { it }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     // Each visible transition page queries its own filter snapshot so the outgoing list keeps old data.
     internal fun conversationsForFilter(queryFilter: HomeFilter): Flow<PagingData<ConversationListItem>> = combine(
@@ -152,6 +160,7 @@ class HomeVM(
                 byFolder = query.filter.byFolder,
                 ascending = query.filter.ascending,
                 assistantIds = query.assistantIds,
+                showSubAgents = query.filter.showSubAgentConversations,
                 folderId = query.filter.folderId,
                 unfiledOnly = query.filter.unfiledOnly,
                 unreadIds = query.unreadIds,
@@ -195,11 +204,12 @@ class HomeVM(
             running = running,
             editing = editing,
         )
-    }.distinctUntilChanged().flatMapLatest { status ->
-        conversationRepo.observeUnarchivedOwners(status.ids).map { owners ->
-            status.byAssistant(owners.owners)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    }.distinctUntilChanged().combine(showSubAgents) { status, show -> status to show }
+        .flatMapLatest { (status, show) ->
+            conversationRepo.observeUnarchivedOwners(status.ids, show).map { owners ->
+                status.byAssistant(owners.owners)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun togglePinned(conversation: Conversation) {
         viewModelScope.launch { chatService.toggleConversationPinned(conversation.id) }

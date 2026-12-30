@@ -37,6 +37,7 @@ class InboxMsg:
     id: int
     text: str
     tag: str | None = None
+    model: str | None = None
 
 
 @dataclass
@@ -48,6 +49,8 @@ class Notice:
 class SubAgentModel:
     def __init__(self, cid: str = "child-1"):
         self.cid = cid
+        self.model = "default"
+        self.return_content: str | None = None
         self.parent_id = "root"
         self.history: list[Message] = []
         self.queue: deque[InboxMsg] = deque()
@@ -89,6 +92,8 @@ class SubAgentModel:
         while self.can_dispatch() and (self.queue or self.notices):
             if self.queue:
                 item = self.queue.popleft()
+                if item.model is not None:
+                    self.model = item.model
                 if self.notices:
                     keys = list(self.notices.keys())
                     self.consumed_notice_keys.extend(keys)
@@ -170,8 +175,11 @@ class SubAgentModel:
             result = error or "Sub-agent operation failed."
         elif self.approval_pending:
             result = "Sub-agent is waiting for tool approval."
+        elif self.return_content is not None:
+            result = self.return_content
         else:
             result = answer if answer.strip() else "Sub-agent returned no text."
+        self.return_content = None
         for tag in tags:
             self._complete_tracker(tag, None if cause == "cancelled" else result)
         if cause != "cancelled":
@@ -199,7 +207,9 @@ class SubAgentModel:
 
     # ---- tool entrypoints (mirror SubAgentRuntime public operations) ----
 
-    def send(self, message: str, mode: str = "interject", wait: bool = False) -> str:
+    def send(self, message: str, mode: str = "interject", wait: bool = False, model: str | None = None) -> str:
+        if mode == "interject" and self.job_active and model is not None and model != self.model:
+            mode = "queue"
         tag = f"tag-{len(self.trackers) + 1}"
         self.trackers[tag] = {"completed": False, "value": None, "accepted": None if wait else False}
 
@@ -208,12 +218,13 @@ class SubAgentModel:
             was_running = self.job_active
             self.job_active = False
             self.queue.clear()
+            self.return_content = None
             self._settle_tools()
             self._drop_empty_assistant()
             if was_running:
                 self.cancelled_turns += 1
             self.inbox_paused = False
-            self.queue.appendleft(InboxMsg(self.next_inbox_id, message, tag))
+            self.queue.appendleft(InboxMsg(self.next_inbox_id, message, tag, model))
             self.next_inbox_id += 1
             self.stored_state = "queued"
             self.dispatch_inbox()
@@ -227,13 +238,13 @@ class SubAgentModel:
                 if self.approval_pending:
                     self._settle_tools()
                 self.inbox_paused = False
-                self.queue.append(InboxMsg(self.next_inbox_id, message, tag))
+                self.queue.append(InboxMsg(self.next_inbox_id, message, tag, model))
                 self.next_inbox_id += 1
                 self.dispatch_inbox()
 
         elif mode == "queue":
             self.inbox_paused = False
-            self.queue.append(InboxMsg(self.next_inbox_id, message, tag))
+            self.queue.append(InboxMsg(self.next_inbox_id, message, tag, model))
             self.next_inbox_id += 1
             if not self.approval_pending:
                 self.dispatch_inbox()
@@ -254,7 +265,7 @@ class SubAgentModel:
         if tr["completed"]:
             tr["accepted"] = True
             self._route_completed()
-            return tr["value"] or "Sub-agent was stopped or interrupted."
+            return tr["value"] if tr["value"] is not None else "Sub-agent was stopped or interrupted."
         # Simulate pump loop until completion or turn boundary (test calls pump explicitly when not blocking)
         return f"WAITING:state={self.current_status()}"
 
@@ -353,6 +364,56 @@ class SubAgentModel:
 
 
 class SubAgentRuntimeModelTest(unittest.TestCase):
+    def test_switch_runs_on_the_requested_turn_not_when_enqueued(self):
+        m = SubAgentModel()
+        m.send("first", model="A")
+        m.send("same turn", model="A")
+        m.run_tool_batch()
+        m.send("second", model="B", wait=True)
+        m.send("third", mode="queue", model="C")
+        m.send("inherit third", mode="queue")
+        self.assertEqual(m.model, "A")
+        self.assertEqual(len(m.queue), 3)
+        m.finish_turn("A result")
+        self.assertFalse(m.trackers["tag-3"]["completed"])
+        self.assertEqual(m.model, "B")
+        m.finish_turn("B result")
+        self.assertEqual(m._wait_tag("tag-3", timeout=False), "B result")
+        self.assertEqual(m.model, "C")
+        m.finish_turn("C result")
+        self.assertEqual(m.model, "C")
+        self.assertEqual(m.cancelled_turns, 0)
+
+    def test_return_override_replaces_body_once_for_sync_async_and_timeout(self):
+        for route in ("sync", "async", "timeout"):
+            for exact in ("  exact\n", "", '{"error":"data"}'):
+                with self.subTest(route=route, exact=exact):
+                    m = SubAgentModel()
+                    m.send("first", wait=route != "async")
+                    m.return_content = "obsolete"
+                    m.run_tool_batch()
+                    m.return_content = exact
+                    if route == "timeout":
+                        m._wait_tag("tag-1", timeout=True)
+                    m.finish_turn("not the result")
+                    if route == "sync":
+                        self.assertEqual(m._wait_tag("tag-1", timeout=False), exact)
+                    self.assertEqual(m.parent_notices, [] if route == "sync" else [exact])
+                    m.send("second")
+                    m.finish_turn("normal body")
+                    self.assertEqual(m.parent_notices[-1], "normal body")
+
+    def test_interrupt_changes_model_and_discards_prior_return_content(self):
+        m = SubAgentModel()
+        m.send("task", model="A")
+        m.return_content = "discard"
+        m.send("queued", model="B", mode="queue")
+        m.send("replacement", model="C", mode="interrupt")
+        self.assertEqual(m.model, "C")
+        self.assertFalse(m.queue)
+        m.finish_turn("replacement body")
+        self.assertEqual(m.parent_notices, ["replacement body"])
+
     def test_queue_never_interrupts_and_runs_in_fifo_order(self):
         m = SubAgentModel()
         m.send("task A", mode="queue")
@@ -491,6 +552,7 @@ class SubAgentRuntimeModelTest(unittest.TestCase):
                 m = SubAgentModel()
                 m.send("task", wait=wait)
                 m.run_tool_batch()
+                m.return_content = "also do not forward"
                 m.finish_turn("do not forward", error="request failed\nHTTP 503")
                 if wait:
                     self.assertEqual(m._wait_tag("tag-1", timeout=False), "request failed\nHTTP 503")

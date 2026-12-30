@@ -122,13 +122,17 @@ class ConversationSessionManager(
     fun getInboxFlow(conversationId: Uuid): StateFlow<InboxState> =
         getOrCreate(conversationId).inbox.state
 
+    // 只观察已有会话；浏览任务树不能创建会话或阻止空闲会话回收。
+    internal fun observeSession(conversationId: Uuid): Flow<ConversationSession?> =
+        sessions.map { it[conversationId] }.distinctUntilChanged()
+
     fun getGenerationJobStateFlow(conversationId: Uuid): Flow<Job?> =
-        sessions.map { it[conversationId] }.distinctUntilChanged().flatMapLatest { session ->
+        observeSession(conversationId).flatMapLatest { session ->
             session?.generationJob ?: flowOf(null)
         }
 
     fun getActivityFlow(conversationId: Uuid): Flow<SessionActivity?> =
-        sessions.map { it[conversationId] }.distinctUntilChanged().flatMapLatest { session ->
+        observeSession(conversationId).flatMapLatest { session ->
             session?.activity ?: flowOf(null)
         }
 

@@ -2,25 +2,30 @@ package me.rerere.rikkahub.data.ai.tools.local
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolInboxMode
 import me.rerere.ai.core.ToolResultType
+import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.subagent.MAX_SUB_AGENT_DEPTH
 import me.rerere.rikkahub.data.ai.subagent.MAX_SUB_AGENT_TIMEOUT_SECONDS
 import me.rerere.rikkahub.data.ai.subagent.PATCH_SUBAGENT_TOOL_NAME
+import me.rerere.rikkahub.data.ai.subagent.RETURN_CONTENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.subagent.REVIEW_SUBAGENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.subagent.SEND_SUBAGENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.subagent.STOP_SUBAGENT_TOOL_NAME
-import me.rerere.rikkahub.data.ai.subagent.boolOrDefault
+import me.rerere.rikkahub.data.ai.subagent.SubAgentDeliveryMode
 import me.rerere.rikkahub.data.ai.subagent.parsePatchSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.parseReviewSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.parseSendSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.parseStopSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.subAgentError
+import me.rerere.rikkahub.data.ai.subagent.waitsForSubAgentResult
 import me.rerere.rikkahub.service.ChatService
 import org.koin.java.KoinJavaComponent.getKoin
 import kotlin.uuid.Uuid
@@ -34,9 +39,10 @@ import kotlin.uuid.Uuid
 
 fun buildSubAgentTools(
     callerConversationId: Uuid,
+    models: List<Model> = emptyList(),
     chatServiceProvider: () -> ChatService? = { currentChatService() },
 ): List<Tool> = listOf(
-    buildSendSubAgentTool(callerConversationId, chatServiceProvider),
+    buildSendSubAgentTool(callerConversationId, models, chatServiceProvider),
     buildStopSubAgentTool(callerConversationId, chatServiceProvider),
     buildPatchSubAgentTool(callerConversationId, chatServiceProvider),
     buildReviewSubAgentTool(callerConversationId, chatServiceProvider),
@@ -74,25 +80,74 @@ private fun boolProp(description: String): kotlinx.serialization.json.JsonObject
     put("description", description)
 }
 
+private fun JsonObjectBuilder.subAgentResultParameters() {
+    put("bypass", boolProp(
+        "True (default): return the conversation_id immediately and receive the result by notice. " +
+            "False: block this call and pause caller inbox delivery until the result, approval, stop, or timeout."
+    ))
+    put("timeout_seconds", intProp(
+        "Only for bypass=false (1..$MAX_SUB_AGENT_TIMEOUT_SECONDS seconds, default 120). " +
+            "After timeout the sub-agent keeps running and delivers the result by notice."
+    ))
+}
+
 private fun waitsForSubAgent(args: JsonElement): Boolean =
-    (args as? JsonObject)?.boolOrDefault(false, "wait") == true
+    (args as? JsonObject)?.waitsForSubAgentResult() == true
 
 private fun subAgentInboxMode(args: JsonElement): ToolInboxMode =
     if (waitsForSubAgent(args)) ToolInboxMode.BLOCKING else ToolInboxMode.BYPASS
 
+/** Only installed on a delegated turn. The acknowledgement stays in the child transcript. */
+internal fun buildReturnContentTool(record: (String) -> Unit) = Tool(
+    name = RETURN_CONTENT_TOOL_NAME,
+    description = """
+        Set the exact text to return to your parent when this turn finishes successfully.
+        This does not end the turn or send anything immediately. The last successful call wins.
+        Without a call, your final reply is returned. Otherwise only `content` is returned, not your final reply.
+    """.trimIndent(),
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject { put("content", stringProp("Exact text to return, including whitespace.")) },
+            required = listOf("content"),
+        )
+    },
+    execute = { args ->
+        val content = (args as? JsonObject)?.get("content") as? JsonPrimitive
+        if (content == null || !content.isString) {
+            listOf(subAgentError("content must be a string."))
+        } else {
+            record(content.content)
+            listOf(UIMessagePart.Text("Return content set for this turn."))
+        }
+    },
+)
+
+private fun modelChoices(models: List<Model>): String = if (models.isEmpty()) {
+    "No selectable models configured."
+} else {
+    models.joinToString("; ") { model ->
+        val name = model.displayName.ifBlank { model.modelId }
+        "${JsonPrimitive(name)} = ${model.id}"
+    }
+}
+
 private fun buildSendSubAgentTool(
     callerConversationId: Uuid,
+    models: List<Model>,
     chatServiceProvider: () -> ChatService?,
 ) = Tool(
     name = SEND_SUBAGENT_TOOL_NAME,
     description = """
         Send a task or message to a sub-agent, or spawn a new one if conversation_id is omitted.
-        Delivery `mode` controls how the message reaches the sub-agent:
+        Delivery `type` controls how the message reaches the sub-agent:
         - "interrupt": cancel its current turn immediately, clear its pending inbox, and start this message right away.
         - "interject" (default): if it is currently running, inject this instruction into its in-flight turn at the next model/tool boundary WITHOUT killing running tools; if it is idle or waiting for approval, start a new turn immediately.
         - "queue": append to its inbox and run after its current turn and earlier queued messages finish (never interrupts).
-        When conversation_id is omitted (new sub-agent), pass `message` and optionally `assistant_id`/`model_id`/`title`. Only models in Settings -> Sub-agent model configuration can be chosen via model_id (if that list is non-empty).
-        With wait=true, returns only the final reply or error text. Otherwise returns only the conversation_id for follow-up calls; the reply or error arrives later in your inbox.
+        For a new sub-agent pass `message` and optionally `assistant_id`, `model` and `title`.
+        `model` selects a model at creation or switches an existing sub-agent when this message starts. It persists for later turns.
+        A running turn cannot change models: an interject selecting a different model is queued. Use interrupt to switch now.
+        Available models (name = UUID): ${modelChoices(models)}
+        `bypass` is independent of `type`: true (default) returns the conversation_id now and delivers the result later; false waits for the result or error.
         You can only message sub-agents in your own delegation tree (max depth $MAX_SUB_AGENT_DEPTH).
     """.trimIndent(),
     parameters = {
@@ -104,10 +159,10 @@ private fun buildSendSubAgentTool(
                     stringProp("Optional target sub-agent conversation id. Omit to spawn a new sub-agent."),
                 )
                 put(
-                    "mode",
+                    "type",
                     buildJsonObject {
                         put("type", "string")
-                        put("enum", kotlinx.serialization.json.JsonArray(listOf("interrupt", "interject", "queue").map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                        put("enum", kotlinx.serialization.json.JsonArray(SubAgentDeliveryMode.entries.map { JsonPrimitive(it.wire) }))
                         put(
                             "description",
                             "interrupt = kill current turn and run now; interject (default) = inject into running turn at tool boundary or start if idle; queue = wait behind running turn and queued messages.",
@@ -115,10 +170,9 @@ private fun buildSendSubAgentTool(
                     },
                 )
                 put("assistant_id", stringProp("Only when creating a new sub-agent: UUID or exact name of the assistant persona to use. Defaults to your own persona."))
-                put("model_id", stringProp("Only when creating a new sub-agent: model UUID or model id to run on. Must be in the configured sub-agent model list when non-empty."))
+                put("model", stringProp("Optional model UUID (preferred), unique name or model ID from the allowed models. Omit to use the default for a new child or keep the existing model."))
                 put("title", stringProp("Optional short title for a newly spawned sub-agent conversation."))
-                put("wait", boolProp("If true, block this tool call until the sub-agent finishes (or needs approval / is stopped), up to timeout_seconds. Defaults to false."))
-                put("timeout_seconds", intProp("Max seconds to wait when wait=true (1..$MAX_SUB_AGENT_TIMEOUT_SECONDS, default 120). On timeout the sub-agent keeps running and pushes results to your inbox later."))
+                subAgentResultParameters()
             },
             required = listOf("message"),
         )
@@ -130,10 +184,11 @@ private fun buildSendSubAgentTool(
         """
         ## Sub-agent collaboration
         You have sub-agent control tools: `send_subagent`, `stop_subagent`, `patch_subagent`, `review_subagent`.
-        - Spawn or message: `send_subagent(message=..., mode="interject"|"interrupt"|"queue")`. Omit conversation_id to spawn a new sub-agent; pass conversation_id to reach an existing one. Configure allowed models under Settings if model_id is restricted.
-        - `send_subagent` and `patch_subagent` return only the reply or error text with wait=true. Otherwise they return a conversation_id and the result arrives by notice. A timeout also leaves the result for later delivery.
+        - Spawn or message: `send_subagent(message=..., type="interject"|"interrupt"|"queue", bypass=true|false)`. Omit conversation_id to spawn a new sub-agent; pass conversation_id to reach an existing one. Pass `model` to select or switch to a model listed in the tool description.
+        - For both `send_subagent` and `patch_subagent`, `bypass=true` (default) returns a conversation_id and delivers the result by notice. Use `bypass=false` to wait for the result or error instead. A timeout leaves the result for later delivery.
+        - The result is the final reply unless the child sets an exact result with `return_content`.
         - Use `review_subagent()` to look up IDs, `query` to search text and tool calls/outputs, or `positions` to read exact entries. Do not poll for completion.
-        - If a sub-agent goes off track, use `send_subagent(..., mode="interrupt")` or `patch_subagent` with a corrective `instruction`. Use `stop_subagent` to halt runaway work and `patch_subagent` later to resume it.
+        - If a sub-agent goes off track, use `send_subagent(..., type="interrupt")` or `patch_subagent` with a corrective `instruction`. Use `stop_subagent` to halt runaway work and `patch_subagent` later to resume it.
         """.trimIndent()
     },
     execute = { args ->
@@ -151,7 +206,7 @@ private fun buildStopSubAgentTool(
     description = """
         Immediately and forcefully stop a sub-agent you own.
         Cancels its active model request and running tools, pauses its inbox so it will not auto-resume, settles unexecuted tool calls into clean cancelled results (so history stays valid), and by default kills its background shell commands and clears queued messages.
-        The sub-agent's partial progress and transcript are preserved on disk and can be resumed later with `patch_subagent` or `send_subagent(mode="queue")`.
+        The sub-agent's partial progress and transcript are preserved on disk and can be resumed later with `patch_subagent` or `send_subagent(type="queue")`.
         Cannot be used on your own conversation or conversations outside your delegation tree.
     """.trimIndent(),
     parameters = {
@@ -181,7 +236,7 @@ private fun buildPatchSubAgentTool(
         Patch a halted, interrupted, stuck, failed or crashed sub-agent and send it back into action ("resume and keep fighting").
         Use after stop_subagent, after an interruption/crash (state = "stopped" or "interrupted"), or when it stalled waiting for tool approval.
         What it does automatically: stops leftover jobs, finishes dangling/unexecuted tool calls with valid results (prevents malformed-history API errors), closes unfinished reasoning blocks, removes empty assistant messages, and resumes its queue.
-        With wait=true, returns only the final reply or error text. Otherwise returns only the conversation_id and delivers the result to your inbox.
+        `bypass=true` (default) returns the conversation_id now and delivers the result by notice. Use `bypass=false` to wait for the resumed turn and return its result or error.
         Ways to resume:
         - Provide `instruction`: stop current leftovers and continue with this new instruction (best after stop_subagent or when redirecting).
         - `retry_last=true`: truncate the failed/aborted last attempt and re-run the sub-agent's last user instruction cleanly (do not also pass `instruction` unless you want to override).
@@ -196,8 +251,7 @@ private fun buildPatchSubAgentTool(
                 put("retry_last", boolProp("If true, cut away the broken last attempt after the last user message and re-run that last user message. Defaults to false."))
                 put("approve_pending", boolProp("If true, approve pending tool calls instead of cancelling them when unblocking. Default false (pending calls are cancelled to avoid hanging)."))
                 put("clear_queue", boolProp("If true, also discard other messages waiting in its inbox before patching. Default false."))
-                put("wait", boolProp("If true, wait for the resumed turn to finish before returning. Defaults to false."))
-                put("timeout_seconds", intProp("Max seconds to wait when wait=true (1..$MAX_SUB_AGENT_TIMEOUT_SECONDS, default 120)."))
+                subAgentResultParameters()
             },
             required = listOf("conversation_id"),
         )

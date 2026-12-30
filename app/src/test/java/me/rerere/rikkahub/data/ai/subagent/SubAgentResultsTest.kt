@@ -6,9 +6,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.hasToolError
+import me.rerere.rikkahub.data.ai.tools.local.buildReturnContentTool
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +19,42 @@ import org.junit.Test
 import kotlin.uuid.Uuid
 
 class SubAgentResultsTest {
+    @Test
+    fun `only last successful return_content reaches the waiter and late notice`() = runTest {
+        var content: String? = null
+        val tool = buildReturnContentTool { content = it }
+        assertEquals(RETURN_CONTENT_TOOL_NAME, tool.name)
+        assertFalse(tool.isReadOnly)
+        val exact = "  {\"error\":\"data\"}\n\n"
+        tool.execute(buildJsonObject { put("content", "obsolete") })
+        assertFalse(hasToolError(tool.execute(buildJsonObject { put("content", exact) })))
+        assertTrue(hasToolError(tool.execute(buildJsonObject { put("content", 123) })))
+        assertTrue(hasToolError(tool.execute(buildJsonObject { })))
+        val result = subAgentTurnResult(UIMessage.assistant("not for parent"), null, false, content)
+        assertEquals(exact, result.text)
+        assertFalse(hasToolError(listOf(result)))
+        val caller = Uuid.random()
+        val sync = SubAgentHandoff(caller, true)
+        sync.finish(result)
+        assertEquals(exact, sync.runCall { sync.awaitReply(1) }.text)
+        val late = SubAgentHandoff(caller, true)
+        late.runCall { late.awaitReply(1) }
+        late.finish(result)
+        val turn = TurnCompletion(result.text, caller, listOf(late))
+        assertEquals(setOf(caller), turn.pendingRecipients())
+        assertEquals(exact, turn.result)
+    }
+
+    @Test
+    fun `explicit empty content is not absence and cannot mask a failure or approval`() {
+        val body = UIMessage.assistant("private")
+        assertEquals("", subAgentTurnResult(body, null, false, "").text)
+        assertEquals("  ", subAgentTurnResult(null, null, false, "  ").text)
+        assertEquals("private", subAgentTurnResult(body, null, false).text)
+        assertEquals("failed", subAgentTurnResult(body, IllegalStateException("failed"), false, "set").text)
+        assertTrue(hasToolError(listOf(subAgentTurnResult(body, null, true, "set"))))
+    }
+
     @Test
     fun `timeout before completion forwards the late answer once per caller`() = runTest {
         val caller = Uuid.random()

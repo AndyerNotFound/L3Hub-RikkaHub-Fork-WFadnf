@@ -12,9 +12,12 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.supportsBuiltInSearch
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
+import me.rerere.rikkahub.data.ai.subagent.PATCH_SUBAGENT_TOOL_NAME
+import me.rerere.rikkahub.data.ai.subagent.SEND_SUBAGENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
+import me.rerere.rikkahub.data.ai.tools.local.buildReturnContentTool
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.files.FileFolders
@@ -31,7 +34,8 @@ import java.io.File
 import kotlin.uuid.Uuid
 
 // 搜索结果的体积由用户设置的结果数决定，且结果列表 UI 与引用跳转都依赖完整的 JSON 结构，不参与截断
-private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web")
+// 同步等待拿到的是唯一一份子代理答复，不应被截成预览或替换为附件提示。
+private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web", SEND_SUBAGENT_TOOL_NAME, PATCH_SUBAGENT_TOOL_NAME)
 
 /**
  * 这一次生成要不要挂客户端搜索。
@@ -76,6 +80,7 @@ class ChatToolFactory(
         model: Model,
         workspaceCwds: Map<String, String> = emptyMap(),
         conversationId: Uuid? = null,
+        onReturnContent: ((String) -> Unit)? = null,
     ): ChatToolSet {
         val workspaceTools = createWorkspaceTools(
             workspaceIds = assistant.allWorkspaceIds.map { it.toString() },
@@ -104,6 +109,8 @@ class ChatToolFactory(
                     conversationId = conversationId,
                 )
             )
+            // 回传权限来自父子关系，与子代理能否继续派生下级无关。
+            if (onReturnContent != null) add(buildReturnContentTool(onReturnContent))
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }

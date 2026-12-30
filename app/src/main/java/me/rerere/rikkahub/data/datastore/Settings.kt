@@ -46,7 +46,7 @@ data class Settings(
     val displaySetting: DisplaySetting = DisplaySetting(),
     val networkSetting: NetworkSetting = NetworkSetting(),
     val favoriteModels: List<Uuid> = emptyList(),
-    // 可选为子代理执行模型的候选列表；为空表示尚未配置，不隐式回退到默认模型
+    // 新建或切换子代理模型时的白名单；为空时不限制可用的聊天模型
     val subAgentModelIds: List<Uuid> = emptyList(),
     val chatModelId: Uuid = Uuid.random(),
     val fastModelId: Uuid = Uuid.random(),

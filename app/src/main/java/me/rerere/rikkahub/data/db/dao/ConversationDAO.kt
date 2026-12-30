@@ -19,15 +19,18 @@ interface ConversationDAO {
 
     @Query("""SELECT EXISTS(SELECT 1 FROM conversationentity
         WHERE assistant_id IN (:assistantIds)
+          AND (:showSubAgents OR parent_conversation_id = '')
           AND (CASE WHEN :created THEN create_at ELSE update_at END) < :start)""")
-    fun hasOlderChats(created: Boolean, start: Long, assistantIds: List<String>): Flow<Boolean>
+    fun hasOlderChats(created: Boolean, start: Long, assistantIds: List<String>, showSubAgents: Boolean): Flow<Boolean>
 
-    @Query("SELECT assistant_id FROM conversationentity ORDER BY update_at DESC, create_at DESC LIMIT 1")
-    fun getLatestConversationAssistantId(): Flow<String?>
+    @Query("""SELECT assistant_id FROM conversationentity WHERE :showSubAgents OR parent_conversation_id = ''
+        ORDER BY update_at DESC, create_at DESC LIMIT 1""")
+    fun getLatestConversationAssistantId(showSubAgents: Boolean): Flow<String?>
 
     @Query(
         """SELECT assistant_id
             FROM conversationentity
+            WHERE :showSubAgents OR parent_conversation_id = ''
             GROUP BY assistant_id
             ORDER BY MAX(is_pinned) DESC,
                 CASE WHEN :ascending THEN
@@ -44,20 +47,27 @@ interface ConversationDAO {
                 END DESC,
                 assistant_id ASC"""
     )
-    fun getAssistantIdsByConversationOrder(sortByCreateTime: Boolean, ascending: Boolean): Flow<List<String>>
+    fun getAssistantIdsByConversationOrder(
+        sortByCreateTime: Boolean,
+        ascending: Boolean,
+        showSubAgents: Boolean,
+    ): Flow<List<String>>
 
-    @Query("SELECT id, assistant_id AS assistantId FROM conversationentity WHERE is_archived = 0 AND id IN (:ids)")
-    fun observeUnarchivedOwners(ids: List<String>): Flow<List<ConversationOwner>>
+    @Query("""SELECT id, assistant_id AS assistantId FROM conversationentity
+        WHERE is_archived = 0 AND id IN (:ids) AND (:showSubAgents OR parent_conversation_id = '')""")
+    fun observeUnarchivedOwners(ids: List<String>, showSubAgents: Boolean): Flow<List<ConversationOwner>>
 
     @Query(
         """SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived,
-            create_at as createAt, update_at as updateAt, folder_id as folderId, preview
+            create_at as createAt, update_at as updateAt, folder_id as folderId, preview,
+            parent_conversation_id AS parentConversationId
             FROM (
                 SELECT c.*, f.name AS folder_name,
                     CASE WHEN :sortByCreateTime THEN c.create_at ELSE c.update_at END AS stamp
                 FROM conversationentity c
                 LEFT JOIN conversation_folder f ON :byFolder AND f.id = c.folder_id
                 WHERE c.assistant_id IN (:assistantIds)
+                  AND (:showSubAgents OR c.parent_conversation_id = '')
                   AND (:folderId IS NULL OR c.folder_id = :folderId)
                   AND (:unreadOnly = 0 OR c.id IN (:unreadIds))
             )
@@ -75,6 +85,7 @@ interface ConversationDAO {
         folderId: String?,
         unreadOnly: Boolean,
         unreadIds: List<String>,
+        showSubAgents: Boolean,
         start: Long,
         endExclusive: Long,
         byFolder: Boolean,
@@ -88,12 +99,12 @@ interface ConversationDAO {
     suspend fun getTitlesOfAssistant(assistantId: String): List<String>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC"
     )
     fun getConversationsOfAssistantPaging(assistantId: String): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = '' ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = '' ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getUnfiledConversationsOfAssistantPaging(
         assistantId: String,
@@ -101,7 +112,7 @@ interface ConversationDAO {
     ): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = :folderId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE assistant_id = :assistantId AND folder_id = :folderId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getConversationsOfFolderPaging(
         assistantId: String,
@@ -123,7 +134,7 @@ interface ConversationDAO {
 
     // 竖向分组要一次拿到全部会话才能按文件夹归堆；只取清单列，不碰 nodes
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, CASE WHEN :sortByCreateTime THEN create_at ELSE update_at END DESC"
     )
     fun getLightConversationsOfAssistant(
         assistantId: String,
@@ -136,7 +147,7 @@ interface ConversationDAO {
     fun searchConversations(searchText: String): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )
     fun searchConversationsPaging(searchText: String): PagingSource<Int, LightConversationEntity>
 
@@ -146,7 +157,7 @@ interface ConversationDAO {
     fun searchConversationsOfAssistant(assistantId: String, searchText: String): Flow<List<ConversationEntity>>
 
     @Query(
-        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview FROM conversationentity WHERE assistant_id = :assistantId AND title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
+        "SELECT id, assistant_id as assistantId, title, is_pinned as isPinned, is_archived as isArchived, create_at as createAt, update_at as updateAt, folder_id as folderId, preview, parent_conversation_id AS parentConversationId FROM conversationentity WHERE assistant_id = :assistantId AND title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )
     fun searchConversationsOfAssistantPaging(
         assistantId: String,
@@ -173,6 +184,22 @@ interface ConversationDAO {
             FROM conversationentity WHERE parent_conversation_id = :parentId AND is_archived = 0 ORDER BY create_at ASC"""
     )
     suspend fun getChildSummaries(parentId: String): List<SubAgentSummaryRow>
+
+    /** 只观察当前树的轻量摘要。归档分支不向下穿透；旧数据成环时不能将根再次挂入树。 */
+    @Query(
+        """WITH RECURSIVE branches(id, depth) AS (
+            SELECT :rootId, 0
+            UNION ALL
+            SELECT c.id, b.depth + 1
+            FROM conversationentity c JOIN branches b ON c.parent_conversation_id = b.id
+            WHERE b.depth < :maxDepth AND c.is_archived = 0 AND c.id != :rootId
+        )
+        SELECT c.id, c.parent_conversation_id AS parentConversationId, c.assistant_id AS assistantId,
+            c.title, c.sub_agent_task AS subAgentTask, c.sub_agent_state AS subAgentState, c.update_at AS updateAt
+        FROM branches b JOIN conversationentity c ON c.id = b.id
+        WHERE b.depth > 0 ORDER BY c.create_at, c.id"""
+    )
+    fun observeTaskBranches(rootId: String, maxDepth: Int): Flow<List<TaskBranchRow>>
 
     /** 指定 id 的父子关系链，用于校验调用方有没有权限操作目标子代理与计算层数 */
     @Query("SELECT id, parent_conversation_id as parentConversationId FROM conversationentity WHERE id IN (:ids)")
@@ -271,6 +298,16 @@ data class AssistantConversationCount(val assistantId: String, val count: Int)
 data class ConversationOwner(val id: String, val assistantId: String)
 
 data class ParentLinkRow(val id: String, val parentConversationId: String)
+
+data class TaskBranchRow(
+    val id: String,
+    val parentConversationId: String,
+    val assistantId: String,
+    val title: String,
+    val subAgentTask: String,
+    val subAgentState: String,
+    val updateAt: Long,
+)
 
 data class SubAgentSummaryRow(
     val id: String,

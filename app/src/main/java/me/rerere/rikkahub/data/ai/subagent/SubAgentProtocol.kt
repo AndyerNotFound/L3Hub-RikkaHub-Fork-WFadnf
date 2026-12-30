@@ -1,16 +1,20 @@
 package me.rerere.rikkahub.data.ai.subagent
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.uuid.Uuid
 
 const val SEND_SUBAGENT_TOOL_NAME = "send_subagent"
 const val STOP_SUBAGENT_TOOL_NAME = "stop_subagent"
 const val PATCH_SUBAGENT_TOOL_NAME = "patch_subagent"
 const val REVIEW_SUBAGENT_TOOL_NAME = "review_subagent"
+const val RETURN_CONTENT_TOOL_NAME = "return_content"
 
 /** 子代理本地工具开关挂载的全部工具名，按发送、停止、接着打、回读排列。 */
 val SUB_AGENT_TOOL_NAMES: List<String> = listOf(
@@ -58,12 +62,21 @@ enum class SubAgentDeliveryMode(val wire: String) {
                 "interject", "steer", "inject", "guide" -> INTERJECT
                 "queue", "enqueue", "append", "queued" -> QUEUE
                 else -> throw IllegalArgumentException(
-                    "Invalid mode \"$raw\": expected interrupt, interject, or queue."
+                    "Invalid delivery type \"$raw\": expected interrupt, interject, or queue."
                 )
             }
         }
     }
 }
+
+/** 不覆盖运行中的模型快照；同模型或不选模型的插话仍在下一次工具边界交付。 */
+internal fun SubAgentDeliveryMode.forRunningModel(
+    active: Boolean,
+    running: Uuid?,
+    requested: Uuid?,
+): SubAgentDeliveryMode = if (this == SubAgentDeliveryMode.INTERJECT && active && requested != null && requested != running) {
+    SubAgentDeliveryMode.QUEUE
+} else this
 
 data class SendSubAgentRequest(
     val conversationId: String? = null,
@@ -145,18 +158,38 @@ fun settledSubAgentStatusAfterTurn(
     else -> SUB_AGENT_STATE_COMPLETED
 }
 
+/** 调度器、工具结果分类和实际交接共用同一判断。新参数优先，旧 wait 只在未传 bypass 时读取。 */
+internal fun JsonObject.waitsForSubAgentResult(): Boolean = when (this["bypass"]) {
+    null, JsonNull -> boolOrDefault(false, "wait")
+    else -> !boolOrDefault(true, "bypass")
+}
+
+private fun JsonObject.deliveryType(): SubAgentDeliveryMode {
+    val type = this["type"]
+    if (type == null || type is JsonNull) return SubAgentDeliveryMode.parse(stringOrNull("mode"))
+    require(type is JsonPrimitive && type.isString) { "type must be interrupt, interject, or queue." }
+    return SubAgentDeliveryMode.parse(type.content)
+}
+
 fun parseSendSubAgentRequest(args: JsonObject): SendSubAgentRequest {
     val message = args.firstString("message", "content", "task", "instruction")?.trim()
         ?: throw IllegalArgumentException("message is required and must not be blank")
     require(message.isNotBlank()) { "message is required and must not be blank" }
+    // model_id 是旧工具定义的字段；新字段优先，不把格式错误的选模请求当成省略。
+    val model = args["model"]?.takeUnless { it is JsonNull }?.let {
+        require(it is JsonPrimitive && it.isString && it.content.isNotBlank()) {
+            "model must be a non-empty string"
+        }
+        it.content.trim()
+    } ?: args.firstString("model_id")?.trim()
     return SendSubAgentRequest(
         conversationId = args.firstString("conversation_id", "id")?.takeIf { it.isNotBlank() },
         assistantId = args.firstString("assistant_id", "assistant")?.takeIf { it.isNotBlank() },
-        modelId = args.firstString("model_id", "model")?.takeIf { it.isNotBlank() },
+        modelId = model,
         title = args.stringOrNull("title")?.trim()?.takeIf { it.isNotBlank() },
         message = message,
-        mode = SubAgentDeliveryMode.parse(args.stringOrNull("mode")),
-        wait = args.boolOrDefault(false, "wait"),
+        mode = args.deliveryType(),
+        wait = args.waitsForSubAgentResult(),
         timeoutSeconds = args.timeoutSeconds(),
     )
 }
@@ -182,7 +215,7 @@ fun parsePatchSubAgentRequest(args: JsonObject): PatchSubAgentRequest {
         retryLast = retryLast,
         approvePending = args.boolOrDefault(false, "approve_pending"),
         clearQueue = args.boolOrDefault(false, "clear_queue"),
-        wait = args.boolOrDefault(false, "wait"),
+        wait = args.waitsForSubAgentResult(),
         timeoutSeconds = args.timeoutSeconds(),
     )
 }

@@ -66,6 +66,7 @@ import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.components.ai.SubAgentBadge
 import me.rerere.rikkahub.ui.pages.chat.ConversationMenu
 import me.rerere.rikkahub.ui.pages.chat.ConversationSelection
 import me.rerere.rikkahub.ui.pages.chat.ChatStatus
@@ -296,6 +297,7 @@ internal fun HomeConversationRow(
                 ConversationBadgeIcon(
                     badge, Modifier.padding(end = 6.dp),
                 )
+                if (conversation.parentConversationId != null) SubAgentBadge()
                 Text(
                     text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_message) },
                     style = MaterialTheme.typography.titleMedium,

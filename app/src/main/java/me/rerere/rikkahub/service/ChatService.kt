@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.agent.AgentEvent
@@ -53,7 +54,9 @@ import me.rerere.rikkahub.data.ai.subagent.PatchSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.ReviewSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.SendSubAgentRequest
 import me.rerere.rikkahub.data.ai.subagent.StopSubAgentRequest
+import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING
 import me.rerere.rikkahub.data.ai.subagent.SubAgentRuntime
+import me.rerere.rikkahub.data.ai.subagent.withSubAgentModel
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
 import me.rerere.rikkahub.data.ai.transformers.withOcrResults
@@ -411,6 +414,8 @@ class ChatService(
 
     // A list row must not create or retain a session just to render its status.
     internal fun generationStartIfLoaded(id: Uuid): Long? = sessionManager.get(id)?.generationStartedAt?.value
+
+    internal fun observeTaskTree(rootId: Uuid) = sessionManager.observeTaskTree(rootId, conversationRepo)
 
     fun getConversationJobs(): Flow<Map<Uuid, Job?>> = sessionManager.getConversationJobs()
 
@@ -791,8 +796,9 @@ class ChatService(
             )
             if (!canDispatch) return null
             // 队列里还有消息但已经到达 MAX: 暂停队列, 压缩上下文后可以手动恢复
-            if (session.inbox.state.value.messages.isNotEmpty() &&
-                session.maxContextReached(settingsStore) &&
+            val nextMessage = session.inbox.state.value.messages.firstOrNull()
+            if (nextMessage != null &&
+                session.maxContextReached(settingsStore, nextMessage.subAgentModelId) &&
                 !autoCompressEnabled(settingsStore, session.state.value)
             ) {
                 session.inbox.pause()
@@ -852,11 +858,19 @@ class ChatService(
                     )
                 }
                 subAgentRuntime.onQueuedUserMessagePersisted(conversationId, userMessageId, queued.originTag)
-                if (queued.originTag != null) {
-                    session.update { it.copy(subAgentState = me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_RUNNING) }
+                try {
+                    if (queued.originTag != null) {
+                        // 先绑定等待者，再校验排队期间可能被删除/禁用的模型；错误也走本次交接。
+                        val settings = settingsStore.settingsFlow.value
+                        session.update { current ->
+                            val selected = queued.subAgentModelId?.let { current.withSubAgentModel(settings, it) } ?: current
+                            selected.copy(subAgentState = SUB_AGENT_STATE_RUNNING)
+                        }
+                    }
+                    session.flush()
+                } finally {
+                    session.submittingMessage = null
                 }
-                session.flush()
-                session.submittingMessage = null
 
                 val result = if (queued.answer) runTurn(session) else null
 
@@ -1128,7 +1142,9 @@ class ChatService(
             val canCompress = regenerateNodeId == null ||
                 conversation.messageNodes.lastOrNull()?.id == regenerateNodeId
 
-            val turn = requestFactory.createContext(settings, conversation)
+            val turn = requestFactory.createContext(
+                settings, conversation, onReturnContent = session.subAgentReturnSink(currentCoroutineContext().job),
+            )
             senderName = if (turn.assistant.useAssistantAvatar) {
                 turn.assistant.name.ifEmpty { context.getString(R.string.assistant_page_default_assistant) }
             } else {

@@ -10,10 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 
-internal enum class ChatPageView {
-    Messages, Reading, Map;
+// 同一条横轴：右滑到地图，左滑到任务树，两边都直接返回消息。
+internal enum class ChatPageView(val offset: Float = 0f) {
+    Messages, Reading, Map(-1f), TaskTree(1f);
 
-    val showsPreview: Boolean get() = this == Map
+    val showsPreview: Boolean get() = offset != 0f
 
     fun back(): ChatPageView = Messages
 }
@@ -21,26 +22,18 @@ internal enum class ChatPageView {
 // 输入栏和消息必须使用同一个图层变换，不能各自启动动画。
 internal fun Modifier.messagePageMotion(progress: Animatable<Float, *>, direction: LayoutDirection) =
     graphicsLayer {
-        val p = progress.value.coerceIn(0f, 1f)
+        val p = progress.value.coerceIn(-1f, 1f)
         translationX = p * size.width * if (direction == LayoutDirection.Rtl) 1f else -1f
-        alpha = if (p == 1f) 0f else 1f - p * 0.4f
+        alpha = 1f - kotlin.math.abs(p) * 0.4f
     }
 
 private val PreviewSwipeSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f)
 
-/**
- * 概览页露出的比例，0 是聊天页，1 是概览页。
- * 页面切换时动画过去；拖动进度由页面视图切换驱动。
- */
 @Composable
-internal fun rememberPreviewSwipeProgress(previewMode: Boolean): Animatable<Float, *> {
-    val progress = remember { Animatable(if (previewMode) 1f else 0f) }
-    LaunchedEffect(previewMode) {
-        val target = if (previewMode) 1f else 0f
-        // 松手时手势已经带着速度动画到目标了，这里不要再打断它
-        if (progress.targetValue != target || (!progress.isRunning && progress.value != target)) {
-            progress.animateTo(target, PreviewSwipeSpec)
-        }
+internal fun rememberPreviewSwipeProgress(view: ChatPageView): Animatable<Float, *> {
+    val progress = remember { Animatable(view.offset) }
+    LaunchedEffect(view.offset) {
+        if (progress.value != view.offset) progress.animateTo(view.offset, PreviewSwipeSpec)
     }
     return progress
 }

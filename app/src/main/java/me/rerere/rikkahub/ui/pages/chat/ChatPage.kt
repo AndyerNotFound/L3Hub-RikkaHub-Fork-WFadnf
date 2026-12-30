@@ -229,9 +229,11 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     // 页面层的只读上下文与动作收成两个对象，不再把二十多个实参各写一遍。
     var currentView by rememberSaveable(conversationId.toString()) { mutableStateOf(ChatPageView.Messages) }
     val hasMessages = conversationMessageCount > 0
-    val view = if (hasMessages) currentView else ChatPageView.Messages
+    val view = if (hasMessages && !(archived && currentView == ChatPageView.TaskTree)) {
+        currentView
+    } else ChatPageView.Messages
     val reading = view == ChatPageView.Reading
-    LaunchedEffect(hasMessages, vm.conversationReady) {
+    LaunchedEffect(hasMessages, archived, vm.conversationReady) {
         if (vm.conversationReady) currentView = view
     }
     val chromeProgress by animateFloatAsState(
@@ -312,6 +314,9 @@ private fun ChatPageContent(
     }
     val conversationTitle by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.title }
+    }
+    val isSubAgent by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.parentConversationId != null }
     }
     val hasMessages by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.messageNodes.isNotEmpty() }
@@ -462,10 +467,10 @@ private fun ChatPageContent(
     val view = state.view
     val reading = view == ChatPageView.Reading
     val previewProgress = key(state.conversationId) {
-        rememberPreviewSwipeProgress(view.showsPreview)
+        rememberPreviewSwipeProgress(view)
     }
     val messagesVisible by remember(previewProgress) {
-        derivedStateOf { previewProgress.value < 1f }
+        derivedStateOf { kotlin.math.abs(previewProgress.value) < 1f }
     }
     LaunchedEffect(view) {
         if (view != ChatPageView.Messages) {
@@ -650,7 +655,7 @@ private fun ChatPageContent(
     TTSAutoPlay(vm = state.vm, setting = state.setting)
 
     BackHandler(view != ChatPageView.Messages) {
-        actions.onViewChange(ChatPageView.Messages)
+        actions.onViewChange(view.back())
     }
 
     fun wheelRead() {
@@ -825,7 +830,10 @@ private fun ChatPageContent(
                     FloatingBarItem.EXPORT -> wheelExport()
                     FloatingBarItem.MAP -> Unit
                     FloatingBarItem.NOTICES -> wheelShowNotices()
-                    FloatingBarItem.TASK_TREE -> Unit
+                    FloatingBarItem.TASK_TREE -> if (hasMessages && !archived) {
+                        selectionState.cancel()
+                        actions.onViewChange(ChatPageView.TaskTree)
+                    }
                     FloatingBarItem.MCP -> open(Screen.SettingMcp)
                 }
             },
@@ -885,6 +893,7 @@ private fun ChatPageContent(
                     val providerName = provider?.name?.ifBlank { "—" } ?: "—"
                     TopBar(
                         conversationTitle = conversationTitle,
+                        isSubAgent = isSubAgent,
                         subtitle = "$folderName--$assistantName-$modelName-$providerName",
                         status = state.status.forDisplay(
                             awaiting = pending.any { it.conversationId == state.conversationId },
@@ -947,6 +956,10 @@ private fun ChatPageContent(
                     .onChatBlankTap(foldRequests)
                     .chatViewSwipe(
                         enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen,
+                        onLeftSwipe = {
+                            selectionState.cancel()
+                            actions.onViewChange(ChatPageView.TaskTree)
+                        },
                         onRightSwipe = {
                             selectionState.cancel()
                             actions.onViewChange(ChatPageView.Map)
@@ -981,6 +994,9 @@ private fun ChatPageContent(
                         previewProgress = previewProgress,
                         view = view,
                         onViewChange = actions.onViewChange,
+                        onOpenConversation = { id ->
+                            navigateToChatPage(state.navController, chatId = id)
+                        },
                         settings = state.setting,
                         bubbleHazeState = state.backgroundHazeState,
                         contentSource = state.chromeHazeState,
@@ -1101,7 +1117,7 @@ private fun ChatPageContent(
             }
         }
 
-        // 与输入栏的可替换分支分离：切换地图或阅读模式时，读数仍能完成退场。
+        // 与输入栏的可替换分支分离：切换地图、任务树或阅读模式时，读数仍能完成退场。
         key(state.conversationId) {
             ChatUsageOverlay(Modifier.align(Alignment.BottomCenter))
         }
@@ -1299,14 +1315,15 @@ private fun ChatPageContent(
     }
 }
 
-/** 右滑打开对话地图；只在横向位移明显超过纵向时触发。 */
+/** 左滑打开任务树，右滑打开对话地图。多指和被子控件消费的滑动留给内容。 */
 internal fun Modifier.chatViewSwipe(
     enabled: Boolean,
+    onLeftSwipe: () -> Unit,
     onRightSwipe: () -> Unit,
 ): Modifier = if (!enabled) {
     this
 } else {
-    pointerInput(onRightSwipe) {
+    pointerInput(onLeftSwipe, onRightSwipe) {
         val swipeThresholdPx = 72.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -1316,8 +1333,10 @@ internal fun Modifier.chatViewSwipe(
             var totalX = 0f
             while (true) {
                 val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val change = event.changes.singleOrNull() ?: return@awaitEachGesture
+                if (change.id != down.id) return@awaitEachGesture
                 if (!change.pressed) break
+                if (change.isConsumed) return@awaitEachGesture
                 val dx = change.position.x - down.position.x
                 val dy = change.position.y - down.position.y
                 if (!horizontal && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
@@ -1325,10 +1344,12 @@ internal fun Modifier.chatViewSwipe(
                 }
                 if (horizontal) {
                     totalX = dx
-                    if (dx > 0f) change.consume()
+                    change.consume()
                 }
             }
-            if (horizontal && totalX >= swipeThresholdPx) onRightSwipe()
+            if (horizontal && kotlin.math.abs(totalX) >= swipeThresholdPx) {
+                if (totalX < 0f) onLeftSwipe() else onRightSwipe()
+            }
         }
     }
 }

@@ -24,10 +24,10 @@ class HomeAssistantSortTest(unittest.TestCase):
         self.addCleanup(db.close)
         db.execute(
             "CREATE TABLE conversationentity (assistant_id TEXT, create_at INTEGER, "
-            "update_at INTEGER, is_pinned INTEGER)"
+            "update_at INTEGER, is_pinned INTEGER, parent_conversation_id TEXT DEFAULT '')"
         )
         db.executemany(
-            "INSERT INTO conversationentity VALUES (?, ?, ?, ?)",
+            "INSERT INTO conversationentity (assistant_id, create_at, update_at, is_pinned) VALUES (?, ?, ?, ?)",
             [
                 ("A", 100, 1000, 1),
                 ("A", 900, 1100, 0),
@@ -37,6 +37,7 @@ class HomeAssistantSortTest(unittest.TestCase):
             ],
         )
 
+        db.execute("INSERT INTO conversationentity VALUES ('sub', 9999, 9999, 1, 'parent')")
         expected = {
             (True, True): ["A", "C", "B", "D"],
             (True, False): ["C", "A", "D", "B"],
@@ -47,6 +48,8 @@ class HomeAssistantSortTest(unittest.TestCase):
             with self.subTest(created=created, ascending=ascending):
                 actual = db.execute(
                     query.group(1),
-                    {"sortByCreateTime": created, "ascending": ascending},
+                    {"sortByCreateTime": created, "ascending": ascending, "showSubAgents": False},
                 ).fetchall()
                 self.assertEqual(assistants, [row[0] for row in actual])
+        visible = db.execute(query.group(1), {"sortByCreateTime": False, "ascending": False, "showSubAgents": True})
+        self.assertEqual(visible.fetchone()[0], "sub")

@@ -21,6 +21,23 @@ class ConversationInboxTest {
     private fun notice(name: String) = UIMessagePart.Notice(title = name, text = "<notice>$name</notice>")
 
     @Test
+    fun `queued model selection travels with the message rather than the conversation`() {
+        val inbox = ConversationInbox()
+        val a = Uuid.random()
+        val b = Uuid.random()
+        inbox.enqueue(text("A"), subAgentModelId = a)
+        inbox.enqueue(text("B"), subAgentModelId = b)
+        inbox.enqueue(text("keep current"))
+        val (first, second) = inbox.state.value.messages
+        assertTrue(inbox.moveMessage(second.id, first.id))
+        assertEquals(b, inbox.nextMessage()!!.subAgentModelId)
+        assertEquals(a, inbox.removeMessage(first.id)!!.subAgentModelId)
+        inbox.enqueueFirst(text("interrupt"), subAgentModelId = b)
+        assertEquals(b, inbox.nextMessage()!!.subAgentModelId)
+        assertNull(inbox.nextMessage()!!.subAgentModelId)
+    }
+
+    @Test
     fun `drag changes dispatch order without moving system items`() {
         val inbox = ConversationInbox()
         inbox.enqueue(text("A"))

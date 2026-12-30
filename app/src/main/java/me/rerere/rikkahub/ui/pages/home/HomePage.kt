@@ -66,6 +66,8 @@ import me.rerere.rikkahub.ui.components.dock.DockSideAction
 import me.rerere.rikkahub.ui.components.dock.DockAction
 import me.rerere.rikkahub.ui.components.dock.ProvideDock
 import me.rerere.rikkahub.ui.components.dock.SpectrumColors
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -358,6 +360,7 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                         filter.copy(
                             assistantId = selectedAssistantId,
                             assistantTagIds = emptySet(),
+                            showSubAgentConversations = false,
                             folderId = null,
                             unfiledOnly = false,
                             dates = null,
@@ -383,6 +386,13 @@ fun HomePage(vm: HomeVM = koinViewModel()) {
                 applyFilter(filter.copy(assistantId = id, folderId = folder, unfiledOnly = folder == null))
             },
             headerContent = {
+                CardGroup(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    switchItem(
+                        checked = filter.showSubAgentConversations,
+                        onCheckedChange = { applyFilter(filter.copy(showSubAgentConversations = it)) },
+                        headlineContent = { Text(stringResource(R.string.home_page_show_sub_agent_conversations)) },
+                    )
+                }
                 if (settings.assistantTags.isNotEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
                         Text(

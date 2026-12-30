@@ -2212,7 +2212,7 @@
   <string name="setting_model_page_memory_model_desc">Model used to organize conversations into long-term memory in the background; uses the fast model when not set</string>
   <string name="setting_model_page_memory_model_follow_fast">Same as fast model</string>
   <string name="setting_model_page_sub_agent_models">Sub-agent model configuration</string>
-  <string name="setting_model_page_sub_agent_models_desc">Restrict which models newly spawned sub-agents may use; leave empty to allow the assistant or current chat model</string>
+  <string name="setting_model_page_sub_agent_models_desc">Restrict model selection when creating a sub-agent or switching its model. Leave empty to allow all available chat models.</string>
   <string name="setting_model_page_sub_agent_models_empty">No models selected</string>
 
   <string name="assistant_page_local_tools_sub_agent_title">Sub-agents</string>
@@ -2947,6 +2947,23 @@
   <string name="home_page_reverse">Reverse order</string>
   <string name="home_page_unread">Unread</string>
   <string name="home_page_filter">Filter</string>
+  <string name="home_page_show_sub_agent_conversations">Show sub-agent conversations</string>
+  <string name="sub_agent_badge">Sub-agent</string>
+  <string name="task_tree_title">Task tree</string>
+  <string name="task_tree_open">Open conversation</string>
+  <string name="task_tree_summary">Sub-agents: %1$d · Tool calls: %2$d</string>
+  <string name="task_tree_no_details">No input or output</string>
+  <string name="task_tree_missing">Unable to load this conversation</string>
+  <string name="task_tree_loading">Loading task tree…</string>
+  <string name="task_tree_state_running">Running</string>
+  <string name="task_tree_state_queued">Queued</string>
+  <string name="task_tree_state_awaiting_approval">Awaiting approval</string>
+  <string name="task_tree_state_completed">Completed</string>
+  <string name="task_tree_state_failed">Failed</string>
+  <string name="task_tree_state_interrupted">Interrupted</string>
+  <string name="task_tree_state_stopped">Stopped</string>
+  <string name="task_tree_expand">Expand</string>
+  <string name="task_tree_collapse">Collapse</string>
   <string name="home_page_all_folders">All folders</string>
   <string name="home_page_filter_empty">No chats match these filters</string>
   <string name="home_page_empty_hint">Tap the button at the bottom right to start your first chat</string>

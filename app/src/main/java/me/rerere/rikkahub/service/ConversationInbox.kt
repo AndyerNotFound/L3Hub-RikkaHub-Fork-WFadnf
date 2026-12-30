@@ -29,6 +29,8 @@ data class QueuedMessage(
     val reply: CompletableDeferred<String?>? = null,
     /** 由子代理运行时写入的追踪标签：标识这条输入属于哪次工具调用，用于同步等待与通知去重 */
     val originTag: String? = null,
+    /** 与本条消息一起排队、移动或撤回；不能让后进队的选模请求提前影响当前轮。 */
+    val subAgentModelId: Uuid? = null,
 ) : InboxItem
 
 /**
@@ -137,6 +139,7 @@ class ConversationInbox {
         reply: CompletableDeferred<String?>? = null,
         sentWithoutQueue: Boolean = false,
         originTag: String? = null,
+        subAgentModelId: Uuid? = null,
     ) {
         if (parts.isEmptyInputMessage()) {
             reply?.complete(null)
@@ -149,6 +152,7 @@ class ConversationInbox {
                 reply = reply,
                 sentWithoutQueue = sentWithoutQueue,
                 originTag = originTag,
+                subAgentModelId = subAgentModelId,
             ),
         )
     }
@@ -160,6 +164,7 @@ class ConversationInbox {
         answer: Boolean = true,
         reply: CompletableDeferred<String?>? = null,
         originTag: String? = null,
+        subAgentModelId: Uuid? = null,
     ) {
         if (parts.isEmptyInputMessage()) {
             reply?.complete(null)
@@ -167,7 +172,10 @@ class ConversationInbox {
         }
         mutableState.value = state.value.copy(
             items = listOf(
-                QueuedMessage(parts = parts.toList(), answer = answer, reply = reply, originTag = originTag)
+                QueuedMessage(
+                    parts = parts.toList(), answer = answer, reply = reply,
+                    originTag = originTag, subAgentModelId = subAgentModelId,
+                )
             ) + state.value.items,
         )
     }

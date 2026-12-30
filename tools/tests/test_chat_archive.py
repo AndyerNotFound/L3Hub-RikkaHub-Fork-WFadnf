@@ -33,6 +33,7 @@ class ChatArchiveTest(unittest.TestCase):
                 is_pinned INTEGER, create_at INTEGER, update_at INTEGER,
                 title TEXT DEFAULT 'title', nodes TEXT DEFAULT 'history',
                 preview TEXT DEFAULT 'summary', todos TEXT DEFAULT '[]',
+                parent_conversation_id TEXT NOT NULL DEFAULT '',
                 is_archived INTEGER NOT NULL DEFAULT 0
             );
             INSERT INTO conversationentity
@@ -42,7 +43,7 @@ class ChatArchiveTest(unittest.TestCase):
         """)
 
     def timeline(self, assistant=None, folder=None, unread=None, created=False,
-                 start=0, end=100, ascending=False, by_folder=False):
+                 start=0, end=100, ascending=False, by_folder=False, show_sub_agents=False):
         assistant_ids = [assistant] if assistant is not None else ["A", "B"]
         assistant_params = {f"assistant{i}": value for i, value in enumerate(assistant_ids)}
         unread_params = {f"unread{i}": value for i, value in enumerate(unread or [])}
@@ -51,7 +52,8 @@ class ChatArchiveTest(unittest.TestCase):
         sql = sql.replace(":unreadIds", ",".join(":" + key for key in unread_params))
         params = dict(assistant_params, **unread_params)
         params.update(folderId=folder, ascending=ascending, byFolder=by_folder, start=start,
-                      endExclusive=end, unreadOnly=unread is not None, sortByCreateTime=created)
+                      endExclusive=end, unreadOnly=unread is not None, sortByCreateTime=created,
+                      showSubAgents=show_sub_agents)
         return self.db.execute(sql, params).fetchall()
 
     def test_timeline_bounds_and_history(self):
@@ -61,9 +63,32 @@ class ChatArchiveTest(unittest.TestCase):
             sql = query("hasOlderChats").replace(":assistantIds", ":assistant0, :assistant1")
             exists = self.db.execute(
                 sql,
-                dict(start=start, created=False, assistant0="A", assistant1="B"),
+                dict(start=start, created=False, assistant0="A", assistant1="B", showSubAgents=False),
             ).fetchone()[0]
             self.assertEqual(exists, expected)
+
+    def test_sub_agent_visibility_is_applied_before_paging_and_does_not_filter_search(self):
+        self.db.execute("UPDATE conversationentity SET parent_conversation_id = 'other' WHERE id = 'target'")
+        self.db.execute("UPDATE conversationentity SET parent_conversation_id = 'target' WHERE id = 'active'")
+        self.assertEqual([r["id"] for r in self.timeline()], ["other", "unfiled"])
+        self.assertEqual(self.timeline(assistant="A", folder="work"), [])
+        self.assertEqual(self.timeline(unread=["target", "active"]), [])
+        matching = self.timeline(assistant="A", folder="work", unread=["active"], show_sub_agents=True)
+        self.assertEqual([(r["id"], r["parentConversationId"]) for r in matching], [("active", "target")])
+        self.assertEqual(self.timeline(show_sub_agents=True)[0]["parentConversationId"], "other")
+        search = self.db.execute(query("searchConversationsPaging"), {"searchText": "title"}).fetchall()
+        self.assertEqual(len(search), 4)
+        self.assertEqual(search[0]["parentConversationId"], "other")
+
+    def test_sub_agent_visibility_also_applies_to_older_chats_latest_assistant_and_statuses(self):
+        self.db.execute("UPDATE conversationentity SET parent_conversation_id = 'other' WHERE id IN ('active','target')")
+        for show in (False, True):
+            params = dict(start=7, created=False, assistantIds="A", showSubAgents=show, ids="target")
+            self.assertEqual(bool(self.db.execute(query("hasOlderChats"), params).fetchone()[0]), show)
+            latest = self.db.execute(query("getLatestConversationAssistantId"), params).fetchone()[0]
+            self.assertEqual(latest, "A" if show else "B")
+            owners = self.db.execute(query("observeUnarchivedOwners"), params).fetchall()
+            self.assertEqual(len(owners), int(show))
 
     def test_timeline_sort_keeps_pins_and_groups(self):
         def ids(**kwargs):
@@ -125,8 +150,8 @@ class ChatArchiveTest(unittest.TestCase):
         self.assertLess(page.index("ChatList("), page.index("if (!canWrite) return@Surface"))
         self.assertLess(page.index("if (!canWrite) return@Surface"), page.index("ChatFolderPickerSheet("))
         messages = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
-        self.assertNotIn("showTree", messages)
-        self.assertNotIn("SubAgentTaskTree", messages)
+        self.assertIn("if (showTree && !archived)", messages)
+        self.assertIn("archived && currentView == ChatPageView.TaskTree", page)
         for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",
                        "onOpenAskUserSheet", "onConversationSystemPromptChange", "onToggleFavorite"):
             self.assertIn(f"{action} = {action}.takeUnless {{ archived }}", messages)

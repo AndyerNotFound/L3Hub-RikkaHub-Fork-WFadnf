@@ -295,6 +295,16 @@ class ConversationSession(
     @Volatile
     var lastTurnFailure: Throwable? = null
 
+    // 同一生成任务里的多步调用和中途压缩共用一份；换任务时旧工具的迟到回调不能写进新一轮。
+    internal var subAgentReturnContent: String? = null
+        private set
+
+    internal fun subAgentReturnSink(owner: Job): (String) -> Unit = { text ->
+        synchronized(this) {
+            if (getJob() === owner) subAgentReturnContent = text
+        }
+    }
+
     val isInUse: Boolean
         get() = refCount.get() > 0 || _generationJob.value != null ||
             inbox.state.value.items.isNotEmpty()
@@ -313,6 +323,7 @@ class ConversationSession(
     @Synchronized
     fun setJob(job: Job?, cancelPrevious: Boolean = true, activity: SessionActivity = SessionActivity.Generating) {
         val previous = _generationJob.value
+        subAgentReturnContent = null
         if (job != null) generationStartedAt.value = System.currentTimeMillis()
         // 先于任务槽更新，界面看到新任务时类型已经对了
         _activity.value = activity.takeIf { job != null }
@@ -329,6 +340,7 @@ class ConversationSession(
                     val finishedActivity = _activity.value
                     _activity.value = null
                     onGenerationFinished(id, cause, finishedActivity)
+                    subAgentReturnContent = null
                     if (refCount.get() <= 0) scheduleIdleCheck()
                 }
             }

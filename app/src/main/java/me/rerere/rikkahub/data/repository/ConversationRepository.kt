@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.AppScope
+import me.rerere.rikkahub.data.ai.subagent.MAX_SUB_AGENT_DEPTH
 import me.rerere.rikkahub.data.ai.tools.local.TODO_WRITE_TOOL_NAME
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.db.AppDatabase
@@ -115,20 +116,24 @@ class ConversationRepository(
         }
     }
 
-    fun getLatestConversationAssistantId(): Flow<Uuid?> =
-        conversationDAO.getLatestConversationAssistantId().map { id -> id?.let { Uuid.parseOrNull(it) } }
+    fun getLatestConversationAssistantId(showSubAgents: Boolean): Flow<Uuid?> =
+        conversationDAO.getLatestConversationAssistantId(showSubAgents).map { id -> id?.let { Uuid.parseOrNull(it) } }
 
     fun getAssistantIdsByConversationOrder(
         sortOrder: ConversationSortOrder,
         ascending: Boolean,
+        showSubAgents: Boolean,
     ): Flow<List<Uuid>> = conversationDAO.getAssistantIdsByConversationOrder(
+        showSubAgents = showSubAgents,
         sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
         ascending = ascending,
     ).map { ids -> ids.mapNotNull { Uuid.parseOrNull(it) } }
 
     // 只查有状态的会话，移动或归档时由 Room 更新归属。分批避免超过 SQLite 的绑定参数上限。
-    internal fun observeUnarchivedOwners(ids: Set<Uuid>): Flow<ConversationStatusOwners> {
-        val queries = ids.map { it.toString() }.chunked(900).map(conversationDAO::observeUnarchivedOwners)
+    internal fun observeUnarchivedOwners(ids: Set<Uuid>, showSubAgents: Boolean): Flow<ConversationStatusOwners> {
+        val queries = ids.map { it.toString() }.chunked(900).map { batch ->
+            conversationDAO.observeUnarchivedOwners(batch, showSubAgents)
+        }
         if (queries.isEmpty()) return flowOf(ConversationStatusOwners(emptyMap()))
         return combine(queries) { batches ->
             val owners = mutableMapOf<Uuid, Uuid>()
@@ -141,8 +146,9 @@ class ConversationRepository(
         }
     }
 
-    fun hasOlderChats(order: ConversationSortOrder, start: Long, assistantIds: Set<Uuid>) =
+    fun hasOlderChats(order: ConversationSortOrder, start: Long, assistantIds: Set<Uuid>, showSubAgents: Boolean) =
         conversationDAO.hasOlderChats(
+            showSubAgents = showSubAgents,
             created = order == ConversationSortOrder.CREATE_TIME,
             start = start,
             assistantIds = assistantIds.map { it.toString() },
@@ -154,6 +160,7 @@ class ConversationRepository(
         byFolder: Boolean,
         ascending: Boolean,
         assistantIds: Set<Uuid>,
+        showSubAgents: Boolean,
         folderId: Uuid? = null,
         unfiledOnly: Boolean = false,
         unreadIds: Set<Uuid>? = null,
@@ -173,6 +180,7 @@ class ConversationRepository(
                 sortByCreateTime = sortOrder == ConversationSortOrder.CREATE_TIME,
                 assistantIds = assistantIds.map { it.toString() },
                 folderId = if (unfiledOnly) "" else folderId?.toString(),
+                showSubAgents = showSubAgents,
                 unreadOnly = unreadIds != null,
                 unreadIds = unreadIds.orEmpty().map { it.toString() },
             )
@@ -432,6 +440,9 @@ class ConversationRepository(
 
     suspend fun getChildSubAgentSummaries(parentId: Uuid): List<SubAgentSummaryRow> =
         conversationDAO.getChildSummaries(parentId.toString())
+
+    internal fun observeTaskBranches(rootId: Uuid) =
+        conversationDAO.observeTaskBranches(rootId.toString(), MAX_SUB_AGENT_DEPTH)
 
     /** 读取 id → parentConversationId 映射（无父会话为空串），供层数限制与父子归属校验快查 */
     suspend fun getParentLinks(ids: Collection<String>): Map<String, String> =
@@ -741,6 +752,7 @@ class ConversationRepository(
             updateAt = Instant.ofEpochMilli(entity.updateAt),
             messageNodes = emptyList(),
             folderId = Uuid.parseOrNull(entity.folderId),
+            parentConversationId = Uuid.parseOrNull(entity.parentConversationId),
             preview = entity.preview,
         )
     }
@@ -835,6 +847,7 @@ data class LightConversationEntity(
     val updateAt: Long,
     val folderId: String = "",
     val preview: String = "",
+    val parentConversationId: String = "",
 )
 
 internal data class ConversationStatusOwners(val owners: Map<Uuid, Uuid>)

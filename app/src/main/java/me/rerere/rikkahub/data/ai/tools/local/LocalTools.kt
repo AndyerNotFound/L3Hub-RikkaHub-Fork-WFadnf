@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.ai.tools.local
 
 import android.content.Context
 import me.rerere.ai.core.Tool
+import me.rerere.rikkahub.data.ai.subagent.subAgentModels
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -88,7 +89,7 @@ class LocalTools(
         }
         // 子代理工具需要知道「谁在调用」以校验父子归属；目录快照传的是随机会话 id，同样能生成完整定义
         if (options.contains(LocalToolOption.SubAgent) && conversationId != null) {
-            tools.addAll(buildSubAgentTools(conversationId))
+            tools.addAll(buildSubAgentTools(conversationId, settingsStore.settingsFlow.value.subAgentModels()))
         }
         // 不支持的渠道和系统版本上，之前在别处开过（比如导入的备份）也不提供
         if (options.contains(LocalToolOption.PhoneUse) && PhoneUseManager.isSupported) {

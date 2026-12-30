@@ -17,11 +17,12 @@ class ChatPagesTest(unittest.TestCase):
         self.assertNotIn('.previewSwipeGesture(', LIST)
         self.assertIn('checked = displaySetting.swipeUpToNewChat', settings_page)
 
-    def test_chat_view_swipe_only_opens_map(self):
+    def test_chat_view_swipe_opens_tree_and_map_on_opposite_sides(self):
         page = PAGE
         self.assertIn(".chatViewSwipe(", page)
-        self.assertNotIn("onLeftSwipe", page)
-        self.assertNotIn("ChatPageView.TaskTree", page)
+        self.assertIn("onLeftSwipe = {", page)
+        self.assertIn("actions.onViewChange(ChatPageView.TaskTree)", page)
+        self.assertIn("actions.onViewChange(view.back())", page)
         self.assertIn("onRightSwipe = {", page)
         self.assertIn("ChatPageView.Map", page)
         self.assertIn("enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen", page)
@@ -29,7 +30,10 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn("awaitEachGesture", gesture)
         self.assertIn("viewConfiguration.touchSlop", gesture)
         self.assertIn("val swipeThresholdPx = 72.dp.toPx()", gesture)
-        self.assertIn("if (horizontal && totalX >= swipeThresholdPx) onRightSwipe()", gesture)
+        self.assertIn("kotlin.math.abs(totalX) >= swipeThresholdPx", gesture)
+        self.assertIn("if (totalX < 0f) onLeftSwipe() else onRightSwipe()", gesture)
+        self.assertIn("event.changes.singleOrNull()", gesture)
+        self.assertIn("if (change.isConsumed) return@awaitEachGesture", gesture)
         top = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         self.assertNotIn("chat_page_conversation_map", top)
         self.assertNotIn("chat_task_tree_button", top)
@@ -58,16 +62,22 @@ class ChatPagesTest(unittest.TestCase):
         self.assertEqual(1, LIST.count(".messagePageMotion(previewProgress,"))
         self.assertIn(".messagePageMotion(previewProgress,", LIST.split("ChatListNormal(", 1)[0])
 
-    def test_browsing_page_uses_conversation_map_without_task_tree(self):
+    def test_browsing_pages_share_insets_and_open_the_selected_conversation(self):
         self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding())", PAGE)
         arguments = LIST.split("ChatListPreview(", 1)[1].split(")", 1)[0]
         self.assertIn("innerPadding = browsePadding", arguments)
-        self.assertNotIn("SubAgentTaskTree", LIST)
-        self.assertNotIn("TaskTree", LIST)
+        tree = LIST.split("SubAgentTaskTree(", 1)[1].split(")", 1)[0]
+        self.assertIn("innerPadding = browsePadding", tree)
+        self.assertIn("onOpenConversation = onOpenConversation", tree)
+        self.assertIn("navigateToChatPage(state.navController, chatId = id)", PAGE)
+        self.assertIn('SaveableStateProvider("tree")', LIST)
+        self.assertIn('SaveableStateProvider("map")', LIST)
+        self.assertIn("previewProgress.value < 0f", LIST)
+        self.assertIn("previewProgress.value > 0f", LIST)
 
 
 class RetiredSubAgentEntryPointsTest(unittest.TestCase):
-    def test_android_and_web_conversation_entrypoints_are_removed(self):
+    def test_legacy_web_conversation_entrypoints_stay_removed(self):
         root = Path(__file__).resolve().parents[2]
         app = root / "app/src/main/java/me/rerere/rikkahub"
         web = root / "web-ui/app"
@@ -134,6 +144,12 @@ class SubAgentConfigurationEntryPointsTest(unittest.TestCase):
     def test_new_subagent_labels_exist_in_supported_locales(self):
         root = Path(__file__).resolve().parents[2] / "app/src/main/res"
         keys = {
+            "sub_agent_badge",
+            "home_page_show_sub_agent_conversations",
+            "task_tree_title",
+            "task_tree_state_awaiting_approval",
+            "task_tree_state_stopped",
+            "task_tree_state_interrupted",
             "setting_model_page_sub_agent_models",
             "setting_model_page_sub_agent_models_desc",
             "setting_model_page_sub_agent_models_empty",

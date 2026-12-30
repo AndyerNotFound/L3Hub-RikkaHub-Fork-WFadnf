@@ -12,7 +12,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
-import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.db.dao.SubAgentSummaryRow
 import me.rerere.rikkahub.data.model.Conversation
@@ -118,7 +117,7 @@ internal class SubAgentReviewRunner(
         findLoadedConversation: (Uuid) -> Conversation?,
     ): JsonObject {
         val children = conversationRepo.getChildSubAgentSummaries(callerId)
-        val allowedModels = settings.subAgentModelIds.mapNotNull { settings.findModelById(it) }
+        val allowedModels = settings.subAgentModels()
         return buildJsonObject {
             put("caller_conversation_id", callerId.toString())
             put("caller_depth", conversationDepth(callerId))

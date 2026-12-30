@@ -63,6 +63,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
+import me.rerere.rikkahub.ui.components.ai.SubAgentBadge
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
 import me.rerere.rikkahub.ui.modifier.rememberShapeByInteraction
 import me.rerere.rikkahub.ui.style.TopAppBar
@@ -129,6 +130,7 @@ internal fun TopBar(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onToggleDetails: () -> Unit,
+    isSubAgent: Boolean = false,
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -143,6 +145,7 @@ internal fun TopBar(
                 ) { openMenu ->
                     ChatTitlePill(
                         conversationTitle = conversationTitle,
+                        isSubAgent = isSubAgent,
                         subtitle = subtitle,
                         status = status,
                         onClick = if (status == ChatStatus.Archived) openMenu else onRename,
@@ -158,6 +161,7 @@ internal fun TopBar(
 @Composable
 private fun ChatTitlePill(
     conversationTitle: String,
+    isSubAgent: Boolean,
     subtitle: String,
     status: ChatStatus,
     onClick: () -> Unit,
@@ -198,12 +202,15 @@ private fun ChatTitlePill(
                 },
                 label = "ChatTitle",
             ) { title ->
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSubAgent) SubAgentBadge()
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             AnimatedContent(
                 targetState = subtitle,
