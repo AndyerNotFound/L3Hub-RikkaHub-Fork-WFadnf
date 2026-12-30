@@ -284,7 +284,7 @@ internal fun ChatList(
                     processingStatus = processingStatus,
                     settings = settings,
                     bubbleHazeState = bubbleHazeState,
-                    contentSource = contentSource.takeUnless { showPreview },
+                    contentSource = contentSource.takeUnless { showMap },
                     errors = errors,
                     onDismissError = onDismissError,
                     onClearAllErrors = onClearAllErrors,

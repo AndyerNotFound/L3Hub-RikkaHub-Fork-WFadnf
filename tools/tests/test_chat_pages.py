@@ -62,6 +62,9 @@ class ChatPagesTest(unittest.TestCase):
         self.assertEqual(1, LIST.count(".messagePageMotion(previewProgress,"))
         self.assertIn(".messagePageMotion(previewProgress,", LIST.split("ChatListNormal(", 1)[0])
 
+    def test_message_content_sampling_is_disabled_only_while_map_is_visible(self):
+        self.assertIn("contentSource = contentSource.takeUnless { showMap }", LIST)
+
     def test_browsing_pages_share_insets_and_open_the_selected_conversation(self):
         self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding())", PAGE)
         arguments = LIST.split("ChatListPreview(", 1)[1].split(")", 1)[0]
