@@ -59,7 +59,9 @@ class SubAgentReviewTest {
         assertEquals("ASSISTANT", hits.first().first.role)
 
         val filtered = searchTranscriptLocally(entries, "maxAttempts", role = "ASSISTANT")
-        assertTrue(filtered.none { it.first.role == "USER" })
+        assertEquals(3, filtered.size)
+        assertTrue(filtered.all { it.first.role == "ASSISTANT" })
+        assertTrue(searchTranscriptLocally(entries, "maxAttempts", role = "USER").isEmpty())
 
         assertTrue(searchTranscriptLocally(entries, "maxAttempts 不存在的关键词zzz").isEmpty())
     }

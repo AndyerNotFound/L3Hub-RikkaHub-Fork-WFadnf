@@ -59,7 +59,7 @@ internal class SubAgentRuntime(
     private val backgroundShellManager: BackgroundShellManager,
     private val ioScope: kotlinx.coroutines.CoroutineScope,
     private val dispatchInbox: (Uuid) -> Job?,
-    private val clearDraft: (Uuid) -> Unit,
+    private val clearDraft: suspend (Uuid) -> Unit,
     /** 不追加用户消息、直接在当前会话末尾续跑一轮（供 patch_subagent 裸续跑 / retry_last / 批准后续跑使用） */
     private val launchDirectResumeTurn: (Uuid) -> Job?,
 ) {

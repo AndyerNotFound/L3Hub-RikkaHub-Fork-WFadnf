@@ -111,8 +111,10 @@ internal fun Settings.withoutInvalidReferences(): Settings {
             .mapValues { (_, value) -> value.normalized() }
             .filterValues { !it.isDefault },
         // TASK_TREE is kept in the enum only to decode old settings.
-        floatingBarItems = settings.floatingBarItems.filterNot { it == FloatingBarItem.TASK_TREE },
-        fabWheelItems = settings.fabWheelItems.filterNot { it == FloatingBarItem.TASK_TREE },
+        displaySetting = settings.displaySetting.copy(
+            floatingBarItems = settings.displaySetting.floatingBarItems.filterNot { it == FloatingBarItem.TASK_TREE },
+            fabWheelItems = settings.displaySetting.fabWheelItems.filterNot { it == FloatingBarItem.TASK_TREE },
+        ),
     )
 }
 

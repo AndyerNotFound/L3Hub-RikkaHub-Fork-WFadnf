@@ -471,7 +471,7 @@ class ChatService(
         createIfMissing: Boolean = true,
         newConversationAssistantId: Uuid? = null,
         block: suspend (ConversationSession) -> T,
-    ): T = lifecycle.withLoaded(conversationId, createIfMissing, newConversationAssistantId, block)
+    ): T = lifecycle.withLoaded(conversationId, createIfMissing, newConversationAssistantId, block = block)
 
     // 只删上次落库时引用、这次落库不再引用的文件；只在内存里出现过的文件宁可漏删也不误删
     private fun deleteUnreferencedFiles(previous: Conversation, current: Conversation) {

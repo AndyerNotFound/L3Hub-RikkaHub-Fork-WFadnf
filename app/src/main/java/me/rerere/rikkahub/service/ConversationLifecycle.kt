@@ -37,8 +37,8 @@ internal class ConversationLifecycle(
         conversationId: Uuid,
         createIfMissing: Boolean = true,
         newConversationAssistantId: Uuid? = null,
-        block: suspend (ConversationSession) -> T,
         newConversationInitializer: (suspend (Conversation) -> Conversation)? = null,
+        block: suspend (ConversationSession) -> T,
     ): T = sessionManager.withSession(conversationId) { session ->
         session.initialize(
             load = { loadConversation(conversationId) },

@@ -30,16 +30,14 @@ class SettingsNormalizationTest {
 
     @Test
     fun `legacy task tree menu entries are removed during normalization`() {
-        val settings = Settings(
-            floatingBarItems = listOf(
-                FloatingBarItem.TASK_TREE,
-                FloatingBarItem.CHAT,
-            ),
+        val display = DisplaySetting(
+            floatingBarItems = listOf(FloatingBarItem.TASK_TREE, FloatingBarItem.CHAT),
             fabWheelItems = listOf(FloatingBarItem.TASK_TREE),
-        ).normalized()
+        )
+        val normalized = Settings(displaySetting = display).normalized().displaySetting
 
-        assertEquals(listOf(FloatingBarItem.CHAT), settings.floatingBarItems)
-        assertTrue(settings.fabWheelItems.isEmpty())
+        assertEquals(listOf(FloatingBarItem.CHAT), normalized.floatingBarItems)
+        assertTrue(normalized.fabWheelItems.isEmpty())
     }
 
     @Test

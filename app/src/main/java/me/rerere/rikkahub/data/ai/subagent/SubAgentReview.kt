@@ -98,8 +98,8 @@ fun searchTranscriptLocally(
 ): List<Pair<SubAgentTranscriptEntry, Int>> {
     val terms = tokenizeQuery(query)
     if (terms.isEmpty()) return emptyList()
-    return entries.asSequence()
-        .filteredByRole(role)
+    return entries.filteredByRole(role)
+        .asSequence()
         .mapNotNull { entry ->
             val haystack = entry.text.lowercase()
             var score = 0
