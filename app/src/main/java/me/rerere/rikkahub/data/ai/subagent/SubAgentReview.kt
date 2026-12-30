@@ -181,13 +181,14 @@ fun buildSnippet(text: String, terms: List<String>, maxChars: Int = 700): String
     if (terms.isEmpty()) return text.take(maxChars)
 
     data class Span(val start: Int, val end: Int)
-    val lower = text.lowercase()
     val spans = mutableListOf<Span>()
     terms.forEach { term ->
+        if (term.isEmpty()) return@forEach
         var from = 0
         var found = 0
         while (found < 20) {
-            val idx = lower.indexOf(term, from)
+            // 直接在原文上定位，避免大小写转换改变字符长度导致高亮错位。
+            val idx = text.indexOf(term, startIndex = from, ignoreCase = true)
             if (idx < 0) break
             spans.add(Span(idx, idx + term.length))
             from = idx + term.length

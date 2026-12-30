@@ -90,6 +90,15 @@ class SubAgentReviewTest {
     }
 
     @Test
+    fun `snippet keeps original offsets and casing when matching mixed case terms`() {
+        val text = "İ: maxAttempts and MAXATTEMPTS"
+        assertEquals(
+            "İ: [maxAttempts] and [MAXATTEMPTS]",
+            buildSnippet(text, listOf("MaxAttempts")),
+        )
+    }
+
+    @Test
     fun `position review deduplicates overlapping windows and reports missing`() {
         val entries = sampleTranscript()
         val (items, missing) = buildPositionReview(entries, positions = listOf(0, 1, 99), contextRadius = 1)
