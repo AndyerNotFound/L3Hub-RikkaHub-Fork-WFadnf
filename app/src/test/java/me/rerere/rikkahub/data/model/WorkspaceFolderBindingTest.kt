@@ -73,9 +73,10 @@ class WorkspaceFolderBindingTest {
     }
 
     @Test
-    fun `display path uses the supplied masked display root`() {
-        assertEquals("~/src", WorkspaceFolderBinding.displayPath("~", "/workspace/src"))
-        assertEquals("~/", WorkspaceFolderBinding.displayPath("~", "/workspace"))
-        assertEquals("/rootfs/project", WorkspaceFolderBinding.displayPath("~", "/rootfs/project"))
+    fun `display path respects path masking`() {
+        assertEquals("~/src", WorkspaceFolderBinding.displayPath("/workspace", "/workspace/src", true))
+        assertEquals("~/", WorkspaceFolderBinding.displayPath("/workspace", "/workspace", true))
+        assertEquals("/rootfs/project", WorkspaceFolderBinding.displayPath("/workspace", "/rootfs/project", true))
+        assertEquals("/workspace/src", WorkspaceFolderBinding.displayPath("/workspace", "/workspace/src", false))
     }
 }

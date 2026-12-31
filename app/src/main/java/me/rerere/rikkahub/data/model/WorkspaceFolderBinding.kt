@@ -56,17 +56,13 @@ object WorkspaceFolderBinding {
         filesRelative(workspaceDir, defaultAbsoluteFolder)?.ifEmpty { null }
 
     /** 提示词与界面共用的展示路径，遵循工作区的路径掩盖设置。 */
-    fun displayPath(workspace: WorkspaceEntity, absolutePath: String): String {
-        val normalized = normalizeAbsolute(absolutePath) ?: absolutePath
-        return WorkspacePathMask.displayPath(workspace.workspaceDir(), normalized, workspace.pathMaskEnabled)
-    }
+    fun displayPath(workspace: WorkspaceEntity, absolutePath: String): String =
+        displayPath(workspace.workspaceDir(), absolutePath, workspace.pathMaskEnabled)
 
-    /** 用已经按路径掩盖设置展示的根路径，拼出同一展示域的目录路径。 */
-    fun displayPath(displayRoot: String, absolutePath: String): String {
-        val normalized = normalizeAbsolute(absolutePath) ?: return absolutePath
-        val root = normalizeAbsolute(displayRoot) ?: return absolutePath
-        val relative = WorkspacePaths.relativeTo(root, normalized) ?: return absolutePath
-        return if (relative.isEmpty()) displayRoot else displayRoot.trimEnd('/') + "/$relative"
+    /** 用工作区真实根路径与路径掩盖开关生成展示路径。 */
+    fun displayPath(workspaceDir: String, absolutePath: String, pathMaskEnabled: Boolean): String {
+        val normalized = normalizeAbsolute(absolutePath) ?: absolutePath
+        return WorkspacePathMask.displayPath(workspaceDir, normalized, pathMaskEnabled)
     }
 
     /** 当前默认工作目录在界面上的展示路径；未设置时显示文件区根目录。 */

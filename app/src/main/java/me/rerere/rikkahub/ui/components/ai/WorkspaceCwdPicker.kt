@@ -167,7 +167,7 @@ fun WorkspaceCwdPickerSheet(
             Text(
                 text = stringResource(
                     R.string.workspace_cwd_default_folder,
-                    defaultFolder?.let { WorkspaceFolderBinding.displayPath(displayWorkspaceDir, it) }
+                    defaultFolder?.let { WorkspaceFolderBinding.displayPath(workspaceDir, it, pathMaskEnabled) }
                         ?: stringResource(R.string.workspace_cwd_no_default),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -207,7 +207,10 @@ fun WorkspaceCwdPickerSheet(
                     }
                     WorkspaceFolderRow(
                         title = stringResource(R.string.workspace_cwd_root),
-                        subtitle = rootFolder,
+                        subtitle = when (area) {
+                            WorkspaceStorageArea.FILES -> displayWorkspaceDir
+                            WorkspaceStorageArea.LINUX -> "/"
+                        },
                         selecting = selecting,
                         selected = rootFolder in selectedPaths,
                         isDefault = defaultFolder == rootFolder && rootFolder in selectedPaths,
@@ -225,7 +228,7 @@ fun WorkspaceCwdPickerSheet(
                     val folder = areaFolderPath(entry.path)
                     WorkspaceFolderRow(
                         title = entry.name,
-                        subtitle = folder,
+                        subtitle = WorkspaceFolderBinding.displayPath(workspaceDir, folder, pathMaskEnabled),
                         selecting = selecting,
                         selected = folder in selectedPaths,
                         isDefault = defaultFolder == folder && folder in selectedPaths,
