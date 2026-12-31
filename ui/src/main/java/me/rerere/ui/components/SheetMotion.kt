@@ -80,10 +80,9 @@ fun SaltModalSheet(
                 title = title,
                 actions = actions,
                 properties = SheetProperties(
-                    // 退场结束那一刻 Salt 会重建内容、清空几何并重新量一次。量出来的锚点一换，
-                    // 进行中的偏移会按旧进度被映射回去，退场看着是「收完又弹回原位」；而此时
-                    // 状态已经判成隐藏，拖动、返回、点外部全部短路，抽屉就卡在那里。
-                    // 只有仍在等待显示的调用保留 saveable 状态；真正关闭后交给 Salt 清理。
+                    // Salt 会先完整播放退场，再依据此属性决定是否丢弃 saveable 内容和几何。
+                    // 同窗中暂时被压住但仍请求显示的 Sheet 保留状态，重新轮到它时不丢表单；
+                    // 真正关闭时交回 Salt 清理，重开按初始档位开始新的会话。
                     retainStateWhenHidden = coordinatedVisibility.requested,
                     dismissOnClickOutside = dismissible,
                     dismissOnBackPress = dismissOnBackPress,

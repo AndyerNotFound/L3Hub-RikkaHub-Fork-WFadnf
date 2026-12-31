@@ -11,9 +11,24 @@ class SheetVisibilityCoordinatorSourceTest(unittest.TestCase):
         source = (UI / "SheetMotion.kt").read_text(encoding="utf-8")
         self.assertIn("rememberCoordinatedSheetVisibility(visible)", source)
         self.assertIn("visible = coordinatedVisibility.visible", source)
+        # A hidden-but-still-requested sibling must keep its saveable state for takeover;
+        # a real close lets Salt clear saveable state and geometry after the exit animation.
         self.assertIn("retainStateWhenHidden = coordinatedVisibility.requested", source)
+        self.assertNotIn("retainStateWhenHidden = true", source)
+        close = source.index("retainStateWhenHidden = coordinatedVisibility.requested")
+        visible = source.index("visible = coordinatedVisibility.visible")
+        self.assertLess(visible, close)
         self.assertNotIn("visible = visible,", source)
         self.assertNotIn("LocalSheetVisibilityEntry", source)
+
+    def test_requested_visibility_is_separate_from_current_window_ownership(self):
+        source = (UI / "SheetVisibilityCoordinator.kt").read_text(encoding="utf-8")
+        self.assertIn("requested = visible,", source)
+        self.assertIn("visible = coordinator.isVisible(entry)", source)
+
+        wrapper = (UI / "SheetMotion.kt").read_text(encoding="utf-8")
+        self.assertIn("visible = coordinatedVisibility.visible", wrapper)
+        self.assertIn("retainStateWhenHidden = coordinatedVisibility.requested", wrapper)
 
     def test_coordinator_is_scoped_to_window_and_restores_pending_requests(self):
         source = (UI / "SheetVisibilityCoordinator.kt").read_text(encoding="utf-8")
