@@ -1101,7 +1101,7 @@
   <string name="assistant_page_workspace">工作區</string>
   <string name="assistant_page_workspace_desc">綁定後，Agent可以使用此工作區的檔案和沙箱功能</string>
   <string name="assistant_page_workspace_unbound">未綁定</string>
-  <string name="workspace_page_title">工作區</string>
+  <string name="workspace_page_title">環境設定</string>
   <string name="workspace_page_create">創建工作區</string>
   <string name="workspace_page_rename">重新命名工作區</string>
   <string name="workspace_page_delete">刪除工作區</string>
@@ -1169,7 +1169,12 @@
   <string name="workspace_cwd_truncated">僅顯示前 %1$d 項</string>
   <string name="workspace_cwd_root">根目錄</string>
   <string name="workspace_cwd_reset">重置</string>
-  <string name="workspace_cwd_set">設為CWD</string>
+  <string name="workspace_cwd_set">儲存資料夾</string>
+  <string name="workspace_cwd_selected_count">已選擇 %1$d 個資料夾</string>
+  <string name="workspace_cwd_folder_summary">%1$s 個資料夾 · %2$s</string>
+  <string name="workspace_cwd_default_folder">預設資料夾：%1$s</string>
+  <string name="workspace_cwd_no_default">未設定預設資料夾</string>
+  <string name="workspace_cwd_default_label">預設資料夾</string>
   <string name="common_confirm">確定</string>
   <string name="common_install">安裝</string>
   <string name="common_cancel">取消</string>
@@ -2557,7 +2562,7 @@
   <string name="floating_bar_item_history">歷史記錄</string>
   <string name="floating_bar_item_stats">用量統計</string>
   <string name="floating_bar_item_image_gen">圖像生成</string>
-  <string name="floating_bar_item_workspaces">工作區設定</string>
+  <string name="floating_bar_item_workspaces">環境設定</string>
   <string name="floating_bar_item_terminal">終端</string>
   <string name="floating_bar_item_search">搜尋對話</string>
   <string name="floating_bar_item_settings">設定</string>

@@ -1,6 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,30 +23,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.sheet.SheetDetent
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ArrowTurnBackward
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.WorkspaceCwd
+import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.ui.shadow.FilledTonalButton
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceAreaSelector
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceBrowserEntryIcon
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceBrowserEntryRow
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePathBar
+import me.rerere.rikkahub.ui.style.Checkbox
 import me.rerere.rikkahub.ui.style.HorizontalDivider
-import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.style.RadioButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.workspace.WorkspaceFileEntry
+import me.rerere.workspace.WorkspacePaths
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
-import java.util.concurrent.CancellationException
 
+/**
+ * 会话工作区目录选择器。
+ *
+ * 浏览区、路径栏与文件行均复用环境设置的现有实现；[area] 区分 FILES 与 Rootfs/远端根目录。
+ * 绑定集合始终是环境内绝对路径，普通单击只进入目录，长按才进入多选；单选时不会悄悄改默认目录。
+ */
 @Composable
 fun WorkspaceCwdPickerSheet(
     visible: Boolean,
@@ -56,178 +65,216 @@ fun WorkspaceCwdPickerSheet(
     workspaceDir: String,
     displayWorkspaceDir: String = workspaceDir,
     currentCwd: String?,
-    onSelectCwd: (String?) -> Unit,
+    pathMaskEnabled: Boolean = false,
+    selectedFolders: Set<String> = emptySet(),
+    onSelectFolders: (Set<String>, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val workspaceRepository: WorkspaceRepository = koinInject()
+    val initialCwdAbsolute = remember(workspaceId, workspaceDir, currentCwd) {
+        WorkspaceCwd.absolute(workspaceDir, WorkspaceCwd.normalize(workspaceDir, currentCwd))
+    }
+    val initialFolders = remember(workspaceId, selectedFolders) {
+        WorkspaceFolderBinding.normalizeSet(selectedFolders)
+    }
+    val initialArea = remember(workspaceId, workspaceDir, initialFolders) {
+        if (initialFolders.any { !WorkspacePaths.contains(workspaceDir, it) }) {
+            WorkspaceStorageArea.LINUX
+        } else {
+            WorkspaceStorageArea.FILES
+        }
+    }
 
-    var browsePath by remember { mutableStateOf(WorkspaceCwd.normalize(workspaceDir, currentCwd).orEmpty()) }
-    var entries by remember { mutableStateOf<List<WorkspaceFileEntry>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var truncated by remember { mutableStateOf(false) }
-    LaunchedEffect(browsePath) {
+    var area by remember(workspaceId, initialArea) { mutableStateOf(initialArea) }
+    var path by remember(workspaceId, initialArea) { mutableStateOf("") }
+    var selectedPaths by remember(workspaceId, initialFolders) { mutableStateOf(initialFolders) }
+    var defaultFolder by remember(workspaceId, currentCwd) { mutableStateOf(initialCwdAbsolute) }
+    var selecting by remember(workspaceId) { mutableStateOf(false) }
+    var entries by remember(workspaceId) { mutableStateOf<List<WorkspaceFileEntry>>(emptyList()) }
+    var loading by remember(workspaceId) { mutableStateOf(true) }
+    var loadFailed by remember(workspaceId) { mutableStateOf(false) }
+    var truncated by remember(workspaceId) { mutableStateOf(false) }
+    BackHandler(enabled = selecting) { selecting = false }
+
+    fun areaFolderPath(entryPath: String): String =
+        when (area) {
+            WorkspaceStorageArea.FILES -> WorkspaceCwd.absolute(workspaceDir, entryPath)
+            WorkspaceStorageArea.LINUX -> WorkspacePaths.join("/", entryPath) ?: "/"
+        }
+
+    fun goUp() {
+        path = path.substringBeforeLast('/', missingDelimiterValue = "")
+        entries = emptyList()
+    }
+
+    fun selectArea(nextArea: WorkspaceStorageArea) {
+        area = nextArea
+        path = ""
+        entries = emptyList()
+    }
+
+    fun toggleFolder(folder: String) {
+        val next = if (folder in selectedPaths) selectedPaths - folder else selectedPaths + folder
+        selectedPaths = next
+        if (folder !in next && defaultFolder == folder) {
+            defaultFolder = next.firstOrNull()
+        }
+    }
+
+    fun startSelecting(folder: String) {
+        selecting = true
+        selectedPaths = selectedPaths + folder
+    }
+
+    LaunchedEffect(workspaceId, area, path) {
         loading = true
         loadFailed = false
         truncated = false
-        // 换目录时先清空，免得加载期间还留着上一层的条目
         entries = emptyList()
         try {
             val result = withContext(Dispatchers.IO) {
-                workspaceRepository.listFiles(workspaceId, WorkspaceStorageArea.FILES, browsePath)
+                workspaceRepository.listFiles(workspaceId, area, path)
             }
-            // 后端为了判断截断会一次给到 2000 条，下拉只铺前 MAX_VISIBLE_ENTRIES 条
-            val sorted = result
-                .sortedWith(compareByDescending<WorkspaceFileEntry> { it.isDirectory }.thenBy { it.name })
+            val sorted = result.sortedWith(
+                compareByDescending<WorkspaceFileEntry> { it.isDirectory }.thenBy { it.name }
+            )
             truncated = sorted.count { it.isDirectory } > MAX_VISIBLE_ENTRIES
             entries = sorted.take(MAX_VISIBLE_ENTRIES)
             loading = false
-        } catch (e: CancellationException) {
-            throw e
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
-            // 连接断开/路径不存在时别伪装成「没有子目录」
             entries = emptyList()
             loadFailed = true
             loading = false
         }
     }
 
-    // 半展开会让打开时先停在半屏（看起来像「打开后往下掉一截」）：
-    // SaltModalSheet 只留 Hidden / Expanded 两个锚点
     SaltModalSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.workspace_cwd_select_directory),
+        displayMode = SheetDisplayMode.Bottom,
+        // Large 由 Salt 限制在系统栏、挖孔和底部手势区形成的可用视口中。
+        detents = listOf(SheetDetent.Large),
     ) {
-        // 面板高度只看窗口、不看内容：目录数怎么变都不会重算锚点往上/往下跳
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.8f)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
+                .fillMaxHeight()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = stringResource(R.string.workspace_cwd_select_desc),
+                text = stringResource(
+                    R.string.workspace_cwd_default_folder,
+                    defaultFolder?.let { WorkspaceFolderBinding.displayPath(displayWorkspaceDir, it) }
+                        ?: stringResource(R.string.workspace_cwd_no_default),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(
-                    enabled = browsePath.isNotBlank(),
-                    onClick = {
-                        browsePath = browsePath.substringBeforeLast('/', missingDelimiterValue = "")
-                    },
-                ) {
-                    Icon(HugeIcons.ArrowTurnBackward, contentDescription = null)
-                }
-                Text(
-                    text = if (displayWorkspaceDir == "/") {
-                        if (browsePath.isBlank()) "/" else browsePath.trimStart('/')
-                    } else {
-                        displayWorkspaceDir.trimEnd('/') + if (browsePath.isBlank()) "" else "/${browsePath.trimStart('/')}"
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // 逐级返回之外再给一个直接回工作区根的入口
-                TextButton(
-                    enabled = browsePath.isNotBlank(),
-                    onClick = { browsePath = "" },
-                ) {
-                    Text(stringResource(R.string.workspace_cwd_root))
-                }
-            }
+            WorkspaceAreaSelector(
+                selected = area,
+                hasRootfs = true,
+                onSelected = ::selectArea,
+            )
+            WorkspacePathBar(
+                path = path,
+                canGoUp = path.isNotBlank(),
+                onGoUp = ::goUp,
+                onCreateFolder = null,
+                trailing = if (selecting) {
+                    {
+                        TextButton(onClick = {
+                            selecting = false
+                            selectedPaths = emptySet()
+                        }) {
+                            Text(stringResource(R.string.workspace_cwd_reset))
+                        }
+                    }
+                } else null,
+            )
 
-            HorizontalDivider()
-
-            val dirs = remember(entries) { entries.filter { it.isDirectory } }
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                items(dirs, key = { it.path }) { entry ->
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = entry.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                item(key = "current-area-root") {
+                    val rootFolder = when (area) {
+                        WorkspaceStorageArea.FILES -> workspaceDir
+                        WorkspaceStorageArea.LINUX -> "/"
+                    }
+                    WorkspaceFolderRow(
+                        title = stringResource(R.string.workspace_cwd_root),
+                        subtitle = rootFolder,
+                        selecting = selecting,
+                        selected = rootFolder in selectedPaths,
+                        isDefault = defaultFolder == rootFolder && rootFolder in selectedPaths,
+                        onClick = {
+                            if (selecting) toggleFolder(rootFolder) else path = ""
                         },
-                        leadingContent = {
-                            Icon(
-                                imageVector = HugeIcons.Folder01,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+                        onLongClick = {
+                            startSelecting(rootFolder)
                         },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable {
-                            browsePath = entry.path
+                        onSetDefault = { defaultFolder = rootFolder },
+                    )
+                }
+
+                val directories = remember(entries) { entries.filter { it.isDirectory } }
+                items(directories, key = { "${area.name}:$it" }) { entry ->
+                    val folder = areaFolderPath(entry.path)
+                    WorkspaceFolderRow(
+                        title = entry.name,
+                        subtitle = folder,
+                        selecting = selecting,
+                        selected = folder in selectedPaths,
+                        isDefault = defaultFolder == folder && folder in selectedPaths,
+                        onClick = {
+                            if (selecting) toggleFolder(folder) else path = entry.path
                         },
+                        onLongClick = { startSelecting(folder) },
+                        onSetDefault = { defaultFolder = folder },
                     )
                 }
 
                 if (loading) {
-                    item {
+                    item(key = "loading") {
                         Box(
-                            modifier = Modifier.fillParentMaxSize(),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                strokeWidth = 2.dp,
-                            )
+                            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                         }
                     }
                 } else if (loadFailed) {
-                    item {
-                        Box(
-                            modifier = Modifier.fillParentMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.workspace_cwd_load_failed),
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                    item(key = "load-failed") {
+                        Text(
+                            text = stringResource(R.string.workspace_cwd_load_failed),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                        )
                     }
-                } else if (dirs.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier.fillParentMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.workspace_cwd_no_subdirectories),
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                } else if (directories.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            text = stringResource(R.string.workspace_cwd_no_subdirectories),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
 
-                if (!loading && !loadFailed && dirs.isNotEmpty() && truncated) {
-                    item {
+                if (!loading && !loadFailed && truncated) {
+                    item(key = "truncated") {
                         Text(
                             text = stringResource(R.string.workspace_cwd_truncated, MAX_VISIBLE_ENTRIES),
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(vertical = 8.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -236,23 +283,36 @@ fun WorkspaceCwdPickerSheet(
             }
 
             HorizontalDivider()
-
+            if (selectedPaths.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.workspace_cwd_selected_count, selectedPaths.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (currentCwd != null) {
-                    TextButton(onClick = {
-                        onSelectCwd(null)
-                        onDismiss()
-                    }) {
-                        Text(stringResource(R.string.workspace_cwd_reset))
-                    }
+                TextButton(onClick = {
+                    onSelectFolders(emptySet(), null)
+                    onDismiss()
+                }) {
+                    Text(stringResource(R.string.workspace_cwd_reset))
                 }
                 FilledTonalButton(onClick = {
-                    // 存相对路径：工作区目录改名后仍然有效
-                    onSelectCwd(browsePath.ifBlank { null })
+                    val currentAbsolute = WorkspaceCwd.absolute(
+                        workspaceDir,
+                        WorkspaceCwd.normalize(workspaceDir, currentCwd),
+                    )
+                    // 只有用户显式点默认单选钮或长按的目录才写 workspaceCwds；普通浏览不改变 CWD。
+                    // currentCwd 非 null 时，即使它不在本次新选择的集合里，也保留已有 CWD。
+                    val normalizedDefault = WorkspaceFolderBinding.normalizeAbsolute(defaultFolder)
+                        ?.takeIf { it in selectedPaths }
+                    val nextDefault = normalizedDefault
+                        ?: if (currentCwd == null) null else currentAbsolute
+                    onSelectFolders(selectedPaths, nextDefault)
                     onDismiss()
                 }) {
                     Text(stringResource(R.string.workspace_cwd_set))
@@ -260,6 +320,36 @@ fun WorkspaceCwdPickerSheet(
             }
         }
     }
+}
+
+@Composable
+private fun WorkspaceFolderRow(
+    title: String,
+    subtitle: String,
+    selecting: Boolean,
+    selected: Boolean,
+    isDefault: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onSetDefault: () -> Unit,
+) {
+    WorkspaceBrowserEntryRow(
+        title = title,
+        subtitle = subtitle,
+        selected = selected,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = stringResource(R.string.workspace_detail_select_file),
+        leading = { WorkspaceBrowserEntryIcon(isDirectory = true, selected = selected) },
+        trailing = if (selecting) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = isDefault, onClick = onSetDefault)
+                    Checkbox(checked = selected, onCheckedChange = null)
+                }
+            }
+        } else null,
+    )
 }
 
 private const val MAX_VISIBLE_ENTRIES = 500

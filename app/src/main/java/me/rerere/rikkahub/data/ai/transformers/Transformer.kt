@@ -15,6 +15,7 @@ class TransformerContext(
     val settings: Settings,
     val processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     val workspaceCwds: Map<String, String> = emptyMap(),
+    val workspaceFolderBindings: Map<String, Set<String>> = emptyMap(),
     val todos: List<TodoItem> = emptyList(),
     /** 新识别（含缓存命中）的图片文字；由调用方固化回会话，默认不落库（压缩、预览这类只读请求） */
     val onOcrResults: suspend (List<OcrResult>) -> Unit = {},
@@ -73,6 +74,7 @@ suspend fun List<UIMessage>.transforms(
     settings: Settings,
     processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     workspaceCwds: Map<String, String> = emptyMap(),
+    workspaceFolderBindings: Map<String, Set<String>> = emptyMap(),
     todos: List<TodoItem> = emptyList(),
     onOcrResults: suspend (List<OcrResult>) -> Unit = {},
     onInputError: (Throwable, String?) -> Unit = { _, _ -> },
@@ -85,6 +87,7 @@ suspend fun List<UIMessage>.transforms(
         settings = settings,
         processingStatus = processingStatus,
         workspaceCwds = workspaceCwds,
+        workspaceFolderBindings = workspaceFolderBindings,
         todos = todos,
         onOcrResults = onOcrResults,
         onInputError = onInputError,

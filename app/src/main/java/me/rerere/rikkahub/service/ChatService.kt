@@ -96,6 +96,7 @@ import me.rerere.rikkahub.data.model.withNodeFavorite
 import me.rerere.rikkahub.data.model.withToolApproval
 import me.rerere.rikkahub.data.model.withTranslation
 import me.rerere.rikkahub.data.model.withWorkspaceBinding
+import me.rerere.rikkahub.data.model.withWorkspaceFolderSelection
 import me.rerere.rikkahub.data.model.withoutConversationFields
 import me.rerere.rikkahub.data.model.withoutUnresumableToolCalls
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -1519,16 +1520,18 @@ class ChatService(
             // 文件夹接管的只是「这个分组用哪组工作区」，不是会话自己的绑定：
             // 界面里那份助手带着文件夹的覆盖，写回前还原，离开文件夹后会话才不会留着上一个分组的工作区
             val folderBinding = folderRepository.workspaceBindingOf(conversation)
-            val updated = update(current.withWorkspaceBinding(folderBinding)).let { result ->
-                if (folderBinding.isEmpty) {
-                    result
-                } else {
-                    result.copy(workspaceId = current.workspaceId, workspaceIds = current.workspaceIds)
-                }
+            val requested = update(current.withWorkspaceBinding(folderBinding))
+            // 界面传回来的带着文件夹覆盖的工作区集合不算会话自己的绑定，写回 config 前还原；
+            // 但裁剪目录绑定时要按这次实际生效的工作区来，免得误删继承来的目录
+            val effectiveBoundIds = if (folderBinding.isEmpty) requested.allWorkspaceIds else folderBinding.ids
+            val updated = if (folderBinding.isEmpty) {
+                requested
+            } else {
+                requested.copy(workspaceId = current.workspaceId, workspaceIds = current.workspaceIds)
             }
             val assistant = updated.withoutConversationFields(conversation, stored)
             val applied = session.updateMetadata(
-                transform = { it.withAssistantUpdate(updated, settings) },
+                transform = { it.withAssistantUpdate(updated, settings, effectiveBoundIds) },
                 persist = conversationRepo::updateConversationConfig,
             )
             if (applied && assistant != stored) {
@@ -1628,18 +1631,29 @@ class ChatService(
         }
     }
 
-    // 工作目录和配置一起按列落库；还没落过库的新会话先留在内存里，发出第一条消息时一起写入
-    suspend fun updateWorkspaceCwd(conversationId: Uuid, workspaceId: Uuid, workspaceCwd: String?) {
+    // 绑定目录和默认 CWD 一起按列落库；新会话先留在内存里，首条消息写入。
+    // [defaultCwdRelative] 是文件区相对路径（null/空白 = 文件区根），[folders] 是环境内绝对路径集合。
+    suspend fun updateWorkspaceFolders(
+        conversationId: Uuid,
+        workspaceId: Uuid,
+        folders: Set<String>,
+        defaultCwdRelative: String?,
+    ) {
         withLoadedSession(conversationId) { session ->
+            val settings = settingsStore.awaitLoaded()
+            val conversation = session.state.value
+            val primaryWorkspaceId = settings.getAssistantOf(conversation)
+                .withWorkspaceBinding(folderRepository.workspaceBindingOf(conversation))
+                .primaryWorkspaceId
+                ?.toString()
             session.updateMetadata(
-                transform = { conversation ->
-                    val key = workspaceId.toString()
-                    val cwds = if (workspaceCwd.isNullOrBlank()) {
-                        conversation.workspaceCwds - key
-                    } else {
-                        conversation.workspaceCwds + (key to workspaceCwd)
-                    }
-                    conversation.copy(workspaceCwds = cwds)
+                transform = { current ->
+                    current.withWorkspaceFolderSelection(
+                        workspaceId = workspaceId.toString(),
+                        primaryWorkspaceId = primaryWorkspaceId,
+                        folders = folders,
+                        defaultCwdRelative = defaultCwdRelative,
+                    )
                 },
                 persist = conversationRepo::updateConversationConfig,
             )

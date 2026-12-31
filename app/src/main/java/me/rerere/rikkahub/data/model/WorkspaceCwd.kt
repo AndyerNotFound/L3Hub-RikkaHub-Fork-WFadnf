@@ -19,7 +19,19 @@ object WorkspaceCwd {
         if (raw.startsWith("/")) {
             return WorkspacePaths.relativeTo(workspaceDir, raw)?.ifEmpty { null }
         }
-        return raw.trim('/').ifEmpty { null }
+        val absolute = WorkspacePaths.join(workspaceDir, raw) ?: return null
+        return WorkspacePaths.relativeTo(workspaceDir, absolute)?.ifEmpty { null }
+    }
+
+    /** 旧会话只存了主工作区的一个 cwd，读的时候并进多工作区表。 */
+    fun effectiveCwds(
+        workspaceCwd: String?,
+        workspaceCwds: Map<String, String>,
+        primaryWorkspaceId: String?,
+    ): Map<String, String> {
+        val legacy = workspaceCwd?.takeIf { it.isNotBlank() } ?: return workspaceCwds
+        val primary = primaryWorkspaceId ?: return workspaceCwds
+        return if (workspaceCwds.containsKey(primary)) workspaceCwds else workspaceCwds + (primary to legacy)
     }
 
     fun absolute(workspaceDir: String, relative: String?): String =

@@ -263,8 +263,10 @@ data class ConversationDto(
     val lorebookIds: List<String> = emptyList(),
     val config: ConversationConfig? = null,
     val workspaceCwd: String? = null,
-    // 多工作区：workspaceId -> 相对工作区文件区的路径
+    // 多工作区：workspaceId -> 相对工作区文件区的默认路径
     val workspaceCwds: Map<String, String> = emptyMap(),
+    // 会话绑定的目录：workspaceId -> 环境内规范化绝对路径集合（WorkspaceFolderBinding）
+    val workspaceFolderBindings: Map<String, Set<String>> = emptyMap(),
     val folderId: String? = null,
     val createAt: Long,
     val updateAt: Long,
@@ -416,6 +418,7 @@ fun Conversation.toDto(isGenerating: Boolean = false) = ConversationDto(
     config = config,
     workspaceCwd = workspaceCwd,
     workspaceCwds = workspaceCwds,
+    workspaceFolderBindings = workspaceFolderBindings,
     folderId = folderId?.toString(),
     createAt = createAt.toEpochMilli(),
     updateAt = updateAt.toEpochMilli(),

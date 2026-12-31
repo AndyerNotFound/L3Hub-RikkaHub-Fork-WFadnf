@@ -262,7 +262,7 @@ interface ConversationDAO {
     suspend fun updateTodosIfCurrent(id: String, expectedTodos: String, todos: String): Int
 
     @Query(
-        "UPDATE conversationentity SET config = :config, mode_injection_ids = :modeInjectionIds, lorebook_ids = :lorebookIds, workspace_cwd = :workspaceCwd, workspace_cwds = :workspaceCwds WHERE id = :id"
+        "UPDATE conversationentity SET config = :config, mode_injection_ids = :modeInjectionIds, lorebook_ids = :lorebookIds, workspace_cwd = :workspaceCwd, workspace_cwds = :workspaceCwds, workspace_folder_bindings = :workspaceFolderBindings WHERE id = :id"
     )
     suspend fun updateConfig(
         id: String,
@@ -271,6 +271,7 @@ interface ConversationDAO {
         lorebookIds: String,
         workspaceCwd: String,
         workspaceCwds: String,
+        workspaceFolderBindings: String,
     )
 
     @Query("UPDATE conversationentity SET folder_id = '' WHERE folder_id = :folderId")

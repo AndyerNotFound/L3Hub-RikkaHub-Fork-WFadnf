@@ -44,6 +44,8 @@ export interface Conversation {
   workspaceCwd?: string | null;
   /** 多工作区会话目录：workspaceId -> 相对工作区文件区的路径（缺省 = 工作区根） */
   workspaceCwds?: Record<string, string>;
+  /** 会话绑定的目录：workspaceId -> 环境内规范化绝对路径集合（WorkspaceFolderBinding） */
+  workspaceFolderBindings?: Record<string, string[]>;
   /** 所属文件夹（助手内分组），null 表示未归入任何文件夹 */
   folderId?: string | null;
   createAt: number;

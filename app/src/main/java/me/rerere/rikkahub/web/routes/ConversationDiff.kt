@@ -23,6 +23,7 @@ internal fun ConversationDto.singleNodeDiffOrNull(current: ConversationDto): Nod
         config != current.config ||
         workspaceCwd != current.workspaceCwd ||
         workspaceCwds != current.workspaceCwds ||
+        workspaceFolderBindings != current.workspaceFolderBindings ||
         folderId != current.folderId
     ) {
         return null

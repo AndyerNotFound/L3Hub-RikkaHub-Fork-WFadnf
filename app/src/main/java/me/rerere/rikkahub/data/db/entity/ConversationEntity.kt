@@ -32,6 +32,8 @@ data class ConversationEntity(
     val workspaceCwd: String = "",
     @ColumnInfo("workspace_cwds", defaultValue = "")
     val workspaceCwds: String = "",
+    @ColumnInfo("workspace_folder_bindings", defaultValue = "")
+    val workspaceFolderBindings: String = "",
     @ColumnInfo("folder_id", defaultValue = "")
     val folderId: String = "",
     @ColumnInfo("config", defaultValue = "")

@@ -365,7 +365,7 @@ fun WorkspaceDetailPage(id: String) {
     }
 
     if (showCreateFolderDialog) {
-        CreateFolderDialog(
+        WorkspaceCreateFolderDialog(
             onDismiss = { showCreateFolderDialog = false },
             onConfirm = { name ->
                 vm.createDirectory(name)
@@ -762,47 +762,6 @@ private fun TransferResultDialog(
 }
 
 @Composable
-private fun CreateFolderDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var input by rememberSaveable { mutableStateOf("") }
-    val name = input.trim()
-    // 只在当前目录下建一层, 不接受路径
-    val invalid = name == "." || name == ".." || name.any { it == '/' || it == '\\' }
-
-    AnimatedAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.chat_page_create_folder)) },
-        text = {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.chat_page_folder_name)) },
-                isError = invalid,
-                singleLine = true,
-            )
-        },
-        confirmButton = {
-            val dismissThen = rememberDialogDismiss()
-            TextButton(
-                onClick = { dismissThen { onConfirm(name) } },
-                enabled = name.isNotEmpty() && !invalid,
-            ) {
-                Text(stringResource(R.string.common_confirm))
-            }
-        },
-        dismissButton = {
-            val dismissThen = rememberDialogDismiss()
-            TextButton(onClick = { dismissThen(onDismiss) }) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
-}
-
-@Composable
 private fun WorkspaceFilesPage(
     state: WorkspaceDetailState,
     isActive: Boolean,
@@ -831,7 +790,7 @@ private fun WorkspaceFilesPage(
     BackHandler(enabled = selecting && isActive) {
         exitSelection()
     }
-    val showLoading = rememberDelayedVisibility(state.loading)
+    val showLoading = rememberWorkspaceDelayedVisibility(state.loading)
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -885,7 +844,7 @@ private fun WorkspaceFilesPage(
                             total = state.importTotal,
                         )
                     }
-                    state.error?.let { ErrorCard(it.text()) }
+                    state.error?.let { WorkspaceBrowserErrorCard(it.text()) }
                 }
             }
 
@@ -979,79 +938,6 @@ private fun WorkspaceFilesPage(
 }
 
 @Composable
-private fun WorkspaceAreaSelector(
-    selected: WorkspaceStorageArea,
-    hasRootfs: Boolean,
-    onSelected: (WorkspaceStorageArea) -> Unit,
-) {
-    ConnectedChoiceButtons(
-        options = WorkspaceStorageArea.entries,
-        selected = selected,
-        onSelect = onSelected,
-        // 直接放在页面背景上，用更深一档的底色才分得开
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) { area, isSelected ->
-        ConnectedChoiceLabel(
-            // 没有 Rootfs 的工作区 (如远程) 两个区域分别是工作目录和根目录
-            text = when (area) {
-                WorkspaceStorageArea.FILES -> stringResource(
-                    if (hasRootfs) R.string.workspace_detail_area_files else R.string.workspace_detail_area_working_dir
-                )
-
-                WorkspaceStorageArea.LINUX -> stringResource(
-                    if (hasRootfs) R.string.workspace_detail_area_rootfs else R.string.workspace_detail_area_root
-                )
-            },
-            selected = isSelected,
-            icon = HugeIcons.Tick01,
-        )
-    }
-}
-
-@Composable
-private fun WorkspacePathBar(
-    path: String,
-    canGoUp: Boolean,
-    onGoUp: () -> Unit,
-    onCreateFolder: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CircleShape,
-        color = CustomColors.listItemColors.containerColor,
-    ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilledTonalIconButton(
-                enabled = canGoUp,
-                onClick = onGoUp,
-            ) {
-                Icon(HugeIcons.ArrowTurnBackward, contentDescription = null)
-            }
-            Text(
-                text = path.ifBlank { "/" },
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                // 路径太长时省略开头，当前所在的目录始终看得到
-                overflow = TextOverflow.StartEllipsis,
-            )
-            FilledTonalIconButton(onClick = onCreateFolder) {
-                Icon(
-                    HugeIcons.FolderAdd,
-                    contentDescription = stringResource(R.string.chat_page_create_folder),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun TransferProgressCard(
     label: String,
     completed: Int,
@@ -1112,34 +998,16 @@ private fun WorkspaceFileItem(
             }
         }
     }
-    val shape = MaterialTheme.shapes.large
-    val containerColor by motionColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            CustomColors.listItemColors.containerColor
-        },
-    )
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .combinedClickable(
-                onClick = onOpen,
-                onLongClick = if (entry.isDirectory) null else onLongClick,
-                onLongClickLabel = if (entry.isDirectory) null else stringResource(R.string.workspace_detail_select_file),
-            ),
-        shape = shape,
-        border = subpageCardBorder(),
-        color = containerColor,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    WorkspaceBrowserEntryRow(
+        title = entry.name,
+        subtitle = if (entry.isDirectory) entry.path else "${entry.path} · ${entry.sizeBytes.fileSizeToString()}",
+        selected = selected,
+        onClick = onOpen,
+        modifier = modifier,
+        onLongClick = if (entry.isDirectory) null else onLongClick,
+        onLongClickLabel = if (entry.isDirectory) null else stringResource(R.string.workspace_detail_select_file),
+        leading = {
             when {
                 isImage -> {
                     val context = LocalContext.current
@@ -1191,26 +1059,8 @@ private fun WorkspaceFileItem(
                     },
                 )
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = entry.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (entry.isDirectory) entry.path else "${entry.path} · ${entry.sizeBytes.fileSizeToString()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        },
+        trailing = {
             if (selecting) {
                 // 和菜单按钮占一样大的位置，进出多选时行高不跳；点整行切换，勾选框自己不接收点击
                 Box(
@@ -1267,50 +1117,8 @@ private fun WorkspaceFileItem(
                     },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ErrorCard(message: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = HugeIcons.Alert02,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = message,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
-
-/** 加载超过 [delayMillis] 才显示指示器, 本地工作区瞬间完成的加载不会闪一下 */
-@Composable
-private fun rememberDelayedVisibility(loading: Boolean, delayMillis: Long = 300): Boolean {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(loading) {
-        if (loading) {
-            delay(delayMillis)
-            visible = true
-        } else {
-            visible = false
-        }
-    }
-    return visible
+        },
+    )
 }
 
 /** 列表里展示的状态: 远程工作区显示连接地址, 本地工作区显示 shell 状态 */

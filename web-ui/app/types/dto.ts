@@ -139,6 +139,8 @@ export interface ConversationDto {
   config?: ConversationConfig | null;
   workspaceCwd?: string | null;
   workspaceCwds?: Record<string, string>;
+  /** 会话绑定的目录：workspaceId -> 环境内规范化绝对路径集合（WorkspaceFolderBinding） */
+  workspaceFolderBindings?: Record<string, string[]>;
   folderId?: string | null;
   createAt: number;
   updateAt: number;

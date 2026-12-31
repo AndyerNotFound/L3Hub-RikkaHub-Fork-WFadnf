@@ -116,7 +116,7 @@ internal fun ChatFilesPickerContent(
             mcpManager = vm.mcpManager,
             onCompressContext = vm::handleCompressContext,
             onUpdateAssistant = vm::updateAssistant,
-            onUpdateWorkspaceCwd = vm::updateWorkspaceCwd,
+            onUpdateWorkspaceFolders = vm::updateWorkspaceFolders,
             showCompressDialog = showCompressDialog,
             onShowCompressDialogChange = { showCompressDialog = it },
             onDismiss = { dismissAll() },

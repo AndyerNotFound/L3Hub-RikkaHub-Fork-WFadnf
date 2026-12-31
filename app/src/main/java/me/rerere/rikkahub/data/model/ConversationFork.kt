@@ -46,6 +46,7 @@ internal fun Conversation.fork(
         config = config?.copy(subAgentOrigin = null),
         workspaceCwd = workspaceCwd,
         workspaceCwds = workspaceCwds,
+        workspaceFolderBindings = workspaceFolderBindings,
         folderId = folderId,
     )
 }

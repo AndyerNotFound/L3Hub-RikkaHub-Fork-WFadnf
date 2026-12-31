@@ -601,9 +601,9 @@ class ChatVM(
     suspend fun buildRequestPreview(): ChatRequestPreview =
         chatService.buildRequestPreview(_conversationId)
 
-    fun updateWorkspaceCwd(workspaceId: Uuid, workspaceCwd: String?) {
+    fun updateWorkspaceFolders(workspaceId: Uuid, folders: Set<String>, defaultFolder: String?) {
         viewModelScope.launch {
-            chatService.updateWorkspaceCwd(_conversationId, workspaceId, workspaceCwd)
+            chatService.updateWorkspaceFolders(_conversationId, workspaceId, folders, defaultFolder)
         }
     }
 

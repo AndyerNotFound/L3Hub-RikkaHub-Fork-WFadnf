@@ -37,8 +37,11 @@ data class Conversation(
     val config: ConversationConfig? = null,
     // Absolute path inside the workspace rootfs
     val workspaceCwd: String? = null,
-    // 每个绑定工作区各自的 CWD，key 是工作区 id
+    // 每个绑定工作区各自的默认 CWD，key 是工作区 id；旧字段保留兼容旧备份。
     val workspaceCwds: Map<String, String> = emptyMap(),
+    // 会话在每个工作区绑定的目录：key 是工作区 id，值是环境内规范化绝对路径集合（见 WorkspaceFolderBinding）。
+    // 绑定目录写进提示词但不收窄工具权限；默认 CWD 仍在 workspaceCwds 中。
+    val workspaceFolderBindings: Map<String, Set<String>> = emptyMap(),
     // 所属文件夹（助手内分组），null 表示未归入任何文件夹
     val folderId: Uuid? = null,
     // 子代理会话记录派生它的父会话；历史会话也借此保留工作区继承关系

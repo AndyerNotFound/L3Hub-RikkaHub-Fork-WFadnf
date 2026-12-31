@@ -64,7 +64,12 @@ fun Assistant.withConversation(conversation: Conversation): Assistant {
 }
 
 /** 聊天页改动助手后留在会话上的部分，[updated] 是会话视角下改动后的助手。 */
-fun Conversation.withAssistantUpdate(updated: Assistant, settings: Settings): Conversation {
+fun Conversation.withAssistantUpdate(
+    updated: Assistant,
+    settings: Settings,
+    // 文件夹接管的绑定也在这里面，免得改模型/搜索等无关设置时把继承来的目录绑定剪掉
+    effectiveBoundIds: Set<Uuid> = updated.allWorkspaceIds,
+): Conversation {
     val previous = settings.getAssistantOf(this)
     val config = config
     val conversation = if (config == null) {
@@ -85,10 +90,11 @@ fun Conversation.withAssistantUpdate(updated: Assistant, settings: Settings): Co
         )
     }
     // 工作目录属于原来的工作区，解绑或换工作区后失效
-    val boundIds = updated.allWorkspaceIds.map { it.toString() }.toSet()
+    val boundIds = effectiveBoundIds.map { it.toString() }.toSet()
     val merged = conversation.copy(
         workspaceCwd = if (updated.workspaceId != previous.workspaceId) null else conversation.workspaceCwd,
         workspaceCwds = conversation.workspaceCwds.filterKeys { it in boundIds },
+        workspaceFolderBindings = conversation.workspaceFolderBindings.filterKeys { it in boundIds },
     )
     // 没有实际变化时保留原实例，界面按引用判断是否需要重组
     return if (merged == this) this else merged

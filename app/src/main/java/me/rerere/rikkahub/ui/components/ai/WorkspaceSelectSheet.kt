@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.clickable
+import com.moriafly.salt.ui.sheet.SheetDetent
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +52,8 @@ internal fun WorkspaceSelectSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.workspace_select),
+        displayMode = SheetDisplayMode.Bottom,
+        detents = listOf(SheetDetent.Large),
     ) {
         Column(
             modifier = Modifier

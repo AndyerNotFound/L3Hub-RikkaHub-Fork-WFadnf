@@ -615,6 +615,7 @@ class ConversationRepository(
             lorebookIds = JsonInstant.encodeToString(conversation.lorebookIds),
             workspaceCwd = conversation.workspaceCwd ?: "",
             workspaceCwds = JsonInstant.encodeToString(conversation.workspaceCwds),
+            workspaceFolderBindings = JsonInstant.encodeToString(conversation.workspaceFolderBindings),
             folderId = conversation.folderId?.toString() ?: "",
             config = conversation.config?.let { JsonInstant.encodeToString(it).replaceLoneSurrogates() } ?: "",
             parentConversationId = conversation.parentConversationId?.toString() ?: "",
@@ -645,6 +646,7 @@ class ConversationRepository(
             lorebookIds = JsonInstant.decodeFromString(conversationEntity.lorebookIds),
             workspaceCwd = conversationEntity.workspaceCwd.ifEmpty { null },
             workspaceCwds = decodeOptionalMetadata<Map<String, String>>(conversationEntity.workspaceCwds).orEmpty(),
+            workspaceFolderBindings = decodeOptionalMetadata<Map<String, Set<String>>>(conversationEntity.workspaceFolderBindings).orEmpty(),
             folderId = Uuid.parseOrNull(conversationEntity.folderId),
             config = decodeConversationConfig(conversationEntity.config),
             parentConversationId = Uuid.parseOrNull(conversationEntity.parentConversationId),
@@ -709,6 +711,7 @@ class ConversationRepository(
             lorebookIds = JsonInstant.encodeToString(conversation.lorebookIds),
             workspaceCwd = conversation.workspaceCwd ?: "",
             workspaceCwds = JsonInstant.encodeToString(conversation.workspaceCwds),
+            workspaceFolderBindings = JsonInstant.encodeToString(conversation.workspaceFolderBindings),
         )
     }
 

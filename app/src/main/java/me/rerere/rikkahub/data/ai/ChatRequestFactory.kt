@@ -61,6 +61,8 @@ import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.TodoItem
+import me.rerere.rikkahub.data.model.WorkspaceCwd
+import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.model.effectiveContextWindow
 import me.rerere.rikkahub.data.model.estimateMessageTokens
 import me.rerere.rikkahub.data.model.estimateTokens
@@ -93,6 +95,7 @@ class ChatTurnContext(
     val conversationId: Uuid,
     val conversationSystemPrompt: String?,
     val workspaceCwds: Map<String, String>,
+    val workspaceFolderBindings: Map<String, Set<String>> = emptyMap(),
     val memories: List<MemoryFile>,
     val tools: List<Tool>,
     /** 会话级任务清单，注入到消息尾部（不进系统提示词，见 TodoStateTransformer） */
@@ -146,7 +149,15 @@ class ChatRequestFactory(
         val model = settings.getChatModelOf(conversation)
             ?: throw IllegalStateException("No chat model selected")
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
-        val workspaceCwds = conversation.effectiveWorkspaceCwds(assistant)
+        val workspaceCwds = WorkspaceCwd.effectiveCwds(
+            conversation.workspaceCwd,
+            conversation.workspaceCwds,
+            assistant.primaryWorkspaceId?.toString(),
+        )
+        val workspaceFolderBindings = WorkspaceFolderBinding.effectiveBindings(
+            conversation.workspaceFolderBindings,
+            assistant.allWorkspaceIds.map { it.toString() },
+        )
         val toolSet = chatToolFactory.createTools(
             settings = settings,
             assistant = assistant,
@@ -163,6 +174,7 @@ class ChatRequestFactory(
             conversationId = conversation.id,
             conversationSystemPrompt = conversation.customSystemPrompt,
             workspaceCwds = workspaceCwds,
+            workspaceFolderBindings = workspaceFolderBindings,
             memories = if (assistant.enableMemory) memoryRepository.getFiles(assistant.memoryId) else emptyList(),
             // 清单提醒关掉、或者清单已经全部完成/取消时，请求尾部也不再贴：没有可执行的项就没什么可提醒的
             todos = if (assistant.todoRemindersOn() && conversation.todos.hasActiveTodo()) {
@@ -206,6 +218,7 @@ class ChatRequestFactory(
             assistant = turn.assistant,
             settings = settings,
             workspaceCwds = turn.workspaceCwds,
+            workspaceFolderBindings = turn.workspaceFolderBindings,
             workspaceToolNames = turn.workspaceToolNames,
         ).firstOrNull { it.role == MessageRole.SYSTEM }
             ?.parts
@@ -477,6 +490,7 @@ class ChatRequestFactory(
                 settings = turn.settings,
                 processingStatus = processingStatus,
                 workspaceCwds = turn.workspaceCwds,
+                workspaceFolderBindings = turn.workspaceFolderBindings,
                 workspaceToolNames = if (includeTools) turn.workspaceToolNames else emptyMap(),
                 // 开关关掉后尾部也不贴；清单快照可能是这一轮开始时的，循环里按最新值传
                 todos = if (todoRemindersEnabled) todos else emptyList(),
@@ -665,13 +679,6 @@ internal fun backgroundTextGenerationParams(
     customBody = model.customBodies,
     sessionId = sessionId.toString(),
 )
-
-// 旧会话只存了主工作区的一个 cwd，读的时候并进多工作区表
-private fun Conversation.effectiveWorkspaceCwds(assistant: Assistant): Map<String, String> {
-    val legacy = workspaceCwd?.takeIf { it.isNotBlank() } ?: return workspaceCwds
-    val primary = assistant.primaryWorkspaceId?.toString() ?: return workspaceCwds
-    return if (workspaceCwds.containsKey(primary)) workspaceCwds else workspaceCwds + (primary to legacy)
-}
 
 /**
  * 换掉模型里那张价目表，其余字段不动。

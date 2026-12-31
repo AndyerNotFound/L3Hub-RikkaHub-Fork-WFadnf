@@ -8,6 +8,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.WORKSPACE_SHELL_TOOL_NAME
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.WorkspaceCwd
+import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
@@ -37,6 +38,10 @@ class WorkspaceReminderTransformer(
     ): List<UIMessage> {
         val workspaceIds = ctx.assistant.allWorkspaceIds.map { it.toString() }
         if (workspaceIds.isEmpty()) return messages
+        val boundFoldersByWorkspace = WorkspaceFolderBinding.effectiveBindings(
+            ctx.workspaceFolderBindings,
+            workspaceIds,
+        )
 
         val prompts = buildList {
             workspaceIds.forEach { workspaceId ->
@@ -90,6 +95,7 @@ class WorkspaceReminderTransformer(
                         shell = environment.shell,
                         distro = environment.distro,
                         cwd = cwdPath,
+                        boundFolders = boundFoldersByWorkspace[workspaceId].orEmpty(),
                         tools = tools,
                     )
                 } else {
@@ -99,6 +105,7 @@ class WorkspaceReminderTransformer(
                         shell = if (WORKSPACE_SHELL_TOOL_NAME in tools) workspaceRepository.shell(workspace) else null,
                         distro = readDistroName(workspace),
                         cwd = cwdPath,
+                        boundFolders = boundFoldersByWorkspace[workspaceId].orEmpty(),
                         tools = tools,
                     )
                 }
@@ -260,6 +267,7 @@ private fun buildWorkspacePrompt(
     shell: String?,
     distro: String?,
     cwd: String?,
+    boundFolders: Set<String>,
     tools: Set<String>,
 ): String = buildString {
     val filesRoot = workspace.displayWorkspaceDir()
@@ -319,6 +327,7 @@ private fun buildWorkspacePrompt(
             "- Current working directory: `$displayCwd`. Use this as the default context for file operations and shell commands."
         )
     }
+    appendBoundFoldersLines(workspace, boundFolders)
     append("</workspace>")
 }
 
@@ -328,6 +337,7 @@ private fun buildSshWorkspacePrompt(
     shell: String,
     distro: String?,
     cwd: String?,
+    boundFolders: Set<String>,
     tools: Set<String>,
 ): String = buildString {
     val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" } ?: "the remote host"
@@ -368,7 +378,31 @@ private fun buildSshWorkspacePrompt(
             "- Current working directory: `$displayCwd`. Use this as the default context for file operations and shell commands."
         )
     }
+    appendBoundFoldersLines(workspace, boundFolders)
     append("</workspace>")
+}
+
+/** 把会话绑定的文件夹写进提示词；只声明关注范围，不暗示其他目录不可访问。排序固定，避免破坏提示词缓存。 */
+internal fun StringBuilder.appendBoundFoldersLines(
+    workspace: WorkspaceEntity,
+    boundFolders: Set<String>,
+) {
+    val sorted = WorkspaceFolderBinding.normalizeSet(boundFolders)
+    if (sorted.isEmpty()) return
+    appendLine(
+        "- Bound folders for this conversation (user-selected focus folders: prefer reading, searching, and editing " +
+            "under them unless the user asks otherwise; other workspace paths remain accessible):"
+    )
+    sorted.forEach { folder ->
+        val display = WorkspaceFolderBinding.displayPath(workspace, folder)
+        val outsideFilesRoot = WorkspacePaths.relativeTo(workspace.workspaceDir(), folder) == null
+        val suffix = if (outsideFilesRoot) {
+            " (outside the workspace files root; pass this absolute path to file/search tools)"
+        } else {
+            ""
+        }
+        appendLine("  - `$display`$suffix")
+    }
 }
 
 /**
