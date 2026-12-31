@@ -32,8 +32,6 @@ data class ConversationEntity(
     val workspaceCwd: String = "",
     @ColumnInfo("workspace_cwds", defaultValue = "")
     val workspaceCwds: String = "",
-    @ColumnInfo("workspace_folder_bindings", defaultValue = "")
-    val workspaceFolderBindings: String = "",
     @ColumnInfo("folder_id", defaultValue = "")
     val folderId: String = "",
     @ColumnInfo("config", defaultValue = "")
@@ -53,4 +51,9 @@ data class ConversationEntity(
     // 最后一条消息的摘要，保存会话时从消息里算出来，会话列表直接读它，不用加载消息
     @ColumnInfo("preview", defaultValue = "")
     val preview: String = "",
+    // 会话绑定的工作区文件夹（workspaceId -> 绝对路径集合的 JSON）。
+    // 声明在末尾：迁移用 ALTER TABLE 追加列也落在末尾，保证 Room 新建库与迁移库列序一致，
+    // 按位置的备份合并不会被这一列错位。
+    @ColumnInfo("workspace_folder_bindings", defaultValue = "")
+    val workspaceFolderBindings: String = "",
 )
