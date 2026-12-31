@@ -217,6 +217,7 @@ class ChatRequestFactory(
             tools = turn.tools.map { tool ->
                 ChatRequestPreviewTool(
                     name = tool.name,
+                    mcpServerId = tool.mcpServerId,
                     description = tool.description,
                     parameters = tool.parameters()?.let { schema ->
                         requestPreviewJson.encodeToJsonElement(InputSchema.serializer(), schema)

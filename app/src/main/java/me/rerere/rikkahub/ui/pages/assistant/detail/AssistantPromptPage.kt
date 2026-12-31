@@ -226,22 +226,7 @@ private fun AssistantPromptContent(
                     }
                 }
             }
-            switchItem(
-                checked = assistant.allowConversationSystemPrompt,
-                onCheckedChange = {
-                    onUpdate(
-                        assistant.copy(
-                            allowConversationSystemPrompt = it
-                        )
-                    )
-                },
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_allow_conversation_system_prompt))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_allow_conversation_system_prompt_desc))
-                },
-            )
+            // 独立会话提示的编辑入口移到聊天列表顶部；旧会话覆盖仍由请求组装兼容读取。
         }
 
         CardGroup {

@@ -297,7 +297,7 @@ private fun RequestPreviewSections(state: RequestPreviewUiState) {
                             PlaceholderText(stringResource(R.string.chat_page_details_tool_definitions_empty))
                         } else {
                             preview.tools.forEach { tool ->
-                                key(tool.name) { ToolDefinitionRow(tool) }
+                                key(tool.mcpServerId, tool.name) { ToolDefinitionRow(tool) }
                             }
                         }
                     }
@@ -310,7 +310,7 @@ private fun RequestPreviewSections(state: RequestPreviewUiState) {
                             PlaceholderText(stringResource(R.string.chat_page_details_tool_description_empty))
                         } else {
                             preview.tools.forEach { tool ->
-                                key(tool.name) { ToolDescriptionRow(tool) }
+                                key(tool.mcpServerId, tool.name) { ToolDescriptionRow(tool) }
                             }
                         }
                     }
@@ -366,7 +366,7 @@ private fun ToolDefinitionRow(tool: ChatRequestPreviewTool) {
 }
 
 @Composable
-private fun ToolDescriptionRow(tool: ChatRequestPreviewTool) {
+internal fun ToolDescriptionRow(tool: ChatRequestPreviewTool) {
     var expanded by rememberSaveable(tool.name) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ExpandRowHeader(
@@ -560,7 +560,7 @@ private fun buildToolTags(
 }
 
 @Composable
-private fun LocalToolOption.displayLabel(): String = stringResource(
+internal fun LocalToolOption.displayLabel(): String = stringResource(
     when (this) {
         LocalToolOption.JavascriptEngine -> R.string.assistant_page_local_tools_javascript_engine_title
         LocalToolOption.TimeInfo -> R.string.assistant_page_local_tools_time_info_title

@@ -167,7 +167,9 @@ internal fun ChatListPreview(
     }
 
     // 打开时的阅读位置；概览期间聊天列表不动，记一次就够
-    val currentIndex = remember { chatListState.firstVisibleItemIndex }
+    val currentIndex = remember(chatListState) {
+        messageIndexFromChatList(chatListState.firstVisibleItemIndex)
+    }
     // listState 由外部持有（顶栏胶囊要读它），每次打开都重新定位：停在当前轮的前一轮，让上面露出一点上下文。
     // 要等卡片算出来、列表里有内容之后才能滚
     val loaded = loadedRounds != null
@@ -175,8 +177,11 @@ internal fun ChatListPreview(
     var positioned by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(loaded) {
         if (!loaded || positioned) return@LaunchedEffect
-        val currentRound = rounds.indexOfFirst { currentIndex in it.firstIndex..it.lastIndex }
-        listState.scrollToItem((currentRound - 1).coerceAtLeast(0))
+        val currentRound = if (currentIndex == null) -1
+        else rounds.indexOfFirst { currentIndex in it.firstIndex..it.lastIndex }
+        val targetRound = if (currentRound > 0) currentRound - 1 else currentRound.coerceAtLeast(0)
+        // 概览列表有自己的搜索空态项，不把负数下标当位置传给 scrollToItem。
+        listState.scrollToItem(targetRound)
         positioned = true
     }
     // 搜索框固定在列表外，滚到中间时改搜索词，结果要从头看
@@ -228,8 +233,8 @@ internal fun ChatListPreview(
                     PreviewCheckpointCard(
                         round = round,
                         query = query,
-                        isCurrent = currentIndex in round.firstIndex..round.lastIndex,
-                        onClick = { onJumpToMessage(round.firstIndex) },
+                        isCurrent = currentIndex != null && currentIndex in round.firstIndex..round.lastIndex,
+                        onClick = { onJumpToMessage(chatListIndex(round.firstIndex)) },
                         modifier = Modifier.animateItem(),
                     )
                     return@items
@@ -240,8 +245,8 @@ internal fun ChatListPreview(
                     query = query,
                     assistant = assistant,
                     model = reply?.let { it.modelId?.let(modelById::get) ?: it.snapshotModel() },
-                    isCurrent = currentIndex in round.firstIndex..round.lastIndex,
-                    onClick = { onJumpToMessage(round.firstIndex) },
+                    isCurrent = currentIndex != null && currentIndex in round.firstIndex..round.lastIndex,
+                    onClick = { onJumpToMessage(chatListIndex(round.firstIndex)) },
                     modifier = Modifier.animateItem(),
                 )
             }

@@ -30,7 +30,8 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertNotIn('TopBarConnectedIconButton(', bar)
         self.assertNotIn('topBarButtonDecoration(', bar)
         self.assertIn('Modifier.fillMaxWidth()', bar)
-        for action in ('onRename', 'onShowFolderPicker', 'onDoubleClick = openMenu', 'onDelete'):
+        self.assertNotIn('onRename', bar)
+        for action in ('onShowFolderPicker', 'onDoubleClick = openMenu', 'onDelete'):
             self.assertIn(action, bar)
 
     def test_wheel_actions_have_labels_icons_and_handlers(self):
@@ -102,25 +103,45 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertRegex(call, r"\bstatus = \S+")
         bar = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         self.assertIn("onDelete = onDelete.takeUnless { status == ChatStatus.Archived }", bar)
-        self.assertRegex(call, r"onRename = \{[^}]*renameTitle = state.conversationState.value.title")
-        self.assertIn("RenameConversationForm(", page)
-        self.assertIn("onSave = { title -> if (renameTitle != null) state.vm.updateTitle(title) }", page)
-        self.assertRegex(call, r"onShowFolderPicker = \{[^}]*folderPicker\.open\(\)")
-        picker = page.split("ChatFolderPickerSheet(", 1)[1].split(")", 1)[0]
+        self.assertIn("onClick = if (status == ChatStatus.Archived) openMenu else onShowFolderPicker", bar)
+        self.assertIn("R.string.chat_page_folder_pill", bar)
+        self.assertNotIn("renameTitle", page)
+        self.assertRegex(call, r"onShowFolderPicker = \{[^}]*editedTitle = null\s+folderPicker\.open\(\)")
+        self.assertIn("if (title != conversationTitle) state.vm.updateTitle(title)", page)
+        picker = page.split("ChatFolderPickerSheet(", 1)[1].split("RikkaConfirmDialog(", 1)[0]
+        self.assertRegex(picker, r"headerContent = \{\s+RenameConversationForm\(")
+        self.assertIn("title = editedTitle ?: conversationTitle", picker)
+        self.assertIn("onSaveTitle = ::saveEditedTitle,", picker)
+        self.assertIn("state.vm.generateTitle(state.conversationState.value, force = true)", picker)
         for argument in (
             "state = folderPicker,",
             "assistants = state.setting.assistants,",
             "currentAssistantId = conversationAssistantId,",
             "currentFolderId = state.folderId,",
             "foldersOfAssistant = state.vm::foldersOfAssistant,",
-            "onSelectFolder = state.vm::updateFolder,",
-            "onCreateFolder = state.vm::createFolder,",
+            "state.vm.updateFolder(assistantId, folderId)",
+            "state.vm.createFolder(assistantId, name)",
         ):
             self.assertIn(argument, picker)
         sheet = (CHAT / "ChatFolderPickerSheet.kt").read_text(encoding="utf-8")
         self.assertIn("SaltModalSheet(", sheet)
-        self.assertIn("TopTabRow(", sheet)
+        self.assertIn("headerContent = headerContent,", sheet)
+        self.assertLess(sheet.rindex("headerContent()"), sheet.index("TopTabRow("))
         self.assertIn("CreateChatFolderDialog(", sheet)
+
+    def test_title_actions_join_the_primary_new_folder_button_in_the_sheet_footer(self):
+        sheet = (CHAT / "ChatFolderPickerSheet.kt").read_text(encoding="utf-8")
+        footer = sheet.split("actions = {", 1)[1].split("ChatFolderPickerContent(", 1)[0]
+        self.assertIn("if (onSaveTitle != null)", footer)
+        self.assertIn("TextButton(onClick = onDismiss)", footer)
+        self.assertIn("state.commit(onSaveTitle)", footer)
+        self.assertLess(footer.index("chat_page_cancel"), footer.index("chat_page_save"))
+        self.assertLess(footer.index("chat_page_save"), footer.index("Button(onClick = createFolder"))
+        self.assertRegex(footer, r"\bButton\(onClick = createFolder,[^{]+\{\s+CreateFolderLabel\(\)")
+        self.assertIn("TextButton(onClick = createFolder)", footer)  # Batch move stays unchanged.
+        editor = (CHAT / "RenameConversationForm.kt").read_text(encoding="utf-8")
+        self.assertNotIn("TextButton(", editor)
+        self.assertIn("chat_page_regenerate_title", editor)
 
     def test_input_keeps_model_selection_in_both_layouts(self):
         source = (UI / "components/ai/ChatInput.kt").read_text(encoding="utf-8")

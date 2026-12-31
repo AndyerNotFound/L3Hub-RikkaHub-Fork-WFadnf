@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
-import dev.chrisbanes.haze.rememberHazeState
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
@@ -31,7 +30,7 @@ class ChatArchiveTest {
     val compose = createComposeRule()
 
     @Test
-    fun `tap renames and holding selects folder without triggering a rename`() {
+    fun `tap and hold open the folder picker only for writable conversations`() {
         val status = mutableStateOf(ChatStatus.Done)
         val actions = mutableListOf<String>()
         val settings = Settings.dummy()
@@ -44,7 +43,6 @@ class ChatArchiveTest {
                         status = status.value,
                         hasMessages = true,
                         isSubAgent = true,
-                        onRename = { actions += "title" },
                         onShowFolderPicker = { actions += "folder" },
                         onExport = {},
                         onDelete = {},
@@ -57,14 +55,14 @@ class ChatArchiveTest {
         compose.onNodeWithText(badge, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Work").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(600L)
-        compose.runOnIdle { assertEquals(listOf("title"), actions) }
+        compose.runOnIdle { assertEquals(listOf("folder"), actions) }
         compose.onNodeWithText("Work").performTouchInput { advanceEventTime(600L); longClick() }
         compose.runOnIdle {
-            assertEquals(listOf("title", "folder"), actions)
+            assertEquals(listOf("folder", "folder"), actions)
             status.value = ChatStatus.Archived
         }
         compose.onNodeWithText("Achieve").assertIsEnabled().performTouchInput { advanceEventTime(600L); longClick() }
-        compose.runOnIdle { assertEquals(listOf("title", "folder"), actions) }
+        compose.runOnIdle { assertEquals(listOf("folder", "folder"), actions) }
     }
 
     @Test

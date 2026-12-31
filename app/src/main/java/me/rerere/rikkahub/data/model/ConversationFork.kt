@@ -42,7 +42,8 @@ internal fun Conversation.fork(
         customSystemPrompt = customSystemPrompt,
         modeInjectionIds = modeInjectionIds,
         lorebookIds = lorebookIds,
-        config = config,
+        // 分叉是独立会话，不继承原子代理的派发位置。
+        config = config?.copy(subAgentOrigin = null),
         workspaceCwd = workspaceCwd,
         workspaceCwds = workspaceCwds,
         folderId = folderId,

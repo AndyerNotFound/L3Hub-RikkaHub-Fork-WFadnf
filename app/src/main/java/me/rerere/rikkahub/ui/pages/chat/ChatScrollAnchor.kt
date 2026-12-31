@@ -130,7 +130,7 @@ private fun MessageNode.isAnchorable(): Boolean {
 
 /**
  * 处理置顶滚动，返回最后一条消息应有的最小高度（px），用 [Modifier.chatAnchorMinHeight] 加到最后一条消息上。
- * 消息节点要是列表最前面的 item（下标一一对应），[bottomKey] 是列表最后的占位 item。
+ * 消息节点的 Lazy 下标与消息数组相差固定首项，[bottomKey] 是列表最后的占位 item。
  *
  * 空白放在最后一条消息里而不是单独的占位里：这个高度按上一帧的布局算，比内容慢一帧。
  * 放在单独的占位里时，回复哪怕缩 1px（流式 Markdown 藏起没写完的语法、思考卡片折叠），
@@ -145,10 +145,14 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
 ): IntState {
     val minHeight = remember(this) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
+    // 转换一次，下游的定位、测量和回弹校正全部使用 LazyColumn 坐标。
     val anchorIndex by remember(this) {
-        derivedStateOf { nodeId?.let { id -> currentNodes.indexOfFirst { it.id == id } } ?: -1 }
+        derivedStateOf {
+            val index = nodeId?.let { id -> currentNodes.indexOfFirst { it.id == id } } ?: -1
+            if (index < 0) -1 else chatListIndex(index)
+        }
     }
-    val lastNodeIndex by remember { derivedStateOf { currentNodes.lastIndex } }
+    val lastNodeIndex by remember { derivedStateOf { chatListIndex(currentNodes.lastIndex) } }
     val peekPx = with(LocalDensity.current) { AnchorPeekHeight.roundToPx() }
     val currentPeekPx by rememberUpdatedState(peekPx)
     // 锚点 item 停在顶部时的滚动偏移：消息超过露出高度的部分滚到上面去
@@ -171,7 +175,7 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
             withFrameNanos {}
             withFrameNanos {}
             if (followReply) {
-                listState.requestScrollToItem(currentNodes.lastIndex + 10)
+                listState.requestScrollToItem(chatListIndex(currentNodes.size) + 9)
                 return@LaunchedEffect
             }
             val index = anchorIndex

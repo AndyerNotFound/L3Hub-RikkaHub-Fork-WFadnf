@@ -1,9 +1,11 @@
 package me.rerere.rikkahub.data.model
 
+import kotlinx.serialization.json.Json
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.datastore.Settings
 import org.junit.Assert.assertEquals
@@ -75,6 +77,18 @@ class ConversationConfigTest {
         assertEquals(setOf(injection), bound.modeInjectionIds)
         assertEquals(setOf(lorebook), bound.lorebookIds)
         assertSame(bound, bound.bindConfig(settings(assistant.copy(reasoningLevel = ReasoningLevel.OFF))))
+    }
+
+    @Test
+    fun `dispatch location survives config reload and assistant changes`() {
+        val slot = ToolCallLocation(Uuid.random(), 3)
+        val config = ConversationConfig(chatModelId = modelA.id, subAgentOrigin = slot)
+        val serializer = ConversationConfig.serializer()
+        val saved = Json.encodeToString(serializer, config)
+        val child = conversation().copy(config = Json.decodeFromString(serializer, saved))
+        val changed = child.withAssistantUpdate(assistant.copy(chatModelId = modelB.id), settings())
+        assertEquals(slot, changed.config?.subAgentOrigin)
+        assertNull(Json.decodeFromString(serializer, "{}").subAgentOrigin)
     }
 
     @Test

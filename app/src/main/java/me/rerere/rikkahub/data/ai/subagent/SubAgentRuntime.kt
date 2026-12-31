@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -318,6 +320,7 @@ internal class SubAgentRuntime(
             ?: request.message.trim().replace(Regex("\\s+"), " ").take(48)
 
         val config = ConversationConfig(
+            subAgentOrigin = currentCoroutineContext()[ToolCallLocation],
             chatModelId = resolvedModel.id,
             reasoningLevel = assistant.reasoningLevel,
             enableWebSearch = assistant.enableWebSearch,

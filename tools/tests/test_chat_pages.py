@@ -18,22 +18,21 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn('checked = displaySetting.swipeUpToNewChat', settings_page)
 
     def test_chat_view_swipe_opens_tree_and_map_on_opposite_sides(self):
-        page = PAGE
-        self.assertIn(".chatViewSwipe(", page)
-        self.assertIn("onLeftSwipe = {", page)
-        self.assertIn("actions.onViewChange(ChatPageView.TaskTree)", page)
-        self.assertIn("actions.onViewChange(view.back())", page)
-        self.assertIn("onRightSwipe = {", page)
-        self.assertIn("ChatPageView.Map", page)
-        self.assertIn("enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen", page)
-        gesture = page.split("internal fun Modifier.chatViewSwipe(", 1)[1].split("\ninternal fun Modifier.onChatBlankTap", 1)[0]
-        self.assertIn("awaitEachGesture", gesture)
-        self.assertIn("viewConfiguration.touchSlop", gesture)
-        self.assertIn("val swipeThresholdPx = 72.dp.toPx()", gesture)
-        self.assertIn("kotlin.math.abs(totalX) >= swipeThresholdPx", gesture)
-        self.assertIn("if (totalX < 0f) onLeftSwipe() else onRightSwipe()", gesture)
-        self.assertIn("event.changes.singleOrNull()", gesture)
-        self.assertIn("if (change.isConsumed) return@awaitEachGesture", gesture)
+        swipe = (CHAT / "ChatListSwipe.kt").read_text(encoding="utf-8")
+        call = PAGE.split(".chatViewSwipe(", 1)[1].split("),", 1)[0]
+        self.assertIn("progress = previewProgress", call)
+        self.assertIn("onViewChange = actions.onViewChange", call)
+        self.assertIn("enabled = hasMessages && !reading && !selectionState.selecting && !archived && !fullscreen", call)
+        self.assertIn("actions.onViewChange(view.back())", PAGE)
+        self.assertIn("Map(-1f), TaskTree(1f)", swipe)
+        self.assertIn("viewConfiguration.touchSlop", swipe)
+        self.assertIn(".changes.singleOrNull()", swipe)
+        self.assertIn("if (change.isConsumed) break", swipe)
+        self.assertIn("completed = change.changedToUp()", swipe)
+        self.assertIn("tracker.calculateVelocity()", swipe)
+        self.assertIn("onPostScroll(", swipe)
+        self.assertLess(swipe.index("progress.snapTo("), swipe.index("finally {"))
+        self.assertLess(swipe.index("finally {"), swipe.index("changeView(target)"))
         top = (CHAT / "ChatTopBar.kt").read_text(encoding="utf-8")
         self.assertNotIn("chat_page_conversation_map", top)
         self.assertNotIn("chat_task_tree_button", top)
@@ -66,7 +65,7 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn("contentSource = contentSource.takeUnless { showMap }", LIST)
 
     def test_browsing_pages_share_insets_and_open_the_selected_conversation(self):
-        self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding())", PAGE)
+        self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), PageDockClearance)", PAGE)
         arguments = LIST.split("ChatListPreview(", 1)[1].split(")", 1)[0]
         self.assertIn("innerPadding = browsePadding", arguments)
         tree = LIST.split("SubAgentTaskTree(", 1)[1].split(")", 1)[0]

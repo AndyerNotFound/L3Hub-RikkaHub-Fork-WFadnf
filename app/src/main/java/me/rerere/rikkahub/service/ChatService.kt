@@ -63,6 +63,7 @@ import me.rerere.rikkahub.data.ai.transformers.withOcrResults
 import me.rerere.rikkahub.data.chat.DraftStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
+import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -90,6 +91,7 @@ import me.rerere.rikkahub.data.model.replaceUserRegexes
 import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.toMessageNode
 import me.rerere.rikkahub.data.model.withAssistantUpdate
+import me.rerere.rikkahub.data.model.withInjectionUpdate
 import me.rerere.rikkahub.data.model.withNodeFavorite
 import me.rerere.rikkahub.data.model.withToolApproval
 import me.rerere.rikkahub.data.model.withTranslation
@@ -1534,6 +1536,36 @@ class ChatService(
                     latest.copy(assistants = latest.assistants.map { if (it.id == assistant.id) assistant else it })
                 }
             }
+        }
+    }
+
+    /** 列表顶部的注入编辑器同时修改会话和助手；普通聊天页开关仍保持原来的作用域。 */
+    internal suspend fun updateInjectionSettings(
+        conversationId: Uuid,
+        assistantId: Uuid,
+        change: (Assistant) -> Assistant,
+    ) {
+        withLoadedSession(conversationId) { session ->
+            settingsStore.awaitLoaded()
+            var snapshotChanged = false
+            session.updateMetadata(
+                transform = { current ->
+                    // 排队等写锁时可能已经开始生成、移动会话或删除助手。不能退回当前选中的助手。
+                    if (session.getJob() != null) return@updateMetadata null
+                    val stored = settingsStore.settingsFlow.value.getAssistantById(assistantId)
+                        ?: return@updateMetadata null
+                    val next = current.withInjectionUpdate(stored, change) ?: return@updateMetadata null
+                    snapshotChanged = next !== current
+                    next
+                },
+                persist = { updated ->
+                    // 只对最新助手做同一项增删。新会话或仅改助手字段时，不写会话配置列。
+                    withContext(NonCancellable) {
+                        settingsStore.updateAssistant(assistantId, change)
+                        if (snapshotChanged) conversationRepo.updateConversationConfig(updated)
+                    }
+                },
+            )
         }
     }
 

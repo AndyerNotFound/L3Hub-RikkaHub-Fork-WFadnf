@@ -112,16 +112,20 @@ class ConversationSession(
 
     /**
      * 把内存此刻的状态落库。落库串行执行，每次都读取最新状态，后执行的一定带着更新的内容；
-     * 和上次落库相比没有修改，或者是还没内容的新会话时不写。
+     * 和上次落库相比没有修改，或者是还没内容的新会话时不写；新子代理例外，初始化后要先落一次库。
      */
     suspend fun flush(): Conversation {
         if (!isInitialized) return state.value
         return writeMutex.withLock {
             val latest = state.value
-            if (latest === lastWritten) return@withLock latest
-            // 还没内容的新会话不落库，也不能提前固定配置：会话开始前聊天页的修改要写回助手
-            if (!existsInDatabase && latest.title.isBlank() && latest.messageNodes.isEmpty()) {
-                return@withLock latest
+            // initialize 也会把新会话记为 lastWritten；子代理要先写入父子关系，Room 才能在首轮前通知任务树。
+            val isNewSubAgent = !existsInDatabase && latest.parentConversationId != null
+            if (!isNewSubAgent) {
+                if (latest === lastWritten) return@withLock latest
+                // 空白草稿不落库，也不能提前固定配置：会话开始前聊天页的修改要写回助手。
+                if (!existsInDatabase && latest.title.isBlank() && latest.messageNodes.isEmpty()) {
+                    return@withLock latest
+                }
             }
             val current = update(store.prepareWrite())
             store.write(previous = lastWritten.takeIf { existsInDatabase }, current = current)

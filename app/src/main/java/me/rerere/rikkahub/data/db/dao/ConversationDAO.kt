@@ -195,7 +195,8 @@ interface ConversationDAO {
             WHERE b.depth < :maxDepth AND c.is_archived = 0 AND c.id != :rootId
         )
         SELECT c.id, c.parent_conversation_id AS parentConversationId, c.assistant_id AS assistantId,
-            c.title, c.sub_agent_task AS subAgentTask, c.sub_agent_state AS subAgentState, c.update_at AS updateAt
+            c.title, c.sub_agent_task AS subAgentTask, c.sub_agent_state AS subAgentState, c.update_at AS updateAt,
+            c.config
         FROM branches b JOIN conversationentity c ON c.id = b.id
         WHERE b.depth > 0 ORDER BY c.create_at, c.id"""
     )
@@ -307,6 +308,7 @@ data class TaskBranchRow(
     val subAgentTask: String,
     val subAgentState: String,
     val updateAt: Long,
+    val config: String,
 )
 
 data class SubAgentSummaryRow(

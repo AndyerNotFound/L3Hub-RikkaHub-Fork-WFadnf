@@ -13,9 +13,11 @@ import me.rerere.rikkahub.data.model.MessageNode
 
 internal sealed interface ChatPosition {
     data object Bottom : ChatPosition
+    data class Header(val offset: Int) : ChatPosition
     data class Reading(val id: Uuid, val index: Int, val offset: Int) : ChatPosition {
+        /** 保存的 index 是消息下标，UI 定位时统一加固定首项。 */
         fun resolve(nodes: List<MessageNode>): Int = nodes.indexOfFirst { it.id == id }
-            .takeIf { it >= 0 } ?: index.coerceAtMost(nodes.lastIndex)
+            .takeIf { it >= 0 } ?: index.coerceIn(0, nodes.lastIndex)
     }
     data class Pinned(val id: Uuid, val offset: Int) : ChatPosition
 }
@@ -31,16 +33,20 @@ internal fun RestoreChatPosition(vm: ChatVM, list: LazyListState, anchor: ChatSc
             if (nodes.isEmpty() || anchor.awaitingSend || list.isScrollInProgress) return@launch
             when (saved) {
                 null -> return@launch
+                is ChatPosition.Header -> {
+                    list.requestScrollToItem(0, saved.offset)
+                    return@launch
+                }
                 is ChatPosition.Reading -> {
                     val index = saved.resolve(nodes)
-                    list.requestScrollToItem(index, if (nodes[index].id == saved.id) saved.offset else 0)
+                    list.requestScrollToItem(chatListIndex(index), if (nodes[index].id == saved.id) saved.offset else 0)
                     return@launch
                 }
                 is ChatPosition.Pinned -> {
                     val index = nodes.indexOfFirst { it.id == saved.id }
                     if (index < 0) return@launch
                     anchor.restorePin(saved.id)
-                    list.requestScrollToItem(index, saved.offset)
+                    list.requestScrollToItem(chatListIndex(index), saved.offset)
                     return@launch
                 }
                 ChatPosition.Bottom -> Unit
@@ -59,14 +65,15 @@ internal fun RestoreChatPosition(vm: ChatVM, list: LazyListState, anchor: ChatSc
         }
         onPauseOrDispose {
             job.cancel()
-            val index = list.firstVisibleItemIndex
-            val id = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.key as? Uuid
+            val index = messageIndexFromChatList(list.firstVisibleItemIndex)
+            val id = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key as? Uuid
             val pin = anchor.nodeId
             vm.chatPosition = when {
                 vm.conversation.value.messageNodes.isEmpty() -> null
                 anchor.pinned && pin != null -> ChatPosition.Pinned(pin, if (id == pin) list.firstVisibleItemScrollOffset else 0)
                 list.layoutInfo.totalItemsCount == 0 -> vm.chatPosition
                 !list.canScrollForward -> ChatPosition.Bottom
+                index == null -> ChatPosition.Header(list.firstVisibleItemScrollOffset)
                 id != null -> ChatPosition.Reading(id, index, list.firstVisibleItemScrollOffset)
                 else -> vm.chatPosition
             }

@@ -125,7 +125,6 @@ internal fun TopBar(
     subtitle: String,
     status: ChatStatus,
     hasMessages: Boolean,
-    onRename: () -> Unit,
     onShowFolderPicker: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
@@ -148,8 +147,7 @@ internal fun TopBar(
                         isSubAgent = isSubAgent,
                         subtitle = subtitle,
                         status = status,
-                        onClick = if (status == ChatStatus.Archived) openMenu else onRename,
-                        onLongClick = if (status == ChatStatus.Archived) openMenu else onShowFolderPicker,
+                        onClick = if (status == ChatStatus.Archived) openMenu else onShowFolderPicker,
                         onDoubleClick = openMenu,
                     )
                 }
@@ -165,9 +163,11 @@ private fun ChatTitlePill(
     subtitle: String,
     status: ChatStatus,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     onDoubleClick: () -> Unit,
 ) {
+    val actionLabel = stringResource(
+        if (status == ChatStatus.Archived) R.string.more_options else R.string.chat_page_folder_pill,
+    )
     Row(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -175,10 +175,10 @@ private fun ChatTitlePill(
             .combinedClickable(
                 role = Role.Button,
                 onDoubleClick = onDoubleClick,
-                onClickLabel = stringResource(if (status == ChatStatus.Archived) R.string.more_options else R.string.chat_page_edit_title),
-                onLongClickLabel = stringResource(if (status == ChatStatus.Archived) R.string.more_options else R.string.chat_page_folder_pill),
+                onClickLabel = actionLabel,
+                onLongClickLabel = actionLabel,
                 onClick = onClick,
-                onLongClick = onLongClick,
+                onLongClick = onClick,
             )
             .motionContentSize(alignment = Alignment.CenterStart)
             .padding(horizontal = 12.dp),

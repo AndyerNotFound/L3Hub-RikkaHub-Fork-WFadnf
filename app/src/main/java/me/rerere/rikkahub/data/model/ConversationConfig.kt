@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.getAssistantById
@@ -27,6 +28,8 @@ data class ConversationConfig(
     val workspaceId: Uuid? = null,
     val workspaceIds: Set<Uuid> = emptySet(),
     val enabledSkills: Set<String> = emptySet(),
+    // 仅新建子会话时记录。属于会话本身，不随助手配置或后续追问改变。
+    val subAgentOrigin: ToolCallLocation? = null,
 )
 
 // 内置搜索是模型的开关，不在助手上，由调用方另行填入
@@ -69,6 +72,7 @@ fun Conversation.withAssistantUpdate(updated: Assistant, settings: Settings): Co
     } else {
         copy(
             config = updated.toConversationConfig().copy(
+                subAgentOrigin = config.subAgentOrigin,
                 builtInSearch = if (updated.chatModelId == config.chatModelId) {
                     config.builtInSearch
                 } else {

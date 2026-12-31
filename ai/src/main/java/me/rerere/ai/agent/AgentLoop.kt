@@ -376,7 +376,7 @@ internal class AgentLoop(
         try {
             coroutineScope {
                 tools.forEach { invocation ->
-                    launch {
+                    launch(invocation.location) {
                         val ticket = tickets[invocation.partIndex]
                         try {
                             ticket?.awaitStart()
@@ -427,7 +427,7 @@ internal class AgentLoop(
         if (invocation.tool.runs) {
             updateTool(invocation) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
         }
-        val output = execute(invocation.tool)
+        val output = withContext(invocation.location) { execute(invocation.tool) }
         commitToolResult(CompletedTool(invocation, output, Clock.System.now()))
         events.emit(AgentEvent.MessageUpdated(checkNotNull(message)))
     }

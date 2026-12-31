@@ -412,7 +412,7 @@ class SettingsStore internal constructor(
         update { it.copy(assistantId = assistantId) }
     }
 
-    private suspend fun updateAssistant(assistantId: Uuid, transform: (Assistant) -> Assistant) {
+    internal suspend fun updateAssistant(assistantId: Uuid, transform: (Assistant) -> Assistant) {
         update { settings ->
             settings.copy(
                 assistants = settings.assistants.map { assistant ->

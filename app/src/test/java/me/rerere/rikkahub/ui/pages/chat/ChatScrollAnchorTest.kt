@@ -12,6 +12,24 @@ class ChatScrollAnchorTest {
     private val reply = MessageNode(messages = listOf(UIMessage.assistant("hello")))
 
     @Test
+    fun `one header hosts both controls and does not count as a message`() {
+        assertNull(messageIndexFromChatList(0))
+        assertEquals(-1, chatListIndex(-1))
+        assertEquals(1, chatListIndex(0))
+        listOf(0, 1, 2, 99).forEach { message ->
+            assertEquals(message, requireNotNull(messageIndexFromChatList(chatListIndex(message))))
+        }
+    }
+
+    @Test
+    fun `saved reading position is translated only after resolving the node`() {
+        val position = ChatPosition.Reading(reply.id, 1, 42)
+        assertEquals(2, chatListIndex(position.resolve(listOf(user, reply))))
+        assertEquals(1, chatListIndex(position.resolve(listOf(reply))))
+        assertEquals(1, chatListIndex(position.resolve(listOf(user))))
+    }
+
+    @Test
     fun `send waits for a new user node and requests pin only once`() {
         val state = ChatScrollAnchorState()
         state.anchorNextUserMessage(listOf(user))

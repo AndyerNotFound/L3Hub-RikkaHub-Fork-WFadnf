@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.model
 
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
@@ -34,6 +35,21 @@ class ConversationForkTest {
         assertEquals(source.folderId, fork.folderId)
         assertEquals("Source conversation(1)", fork.title)
         assertFalse(fork.isPinned)
+    }
+
+    @Test
+    fun `fork of a sub-agent keeps the model but not its parent or dispatch location`() {
+        val message = UIMessage.assistant("done")
+        val origin = ToolCallLocation(Uuid.random(), 2)
+        val config = ConversationConfig(chatModelId = Uuid.random(), subAgentOrigin = origin)
+        val child = Conversation(
+            assistantId = Uuid.random(), parentConversationId = Uuid.random(),
+            messageNodes = listOf(message.toMessageNode()), config = config,
+        )
+        val fork = requireNotNull(child.fork(message.id, emptySet()) { it })
+        assertNull(fork.parentConversationId)
+        assertEquals(config.copy(subAgentOrigin = null), fork.config)
+        assertEquals(origin, child.config?.subAgentOrigin)
     }
 
     @Test

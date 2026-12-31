@@ -51,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -65,8 +64,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.uuid.Uuid
@@ -221,8 +223,8 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
         // 首次打开的是空会话时，到这里就结束。首条消息由发送锚点独占定位。
         if (vm.chatPosition == null && conversationMessageCount > 0) {
             val index = conversationState.value.messageNodes.indexOfFirst { it.id == nodeId }
-            if (index >= 0) chatListState.requestScrollToItem(index)
-            else chatListState.requestScrollToItem(conversationMessageCount + 5)
+            if (index >= 0) chatListState.requestScrollToItem(chatListIndex(index))
+            else chatListState.requestScrollToItem(chatListIndex(conversationMessageCount) + 4)
         }
     }
 
@@ -459,7 +461,10 @@ private fun ChatPageContent(
     val chatScrollAnchor = remember(state.vm, state.setting.displaySetting.chatScrollMode) {
         ChatScrollAnchorState(
             followReply = state.setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY,
-        ).apply { restoringReading = state.vm.chatPosition is ChatPosition.Reading }
+        ).apply {
+            val position = state.vm.chatPosition
+            restoringReading = position is ChatPosition.Reading || position is ChatPosition.Header
+        }
     }
     RestoreChatPosition(state.vm, state.chatListState, chatScrollAnchor)
     val sendActions = ChatSendActions(state.inputState, state.vm, chatScrollAnchor)
@@ -483,8 +488,8 @@ private fun ChatPageContent(
     val previewListState = rememberLazyListState()
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var renameTitle by rememberSaveable(state.conversationId.toString(), archived) { mutableStateOf<String?>(null) }
     val folderPicker = remember(state.conversationId, archived) { ChatFolderPickerState() }
+    var editedTitle by remember(folderPicker) { mutableStateOf<String?>(null) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     // Keep the persistent draft (including selection and attachments) untouched during a queue edit.
     var queueEditor by remember(state.vm) { mutableStateOf<ChatInputState?>(null) }
@@ -545,11 +550,25 @@ private fun ChatPageContent(
         chatModelListState.close()
     }
 
-    // 会话详情展开时才解析一次请求快照：工具、系统提示词和本轮注入都按当前配置重新算
-    val detailsPanelVisible = detailsOverlayVisible
+    // 两个入口共用详情页的请求预览；只有工具展开且位于屏内时才为它解析 MCP 等工具。
+    var toolsExpanded by rememberSaveable(state.conversationId, conversationAssistantId) { mutableStateOf(false) }
+    var promptsExpanded by rememberSaveable(state.conversationId, conversationAssistantId) { mutableStateOf(false) }
+    var previewRetry by remember(state.conversationId) { mutableIntStateOf(0) }
+    val firstItemVisible by remember(state.chatListState) {
+        derivedStateOf { state.chatListState.firstVisibleItemIndex == 0 }
+    }
+    val needsRequestPreview = detailsOverlayVisible ||
+        (toolsExpanded && messagesVisible && (!hasMessages || firstItemVisible))
+    val previewLifecycle = LocalLifecycleOwner.current.lifecycle
     val requestPreviewState by produceState<RequestPreviewUiState>(
         RequestPreviewUiState.Idle,
-        detailsPanelVisible,
+        previewLifecycle,
+        needsRequestPreview,
+        previewRetry,
+        state.conversationId,
+        state.folderId,
+        generating,
+        state.setting.toolOverrides,
         state.assistant,
         state.currentChatModel,
         customSystemPrompt,
@@ -560,17 +579,20 @@ private fun ChatPageContent(
         state.setting.mcpServers,
         state.setting.assistants,
     ) {
-        if (!detailsPanelVisible) {
+        if (!needsRequestPreview) {
             value = RequestPreviewUiState.Idle
             return@produceState
         }
-        value = RequestPreviewUiState.Loading
-        value = try {
-            RequestPreviewUiState.Ready(state.vm.buildRequestPreview())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            RequestPreviewUiState.Failed(e.message ?: e.javaClass.simpleName)
+        // 返回聊天页时，即使勾选集合没变，use_skill 的可用列表和追加提示也可能已变。
+        previewLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            value = RequestPreviewUiState.Loading
+            value = try {
+                RequestPreviewUiState.Ready(state.vm.buildRequestPreview())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RequestPreviewUiState.Failed(e.message ?: e.javaClass.simpleName)
+            }
         }
     }
 
@@ -863,7 +885,8 @@ private fun ChatPageContent(
         val fraction = state.chromeFraction
         val showChrome = fraction > 0f
         val insets = ScaffoldDefaults.contentWindowInsets
-        val hasComposerBar = view == ChatPageView.Messages && canWrite && showChrome
+        // 松手后消息还在滑出，反向拖回时也要从第一帧带上输入栏。
+        val hasComposerBar = !reading && messagesVisible && canWrite && showChrome
         val showPreviewDock = view.showsPreview
         if (showPreviewDock) {
             ProvidePageDock(
@@ -900,13 +923,10 @@ private fun ChatPageContent(
                             editing = editing,
                         ),
                         hasMessages = hasMessages,
-                        onRename = {
-                            focusManager.clearFocus(force = true)
-                            renameTitle = state.conversationState.value.title
-                        },
                         onShowFolderPicker = {
                             focusManager.clearFocus(force = true)
                             keyboardController?.hide()
+                            editedTitle = null
                             folderPicker.open()
                         },
                         onExport = ::wheelExport,
@@ -941,31 +961,52 @@ private fun ChatPageContent(
             },
             containerColor = Color.Transparent,
             contentWindowInsets = insets,
-            // 有输入区或预览槽时，Scaffold 已按 bottomBar 的实测高度给过尾距。
+            // 消息按输入栏实测高度留白，浏览页单独为返回按钮留白。
             fabClearance = if (hasComposerBar || showPreviewDock) 0.dp else PageDockClearance,
         ) { innerPadding ->
-            // 浏览页为返回 FAB 和系统栏保留空间。
+            // 侧页不跟随输入栏的挂载改变尾距，避免松手时末行跳动。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()
             val browsePadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = maxOf(safeArea.calculateBottomPadding(), innerPadding.calculateBottomPadding()),
+                bottom = maxOf(safeArea.calculateBottomPadding(), PageDockClearance),
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onChatBlankTap(foldRequests)
                     .chatViewSwipe(
-                        enabled = hasMessages && view == ChatPageView.Messages && !selectionState.selecting && !archived && !fullscreen,
-                        onLeftSwipe = {
-                            selectionState.cancel()
-                            actions.onViewChange(ChatPageView.TaskTree)
-                        },
-                        onRightSwipe = {
-                            selectionState.cancel()
-                            actions.onViewChange(ChatPageView.Map)
-                        },
+                        enabled = hasMessages && !reading && !selectionState.selecting && !archived && !fullscreen,
+                        view = view,
+                        progress = previewProgress,
+                        onViewChange = actions.onViewChange,
                     ),
             ) {
+                val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
+                val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
+                // 配额和通知浮在列表上方，只让首项避让它们，不移动消息滚动锚点。
+                var overlayHeight by remember(state.conversationId, quotaProvider?.id, showNotices) { mutableIntStateOf(0) }
+                val injectionMessages: @Composable () -> Unit = {
+                    key(state.conversationId, conversationAssistantId) {
+                        ChatInjectionMessages(
+                            modifier = Modifier.padding(top = with(LocalDensity.current) { if (showChrome) overlayHeight.toDp() else 0.dp }),
+                            assistant = state.assistant,
+                            settings = state.setting,
+                            model = state.currentChatModel,
+                            customSystemPrompt = customSystemPrompt,
+                            editable = canWrite && !generating && !reading && !selectionState.selecting &&
+                                state.sessionActivity != SessionActivity.Compressing &&
+                                state.assistant.id == conversationAssistantId,
+                            toolsExpanded = toolsExpanded,
+                            onToggleTools = { toolsExpanded = !toolsExpanded },
+                            promptsExpanded = promptsExpanded,
+                            onTogglePrompts = { promptsExpanded = !promptsExpanded },
+                            previewState = requestPreviewState,
+                            onRetry = { previewRetry++ },
+                            onUpdate = { change -> state.vm.updateInjectionSettings(conversationAssistantId, change) },
+                            onClearOverride = { state.vm.updateConversationSystemPrompt(null) },
+                        )
+                    }
+                }
                 ChatMessageLayer(state.conversationId, hasMessages, motion, animated) {
                     // 消息删除共用同一段判断，生成中一律拦下
                     val deleteMessage: (UIMessage) -> Unit = { message ->
@@ -1038,7 +1079,8 @@ private fun ChatPageContent(
                             actions.onViewChange(ChatPageView.Messages)
                             scope.launch {
                                 // 预览页滑出、主列表重新挂载都在这一帧，等下一次测量再定位，
-                                // 现在算距离用的是预览页那份还没挂上的布局
+                                // 现在算距离用的是预览页那份还没挂上的布局。
+                                // 概览已带上固定首项，主列表直接用同一偏移定位。
                                 state.chatListState.requestScrollToItem(index)
                             }
                         },
@@ -1052,10 +1094,7 @@ private fun ChatPageContent(
                         onToggleFavorite = { node ->
                             state.vm.toggleMessageFavorite(node)
                         },
-                        onConversationSystemPromptChange = { newPrompt ->
-                            state.vm.updateConversationSystemPrompt(newPrompt)
-                        },
-                        emptyHero = null,
+                        injectionMessages = injectionMessages,
                         enteringMessageIds = enteringMessageIds,
                         onMessageEnterFinished = consumeMessageEnter,
                     )
@@ -1073,12 +1112,11 @@ private fun ChatPageContent(
                         contentAlpha = 1f,
                         scrollEnabled = !hasMessages,
                         deferIme = false,
+                        injectionMessages = if (hasMessages) null else injectionMessages,
                         onHeroPlaced = { bottom -> emptyHeroBottomPx = bottom },
                     )
                 }
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
-                val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
-                val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
                 if (showChrome && messagesVisible && (quotaProvider != null || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
@@ -1089,7 +1127,11 @@ private fun ChatPageContent(
                                 },
                             )
                         }
-                        Column(Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds().readingBar(fraction, top = true)) {
+                        Column(
+                            Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds()
+                                .readingBar(fraction, top = true)
+                                .onSizeChanged { if (!quotaModal) overlayHeight = it.height },
+                        ) {
                             if (quotaProvider != null) {
                                 key(quotaProvider.id) {
                                     ChatQuotaStrip(
@@ -1134,7 +1176,7 @@ private fun ChatPageContent(
                 if (notice.conversationId == state.conversationId) {
                     actions.onViewChange(ChatPageView.Messages)
                     val index = state.conversationState.value.messageNodes.indexOfFirst { it.id == notice.nodeId }
-                    if (index >= 0) state.chatListState.requestScrollToItem(index)
+                    if (index >= 0) state.chatListState.requestScrollToItem(chatListIndex(index))
                 } else {
                     navigateToChatPage(state.navController, notice.conversationId, nodeId = notice.nodeId)
                 }
@@ -1222,24 +1264,10 @@ private fun ChatPageContent(
 
         // 以下弹窗会修改会话或输入草稿。上面的用量和导出仍可查看。
         if (!canWrite) return@Surface
-        ConversationDetailsTopSheet(
-            visible = renameTitle != null,
-            onDismiss = { renameTitle = null },
-            wrapContentHeight = true,
-        ) {
-            RenameConversationForm(
-                initialTitle = renameTitle.orEmpty(),
-                onRegenerate = if (hasMessages && !archived) {
-                    {
-                        if (renameTitle != null) {
-                            renameTitle = null
-                            state.vm.generateTitle(state.conversationState.value, force = true)
-                        }
-                    }
-                } else null,
-                onSave = { title -> if (renameTitle != null) state.vm.updateTitle(title) },
-                onDismiss = { renameTitle = null },
-            )
+        // 选文件夹也会关面板；只提交手改过的标题，避免覆盖刚自动生成的标题。
+        fun saveEditedTitle() {
+            val title = editedTitle?.trim() ?: return
+            if (title != conversationTitle) state.vm.updateTitle(title)
         }
         ChatFolderPickerSheet(
             state = folderPicker,
@@ -1247,8 +1275,28 @@ private fun ChatPageContent(
             currentAssistantId = conversationAssistantId,
             currentFolderId = state.folderId,
             foldersOfAssistant = state.vm::foldersOfAssistant,
-            onSelectFolder = state.vm::updateFolder,
-            onCreateFolder = state.vm::createFolder,
+            onSelectFolder = { assistantId, folderId ->
+                saveEditedTitle()
+                state.vm.updateFolder(assistantId, folderId)
+            },
+            onCreateFolder = { assistantId, name ->
+                saveEditedTitle()
+                state.vm.createFolder(assistantId, name)
+            },
+            onSaveTitle = ::saveEditedTitle,
+            headerContent = {
+                RenameConversationForm(
+                    title = editedTitle ?: conversationTitle,
+                    onTitleChange = { editedTitle = it },
+                    onRegenerate = if (hasMessages) {
+                        {
+                            folderPicker.commit {
+                                state.vm.generateTitle(state.conversationState.value, force = true)
+                            }
+                        }
+                    } else null,
+                )
+            },
         )
 
         RikkaConfirmDialog(
@@ -1312,45 +1360,6 @@ private fun ChatPageContent(
                 state.vm.handleToolAnswer(toolCallId, answer)
             },
         )
-    }
-}
-
-/** 左滑打开任务树，右滑打开对话地图。多指和被子控件消费的滑动留给内容。 */
-internal fun Modifier.chatViewSwipe(
-    enabled: Boolean,
-    onLeftSwipe: () -> Unit,
-    onRightSwipe: () -> Unit,
-): Modifier = if (!enabled) {
-    this
-} else {
-    pointerInput(onLeftSwipe, onRightSwipe) {
-        val swipeThresholdPx = 72.dp.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (down.type != PointerType.Touch) return@awaitEachGesture
-            val touchSlop = viewConfiguration.touchSlop
-            var horizontal = false
-            var totalX = 0f
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.singleOrNull() ?: return@awaitEachGesture
-                if (change.id != down.id) return@awaitEachGesture
-                if (!change.pressed) break
-                if (change.isConsumed) return@awaitEachGesture
-                val dx = change.position.x - down.position.x
-                val dy = change.position.y - down.position.y
-                if (!horizontal && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
-                    horizontal = true
-                }
-                if (horizontal) {
-                    totalX = dx
-                    change.consume()
-                }
-            }
-            if (horizontal && kotlin.math.abs(totalX) >= swipeThresholdPx) {
-                if (totalX < 0f) onLeftSwipe() else onRightSwipe()
-            }
-        }
     }
 }
 

@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.ai
 
 import kotlinx.serialization.json.JsonElement
 import me.rerere.rikkahub.data.model.InjectionPosition
+import kotlin.uuid.Uuid
 
 /**
  * 会话详情里展示的「这一轮实际发给模型的请求前缀」快照。
@@ -22,6 +23,7 @@ data class ChatRequestPreviewTool(
     val parameters: JsonElement?,
     /** 工具追加到系统提示词末尾的说明，可能为空 */
     val instructions: String,
+    val mcpServerId: Uuid? = null,
 )
 
 data class ChatRequestPreviewInjection(

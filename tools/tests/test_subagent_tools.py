@@ -1,5 +1,6 @@
 """Non-Gradle verification for sub-agent tools and their persistence/FTS queries."""
 from pathlib import Path
+import json
 import re
 import sqlite3
 import unittest
@@ -39,6 +40,7 @@ class SubAgentSqlAndFtsTest(unittest.TestCase):
                 assistant_id TEXT NOT NULL,
                 title TEXT NOT NULL,
                 nodes TEXT NOT NULL DEFAULT '[]',
+                config TEXT NOT NULL DEFAULT '',
                 create_at INTEGER NOT NULL,
                 update_at INTEGER NOT NULL,
                 is_pinned INTEGER NOT NULL DEFAULT 0,
@@ -73,6 +75,18 @@ class SubAgentSqlAndFtsTest(unittest.TestCase):
         self.assertEqual(["c1", "c2"], [r["id"] for r in rows])
         self.assertEqual("task 2", rows[1]["subAgentTask"])
         self.assertEqual("running", rows[1]["subAgentState"])
+
+    def test_branch_summaries_preserve_dispatch_config_without_loading_messages(self):
+        sql = dao_query(self.dao, "observeTaskBranches")
+        origin = {"messageId": "09f1f2cd-531e-4028-b957-dcf6ddbed9dd", "partIndex": 2}
+        configs = {"new": json.dumps({"subAgentOrigin": origin}), "old": "", "broken": "bad metadata"}
+        self.db.executemany(
+            "INSERT INTO conversationentity (id, parent_conversation_id, assistant_id, title, create_at, update_at, config) "
+            "VALUES (?, 'root', 'a', 'child', 1, 1, ?)", configs.items(),
+        )
+        rows = self.db.execute(sql, {"rootId": "root", "maxDepth": 3}).fetchall()
+        self.assertEqual(configs, {row["id"]: row["config"] for row in rows})
+        self.assertNotIn("nodes", rows[0].keys())
 
     def test_task_tree_tracks_only_reachable_branches_in_creation_order(self):
         self.db.executemany(

@@ -33,7 +33,13 @@ class ChatStatusCardsTest(unittest.TestCase):
 
     def test_notices_do_not_measure_in_composer_or_list(self):
         page = (CHAT / 'ChatPage.kt').read_text()
-        overlay = page.split('Column(Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds().readingBar(fraction, top = true))', 1)[1]
+        # The overlay stays outside the scrollable list. Only its measured height pads the header.
+        overlay = page.split('if (showChrome && messagesVisible && (quotaProvider != null || showNotices))', 1)[1]
+        self.assertIn('Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds()', overlay)
+        self.assertIn('.readingBar(fraction, top = true)', overlay)
+        self.assertIn('.onSizeChanged { if (!quotaModal) overlayHeight = it.height }', overlay)
+        self.assertIn('if (showChrome) overlayHeight.toDp() else 0.dp', page)
+        self.assertNotIn('QueuedNoticeOverlay(', (CHAT / 'ChatList.kt').read_text())
         self.assertLess(overlay.index('ChatQuotaStrip('), overlay.index('QueuedNoticeOverlay('))
         self.assertIn('messageQueue.notices', page)
         self.assertIn('paused = messageQueue.paused && messageQueue.messages.isEmpty()', overlay)

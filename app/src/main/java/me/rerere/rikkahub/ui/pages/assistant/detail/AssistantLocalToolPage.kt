@@ -82,90 +82,20 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
+internal class LocalToolToggle(
+    @StringRes val phoneWarning: Int?,
+    val toggle: (LocalToolOption, Boolean) -> Unit,
+)
+
+/** 聊天和助手设置共用权限检查；只把这次点选的工具交给各自的设置写入路径。 */
 @Composable
-fun AssistantLocalToolPage(id: String, embedded: Boolean = false) {
-    val vm: AssistantDetailVM = koinViewModel(
-        key = "assistant-detail-$id",
-        parameters = {
-            parametersOf(id)
-        }
-    )
-    val assistant by vm.assistant.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    if (embedded) {
-        AssistantLocalToolContent(
-            innerPadding = PaddingValues(top = 8.dp),
-            assistant = assistant,
-            onUpdate = { vm.update(it) }
-        )
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.assistant_page_tab_local_tools))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
-                scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors,
-            )
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.pageContainerColor,
-    ) { innerPadding ->
-        AssistantLocalToolContent(
-            innerPadding = innerPadding.viewport,
-            assistant = assistant,
-            onUpdate = { vm.update(it) }
-        )
-    }
-}
-
-@Composable
-private fun AssistantLocalToolContent(
-    innerPadding: PaddingValues,
-    assistant: Assistant,
-    onUpdate: (Assistant) -> Unit
-) {
+internal fun rememberLocalToolToggleGuard(
+    onUpdate: ((Assistant) -> Assistant) -> Unit,
+): LocalToolToggle {
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val navController = LocalNavController.current
     val settingsStore: SettingsStore = koinInject()
-    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
-    // 长按本地工具打开运行设置抽屉；null 表示关着
-    var runtimeTool by remember { mutableStateOf<String?>(null) }
-    var runtimeToolShown by remember { mutableStateOf<String?>(null) }
-    var runtimeChoices by remember { mutableStateOf<List<ToolRuntimeChoice>>(emptyList()) }
-    LaunchedEffect(runtimeTool) { if (runtimeTool != null) runtimeToolShown = runtimeTool }
-    val scope = rememberCoroutineScope()
-    val toolRuntime = settings.toolRuntime
-    val subAgentRuntimeLabels = listOf(
-        stringResource(R.string.assistant_page_local_tools_sub_agent_send),
-        stringResource(R.string.assistant_page_local_tools_sub_agent_stop),
-        stringResource(R.string.assistant_page_local_tools_sub_agent_patch),
-        stringResource(R.string.assistant_page_local_tools_sub_agent_review),
-    )
-    fun openRuntime(option: LocalToolOption) {
-        val names = option.toolNames()
-        // 一组工具列出来供切换；只有一个时那一行不出现
-        val labels = if (option == LocalToolOption.SubAgent) subAgentRuntimeLabels else emptyList()
-        runtimeChoices = names.mapIndexed { index, name ->
-            ToolRuntimeChoice(name = name, label = labels.getOrElse(index) { name })
-        }
-        runtimeTool = names.firstOrNull() ?: return
-    }
-    fun saveRuntime(name: String, setting: ToolRuntimeSetting) {
-        scope.launch {
-            settingsStore.update { latest ->
-                latest.copy(toolRuntime = latest.toolRuntime + (name to setting.normalized()))
-            }
-        }
-    }
     val phoneUseManager: PhoneUseManager = koinInject()
     val phoneUseServiceOn = phoneUseManager.controller.collectAsStateWithLifecycle().value != null
     // 系统设置里勾选着但服务没连上：被系统停掉了，要关掉重开。从系统设置回来时重新读
@@ -225,13 +155,108 @@ private fun AssistantLocalToolContent(
             calendarPermissionState.requestPermissions()
             return
         }
-        val newLocalTools = if (enabled) {
-            assistant.localTools + option
-        } else {
-            assistant.localTools - option
+        onUpdate { current ->
+            val tools = current.localTools
+            when {
+                enabled == (option in tools) -> current
+                enabled -> current.copy(localTools = tools + option)
+                else -> current.copy(localTools = tools.filterNot { it == option })
+            }
         }
-        onUpdate(assistant.copy(localTools = newLocalTools))
     }
+    return LocalToolToggle(
+        phoneWarning = when {
+            phoneUseServiceOn -> null
+            phoneUseServiceStopped -> R.string.assistant_page_local_tools_phone_use_service_stopped
+            else -> R.string.assistant_page_local_tools_phone_use_service_off
+        },
+        toggle = ::toggleLocalTool,
+    )
+}
+
+@Composable
+fun AssistantLocalToolPage(id: String, embedded: Boolean = false) {
+    val vm: AssistantDetailVM = koinViewModel(
+        key = "assistant-detail-$id",
+        parameters = {
+            parametersOf(id)
+        }
+    )
+    val assistant by vm.assistant.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (embedded) {
+        AssistantLocalToolContent(
+            innerPadding = PaddingValues(top = 8.dp),
+            assistant = assistant,
+            onUpdate = { vm.update(it) }
+        )
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(stringResource(R.string.assistant_page_tab_local_tools))
+                },
+                navigationIcon = {
+                    BackButton()
+                },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.pageContainerColor,
+    ) { innerPadding ->
+        AssistantLocalToolContent(
+            innerPadding = innerPadding.viewport,
+            assistant = assistant,
+            onUpdate = { vm.update(it) }
+        )
+    }
+}
+
+@Composable
+private fun AssistantLocalToolContent(
+    innerPadding: PaddingValues,
+    assistant: Assistant,
+    onUpdate: (Assistant) -> Unit
+) {
+    val settingsStore: SettingsStore = koinInject()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+    // 长按本地工具打开运行设置抽屉；null 表示关着
+    var runtimeTool by remember { mutableStateOf<String?>(null) }
+    var runtimeToolShown by remember { mutableStateOf<String?>(null) }
+    var runtimeChoices by remember { mutableStateOf<List<ToolRuntimeChoice>>(emptyList()) }
+    LaunchedEffect(runtimeTool) { if (runtimeTool != null) runtimeToolShown = runtimeTool }
+    val scope = rememberCoroutineScope()
+    val toolRuntime = settings.toolRuntime
+    val subAgentRuntimeLabels = listOf(
+        stringResource(R.string.assistant_page_local_tools_sub_agent_send),
+        stringResource(R.string.assistant_page_local_tools_sub_agent_stop),
+        stringResource(R.string.assistant_page_local_tools_sub_agent_patch),
+        stringResource(R.string.assistant_page_local_tools_sub_agent_review),
+    )
+    fun openRuntime(option: LocalToolOption) {
+        val names = option.toolNames()
+        // 一组工具列出来供切换；只有一个时那一行不出现
+        val labels = if (option == LocalToolOption.SubAgent) subAgentRuntimeLabels else emptyList()
+        runtimeChoices = names.mapIndexed { index, name ->
+            ToolRuntimeChoice(name = name, label = labels.getOrElse(index) { name })
+        }
+        runtimeTool = names.firstOrNull() ?: return
+    }
+    fun saveRuntime(name: String, setting: ToolRuntimeSetting) {
+        scope.launch {
+            settingsStore.update { latest ->
+                latest.copy(toolRuntime = latest.toolRuntime + (name to setting.normalized()))
+            }
+        }
+    }
+    val guard = rememberLocalToolToggleGuard { change -> onUpdate(change(assistant)) }
+    val toggleLocalTool = guard.toggle
 
     Column(
         modifier = Modifier
@@ -321,17 +346,8 @@ private fun AssistantLocalToolContent(
                     Text(stringResource(R.string.assistant_page_local_tools_phone_use_desc))
                     // 开了工具但服务没开时模型调用会直接报错，在这里说明原因；
                     // 服务被系统停掉时系统设置里仍显示开启，分开说明怎么救回来
-                    if (LocalToolOption.PhoneUse in assistant.localTools && !phoneUseServiceOn) {
-                        Text(
-                            text = stringResource(
-                                if (phoneUseServiceStopped) {
-                                    R.string.assistant_page_local_tools_phone_use_service_stopped
-                                } else {
-                                    R.string.assistant_page_local_tools_phone_use_service_off
-                                }
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    if (LocalToolOption.PhoneUse in assistant.localTools && guard.phoneWarning != null) {
+                        Text(stringResource(guard.phoneWarning), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }

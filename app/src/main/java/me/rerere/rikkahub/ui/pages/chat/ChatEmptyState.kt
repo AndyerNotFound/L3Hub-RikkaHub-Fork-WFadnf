@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +39,8 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ai.chatInputHaze
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
+import me.rerere.rikkahub.ui.theme.fullWidthHorizontalInset
 
 @Composable
 internal fun EmptyChatContent(
@@ -49,6 +53,7 @@ internal fun EmptyChatContent(
     contentAlpha: Float,
     scrollEnabled: Boolean,
     deferIme: Boolean,
+    injectionMessages: (@Composable () -> Unit)?,
     // 英雄卡底边的窗口坐标：输入框的抬升量按它算，不靠屏幕高度和若干 dp 猜
     onHeroPlaced: (Float) -> Unit,
 ) {
@@ -66,6 +71,15 @@ internal fun EmptyChatContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            // 空会话没有 LazyColumn，入口与欢迎卡共用滚动区域，展开时不遮挡输入区。
+            if (injectionMessages != null) {
+                Box(Modifier.padding(horizontal = adaptiveHorizontalPaddingValue(ChatMessageMargin) + fullWidthHorizontalInset())) {
+                    injectionMessages()
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+            // 可用空间由欢迎卡两侧平分；注入标题始终从顶部开始，展开后整列自然滚动。
+            Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
                     .onGloballyPositioned { onHeroPlaced(it.boundsInRoot().bottom) }
@@ -86,6 +100,7 @@ internal fun EmptyChatContent(
                     hazeState = hazeState,
                 )
             }
+            Spacer(Modifier.weight(1f))
         }
     }
 }

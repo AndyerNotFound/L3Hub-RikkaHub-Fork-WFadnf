@@ -143,7 +143,7 @@ class ChatArchiveTest(unittest.TestCase):
     def test_read_only_chat_retains_read_actions(self) -> None:
         page = (CHAT / "ChatPage.kt").read_text(encoding="utf-8")
         bottom_bar = page.split("bottomBar = {", 1)[1].split("\n            },", 1)[0]
-        self.assertIn("val hasComposerBar = view == ChatPageView.Messages && canWrite && showChrome", page)
+        self.assertIn("val hasComposerBar = !reading && messagesVisible && canWrite && showChrome", page)
         self.assertIn("if (hasComposerBar) {", bottom_bar)
         self.assertIn("state.vm.conversationReady && !archived", page)
         self.assertIn("if (showChrome) ApprovalOverlay(", page)
@@ -153,8 +153,12 @@ class ChatArchiveTest(unittest.TestCase):
         self.assertIn("if (showTree && !archived)", messages)
         self.assertIn("archived && currentView == ChatPageView.TaskTree", page)
         for action in ("onEdit", "onDelete", "onTranslate", "onToolApproval", "onToolAnswer",
-                       "onOpenAskUserSheet", "onConversationSystemPromptChange", "onToggleFavorite"):
+                       "onOpenAskUserSheet", "onToggleFavorite"):
             self.assertIn(f"{action} = {action}.takeUnless {{ archived }}", messages)
+        injection = page.split("ChatInjectionMessages(", 1)[1].split("ChatMessageLayer(", 1)[0]
+        self.assertIn("editable = canWrite && !generating", injection)
+        self.assertIn("onClearOverride = { state.vm.updateConversationSystemPrompt(null) }", injection)
+        self.assertNotIn("ConversationSystemPromptButton(", messages)
         self.assertIn("allowRegenerate = !conversation.isArchived", messages)
         self.assertIn("archivePreview.value.selectBranch", messages)
         self.assertIn("onShare = {", messages)

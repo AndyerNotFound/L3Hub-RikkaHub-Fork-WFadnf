@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import kotlin.uuid.Uuid
 
 @Serializable
 data class Tool(
@@ -63,6 +64,9 @@ data class Tool(
      */
     @Transient
     val returnDetailsForResult: ((JsonElement, List<UIMessagePart>) -> Boolean?)? = null,
+    /** 仅用于本地预览区分同名 MCP 服务，随工具覆写的 copy 保留，不进入模型请求。 */
+    @Transient
+    val mcpServerId: Uuid? = null,
     /** 只管当前会话收件箱，和发件箱的读写互斥、外部等待、结果详情策略无关。 */
     @Transient
     val inboxModeForArguments: (JsonElement) -> ToolInboxMode = { ToolInboxMode.BLOCKING },

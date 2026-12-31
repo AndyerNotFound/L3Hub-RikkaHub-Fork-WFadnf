@@ -236,8 +236,7 @@ internal fun ChatList(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
-    onConversationSystemPromptChange: ((String?) -> Unit)? = null,
-    emptyHero: (@Composable () -> Unit)? = null,
+    injectionMessages: @Composable () -> Unit,
     // 滚到最底部后继续上拉、松手时回调；不传就不启用这个手势
     onCreateNewChat: (() -> Unit)? = null,
 ) {
@@ -307,8 +306,7 @@ internal fun ChatList(
                     onToolAnswer = onToolAnswer.takeUnless { archived },
                     onOpenAskUserSheet = onOpenAskUserSheet.takeUnless { archived },
                     onToggleFavorite = onToggleFavorite.takeUnless { archived },
-                    onConversationSystemPromptChange = onConversationSystemPromptChange.takeUnless { archived },
-                    emptyHero = emptyHero,
+                    injectionMessages = injectionMessages,
                     onCreateNewChat = onCreateNewChat,
                     selectionState = selectionState,
                     enteringMessageIds = enteringMessageIds,
@@ -387,8 +385,7 @@ private fun ChatListNormal(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
-    onConversationSystemPromptChange: ((String?) -> Unit)? = null,
-    emptyHero: (@Composable () -> Unit)? = null,
+    injectionMessages: @Composable () -> Unit,
     onCreateNewChat: (() -> Unit)? = null,
 ) {
     val conversation = conversationState.value
@@ -615,6 +612,10 @@ private fun ChatListNormal(
                     .then(pullObserver)
                     .nestedScroll(createPullConnection),
             ) {
+            // 两条配置共用一个固定首项，不进入消息节点、选择和导出。
+            item(key = "ChatInjectionMessages") {
+                injectionMessages()
+            }
             itemsIndexed(
                 items = conversation.messageNodes,
                 key = { _, item -> item.id },
@@ -774,18 +775,6 @@ private fun ChatListNormal(
                 }
             }
 
-            if (chromeFraction > 0f && !loading && assistant?.allowConversationSystemPrompt == true && onConversationSystemPromptChange != null) {
-                item(key = "ConversationSystemPrompt") {
-                    Column(Modifier.clipToBounds().readingBar(chromeFraction, top = false)) {
-                        Spacer(Modifier.height(MESSAGE_GAP_ROLE_CHANGE))
-                        ConversationSystemPromptButton(
-                            customSystemPrompt = conversation.customSystemPrompt,
-                            onSystemPromptChange = onConversationSystemPromptChange,
-                        )
-                    }
-                }
-            }
-
             if (conversation.messageNodes.isEmpty()) {
                 item(LoadingIndicatorKey) {
                     ReplyLoadingRow(loading, processingStatus)
@@ -864,17 +853,6 @@ private fun ChatListNormal(
                 scope = scope,
                 state = state
             )
-
-            if (conversation.currentMessages.isEmpty() && emptyHero != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(bottom = 32.dp)
-                ) {
-                    emptyHero()
-                }
-            }
-
         }
         if (pullEnabled) {
             val trackColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.24f)

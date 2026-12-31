@@ -136,6 +136,7 @@ class ChatToolFactory(
                 add(
                     Tool(
                         name = "mcp__${serverName}__${tool.name}",
+                        mcpServerId = serverId,
                         description = tool.description ?: "",
                         parameters = { tool.inputSchema },
                         needsApproval = { tool.needsApproval },

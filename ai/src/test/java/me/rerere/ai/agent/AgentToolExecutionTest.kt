@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOn
@@ -15,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.core.ToolInboxMode
@@ -25,6 +28,7 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.ai.ui.ToolCallLocation
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
@@ -75,6 +79,68 @@ class AgentToolExecutionTest {
         toolOutbox = outbox,
         toolResultCheckpoint = checkpoint,
     )
+
+    @Test
+    fun `executors see the correct local slot with or without an outbox`() = runTest {
+        for (outbox in listOf(ToolOutbox { 2 }, null)) {
+            val message = assistant(call("one"), UIMessagePart.Text("between"), call("two"))
+            val slots = mutableMapOf<String, ToolCallLocation?>()
+            val tools = listOf("one", "two").map { name ->
+                Tool(name, name, execute = {
+                    slots[name] = currentCoroutineContext()[ToolCallLocation]
+                    output("ok")
+                })
+            }
+            runAgent(request(tools, message, outbox), hooks).toList()
+            assertEquals(ToolCallLocation(message.id, 0), slots["one"])
+            assertEquals(ToolCallLocation(message.id, 2), slots["two"])
+            assertNull(currentCoroutineContext()[ToolCallLocation])
+        }
+    }
+
+    @Test
+    fun `concurrent sends retain their slots when the second one finishes first`() = runTest {
+        val message = assistant(
+            UIMessagePart.Tool("second", "send_subagent", """{"message":"A","bypass":false}"""),
+            UIMessagePart.Text("between"),
+            UIMessagePart.Tool("first", "send_subagent", """{"message":"B","bypass":false}"""),
+        )
+        val releaseA = CompletableDeferred<Unit>()
+        val releaseB = CompletableDeferred<Unit>()
+        val started = mutableMapOf<String, ToolCallLocation?>()
+        val resumed = mutableMapOf<String, ToolCallLocation?>()
+        val send = Tool("send_subagent", "send", waitsForExternalResult = true, execute = { args ->
+            val name = args.jsonObject.getValue("message").jsonPrimitive.content
+            started[name] = currentCoroutineContext()[ToolCallLocation]
+            if (name == "A") releaseA.await() else releaseB.await()
+            resumed[name] = currentCoroutineContext()[ToolCallLocation]
+            output("reply $name")
+        })
+        val outbox = ToolOutbox { 2 }
+        val events = mutableListOf<AgentEvent>()
+        val job = launch { runAgent(request(listOf(send), message, outbox), hooks).toList(events) }
+        try {
+            runCurrent()
+            assertEquals(ToolCallLocation(message.id, 0), started["A"])
+            assertEquals(ToolCallLocation(message.id, 2), started["B"])
+            releaseB.complete(Unit)
+            runCurrent()
+            val partial = events.filterIsInstance<AgentEvent.MessageUpdated>().last().message
+            assertFalse(partial.tool("second").isExecuted)
+            assertEquals("reply B", partial.tool("first").outputText())
+        } finally {
+            releaseA.complete(Unit)
+            releaseB.complete(Unit)
+        }
+        job.join()
+        val result = (events.last() as AgentEvent.Finished).message
+        assertEquals(started, resumed)
+        assertEquals("reply A", result.tool("second").outputText())
+        assertEquals("reply B", result.tool("first").outputText())
+        assertTrue(result.getTools().all { it.executionCompleted })
+        assertNull(currentCoroutineContext()[ToolCallLocation])
+        assertIdle(outbox)
+    }
 
     @Test
     fun `outbox commits a later completed read while an earlier read is still running and never replays it`() = runTest {

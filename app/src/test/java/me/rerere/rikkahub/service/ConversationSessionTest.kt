@@ -392,6 +392,33 @@ class ConversationSessionTest {
     }
 
     @Test
+    fun `new sub-agent is pre-written once and stays clean on later flushes`() = runBlocking {
+        val id = Uuid.random()
+        val store = FakeConversationStore()
+        val session = ConversationSession(id, Conversation.ofId(id), this, store, {})
+        session.initialize(
+            load = { null },
+            create = {
+                Conversation.ofId(id, newConversation = true).copy(
+                    parentConversationId = Uuid.random(),
+                    title = "child",
+                )
+            },
+        )
+
+        // 新子代理还没消息也要先落一次库，任务树才能在数据库里找到它
+        session.flush()
+        assertNull(store.writes.single().first)
+        assertEquals(id, store.persisted?.id)
+        assertTrue(session.existsInDatabase)
+
+        // 预写完成后不再重复写
+        session.flush()
+        session.flush()
+        assertEquals(1, store.writes.size)
+    }
+
+    @Test
     fun `replace waits for jobs and in-flight writes before swapping in a fresh conversation`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val id = Uuid.random()

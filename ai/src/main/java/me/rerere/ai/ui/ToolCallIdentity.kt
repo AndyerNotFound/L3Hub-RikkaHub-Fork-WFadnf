@@ -1,9 +1,15 @@
 package me.rerere.ai.ui
 
+import kotlinx.serialization.Serializable
+import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
-/** Protocol IDs are not local addresses. This location survives copies and saved-message reloads. */
-data class ToolCallLocation(val messageId: Uuid, val partIndex: Int)
+/** Protocol IDs are not local addresses. Executing tools can read their own slot without changing arguments. */
+@Serializable
+data class ToolCallLocation(val messageId: Uuid, val partIndex: Int) : CoroutineContext.Element {
+    override val key: CoroutineContext.Key<*> get() = Key
+    companion object Key : CoroutineContext.Key<ToolCallLocation>
+}
 
 /** Bounded diagnostics: never include protocol IDs, arguments or tool output in identity errors. */
 class InvalidToolCallIdentityException(reason: String) : IllegalArgumentException("Invalid tool call identity: $reason")

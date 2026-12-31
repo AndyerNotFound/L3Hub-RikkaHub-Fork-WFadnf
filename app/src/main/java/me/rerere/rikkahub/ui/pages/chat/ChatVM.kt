@@ -350,6 +350,18 @@ class ChatVM(
         }
     }
 
+    fun updateInjectionSettings(assistantId: Uuid, change: (Assistant) -> Assistant) {
+        viewModelScope.launch {
+            try {
+                chatService.updateInjectionSettings(_conversationId, assistantId, change)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                chatService.addError(e, conversationId = _conversationId)
+            }
+        }
+    }
+
     // 顶栏显示会话所在助手的文件夹，不看抽屉或选择器当前浏览的是哪个助手。
     val folders: StateFlow<List<Folder>> = conversation
         .map { it.assistantId }

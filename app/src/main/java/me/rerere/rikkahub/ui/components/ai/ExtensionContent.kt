@@ -186,18 +186,20 @@ private fun <T> ExtensionList(
 }
 
 @Composable
-private fun ExtensionListItem(
+internal fun ExtensionListItem(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     shapes: ListItemShapes,
-    colors: ListItemColors,
+    colors: ListItemColors = ListItemDefaults.segmentedColors(),
+    enabled: Boolean = true,
     description: String = "",
     // 技能等的描述可能很长，完整内容在管理页看
     descriptionMaxLines: Int = 3,
 ) {
     val border = subpageCardBorder(containerColor = colors.containerColor)
     SegmentedListItem(
+        enabled = enabled,
         checked = checked,
         modifier = if (border == null) Modifier else Modifier.border(border, shapes.shape),
         onCheckedChange = onCheckedChange,
@@ -214,7 +216,7 @@ private fun ExtensionListItem(
         } else null,
         trailingContent = {
             // 整行都能点击切换，开关只用来显示状态
-            Switch(checked = checked, onCheckedChange = null)
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
         },
     ) {
         Text(title)

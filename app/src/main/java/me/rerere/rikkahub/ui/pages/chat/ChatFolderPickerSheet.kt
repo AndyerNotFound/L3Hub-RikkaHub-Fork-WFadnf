@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -28,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +97,8 @@ internal fun ChatFolderPickerSheet(
     onCreateFolder: (Uuid, String) -> Unit,
     selectedAssistantId: Uuid? = currentAssistantId,
     onDismiss: () -> Unit = state::dismiss,
+    onSaveTitle: (() -> Unit)? = null,
+    headerContent: @Composable () -> Unit = {},
 ) {
     SaltModalSheet(
         visible = state.visible,
@@ -101,15 +107,25 @@ internal fun ChatFolderPickerSheet(
         // 切助手时不随列表长度移动 Tab；小屏由 Salt 限制到安全区内。
         detents = listOf(SheetDetent.Height(480.dp), SheetDetent.Large),
         actions = {
-            if (assistants.isNotEmpty()) {
-                TextButton(onClick = {
-                    val index = state.selectedIndex(assistants, currentAssistantId)
-                    state.creatingFor = assistants[index].id
-                }) {
-                    Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.chat_page_create_folder))
+            val createFolder = {
+                val index = state.selectedIndex(assistants, currentAssistantId)
+                state.creatingFor = assistants.getOrNull(index)?.id
+            }
+            if (onSaveTitle != null) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                ) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_page_cancel)) }
+                    TextButton(onClick = { state.commit(onSaveTitle) }) { Text(stringResource(R.string.chat_page_save)) }
+                    if (assistants.isNotEmpty()) {
+                        Button(onClick = createFolder, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            CreateFolderLabel()
+                        }
+                    }
                 }
+            } else if (assistants.isNotEmpty()) {
+                TextButton(onClick = createFolder) { CreateFolderLabel() }
             }
         },
     ) {
@@ -121,6 +137,7 @@ internal fun ChatFolderPickerSheet(
             currentFolderId = currentFolderId,
             foldersOfAssistant = foldersOfAssistant,
             onSelectFolder = onSelectFolder,
+            headerContent = headerContent,
         )
     }
 
@@ -132,6 +149,13 @@ internal fun ChatFolderPickerSheet(
             onCreate = { name -> state.commit { onCreateFolder(assistantId, name) } },
         )
     }
+}
+
+@Composable
+private fun CreateFolderLabel() {
+    Icon(HugeIcons.FolderAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(stringResource(R.string.chat_page_create_folder))
 }
 
 @Composable

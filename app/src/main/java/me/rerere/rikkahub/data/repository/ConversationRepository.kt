@@ -60,6 +60,9 @@ private inline fun <reified T> decodeOptionalMetadata(raw: String): T? {
     }
 }
 
+// 任务树摘要和完整会话共用解码规则，避免旧备份的异常配置让分支在加载前后改变归属。
+internal fun decodeConversationConfig(raw: String): ConversationConfig? = decodeOptionalMetadata(raw)
+
 class ConversationRepository(
     private val conversationDAO: ConversationDAO,
     private val messageNodeDAO: MessageNodeDAO,
@@ -643,7 +646,7 @@ class ConversationRepository(
             workspaceCwd = conversationEntity.workspaceCwd.ifEmpty { null },
             workspaceCwds = decodeOptionalMetadata<Map<String, String>>(conversationEntity.workspaceCwds).orEmpty(),
             folderId = Uuid.parseOrNull(conversationEntity.folderId),
-            config = decodeOptionalMetadata<ConversationConfig>(conversationEntity.config),
+            config = decodeConversationConfig(conversationEntity.config),
             parentConversationId = Uuid.parseOrNull(conversationEntity.parentConversationId),
             subAgentTask = conversationEntity.subAgentTask,
             subAgentState = conversationEntity.subAgentState,

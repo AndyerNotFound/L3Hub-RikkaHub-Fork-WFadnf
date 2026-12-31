@@ -23,19 +23,21 @@ class RenameConversationFormTest {
     val compose = createComposeRule()
 
     @Test
-    fun regenerateUsesAnAccessibleIconWithoutSavingTheDraft() {
+    fun titleFieldContainsOnlyTheRegenerateAction() {
         val label = RuntimeEnvironment.getApplication().getString(R.string.chat_page_regenerate_title)
         var calls = 0
         compose.setContent {
             MaterialTheme {
                 RenameConversationForm(
-                    initialTitle = "Draft",
+                    title = "Draft",
+                    onTitleChange = {},
                     onRegenerate = { calls++ },
-                    onSave = { error("Unexpected save") },
-                    onDismiss = {},
                 )
             }
         }
+        val app = RuntimeEnvironment.getApplication()
+        compose.onNodeWithText(app.getString(R.string.chat_page_cancel)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.chat_page_save)).assertDoesNotExist()
         compose.onNodeWithText(label).assertDoesNotExist()
         compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, calls) }

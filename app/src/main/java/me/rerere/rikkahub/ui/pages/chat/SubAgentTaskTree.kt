@@ -69,6 +69,7 @@ import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_AWAITING_APPROVAL
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_INTERRUPTED
 import me.rerere.rikkahub.data.ai.subagent.SUB_AGENT_STATE_STOPPED
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.service.TaskDetails
 import me.rerere.rikkahub.service.TaskNode
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
@@ -260,7 +261,11 @@ private fun AgentCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.task_tree_summary, agent.children.size, agent.tools.size),
+                text = when (agent.details) {
+                    TaskDetails.Loading -> stringResource(R.string.task_tree_tools_loading, agent.children.size)
+                    TaskDetails.Unavailable -> stringResource(R.string.task_tree_tools_unavailable, agent.children.size)
+                    TaskDetails.Ready -> stringResource(R.string.task_tree_summary, agent.children.size, agent.tools.size)
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
