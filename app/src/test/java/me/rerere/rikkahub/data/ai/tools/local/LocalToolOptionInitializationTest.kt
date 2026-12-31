@@ -15,7 +15,7 @@ class LocalToolOptionInitializationTest {
                 if (name != optionName && !name.startsWith("$optionName\$")) {
                     return super.loadClass(name, resolve)
                 }
-                return synchronized(getClassLoadingLock(name)) {
+                return synchronized(this) {
                     val type = findLoadedClass(name) ?: run {
                         val path = "${name.replace('.', '/')}.class"
                         val bytes = checkNotNull(parent.getResourceAsStream(path)) { "Missing $path" }
