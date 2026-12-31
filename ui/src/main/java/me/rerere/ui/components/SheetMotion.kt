@@ -66,36 +66,40 @@ fun SaltModalSheet(
     displayMode: SheetDisplayMode = SheetDisplayMode.Auto,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 动作即退场：内容里的按钮把 visible 翻回 false，Salt 接着把退场演完
+    // Salt 3.0.0 同一 LocalWindowInfo 只允许一张可见 Sheet。兄弟请求在这里串行排队，
+    // 关闭或移除最上层后恢复仍请求显示的前一张；Salt Dialog 内部的 Sheet 使用自己的窗口桶。
+    val coordinatedVisibility = rememberCoordinatedSheetVisibility(visible)
     val dismissThen: (() -> Unit) -> Unit = remember { { action -> action() } }
 
-    CompositionLocalProvider(LocalSheetDismiss provides dismissThen) { SheetWindowTheme {
-        Sheet(
-            visible = visible,
-            onDismissRequest = onDismissRequest,
-            modifier = modifier,
-            title = title,
-            actions = actions,
-            properties = SheetProperties(
-                // 退场结束那一刻 Salt 会重建内容、清空几何并重新量一次。量出来的锚点一换，
-                // 进行中的偏移会按旧进度被映射回去，退场看着是「收完又弹回原位」；而此时
-                // 状态已经判成隐藏，拖动、返回、点外部全部短路，抽屉就卡在那里。
-                // 保留内容与几何，退场走完不再重来
-                retainStateWhenHidden = true,
-                dismissOnClickOutside = dismissible,
-                dismissOnBackPress = dismissOnBackPress,
-                dismissOnCloseButtonClick = closeButton,
-                dragEnabled = dragEnabled,
-                // 下拉关窗跟着把手走：没有把手就不留「拖一下就关」这条路
-                dismissOnDrag = dragEnabled && dismissible,
-                detents = detents,
-                displayMode = displayMode,
-            ),
-        ) {
-            // Salt 和 M3 的 LocalContentColor 独立，M3 正文不能继承打开 Sheet 的组件颜色。
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                content()
+    CompositionLocalProvider(LocalSheetDismiss provides dismissThen) {
+        SheetWindowTheme {
+            Sheet(
+                visible = coordinatedVisibility.visible,
+                onDismissRequest = onDismissRequest,
+                modifier = modifier,
+                title = title,
+                actions = actions,
+                properties = SheetProperties(
+                    // 退场结束那一刻 Salt 会重建内容、清空几何并重新量一次。量出来的锚点一换，
+                    // 进行中的偏移会按旧进度被映射回去，退场看着是「收完又弹回原位」；而此时
+                    // 状态已经判成隐藏，拖动、返回、点外部全部短路，抽屉就卡在那里。
+                    // 只有仍在等待显示的调用保留 saveable 状态；真正关闭后交给 Salt 清理。
+                    retainStateWhenHidden = coordinatedVisibility.requested,
+                    dismissOnClickOutside = dismissible,
+                    dismissOnBackPress = dismissOnBackPress,
+                    dismissOnCloseButtonClick = closeButton,
+                    dragEnabled = dragEnabled,
+                    // 下拉关窗跟着把手走：没有把手就不留「拖一下就关」这条路
+                    dismissOnDrag = dragEnabled && dismissible,
+                    detents = detents,
+                    displayMode = displayMode,
+                ),
+            ) {
+                // Salt 和 M3 的 LocalContentColor 独立，M3 正文不能继承打开 Sheet 的组件颜色。
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    content()
+                }
             }
         }
-    } }
+    }
 }
