@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,8 +30,6 @@ import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
@@ -88,7 +85,7 @@ fun WorkspaceCwdPickerSheet(
     var area by remember(workspaceId, initialArea) { mutableStateOf(initialArea) }
     var path by remember(workspaceId, initialArea) { mutableStateOf("") }
     var selectedPaths by remember(workspaceId, initialFolders) { mutableStateOf(initialFolders) }
-    var defaultFolder by remember(workspaceId, currentCwd) { mutableStateOf(initialCwdAbsolute) }
+    var defaultFolder by remember(workspaceId, currentCwd) { mutableStateOf<String?>(initialCwdAbsolute) }
     var selecting by remember(workspaceId) { mutableStateOf(false) }
     var entries by remember(workspaceId) { mutableStateOf<List<WorkspaceFileEntry>>(emptyList()) }
     var loading by remember(workspaceId) { mutableStateOf(true) }
@@ -149,6 +146,8 @@ fun WorkspaceCwdPickerSheet(
             loading = false
         }
     }
+
+    val directories = remember(entries) { entries.filter { it.isDirectory } }
 
     SaltModalSheet(
         visible = visible,
@@ -222,7 +221,6 @@ fun WorkspaceCwdPickerSheet(
                     )
                 }
 
-                val directories = remember(entries) { entries.filter { it.isDirectory } }
                 items(directories, key = { "${area.name}:$it" }) { entry ->
                     val folder = areaFolderPath(entry.path)
                     WorkspaceFolderRow(

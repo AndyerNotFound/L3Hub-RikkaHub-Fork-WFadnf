@@ -92,7 +92,7 @@ internal fun WorkspacePathBar(
     path: String,
     canGoUp: Boolean,
     onGoUp: () -> Unit,
-    onCreateFolder: (() -> Unit?)? = null,
+    onCreateFolder: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
 ) {
