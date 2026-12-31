@@ -51,18 +51,21 @@ sealed class LocalToolOption {
 
     companion object {
         /** 全部本地工具，工具覆写的目录按这份清单枚举。 */
-        val all: List<LocalToolOption> = listOf(
-            JavascriptEngine,
-            TimeInfo,
-            Clipboard,
-            Tts,
-            AskUser,
-            ScreenTime,
-            Calendar,
-            ChartDisplay,
-            SubAgent,
-            PhoneUse,
-            Todo,
-        )
+        val all: List<LocalToolOption> by lazy {
+            // 单例会先初始化父类；不能在父类初始化时读取尚未赋值的 INSTANCE。
+            listOf(
+                JavascriptEngine,
+                TimeInfo,
+                Clipboard,
+                Tts,
+                AskUser,
+                ScreenTime,
+                Calendar,
+                ChartDisplay,
+                SubAgent,
+                PhoneUse,
+                Todo,
+            )
+        }
     }
 }

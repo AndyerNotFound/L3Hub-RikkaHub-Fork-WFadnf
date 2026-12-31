@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import me.rerere.rikkahub.data.ai.ChatRequestPreview
 import me.rerere.rikkahub.data.ai.ChatRequestPreviewTool
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -23,6 +24,23 @@ class ChatInjectionToolGroupsTest {
         preview = ChatRequestPreview(systemPrompt = "", tools = tools.toList(), injections = emptyList()),
         localOptions = emptyList(),
     )
+
+    @Test
+    fun bothCalendarToolsAppearUnderOneLocalOption() {
+        val query = ChatRequestPreviewTool(
+            name = "calendar_query",
+            description = "query events",
+            parameters = null,
+            instructions = "",
+        )
+        val create = query.copy(name = "calendar_create", description = "create an event")
+        val tools = listOf(query, create)
+        val cards = groupInjectionTools(
+            preview = ChatRequestPreview(systemPrompt = "", tools = tools, injections = emptyList()),
+            localOptions = LocalToolOption.all,
+        )
+        assertEquals(mapOf(LocalToolOption.Calendar to tools), cards)
+    }
 
     @Test
     fun sameServerNameDoesNotMergeCards() {
