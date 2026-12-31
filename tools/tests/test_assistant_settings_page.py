@@ -66,14 +66,20 @@ class AssistantSettingsPageTest(unittest.TestCase):
         self.assertIn('Assistant(Screen.AssistantSettings()),', fab_activity)
         self.assertNotIn('Assistant(Screen.Assistant),', fab_activity)
 
-    def test_unified_page_uses_sidebar_categories_and_eight_embedded_forms(self):
+    def test_unified_page_uses_rail_categories_and_eight_embedded_forms(self):
         source = (DETAIL / 'AssistantSettingsPage.kt').read_text(encoding='utf-8')
+        rail = (DETAIL / 'AssistantSettingsRail.kt').read_text(encoding='utf-8')
         self.assertIn('LargeFlexibleTopAppBar(', source)
         self.assertIn('R.string.assistant_page_title', source)
         self.assertIn('CardGroup(', source)
-        self.assertIn('AssistantSettingsTab.entries.forEach', source)
+        self.assertIn('AssistantSettingsRail(', source)
+        self.assertIn('ASSISTANT_RAIL_COLLAPSED_WIDTH', source)
+        self.assertIn('ASSISTANT_RAIL_COLLAPSED_WIDTH = 56.dp', rail)
+        self.assertIn('ASSISTANT_RAIL_EXPANDED_WIDTH = 236.dp', rail)
+        self.assertIn('AssistantSettingsTab.entries', rail)
+        self.assertIn('onSelectTab(tab)', rail)
         self.assertIn('selectedTab = tab', source)
-        self.assertIn('Box(modifier = Modifier.weight(1f).fillMaxSize())', source)
+        self.assertNotIn('.width(144.dp)', source)
         self.assertNotIn('PagerTabs(', source)
         self.assertNotIn('HorizontalPager(', source)
         self.assertIn('SaltModalSheet(', source)
