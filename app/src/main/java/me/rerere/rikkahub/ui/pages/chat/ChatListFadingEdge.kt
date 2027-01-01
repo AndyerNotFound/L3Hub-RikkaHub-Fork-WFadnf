@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 // 顶部渐隐：消息滚到标题栏下面时逐渐透明，从状态栏一直淡出到标题栏下沿之外，保证标题可读。
 // 让内容自己变透明而不是盖一层背景色，背景图和动态渐变背景才不会被盖住。
@@ -50,6 +51,7 @@ internal fun Modifier.messageFadingEdges(
     top: Dp,
     bottom: () -> Float,
     bottomOffset: () -> Float = { 0f },
+    pwdHeight: () -> Float = { 0f },
     scrimEndAlpha: Float = BottomScrimEndAlpha,
     chromeAlpha: () -> Float = { 1f },
 ): Modifier {
@@ -71,7 +73,11 @@ internal fun Modifier.messageFadingEdges(
                 }
                 // 遮罩带顶部贴 Dock 外壳顶边，底部落在键盘上沿，不跟着键盘藏到屏幕外。
                 val bottomEdge = (size.height - bottomOffset().coerceAtLeast(0f)).coerceAtLeast(0f)
-                val bottomHeight = (bottomEdge - bottom().coerceAtLeast(0f)).coerceIn(0f, bottomEdge)
+                val dockHeight = (bottomEdge - bottom().coerceAtLeast(0f)).coerceIn(0f, bottomEdge)
+                // 纯文字 PWD 没有底板。消息在它上方的一行内渐隐，之后沿用渐变末端的透明度。
+                val pwd = pwdHeight().coerceAtLeast(0f)
+                val fadeHeight = if (pwd > 0f) minOf(pwd, 24.dp.toPx()) else dockHeight
+                val bottomHeight = if (pwd > 0f) minOf(bottomEdge, dockHeight + pwd + fadeHeight) else dockHeight
                 val scrimEnd = scrimEndAlpha * chromeAlpha()
                 if (bottomHeight > 0f && scrimEnd > 0f) {
                     val bottomBrush = Brush.verticalGradient(
@@ -79,7 +85,7 @@ internal fun Modifier.messageFadingEdges(
                         0.4f to Color.Black.copy(alpha = 1f - 0.85f * scrimEnd),
                         1f to Color.Black.copy(alpha = 1f - scrimEnd),
                         startY = 0f,
-                        endY = bottomHeight,
+                        endY = fadeHeight,
                     )
                     translate(top = bottomEdge - bottomHeight) {
                         drawRect(

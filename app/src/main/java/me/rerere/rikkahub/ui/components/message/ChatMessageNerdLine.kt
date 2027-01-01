@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,13 +192,24 @@ fun ChatMessageNerdLine(
     }
 }
 
-/** 单条消息的兼容入口；会话统计行走 [ChatMessageNerdLine] 的多消息重载。 */
+/** 两行指标共用一个点击区域；多选或预览时不注册点击。 */
 @Composable
 fun ChatMessageNerdLine(
     message: UIMessage,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
-) = ChatMessageNerdLine(messages = listOf(message), modifier = modifier, color = color)
+    onClick: (() -> Unit)? = null,
+) {
+    val line = if (onClick == null) modifier else modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(8.dp))
+        .clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.usage_conversation),
+            onClick = onClick,
+        )
+    ChatMessageNerdLine(messages = listOf(message), modifier = line, color = color)
+}
 
 private fun Long.durationLabel(): String =
     if (this < 1000) "${this}ms" else "${(this / 1000f).toFixed(1)}s"

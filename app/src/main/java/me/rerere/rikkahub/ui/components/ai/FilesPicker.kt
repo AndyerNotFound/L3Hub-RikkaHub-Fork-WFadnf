@@ -80,7 +80,6 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.utils.formatNumber
-import me.rerere.workspace.WorkspaceShellStatus
 import org.koin.compose.koinInject
 
 // 顺序决定切换方向：往后是进入下一级，往前是返回
@@ -120,14 +119,8 @@ internal fun FilesPicker(
     val effectiveCwds = WorkspaceCwd.effectiveCwds(
         conversation.workspaceCwd, conversation.workspaceCwds, assistant.primaryWorkspaceId?.toString(),
     )
-    // 每个已绑定且 shell 就绪的工作区都有自己的工作目录入口
-    val cwdWorkspaces = remember(workspaces, assistant.allWorkspaceIds) {
-        val boundIds = assistant.allWorkspaceIds.map { it.toString() }.toSet()
-        workspaces.filter { workspace ->
-            workspace.id in boundIds && workspace.shellStatus == WorkspaceShellStatus.READY.name
-        }
-    }
-    var cwdWorkspaceId by remember { mutableStateOf<String?>(null) }
+    val cwdWorkspaces = rememberCwdWorkspaces(assistant, workspaces)
+    var cwdWorkspaceId by remember(conversation.id) { mutableStateOf<String?>(null) }
 
     var page by remember { mutableStateOf(FilesPickerPage.MAIN) }
     // 在子页面时，返回键回到上一级而不是关闭 sheet
@@ -269,11 +262,12 @@ internal fun FilesPicker(
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
                                         Text(
-                                            text = buildWorkspaceFolderSummary(
-                                                bindings = conversation.workspaceFolderBindings[workspace.id].orEmpty(),
-                                                relativeCwd = effectiveCwds[workspace.id],
-                                                workspaceDir = workspace.workspaceDir(),
-                                                displayPath = { absolute -> workspace.displayPath(absolute) },
+                                            text = WorkspaceFolderBinding.summary(
+                                                selectedFolderCount = conversation.workspaceFolderBindings[workspace.id]
+                                                    .orEmpty().size,
+                                                defaultPath = effectiveCwds[workspace.id]?.let { cwd ->
+                                                    WorkspaceFolderBinding.displayDefaultPath(workspace, cwd)
+                                                },
                                                 rootLabel = stringResource(R.string.workspace_cwd_root),
                                                 noSelectionLabel = stringResource(R.string.workspace_cwd_no_default),
                                                 noDefaultLabel = stringResource(R.string.workspace_cwd_no_default),
@@ -381,24 +375,12 @@ internal fun FilesPicker(
         }
     }
 
-    val cwdWorkspace = cwdWorkspaceId?.let { id -> cwdWorkspaces.find { it.id == id } }
-    WorkspaceCwdPickerSheet(
-        visible = cwdWorkspace != null,
-        workspaceId = cwdWorkspace?.id.orEmpty(),
-        workspaceDir = cwdWorkspace?.workspaceDir().orEmpty(),
-        displayWorkspaceDir = cwdWorkspace?.displayWorkspaceDir().orEmpty(),
-        currentCwd = cwdWorkspace?.let { effectiveCwds[it.id] },
-        pathMaskEnabled = cwdWorkspace?.pathMaskEnabled == true,
-        selectedFolders = cwdWorkspace?.let { conversation.workspaceFolderBindings[it.id].orEmpty() }.orEmpty(),
-        onSelectFolders = { folders, defaultAbsoluteFolder ->
-            cwdWorkspace?.let { workspace ->
-                val defaultCwdRelative = WorkspaceFolderBinding.defaultCwdRelative(
-                    workspace.workspaceDir(),
-                    defaultAbsoluteFolder,
-                )
-                onUpdateWorkspaceFolders(Uuid.parse(workspace.id), folders, defaultCwdRelative)
-            }
-        },
+    ConversationCwdPickerSheet(
+        workspaceId = cwdWorkspaceId,
+        workspaces = cwdWorkspaces,
+        effectiveCwds = effectiveCwds,
+        folderBindings = conversation.workspaceFolderBindings,
+        onUpdateWorkspaceFolders = onUpdateWorkspaceFolders,
         onDismiss = { cwdWorkspaceId = null },
     )
 
@@ -617,28 +599,6 @@ private fun ContextUsageRing(fraction: Float) {
         color = contextUsageColor(fraction),
         strokeWidth = 3.dp,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    )
-}
-
-@Composable
-private fun buildWorkspaceFolderSummary(
-    bindings: Set<String>,
-    relativeCwd: String?,
-    workspaceDir: String,
-    displayPath: (String) -> String,
-    rootLabel: String,
-    noSelectionLabel: String,
-    noDefaultLabel: String,
-): String {
-    val defaultPath = relativeCwd?.let { cwd ->
-        displayPath(WorkspaceCwd.absolute(workspaceDir, cwd))
-    }
-    return WorkspaceFolderBinding.summary(
-        selectedFolderCount = bindings.size,
-        defaultPath = defaultPath,
-        rootLabel = rootLabel,
-        noSelectionLabel = noSelectionLabel,
-        noDefaultLabel = noDefaultLabel,
     )
 }
 

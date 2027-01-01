@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -64,10 +66,11 @@ import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
-import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
 import me.rerere.rikkahub.ui.theme.LocalFullWidthComponents
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPaddingValue
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
+import me.rerere.rikkahub.ui.theme.rememberRevealEnter
+import me.rerere.rikkahub.ui.theme.rememberRevealExit
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.utils.formatCost
@@ -80,26 +83,46 @@ private val DashboardMaxHeight = 280.dp
 /** 折叠条右侧的余额最多占多宽，再长就在这一格里省略 */
 private val BalanceCellMaxWidth = 120.dp
 
+internal enum class ChatQuotaView { Hidden, Summary, Expanded }
+
+/** 只有生成时自动露出摘要；主动点开时，渠道限额和会话用量任一可用即可。 */
+internal fun chatQuotaView(
+    hasProvider: Boolean,
+    hasUsage: Boolean,
+    running: Boolean,
+    expanded: Boolean,
+    obscured: Boolean,
+): ChatQuotaView = when {
+    obscured -> ChatQuotaView.Hidden
+    expanded && (hasProvider || hasUsage) -> ChatQuotaView.Expanded
+    hasProvider && running -> ChatQuotaView.Summary
+    else -> ChatQuotaView.Hidden
+}
+
 /** 整张卡片从顶栏下沿滑入，只有内部详情区做高度动画。 */
 @Composable
 internal fun ChatQuotaStrip(
     provider: ProviderSetting?,
-    expanded: Boolean,
+    dashboard: Transition<ChatQuotaView>,
     onToggle: () -> Unit,
-    obscured: Boolean,
     running: Boolean,
     displaySetting: DisplaySetting,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     usageContent: (@Composable () -> Unit)? = null,
     data: ChatQuotaStripData = if (provider != null) {
-        rememberChatQuotaStripData(provider, enabled = (running || expanded) && !obscured)
+        rememberChatQuotaStripData(provider, enabled = dashboard.targetState != ChatQuotaView.Hidden)
     } else ChatQuotaStripData(),
 ) {
     val slideSpec = rememberSlideSpec<IntOffset>()
     val effectsSpec = rememberEffectsSpec<Float>()
-    MotionExpandCollapse(
-        visible = !obscured && ((provider != null && running) || (expanded && usageContent != null)),
+    val expanded = dashboard.targetState == ChatQuotaView.Expanded
+    val rotation by dashboard.animateFloat(
+        transitionSpec = { rememberSpatialSpec() },
+        label = "ChatQuotaStripChevron",
+    ) { if (it == ChatQuotaView.Expanded) 180f else 0f }
+    dashboard.AnimatedVisibility(
+        visible = { it != ChatQuotaView.Hidden },
         // 裁切在 Scaffold 的内容边界内，不让卡片滑过透明顶栏。
         modifier = modifier.clipToBounds(),
         enter = slideInVertically(slideSpec) { -it } + fadeIn(effectsSpec),
@@ -136,14 +159,8 @@ internal fun ChatQuotaStrip(
                 ),
         ) {
             if (provider != null) {
-                QuotaSummary(provider, data, expanded, onToggle)
+                QuotaSummary(provider, data, expanded, rotation, onToggle)
             } else {
-                // 与 QuotaSummary 的箭头同一套动画：折叠朝下、展开朝上。
-                val rotation by animateFloatAsState(
-                    targetValue = if (expanded) 180f else 0f,
-                    animationSpec = rememberSpatialSpec(),
-                    label = "ChatUsageHeaderChevron",
-                )
                 Row(
                     Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -159,7 +176,11 @@ internal fun ChatQuotaStrip(
                     )
                 }
             }
-            MotionExpandCollapse(visible = expanded) {
+            dashboard.AnimatedVisibility(
+                visible = { it == ChatQuotaView.Expanded },
+                enter = rememberRevealEnter(),
+                exit = rememberRevealExit(),
+            ) {
                 // 共用一个滚动区，详情不参与消息列表的避让高度。
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -194,6 +215,7 @@ private fun QuotaSummary(
     provider: ProviderSetting,
     data: ChatQuotaStripData,
     expanded: Boolean,
+    rotation: Float,
     onToggle: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -273,12 +295,6 @@ private fun QuotaSummary(
         lockState != null -> stringResource(R.string.setting_provider_guard_lock_none)
         else -> stringResource(R.string.chat_quota_bar_empty)
     }
-
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = rememberSpatialSpec(),
-        label = "ChatQuotaStripChevron",
-    )
 
     Row(
         modifier = Modifier

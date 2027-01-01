@@ -176,6 +176,7 @@ fun ChatMessage(
     onContinue: (() -> Unit)? = null,
     selected: Boolean = false,
     avatarNavigationEnabled: Boolean = false,
+    onShowUsage: (() -> Unit)? = null,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
@@ -492,6 +493,7 @@ fun ChatMessage(
         ) {
             ChatMessageNerdLine(
                 message = message,
+                onClick = onShowUsage,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
         }

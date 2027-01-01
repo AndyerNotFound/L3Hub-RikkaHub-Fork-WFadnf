@@ -27,10 +27,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.sheet.SheetDetent
 import com.moriafly.salt.ui.sheet.SheetDisplayMode
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -46,8 +49,56 @@ import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.ui.components.SaltModalSheet
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspacePaths
+import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
+
+/** 跟随会话绑定顺序（主工作区在前），避免工作区更新时间变化时点错行。 */
+@Composable
+internal fun rememberCwdWorkspaces(assistant: Assistant, workspaces: List<WorkspaceEntity>): List<WorkspaceEntity> {
+    val ids = assistant.allWorkspaceIds.map { it.toString() }
+    return remember(workspaces, ids) {
+        if (ids.isEmpty()) return@remember emptyList()
+        val byId = workspaces.associateBy { it.id }
+        ids.mapNotNull { id -> byId[id]?.takeIf { it.shellStatus == WorkspaceShellStatus.READY.name } }
+    }
+}
+
+/** Dock 与附件面板使用同一份会话目录和同一条保存路径。 */
+@Composable
+internal fun ConversationCwdPickerSheet(
+    workspaceId: String?,
+    workspaces: List<WorkspaceEntity>,
+    effectiveCwds: Map<String, String>,
+    folderBindings: Map<String, Set<String>>,
+    onUpdateWorkspaceFolders: (Uuid, Set<String>, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val workspace = workspaceId?.let { id -> workspaces.find { it.id == id } }
+    if (workspaceId != null && workspace == null) {
+        // 解绑或失去就绪状态后清除请求，避免工作区恢复时自动重开。
+        LaunchedEffect(workspaceId) { onDismiss() }
+    }
+    WorkspaceCwdPickerSheet(
+        visible = workspace != null,
+        workspaceId = workspace?.id.orEmpty(),
+        workspaceDir = workspace?.workspaceDir().orEmpty(),
+        displayWorkspaceDir = workspace?.displayWorkspaceDir().orEmpty(),
+        currentCwd = workspace?.let { effectiveCwds[it.id] },
+        pathMaskEnabled = workspace?.pathMaskEnabled == true,
+        selectedFolders = workspace?.let { folderBindings[it.id] }.orEmpty(),
+        onSelectFolders = { folders, defaultAbsoluteFolder ->
+            if (workspace != null) {
+                val relative = WorkspaceFolderBinding.defaultCwdRelative(
+                    workspace.workspaceDir(),
+                    defaultAbsoluteFolder,
+                )
+                onUpdateWorkspaceFolders(Uuid.parse(workspace.id), folders, relative)
+            }
+        },
+        onDismiss = onDismiss,
+    )
+}
 
 /**
  * 会话工作区目录选择器。
@@ -91,7 +142,7 @@ fun WorkspaceCwdPickerSheet(
     var loading by remember(workspaceId) { mutableStateOf(true) }
     var loadFailed by remember(workspaceId) { mutableStateOf(false) }
     var truncated by remember(workspaceId) { mutableStateOf(false) }
-    BackHandler(enabled = selecting) { selecting = false }
+    BackHandler(enabled = visible && selecting) { selecting = false }
 
     fun areaFolderPath(entryPath: String): String =
         when (area) {
@@ -123,7 +174,8 @@ fun WorkspaceCwdPickerSheet(
         selectedPaths = selectedPaths + folder
     }
 
-    LaunchedEffect(workspaceId, area, path) {
+    LaunchedEffect(visible, workspaceId, area, path) {
+        if (!visible) return@LaunchedEffect
         loading = true
         loadFailed = false
         truncated = false

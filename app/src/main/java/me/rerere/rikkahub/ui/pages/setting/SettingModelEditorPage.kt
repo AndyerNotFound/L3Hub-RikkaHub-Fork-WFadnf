@@ -47,7 +47,6 @@ import kotlin.uuid.Uuid
 import me.rerere.ai.provider.DEFAULT_MAX_OUTPUT_TOKENS
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.availableKeys
@@ -59,7 +58,6 @@ import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.Package01
 import me.rerere.hugeicons.stroke.ScanText
 import me.rerere.hugeicons.stroke.Settings03
-import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.applyContextMaxPreset
@@ -70,9 +68,6 @@ import me.rerere.rikkahub.ui.components.ui.ActionMenuOverlay
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
-import me.rerere.rikkahub.ui.components.ui.ConnectedMultiChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.NumberDraftField
 import me.rerere.rikkahub.ui.components.ui.PagerTab
@@ -84,6 +79,7 @@ import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomBodies
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
+import me.rerere.rikkahub.ui.pages.setting.components.ModelOptionCard
 import me.rerere.rikkahub.ui.pages.setting.components.PriceRuleSettings
 import me.rerere.rikkahub.ui.pages.setting.components.PricingInput
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
@@ -227,7 +223,9 @@ private fun ModelSettingsForm(
     parentProvider: ProviderSetting? = null,
     modifier: Modifier = Modifier,
 ) {
-    ModelSettingsPagerForm(model, onModelChange, isEdit, parentProvider, modifier)
+    ModelEditorMenuHost(modifier) { formModifier ->
+        ModelSettingsPagerForm(model, onModelChange, isEdit, parentProvider, formModifier)
+    }
 }
 
 /** 标签 + 翻页在所有窗口尺寸下共用。 */
@@ -261,13 +259,16 @@ private fun ModelSettingsPagerForm(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        ModelIdentityFields(
+                        ModelIdentityFields(model, onModelChange, isEdit)
+                        ModelOptionCard(
                             model = model,
-                            onModelChange = onModelChange,
-                            isEdit = isEdit,
                             allowOcr = parentProvider.supportsOcrModels(),
+                            onModelChange = onModelChange,
                         )
-                        ModelBasicOptions(model, onModelChange)
+                        if (model.type == ModelType.CHAT) {
+                            ModelOcrHelperSetting(model, onModelChange)
+                            ModelContextMaxSettings(model, onModelChange)
+                        }
                     }
                 }
 
@@ -312,13 +313,12 @@ private fun ModelSettingsPagerForm(
     }
 }
 
-/** 模型身份：ID、名称、类型，在基础标签页顶部编辑。 */
+/** 模型身份：ID 和显示名称。 */
 @Composable
 private fun ModelIdentityFields(
     model: Model,
     onModelChange: (Model) -> Unit,
     isEdit: Boolean,
-    allowOcr: Boolean = true,
 ) {
     fun setModelId(id: String) {
         val inputModality = ModelRegistry.MODEL_INPUT_MODALITIES.getData(id)
@@ -366,52 +366,6 @@ private fun ModelIdentityFields(
             }
         }
     )
-
-    ModelTypeSelector(
-        selectedType = model.type,
-        allowOcr = allowOcr,
-        onTypeSelected = {
-            onModelChange(model.copy(type = it))
-        }
-    )
-}
-
-/** 基础设置里除身份以外的部分：模态、能力、OCR 辅助模型、上下文门限 */
-@Composable
-private fun ModelBasicOptions(
-    model: Model,
-    onModelChange: (Model) -> Unit,
-) {
-    ModelModalitySelector(
-        model = model,
-        inputModalities = model.inputModalities,
-        onUpdateInputModalities = {
-            onModelChange(model.copy(inputModalities = it))
-        },
-        outputModalities = model.outputModalities,
-        onUpdateOutputModalities = {
-            onModelChange(model.copy(outputModalities = it))
-        }
-    )
-
-    if (model.type == ModelType.CHAT) {
-        ModalAbilitySelector(
-            abilities = model.abilities,
-            onUpdateAbilities = {
-                onModelChange(model.copy(abilities = it))
-            }
-        )
-
-        ModelOcrHelperSetting(
-            model = model,
-            onModelChange = onModelChange,
-        )
-
-        ModelContextMaxSettings(
-            model = model,
-            onModelChange = onModelChange,
-        )
-    }
 }
 
 /**
@@ -600,109 +554,6 @@ private fun CardGroupScope.pricingItem(
         PricingInput(value = value, unit = unit, modelKey = modelKey, onValueChange = onValueChange)
     },
 )
-
-@Composable
-private fun ModelTypeSelector(
-    selectedType: ModelType,
-    onTypeSelected: (ModelType) -> Unit,
-    allowOcr: Boolean = true,
-) {
-    Text(
-        stringResource(R.string.setting_provider_page_model_type),
-        style = MaterialTheme.typography.titleSmall
-    )
-    ConnectedChoiceButtons(
-        options = ModelType.entries.filter { allowOcr || it != ModelType.OCR },
-        selected = selectedType,
-        onSelect = onTypeSelected,
-    ) { type, selected ->
-        ConnectedChoiceLabel(
-            text = stringResource(
-                when (type) {
-                    ModelType.CHAT -> R.string.setting_provider_page_chat_model
-                    ModelType.EMBEDDING -> R.string.setting_provider_page_embedding_model
-                    ModelType.IMAGE -> R.string.setting_provider_page_image_model
-                    ModelType.OCR -> R.string.setting_provider_page_ocr_model
-                }
-            ),
-            selected = selected,
-        )
-    }
-}
-
-@Composable
-private fun ModelModalitySelector(
-    model: Model,
-    inputModalities: List<Modality>,
-    onUpdateInputModalities: (List<Modality>) -> Unit,
-    outputModalities: List<Modality>,
-    onUpdateOutputModalities: (List<Modality>) -> Unit
-) {
-    if (model.type == ModelType.CHAT) {
-        ModalityButtons(R.string.setting_provider_page_input_modality, inputModalities, onUpdateInputModalities)
-        ModalityButtons(R.string.setting_provider_page_output_modality, outputModalities, onUpdateOutputModalities)
-    }
-}
-
-@Composable
-private fun ModalityButtons(
-    @StringRes title: Int,
-    modalities: List<Modality>,
-    onUpdate: (List<Modality>) -> Unit,
-) {
-    Text(
-        stringResource(title),
-        style = MaterialTheme.typography.titleSmall
-    )
-    ConnectedMultiChoiceButtons(
-        options = Modality.entries,
-        selected = modalities,
-        onToggle = { modality, checked ->
-            onUpdate(if (checked) modalities + modality else modalities - modality)
-        },
-    ) { modality, selected ->
-        ConnectedChoiceLabel(
-            text = stringResource(
-                when (modality) {
-                    Modality.TEXT -> R.string.setting_provider_page_text
-                    Modality.IMAGE -> R.string.setting_provider_page_image
-                    Modality.VIDEO -> R.string.video
-                    Modality.AUDIO -> R.string.audio
-                }
-            ),
-            selected = selected,
-        )
-    }
-}
-
-@Composable
-fun ModalAbilitySelector(
-    abilities: List<ModelAbility>,
-    onUpdateAbilities: (List<ModelAbility>) -> Unit
-) {
-    Text(
-        stringResource(R.string.setting_provider_page_abilities),
-        style = MaterialTheme.typography.titleSmall
-    )
-    ConnectedMultiChoiceButtons(
-        options = ModelAbility.entries,
-        selected = abilities,
-        onToggle = { ability, checked ->
-            onUpdateAbilities(if (checked) abilities + ability else abilities - ability)
-        },
-    ) { ability, selected ->
-        ConnectedChoiceLabel(
-            text = stringResource(
-                when (ability) {
-                    ModelAbility.TOOL -> R.string.setting_provider_page_tool
-                    ModelAbility.REASONING -> R.string.setting_provider_page_reasoning
-                }
-            ),
-            selected = selected,
-            icon = HugeIcons.Tick01,
-        )
-    }
-}
 
 @Composable
 private fun ModelContextMaxSettings(
@@ -954,17 +805,24 @@ private fun ProviderOverrideSettings(
     }
 }
 
-// 覆写面板和主页面不在同一窗口，选单要在面板内、滚动表单和操作栏之上绘制。
 @Composable
 private fun ProviderOverrideSheetContent(content: @Composable ColumnScope.() -> Unit) {
+    ModelEditorMenuHost(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) { modifier ->
+        Column(
+            modifier = modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+    }
+}
+
+// 编辑面板和供应商覆写面板各有独立窗口，选单要在各自的滚动表单之上绘制。
+@Composable
+internal fun ModelEditorMenuHost(modifier: Modifier, content: @Composable (Modifier) -> Unit) {
     val host = rememberActionMenuHost()
-    Box(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
+    Box(modifier) {
         CompositionLocalProvider(LocalActionMenuHost provides host) {
-            Column(
-                modifier = Modifier.fillMaxSize().actionMenuBackdrop(host).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
+            content(Modifier.fillMaxSize().actionMenuBackdrop(host))
         }
         ActionMenuOverlay(host)
     }

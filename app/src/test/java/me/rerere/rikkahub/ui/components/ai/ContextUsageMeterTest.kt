@@ -1,21 +1,35 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.unit.dp
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.message.conversationNerdStats
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.pages.chat.ChatStatus
+import me.rerere.rikkahub.ui.pages.chat.TopBar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +51,8 @@ class ContextUsageMeterTest {
             MaterialTheme {
                 ChatUsageButton(
                     usage = FabUsage(input = 250, limit = 1000, running = false),
-                    expanded = false,
+                    visible = true,
+                    dashboard = updateTransition(ChatQuotaView.Hidden),
                     onToggle = { taps++ },
                     onShowStats = { holds++ },
                 )
@@ -59,10 +74,68 @@ class ContextUsageMeterTest {
         val title = RuntimeEnvironment.getApplication().getString(R.string.usage_conversation)
         compose.setContent {
             MaterialTheme {
-                ChatUsageButton(usage = null, expanded = false, onToggle = {}, onShowStats = {})
+                ChatUsageButton(
+                    usage = null,
+                    visible = true,
+                    dashboard = updateTransition(ChatQuotaView.Hidden),
+                    onToggle = {},
+                    onShowStats = {},
+                )
             }
         }
         compose.onNodeWithContentDescription(title).assertExists()
+    }
+
+    @Test
+    fun `a narrow title yields space to the usage action and recovers it on exit`() {
+        val visible = mutableStateOf(false)
+        val title = "Long conversation title ".repeat(5)
+        val settings = Settings.dummy()
+        compose.setContent {
+            CompositionLocalProvider(LocalSettings provides settings) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp)) {
+                        TopBar(
+                            conversationTitle = title,
+                            subtitle = "Subtitle",
+                            status = ChatStatus.Done,
+                            hasMessages = true,
+                            onShowFolderPicker = {},
+                            onExport = {},
+                            onDelete = {},
+                            onToggleDetails = {},
+                            usageAction = {
+                                ChatUsageButton(
+                                    usage = FabUsage(input = 100, limit = 100, running = false),
+                                    visible = visible.value,
+                                    dashboard = updateTransition(ChatQuotaView.Hidden),
+                                    onToggle = {},
+                                    onShowStats = {},
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        fun titleEnd() = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.right
+        val clock = compose.mainClock
+        val full = titleEnd()
+        clock.autoAdvance = false
+        compose.runOnIdle { visible.value = true }
+        clock.advanceTimeBy(96)
+        val entering = titleEnd()
+        clock.advanceTimeBy(600)
+        val compact = titleEnd()
+        assertTrue(compact < entering && entering < full)
+        assertTrue(compact <= compose.onNodeWithText("100%").fetchSemanticsNode().boundsInRoot.left)
+        compose.runOnIdle { visible.value = false }
+        clock.advanceTimeBy(96)
+        val leaving = titleEnd()
+        assertTrue(compact < leaving && leaving < full)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1) // Only the title is actionable.
+        clock.advanceTimeBy(600)
+        assertEquals(full, titleEnd(), 1f)
     }
 
     private val usage = TokenUsage(promptTokens = 250, completionTokens = 128, cachedTokens = 100)

@@ -51,7 +51,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -110,6 +112,7 @@ import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.getChatModelOf
+import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
@@ -118,6 +121,7 @@ import me.rerere.rikkahub.ui.components.dock.LocalDock
 import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.message.ContextInjectionReceipt
+import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
 import me.rerere.rikkahub.ui.hooks.ImeLazyListAutoScroller
@@ -133,6 +137,7 @@ import me.rerere.rikkahub.ui.theme.fullWidthHorizontalInset
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFastSpatialSpec
 import me.rerere.rikkahub.ui.theme.rememberSlideSpec
+import me.rerere.ui.components.SaltModalSheet
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.uuid.Uuid
@@ -195,6 +200,7 @@ internal fun ChatList(
     chromeFraction: Float,
     innerPadding: PaddingValues,
     imeInsets: WindowInsets,
+    pwdHeight: () -> Float,
     // 直接收 State 而不是读好的值：会话每个 token 都会换一份，页面那一层读了它
     // 就会跟着整页重组。把读取留在列表自己的作用域里，流式输出只重组列表。
     conversationState: State<Conversation>,
@@ -252,6 +258,7 @@ internal fun ChatList(
         remember(conversationState.value) { mutableStateOf(conversationState.value) }
     } else null
     val displayedState = archivePreview ?: conversationState
+    var showUsageSheet by remember(conversationId) { mutableStateOf(false) }
     val currentConversationState by rememberUpdatedState(displayedState)
     val layoutDirection = LocalLayoutDirection.current
     val layoutDirectionSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
@@ -275,7 +282,9 @@ internal fun ChatList(
                     onShareStart = { if (currentView == ChatPageView.Reading) currentOnViewChange(ChatPageView.Messages) },
                     innerPadding = innerPadding,
                     imeInsets = imeInsets,
+                    pwdHeight = pwdHeight,
                     conversationState = displayedState,
+                    onShowUsage = { showUsageSheet = true },
                     state = state,
                     scrollAnchor = scrollAnchor,
                     loading = loading,
@@ -348,6 +357,24 @@ internal fun ChatList(
             }
         }
     }
+
+    // 抽屉跟随当前会话，不随懒列表项回收；归档会话按正在预览的分支统计。
+    SaltModalSheet(
+        visible = showUsageSheet,
+        onDismissRequest = { showUsageSheet = false },
+        title = stringResource(R.string.chat_message_usage_title),
+    ) {
+        val conversation = displayedState.value
+        ConversationUsageDetails(
+            conversation = conversation,
+            inputLimit = settings.getChatModelOf(conversation)?.inputTokenLimit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        )
+    }
 }
 
 @Composable
@@ -355,8 +382,10 @@ private fun ChatListNormal(
     onUserScroll: () -> Unit,
     chromeFraction: Float,
     onShareStart: () -> Unit,
+    onShowUsage: () -> Unit,
     innerPadding: PaddingValues,
     imeInsets: WindowInsets,
+    pwdHeight: () -> Float,
     conversationState: State<Conversation>,
     state: LazyListState,
     scrollAnchor: ChatScrollAnchorState,
@@ -601,12 +630,14 @@ private fun ChatListNormal(
                                 val dockTop = if (bounds.height > 0f) {
                                     bounds.top - listOffset.y
                                 } else {
-                                    // 外壳尚未测量时，按扣除键盘高度后的输入栏占位回退。
-                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
+                                    // 占位已含 PWD，渐隐层会单独算它，回退时不重复扣高。
+                                    val barHeight = (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
+                                    listHeightPx.toFloat() - barHeight + pwdHeight()
                                 }
                                 dockTop.coerceIn(0f, listHeightPx.toFloat())
                             },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
+                            pwdHeight = pwdHeight,
                             chromeAlpha = { chromeFraction },
                         )
                     )
@@ -696,6 +727,7 @@ private fun ChatListNormal(
                                         // 确认导出后集合仍保留；退出多选就应立即恢复角色描边。
                                         selected = selectionState.selecting && node.id in selectedItems,
                                         avatarNavigationEnabled = !selectionState.selecting,
+                                        onShowUsage = onShowUsage.takeUnless { selectionState.selecting },
                                         // 每帧重新 snapshotModel 会造出一个新对象，ChatMessage 就没法跳过
                                         model = remember(shownNode) {
                                             shownNode.currentMessage.modelId?.let(modelById::get)

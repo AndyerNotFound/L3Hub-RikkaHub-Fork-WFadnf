@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -93,6 +94,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.FloatingBarItem
 import me.rerere.rikkahub.data.model.GuidanceMode
 import me.rerere.rikkahub.data.model.TodoItem
+import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.data.model.lastContextUsage
@@ -103,6 +105,9 @@ import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.ChatUsageButton
+import me.rerere.rikkahub.ui.components.ai.ChatWorkspacePwd
+import me.rerere.rikkahub.ui.components.ai.ConversationCwdPickerSheet
+import me.rerere.rikkahub.ui.components.ai.rememberCwdWorkspaces
 import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
 import me.rerere.rikkahub.ui.components.ai.FabUsage
 import me.rerere.rikkahub.ui.components.ai.GenerationSpeedRow
@@ -110,6 +115,8 @@ import me.rerere.rikkahub.ui.components.ai.LocalFabUsage
 import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
+import me.rerere.rikkahub.ui.components.ai.ChatQuotaView
+import me.rerere.rikkahub.ui.components.ai.chatQuotaView
 import me.rerere.rikkahub.ui.components.ai.QueuedNoticeOverlay
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
@@ -350,8 +357,15 @@ private fun ChatPageContent(
     }
     val openAskUserSheet: (String) -> Unit = { askUserSheetCallId = it }
 
-    val workspaceCwds by remember(state.conversationState) {
-        derivedStateOf { state.conversationState.value.workspaceCwds }
+    val primaryWorkspaceId = state.assistant.primaryWorkspaceId?.toString()
+    val workspaceCwds by remember(state.conversationState, primaryWorkspaceId) {
+        derivedStateOf {
+            val conversation = state.conversationState.value
+            WorkspaceCwd.effectiveCwds(conversation.workspaceCwd, conversation.workspaceCwds, primaryWorkspaceId)
+        }
+    }
+    val workspaceFolderBindings by remember(state.conversationState) {
+        derivedStateOf { state.conversationState.value.workspaceFolderBindings }
     }
     val customSystemPrompt by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.customSystemPrompt }
@@ -442,6 +456,9 @@ private fun ChatPageContent(
     // 详情面板要显示工作区名字和路径，跟着仓库的列表数据走
     val workspaces by remember(workspaceRepository) { workspaceRepository.listFlow() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val cwdWorkspaces = rememberCwdWorkspaces(state.assistant, workspaces)
+    var cwdWorkspaceId by remember(state.conversationId, canWrite) { mutableStateOf<String?>(null) }
+    var pwdHeightPx by remember(state.conversationId, cwdWorkspaces.isEmpty()) { mutableIntStateOf(0) }
     // 更多功能「终端」槽位只列当前会话真正绑定、且允许命令行的本地工作区
     val terminalWorkspaces = remember(state.assistant.allWorkspaceIds, workspaces) {
         val boundIds = state.assistant.allWorkspaceIds.map { it.toString() }.toSet()
@@ -601,8 +618,20 @@ private fun ChatPageContent(
             running = generating,
         )
     } else null
-    // 顶栏按钮和限额折叠条共用同一个看板开关；两个数据源都没有时不打开。
-    val quotaModal = quotaExpanded && (quotaProvider != null || fabUsage != null)
+    // 按钮、摘要和展开区共用一次转场；遮罩只跟随可见的展开态，不拦截退场后的点击。
+    val hasDashboard = quotaProvider != null || fabUsage != null
+    val dashboard = updateTransition(
+        targetState = chatQuotaView(
+            hasProvider = quotaProvider != null,
+            hasUsage = fabUsage != null,
+            running = generating,
+            expanded = quotaExpanded,
+            obscured = detailsOverlayVisible || showApprovals || view != ChatPageView.Messages,
+        ),
+        label = "ChatUsageDashboard",
+    )
+    val quotaModal = dashboard.targetState == ChatQuotaView.Expanded
+    val toggleDashboard = { quotaExpanded = !quotaExpanded }
 
     fun dismissFiles() {
         showFilesSheet = false
@@ -749,6 +778,20 @@ private fun ChatPageContent(
             settings = state.setting,
             assistant = state.assistant,
             chatModel = state.currentChatModel,
+            workspacePwd = {
+                key(state.conversationId) {
+                    ChatWorkspacePwd(
+                        workspaces = cwdWorkspaces,
+                        effectiveCwds = workspaceCwds,
+                        onSelect = { id ->
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            cwdWorkspaceId = id
+                        },
+                        modifier = Modifier.onSizeChanged { pwdHeightPx = it.height },
+                    )
+                }
+            },
             todos = todos,
             onTodosChange = state.vm::updateTodos,
             pendingAskUser = pendingAskUserSummaries,
@@ -925,14 +968,13 @@ private fun ChatPageContent(
                             showDetails = true
                         },
                         usageAction = {
-                            if (quotaProvider != null || fabUsage != null) {
-                                ChatUsageButton(
-                                    usage = fabUsage,
-                                    expanded = quotaExpanded,
-                                    onToggle = { quotaExpanded = !quotaExpanded },
-                                    onShowStats = { state.navController.navigate(Screen.Stats) },
-                                )
-                            }
+                            ChatUsageButton(
+                                usage = fabUsage,
+                                visible = hasDashboard && view == ChatPageView.Messages,
+                                dashboard = dashboard,
+                                onToggle = toggleDashboard,
+                                onShowStats = { state.navController.navigate(Screen.Stats) },
+                            )
                         },
                     )
                 }
@@ -980,7 +1022,8 @@ private fun ChatPageContent(
                     ),
             ) {
                 val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
-                val showNotices = canWrite && !detailsOverlayVisible && !quotaModal && queuedNotices.isNotEmpty()
+                val showingDashboard = quotaModal || dashboard.currentState == ChatQuotaView.Expanded
+                val showNotices = canWrite && !detailsOverlayVisible && !showingDashboard && queuedNotices.isNotEmpty()
                 // 配额和通知浮在列表上方，只让首项避让它们，不移动消息滚动锚点。
                 var overlayHeight by remember(state.conversationId, quotaProvider?.id, showNotices) { mutableIntStateOf(0) }
                 val injectionMessages: @Composable () -> Unit = {
@@ -1019,6 +1062,7 @@ private fun ChatPageContent(
                         chromeFraction = fraction,
                         innerPadding = innerPadding,
                         imeInsets = imeInsets,
+                        pwdHeight = { if (hasComposerBar) pwdHeightPx * (1f - editorProgress) else 0f },
                         conversationState = state.conversationState,
                         state = state.chatListState,
                         previewListState = previewListState,
@@ -1115,7 +1159,7 @@ private fun ChatPageContent(
                     )
                 }
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
-                if (showChrome && messagesVisible && (quotaProvider != null || (fabUsage != null && quotaExpanded) || showNotices)) {
+                if (showChrome && messagesVisible && (hasDashboard || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
                             BackHandler { quotaExpanded = false }
@@ -1128,15 +1172,14 @@ private fun ChatPageContent(
                         Column(
                             Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds()
                                 .readingBar(fraction, top = true)
-                                .onSizeChanged { if (!quotaModal) overlayHeight = it.height },
+                                .onSizeChanged { if (!showingDashboard) overlayHeight = it.height },
                         ) {
-                            if (quotaProvider != null || fabUsage != null) {
+                            if (hasDashboard) {
                                 key(quotaProvider?.id) {
                                     ChatQuotaStrip(
                                         provider = quotaProvider,
-                                        expanded = quotaExpanded,
-                                        onToggle = { quotaExpanded = !quotaExpanded },
-                                        obscured = detailsOverlayVisible,
+                                        dashboard = dashboard,
+                                        onToggle = toggleDashboard,
                                         running = generating,
                                         displaySetting = state.setting.displaySetting,
                                         hazeState = overlayHazeState,
@@ -1324,6 +1367,14 @@ private fun ChatPageContent(
         )
 
         key(state.conversationId) {
+            ConversationCwdPickerSheet(
+                workspaceId = cwdWorkspaceId,
+                workspaces = cwdWorkspaces,
+                effectiveCwds = workspaceCwds,
+                folderBindings = workspaceFolderBindings,
+                onUpdateWorkspaceFolders = state.vm::updateWorkspaceFolders,
+                onDismiss = { cwdWorkspaceId = null },
+            )
             ChatTerminalSheet(
                 visible = showTerminalSheet && canWrite,
                 workspaces = terminalWorkspaces,

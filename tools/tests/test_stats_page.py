@@ -55,7 +55,7 @@ class StatsPageTest(unittest.TestCase):
         self.assertIn("animateColorAsState", read(STATS / "StatsHeatmapCard.kt"))
 
     def test_conversation_dashboard_scrolls_inside_the_quota_card(self):
-        # 会话详情弹窗已移除：看板内容在限额卡片的统一滚动区内滚动。
+        # 顶栏使用限额卡片的统一滚动区；消息详情抽屉单独由 ChatList 持有。
         chat = read(APP / "pages/chat/ChatPage.kt")
         self.assertNotIn("showUsageSheet", chat)
         self.assertNotIn("SaltModalSheet(", chat)

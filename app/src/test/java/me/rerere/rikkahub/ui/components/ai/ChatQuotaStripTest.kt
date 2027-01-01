@@ -1,10 +1,13 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
@@ -48,6 +51,17 @@ class ChatQuotaStripTest {
     private val obscured = mutableStateOf(false)
     private val balance = ChatQuotaStripData(quota = Result.success(ProviderQuota.Balance("42")))
 
+    @Composable
+    private fun dashboard(hasProvider: Boolean, hasUsage: Boolean) = updateTransition(
+        chatQuotaView(
+            hasProvider = hasProvider,
+            hasUsage = hasUsage,
+            running = running.value,
+            expanded = expanded.value,
+            obscured = obscured.value,
+        ),
+    )
+
     @Test
     fun `unconfigured providers and disabled lock schedules do not host an empty card`() {
         val empty = provider.copy(quotaQuery = QuotaQuery(enabled = false))
@@ -80,9 +94,26 @@ class ChatQuotaStripTest {
         summary().performClick()
         update(balance, 4_000)
         compose.onNodeWithText(section).assertIsDisplayed()
-        compose.runOnIdle { running.value = false }
+        // ChatPage resets the explicit request when its loading job changes.
+        compose.runOnIdle {
+            running.value = false
+            expanded.value = false
+        }
         advanceBy(200)
         compose.onNodeWithText(section).assertDoesNotExist()
+        summary().assertDoesNotExist()
+    }
+
+    @Test
+    fun `provider alone can be opened manually while idle and closes without a summary`() {
+        running.value = false
+        host()
+        update(balance)
+        summary().assertDoesNotExist()
+        compose.runOnIdle { expanded.value = true }
+        advanceBy(200)
+        summary().assertIsDisplayed().performClick()
+        advanceBy(200)
         summary().assertDoesNotExist()
     }
 
@@ -109,9 +140,8 @@ class ChatQuotaStripTest {
                     Box(Modifier.fillMaxSize()) {
                         ChatQuotaStrip(
                             provider = null,
-                            expanded = expanded.value,
+                            dashboard = dashboard(hasProvider = false, hasUsage = true),
                             onToggle = { expanded.value = !expanded.value },
-                            obscured = obscured.value,
                             running = running.value,
                             displaySetting = DisplaySetting(showQuotaBar = true),
                             hazeState = rememberHazeState(),
@@ -126,6 +156,50 @@ class ChatQuotaStripTest {
         compose.runOnIdle { expanded.value = true }
         advanceBy(200)
         compose.onNodeWithText("Usage panel").assertIsDisplayed()
+    }
+
+    @Test
+    fun `usage button reverses an in-flight exit without a provider summary`() {
+        compose.setContent {
+            MaterialTheme {
+                val transition = dashboard(hasProvider = false, hasUsage = true)
+                val toggle = { expanded.value = !expanded.value }
+                Column {
+                    ChatUsageButton(
+                        usage = FabUsage(input = 25, limit = 100, running = false),
+                        visible = true,
+                        dashboard = transition,
+                        onToggle = toggle,
+                        onShowStats = {},
+                    )
+                    ChatQuotaStrip(
+                        provider = null,
+                        dashboard = transition,
+                        onToggle = toggle,
+                        running = false,
+                        displaySetting = DisplaySetting(showQuotaBar = false),
+                        hazeState = rememberHazeState(),
+                        usageContent = { Text("Usage panel") },
+                    )
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        val button = compose.onNodeWithText("25%")
+        val panel = compose.onNodeWithText("Usage panel")
+        panel.assertDoesNotExist()
+        button.performClick()
+        advanceBy(1_000)
+        panel.assertIsDisplayed()
+        button.performClick()
+        advanceBy(64)
+        panel.assertExists()
+        button.performClick()
+        advanceBy(1_000)
+        panel.assertIsDisplayed()
+        button.performClick()
+        advanceBy(1_000)
+        panel.assertDoesNotExist()
     }
 
     @Test
@@ -168,9 +242,8 @@ class ChatQuotaStripTest {
                     Box(Modifier.fillMaxSize()) {
                         ChatQuotaStrip(
                             provider = channel,
-                            expanded = expanded.value,
+                            dashboard = dashboard(hasProvider = true, hasUsage = false),
                             onToggle = { expanded.value = !expanded.value },
-                            obscured = obscured.value,
                             running = running.value,
                             displaySetting = DisplaySetting(showQuotaBar = true),
                             hazeState = rememberHazeState(),

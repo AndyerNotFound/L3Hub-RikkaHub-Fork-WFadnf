@@ -8,9 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
@@ -21,6 +23,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.toMessageNode
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
 import me.rerere.rikkahub.ui.context.LocalSettings
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +60,18 @@ class ChatMessageNerdLineTest {
         compose.onNodeWithText("2 steps").assertExists()
         compose.onNodeWithText("100 ctx", substring = true).assertDoesNotExist()
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `both metric rows open the same usage dashboard once per tap`() {
+        var opens = 0
+        host { ChatMessageNerdLine(message = message, onClick = { opens++ }) }
+
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        compose.onNodeWithText("TTFT 420ms", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, opens) }
+        compose.onNodeWithText("2 steps", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(2, opens) }
     }
 
     @Test
@@ -217,9 +232,10 @@ class ChatMessageNerdLineTest {
     @Test
     fun `message without usage renders no metric line`() {
         host {
-            ChatMessageNerdLine(message = message.copy(usage = null))
+            ChatMessageNerdLine(message = message.copy(usage = null), onClick = {})
         }
 
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
         compose.onNodeWithText("TTFT", substring = true).assertDoesNotExist()
         compose.onNodeWithText("TPS", substring = true).assertDoesNotExist()
     }

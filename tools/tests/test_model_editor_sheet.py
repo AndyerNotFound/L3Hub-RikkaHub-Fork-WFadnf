@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'app/src/main/java/me/rerere/rikkahub'
 SETTING = APP / 'ui/pages/setting'
 EDITOR = (SETTING / 'SettingModelEditorPage.kt').read_text()
+OPTIONS = (SETTING / 'components/ModelOptionCard.kt').read_text()
 PICKER = (APP / 'ui/components/ai/ModelList.kt').read_text()
 
 
@@ -26,10 +27,28 @@ class ModelEditorSheetTest(unittest.TestCase):
         enum = model.split('enum class Modality {')[1].split('}')[0]
         for name in ('TEXT', 'IMAGE', 'VIDEO', 'AUDIO'):
             self.assertIn(name + ',', enum)
-            self.assertIn(f'Modality.{name} ->', EDITOR)
+            self.assertIn(f'Modality.{name} ->', OPTIONS)
             self.assertIn(f'Modality.{name} ->', PICKER)
         for direction in ('input', 'output'):
-            self.assertIn(f'ModalityButtons(R.string.setting_provider_page_{direction}_modality', EDITOR)
+            self.assertIn(f'R.string.setting_provider_page_{direction}_modality', OPTIONS)
+            self.assertIn(f'model.copy({direction}Modalities = ', OPTIONS)
+
+    def test_basic_options_use_the_editor_window_floating_menu(self):
+        self.assertIn('ModelOptionCard(', EDITOR)
+        self.assertIn('allowOcr = parentProvider.supportsOcrModels()', EDITOR)
+        self.assertNotIn('ConnectedChoiceButtons(', EDITOR + OPTIONS)
+        self.assertNotIn('ConnectedMultiChoiceButtons(', EDITOR + OPTIONS)
+        self.assertIn('Role.DropdownList', OPTIONS)
+        self.assertIn('AnchoredActionMenu(', OPTIONS)
+        self.assertIn('ActionMenuItemShapes', OPTIONS)
+        self.assertIn('R.string.setting_provider_page_model_type', OPTIONS)
+        self.assertIn('R.string.setting_provider_page_abilities', OPTIONS)
+        form = EDITOR.split('private fun ModelSettingsForm(', 1)[1].split('private fun ModelSettingsPagerForm(', 1)[0]
+        self.assertLess(form.index('ModelEditorMenuHost('), form.index('ModelSettingsPagerForm('))
+        host = EDITOR.split('fun ModelEditorMenuHost(', 1)[1]
+        self.assertIn('rememberActionMenuHost()', host)
+        self.assertIn('LocalActionMenuHost provides host', host)
+        self.assertLess(host.index('actionMenuBackdrop(host)'), host.index('ActionMenuOverlay(host)'))
 
     def test_rule_exit_is_keyed_separately_from_draft_removal(self):
         source = (SETTING / 'components/PriceRuleSettings.kt').read_text()

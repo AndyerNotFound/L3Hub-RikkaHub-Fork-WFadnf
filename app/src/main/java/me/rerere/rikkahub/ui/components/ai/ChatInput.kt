@@ -106,6 +106,7 @@ internal fun ChatInput(
     // 会话视角下的助手和模型：会话开始后以会话上固定的配置为准
     assistant: Assistant,
     chatModel: Model?,
+    workspacePwd: @Composable () -> Unit,
     // 会话任务清单, 由 todo_write 工具维护, 显示在输入区最上方
     todos: List<TodoItem> = emptyList(),
     // 用户手动改清单（点完成、加一条、取消一条）; null 表示这张卡片只读
@@ -464,6 +465,8 @@ internal fun ChatInput(
                         )
                     }
                 }
+                // 紧贴 Dock 外侧，和其他输入提示一起在全屏编辑时收起。
+                workspacePwd()
             }
 
             ChatInputContainer(

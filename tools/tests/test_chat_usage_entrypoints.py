@@ -1,6 +1,6 @@
 """Non-compiling guards for the top-bar usage dashboard entrypoints.
 
-会话统计从底部浮层迁到顶栏按钮 + 限额看板；每条消息的生成指标挂在消息下方。
+顶栏看板展示当次用量和渠道限额；点消息下方的指标行打开会话用量详情。
 这些源码检查不替代编译、lint 和真机布局验证。
 """
 from pathlib import Path
@@ -21,7 +21,7 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertIn("usageAction = {", source)
         self.assertIn("usageContent = if (fabUsage != null) {", source)
         self.assertIn("ContextUsageMeter(fabUsage)", source)
-        # 底部浮层、详情弹窗与为它们预留的清空带全部移除。
+        # 消息列表拥有详情抽屉，输入栏下方不再挂常驻浮层。
         self.assertNotIn("ChatUsageOverlay(", source)
         self.assertNotIn("showUsageSheet", source)
         self.assertNotIn("usageInset", source)
@@ -50,14 +50,42 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
             "appSettings.displaySetting.effectiveTokenStatsDisplay == TokenStatsDisplay.DETAILED",
             message,
         )
-        # 指标行只展示数据，不开第二层弹窗、不做自己的导航。
+        self.assertIn("onClick = onShowUsage,", message)
+        # 指标行不自己持有弹窗或导航。
         self.assertNotIn("SaltModalSheet", message)
 
     def test_chat_metrics_line_does_not_open_a_second_local_sheet(self):
         source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
         self.assertNotIn("SaltModalSheet", source)
-        self.assertNotIn("onShowConversationUsage", source)
+        self.assertIn("onClick: (() -> Unit)? = null", source)
+        self.assertIn("onClickLabel = stringResource(R.string.usage_conversation)", source)
         self.assertNotIn("LocalStatsLauncher", source)
+
+    def test_one_scrollable_sheet_follows_the_displayed_conversation(self):
+        listing = (CHAT / "ChatList.kt").read_text()
+        host, items = listing.split("private fun ChatListNormal(", 1)
+        self.assertEqual(1, listing.count("ConversationUsageDetails("))
+        self.assertIn("var showUsageSheet by remember(conversationId)", host)
+        self.assertIn("onShowUsage = { showUsageSheet = true }", host)
+        self.assertIn("onShowUsage = onShowUsage.takeUnless { selectionState.selecting }", items)
+        sheet = host.split("SaltModalSheet(", 1)[1]
+        for part in ("visible = showUsageSheet", "onDismissRequest = { showUsageSheet = false }",
+                     "val conversation = displayedState.value", "ConversationUsageDetails(",
+                     "settings.getChatModelOf(conversation)?.inputTokenLimit", ".verticalScroll("):
+            self.assertIn(part, sheet)
+
+    def test_action_stays_mounted_and_animates_the_width_available_to_the_title(self):
+        page = (CHAT / "ChatPage.kt").read_text()
+        self.assertRegex(page, r"usageAction = \{\s*ChatUsageButton\(")
+        self.assertIn("visible = hasDashboard && view == ChatPageView.Messages", page)
+        self.assertEqual(2, page.count("dashboard = dashboard,"))
+        button = (AI / "ChatUsageOverlay.kt").read_text()
+        self.assertIn("dashboard.animateColor(", button)
+        self.assertIn("contentAlignment = Alignment.CenterEnd", button)
+        self.assertIn("SizeTransform(clip = true)", button)
+        self.assertIn("rememberSizeSpec()", button)
+        self.assertEqual(1, button.count(".combinedClickable("))
+        self.assertIn("if (!visible) Modifier.clearAndSetSemantics {}", button)
 
     def test_no_floating_usage_layer_remains_under_the_composer(self):
         for relative in ("pages/chat/ChatList.kt", "pages/chat/ChatListFadingEdge.kt",

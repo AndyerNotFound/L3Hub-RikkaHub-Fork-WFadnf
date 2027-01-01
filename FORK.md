@@ -35,6 +35,13 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - 就算补上，analytics / crashlytics 也会把数据发到原作者的项目
 - 需要自己的埋点或崩溃收集时：注册自己的 Firebase 项目、放回 `app/google-services.json`、恢复上面删掉的 4 处即可
 
+## 聊天 Dock 上方的工作目录（PWD）
+
+- 输入栏外侧上方用一行无底色文字显示当前会话的工作目录。单工作区只显示路径；多个工作区按绑定顺序横滑，主工作区在前，每项显示「工作区名 · 路径」。长路径省略开头，保留目录末尾。
+- 只列已绑定且 Shell 就绪的工作区。没有可选项时不占位。未指定默认目录时显示文件区根路径，沿用 `~/` 路径掩盖和旧会话的主工作区目录。
+- 点路径直接打开附件面板已有的文件管理器式目录选择器，保存和重置均调用 `ChatVM.updateWorkspaceFolders`。附件面板原入口保留。
+- `ui/components/ai/ChatInput.kt`、`ChatWorkspacePwd.kt` 和 `ui/pages/chat/ChatPage.kt` 负责布局与会话状态；`FilesPicker.kt`、`WorkspaceCwdPicker.kt` 复用筛选和选择器；`ChatList.kt`、`ChatListFadingEdge.kt` 按实测行高提前淡出消息，避免文字重叠。
+
 ## 单个工具的运行设置（长按抽屉，fork 新增）
 
 工作区工具、本地工具、MCP 工具都能单独调两项：回传、调用频率。
@@ -696,14 +703,11 @@ composable 内容作为参数传入即可。
 
 ## 模型编辑页（fork 新增）
 
-模型的新增/编辑原来是 `SettingProviderDetailPage` 里的一个 `ModalBottomSheet`，现在抽成独立页面
-`Screen.ModelEditor(providerId, modelId)`（`modelId` 为 null 是新建），从模型卡片直接展开成整页：
+供应商模型卡片和模型选择弹窗共用 `ui/pages/setting/SettingModelEditorPage.kt` 的 `ModelEditorSheet`。新增和编辑都只改草稿，点底部操作栏的「确认」才写回；新增时模型 ID 与显示名称都不能为空。
 
-- 卡片长按拖拽排序的 modifier 之外再挂 `heroSource(Screen.ModelEditor(...))`，点开时卡片自己展开成页
-- 模型选择弹窗里长按模型也进这一页（原来带上 `focusModelId` 回到供应商详情再自动弹面板）
-- 编辑对象是页面内的 `draft`，点右上角确认才写回；新建时 `modelId` 和 `displayName` 都非空才可确认，
-  否则会写进一条点不动的空条目
-- 走 `heroEntry` 注册，页面本身不再包 `HeroPage`
+- 基础设置里的 `components/ModelOptionCard.kt` 把模型类型、输入模态、输出模态和能力排成一组下拉项。整行可点，收起时显示当前选择。
+- 类型单选后收起，OCR 只列在支持它的供应商下。后三项只对聊天模型显示，可以连续勾选或取消，点空白处或返回收起选单。切换类型不清空原有选择。
+- 编辑面板和供应商覆写面板各自用 `ModelEditorMenuHost` 承载 LWA 的 `AnchoredActionMenu`，选单浮在当前窗口的滚动表单上方。
 
 侧带的几处调整：
 
