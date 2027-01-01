@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -18,9 +19,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
+import me.rerere.rikkahub.ui.context.LocalSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -120,19 +123,22 @@ class ChatFolderPickerTest {
     private fun host(folderId: Uuid? = home.id, folders: List<Folder> = listOf(home)) {
         picker.open()
         compose.setContent {
-            MaterialTheme(motionScheme = SnapTestMotionScheme) {
-                Column(Modifier.height(280.dp)) {
-                    if (picker.visible) {
-                        ChatFolderPickerContent(
-                            state = picker,
-                            assistants = listOf(other, current),
-                            currentAssistantId = current.id,
-                            currentFolderId = folderId,
-                            foldersOfAssistant = { id ->
-                                if (id == current.id) flowOf(folders) else otherFolders.filterNotNull()
-                            },
-                            onSelectFolder = { assistantId, id -> moves.add(assistantId to id) },
-                        )
+            // 长按菜单的表面跟着「全局特效」档位走；线上路由总会提供设置，测试宿主也要补上这一份。
+            CompositionLocalProvider(LocalSettings provides Settings()) {
+                MaterialTheme(motionScheme = SnapTestMotionScheme) {
+                    Column(Modifier.height(280.dp)) {
+                        if (picker.visible) {
+                            ChatFolderPickerContent(
+                                state = picker,
+                                assistants = listOf(other, current),
+                                currentAssistantId = current.id,
+                                currentFolderId = folderId,
+                                foldersOfAssistant = { id ->
+                                    if (id == current.id) flowOf(folders) else otherFolders.filterNotNull()
+                                },
+                                onSelectFolder = { assistantId, id -> moves.add(assistantId to id) },
+                            )
+                        }
                     }
                 }
             }
