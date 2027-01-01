@@ -115,7 +115,7 @@ class DockIdentityTest {
                                 expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                 opaqueColor = Color.White, ring = false, microphone = false,
                                 noticeCount = 0, voiceLabel = "voice", startVoice = null,
-                                onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                decoration = { Modifier }, water = { Modifier },
                                 compact = compactWheel.isNotEmpty() && !expanded.value,
                                 editor = { _, hit ->
                                     Spacer(Modifier.testTag("draft").fillMaxWidth().height(editorHeight()).then(hit))
@@ -364,7 +364,7 @@ class DockIdentityTest {
                                         expanded = expanded.value, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
-                                        onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                        decoration = { Modifier }, water = { Modifier },
                                         editor = { _, _ -> Spacer(Modifier.height(96.dp).testTag("editor")) },
                                         ),
                                     ),
@@ -441,7 +441,7 @@ class DockIdentityTest {
                                         expanded = false, fullscreen = 0f, editorColor = Color.White,
                                         opaqueColor = Color.White, ring = false, microphone = false,
                                         noticeCount = 0, voiceLabel = "voice", startVoice = null,
-                                        onBounds = {}, decoration = { Modifier }, water = { Modifier },
+                                        decoration = { Modifier }, water = { Modifier },
                                         compact = true,
                                         editor = { _, _ -> Spacer(Modifier.height(64.dp).testTag("editor")) },
                                         ),

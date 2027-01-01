@@ -6,18 +6,15 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -27,8 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInWindow
@@ -38,18 +35,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
-import androidx.compose.ui.window.PopupPositionProvider
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuSurface
 import me.rerere.rikkahub.ui.components.ui.MessageMenuMargin
 import me.rerere.rikkahub.ui.components.ui.MessageMenuMaxWidth
-import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.fixedMotionSpec
 import me.rerere.rikkahub.ui.theme.motionAnimationsEnabled
 import kotlin.math.abs
@@ -57,21 +51,6 @@ import kotlin.math.roundToInt
 
 /** 线性时间轴只走剩余路程，曲线在读取时应用，中途反向不重启整段缓动。 */
 internal const val ComposerMenuDurationMillis = 280
-
-/** 内容在面板长到一定高度后才逐渐显形，和外壳共用一条时间线。 */
-internal fun composerMenuContentAlpha(progress: Float): Float {
-    val t = ((progress - 0.12f) / 0.88f).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
-
-/** 外壳从第一帧就出现，不留一段空白壳子。 */
-internal fun composerMenuSurfaceAlpha(progress: Float): Float =
-    (progress / 0.18f).coerceIn(0f, 1f)
-
-/** 输入框和按钮都使用窗口坐标，绘制时统一减去覆盖层原点。 */
-internal class ComposerSurfaceBounds {
-    var rect by mutableStateOf<Rect?>(null)
-}
 
 @androidx.compose.runtime.Stable
 internal class ComposerOverlayState {
@@ -96,6 +75,9 @@ internal val LocalComposerOverlay = compositionLocalOf<ComposerOverlayState?> { 
 internal class ComposerMenuPanel(
     val progress: Animatable<Float, AnimationVector1D>,
 ) {
+    // 同一进度同时控制原按钮、菜单整体和容器尺寸，反向时不切换动画。
+    val shown: Float get() = FastOutSlowInEasing.transform(progress.value.coerceIn(0f, 1f))
+
     var onClosed: ((() -> Unit)?) -> Unit = {}
     var content: @Composable (runAfterClose: (() -> Unit) -> Unit) -> Unit = {}
     var buttonRect by mutableStateOf<Rect?>(null)
@@ -107,49 +89,26 @@ internal fun PresetMenuGroup(
     onClick: (QuickMessage) -> Unit,
     onLongClick: ((QuickMessage) -> Unit)? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        messages.forEachIndexed { index, message ->
-            ActionMenuItem(
-                index = index,
-                count = messages.size,
-                label = message.title,
-                preview = message.content,
-                onClick = { onClick(message) },
-                onLongClick = if (onLongClick == null) null else ({ onLongClick(message) }),
-            )
-        }
+    messages.forEach { message ->
+        ActionMenuItem(
+            label = message.title,
+            preview = message.content,
+            onClick = { onClick(message) },
+            onLongClick = if (onLongClick == null) null else ({ onLongClick(message) }),
+        )
     }
 }
 
-/**
- * 把菜单摆在输入容器上方：面板底边贴着容器顶边，水平方向以容器居中。
- * 没有容器信息时退回原来的按钮锚点行为。
- */
-internal class ComposerMenuPosition(
-    private val safe: IntRect,
-    private val margin: Int,
-    private val container: () -> IntRect? = { null },
-    private val onAnchor: (IntRect) -> Unit,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val containerRect = container()
-        val anchor = containerRect ?: anchorBounds
-        val x = (anchor.center.x - popupContentSize.width / 2)
-            .coerceIn(safe.left, (minOf(safe.right, windowSize.width) - popupContentSize.width).coerceAtLeast(safe.left))
-        val baseline = if (containerRect != null) containerRect.top else anchorBounds.bottom
-        val y = (baseline + margin - popupContentSize.height)
-            .coerceIn(safe.top, (minOf(safe.bottom, windowSize.height) - popupContentSize.height).coerceAtLeast(safe.top))
-        onAnchor(anchor.translate(-x - margin, -y - margin))
-        return IntOffset(x, y)
-    }
+/** 外壳尺寸已经随动画变化。按窗口中的实际位置固定按钮的左下角或右下角，碰到安全区才让位。 */
+internal fun composerMenuOffset(button: IntRect, shell: IntSize, safe: IntRect): IntOffset {
+    val left = if (button.center.x <= safe.center.x) button.left else button.right - shell.width
+    return IntOffset(
+        x = left.coerceIn(safe.left, (safe.right - shell.width).coerceAtLeast(safe.left)),
+        y = (button.bottom - shell.height).coerceIn(safe.top, (safe.bottom - shell.height).coerceAtLeast(safe.top)),
+    )
 }
 
-/** 两个按钮共用一个覆盖层。仅在开关变化时交接，不在每帧重组时争抢面板。 */
+/** Dock 按钮共用一个覆盖层。仅在开关变化时交接，不在每帧重组时争抢面板。 */
 @Composable
 internal fun ComposerMenu(
     expanded: Boolean,
@@ -202,7 +161,11 @@ internal fun ComposerMenu(
         layout(child.width, child.height) {
             // FAB 在键盘升降时只改变放置位置。覆盖层放置前就要能读到这一帧的按钮。
             coordinates?.let { panel.buttonRect = Rect(it.positionInWindow(), it.size.toSize()) }
-            child.place(0, 0)
+            // 原按钮不换节点、不截图，也不为透明图标再合成一块离屏底板。
+            child.placeWithLayer(0, 0) {
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                alpha = 1f - panel.shown
+            }
         }
     }) { button() }
 }
@@ -219,10 +182,8 @@ private fun Modifier.revealMenu(button: Rect, shown: Float) = layout { measurabl
 
 private fun Modifier.placeMenuSurface(
     panel: ComposerMenuPanel,
-    surfaceBounds: ComposerSurfaceBounds,
     window: IntSize,
     insets: WindowInsets,
-    shown: Float,
 ) = layout { measurable, limits ->
     val margin = MessageMenuMargin.roundToPx()
     val safe = IntRect(
@@ -230,8 +191,10 @@ private fun Modifier.placeMenuSurface(
         window.width - insets.getRight(this, layoutDirection) - margin,
         window.height - insets.getBottom(this) - margin,
     )
-    val width = minOf(MessageMenuMaxWidth.roundToPx(), safe.width, limits.maxWidth).coerceAtLeast(0)
-    val available = (surfaceBounds.rect?.top?.roundToInt() ?: safe.bottom) - safe.top
+    // 宽模型胶囊可以比菜单更宽；仅限制最终内容宽度，外壳从按钮的实测尺寸开始。
+    val width = minOf(safe.width, limits.maxWidth).coerceAtLeast(0)
+    val bottom = panel.buttonRect?.bottom?.roundToInt() ?: safe.bottom
+    val available = minOf(bottom, safe.bottom) - safe.top
     // 空间不足时改为内部滚动；极小分屏至少留一行可操作内容。
     val height = minOf(
         (window.height * 0.6f).roundToInt(), safe.height, limits.maxHeight,
@@ -241,48 +204,34 @@ private fun Modifier.placeMenuSurface(
     layout(limits.maxWidth, limits.maxHeight) placeMenu@{
         val origin = coordinates?.positionInWindow() ?: return@placeMenu
         val source = panel.buttonRect ?: return@placeMenu
-        val container = surfaceBounds.rect?.takeUnless { it.isEmpty }?.roundToIntRect()
-        val position = ComposerMenuPosition(safe, 0, container = { container }) {}
-        // 完整宽度决定最终水平锚点；高度变化不影响底边。只减一次同帧覆盖层原点。
-        val end = position.calculatePosition(
-            source.roundToIntRect(), window, layoutDirection, IntSize(width, shell.height),
-        )
-        val center = lerp(source.center.x, end.x + width / 2f, shown)
-        val bottom = lerp(source.bottom, (end.y + shell.height).toFloat(), shown)
-        shell.place(
-            (center - shell.width / 2f - origin.x).roundToInt(),
-            (bottom - shell.height - origin.y).roundToInt(),
-        )
+        // 放置时读取同帧按钮位置，避免键盘升降时落后一帧。place 使用物理坐标，RTL 不再镜像。
+        val offset = composerMenuOffset(source.roundToIntRect(), IntSize(shell.width, shell.height), safe)
+        shell.place((offset.x - origin.x).roundToInt(), (offset.y - origin.y).roundToInt())
     }
 }
 
 @Composable
-internal fun ComposerMenuLayer(panel: ComposerMenuPanel, surfaceBounds: ComposerSurfaceBounds) {
+internal fun ComposerMenuLayer(panel: ComposerMenuPanel) {
     BackHandler { panel.onClosed(null) }
     val button = panel.buttonRect?.takeUnless { it.isEmpty } ?: return
     val window = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
-    val shown = FastOutSlowInEasing.transform(panel.progress.value.coerceIn(0f, 1f))
+    val shown = panel.shown
     Box(Modifier.fillMaxSize()) {
         // 从首帧起隔离外部点击，但不请求焦点或收起软键盘。
         Box(Modifier.fillMaxSize().pointerInput(panel) {
             detectTapGestures { panel.onClosed(null) }
         })
         ActionMenuSurface(
-            modifier = Modifier.placeMenuSurface(panel, surfaceBounds, window, insets, shown)
+            modifier = Modifier.placeMenuSurface(panel, window, insets)
                 .testTag("composer_menu_surface")
-                .graphicsLayer { alpha = composerMenuSurfaceAlpha(shown) },
-            color = lerpColor(LocalUiSlots.current.inputBar, MaterialTheme.colorScheme.surfaceContainer, shown),
+                .graphicsLayer { alpha = shown },
         ) {
             Column(
-                modifier = Modifier.revealMenu(button, shown).fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = composerMenuContentAlpha(shown)
-                        translationY = (1f - shown) * 20.dp.toPx()
-                    }
-                    .padding(16.dp)
+                modifier = Modifier.revealMenu(button, shown)
+                    .widthIn(max = MessageMenuMaxWidth)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 panel.content { action -> panel.onClosed(action) }
             }

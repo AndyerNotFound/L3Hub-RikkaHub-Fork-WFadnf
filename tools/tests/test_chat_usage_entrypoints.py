@@ -38,24 +38,17 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertNotIn(CALLBACK, source)
         self.assertNotIn("LocalStatsLauncher", source)
 
-    def test_long_press_transforms_the_meter_to_stats(self):
+    def test_long_press_uses_regular_chat_navigation_without_a_snapshot(self):
         host = (UI / 'activity/SettingsCardActivity.kt').read_text()
-        self.assertIn('STATS -> Screen.Stats', host)
-        self.assertIn('rememberContainerLauncher(STATS,', host)
-        self.assertIn('name == STATS', host)
-        self.assertIn('LocalStatsLauncher provides launchStats', (CHAT / 'ChatPage.kt').read_text())
-        source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
-        self.assertIn('LocalStatsLauncher.current', source)
-        self.assertIn('.then(source.modifier)', source)
-        self.assertIn('layer.toImageBitmap()', source)
-        # 读数区直接用文字，不套底框；上下文、输入、缓存、输出、合计都列出来
-        self.assertNotIn('slots.scrim.copy(alpha = 0.16f)', source)
-        self.assertNotIn('Σ', source)
-        self.assertIn('chat_message_usage_cached', source)
-        self.assertIn('chat_message_usage_total', source)
-        self.assertIn('opaqueSnapshot(bounds, image, opaqueColor)', source)
-        self.assertIn('ContainerSnapshot(bounds, output)', source)
-        self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', source)
+        page = (CHAT / 'ChatPage.kt').read_text()
+        meter = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
+        self.assertIn('onShowStats = { state.navController.navigate(Screen.Stats) }', page)
+        self.assertIn('onLongClick = data.onShowStats,', meter)
+        self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', meter)
+        self.assertNotIn('chat.statistics', host)
+        self.assertNotIn('LocalStatsLauncher', host + page + meter)
+        for retired in ('rememberStatsLauncher', 'opaqueSnapshot', 'toImageBitmap', 'ContainerSource'):
+            self.assertNotIn(retired, meter)
 
     def test_shared_usage_host_keeps_single_sheet_routing(self):
         source = (CHAT / "ChatPage.kt").read_text()

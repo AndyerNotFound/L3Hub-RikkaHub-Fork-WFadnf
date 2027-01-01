@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -175,7 +177,7 @@ internal fun ReasoningMenuContent(
         onSelectModel = onOpenModelList?.let { openModel -> { afterClose(openModel) } },
         useL3HubStyle = useL3HubStyle,
         enabled = true,
-        modifier = Modifier.fillMaxWidth(),
+        inMenu = true,
     )
 }
 
@@ -187,6 +189,7 @@ private fun ReasoningPickerContent(
     onSelectModel: (() -> Unit)?,
     useL3HubStyle: Boolean,
     enabled: Boolean,
+    inMenu: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val currentIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
@@ -214,16 +217,18 @@ private fun ReasoningPickerContent(
         }
     }
 
+    // 悬浮菜单的模型入口通栏，说明和滑杆仍保留操作空间。
+    val inset = if (inMenu) 16.dp else 0.dp
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().padding(bottom = inset),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (onSelectModel != null) {
             Surface(
                 onClick = onSelectModel,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = if (inMenu) Modifier.fillMaxWidth().heightIn(min = 48.dp) else Modifier.fillMaxWidth(),
+                shape = if (inMenu) RectangleShape else RoundedCornerShape(16.dp),
+                color = if (inMenu) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -251,6 +256,7 @@ private fun ReasoningPickerContent(
             }
         }
         PickerValueHeader(
+            modifier = Modifier.padding(start = inset, end = inset, top = if (onSelectModel == null) inset else 0.dp),
             title = stringResource(R.string.reasoning_picker_title),
             value = previewLevel,
             hint = stringResource(R.string.reasoning_picker_hint),
@@ -283,7 +289,7 @@ private fun ReasoningPickerContent(
                 committed = reasoningLevel,
                 enabled = enabled,
                 onCommit = onUpdateReasoningLevel,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = inset),
             )
         } else {
             Slider(
@@ -294,7 +300,7 @@ private fun ReasoningPickerContent(
                     sliderState.value = snappedIndex.toFloat()
                     onUpdateReasoningLevel(levels[snappedIndex])
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = inset),
                 interactionSource = interactionSource,
                 thumb = {
                     SliderDefaults.Thumb(

@@ -5,10 +5,7 @@ import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.Share04
 import me.rerere.hugeicons.stroke.PencilEdit01
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,30 +69,23 @@ internal fun AttachmentButton(
         },
     ) { afterClose ->
         fixedActions?.invoke(afterClose)
-        if (items.isEmpty()) return@ComposerMenu
-        Column(
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            items.forEachIndexed { index, item ->
-                if (item == FloatingBarItem.SETTINGS) {
-                    SettingsMenuSource(index, items.size) { source ->
-                        if (source == null) {
-                            afterClose { onSelect(item, null) }
-                        } else {
-                            // 直接交给 Activity 转场，不先把设置项收回加号再展开。
-                            pendingSettings = source
-                            expanded = false
-                        }
+        items.forEach { item ->
+            if (item == FloatingBarItem.SETTINGS) {
+                SettingsMenuSource { source ->
+                    if (source == null) {
+                        afterClose { onSelect(item, null) }
+                    } else {
+                        // 直接交给 Activity 转场，不先把设置项收回加号再展开。
+                        pendingSettings = source
+                        expanded = false
                     }
-                } else {
-                    ActionMenuItem(
-                        index = index,
-                        count = items.size,
-                        label = item.label(),
-                        icon = item.icon,
-                        onClick = { afterClose { onSelect(item, null) } },
-                    )
                 }
+            } else {
+                ActionMenuItem(
+                    label = item.label(),
+                    icon = item.icon,
+                    onClick = { afterClose { onSelect(item, null) } },
+                )
             }
         }
     }

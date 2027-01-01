@@ -1,15 +1,36 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.BubbleChat
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.ui.components.dock.DockActionSpec
+import me.rerere.rikkahub.ui.components.dock.DockAnchor
+import me.rerere.rikkahub.ui.components.dock.DockComposer
+import me.rerere.rikkahub.ui.components.dock.DockState
+import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
+import me.rerere.rikkahub.ui.components.dock.LocalDock
+import me.rerere.rikkahub.ui.components.dock.PublishFloatingBar
 import me.rerere.rikkahub.ui.components.message.conversationNerdStats
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -88,7 +109,71 @@ class ContextUsageMeterTest {
         compose.runOnIdle { assertEquals(0f, opacity.value, 0f) }
     }
 
-    private val usage = TokenUsage(promptTokens = 250, completionTokens = 128)
+    @Test
+    @Config(qualifiers = "w720dp-h960dp-mdpi")
+    fun `transparent usage follows dock resizing and routes tap and hold separately`() {
+        val anchor = DockAnchor().apply { expansion = 1f }
+        val dock = DockState()
+        val settings = Settings()
+        var taps = 0
+        var holds = 0
+        val data = FabUsage(
+            input = 250, limit = 1000, stats = listOf(detailedMessage).conversationNerdStats(),
+            running = false, detailed = true, showSpeed = true,
+            onShowUsage = { taps++ }, onShowStats = { holds++ },
+            cachedInput = 100, output = 128, outputLimit = 256,
+        )
+        val composer = DockComposer(
+            expanded = false, compact = true, fullscreen = 0f, editorColor = Color.White,
+            opaqueColor = Color.White, ring = false, microphone = false, noticeCount = 0,
+            voiceLabel = "voice", startVoice = null, decoration = { Modifier }, water = { Modifier },
+            editor = { _, _ -> },
+        )
+        var origin = androidx.compose.ui.geometry.Offset.Zero
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalSettings provides settings, LocalDock provides dock,
+                    LocalFabUsage provides data, LocalAnimationsEnabled provides false,
+                ) {
+                    PublishFloatingBar(
+                        DockActionSpec(HugeIcons.BubbleChat, "write", {}),
+                        FloatingBarContent.ChatEditor(anchor, composer),
+                    )
+                    ChatUsageOverlay(Modifier.onGloballyPositioned { origin = it.positionInWindow() })
+                }
+            }
+        }
+        fun resize(left: Float, width: Float): Float {
+            compose.runOnIdle {
+                anchor.surfaceBounds = Rect(left, 560f, left + width, 604f).translate(origin)
+            }
+            val bounds = compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+            assertEquals(left, bounds.left, 1f)
+            assertEquals(width, bounds.width, 1f)
+            assertEquals(552f, bounds.bottom, 1f)
+            assertEquals(bounds.height + 8f, anchor.usageHeightPx.toFloat(), 1f)
+            return bounds.height
+        }
+        val wide = resize(30f, 640f)
+        val narrow = resize(96f, 220f)
+        assertTrue(narrow > wide)
+        assertEquals(wide, resize(12f, 640f), 1f)
+        compose.onNode(hasClickAction()).performTouchInput { longClick() }
+        compose.runOnIdle {
+            assertEquals(1, holds)
+            assertEquals(0, taps)
+        }
+        compose.onNode(hasClickAction()).performClick()
+        compose.runOnIdle {
+            assertEquals(1, holds)
+            assertEquals(1, taps)
+            anchor.wheelActive = true
+        }
+        compose.onNode(hasClickAction()).assertDoesNotExist()
+    }
+
+    private val usage = TokenUsage(promptTokens = 250, completionTokens = 128, cachedTokens = 100)
     private val detailedMessage = UIMessage(
         role = MessageRole.ASSISTANT,
         parts = emptyList(),
@@ -102,7 +187,15 @@ class ContextUsageMeterTest {
     @Test
     fun `history totals do not inflate either request water level`() {
         val stats = requireNotNull(listOf(detailedMessage, detailedMessage.copy()).conversationNerdStats())
-        val data = FabUsage(250, 1000, stats, false, true, true, {}, output = 128, outputLimit = 256)
+        val data = FabUsage(
+            250, 1000, stats, false, true, true, {}, {},
+            cachedInput = usage.cachedTokens, output = 128, outputLimit = 256,
+        )
+        assertEquals(200, stats.total.cachedTokens)
+        assertEquals(0.1f, requireNotNull(data.cachedFraction), 0.001f)
+        assertEquals(data.fraction, data.copy(cachedInput = 300).cachedFraction)
+        assertEquals(0f, requireNotNull(data.copy(cachedInput = -1).cachedFraction), 0f)
+        assertNull(data.copy(input = null).cachedFraction)
         assertEquals(0.25f, requireNotNull(data.fraction), 0.001f)
         assertEquals(0.5f, requireNotNull(data.outputFraction), 0.001f)
         assertEquals(500, stats.total.promptTokens)
@@ -147,7 +240,7 @@ class ContextUsageMeterTest {
 
     @Test
     fun `missing limits are independent and output is clamped to the reference maximum`() {
-        val data = FabUsage(null, 0, null, false, false, false, {}, output = 150, outputLimit = 100)
+        val data = FabUsage(null, 0, null, false, false, false, {}, {}, output = 150, outputLimit = 100)
         assertNull(data.fraction)
         assertEquals(1f, requireNotNull(data.outputFraction), 0f)
         assertEquals(0f, requireNotNull(data.copy(output = -1).outputFraction), 0f)
@@ -157,7 +250,7 @@ class ContextUsageMeterTest {
 
     @Test
     fun `missing input after compression does not invent a percentage`() {
-        val data = FabUsage(null, 1000, null, false, false, false, {})
+        val data = FabUsage(null, 1000, null, false, false, false, {}, {})
         assertEquals(null, data.fraction)
     }
 }

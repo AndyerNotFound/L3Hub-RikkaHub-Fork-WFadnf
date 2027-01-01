@@ -178,7 +178,7 @@ internal fun ChatInput(
 
     val enabledActions = if (settings.displaySetting.enableFloatingBar) fixedAttachmentActions else null
 
-    // 面板退场期间也要保留输入框与按钮，避免丢掉关闭后的操作。
+    // 菜单只拦截折叠手势（包括退场期间），不决定输入栏的焦点和尺寸。
     val overlay = remember(state) { ComposerOverlayState() }
     val moreMenu = remember(state, enabledActions != null) { mutableStateOf(false) }
     val quickMenu = remember(state) { mutableStateOf(false) }
@@ -192,8 +192,11 @@ internal fun ChatInput(
     // Permission prompts may precede the first recording frame. Keep a folded draft
     // folded until the recorder actually starts, then hold the mic through partial results.
     val dictating = recording && intent != InputIntent.Automatic
+    val ime = WindowInsets.ime
+    val inputDensity = androidx.compose.ui.platform.LocalDensity.current
+    val keyboardVisible by remember(ime, inputDensity) { derivedStateOf { ime.getBottom(inputDensity) > 0 } }
     val expanded = fullscreen || fullscreenProgress > 0f || voiceState.isActive || showEditor(
-        intent, fieldFocused, state.requestGuidanceFocus, draft, recording, menuOpen,
+        intent, keyboardVisible, draft, recording,
     )
     LaunchedEffect(state, state.editingMessage, recording, state.requestGuidanceFocus, intent) {
         when {
@@ -215,10 +218,6 @@ internal fun ChatInput(
         if (!state.isEmpty()) onLongSendClick()
     }
 
-    // 输入法临时隐藏不代表结束编辑。先让系统处理键盘，之后再按返回才退出输入。
-    val ime = WindowInsets.ime
-    val inputDensity = androidx.compose.ui.platform.LocalDensity.current
-    val keyboardVisible by remember(ime, inputDensity) { derivedStateOf { ime.getBottom(inputDensity) > 0 } }
     val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp, label = "composerEdgeInset")
     val keyboard = LocalSoftwareKeyboardController.current
     val safe = WindowInsets.safeDrawing
@@ -239,7 +238,7 @@ internal fun ChatInput(
         queueEnabled = settings.enableMessageQueue, editingQueue = editingQueue,
     )
     var showQueue by remember(state) { mutableStateOf(false) }
-    val canFold = expanded && !draft && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
+    val canFold = fieldFocused && !draft && !state.requestGuidanceFocus && !recording && !voiceState.isActive &&
         !fullscreen && fullscreenProgress == 0f && !menuOpen && !showQueue && !showReasoningPicker && !isEditingReasoning
     fun foldComposer() {
         // 只切换展示意图，不改草稿、附件或正在编辑的消息。不要清掉其他输入框的焦点。
@@ -249,7 +248,7 @@ internal fun ChatInput(
             keyboard?.hide()
         }
     }
-    androidx.activity.compose.BackHandler(enabled = canFold && fieldFocused && !keyboardVisible) { foldComposer() }
+    androidx.activity.compose.BackHandler(enabled = canFold && !keyboardVisible) { foldComposer() }
     if (canFold) {
         LaunchedEffect(foldRequests, state, state.editingMessage, keyboard, focusManager) {
             foldRequests.collect {

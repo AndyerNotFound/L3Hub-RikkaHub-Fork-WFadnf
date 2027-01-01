@@ -5,22 +5,13 @@ import me.rerere.rikkahub.ui.pages.chat.ChatStatus
 // Reading is an explicit override, not a change to the draft or its editing target.
 internal enum class InputIntent { Automatic, Reading, Dictating }
 
+// 普通输入栏的尺寸只跟键盘、草稿走。语音听写时仍保留录音入口。
 internal fun showEditor(
     intent: InputIntent,
-    focused: Boolean,
-    requested: Boolean,
+    keyboardVisible: Boolean,
     draft: Boolean,
     recording: Boolean,
-    menuOpen: Boolean = false,
-): Boolean = when {
-    menuOpen -> true
-    requested -> true
-    recording -> intent == InputIntent.Automatic
-    focused -> true
-    draft -> true
-    intent == InputIntent.Reading -> false
-    else -> draft
-}
+): Boolean = if (recording) intent == InputIntent.Automatic else keyboardVisible || draft
 
 internal data class FabAppearance(val status: ChatStatus, val ring: Boolean, val microphone: Boolean)
 

@@ -1,72 +1,57 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComposerMenuPositionTest {
     @Test
-    fun bothEdgesPreserveButtonCoordinatesInsideSurfaceAboveKeyboard() {
+    fun eachFrameCoversItsTriggerAndKeepsTheOutsideCornerFixed() {
         val safe = IntRect(12, 36, 388, 500)
-        for (buttonX in listOf(20, 176, 332)) {
-            val button = IntRect(buttonX, 444, buttonX + 48, 492)
-            var local = IntRect.Zero
-            val provider = ComposerMenuPosition(safe, 8) { local = it }
-            val offset = provider.calculatePosition(
-                button, IntSize(400, 800), LayoutDirection.Ltr, IntSize(316, 260),
-            )
-            assertEquals(IntOffset((buttonX - 134).coerceIn(12, 72), 240), offset)
-            assertEquals(button, local.translate(offset.x + 8, offset.y + 8))
+        val left = IntRect(20, 444, 68, 492)
+        val right = IntRect(332, 444, 380, 492)
+        for (size in listOf(IntSize(48, 48), IntSize(160, 128), IntSize(300, 260))) {
+            assertEquals(IntOffset(20, 492 - size.height), composerMenuOffset(left, size, safe))
+            assertEquals(IntOffset(380 - size.width, 492 - size.height), composerMenuOffset(right, size, safe))
         }
     }
 
     @Test
-    fun splitWindowClampsToStatusBarAndHorizontalInsets() {
-        val provider = ComposerMenuPosition(IntRect(4, 32, 196, 232), 8) {}
-        assertEquals(
-            IntOffset(4, 32),
-            provider.calculatePosition(
-                IntRect(150, 120, 180, 150), IntSize(200, 240), LayoutDirection.Rtl, IntSize(192, 200),
-            ),
-        )
+    fun wideModelPillStartsAtItsMeasuredWidthBeforeNarrowing() {
+        val safe = IntRect(8, 32, 592, 720)
+        val model = IntRect(60, 664, 500, 700)
+        assertEquals(IntOffset(60, 664), composerMenuOffset(model, IntSize(440, 36), safe))
+        assertEquals(IntOffset(60, 440), composerMenuOffset(model, IntSize(300, 260), safe))
+    }
+
+    @Test
+    fun narrowWindowsAndPartiallyClippedTriggersStayInsideSafeBounds() {
+        val safe = IntRect(4, 32, 196, 232)
+        val full = IntSize(192, 200)
+        assertEquals(IntOffset(4, 32), composerMenuOffset(IntRect(150, 120, 180, 150), full, safe))
+        val small = IntSize(132, 80)
+        assertEquals(IntOffset(4, 140), composerMenuOffset(IntRect(-8, 184, 28, 220), small, safe))
+        assertEquals(IntOffset(64, 152), composerMenuOffset(IntRect(172, 204, 208, 240), small, safe))
     }
 
     @Test
     fun keyboardMotionKeepsTheSameLocalOriginInBothDirections() {
         for (bottom in listOf(800, 640, 500, 640, 800)) {
             val button = IntRect(332, bottom - 56, 380, bottom - 8)
-            var local = IntRect.Zero
-            val provider = ComposerMenuPosition(IntRect(12, 36, 388, bottom), 8) { local = it }
-            val offset = provider.calculatePosition(
-                button, IntSize(400, 800), LayoutDirection.Rtl, IntSize(316, 260),
-            )
-            assertEquals(IntOffset(72, bottom - 260), offset)
-            assertEquals(IntRect(252, 196, 300, 244), local)
+            val safe = IntRect(12, 36, 388, bottom)
+            assertEquals(IntOffset(80, bottom - 268), composerMenuOffset(button, IntSize(300, 260), safe))
         }
-    }
-
-    @Test
-    fun menuGrowsOutOfComposerContainerInsteadOfCoveringIt() {
-        val safe = IntRect(12, 36, 388, 500)
-        val container = IntRect(12, 400, 388, 500)
-        var local = IntRect.Zero
-        val provider = ComposerMenuPosition(safe, 8, container = { container }) { local = it }
-        val offset = provider.calculatePosition(
-            IntRect(20, 444, 68, 492), IntSize(400, 800), LayoutDirection.Ltr, IntSize(316, 260),
-        )
-        assertEquals(IntOffset(42, 148), offset)
-        assertEquals(IntRect(-38, 244, 338, 344), local)
     }
 
     @Test
     fun lateExitCannotRemoveTheOtherMenu() {
         val overlay = ComposerOverlayState()
-        val more = ComposerMenuPanel(androidx.compose.animation.core.Animatable(0f))
-        val quick = ComposerMenuPanel(androidx.compose.animation.core.Animatable(0f))
+        val more = ComposerMenuPanel(Animatable(0f))
+        val quick = ComposerMenuPanel(Animatable(0f))
         var dismissals = 0
         more.onClosed = { dismissals++ }
         overlay.show(more)
@@ -80,16 +65,12 @@ class ComposerMenuPositionTest {
     }
 
     @Test
-    fun contentStaysContinuousThroughExpansionAndReversal() {
-        val path = listOf(0f, 0.12f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.25f, 0f)
-        val content = path.map(::composerMenuContentAlpha)
-        for (i in 1 until content.size) {
-            if (i <= 5) assertTrue(content[i] >= content[i - 1]) else assertTrue(content[i] <= content[i - 1])
-        }
-        assertEquals(0f, composerMenuContentAlpha(0f), 0f)
-        assertEquals(0f, composerMenuContentAlpha(0.12f), 0f)
-        assertEquals(1f, composerMenuContentAlpha(1f), 0f)
-        assertEquals(0f, composerMenuSurfaceAlpha(0f), 0f)
-        assertEquals(1f, composerMenuSurfaceAlpha(0.25f), 0f)
+    fun oneContinuousProgressDrivesOpeningAndReversal() {
+        val opening = (0..20).map { ComposerMenuPanel(Animatable(it / 20f)).shown }
+        assertEquals(0f, opening.first(), 0f)
+        assertEquals(1f, opening.last(), 0f)
+        assertTrue(opening.zipWithNext().all { (a, b) -> a < b })
+        val closing = (20 downTo 0).map { ComposerMenuPanel(Animatable(it / 20f)).shown }
+        assertEquals(opening.asReversed(), closing)
     }
 }

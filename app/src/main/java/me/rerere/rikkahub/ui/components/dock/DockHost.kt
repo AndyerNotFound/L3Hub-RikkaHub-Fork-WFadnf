@@ -478,10 +478,9 @@ private fun Modifier.fabBounds(
     lastEditor.surfaceWidth = w.toFloat()
     lastEditor.surfaceHeight = h.toFloat()
     layout(w, h) {
-        // 菜单在同一宿主中稍后放置，不能等全局布局结束才回传键盘抬升后的顶边。
+        // 读数条和底部遮罩仍跟随输入栏的实际外框。
         if (composer != null) coordinates?.let {
             val pos = it.positionInWindow()
-            composer.onBounds(Rect(pos.x, pos.y, pos.x + it.size.width, pos.y + it.size.height))
             anchor?.surfaceBounds = Rect(pos.x, pos.y, pos.x + w, pos.y + h)
         }
         child.place((w - child.width) / 2, (h - child.height) / 2)

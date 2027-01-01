@@ -210,6 +210,8 @@ class DockState(private val route: () -> Any? = { Unit }) {
     internal fun dockBounds(screen: Any): Rect =
         (claims[screen]?.content as? FloatingBarContent.ChatEditor)?.anchor?.surfaceBounds ?: Rect.Zero
 
+    internal fun usageInsetPx(screen: Any): Int = claims[screen]?.anchor?.usageInsetPx ?: 0
+
     internal val active: FabClaim?
         get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it) }
     val current: DockActionSpec? get() = active?.spec

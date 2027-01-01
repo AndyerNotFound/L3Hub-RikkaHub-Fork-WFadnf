@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +31,9 @@ import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 
 /** 菜单在 Popup 窗口内，宿主窗口的 PixelCopy 只能得到它下面的聊天内容。 */
 @Composable
-internal fun SettingsMenuSource(index: Int, count: Int, onSelected: (ContainerSource?) -> Unit) {
+internal fun SettingsMenuSource(onSelected: (ContainerSource?) -> Unit) {
     val activity = LocalActivity.current
     val animated = LocalAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
-    val shape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
     val layer = if (animated) rememberGraphicsLayer() else null
     val scope = rememberCoroutineScope()
     var capturing by remember { mutableStateOf(false) }
@@ -48,7 +46,7 @@ internal fun SettingsMenuSource(index: Int, count: Int, onSelected: (ContainerSo
         }
     Box(modifier) {
         val item = FloatingBarItem.SETTINGS
-        ActionMenuItem(index = index, count = count, icon = item.icon, label = item.label()) {
+        ActionMenuItem(icon = item.icon, label = item.label()) {
             if (capturing) return@ActionMenuItem
             val point = anchor.value?.takeIf { it.isAttached }?.positionOnScreen()
             if (activity == null || layer == null || point == null || !point.isSpecified) {
@@ -69,7 +67,7 @@ internal fun SettingsMenuSource(index: Int, count: Int, onSelected: (ContainerSo
                     } else image
                     bitmap?.let {
                         val bounds = Rect(x, y, x + it.width, y + it.height)
-                        ContainerSource(shape, ContainerSnapshot(bounds, it))
+                        ContainerSource(snapshot = ContainerSnapshot(bounds, it))
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled

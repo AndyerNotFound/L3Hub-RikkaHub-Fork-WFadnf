@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowUp01
@@ -62,6 +63,8 @@ fun LanguageSelectionDialog(
     SaltModalSheet(
         visible = visible,
         onDismissRequest = onDismissRequest,
+        // 同一条消息链路上的抽屉统一贴底：Auto 会在宽屏把它换成居中浮层，脱离来源消息。
+        displayMode = SheetDisplayMode.Bottom,
     ) {
         Column(
             modifier = Modifier

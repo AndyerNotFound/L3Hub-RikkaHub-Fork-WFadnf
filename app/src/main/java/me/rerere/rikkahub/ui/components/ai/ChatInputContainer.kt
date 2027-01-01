@@ -10,6 +10,7 @@ import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -105,7 +106,6 @@ internal fun ChatInputContainer(
         } else SpectrumColors[(index - 1) % SpectrumColors.size]
         DockAction(item.icon, item.label(), accent) { onWheelAction(item) }
     }
-    val surfaceBounds = remember { ComposerSurfaceBounds() }
     val locals = currentCompositionLocalContext
     val editorColor = if (settings.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
         color
@@ -127,7 +127,6 @@ internal fun ChatInputContainer(
                     noticeCount = LocalNoticeCount.current,
                     voiceLabel = voiceLabel,
                     startVoice = startVoice,
-                    onBounds = { surfaceBounds.rect = it },
                     decoration = { shape -> Modifier.chatInputHaze(haze, settings, color, shape) },
                     water = { t -> Modifier.fabWater(usage, expansion = t, expanded = expanded) },
                     editor = { ready, compactHit ->
@@ -140,7 +139,7 @@ internal fun ChatInputContainer(
                     overlay = {
                         overlay.panel?.let { panel ->
                             androidx.compose.runtime.CompositionLocalProvider(locals) {
-                                androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel, surfaceBounds) }
+                                androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel) }
                             }
                         }
                     },
@@ -148,8 +147,11 @@ internal fun ChatInputContainer(
             ),
         ),
     )
-    // 给原先位于 FAB 两侧的读数留出独立一行。长按期间只淡出，不改变占位。
+    // 高度包含读数与 Dock 之间的间距。轮盘长按只淡出读数，不改变占位。
     val meter = motionFloatAsState(if (!expanded && usage.hasReadings()) 1f else 0f, 160, "usageSpace")
-    Spacer(Modifier.height(UsageStripHeight * meter.value))
+    Spacer(
+        Modifier.height(with(density) { anchor.usageHeightPx.toDp() } * meter.value)
+            .onSizeChanged { anchor.usageInsetPx = it.height },
+    )
     Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
 }

@@ -33,6 +33,21 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('ContextUsageMeter(shown, interactive = interactive)', overlay)
         self.assertNotIn('UsageFadeEnd', overlay + container)
 
+    def test_transparent_dock_meter_keeps_current_readings_and_request_tracks(self):
+        overlay = (AI / 'ChatUsageOverlay.kt').read_text()
+        page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
+        self.assertNotIn('.background(', self.source + overlay)
+        self.assertNotIn('LocalUiSlots', self.source)
+        self.assertIn('cachedInput = contextUsage?.cachedTokens ?: 0', page)
+        self.assertIn('CacheWaveProgressBar(', self.source)
+        self.assertIn('WaveProgressBar(fraction, running,', self.source)
+        self.assertIn('data.running && LocalAnimationsEnabled.current', self.source)
+        self.assertIn('if (data.showSpeed)', self.source)
+        for reading in ('input', 'output', 'cached', 'total'):
+            self.assertIn('chat_message_usage_' + reading, self.source)
+        self.assertIn('contextUsagePercent(data.input, data.limit)', self.source)
+        self.assertIn('contextUsagePercent(data.output, data.outputLimit)', self.source)
+
     def test_request_water_is_independent_of_history(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('lastContextUsage()', page)

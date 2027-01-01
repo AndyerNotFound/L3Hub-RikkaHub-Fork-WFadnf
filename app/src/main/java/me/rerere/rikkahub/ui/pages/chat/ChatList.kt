@@ -600,11 +600,13 @@ private fun ChatListNormal(
                                 val dockTop = if (bounds.height > 0f) {
                                     bounds.top - listOffset.y
                                 } else {
-                                    // 尚未测到外壳时退回底栏扣除键盘后的输入区顶边。
-                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
+                                    // 底栏占位已包含读数，退回到外壳顶边时先把这部分加回去。
+                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) +
+                                        appFab.usageInsetPx(fabRoute)
                                 }
                                 dockTop.coerceIn(0f, listHeightPx.toFloat())
                             },
+                            usageInset = { appFab.usageInsetPx(fabRoute).toFloat() },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
                             chromeAlpha = { chromeFraction },
                         )

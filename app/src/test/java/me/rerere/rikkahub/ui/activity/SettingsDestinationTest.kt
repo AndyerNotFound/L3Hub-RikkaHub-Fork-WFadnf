@@ -11,7 +11,6 @@ import org.junit.Test
 class SettingsDestinationTest {
     @Test
     fun `legacy settings home lands on default sidebar page and entries map to their screens`() {
-        assertEquals(Screen.Stats, settingsDestination("chat.statistics"))
         assertEquals(SETTINGS_DEFAULT_SCREEN, settingsDestination("settings.home"))
         assertEquals(Screen.SettingPreferences, settingsDestination(SettingsEntry.Preferences.name))
         SettingsEntry.entries.forEach { entry ->
@@ -22,7 +21,7 @@ class SettingsDestinationTest {
 
     @Test
     fun `unknown destinations and non page actions cannot open a window`() {
-        listOf(null, "", "Chat", "Appearance", "Documentation", "Share").forEach {
+        listOf(null, "", "chat.statistics", "Chat", "Appearance", "Documentation", "Share").forEach {
             assertNull(settingsDestination(it))
         }
     }

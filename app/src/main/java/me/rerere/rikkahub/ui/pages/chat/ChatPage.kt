@@ -109,8 +109,6 @@ import me.rerere.rikkahub.ui.components.ai.ChatUsageOverlay
 import me.rerere.rikkahub.ui.components.ai.FabUsage
 import me.rerere.rikkahub.ui.components.ai.LocalFabUsage
 import me.rerere.rikkahub.ui.components.message.conversationNerdStats
-import me.rerere.rikkahub.ui.activity.LocalStatsLauncher
-import me.rerere.rikkahub.ui.activity.rememberStatsLauncher
 import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
@@ -606,6 +604,7 @@ private fun ChatPageContent(
     val fabUsage = if (canWrite && hasMessages && view == ChatPageView.Messages && meterLimit != null && contextUsage != null) {
         FabUsage(
             input = contextTokens,
+            cachedInput = contextUsage?.cachedTokens ?: 0,
             limit = meterLimit,
             output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF },
             outputLimit = state.currentChatModel?.maxOutputTokens ?: 0,
@@ -614,9 +613,9 @@ private fun ChatPageContent(
             detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
             showSpeed = display.showGenerationSpeed,
             onShowUsage = onShowConversationUsage,
+            onShowStats = { state.navController.navigate(Screen.Stats) },
         )
     } else null
-    val launchStats = rememberStatsLauncher()
 
     fun dismissFiles() {
         showFilesSheet = false
@@ -804,7 +803,10 @@ private fun ChatPageContent(
                 showFilesSheet = true
             },
             fixedAttachmentActions = { afterClose ->
-                AttachmentActionList(attachmentPickerActions, state.assistant, state.currentChatModel, afterClose)
+                AttachmentActionList(
+                    attachmentPickerActions, state.assistant, state.currentChatModel,
+                    inMenu = true, launch = afterClose,
+                )
             },
             floatingBarItems = state.setting.displaySetting.floatingBarItems,
             onFloatingBarItemClick = { item, source, fromWheel ->
@@ -878,7 +880,6 @@ private fun ChatPageContent(
             animateGradient = state.loadingJob == null,
         )
         CompositionLocalProvider(
-            LocalStatsLauncher provides launchStats,
             LocalFabUsage provides fabUsage,
             me.rerere.rikkahub.ui.components.ai.LocalNoticeCount provides notices.size,
         ) {

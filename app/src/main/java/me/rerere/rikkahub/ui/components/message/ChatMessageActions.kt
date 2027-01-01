@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -41,7 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastForEach
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.datetime.toJavaLocalDateTime
@@ -77,6 +76,7 @@ import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.rikkahub.ui.components.ui.AnchoredActionMenu
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
+import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
 
 // 间距随按钮一起收放，避免退出结束时相邻按钮再跳 4dp。
 @Composable
@@ -352,34 +352,23 @@ private fun ChatMessageActionList(
     }
 
     Column(
-        // 顺序不能反：内边距要在滚动里面，否则条目会滚到圆角外面被裁掉
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-            .then(modifier),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (quickActions != null) {
-            quickActions()
+            Box(Modifier.padding(16.dp)) { quickActions() }
         }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            actions.fastForEachIndexed { index, action ->
-                ActionMenuItem(
-                    index = index,
-                    count = actions.size,
-                    label = action.label,
-                    icon = action.icon,
-                    destructive = action.destructive,
-                    onClick = { onRunAction(action.onClick) },
-                )
-            }
+        actions.fastForEach { action ->
+            ActionMenuItem(
+                label = action.label,
+                icon = action.icon,
+                destructive = action.destructive,
+                onClick = { onRunAction(action.onClick) },
+            )
         }
 
         // Message Info
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             ProvideTextStyle(MaterialTheme.typography.labelSmall) {
                 Text(message.createdAt.toJavaLocalDateTime().toLocalString())
                 if (model != null) {
@@ -414,7 +403,9 @@ internal fun UserMessageMenuQuickActions(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // 胶囊跟菜单表面走同一档全局特效着色，不再是特效底上压一块实色。
+        // 带不透明下限：滑杆拉到底也看得出胶囊边界，不会整条溶进菜单底里。
+        color = glassOverlayColor(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),

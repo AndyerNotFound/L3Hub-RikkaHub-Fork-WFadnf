@@ -67,7 +67,7 @@ class ChatTopBarTest(unittest.TestCase):
         menu = (ai / "ComposerMenu.kt").read_text()
         self.assertLess(menu.index(".verticalScroll("), menu.index("panel.content {"))
         more = (ai / "MoreFeatures.kt").read_text()
-        self.assertLess(more.index("fixedActions?.invoke(afterClose)"), more.index("items.forEachIndexed"))
+        self.assertLess(more.index("fixedActions?.invoke(afterClose)"), more.index("items.forEach { item ->"))
         files = (ai / "FilesPicker.kt").read_text()
         self.assertRegex(files, r"if \(!settings.displaySetting.enableFloatingBar\) \{\s*AttachmentActionList")
         self.assertNotIn("AttachmentGrid(", files)
@@ -81,6 +81,50 @@ class ChatTopBarTest(unittest.TestCase):
         self.assertNotRegex(row, r"\bRow\(")
         self.assertIn("Column(verticalArrangement", row)
         self.assertEqual(row.count("ActionMenuItem("), 5)
+
+    def test_dock_menu_uses_one_transition_without_changing_the_editor(self):
+        ai = UI / "components/ai"
+        menu = (ai / "ComposerMenu.kt").read_text()
+        self.assertIn("composerMenuOffset(source.roundToIntRect()", menu)
+        self.assertIn("button.bottom - shell.height", menu)
+        self.assertIn("alpha = 1f - panel.shown", menu)
+        layer = menu.split("fun ComposerMenuLayer(", 1)[1]
+        self.assertIn("val shown = panel.shown", layer)
+        self.assertIn(".revealMenu(button, shown)", layer)
+        self.assertEqual(layer.count(".graphicsLayer"), 1)
+        self.assertIn("alpha = shown", layer)
+        for unwanted in ("inputBar", "requestFocus(", "clearFocus(", "keyboard?.hide()", "ComposerSurfaceBounds"):
+            self.assertNotIn(unwanted, menu)
+        source = (ai / "ChatInput.kt").read_text()
+        expanded = source.split("val expanded = ", 1)[1].split("LaunchedEffect(", 1)[0]
+        self.assertIn("keyboardVisible, draft", expanded)
+        for unrelated in ("menuOpen", "fieldFocused", "requestGuidanceFocus", "overlay.panel"):
+            self.assertNotIn(unrelated, expanded)
+        self.assertIn("keyboardVisible || draft", (ai / "ChatInputPresentation.kt").read_text())
+
+    def test_floating_menu_actions_share_a_transparent_full_width_state_layer(self):
+        components = UI / "components"
+        ai = components / "ai"
+        action = (components / "ui/ActionMenu.kt").read_text().split("internal val ActionMenuItemShapes", 1)[1]
+        self.assertIn("modifier = Modifier.fillMaxWidth()", action)
+        self.assertIn("containerColor = Color.Transparent", action)
+        self.assertNotIn("errorContainer", action)
+        for state in ("shape", "pressedShape", "hoveredShape", "focusedShape"):
+            self.assertIn(state + " = RectangleShape", action)
+        menu = (ai / "ComposerMenu.kt").read_text().split("fun ComposerMenuLayer(", 1)[1]
+        self.assertNotIn(".padding(", menu)
+        self.assertNotIn("spacedBy(", menu)
+        for path in (ai / "MoreFeatures.kt", ai / "ComposerMenu.kt", CHAT / "FolderSettings.kt",
+                     components / "message/ChatMessageActions.kt"):
+            self.assertNotIn("SegmentedGap", path.read_text(), path.name)
+        attachments = (ai / "AttachmentActionList.kt").read_text()
+        self.assertIn("if (inMenu) Arrangement.Top", attachments)
+        self.assertIn("if (inMenu) ActionMenuItemShapes", attachments)
+        self.assertIn("ListItemDefaults.segmentedShapes(", attachments)
+        self.assertIn("inMenu = true, launch = afterClose", (CHAT / "ChatPage.kt").read_text())
+        picker = (ai / "ReasoningPicker.kt").read_text()
+        self.assertIn("shape = if (inMenu) RectangleShape", picker)
+        self.assertIn("color = if (inMenu) Color.Transparent", picker)
 
     def test_album_handles_both_media_types_and_keeps_single_image_crop(self):
         picker = (UI / "components/ai/ChatAttachmentPicker.kt").read_text()
@@ -180,7 +224,7 @@ class ChatTopBarTest(unittest.TestCase):
         body = source.split("fun ChatInputModelPill(", 1)[1]
         pill = body.split("\n}\n", 1)[0]
         self.assertIn("fun ChatInputModelPill(\n    model: Model?,\n    reasoning: ReasoningLevel?,\n    expansion: Float,\n)", source)
-        self.assertIn("Modifier.fillMaxWidth().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize))", pill)
+        self.assertIn("Modifier.fillMaxSize().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize))", pill)
         self.assertIn("ChatInputModelIcon(model)", pill)
         self.assertIn("if (reasoning != null)", pill)
         self.assertIn("modifier = Modifier.weight(1f)", pill)

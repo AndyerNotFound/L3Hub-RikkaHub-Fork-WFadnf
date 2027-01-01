@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -84,6 +85,8 @@ fun AskUserSheet(
     SaltModalSheet(
         visible = tool != null,
         onDismissRequest = onDismissRequest,
+        // 宽屏下 Auto 会把提问抽屉换成居中浮层；这条由工具调用拉起，固定贴底保持来源可追溯。
+        displayMode = SheetDisplayMode.Bottom,
         title = stringResource(R.string.ask_user_question_title),
         actions = {
             TextButton(onClick = ::submit, enabled = tool != null && questions.isNotEmpty()) {

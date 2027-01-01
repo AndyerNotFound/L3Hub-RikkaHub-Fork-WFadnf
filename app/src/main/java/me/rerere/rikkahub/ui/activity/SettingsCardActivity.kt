@@ -5,20 +5,17 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.ui.pages.setting.SETTINGS_DEFAULT_SCREEN
 import me.rerere.rikkahub.ui.pages.setting.SettingsEntry
 import org.koin.android.ext.android.inject
 
-private const val STATS = "chat.statistics"
 private const val HOME = "settings.home"
 private const val EXTRA_ENTRY = "settings.entry"
 
 internal fun settingsDestination(name: String?): Screen? = when (name) {
     HOME -> SETTINGS_DEFAULT_SCREEN
-    STATS -> Screen.Stats
     else -> SettingsEntry.entries.firstOrNull { it.name == name }?.screen
 }
 
@@ -35,7 +32,7 @@ class SettingsCardActivity : ChildRouteActivity() {
         super.onCreate(savedInstanceState)
         if (isFinishing) return
         val name = entryName ?: return
-        installContainerTransform(if (name == HOME || name == STATS) name else SettingsEntry.valueOf(name).transitionName)
+        installContainerTransform(if (name == HOME) name else SettingsEntry.valueOf(name).transitionName)
     }
 
     override fun close() {
@@ -43,22 +40,6 @@ class SettingsCardActivity : ChildRouteActivity() {
         closing = true
         val display = store.settingsFlow.value.displaySetting
         finishContainer(!display.disableAnimations)
-    }
-}
-
-// One launcher per window, not one ActivityResult registration per lazy item.
-internal val LocalStatsLauncher = androidx.compose.runtime.staticCompositionLocalOf<((ContainerSource) -> Unit)?> { null }
-
-@Composable
-internal fun rememberStatsLauncher(): (ContainerSource) -> Unit {
-    val activity = checkNotNull(LocalActivity.current)
-    val launch = androidx.compose.runtime.rememberUpdatedState(
-        rememberContainerLauncher(STATS, rememberRouteResultHandler()),
-    )
-    return remember(activity) {
-        { source: ContainerSource ->
-            launch.value(Intent(activity, SettingsCardActivity::class.java).putExtra(EXTRA_ENTRY, STATS), source)
-        }
     }
 }
 

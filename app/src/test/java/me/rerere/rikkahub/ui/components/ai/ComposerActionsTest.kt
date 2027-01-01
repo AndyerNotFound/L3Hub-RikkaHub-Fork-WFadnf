@@ -8,12 +8,15 @@ import org.junit.Test
 
 class ComposerActionsTest {
     @Test
-    fun popupKeepsUnfocusedEmptyEditorMountedUntilDismissed() {
-        fun visible(open: Boolean, draft: Boolean = false) =
-            showEditor(InputIntent.Automatic, false, false, draft, false, menuOpen = open)
-        assertEquals(true, visible(true))
-        assertEquals(false, visible(false))
-        assertEquals(true, visible(false, draft = true))
+    fun normalEditorOnlyFollowsKeyboardAndDraft() {
+        for (intent in InputIntent.entries) {
+            fun expanded(ime: Boolean, draft: Boolean) =
+                showEditor(intent, keyboardVisible = ime, draft = draft, recording = false)
+            assertEquals(false, expanded(ime = false, draft = false))
+            assertEquals(true, expanded(ime = true, draft = false))
+            assertEquals(true, expanded(ime = true, draft = true))
+            assertEquals(true, expanded(ime = false, draft = true))
+        }
     }
 
     @Test
@@ -25,6 +28,7 @@ class ComposerActionsTest {
 
     @Test
     fun compactComposerGeometryIsSelfConsistent() {
+        assertEquals(64.dp, ChatFabSize)
         assertEquals(44.dp, CompactComposerHeight)
         assertEquals(36.dp, ComposerButtonSize)
         assertEquals(4.dp, ComposerButtonMargin)
@@ -53,23 +57,10 @@ class ComposerActionsTest {
     }
 
     @Test
-    fun readingKeepsNonEmptyDraftVisibleAndFoldsOnlyWhenEmpty() {
-        assertEquals(false, showEditor(InputIntent.Reading, false, false, false, false))
-        assertEquals(36.dp, ComposerButtonSize)
-        assertEquals(64.dp, ChatFabSize)
-        assertEquals(false, showEditor(InputIntent.Automatic, false, false, false, false))
-        assertEquals(true, showEditor(InputIntent.Automatic, true, false, false, false))
-        assertEquals(true, showEditor(InputIntent.Automatic, false, false, true, false))
-        assertEquals(true, showEditor(InputIntent.Reading, false, false, true, false))
-        assertEquals(true, showEditor(InputIntent.Reading, false, true, true, false))
-    }
-
-    @Test
     fun partialTranscriptsDoNotReplaceTheActiveMicrophone() {
-        assertEquals(false, showEditor(InputIntent.Dictating, false, false, true, true))
-        assertEquals(true, showEditor(InputIntent.Dictating, false, false, true, false))
-        assertEquals(false, showEditor(InputIntent.Dictating, false, false, false, false))
-        assertEquals(true, showEditor(InputIntent.Automatic, false, false, false, true))
+        assertEquals(false, showEditor(InputIntent.Dictating, keyboardVisible = false, draft = true, recording = true))
+        assertEquals(true, showEditor(InputIntent.Dictating, keyboardVisible = false, draft = true, recording = false))
+        assertEquals(true, showEditor(InputIntent.Automatic, keyboardVisible = false, draft = false, recording = true))
     }
 
     @Test

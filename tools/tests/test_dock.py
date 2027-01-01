@@ -201,7 +201,15 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("anchor?.wheelActive == false", overlay)
         self.assertIn("anchor?.surfaceBounds", overlay)
         self.assertIn("usageStripOffsetYPx(", overlay)
-        self.assertIn("padding(start = 8.dp, end = 8.dp, bottom = 8.dp)", overlay)
+        self.assertIn("padding(bottom = 8.dp)", overlay)
+        self.assertIn("usageStripOffsetXPx(bounds.left, origin.x)", overlay)
+        self.assertIn("usageStripOffsetYPx(bounds.top, strip.height, origin.y)", overlay)
+        self.assertIn("bounds.width.roundToInt().coerceIn(0, constraints.maxWidth)", overlay)
+        self.assertIn("minWidth = width, maxWidth = width", overlay)
+        self.assertIn("anchor?.usageHeightPx = strip.height", overlay)
+        self.assertIn("anchor.usageHeightPx.toDp()", container)
+        self.assertNotIn("420.dp", overlay)
+        self.assertNotIn("UsageStripHeight", overlay + container)
         self.assertNotIn("anchor.editorHeight + anchor.fabLiftPx", overlay)
 
     def test_fab_and_wheel_pages_do_not_capture_a_transition_source(self):

@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.moriafly.salt.ui.sheet.SheetDisplayMode
 import dev.chrisbanes.haze.HazeState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -31,7 +32,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.ui.glassSurface
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.utils.copyMessageToClipboard
@@ -49,6 +49,9 @@ fun ChatMessageCopySheet(
     SaltModalSheet(
         visible = visible,
         onDismissRequest = onDismissRequest,
+        // 默认的 Auto 在窗口宽 ≥600dp 且高 ≥480dp 时会把抽屉换成居中浮层，
+        // 这条菜单是从消息长按拉起来的，居中会脱离它对着的那条消息。固定贴底。
+        displayMode = SheetDisplayMode.Bottom,
         title = stringResource(R.string.select_and_copy),
         // 选字时要能上下滚，也常误触边缘：点外部与下拉都不关窗，只留内容里的 X 与返回键
         dismissible = false,

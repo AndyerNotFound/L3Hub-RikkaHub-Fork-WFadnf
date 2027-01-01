@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -65,7 +65,8 @@ internal fun ChatInputModelPill(
     val rollSlideSpec = rememberOffsetSpec()
     val rollFadeSpec = rememberEffectsSpec<Float>()
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize)),
+        // 菜单从整个模型按钮展开，不能只量到中间一行图标的高度。
+        Modifier.fillMaxSize().padding(horizontal = modelPillHorizontalPadding(ComposerButtonSize)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ChatInputModelIcon(model)

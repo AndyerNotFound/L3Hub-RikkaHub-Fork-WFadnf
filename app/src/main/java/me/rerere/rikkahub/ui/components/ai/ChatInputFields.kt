@@ -414,6 +414,7 @@ internal fun QuickMessageButton(
         if (quickMessages.isEmpty() && guideMessages.isEmpty()) {
             Text(
                 text = stringResource(R.string.quick_messages_page_empty_title),
+                modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -431,6 +432,7 @@ internal fun QuickMessageButton(
         if (guideMessages.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.quick_messages_guide_section),
+                modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -2,14 +2,11 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
 import me.rerere.hugeicons.HugeIcons
@@ -60,17 +56,14 @@ internal fun FolderSettingsAnchor(
         content { expanded = true }
         if (expanded) {
             AnchoredActionMenu(onDismissRequest = { expanded = false }) { runAfterDismiss ->
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    ActionMenuItem(0, 3, stringResource(R.string.chat_page_rename), HugeIcons.PencilEdit01) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ActionMenuItem(stringResource(R.string.chat_page_rename), HugeIcons.PencilEdit01) {
                         runAfterDismiss { settings.rename = folder }
                     }
-                    ActionMenuItem(1, 3, stringResource(R.string.chat_page_folder_bind_workspace), HugeIcons.Codesandbox) {
+                    ActionMenuItem(stringResource(R.string.chat_page_folder_bind_workspace), HugeIcons.Codesandbox) {
                         runAfterDismiss { settings.bind = folder }
                     }
-                    ActionMenuItem(2, 3, stringResource(R.string.chat_page_delete), HugeIcons.Delete01, destructive = true) {
+                    ActionMenuItem(stringResource(R.string.chat_page_delete), HugeIcons.Delete01, destructive = true) {
                         runAfterDismiss { settings.delete = folder }
                     }
                 }
