@@ -1,16 +1,21 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -84,6 +89,25 @@ private fun UIMessage.modelWrittenTokens(): Int = parts.sumOf { part ->
         is UIMessagePart.Tool -> estimateTokens(part.input)
         is UIMessagePart.ServerTool -> estimateTokens(part.input?.toString().orEmpty())
         else -> 0
+    }
+}
+
+/** 看板里的实时速度行：生成中走滑窗采样，空闲时表盘归零、文字留空占位。 */
+@Composable
+internal fun GenerationSpeedRow(speed: State<GenerationSpeed>, running: Boolean, average: Float? = null) {
+    val value = speed.value
+    val text = if (running) value.live else average ?: value.live
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TokenSpeedGauge(speed, running, average)
+        Text(
+            text = if (text > 0f) "%.1f tok/s".format(text) else "— tok/s",
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

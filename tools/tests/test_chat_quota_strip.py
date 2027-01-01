@@ -26,9 +26,9 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn("state.setting.displaySetting.showQuotaBar", page)
         self.assertIn("takeIf { it.hasChatQuota }", page)
         self.assertEqual(1, page.count("ChatQuotaStrip("))
-        self.assertIn("key(quotaProvider.id)", content)
+        self.assertIn("key(quotaProvider?.id)", content)
         self.assertIn("Modifier.align(Alignment.TopCenter).padding(innerPadding)", content)
-        self.assertIn("val quotaModal = generating && quotaProvider != null && quotaExpanded", page)
+        self.assertIn("val quotaModal = quotaExpanded && (quotaProvider != null || fabUsage != null)", page)
         self.assertIn("if (quotaModal)", content)
         self.assertIn("running = generating,", content)
         self.assertIn("BackHandler { quotaExpanded = false }", content)
@@ -39,7 +39,7 @@ class ChatQuotaStripTest(unittest.TestCase):
         page = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
         self.assertRegex(page, r"val messagesVisible by remember\(previewProgress\) \{\s*derivedStateOf \{ kotlin.math.abs\(previewProgress.value\) < 1f \}")
         self.assertRegex(page, r"if \(view != ChatPageView.Messages\) \{\s*quotaExpanded = false")
-        layer = page.split("if (showChrome && messagesVisible && (quotaProvider != null || showNotices)) {", 1)[1].split("if (showChrome) ApprovalOverlay(", 1)[0]
+        layer = page.split("if (showChrome && messagesVisible && (quotaProvider != null || (fabUsage != null && quotaExpanded) || showNotices)) {", 1)[1].split("if (showChrome) ApprovalOverlay(", 1)[0]
         self.assertIn("Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction))", layer)
         self.assertIn("if (quotaModal)", layer)
         self.assertIn("detectTapGestures { quotaExpanded = false }", layer)
@@ -56,17 +56,32 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertLess(self.card.index(".clip(shape)"), self.card.index(".chatInputHaze("))
         self.assertLess(self.card.index(".chatInputHaze("), self.card.index(".border("))
         self.assertLess(self.card.index(".border("), self.card.index("QuotaSummary("))
-        self.assertRegex(
-            self.card,
-            r"QuotaSummary\([^\n]+\n\s*MotionExpandCollapse\(visible = expanded\) \{\s*QuotaDashboard\(",
-        )
+        # 有 provider 时折叠条是 QuotaSummary；没有时用「会话统计」标题行，展开后共用同一滚动区。
+        self.assertIn("QuotaSummary(provider, data, expanded, onToggle)", self.card)
+        self.assertIn("Text(stringResource(R.string.usage_conversation)", self.card)
+        self.assertIn("MotionExpandCollapse(visible = expanded) {", self.card)
+        self.assertLess(self.card.index("MotionExpandCollapse(visible = expanded)"), self.card.index("QuotaDashboard("))
 
     def test_card_slides_from_and_back_to_the_top_with_theme_motion(self):
         self.assertIn("rememberSlideSpec<IntOffset>()", self.card)
         self.assertIn("modifier = modifier.clipToBounds()", self.card)
         self.assertIn("enter = slideInVertically(slideSpec) { -it } + fadeIn(effectsSpec)", self.card)
         self.assertIn("exit = slideOutVertically(slideSpec) { -it } + fadeOut(effectsSpec)", self.card)
-        self.assertIn("visible = running && !obscured", self.card)
+        self.assertIn(
+            "visible = !obscured && ((provider != null && running) || (expanded && usageContent != null))",
+            self.card,
+        )
+
+    def test_usage_content_shares_the_dashboard_with_the_provider_card(self):
+        page = (UI / "pages/chat/ChatPage.kt").read_text(encoding="utf-8")
+        self.assertIn("usageContent = if (fabUsage != null) {", page)
+        self.assertIn("ContextUsageMeter(fabUsage)", page)
+        self.assertIn("GenerationSpeedRow(it, running = generating)", page)
+        self.assertIn("usageContent: (@Composable () -> Unit)? = null", self.source)
+        # 会话用量在上、限额详情在下，中间一条分隔线；没有 provider 时不加分隔。
+        self.assertIn("if (provider != null) SectionLabel(stringResource(R.string.usage_conversation))", self.card)
+        self.assertIn("usageContent()", self.card)
+        self.assertIn("if (provider != null) HorizontalDivider()", self.card)
 
     def test_summary_keeps_spacing_and_clickable_content(self):
         self.assertIn("start = adaptiveHorizontalPaddingValue(12.dp),", self.card)
@@ -80,18 +95,21 @@ class ChatQuotaStripTest(unittest.TestCase):
         self.assertIn(".widthIn(max = BalanceCellMaxWidth)", self.summary)
 
     def test_only_dashboard_content_scrolls(self):
-        self.assertNotIn(".verticalScroll(", self.card + self.summary)
+        # 滚动收进卡片的统一区域：会话用量与限额详情共用一个滚动区，内部不再嵌套。
+        self.assertNotIn(".verticalScroll(", self.summary)
+        self.assertNotIn(".verticalScroll(", self.dashboard)
         self.assertIn("private val DashboardMaxHeight = 280.dp", self.source)
-        self.assertIn(".heightIn(max = DashboardMaxHeight)", self.dashboard)
-        self.assertIn(".verticalScroll(rememberScrollState())", self.dashboard)
-        self.assertIn(".padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)", self.dashboard)
+        self.assertIn(".heightIn(max = if (usageContent == null) DashboardMaxHeight else 480.dp)", self.card)
+        self.assertIn(".verticalScroll(rememberScrollState())", self.card)
+        self.assertIn(".padding(horizontal = 16.dp, vertical = 12.dp)", self.card)
         for argument in ("status = data.status", "lockState = data.lockState", "quotaResult = data.quota"):
             self.assertIn(argument, self.card)
 
-    def test_polling_is_independent_of_expansion_and_does_not_trigger_preview(self):
+    def test_polling_follows_visible_content_without_triggering_preview(self):
         state = (AI / "ChatQuotaState.kt").read_text(encoding="utf-8")
         self.assertLess(self.card.index("rememberChatQuotaStripData("), self.card.index("MotionExpandCollapse("))
-        self.assertIn("rememberChatQuotaStripData(provider, enabled = running && !obscured)", self.card)
+        # 生成中或看板展开时都要轮询：展开的看板停着不动就不是看板了。
+        self.assertIn("rememberChatQuotaStripData(provider, enabled = (running || expanded) && !obscured)", self.card)
         self.assertIn("VisibleLaunchedEffect(provider.id, guard, enabled = enabled)", state)
         self.assertIn("enabled = enabled,", state.split("rememberProviderQuota(", 1)[1])
         self.assertEqual(1, state.count("rememberProviderQuota("))

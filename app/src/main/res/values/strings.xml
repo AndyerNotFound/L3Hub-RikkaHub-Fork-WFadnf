@@ -812,7 +812,7 @@
   <string name="setting_display_page_show_thinking_content_title">Show Thinking Content</string>
   <string name="setting_display_page_show_thinking_summary_title">Thinking title from first sentence</string>
   <string name="setting_display_page_show_thinking_summary_desc">Use the first sentence of the thinking as the title when collapsed; when off, only the thinking duration is shown</string>
-  <string name="setting_display_page_show_token_usage_desc">Off / Brief shows only the meter / Detailed adds generation metrics</string>
+  <string name="setting_display_page_show_token_usage_desc">Off / Brief shows context meters only / Detailed also shows per-message generation metrics</string>
   <string name="setting_display_page_usage_pie_title">Usage pie chart</string>
   <string name="setting_display_page_usage_pie_desc">Show context usage as a pie chart in the usage dashboard</string>
   <string name="chat_message_usage_free">Remaining</string>
@@ -2784,7 +2784,7 @@
   <string name="chat_message_usage_total_tokens">Total %1$s</string>
   <string name="setting_provider_page_price_rule_context_empty">Set a threshold above 0; the rule does not apply while it is 0.</string>
   <string name="setting_display_page_quota_bar_title">Limit display</string>
-  <string name="setting_display_page_quota_bar_desc">Show limits while generating a reply. Tap for details. The dashboard hides when generation stops.</string>
+  <string name="setting_display_page_quota_bar_desc">Shows limits while generating a reply. Tap to expand the dashboard, shown together with conversation stats.</string>
   <string name="chat_quota_bar_rate_limits">Rate limits</string>
   <string name="chat_quota_bar_quota">Quota</string>
   <string name="chat_quota_bar_balance">Balance</string>

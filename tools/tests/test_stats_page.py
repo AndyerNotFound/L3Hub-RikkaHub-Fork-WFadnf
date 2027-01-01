@@ -54,10 +54,14 @@ class StatsPageTest(unittest.TestCase):
         self.assertIn("setCustomRange", page)
         self.assertIn("animateColorAsState", read(STATS / "StatsHeatmapCard.kt"))
 
-    def test_usage_board_sheet_is_scrollable(self):
+    def test_conversation_dashboard_scrolls_inside_the_quota_card(self):
+        # 会话详情弹窗已移除：看板内容在限额卡片的统一滚动区内滚动。
         chat = read(APP / "pages/chat/ChatPage.kt")
-        sheet = chat.split("visible = showUsageSheet,", 1)[1].split("ConversationUsageDetails(", 1)[0]
-        self.assertIn(".verticalScroll(rememberScrollState())", sheet)
+        self.assertNotIn("showUsageSheet", chat)
+        self.assertNotIn("SaltModalSheet(", chat)
+        strip = read(APP / "components/ai/ChatQuotaStrip.kt")
+        self.assertIn(".verticalScroll(rememberScrollState())", strip)
+        self.assertIn("usageContent()", strip)
 
     def test_stats_uses_conversation_shell_and_export_fab_without_topbar_export(self):
         page = read(STATS / "StatsPage.kt")

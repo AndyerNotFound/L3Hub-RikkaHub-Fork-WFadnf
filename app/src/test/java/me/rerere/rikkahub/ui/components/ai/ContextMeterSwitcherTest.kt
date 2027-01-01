@@ -10,22 +10,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import me.rerere.ai.core.MessageRole
-import me.rerere.ai.core.TokenUsage
-import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
-import me.rerere.rikkahub.ui.components.message.conversationNerdStats
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Assert.assertEquals
@@ -63,24 +57,14 @@ class ContextMeterSwitcherTest {
     }
 
     @Test
-    fun `swipe shares request and session readings without moving the dock or activating buttons`() {
+    fun `tap and swipe swap bars and rings without losing readings or bounds`() {
         val settings = Settings()
         val style = mutableStateOf(bar)
-        val mounted = mutableStateOf(true)
         val narrow = mutableStateOf(false)
         val saved = mutableListOf<ContextMeterStyle>()
-        var taps = 0
-        var holds = 0
-        val message = UIMessage(
-            role = MessageRole.ASSISTANT, parts = emptyList(), generationTimeMs = 2000L,
-            usage = TokenUsage(promptTokens = 250, cachedTokens = 100, completionTokens = 128),
-        )
         val data = FabUsage(
             input = 250, limit = 1000, cachedInput = 100, output = 128, outputLimit = 256,
-            stats = listOf(message, message.copy()).conversationNerdStats(),
-            running = false, detailed = true, showSpeed = true,
-            onShowUsage = { taps++ }, onShowStats = { holds++ },
-            onMeterStyleChange = { saved.add(it); style.value = it },
+            running = false,
         )
         compose.setContent {
             MaterialTheme {
@@ -92,21 +76,30 @@ class ContextMeterSwitcherTest {
                     LocalAnimationsEnabled provides false,
                     LocalDensity provides Density(1f, if (narrow.value) 1.4f else 1f),
                 ) {
-                    if (mounted.value) Box(Modifier.width(if (narrow.value) 220.dp else 440.dp)) {
-                        ContextUsageMeter(data, interactive = true)
+                    Box(Modifier.width(if (narrow.value) 220.dp else 440.dp)) {
+                        ContextUsageMeter(data) { next ->
+                            saved.add(next)
+                            style.value = next
+                        }
                     }
                 }
             }
         }
         val meter = compose.onNode(hasClickAction())
-        fun checkReadings() {
-            meter.assertTextContains("64.0 tok/s")
-            meter.assertTextContains("Input 500 · Cached 200")
-            meter.assertTextContains("Output 256 · Total 756")
+        // 条形层把读数和百分比连成一行；环形层拆成独立文本，断言口径不同。
+        fun checkBarReadings() {
+            meter.assertTextContains("250 / 1000 · 25%")
+            meter.assertTextContains("128 / 256 · 50%")
         }
-        checkReadings()
-        meter.assertTextContains("250 / 1000 · 25%")
+        fun checkRingReadings() {
+            meter.assertTextContains("250 / 1000")
+            meter.assertTextContains("25%")
+            meter.assertTextContains("128 / 256")
+            meter.assertTextContains("50%")
+        }
+        checkBarReadings()
         val wideBounds = meter.fetchSemanticsNode().boundsInRoot
+        // 未松手的拖动回到原位，不写设置。
         meter.performTouchInput {
             down(center)
             moveBy(Offset(110f, 0f))
@@ -114,29 +107,15 @@ class ContextMeterSwitcherTest {
         }
         compose.runOnIdle { assertEquals(emptyList<ContextMeterStyle>(), saved) }
         meter.performTouchInput { swipeRight() }
-        checkReadings()
-        meter.assertTextContains("25%").assertTextContains("250 / 1000")
-        meter.assertTextContains("50%").assertTextContains("128 / 256")
+        compose.runOnIdle { assertEquals(listOf(ring), saved) }
+        checkRingReadings()
+        // 两层同宽共用最大高度，切换图形不改变看板占位。
         assertEquals(wideBounds, meter.fetchSemanticsNode().boundsInRoot)
-        compose.runOnIdle {
-            assertEquals(listOf(ring), saved)
-            assertEquals(0, taps + holds)
-            mounted.value = false
-        }
-        meter.assertDoesNotExist()
-        compose.runOnIdle { narrow.value = true; mounted.value = true }
-        meter.assertTextContains("25%")
-        val narrowBounds = meter.fetchSemanticsNode().boundsInRoot
-        meter.performTouchInput { click() }
-        meter.performTouchInput { longClick() }
-        meter.performTouchInput { swipeLeft() }
-        checkReadings()
-        meter.assertTextContains("128 / 256 · 50%")
-        assertEquals(narrowBounds, meter.fetchSemanticsNode().boundsInRoot)
-        compose.runOnIdle {
-            assertEquals(listOf(ring, bar), saved)
-            assertEquals(1, taps)
-            assertEquals(1, holds)
-        }
+        meter.performClick()
+        compose.runOnIdle { assertEquals(listOf(ring, bar), saved) }
+        checkBarReadings()
+        // 大字体窄窗下条形层转为上下排列，读数不变。
+        compose.runOnIdle { narrow.value = true }
+        checkBarReadings()
     }
 }

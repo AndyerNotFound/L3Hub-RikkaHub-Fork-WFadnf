@@ -102,7 +102,9 @@ import me.rerere.rikkahub.ui.components.ai.InlineUserAttachments
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
+import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
+import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.AssistantAffectScope
 import me.rerere.rikkahub.data.model.MessageNode
@@ -482,6 +484,16 @@ fun ChatMessage(
                     onClearTranslation = onClearTranslation
                 )
             }
+        }
+
+        // 详细模式把每条消息的生成指标挂在操作行下面；没有 usage 的消息自己会隐藏。
+        if (message.role != MessageRole.USER &&
+            appSettings.displaySetting.effectiveTokenStatsDisplay == TokenStatsDisplay.DETAILED
+        ) {
+            ChatMessageNerdLine(
+                message = message,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
 
     }

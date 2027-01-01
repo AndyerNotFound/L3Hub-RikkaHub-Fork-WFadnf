@@ -51,11 +51,8 @@ class DockAnchor(
     var editorHeight by mutableIntStateOf(0)
     var expansion by mutableFloatStateOf(0f)
     var wheelActive by mutableStateOf(false)
-    // 宿主实测外壳在窗口坐标系中的矩形，供外部读数条和底部遮罩贴顶边对齐，不再猜底边距。
+    // 宿主实测外壳在窗口坐标系中的矩形，供底部遮罩贴顶边对齐，不再猜底边距。
     internal var surfaceBounds by mutableStateOf(Rect.Zero)
-    // 读数的实测高度在退场时保留；列表只避让底栏当前实际占用的部分。
-    internal var usageHeightPx by mutableIntStateOf(0)
-    internal var usageInsetPx by mutableIntStateOf(0)
 
     fun slot(): Modifier = Modifier.layout { measurable, constraints ->
         heightLimit = constraints.maxHeight

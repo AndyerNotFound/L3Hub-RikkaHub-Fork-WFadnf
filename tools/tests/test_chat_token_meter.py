@@ -18,67 +18,68 @@ class ChatTokenMeterTest(unittest.TestCase):
     def setUpClass(cls):
         cls.source = (AI / "ContextUsageMeter.kt").read_text(encoding="utf-8")
 
-    def test_usage_transition_survives_replacing_the_chat_bottom_bar(self):
+    def test_dashboard_lives_in_the_top_overlay_and_the_bottom_is_clear(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
-        overlay = (AI / 'ChatUsageOverlay.kt').read_text()
         container = (AI / 'ChatInputContainer.kt').read_text()
         self.assertNotIn('ContextUsageMeter(', container)
-        self.assertGreater(page.index('ChatUsageOverlay('), page.index(') { innerPadding ->'))
-        self.assertLess(page.index('ChatUsageOverlay('), page.index('if (showChrome) ApprovalOverlay('))
-        for condition in ('Lifecycle.State.RESUMED', 'Lifecycle.Event.ON_STOP', 'appFab.isCurrentRoute(route)',
-                          'composer?.expanded == false'):
-            self.assertIn(condition, overlay)
-        self.assertIn('if (!visible && !mounted) return', overlay)
-        self.assertIn('visible && settled', overlay)
-        self.assertIn('ContextUsageMeter(shown, interactive = interactive)', overlay)
-        self.assertNotIn('UsageFadeEnd', overlay + container)
+        self.assertNotIn('ChatUsageOverlay(', page)
+        self.assertIn('ChatUsageButton(', page)
+        # 看板在顶栏按钮之后、审批浮层之前，仍然浮在聊天区上方。
+        self.assertGreater(page.index('ChatQuotaStrip('), page.index('usageAction = {'))
+        self.assertLess(page.index('ChatQuotaStrip('), page.index('if (showChrome) ApprovalOverlay('))
+        self.assertNotIn('UsageFadeEnd', container)
 
     def test_transparent_dock_meter_keeps_current_readings_and_request_tracks(self):
-        overlay = (AI / 'ChatUsageOverlay.kt').read_text()
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
-        self.assertNotIn('.background(', self.source + overlay)
+        self.assertNotIn('.background(', self.source)
         self.assertNotIn('LocalUiSlots', self.source)
         self.assertIn('cachedInput = contextUsage?.cachedTokens ?: 0', page)
         self.assertIn('CacheWaveProgressBar(', self.source)
         self.assertIn('WaveProgressBar(fraction, running,', self.source)
         self.assertIn('data.running && LocalAnimationsEnabled.current', self.source)
-        self.assertIn('if (data.showSpeed)', self.source)
-        for reading in ('input', 'output', 'cached', 'total'):
+        # 输入、输出两条读数各自取同一次请求的水位，不再混入会话累计。
+        self.assertIn('if (data.input != null && data.fraction != null)', self.source)
+        self.assertIn('if (data.output != null && data.outputFraction != null)', self.source)
+        for reading in ('input', 'output'):
             self.assertIn('chat_message_usage_' + reading, self.source)
         self.assertIn('contextUsagePercent(data.input, data.limit)', self.source)
         self.assertIn('contextUsagePercent(data.output, data.outputLimit)', self.source)
 
     def test_meter_pages_share_current_readings_speed_and_history(self):
         switcher = (AI / 'ContextMeterSwitcher.kt').read_text()
+        token_speed = (AI / 'TokenSpeed.kt').read_text()
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('style = display.contextMeterStyle', self.source)
         self.assertIn('current.copy(contextMeterStyle = style)', page)
         self.assertIn('detectHorizontalDragGestures(', switcher)
         self.assertIn('onDragCancel = { settleTo(last, commit = false) }', switcher)
-        self.assertIn('if (!interactive) Modifier', switcher)
+        # 点击切换条形/环形，滑动也能切；两条通路都写同一个设置。
+        self.assertIn('role = Role.Button', self.source)
+        self.assertIn('onClick = { onStyleChange(next) }', self.source)
         self.assertIn('val readings = listOfNotNull(input, output)', self.source)
         self.assertIn('readings.forEach { ContextMeterRow(', self.source)
         self.assertIn('ContextUsageRings(readings, full)', self.source)
         self.assertIn('reading.cachedFraction', self.source)
         self.assertIn('isContextLimitReached(data.input, data.limit)', self.source)
-        self.assertEqual(1, self.source.count('TokenSpeedGauge('))
-        self.assertEqual(1, self.source.count('UsageLines(data.stats,'))
         self.assertIn('running && visible', self.source)
+        # 实时速度表只由看板消费：表针读滑窗采样，文字读同一份数据。
+        self.assertEqual(0, self.source.count('TokenSpeedGauge('))
+        self.assertIn('fun GenerationSpeedRow(', token_speed)
+        self.assertIn('TokenSpeedGauge(speed, running, average)', token_speed)
         for locale in ('values', 'values-zh', 'values-zh-rTW'):
             resources = ET.parse(RES / locale / 'chat_usage_placement.xml')
-            for label in ('usage_show_bars', 'usage_show_rings'):
+            for label in ('usage_show_bars', 'usage_show_rings', 'usage_conversation'):
                 self.assertTrue(resources.findtext(f"string[@name='{label}']"))
 
     def test_request_water_is_independent_of_history(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('lastContextUsage()', page)
-        self.assertIn('.flatMap { it.messages }', page)
-        self.assertIn('.distinctBy { it.id }', page)
+        # 页面不再累计会话统计；累计口径归 ChatMessageNerdLine 和统计页。
+        self.assertNotIn('historyStats', page)
+        self.assertNotIn('conversationNerdStats', page)
         self.assertIn('output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF }', page)
         self.assertIn('outputLimit = state.currentChatModel?.maxOutputTokens ?: 0', page)
         self.assertIn('contextUsageFraction(it, outputLimit)', self.source)
-        self.assertIn('stats.total.promptTokens', self.source)
-        self.assertIn('stats.total.completionTokens', self.source)
         water = (AI / 'FabWater.kt').read_text()
         self.assertIn('info.running && LocalAnimationsEnabled.current', water)
         self.assertNotIn('completionTokens', water)
@@ -130,10 +131,21 @@ class ChatTokenMeterTest(unittest.TestCase):
 
     def test_views_do_not_recompute_speed_from_unpaired_history_totals(self):
         metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()
+        token_speed = (AI / 'TokenSpeed.kt').read_text()
         for view in (self.source, metrics.split('internal data class NerdStats', 1)[0]):
-            self.assertIn('stats.tps', view)
-            self.assertNotRegex(view, r'stats\.tps\s*\?:')
+            self.assertNotRegex(view, r'stats\.tps\s*\\?:')
             self.assertNotRegex(view, r'stats\.total\.completionTokens(?:\.toFloat\(\))?\s*[*/]')
+        self.assertIn('stats.tps', metrics)
+        # 实时表盘只读滑窗采样，不从历史总量倒推速度。
+        self.assertNotIn('completionTokens', token_speed)
+        self.assertIn('value.live', token_speed)
+
+    def test_detailed_mode_attaches_metrics_under_each_assistant_message(self):
+        message = (APP / 'ui/components/message/ChatMessage.kt').read_text()
+        self.assertIn('effectiveTokenStatsDisplay == TokenStatsDisplay.DETAILED', message)
+        self.assertIn('ChatMessageNerdLine(', message)
+        # 用户消息不挂指标行；行本身跟着操作行走，不另开布局层级。
+        self.assertIn('message.role != MessageRole.USER', message)
 
     def test_detailed_metrics_and_three_state_setting(self):
         metrics = (APP / 'ui/components/message/ChatMessageNerdLine.kt').read_text()

@@ -1,11 +1,7 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,13 +33,11 @@ import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.model.contextUsageFraction
 import me.rerere.rikkahub.data.model.contextUsagePercent
 import me.rerere.rikkahub.data.model.isContextLimitReached
-import me.rerere.rikkahub.ui.components.message.NerdStats
 import me.rerere.rikkahub.ui.components.ui.CacheWaveProgressBar
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
-import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.compactMagnitude
 
 internal val LocalFabUsage = compositionLocalOf<FabUsage?> { null }
@@ -52,17 +45,10 @@ internal val LocalFabUsage = compositionLocalOf<FabUsage?> { null }
 internal data class FabUsage(
     val input: Int?,
     val limit: Int,
-    val stats: NerdStats?,
     val running: Boolean,
-    val detailed: Boolean,
-    val showSpeed: Boolean,
-    val onShowUsage: () -> Unit,
-    val onShowStats: () -> Unit,
     val cachedInput: Int = 0,
     val output: Int? = null,
     val outputLimit: Int = 0,
-    val generationSpeed: State<GenerationSpeed>? = null,
-    val onMeterStyleChange: (ContextMeterStyle) -> Unit = {},
 ) {
     // 两条水位都取同一次请求，不能用会话累计值，也不互相借用上限。
     val fraction = input?.takeIf { limit > 0 }?.let { contextUsageFraction(it, limit) }
@@ -91,19 +77,13 @@ private data class MeterReading(
     val cachedFraction: Float? = null,
 )
 
-/** 读数直接叠在聊天背景上；进度看最近一次请求，底下两行仍是整个会话的累计。 */
+/** 顶栏看板与输入栏共用最近一次请求的水位；会话累计由看板单独展示。 */
 @Composable
-internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
+internal fun ContextUsageMeter(data: FabUsage, onStyleChange: (ContextMeterStyle) -> Unit) {
     val display = LocalSettings.current.displaySetting
-    val style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
     val running = data.running && LocalAnimationsEnabled.current
-    val onShowUsage = data.onShowUsage
-    val click = if (interactive) Modifier.combinedClickable(
-        role = Role.Button,
-        onClick = onShowUsage,
-        onLongClickLabel = stringResource(R.string.stats_page_title),
-        onLongClick = data.onShowStats,
-    ) else Modifier
+    val showBars = display.contextMeterStyle == ContextMeterStyle.RING
+    val next = if (showBars) ContextMeterStyle.BAR else ContextMeterStyle.RING
     fun number(count: Int) = formatUsageNumber(count, display.usageNumberFormat, display.binaryUnits)
 
     val input = if (data.input != null && data.fraction != null) {
@@ -125,26 +105,17 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
     } else null
     val readings = listOfNotNull(input, output)
     val full = display.usageNumberFormat == UsageNumberFormat.FULL
+    if (readings.isEmpty()) return
     ContextMeterSwitcher(
         style = display.contextMeterStyle,
-        interactive = interactive,
-        onStyleChange = data.onMeterStyleChange,
-        modifier = click,
-        header = {
-            if (data.showSpeed) {
-                val stats = data.stats
-                val speed = if (stats != null) stats.tps else null
-                Text(
-                    text = speed?.let { "%.1f tok/s".format(it) } ?: "— tok/s",
-                    style = style,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (input == null) Text(stringResource(R.string.chat_message_usage_empty), style = style)
-        },
+        onStyleChange = onStyleChange,
+        modifier = Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(if (showBars) R.string.usage_show_bars else R.string.usage_show_rings),
+            onClick = { onStyleChange(next) },
+        ),
         bars = { visible ->
-            // 按扣掉速度表之后的实际宽度判断，窄窗/大字体下让轨道独占一行。
+            // 按看板实际宽度判断，窄窗/大字体下让轨道独占一行。
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val inlineWidth = if (full) 300.dp else 240.dp
                 val stacked = maxWidth < inlineWidth * LocalDensity.current.fontScale
@@ -154,35 +125,14 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
             }
         },
         rings = { ContextUsageRings(readings, full) },
-        gauge = {
-            if (data.showSpeed) TokenSpeedGauge(data.generationSpeed, data.running, data.stats?.tps)
-        },
-        footer = {
-            if (isContextLimitReached(data.input, data.limit)) {
-                Text(
-                    stringResource(R.string.chat_page_context_limit_reached),
-                    style = style,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            UsageLines(data.stats, Alignment.CenterStart) { stats ->
-                if (stats != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "${stringResource(R.string.chat_message_usage_input)} ${number(stats.total.promptTokens)} · " +
-                                "${stringResource(R.string.chat_message_usage_cached)} ${number(stats.total.cachedTokens)}",
-                            style = style,
-                        )
-                        Text(
-                            text = "${stringResource(R.string.chat_message_usage_output)} ${number(stats.total.completionTokens)} · " +
-                                "${stringResource(R.string.chat_message_usage_total)} ${number(stats.total.promptTokens + stats.total.completionTokens)}",
-                            style = style,
-                        )
-                    }
-                }
-            }
-        },
     )
+    if (isContextLimitReached(data.input, data.limit)) {
+        Text(
+            stringResource(R.string.chat_page_context_limit_reached),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 }
 
 @Composable
@@ -226,7 +176,7 @@ private fun ContextMeterRow(reading: MeterReading, running: Boolean, stacked: Bo
     if (stacked) track(Modifier.fillMaxWidth())
 }
 
-/** 两环共用一个速度表。完整数字或放大字体下可上下排列，不截掉分母。 */
+/** 完整数字或放大字体下可上下排列，不截掉分母。 */
 @Composable
 private fun ContextUsageRings(readings: List<MeterReading>, full: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -294,22 +244,6 @@ private fun TokenUsageRingStat(reading: MeterReading, modifier: Modifier) {
             Text(reading.value, style = style, fontFamily = FontFamily.Monospace, color = accent)
         }
     }
-}
-
-@Composable
-private fun UsageLines(
-    stats: NerdStats?,
-    alignment: Alignment,
-    content: @Composable (NerdStats?) -> Unit,
-) {
-    val spec = rememberFixedSpec<Float>(160)
-    AnimatedContent(
-        targetState = stats,
-        contentKey = { it != null },
-        contentAlignment = alignment,
-        transitionSpec = { (fadeIn(spec) togetherWith fadeOut(spec)).using(null) },
-        label = "usageAvailability",
-    ) { sample -> content(sample) }
 }
 
 /** 跟随「用量数字格式」设置：完整=原样整数，简要=紧凑量级，自动=在统计栏按简要显示。 */

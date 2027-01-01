@@ -1,68 +1,80 @@
-"""Non-compiling guards for the shared conversation usage entrypoint."""
+"""Non-compiling guards for the top-bar usage dashboard entrypoints.
+
+会话统计从底部浮层迁到顶栏按钮 + 限额看板；每条消息的生成指标挂在消息下方。
+这些源码检查不替代编译、lint 和真机布局验证。
+"""
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "app/src/main/java/me/rerere/rikkahub/ui"
 CHAT = UI / "pages/chat"
+AI = UI / "components/ai"
 MESSAGE = UI / "components/message"
-CALLBACK = "onShowConversationUsage"
 
 
 class ChatUsageEntrypointsTest(unittest.TestCase):
-    def test_page_passes_one_usage_action_to_meter(self):
+    def test_page_wires_one_usage_button_and_one_dashboard(self):
         source = (CHAT / "ChatPage.kt").read_text()
-        self.assertIn(
-            f"val {CALLBACK} = {{ showUsageSheet = true }}",
-            source,
-        )
-        self.assertEqual(1, source.count(f"val {CALLBACK} = {{ showUsageSheet = true }}"))
-        meter = source.split("FabUsage(", 1)[1]
-        self.assertIn(f"onShowUsage = {CALLBACK},", meter)
-        self.assertIn("stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,", meter)
-        message_list = source.split("ChatList(", 1)[1]
-        self.assertNotIn(CALLBACK, message_list)
+        self.assertEqual(1, source.count("ChatUsageButton("))
+        self.assertEqual(1, source.count("ChatQuotaStrip("))
+        self.assertIn("usageAction = {", source)
+        self.assertIn("usageContent = if (fabUsage != null) {", source)
+        self.assertIn("ContextUsageMeter(fabUsage)", source)
+        # 底部浮层、详情弹窗与为它们预留的清空带全部移除。
+        self.assertNotIn("ChatUsageOverlay(", source)
+        self.assertNotIn("showUsageSheet", source)
+        self.assertNotIn("usageInset", source)
         self.assertIn("val reading = view == ChatPageView.Reading", source)
 
-    def test_generation_region_stats_are_owned_by_the_meter(self):
-        listing = (CHAT / "ChatList.kt").read_text()
-        self.assertNotIn("usageMeter", listing)
-        self.assertNotIn("SlotPlaceholder", listing)
+    def test_top_bar_offers_the_usage_action_slot(self):
+        source = (CHAT / "ChatTopBar.kt").read_text()
+        self.assertIn("usageAction: @Composable () -> Unit = {},", source)
+        self.assertIn("actions = { usageAction() },", source)
+
+    def test_usage_button_routes_tap_and_hold_separately(self):
+        source = (AI / "ChatUsageOverlay.kt").read_text()
+        self.assertIn("fun ChatUsageButton(", source)
+        self.assertIn("onClick = onToggle,", source)
+        self.assertIn("onLongClick = onShowStats,", source)
+        self.assertIn("onLongClickLabel = stringResource(R.string.stats_page_title)", source)
+        for retired in ("rememberStatsLauncher", "opaqueSnapshot", "toImageBitmap", "ContainerSource", "onTestModel"):
+            self.assertNotIn(retired, source)
+        page = (CHAT / "ChatPage.kt").read_text()
+        self.assertIn("onShowStats = { state.navController.navigate(Screen.Stats) }", page)
+
+    def test_per_message_metrics_line_is_gated_by_the_detailed_setting(self):
         message = (MESSAGE / "ChatMessage.kt").read_text()
-        self.assertNotIn("ChatMessageNerdLine", message)
-        self.assertNotIn(CALLBACK, message)
+        self.assertIn("ChatMessageNerdLine(", message)
+        self.assertIn(
+            "appSettings.displaySetting.effectiveTokenStatsDisplay == TokenStatsDisplay.DETAILED",
+            message,
+        )
+        # 指标行只展示数据，不开第二层弹窗、不做自己的导航。
+        self.assertNotIn("SaltModalSheet", message)
 
     def test_chat_metrics_line_does_not_open_a_second_local_sheet(self):
         source = (MESSAGE / "ChatMessageNerdLine.kt").read_text()
         self.assertNotIn("SaltModalSheet", source)
-        self.assertNotIn(CALLBACK, source)
+        self.assertNotIn("onShowConversationUsage", source)
         self.assertNotIn("LocalStatsLauncher", source)
 
-    def test_long_press_uses_regular_chat_navigation_without_a_snapshot(self):
-        host = (UI / 'activity/SettingsCardActivity.kt').read_text()
-        page = (CHAT / 'ChatPage.kt').read_text()
-        meter = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
-        self.assertIn('onShowStats = { state.navController.navigate(Screen.Stats) }', page)
-        self.assertIn('onLongClick = data.onShowStats,', meter)
-        self.assertIn('onLongClickLabel = stringResource(R.string.stats_page_title)', meter)
-        self.assertNotIn('chat.statistics', host)
-        self.assertNotIn('LocalStatsLauncher', host + page + meter)
-        for retired in ('rememberStatsLauncher', 'opaqueSnapshot', 'toImageBitmap', 'ContainerSource'):
-            self.assertNotIn(retired, meter)
-
-    def test_shared_usage_host_keeps_single_sheet_routing(self):
-        source = (CHAT / "ChatPage.kt").read_text()
-        self.assertIn("val onShowConversationUsage = { showUsageSheet = true }", source)
-        self.assertIn("visible = showUsageSheet,", source)
-        sheet = source.split("visible = showUsageSheet,", 1)[1]
-        self.assertIn("onDismissRequest = { showUsageSheet = false },", sheet)
-        self.assertIn("conversation = state.conversationState.value,", sheet)
-        self.assertIn("inputLimit = state.currentChatModel?.inputTokenLimit,", sheet)
-        self.assertNotIn("ChatSidePane", source)
+    def test_no_floating_usage_layer_remains_under_the_composer(self):
+        for relative in ("pages/chat/ChatList.kt", "pages/chat/ChatListFadingEdge.kt",
+                         "components/ai/ChatInputContainer.kt", "components/dock/Dock.kt",
+                         "components/dock/DockAnchor.kt"):
+            with self.subTest(path=relative):
+                source = (UI / relative).read_text()
+                self.assertNotIn("usageInset", source)
+                self.assertNotIn("usageHeightPx", source)
+                self.assertNotIn("usageStripOffset", source)
+        listing = (CHAT / "ChatList.kt").read_text()
+        self.assertNotIn("ChatUsageButton", listing)
+        self.assertNotIn("usageMeter", listing)
 
     def test_all_context_displays_use_input_max_not_the_compression_budget(self):
         for path in (CHAT / "ChatPage.kt",
-                     CHAT / "ConversationDetailsPanel.kt", UI / "components/ai/FilesPicker.kt"):
+                     CHAT / "ConversationDetailsPanel.kt", AI / "FilesPicker.kt"):
             with self.subTest(path=path):
                 source = path.read_text()
                 self.assertIn("?.inputTokenLimit", source)
@@ -75,11 +87,6 @@ class ChatUsageEntrypointsTest(unittest.TestCase):
         self.assertNotIn("completion", chart)
         self.assertNotIn("stats.lastUsage", metrics)
         self.assertNotIn("last.promptTokens + last.completionTokens", metrics)
-
-    def test_one_tap_action_and_no_model_test_on_hold(self):
-        source = (UI / 'components/ai/ContextUsageMeter.kt').read_text()
-        self.assertEqual(1, source.count('onClick = onShowUsage,'))
-        self.assertNotIn('onTestModel', source)
 
 
 if __name__ == "__main__":

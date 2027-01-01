@@ -7,6 +7,7 @@
     <string name="usage_display_off">關</string>
     <string name="usage_display_brief">簡要</string>
     <string name="usage_display_detailed">詳細</string>
+    <string name="usage_conversation">會話統計</string>
     <string name="chat_message_usage_ttft">TTFT %1$s</string>
     <string name="chat_message_usage_tps">TPS %1$s tok/s</string>
     <string name="chat_message_usage_latency">每輪耗時 %1$s</string>

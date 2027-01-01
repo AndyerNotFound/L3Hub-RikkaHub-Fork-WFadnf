@@ -8,9 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,10 +102,11 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.AttachmentActionList
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatInput
-import me.rerere.rikkahub.ui.components.ai.ChatUsageOverlay
+import me.rerere.rikkahub.ui.components.ai.ChatUsageButton
+import me.rerere.rikkahub.ui.components.ai.ContextUsageMeter
 import me.rerere.rikkahub.ui.components.ai.FabUsage
+import me.rerere.rikkahub.ui.components.ai.GenerationSpeedRow
 import me.rerere.rikkahub.ui.components.ai.LocalFabUsage
-import me.rerere.rikkahub.ui.components.message.conversationNerdStats
 import me.rerere.rikkahub.data.datastore.TokenStatsDisplay
 import me.rerere.rikkahub.data.datastore.effectiveTokenStatsDisplay
 import me.rerere.rikkahub.ui.components.ai.ChatQuotaStrip
@@ -121,7 +119,6 @@ import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
-import me.rerere.rikkahub.ui.components.message.ConversationUsageDetails
 import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -136,7 +133,6 @@ import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -420,7 +416,6 @@ private fun ChatPageContent(
     var quotaExpanded by remember(state.conversationId, quotaProvider?.id, state.loadingJob) {
         mutableStateOf(false)
     }
-    val quotaModal = generating && quotaProvider != null && quotaExpanded
 
     // 每个 chunk 都会重建消息列表，世界书匹配要扫最近几轮的全文，不能放在组合里做。
     // 键只取节点数：流式正文每来一个 token 都重启一次扫描，前一次永远跑不完，
@@ -518,7 +513,6 @@ private fun ChatPageContent(
     var showFilesSheet by remember { mutableStateOf(false) }
     // 更多功能「终端」：绑了多个可用工作区时先选一个
     var showTerminalSheet by rememberSaveable(state.conversationId.toString()) { mutableStateOf(false) }
-    var showUsageSheet by remember { mutableStateOf(false) }
     val chatModelListState = rememberModelListState(
         modelId = state.assistant.chatModelId,
         providers = state.setting.providers,
@@ -593,17 +587,10 @@ private fun ChatPageContent(
         }
     }
 
-    // 首轮收到 usage 前就开始采样；只在表盘绘制时读取瞬时值，不让整个聊天页跟着刷新。
-    val generationSpeed = if (meterLimit != null && display.showGenerationSpeed && view == ChatPageView.Messages) {
+    // 首轮收到 usage 前就开始采样；只在看板绘制时读取瞬时值，不让整个聊天页跟着刷新。
+    val generationSpeed = if (display.showGenerationSpeed && view == ChatPageView.Messages) {
         key(state.conversationId) { rememberGenerationSpeed(state.conversationState, state.loadingJob) }
     } else null
-    val onShowConversationUsage = { showUsageSheet = true }
-    val historyStats by remember(state.conversationState) {
-        derivedStateOf { state.conversationState.value.messageNodes
-                .flatMap { it.messages }
-                .distinctBy { it.id }
-                .conversationNerdStats() }
-    }
     val fabUsage = if (canWrite && hasMessages && view == ChatPageView.Messages && meterLimit != null && contextUsage != null) {
         FabUsage(
             input = contextTokens,
@@ -611,22 +598,11 @@ private fun ChatPageContent(
             limit = meterLimit,
             output = contextUsage?.completionTokens?.takeIf { tokenStatsDisplay != TokenStatsDisplay.OFF },
             outputLimit = state.currentChatModel?.maxOutputTokens ?: 0,
-            stats = if (tokenStatsDisplay == TokenStatsDisplay.OFF) null else historyStats,
             running = generating,
-            detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
-            showSpeed = display.showGenerationSpeed,
-            generationSpeed = generationSpeed,
-            onMeterStyleChange = { style ->
-                state.vm.updateSettings { latest ->
-                    val current = latest.displaySetting
-                    if (current.effectiveTokenStatsDisplay == TokenStatsDisplay.OFF) latest
-                    else latest.copy(displaySetting = current.copy(contextMeterStyle = style))
-                }
-            },
-            onShowUsage = onShowConversationUsage,
-            onShowStats = { state.navController.navigate(Screen.Stats) },
         )
     } else null
+    // 顶栏按钮和限额折叠条共用同一个看板开关；两个数据源都没有时不打开。
+    val quotaModal = quotaExpanded && (quotaProvider != null || fabUsage != null)
 
     fun dismissFiles() {
         showFilesSheet = false
@@ -948,6 +924,16 @@ private fun ChatPageContent(
                             keyboardController?.hide()
                             showDetails = true
                         },
+                        usageAction = {
+                            if (quotaProvider != null || fabUsage != null) {
+                                ChatUsageButton(
+                                    usage = fabUsage,
+                                    expanded = quotaExpanded,
+                                    onToggle = { quotaExpanded = !quotaExpanded },
+                                    onShowStats = { state.navController.navigate(Screen.Stats) },
+                                )
+                            }
+                        },
                     )
                 }
             },
@@ -1129,7 +1115,7 @@ private fun ChatPageContent(
                     )
                 }
                 // 用整页宽度计算位移，摘要、详情和点击遮罩一起离场；离屏后停止轮询。
-                if (showChrome && messagesVisible && (quotaProvider != null || showNotices)) {
+                if (showChrome && messagesVisible && (quotaProvider != null || (fabUsage != null && quotaExpanded) || showNotices)) {
                     Box(Modifier.fillMaxSize().messagePageMotion(previewProgress, direction)) {
                         if (quotaModal) {
                             BackHandler { quotaExpanded = false }
@@ -1144,16 +1130,30 @@ private fun ChatPageContent(
                                 .readingBar(fraction, top = true)
                                 .onSizeChanged { if (!quotaModal) overlayHeight = it.height },
                         ) {
-                            if (quotaProvider != null) {
-                                key(quotaProvider.id) {
+                            if (quotaProvider != null || fabUsage != null) {
+                                key(quotaProvider?.id) {
                                     ChatQuotaStrip(
                                         provider = quotaProvider,
                                         expanded = quotaExpanded,
-                                        onToggle = { if (generating) quotaExpanded = !quotaExpanded },
+                                        onToggle = { quotaExpanded = !quotaExpanded },
                                         obscured = detailsOverlayVisible,
                                         running = generating,
                                         displaySetting = state.setting.displaySetting,
                                         hazeState = overlayHazeState,
+                                        usageContent = if (fabUsage != null) {
+                                            {
+                                                ContextUsageMeter(fabUsage) { style ->
+                                                    state.vm.updateSettings { latest ->
+                                                        val current = latest.displaySetting
+                                                        if (current.effectiveTokenStatsDisplay == TokenStatsDisplay.OFF) latest
+                                                        else latest.copy(displaySetting = current.copy(contextMeterStyle = style))
+                                                    }
+                                                }
+                                                generationSpeed?.let {
+                                                    GenerationSpeedRow(it, running = generating)
+                                                }
+                                            }
+                                        } else null,
                                     )
                                 }
                             }
@@ -1169,11 +1169,6 @@ private fun ChatPageContent(
                     }
                 }
             }
-        }
-
-        // 与输入栏的可替换分支分离：切换地图、任务树或阅读模式时，读数仍能完成退场。
-        key(state.conversationId) {
-            ChatUsageOverlay(Modifier.align(Alignment.BottomCenter))
         }
 
         if (showChrome) ApprovalOverlay(
@@ -1251,28 +1246,7 @@ private fun ChatPageContent(
             )
         }
 
-        SaltModalSheet(
-            visible = showUsageSheet,
-            onDismissRequest = { showUsageSheet = false },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.chat_message_usage_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                ConversationUsageDetails(
-                    conversation = state.conversationState.value,
-                    inputLimit = state.currentChatModel?.inputTokenLimit,
-                )
-            }
-        }
+
 
         // 以下弹窗会修改会话或输入草稿。上面的用量和导出仍可查看。
         if (!canWrite) return@Surface

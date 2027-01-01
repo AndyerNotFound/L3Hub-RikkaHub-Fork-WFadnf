@@ -600,13 +600,11 @@ private fun ChatListNormal(
                                 val dockTop = if (bounds.height > 0f) {
                                     bounds.top - listOffset.y
                                 } else {
-                                    // 底栏占位已包含读数，退回到外壳顶边时先把这部分加回去。
-                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f) +
-                                        appFab.usageInsetPx(fabRoute)
+                                    // 外壳尚未测量时，按扣除键盘高度后的输入栏占位回退。
+                                    listHeightPx.toFloat() - (bottomBar - imeInsets.getBottom(density)).coerceAtLeast(0f)
                                 }
                                 dockTop.coerceIn(0f, listHeightPx.toFloat())
                             },
-                            usageInset = { appFab.usageInsetPx(fabRoute).toFloat() },
                             bottomOffset = { imeInsets.getBottom(density).toFloat() },
                             chromeAlpha = { chromeFraction },
                         )
@@ -755,7 +753,6 @@ private fun ChatListNormal(
                                 }
                             }
                         }
-                        // 进度条和指标挂在生成区域（最后一条助手消息）末尾，由同一个容器粘性定位。
                         // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {
                             ReplyLoadingRow(loading, processingStatus)

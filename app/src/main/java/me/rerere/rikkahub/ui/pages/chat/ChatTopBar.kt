@@ -130,8 +130,10 @@ internal fun TopBar(
     onDelete: () -> Unit,
     onToggleDetails: () -> Unit,
     isSubAgent: Boolean = false,
+    usageAction: @Composable () -> Unit = {},
 ) {
     TopAppBar(
+        actions = { usageAction() },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         title = {
             // 标题槽维持整行对齐；菜单锚点和手势只跟随内部标题的可见宽度。

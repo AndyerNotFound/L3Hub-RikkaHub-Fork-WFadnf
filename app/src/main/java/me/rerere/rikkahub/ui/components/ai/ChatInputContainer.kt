@@ -3,14 +3,12 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -40,7 +38,6 @@ import me.rerere.rikkahub.ui.pages.chat.editingOrange
 import me.rerere.rikkahub.ui.pages.chat.noticeBlue
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.ui.theme.extendColors
-import me.rerere.rikkahub.ui.theme.motionFloatAsState
 
 internal val LocalNoticeCount = androidx.compose.runtime.compositionLocalOf { 0 }
 
@@ -146,12 +143,6 @@ internal fun ChatInputContainer(
                 ),
             ),
         ),
-    )
-    // 高度包含读数与 Dock 之间的间距。轮盘长按只淡出读数，不改变占位。
-    val meter = motionFloatAsState(if (!expanded && usage.hasReadings()) 1f else 0f, 160, "usageSpace")
-    Spacer(
-        Modifier.height(with(density) { anchor.usageHeightPx.toDp() } * meter.value)
-            .onSizeChanged { anchor.usageInsetPx = it.height },
     )
     Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
 }

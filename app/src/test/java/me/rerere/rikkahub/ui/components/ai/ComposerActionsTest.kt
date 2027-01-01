@@ -48,12 +48,6 @@ class ComposerActionsTest {
         assertEquals(36.dp, composerRightButtonsWidth(extras = 0f))
         assertEquals(76.dp, composerRightButtonsWidth(extras = 1f))
         assertEquals(116.dp, composerRightButtonsWidth(extras = 2f))
-        // 水位条外框底边恒等于外壳顶边（内部 8dp bottom padding 形成净间距），与 32dp 底边距无关。
-        for ((top, originY) in listOf(500f to 0f, 320f to 24f, 880.5f to 10.25f)) {
-            val offsetY = usageStripOffsetYPx(top, 192, originY)
-            assertEquals(top - originY - 192f, offsetY.toFloat(), 0.51f)
-        }
-        assertEquals(28, usageStripOffsetXPx(124.4f, 96f))
     }
 
     @Test

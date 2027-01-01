@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
@@ -82,7 +83,7 @@ private val BalanceCellMaxWidth = 120.dp
 /** 整张卡片从顶栏下沿滑入，只有内部详情区做高度动画。 */
 @Composable
 internal fun ChatQuotaStrip(
-    provider: ProviderSetting,
+    provider: ProviderSetting?,
     expanded: Boolean,
     onToggle: () -> Unit,
     obscured: Boolean,
@@ -90,12 +91,15 @@ internal fun ChatQuotaStrip(
     displaySetting: DisplaySetting,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    data: ChatQuotaStripData = rememberChatQuotaStripData(provider, enabled = running && !obscured),
+    usageContent: (@Composable () -> Unit)? = null,
+    data: ChatQuotaStripData = if (provider != null) {
+        rememberChatQuotaStripData(provider, enabled = (running || expanded) && !obscured)
+    } else ChatQuotaStripData(),
 ) {
     val slideSpec = rememberSlideSpec<IntOffset>()
     val effectsSpec = rememberEffectsSpec<Float>()
     MotionExpandCollapse(
-        visible = running && !obscured,
+        visible = !obscured && ((provider != null && running) || (expanded && usageContent != null)),
         // 裁切在 Scaffold 的内容边界内，不让卡片滑过透明顶栏。
         modifier = modifier.clipToBounds(),
         enter = slideInVertically(slideSpec) { -it } + fadeIn(effectsSpec),
@@ -131,16 +135,55 @@ internal fun ChatQuotaStrip(
                     shape = shape,
                 ),
         ) {
-            QuotaSummary(provider, data, expanded, onToggle)
-            MotionExpandCollapse(visible = expanded) {
-                QuotaDashboard(
-                    provider = provider,
-                    binaryUnits = displaySetting.binaryUnits,
-                    status = data.status,
-                    lockState = data.lockState ?: ProviderLockState(),
-                    quotaResult = data.quota,
-                    running = running,
+            if (provider != null) {
+                QuotaSummary(provider, data, expanded, onToggle)
+            } else {
+                // 与 QuotaSummary 的箭头同一套动画：折叠朝下、展开朝上。
+                val rotation by animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = rememberSpatialSpec(),
+                    label = "ChatUsageHeaderChevron",
                 )
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.usage_conversation), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Icon(
+                        HugeIcons.ArrowDown01,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.chat_quota_bar_collapse else R.string.chat_quota_bar_expand
+                        ),
+                        modifier = Modifier.size(18.dp).rotate(rotation),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            MotionExpandCollapse(visible = expanded) {
+                // 共用一个滚动区，详情不参与消息列表的避让高度。
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = if (usageContent == null) DashboardMaxHeight else 480.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (usageContent != null) {
+                        if (provider != null) SectionLabel(stringResource(R.string.usage_conversation))
+                        usageContent()
+                        if (provider != null) HorizontalDivider()
+                    }
+                    if (provider != null) {
+                        QuotaDashboard(
+                            provider = provider,
+                            binaryUnits = displaySetting.binaryUnits,
+                            status = data.status,
+                            lockState = data.lockState ?: ProviderLockState(),
+                            quotaResult = data.quota,
+                            running = running,
+                        )
+                    }
+                }
             }
         }
     }
@@ -331,14 +374,7 @@ private fun QuotaDashboard(
     val quota = quotaResult?.getOrNull()
     val gateStatus = status
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = DashboardMaxHeight)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!hasRateLimits && !hasQuota && locks.isEmpty()) {
             Text(
                 text = stringResource(R.string.chat_quota_bar_empty),

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
@@ -96,6 +97,35 @@ class ChatQuotaStripTest {
         val lock = ProviderLockState(lockedUntil = Instant.fromEpochMilliseconds(2_000_000_000_000L))
         update(data.value.copy(lockState = lock))
         summary().assertDoesNotExist()
+    }
+
+    @Test
+    fun `conversation dashboard stays hidden until the usage button expands it`() {
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalAnimationsEnabled provides false,
+            ) {
+                MaterialTheme(motionScheme = SnapTestMotionScheme) {
+                    Box(Modifier.fillMaxSize()) {
+                        ChatQuotaStrip(
+                            provider = null,
+                            expanded = expanded.value,
+                            onToggle = { expanded.value = !expanded.value },
+                            obscured = obscured.value,
+                            running = running.value,
+                            displaySetting = DisplaySetting(showQuotaBar = true),
+                            hazeState = rememberHazeState(),
+                            usageContent = { Text("Usage panel") },
+                        )
+                    }
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Usage panel").assertDoesNotExist()
+        compose.runOnIdle { expanded.value = true }
+        advanceBy(200)
+        compose.onNodeWithText("Usage panel").assertIsDisplayed()
     }
 
     @Test

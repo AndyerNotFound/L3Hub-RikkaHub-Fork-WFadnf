@@ -805,7 +805,7 @@
   <string name="setting_display_page_show_thinking_content_title">显示思考内容</string>
   <string name="setting_display_page_show_thinking_summary_title">思考标题取首句</string>
   <string name="setting_display_page_show_thinking_summary_desc">折叠时以思考内容的首句作为标题；关闭后仅显示思考时长</string>
-  <string name="setting_display_page_show_token_usage_desc">关 / 简要只显示进度条 / 详细显示进度条与生成指标</string>
+  <string name="setting_display_page_show_token_usage_desc">关 / 简要只显示上下文水位 / 详细再在每条消息下显示生成指标</string>
   <string name="setting_display_page_usage_pie_title">用量饼图</string>
   <string name="setting_display_page_usage_pie_desc">在用量看板中以饼图显示上下文占用</string>
   <string name="chat_message_usage_free">剩余</string>
@@ -2780,7 +2780,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_message_usage_total_tokens">总计 %1$s</string>
   <string name="setting_provider_page_price_rule_context_empty">阈值需大于 0，否则规则不会生效。</string>
   <string name="setting_display_page_quota_bar_title">限额显示</string>
-  <string name="setting_display_page_quota_bar_desc">生成回复时显示限额，点按展开详情，生成结束后自动隐藏</string>
+  <string name="setting_display_page_quota_bar_desc">生成回复时显示限额；点按展开看板，与会话统计同屏查看</string>
   <string name="chat_quota_bar_rate_limits">限流</string>
   <string name="chat_quota_bar_quota">限额</string>
   <string name="chat_quota_bar_balance">余额</string>
