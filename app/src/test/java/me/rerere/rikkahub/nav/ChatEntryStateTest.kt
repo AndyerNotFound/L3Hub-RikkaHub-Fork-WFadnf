@@ -40,7 +40,7 @@ class ChatEntryStateTest {
         compose.setContent {
             val holder = rememberSaveableStateHolder()
             if (showOutgoing.value) {
-                holder.SaveableStateProvider(outgoing) { rememberSaveable { "old" } }
+                holder.SaveableStateProvider(outgoing) { rememberSaveable<String> { "old" } }
             }
             if (showIncoming.value) {
                 holder.SaveableStateProvider(incoming) {
