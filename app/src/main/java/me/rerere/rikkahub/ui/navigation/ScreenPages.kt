@@ -167,7 +167,7 @@ fun ScreenContent(screen: Screen) {
         Screen.Skills -> { SkillsPage() }
 
         Screen.Workspaces -> { WorkspacePage() }
-        is Screen.WorkspaceDetail -> { WorkspaceDetailPage(screen.id) }
+        is Screen.WorkspaceDetail -> { WorkspaceDetailPage(screen.id, screen.cwd) }
         is Screen.WorkspaceTerminal -> { WorkspaceTerminalPage(screen.id) }
         is Screen.WorkspaceSshEditor -> { WorkspaceSshEditorPage(screen.id) }
         is Screen.WorkspaceFileEditor -> {

@@ -191,7 +191,7 @@ sealed interface Screen : NavKey {
     data object Workspaces : Screen
 
     @Serializable
-    data class WorkspaceDetail(val id: String) : Screen
+    data class WorkspaceDetail(val id: String, val cwd: String? = null) : Screen
 
     @Serializable
     data class WorkspaceTerminal(val id: String) : Screen
