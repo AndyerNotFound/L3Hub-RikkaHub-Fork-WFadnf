@@ -117,6 +117,7 @@ import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.hasChatQuota
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
+import me.rerere.rikkahub.ui.components.ai.rememberGenerationSpeed
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
@@ -306,7 +307,6 @@ private fun ChatPageContent(
     // 直接读会让输入框、顶栏、背景、抽屉整页跟着重组。下面只派生页面真正关心的字段，
     // 结果没变就不会让页面重组；逐 token 的正文留给 ChatList 自己读 State。
     // conversationId / folderId / messageCount 由 ChatPage 算一次传进来，不在这里再挂一份。
-    // 本轮生成速度：消息列表下方的加载图标与输入区上方的表盘共用这一份采样
     val display = state.setting.displaySetting
     val tokenStatsDisplay = display.effectiveTokenStatsDisplay
     val meterLimit = state.currentChatModel?.inputTokenLimit?.takeIf {
@@ -422,7 +422,6 @@ private fun ChatPageContent(
     }
     val quotaModal = generating && quotaProvider != null && quotaExpanded
 
-    // Usage 看板里的最近一次请求速度
     // 每个 chunk 都会重建消息列表，世界书匹配要扫最近几轮的全文，不能放在组合里做。
     // 键只取节点数：流式正文每来一个 token 都重启一次扫描，前一次永远跑不完，
     // 派发到 Default 的工作全成了白跑。注入数只在下一轮请求前有意义，条数变化再算就够。
@@ -594,6 +593,10 @@ private fun ChatPageContent(
         }
     }
 
+    // 首轮收到 usage 前就开始采样；只在表盘绘制时读取瞬时值，不让整个聊天页跟着刷新。
+    val generationSpeed = if (meterLimit != null && display.showGenerationSpeed && view == ChatPageView.Messages) {
+        key(state.conversationId) { rememberGenerationSpeed(state.conversationState, state.loadingJob) }
+    } else null
     val onShowConversationUsage = { showUsageSheet = true }
     val historyStats by remember(state.conversationState) {
         derivedStateOf { state.conversationState.value.messageNodes
@@ -612,6 +615,14 @@ private fun ChatPageContent(
             running = generating,
             detailed = tokenStatsDisplay == TokenStatsDisplay.DETAILED,
             showSpeed = display.showGenerationSpeed,
+            generationSpeed = generationSpeed,
+            onMeterStyleChange = { style ->
+                state.vm.updateSettings { latest ->
+                    val current = latest.displaySetting
+                    if (current.effectiveTokenStatsDisplay == TokenStatsDisplay.OFF) latest
+                    else latest.copy(displaySetting = current.copy(contextMeterStyle = style))
+                }
+            },
             onShowUsage = onShowConversationUsage,
             onShowStats = { state.navController.navigate(Screen.Stats) },
         )

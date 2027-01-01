@@ -18,6 +18,8 @@ sealed interface Screen : NavKey {
         val files: List<String> = emptyList(),
         val nodeId: String? = null,
         val assistantId: String? = null,
+        // 主窗口入栈时分配，随导航栈恢复。跳转请求和旧版保存的页面没有这个字段。
+        internal val entryId: String? = null,
     ) : Screen
 
     @Serializable

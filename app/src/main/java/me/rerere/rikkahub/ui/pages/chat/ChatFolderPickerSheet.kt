@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -46,6 +48,10 @@ import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Folder
+import me.rerere.rikkahub.ui.components.ui.ActionMenuOverlay
+import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
+import me.rerere.rikkahub.ui.components.ui.actionMenuBackdrop
+import me.rerere.rikkahub.ui.components.ui.rememberActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.ui.components.SaltModalSheet
@@ -186,7 +192,7 @@ internal fun ChatFolderPickerContent(
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
+    FolderMenuHost {
         headerContent()
         TopTabRow(selectedIndex = selectedIndex, contentPadding = PaddingValues(horizontal = 16.dp)) {
             assistants.forEach { assistant ->
@@ -218,6 +224,18 @@ internal fun ChatFolderPickerContent(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+// 选择器也用于首页筛选。两处都在 Sheet 内，只取当前面板的内容，不跨窗口取页面。
+@Composable
+private fun FolderMenuHost(content: @Composable ColumnScope.() -> Unit) {
+    val host = rememberActionMenuHost()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalActionMenuHost provides host) {
+            Column(Modifier.fillMaxSize().actionMenuBackdrop(host), content = content)
+        }
+        ActionMenuOverlay(host)
     }
 }
 

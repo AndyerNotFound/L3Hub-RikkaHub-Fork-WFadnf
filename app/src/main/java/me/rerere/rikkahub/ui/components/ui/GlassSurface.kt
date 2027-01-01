@@ -102,9 +102,17 @@ fun glassOverlayColor(base: Color, floor: Float = 0.6f): Color {
  */
 @Composable
 fun canGlassPane(hazeState: HazeState? = LocalGlassHazeState.current): Boolean {
-    val displaySetting = LocalSettings.current.displaySetting
-    return hazeState != null && !LocalSeparateWindow.current && displaySetting.enableBlurEffect
+    return hazeState != null && !LocalSeparateWindow.current &&
+        LocalSettings.current.displaySetting.supportsPaneEffect
 }
+
+// 与 blurBackdrop 的系统门槛一致，旧设备不让未模糊的正文直接透过菜单。
+internal val DisplaySetting.supportsPaneEffect: Boolean
+    get() = when (effectiveBackgroundEffect) {
+        BackgroundEffectType.OFF -> false
+        BackgroundEffectType.BLUR -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        BackgroundEffectType.GLASS -> true // 玻璃档由 Haze 自身选择渲染后端。
+    }
 
 /** As in Rikkahub Revised (AGPL-3.0), the caller supplies the only tint after the backdrop blur. */
 @Composable

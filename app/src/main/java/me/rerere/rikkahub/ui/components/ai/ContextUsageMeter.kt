@@ -4,35 +4,46 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ContextMeterStyle
 import me.rerere.rikkahub.data.datastore.UsageNumberFormat
 import me.rerere.rikkahub.data.model.contextUsageFraction
 import me.rerere.rikkahub.data.model.contextUsagePercent
+import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.ui.components.message.NerdStats
 import me.rerere.rikkahub.ui.components.ui.CacheWaveProgressBar
 import me.rerere.rikkahub.ui.components.ui.WaveProgressBar
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
+import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import me.rerere.rikkahub.utils.compactMagnitude
 
@@ -50,6 +61,8 @@ internal data class FabUsage(
     val cachedInput: Int = 0,
     val output: Int? = null,
     val outputLimit: Int = 0,
+    val generationSpeed: State<GenerationSpeed>? = null,
+    val onMeterStyleChange: (ContextMeterStyle) -> Unit = {},
 ) {
     // 两条水位都取同一次请求，不能用会话累计值，也不互相借用上限。
     val fraction = input?.takeIf { limit > 0 }?.let { contextUsageFraction(it, limit) }
@@ -70,6 +83,14 @@ internal fun contextUsageColor(level: Float): androidx.compose.ui.graphics.Color
     }
 }
 
+private data class MeterReading(
+    val label: String,
+    val value: String,
+    val percent: Int,
+    val fraction: Float,
+    val cachedFraction: Float? = null,
+)
+
 /** 读数直接叠在聊天背景上；进度看最近一次请求，底下两行仍是整个会话的累计。 */
 @Composable
 internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
@@ -85,11 +106,31 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
     ) else Modifier
     fun number(count: Int) = formatUsageNumber(count, display.usageNumberFormat, display.binaryUnits)
 
-    BoxWithConstraints(Modifier.fillMaxWidth().then(click).padding(horizontal = 8.dp)) {
-        // 窄窗或大字体下让轨道独占下一行，不让完整数字把进度挤到零宽。
-        val inlineWidth = if (display.usageNumberFormat == UsageNumberFormat.FULL) 300.dp else 240.dp
-        val stacked = maxWidth < inlineWidth * LocalDensity.current.fontScale
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val input = if (data.input != null && data.fraction != null) {
+        MeterReading(
+            label = stringResource(R.string.chat_message_usage_input),
+            value = stringResource(R.string.chat_page_context_meter_absolute, number(data.input), number(data.limit)),
+            percent = contextUsagePercent(data.input, data.limit),
+            fraction = data.fraction,
+            cachedFraction = data.cachedFraction,
+        )
+    } else null
+    val output = if (data.output != null && data.outputFraction != null) {
+        MeterReading(
+            label = stringResource(R.string.chat_message_usage_output),
+            value = stringResource(R.string.chat_page_context_meter_absolute, number(data.output), number(data.outputLimit)),
+            percent = contextUsagePercent(data.output, data.outputLimit),
+            fraction = data.outputFraction,
+        )
+    } else null
+    val readings = listOfNotNull(input, output)
+    val full = display.usageNumberFormat == UsageNumberFormat.FULL
+    ContextMeterSwitcher(
+        style = display.contextMeterStyle,
+        interactive = interactive,
+        onStyleChange = data.onMeterStyleChange,
+        modifier = click,
+        header = {
             if (data.showSpeed) {
                 val stats = data.stats
                 val speed = if (stats != null) stats.tps else null
@@ -98,30 +139,30 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
                     style = style,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
                 )
             }
-            if (data.input != null && data.fraction != null) {
-                ContextMeterRow(
-                    label = stringResource(R.string.chat_message_usage_input),
-                    value = stringResource(R.string.chat_page_context_meter_absolute, number(data.input), number(data.limit)),
-                    percent = contextUsagePercent(data.input, data.limit),
-                    fraction = data.fraction,
-                    cachedFraction = data.cachedFraction,
-                    running = running,
-                    stacked = stacked,
-                )
-            } else {
-                Text(stringResource(R.string.chat_message_usage_empty), style = style)
+            if (input == null) Text(stringResource(R.string.chat_message_usage_empty), style = style)
+        },
+        bars = { visible ->
+            // 按扣掉速度表之后的实际宽度判断，窄窗/大字体下让轨道独占一行。
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val inlineWidth = if (full) 300.dp else 240.dp
+                val stacked = maxWidth < inlineWidth * LocalDensity.current.fontScale
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    readings.forEach { ContextMeterRow(it, running && visible, stacked) }
+                }
             }
-            if (data.output != null && data.outputFraction != null) {
-                ContextMeterRow(
-                    label = stringResource(R.string.chat_message_usage_output),
-                    value = stringResource(R.string.chat_page_context_meter_absolute, number(data.output), number(data.outputLimit)),
-                    percent = contextUsagePercent(data.output, data.outputLimit),
-                    fraction = data.outputFraction,
-                    running = running,
-                    stacked = stacked,
+        },
+        rings = { ContextUsageRings(readings, full) },
+        gauge = {
+            if (data.showSpeed) TokenSpeedGauge(data.generationSpeed, data.running, data.stats?.tps)
+        },
+        footer = {
+            if (isContextLimitReached(data.input, data.limit)) {
+                Text(
+                    stringResource(R.string.chat_page_context_limit_reached),
+                    style = style,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
             UsageLines(data.stats, Alignment.CenterStart) { stats ->
@@ -140,20 +181,13 @@ internal fun ContextUsageMeter(data: FabUsage, interactive: Boolean) {
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
-private fun ContextMeterRow(
-    label: String,
-    value: String,
-    percent: Int,
-    fraction: Float,
-    running: Boolean,
-    stacked: Boolean,
-    cachedFraction: Float? = null,
-) {
+private fun ContextMeterRow(reading: MeterReading, running: Boolean, stacked: Boolean) {
+    val (label, value, percent, fraction, cachedFraction) = reading
     val colors = MaterialTheme.colorScheme
     val accent = contextUsageColor(fraction)
     val trackColor = colors.onSurface.copy(alpha = 0.18f)
@@ -190,6 +224,76 @@ private fun ContextMeterRow(
         )
     }
     if (stacked) track(Modifier.fillMaxWidth())
+}
+
+/** 两环共用一个速度表。完整数字或放大字体下可上下排列，不截掉分母。 */
+@Composable
+private fun ContextUsageRings(readings: List<MeterReading>, full: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = LocalDensity.current.fontScale
+        val minWidth = if (full) 164.dp else 124.dp
+        if (readings.size > 1 && maxWidth < minWidth * 2 * scale + 8.dp) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                readings.forEach { TokenUsageRingStat(it, Modifier.fillMaxWidth()) }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                readings.forEach { TokenUsageRingStat(it, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TokenUsageRingStat(reading: MeterReading, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val accent = contextUsageColor(reading.fraction)
+    val miss = if (accent == colors.tertiary) colors.secondary else colors.tertiary
+    val style = MaterialTheme.typography.labelSmall
+    val fill = motionFloatAsState(reading.fraction, 200, "usageRingFill")
+    val cache = motionFloatAsState(reading.cachedFraction ?: 0f, 200, "usageRingCache")
+    val diameter = maxOf(46.dp, 16.dp + 24.dp * LocalDensity.current.fontScale)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.matchParentSize()) {
+                val stroke = 4.dp.toPx()
+                val edge = size.minDimension - stroke
+                if (edge <= 0f) return@Canvas
+                val arc = Size(edge, edge)
+                val origin = Offset(center.x - edge / 2f, center.y - edge / 2f)
+                val pen = Stroke(width = stroke, cap = StrokeCap.Round)
+                drawCircle(colors.onSurface.copy(alpha = 0.18f), radius = edge / 2f, style = pen)
+                val total = fill.value.coerceIn(0f, 1f)
+                val cached = cache.value.coerceIn(0f, total)
+                // 与输入条同色同分母：先画整段占用，再覆盖缓存命中的前缀；输出不分段。
+                if (total > 0f) {
+                    val base = if (reading.cachedFraction == null) accent else miss
+                    drawArc(base, -90f, total * 360f, false, origin, arc, style = pen)
+                }
+                if (cached > 0f) drawArc(accent, -90f, cached * 360f, false, origin, arc, style = pen)
+            }
+            Text(
+                text = "${reading.percent}%",
+                style = style,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                color = accent,
+                maxLines = 1,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(reading.label, style = style, color = colors.onSurfaceVariant)
+            Text(reading.value, style = style, fontFamily = FontFamily.Monospace, color = accent)
+        }
+    }
 }
 
 @Composable

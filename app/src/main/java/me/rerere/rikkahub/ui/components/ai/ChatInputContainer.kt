@@ -139,7 +139,7 @@ internal fun ChatInputContainer(
                     overlay = {
                         overlay.panel?.let { panel ->
                             androidx.compose.runtime.CompositionLocalProvider(locals) {
-                                androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel) }
+                                androidx.compose.runtime.key(panel) { ComposerMenuLayer(panel, haze) }
                             }
                         }
                     },

@@ -385,8 +385,7 @@ private fun ChatMessageActionList(
  * 这几个按钮原来常驻在气泡下方，收进菜单之后气泡只剩内容，同一条消息也不再占两行高度；
  * 分支切换和时间跟按钮排在同一颗胶囊里，宽度够时一行放得下。
  *
- * 重新生成只把「要确认」这件事交出去，确认框由调用方在菜单外渲染：
- * 菜单本身是个 Popup 窗口，框弹在它上面时这一下算点到菜单外，菜单会先把自己关掉。
+ * 重新生成先收菜单，确认框由调用方在菜单外渲染。
  */
 @Composable
 internal fun UserMessageMenuQuickActions(

@@ -18,4 +18,6 @@
     <string name="chat_message_usage_tps_label">TPS</string>
     <string name="chat_message_usage_latency_label">每輪耗時</string>
     <string name="chat_message_usage_tpot_label">詞間延遲</string>
+    <string name="usage_show_bars">切換為用量條</string>
+    <string name="usage_show_rings">切換為用量環</string>
 </resources>

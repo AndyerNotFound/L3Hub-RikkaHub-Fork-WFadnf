@@ -48,6 +48,27 @@ class ChatTokenMeterTest(unittest.TestCase):
         self.assertIn('contextUsagePercent(data.input, data.limit)', self.source)
         self.assertIn('contextUsagePercent(data.output, data.outputLimit)', self.source)
 
+    def test_meter_pages_share_current_readings_speed_and_history(self):
+        switcher = (AI / 'ContextMeterSwitcher.kt').read_text()
+        page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
+        self.assertIn('style = display.contextMeterStyle', self.source)
+        self.assertIn('current.copy(contextMeterStyle = style)', page)
+        self.assertIn('detectHorizontalDragGestures(', switcher)
+        self.assertIn('onDragCancel = { settleTo(last, commit = false) }', switcher)
+        self.assertIn('if (!interactive) Modifier', switcher)
+        self.assertIn('val readings = listOfNotNull(input, output)', self.source)
+        self.assertIn('readings.forEach { ContextMeterRow(', self.source)
+        self.assertIn('ContextUsageRings(readings, full)', self.source)
+        self.assertIn('reading.cachedFraction', self.source)
+        self.assertIn('isContextLimitReached(data.input, data.limit)', self.source)
+        self.assertEqual(1, self.source.count('TokenSpeedGauge('))
+        self.assertEqual(1, self.source.count('UsageLines(data.stats,'))
+        self.assertIn('running && visible', self.source)
+        for locale in ('values', 'values-zh', 'values-zh-rTW'):
+            resources = ET.parse(RES / locale / 'chat_usage_placement.xml')
+            for label in ('usage_show_bars', 'usage_show_rings'):
+                self.assertTrue(resources.findtext(f"string[@name='{label}']"))
+
     def test_request_water_is_independent_of_history(self):
         page = (APP / 'ui/pages/chat/ChatPage.kt').read_text()
         self.assertIn('lastContextUsage()', page)

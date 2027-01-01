@@ -18,4 +18,6 @@
     <string name="chat_message_usage_tps_label">TPS</string>
     <string name="chat_message_usage_latency_label">Latency</string>
     <string name="chat_message_usage_tpot_label">TPOT</string>
+    <string name="usage_show_bars">Show usage bars</string>
+    <string name="usage_show_rings">Show usage rings</string>
 </resources>

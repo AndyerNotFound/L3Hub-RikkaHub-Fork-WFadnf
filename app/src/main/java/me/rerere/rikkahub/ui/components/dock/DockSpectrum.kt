@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
@@ -27,14 +28,14 @@ internal fun spectrumColor(position: Float): Color {
     return lerp(SpectrumColors[index], SpectrumColors[index + 1], scaled - index)
 }
 
-/** 外圆保持不动，内圆向中心收缩，让描边连续填满按钮。 */
-@Composable
-internal fun Modifier.spectrumFill(accent: Color, progress: Float): Modifier {
-    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    return drawBehind {
+/** 只画光谱环，露出下层的实色或玻璃圆面。外缘固定，选中时向内填满。 */
+internal fun Modifier.spectrumFill(accent: Color, progress: Float): Modifier = drawBehind {
+    val outer = size.minDimension / 2f
+    val inner = (outer - 2.dp.toPx()) * (1f - progress.coerceIn(0f, 1f))
+    if (inner <= 0f) {
         drawCircle(accent)
-        val inner = (size.minDimension / 2f - 2.dp.toPx()) * (1f - progress)
-        if (inner > 0f) drawCircle(surface, radius = inner)
+    } else {
+        drawCircle(accent, radius = (outer + inner) / 2f, style = Stroke(outer - inner))
     }
 }
 

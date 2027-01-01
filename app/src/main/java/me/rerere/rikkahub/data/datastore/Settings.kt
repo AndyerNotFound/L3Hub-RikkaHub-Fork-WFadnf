@@ -213,12 +213,11 @@ enum class TokenStatsDisplay {
     DETAILED,
 }
 
-/** 旧版独立进度条开关的序列化枚举；只用于读取旧设置和旧归档，新设置写入 [TokenStatsDisplay]。 */
+/** 上下文区滑动选中的视图。OFF 兼容旧设置，显隐仍由 [effectiveTokenStatsDisplay] 决定。 */
 @Serializable
 enum class ContextMeterStyle {
     OFF,
     BAR,
-    // Read existing preferences and imports as a linear meter; never write a new ring selection.
     RING,
 }
 
@@ -265,7 +264,7 @@ data class DisplaySetting(
     val binaryUnits: Boolean = false,
     val showGenerationSpeed: Boolean = true,
     val usageNumberFormat: UsageNumberFormat = UsageNumberFormat.AUTO,
-    // 旧版上下文进度条开关，仅用于读取旧设置；BAR 与旧归档里的 RING 都按线性进度条读取
+    // 滑动落位后才保存条形或环形，切换简要/详细不改变视图。
     val contextMeterStyle: ContextMeterStyle = ContextMeterStyle.BAR,
     // 三态：关 / 简要（只显示进度条）/ 详细（进度条 + 生成指标）；null 表示旧设置，按两个旧字段换算
     val tokenStatsDisplay: TokenStatsDisplay? = null,
@@ -396,7 +395,11 @@ val DisplaySetting.effectiveTokenStatsDisplay: TokenStatsDisplay
 fun DisplaySetting.withTokenStatsDisplay(display: TokenStatsDisplay): DisplaySetting = copy(
     tokenStatsDisplay = display,
     showTokenUsage = display == TokenStatsDisplay.DETAILED,
-    contextMeterStyle = if (display == TokenStatsDisplay.OFF) ContextMeterStyle.OFF else ContextMeterStyle.BAR,
+    contextMeterStyle = when {
+        display == TokenStatsDisplay.OFF -> ContextMeterStyle.OFF
+        contextMeterStyle == ContextMeterStyle.RING -> ContextMeterStyle.RING
+        else -> ContextMeterStyle.BAR
+    },
 )
 
 /** 删除提供商。内置提供商删过后记住 id，读盘时不再自动补回 */

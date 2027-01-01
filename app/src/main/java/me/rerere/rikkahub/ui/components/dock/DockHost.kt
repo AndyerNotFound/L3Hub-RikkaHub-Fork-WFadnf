@@ -70,6 +70,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import me.rerere.rikkahub.ui.components.ui.effectSurface
+import me.rerere.rikkahub.ui.components.ui.effectSurfaceAlpha
+import me.rerere.rikkahub.ui.components.ui.rememberWheelBackdrop
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
@@ -179,7 +183,7 @@ private fun FabOverlay(
         composer != null -> lerp(composer.editorColor, composer.opaqueColor.copy(alpha = 1f), composer.fullscreen)
         else -> lastEditor.color
     }
-    val background = if (composer == null) lerp(tint, surface, t) else lerp(
+    val restingBackground = if (composer == null) lerp(tint, surface, t) else lerp(
         lerp(tint, composer.editorColor, t), composer.opaqueColor.copy(alpha = 1f), composer.fullscreen,
     )
     val density = LocalDensity.current
@@ -211,6 +215,7 @@ private fun FabOverlay(
         val wheelTargets = remember(wheelItems.size, wheelPx) { wheelCenters(wheelItems.size, wheelPx) }
         // 手势随 owner 注销，同一组图标仍然滑完收起动画。
         val wheelProgress by key(wheelItems.map { it.icon }) { fabSidesToWheel(holding) }
+        val wheelBackdrop = rememberWheelBackdrop((holding || wheelProgress > 0f) && wheelItems.isNotEmpty())
         var compactCenter by remember(wheelState) { mutableStateOf<Offset?>(null) }
         val selected = wheelState.selected
         val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
@@ -250,11 +255,28 @@ private fun FabOverlay(
                     wheelCenters = wheelTargets,
                     wheelDiameterPx = with(density) { wheelDiameter.toPx() },
                     selectedWheel = selected,
+                    backdrop = wheelBackdrop,
                 )
             }
         }
         val elevation = 6.dp * (1f - t)
-        val decoration = if (composer != null && (expanded || t > 0f)) composer.decoration(shape) else Modifier
+        // 轮盘中心与各格共用页面源。切换时只保留一层特效，不能再叠编辑器的着色层。
+        val decoration = when {
+            wheelBackdrop != null -> {
+                // 编辑器的 editorColor 在特效开启时是透明黑，过渡取真正的输入框底色。
+                val base = lerp(tint, composer?.opaqueColor ?: surface, t)
+                val alpha = LocalSettings.current.displaySetting.effectSurfaceAlpha
+                Modifier.effectSurface(
+                    shape = shape,
+                    baseColor = base,
+                    hazeState = wheelBackdrop,
+                    tintAlpha = if (composer != null) alpha else androidx.compose.ui.util.lerp(1f, alpha, wheelProgress),
+                )
+            }
+            composer != null && (expanded || t > 0f) -> composer.decoration(shape)
+            else -> Modifier
+        }
+        val background = if (wheelBackdrop == null) restingBackground else Color.Transparent
         val extended = spec?.expanded == true && !round && composer == null
         val extension by animateFloatAsState(
             if (extended) 1f else 0f, rememberFixedSpec(220), label = "fabExtension",
@@ -420,6 +442,7 @@ private fun FabOverlay(
                 selected = selected,
                 progress = wheelProgress,
                 skip = carriedBySides,
+                backdrop = wheelBackdrop,
                 showVoiceHint = holding && composer?.startVoice != null,
             )
         }

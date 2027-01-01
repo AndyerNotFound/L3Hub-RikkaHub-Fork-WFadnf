@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -85,14 +86,20 @@ internal fun ChatUsageOverlay(modifier: Modifier = Modifier) {
         modifier.fillMaxSize()
             .layout { measurable, constraints ->
                 val current = if (visible) anchor?.surfaceBounds else null
-                if (current != null && !current.isEmpty) last.bounds = current
-                val bounds = last.bounds
-                // 测量阶段就读实测宽度，不能等到放置阶段才更新一个不触发重测的缓存。
+                val bounds = current?.takeUnless { it.isEmpty } ?: last.bounds
                 val width = bounds.width.roundToInt().coerceIn(0, constraints.maxWidth)
-                if (width == 0) return@layout layout(constraints.maxWidth, constraints.maxHeight) {}
-                val strip = measurable.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
-                if (visible) anchor?.usageHeightPx = strip.height
+                // Dock 可能在预测量和实际测量之间才发布坐标。零宽时只跳过放置，
+                // 不能漏测子树，否则实际放置会读取不存在的 Lookahead 测量结果。
+                val strip = measurable.measure(
+                    if (width == 0) Constraints.fixed(0, 0)
+                    else constraints.copy(minWidth = width, maxWidth = width, minHeight = 0),
+                )
+                if (!isLookingAhead && visible && width > 0) {
+                    last.bounds = bounds
+                    anchor?.usageHeightPx = strip.height
+                }
                 layout(constraints.maxWidth, constraints.maxHeight) placeStrip@{
+                    if (width == 0) return@placeStrip
                     // 两个原点都在窗口坐标系中；物理左边距无需在 RTL 下再镜像。
                     val origin = coordinates?.positionInWindow() ?: return@placeStrip
                     strip.place(

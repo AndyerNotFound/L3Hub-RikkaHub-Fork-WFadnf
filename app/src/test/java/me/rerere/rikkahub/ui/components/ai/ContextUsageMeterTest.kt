@@ -1,7 +1,9 @@
 package me.rerere.rikkahub.ui.components.ai
 
 import android.app.Application
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.test.hasClickAction
@@ -109,18 +112,18 @@ class ContextUsageMeterTest {
         compose.runOnIdle { assertEquals(0f, opacity.value, 0f) }
     }
 
-    @Test
-    @Config(qualifiers = "w720dp-h960dp-mdpi")
-    fun `transparent usage follows dock resizing and routes tap and hold separately`() {
-        val anchor = DockAnchor().apply { expansion = 1f }
+    private fun setUsageContent(
+        anchor: DockAnchor,
+        onShowUsage: () -> Unit = {},
+        onShowStats: () -> Unit = {},
+        content: @Composable () -> Unit,
+    ) {
         val dock = DockState()
         val settings = Settings()
-        var taps = 0
-        var holds = 0
         val data = FabUsage(
             input = 250, limit = 1000, stats = listOf(detailedMessage).conversationNerdStats(),
             running = false, detailed = true, showSpeed = true,
-            onShowUsage = { taps++ }, onShowStats = { holds++ },
+            onShowUsage = onShowUsage, onShowStats = onShowStats,
             cachedInput = 100, output = 128, outputLimit = 256,
         )
         val composer = DockComposer(
@@ -129,7 +132,6 @@ class ContextUsageMeterTest {
             voiceLabel = "voice", startVoice = null, decoration = { Modifier }, water = { Modifier },
             editor = { _, _ -> },
         )
-        var origin = androidx.compose.ui.geometry.Offset.Zero
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -140,10 +142,50 @@ class ContextUsageMeterTest {
                         DockActionSpec(HugeIcons.BubbleChat, "write", {}),
                         FloatingBarContent.ChatEditor(anchor, composer),
                     )
-                    ChatUsageOverlay(Modifier.onGloballyPositioned { origin = it.positionInWindow() })
+                    content()
                 }
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w720dp-h960dp-mdpi")
+    fun `dock bounds can arrive between empty lookahead and first regular measure`() {
+        val anchor = DockAnchor().apply { expansion = 1f }
+        val dockBounds = Rect(32f, 560f, 672f, 604f)
+        var measuredWithoutBounds = false
+        var published = false
+        // 同一帧内先用空锚点预测量，再在实际测量前发布外壳坐标。
+        val publishBetweenPasses = Modifier.layout { measurable, constraints ->
+            if (!isLookingAhead && measuredWithoutBounds && !published) {
+                anchor.surfaceBounds = dockBounds
+                published = true
+            }
+            val overlay = measurable.measure(constraints)
+            if (isLookingAhead && !published) measuredWithoutBounds = true
+            layout(overlay.width, overlay.height) { overlay.place(0, 0) }
+        }
+        setUsageContent(anchor) {
+            SharedTransitionLayout { ChatUsageOverlay(publishBetweenPasses) }
+        }
+        compose.runOnIdle { assertTrue("Expected both passes with a late dock", published) }
+        val bounds = compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals(dockBounds.width, bounds.width, 1f)
+        assertTrue(bounds.height > 0f)
+        assertEquals(bounds.height + 8f, anchor.usageHeightPx.toFloat(), 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w720dp-h960dp-mdpi")
+    fun `transparent usage follows dock resizing and routes tap and hold separately`() {
+        val anchor = DockAnchor().apply { expansion = 1f }
+        var taps = 0
+        var holds = 0
+        var origin = androidx.compose.ui.geometry.Offset.Zero
+        setUsageContent(anchor, onShowUsage = { taps++ }, onShowStats = { holds++ }) {
+            ChatUsageOverlay(Modifier.onGloballyPositioned { origin = it.positionInWindow() })
+        }
+        compose.runOnIdle { assertEquals(0, anchor.usageHeightPx) }
         fun resize(left: Float, width: Float): Float {
             compose.runOnIdle {
                 anchor.surfaceBounds = Rect(left, 560f, left + width, 604f).translate(origin)

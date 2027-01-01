@@ -60,11 +60,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import me.rerere.rikkahub.ui.components.ui.effectSurface
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal const val DOCK_TAG = "app_fab"
@@ -365,6 +367,7 @@ internal fun StripWithSides(
     wheelCenters: List<Offset> = emptyList(),
     wheelDiameterPx: Float = 0f,
     selectedWheel: Int? = null,
+    backdrop: HazeState? = null,
 ) {
     val density = LocalDensity.current
     val sideCount = spec.sides.size
@@ -441,6 +444,7 @@ internal fun StripWithSides(
                 val side = index?.let { spec.sides[it] }
                 SideSlot(
                     side = side,
+                    backdrop = backdrop,
                     lit = index != null && lit(index),
                     enabled = sideEnabled && index != null && opacity > 0f,
                     opacity = opacity,
@@ -465,6 +469,7 @@ internal fun StripWithSides(
 
 @Composable
 private fun SideSlot(
+    backdrop: HazeState?,
     side: DockSideAction?, lit: Boolean, enabled: Boolean, opacity: Float,
     modifier: Modifier, onClick: () -> Unit,
 ) {
@@ -484,6 +489,7 @@ private fun SideSlot(
         label = drawing.label,
         accent = accent,
         emphasis = fill,
+        backdrop = backdrop,
         modifier = modifier.size(SideButtonSize).graphicsLayer {
             alpha = opacity
             scaleX = 0.8f + 0.2f * opacity
@@ -505,19 +511,22 @@ internal fun FabSpectrumButton(
     label: String,
     accent: Color,
     emphasis: Float,
+    backdrop: HazeState?,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (backdrop == null) base else Color.Transparent,
         shadowElevation = if (emphasis > 0.5f) 6.dp else 2.dp,
     ) {
-        var content = Modifier.fillMaxSize().spectrumFill(accent, emphasis)
+        val pane = if (backdrop == null) Modifier else Modifier.effectSurface(CircleShape, base, backdrop)
+        var content = Modifier.fillMaxSize().then(pane).spectrumFill(accent, emphasis)
         if (onClick != null) {
             val source = interactionSource ?: remember { MutableInteractionSource() }
             content = content.clickable(

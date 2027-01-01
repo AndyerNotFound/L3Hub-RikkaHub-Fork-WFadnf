@@ -5,6 +5,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.routeNavEntry
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +115,19 @@ class ScreenSerializationTest {
         assertNull(decoded.assistantId)
         assertNull(decoded.nodeId)
         assertTrue(decoded.files.isEmpty())
+        assertNull(decoded.entryId)
+        assertEquals(
+            "Chat(id=chat-1, text=hi, files=[], nodeId=null, assistantId=null):${decoded::class}",
+            routeNavEntry(decoded, emptyMap()).contentKey,
+        )
+    }
+
+    @Test
+    fun `chat restores the same saveable key without embedding shared text or paths`() {
+        val page = Screen.Chat("chat-1", text = "shared text", files = listOf("attachment"), entryId = "visit-1")
+        val restored = JsonInstant.decodeFromString<Screen>(page.encode())
+        assertEquals(page, restored)
+        assertEquals("chat:visit-1", routeNavEntry(restored, emptyMap()).contentKey)
     }
 
     @Test

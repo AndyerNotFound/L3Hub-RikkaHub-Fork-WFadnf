@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,7 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ui.effectSurface
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 import kotlin.math.roundToInt
 
@@ -175,6 +178,7 @@ internal fun FabWheelTargets(
     selected: Int?,
     progress: Float,
     skip: Set<Int>,
+    backdrop: HazeState?,
     showVoiceHint: Boolean,
 ) {
     val density = LocalDensity.current
@@ -206,6 +210,7 @@ internal fun FabWheelTargets(
                     label = item.label,
                     accent = item.color,
                     emphasis = emphasis,
+                    backdrop = backdrop,
                 )
             }
         }
@@ -231,11 +236,16 @@ internal fun FabWheelTargets(
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                val colors = MaterialTheme.colorScheme
+                // 透出页面后用同主题的前景色，避免浅色页面上的反色白字消失。
+                val pane = if (backdrop == null) Modifier else {
+                    Modifier.effectSurface(CircleShape, colors.surfaceContainerHigh, backdrop)
+                }
                 Surface(
-                    modifier = Modifier.graphicsLayer { alpha = labelAlpha * progress },
+                    modifier = Modifier.graphicsLayer { alpha = labelAlpha * progress }.then(pane),
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    color = if (backdrop == null) colors.inverseSurface else Color.Transparent,
+                    contentColor = if (backdrop == null) colors.inverseOnSurface else colors.onSurface,
                 ) {
                     Text(
                         shownLabel, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),

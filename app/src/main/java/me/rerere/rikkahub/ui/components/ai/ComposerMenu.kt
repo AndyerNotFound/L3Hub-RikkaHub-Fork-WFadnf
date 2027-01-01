@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
+import dev.chrisbanes.haze.HazeState
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.ui.components.ui.ActionMenuItem
 import me.rerere.rikkahub.ui.components.ui.ActionMenuSurface
@@ -211,7 +212,7 @@ private fun Modifier.placeMenuSurface(
 }
 
 @Composable
-internal fun ComposerMenuLayer(panel: ComposerMenuPanel) {
+internal fun ComposerMenuLayer(panel: ComposerMenuPanel, hazeState: HazeState?) {
     BackHandler { panel.onClosed(null) }
     val button = panel.buttonRect?.takeUnless { it.isEmpty } ?: return
     val window = LocalWindowInfo.current.containerSize
@@ -223,6 +224,7 @@ internal fun ComposerMenuLayer(panel: ComposerMenuPanel) {
             detectTapGestures { panel.onClosed(null) }
         })
         ActionMenuSurface(
+            hazeState = hazeState,
             modifier = Modifier.placeMenuSurface(panel, window, insets)
                 .testTag("composer_menu_surface")
                 .graphicsLayer { alpha = shown },

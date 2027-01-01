@@ -2,11 +2,14 @@ package me.rerere.rikkahub.nav
 
 import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.routeNavEntry
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.context.ensureHomeRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +39,90 @@ class NavStackTest {
         assertEquals(5, stack.size)
     }
 
+    private fun assertChatStack(stack: List<NavKey>, request: Screen.Chat): Screen.Chat {
+        val page = stack.last() as Screen.Chat
+        assertEquals(listOf(Screen.Home, page), stack)
+        assertEquals(request.copy(entryId = null), page.copy(entryId = null))
+        assertFalse(page.entryId.isNullOrBlank())
+        return page
+    }
+
+    @Test
+    fun `generic chat navigation respects pop up to and single top before allocating a key`() {
+        val entries = mutableListOf<NavKey>(Screen.Home)
+        val main = Navigator(entries)
+        main.navigate(chat)
+        val original = assertChatStack(entries, chat)
+        main.navigate(Screen.History)
+        main.navigate(chat) {
+            popUpTo(chat)
+            launchSingleTop = true
+        }
+        assertSame(original, assertChatStack(entries, chat))
+        main.navigate(chat) { popUpTo(chat) { inclusive = true } }
+        val replacement = assertChatStack(entries, chat)
+        assertNotEquals(original.entryId, replacement.entryId)
+        main.clearAndNavigate(replacement)
+        assertEquals(1, entries.size)
+        assertNotEquals(replacement.entryId, requireNotNull(main.currentChat).entryId)
+    }
+
+    @Test
+    fun `notification and child result reuse the mounted page even below other destinations`() {
+        val entries = mutableListOf<NavKey>(Screen.Home)
+        val main = Navigator(entries)
+        val request = chat.copy(assistantId = "assistant")
+        main.navigateToChat(request)
+        val original = assertChatStack(entries, request)
+        main.navigate(Screen.History)
+        main.navigate(Screen.MessageSearch)
+
+        // onNewIntent uses a fresh Navigator over the same stack and only receives the ID.
+        Navigator(entries).navigateToChat(Screen.Chat(chat.id))
+        assertSame(original, assertChatStack(entries, request))
+        main.navigateToChat(request.copy())
+        main.navigateToChat(chat)
+        assertSame(original, main.currentChat)
+    }
+
+    @Test
+    fun `reopening a popped chat or switching away and back never reuses an outgoing key`() {
+        val entries = mutableListOf<NavKey>(Screen.Home)
+        val main = Navigator(entries)
+        fun open(request: Screen.Chat): Any {
+            main.navigateToChat(request)
+            val page = assertChatStack(entries, request)
+            val key = routeNavEntry(page, emptyMap()).contentKey
+            assertTrue(key is String)
+            assertEquals(key, routeNavEntry(page, emptyMap()).contentKey)
+            return key
+        }
+        val first = open(chat)
+        val popped = requireNotNull(main.currentChat)
+        main.popBackStack()
+        val second = open(popped)
+        val other = open(Screen.Chat("chat-2"))
+        val third = open(chat)
+        assertEquals(4, setOf(first, second, other, third).size)
+    }
+
+    @Test
+    fun `same chat accepts new message targets attachments text and assistant arguments`() {
+        val entries = mutableListOf<NavKey>(Screen.Home)
+        val main = Navigator(entries)
+        for (request in listOf(
+            chat.copy(nodeId = "message"), chat.copy(files = listOf("attachment")),
+            chat.copy(text = "shared"), chat.copy(assistantId = "selected"),
+        )) {
+            main.openHome(HomeRequest.Conversations)
+            main.navigateToChat(chat)
+            val previous = requireNotNull(main.currentChat)
+            main.navigateToChat(request)
+            val page = assertChatStack(entries, request)
+            assertNotEquals(previous.entryId, page.entryId)
+        }
+    }
+
     @Test
     fun `a fresh IM chat uses the same home navigation stack as a selected chat`() {
         val mainStack = mutableListOf<NavKey>(Screen.Home)
@@ -44,8 +131,7 @@ class NavStackTest {
 
         main.navigateToChat(fresh)
 
-        assertEquals(listOf(Screen.Home, fresh), mainStack)
-        assertEquals(fresh, main.currentChat)
+        assertSame(assertChatStack(mainStack, fresh), main.currentChat)
         main.popBackStack()
         assertEquals(listOf(Screen.Home), mainStack)
     }
@@ -66,7 +152,7 @@ class NavStackTest {
 
         main.navigateToChat(selected)
 
-        assertEquals(listOf(Screen.Home, selected), restored)
+        assertChatStack(restored, selected)
         assertTrue(main.isImMode)
     }
 
@@ -88,8 +174,7 @@ class NavStackTest {
         assertEquals(listOf(Screen.Home, chat, Screen.Setting), stack)
         val selected = Screen.Chat("chat-2", assistantId = "assistant")
         navigator.navigateToChat(selected)
-        assertEquals(listOf(Screen.Home, selected), stack)
-        assertEquals(selected, navigator.currentChat)
+        assertSame(assertChatStack(stack, selected), navigator.currentChat)
         repeat(2) { navigator.popBackStack() }
         assertEquals(listOf(Screen.Home), stack)
     }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
+import kotlin.uuid.Uuid
 import me.rerere.rikkahub.Screen
 
 enum class HomeRequest { Stats, Conversations, Profile, NewChat }
@@ -27,7 +28,7 @@ class Navigator(
         val options = NavigateOptionsBuilder().apply(builder)
 
         options.popUpToScreen?.let { target ->
-            val targetIndex = backStack.indexOfLast { it == target }
+            val targetIndex = backStack.indexOfLast { it.matchesDestination(target) }
             if (targetIndex != -1) {
                 val removeFromIndex = if (options.popUpToInclusive) targetIndex else targetIndex + 1
                 repeat(backStack.size - removeFromIndex) {
@@ -36,16 +37,16 @@ class Navigator(
             }
         }
 
-        if (options.launchSingleTop && backStack.lastOrNull() == screen) {
+        if (options.launchSingleTop && isCurrent(screen)) {
             return
         }
 
-        backStack.add(screen)
+        backStack.add(screen.forPush())
     }
 
     fun clearAndNavigate(screen: Screen) {
         backStack.clear()
-        backStack.add(screen)
+        backStack.add(screen.forPush())
     }
 
     /** 主窗口的 [Screen.Home] 固定在栈底，聊天页压在它上面 */
@@ -54,20 +55,40 @@ class Navigator(
     /** 栈顶的聊天页；IM 模式宽屏时首页用它高亮右侧正在显示的会话 */
     val currentChat: Screen.Chat? get() = backStack.lastOrNull() as? Screen.Chat
 
-    internal fun isCurrent(screen: Screen): Boolean = backStack.lastOrNull() == screen
+    internal fun isCurrent(screen: Screen): Boolean = backStack.lastOrNull().matchesDestination(screen)
 
-    /** 打开聊天页：只保留栈底的 Home */
+    // 普通跳转请求按路由参数匹配；指定了页面实例时，popUpTo 只匹配该实例。
+    private fun NavKey?.matchesDestination(target: Screen): Boolean =
+        if (this is Screen.Chat && target is Screen.Chat && target.entryId == null) {
+            copy(entryId = null) == target
+        } else this == target
+
+    // 已出栈的页面可能仍在退场。即使传回同一个请求对象，重新入栈也要分配独立的键。
+    private fun Screen.forPush(): Screen =
+        if (this is Screen.Chat) copy(entryId = Uuid.random().toString()) else this
+
+    /** 主窗口只保留 Home 和目标聊天页。通知和子窗口返回都在这里处理。 */
     fun navigateToChat(screen: Screen.Chat) {
         if (childHost != null) return childHost.openChat(screen)
-        if (backStack.firstOrNull() != Screen.Home) {
-            // 旧 saved state 的栈底可能不是 Home；宁可重建，也不要留下非 IM 栈
+        if (!isImMode) {
+            // 旧 saved state 的栈底可能不是 Home。
             backStack.clear()
             backStack.add(Screen.Home)
-        } else {
-            // 不 clear 再加回 Home，避免 Home 的 entry 被当成出栈而丢掉状态
-            while (backStack.size > 1) backStack.removeLastOrNull()
         }
-        backStack.add(screen)
+        // 先退掉聊天之上的页面。回到同一会话时保留原 entry、ViewModel 和草稿。
+        while (backStack.size > 2) backStack.removeLastOrNull()
+        if (currentChat?.canReuseFor(screen) == true) return
+
+        val entry = screen.forPush()
+        if (backStack.size == 1) backStack.add(entry) else backStack[1] = entry
+    }
+
+    private fun Screen.Chat.canReuseFor(request: Screen.Chat): Boolean {
+        if (id != request.id) return false
+        // 通知只携带会话 ID；有新分享内容、定位或助手参数时不能只按 ID 去重。
+        val idOnly = request.text == null && request.files.isEmpty() &&
+            request.nodeId == null && request.assistantId == null
+        return idOnly || copy(entryId = request.entryId) == request
     }
 
     // 子窗口没有 Home。把请求传回调用方，只有主窗口能切换首页标签或新建会话。

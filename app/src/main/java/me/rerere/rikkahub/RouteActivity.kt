@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -104,6 +105,10 @@ import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.pages.setting.SettingsSidebarShell
 import me.rerere.rikkahub.ui.components.dock.rememberDockHider
 import me.rerere.rikkahub.ui.components.dock.rememberDockScrollModifier
+import me.rerere.rikkahub.ui.components.ui.ActionMenuOverlay
+import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
+import me.rerere.rikkahub.ui.components.ui.actionMenuBackdrop
+import me.rerere.rikkahub.ui.components.ui.rememberActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalASRState
@@ -148,6 +153,23 @@ fun conversationIntent(context: Context, conversationId: String): Intent =
 
 internal fun shouldShowGenericFallbackFab(route: NavKey?): Boolean =
     route != Screen.SettingPreferencesGeneral
+
+internal fun routeNavEntry(screen: Screen, metadata: Map<String, Any>): NavEntry<NavKey> {
+    if (screen is Screen.Chat) {
+        // 只给旧栈复原旧版 NavEntry 的默认字符串键。新键不包含分享正文或文件路径。
+        val key = screen.entryId?.let { "chat:$it" } ?: with(screen) {
+            "Chat(id=$id, text=$text, files=$files, nodeId=$nodeId, assistantId=$assistantId):${this::class}"
+        }
+        return NavEntry<NavKey>(screen, contentKey = key, metadata = metadata) { RouteEntryContent(screen) }
+    }
+    return NavEntry<NavKey>(screen, metadata = metadata) { RouteEntryContent(screen) }
+}
+
+@Composable
+private fun RouteEntryContent(screen: Screen) {
+    // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
+    CompositionLocalProvider(LocalFabRoute provides screen) { ScreenContent(screen) }
+}
 
 open class RouteActivity : ComponentActivity() {
     private val childHost = this as? Navigator.ChildHost
@@ -408,10 +430,7 @@ open class RouteActivity : ComponentActivity() {
             )
             else -> mediaCreationDestination(intent)
                 ?: intent.getStringExtra(EXTRA_CONVERSATION_ID)?.let { conversationId ->
-                    val chat = Screen.Chat(conversationId)
-                    val navigator = Navigator(backStack)
-                    // 主窗口始终是 IM 形态：聊天页紧挨栈底的 Home，宽屏才能并排显示
-                    if (navigator.currentChat?.id != conversationId) navigator.navigateToChat(chat)
+                    Navigator(backStack).navigateToChat(Screen.Chat(conversationId))
                     null
                 }
         }
@@ -526,6 +545,7 @@ open class RouteActivity : ComponentActivity() {
                 fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }
             )
         }
+        val actionMenus = rememberActionMenuHost()
         val fabHider = rememberDockHider()
         val fabScroll = rememberDockScrollModifier(fabHider)
         SharedTransitionLayout {
@@ -537,6 +557,7 @@ open class RouteActivity : ComponentActivity() {
                 LocalTTSState provides tts,
                 LocalASRState provides asr,
                 LocalDock provides appFab,
+                LocalActionMenuHost provides actionMenus,
                 LocalFabLauncher provides openFromFab,
             ) {
                 Box(
@@ -550,6 +571,7 @@ open class RouteActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .actionMenuBackdrop(actionMenus)
                                 .then(fabScroll)
                         ) {
                             SettingsSidebarShell(
@@ -593,12 +615,7 @@ open class RouteActivity : ComponentActivity() {
                                         is Screen.Chat -> ListDetailSceneStrategy.detailPane()
                                         else -> emptyMap()
                                     }
-                                    NavEntry<NavKey>(screen, metadata = metadata) {
-                                        // 按 entry 记住来源，返回动画期间即使栈已弹出也不切换布局。
-                                        CompositionLocalProvider(LocalFabRoute provides screen) {
-                                            ScreenContent(screen)
-                                        }
-                                    }
+                                    routeNavEntry(screen, metadata)
                                 },
                             )
                             }
@@ -609,6 +626,7 @@ open class RouteActivity : ComponentActivity() {
                         TTSController(modifier = Modifier.matchParentSize())
                     }
                     DockHost(appFab, hidden = fabHider.hidden)
+                    ActionMenuOverlay(actionMenus, Modifier.safeDrawingPadding())
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",

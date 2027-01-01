@@ -239,6 +239,21 @@ class SettingsFieldsTest {
     }
 
     @Test
+    fun `ring choice survives display detail changes and storage`() {
+        val ring = DisplaySetting(contextMeterStyle = ContextMeterStyle.RING)
+        for (mode in listOf(TokenStatsDisplay.BRIEF, TokenStatsDisplay.DETAILED)) {
+            val display = ring.withTokenStatsDisplay(mode)
+            val preferences = mutablePreferencesOf(
+                SettingsStore.DISPLAY_SETTING to JsonInstant.encodeToString(display),
+            )
+            val restored = preferences.toSettings().displaySetting
+            assertEquals(mode, restored.effectiveTokenStatsDisplay)
+            assertEquals(ContextMeterStyle.RING, restored.contextMeterStyle)
+        }
+        assertEquals(TokenStatsDisplay.OFF, ring.withTokenStatsDisplay(TokenStatsDisplay.OFF).effectiveTokenStatsDisplay)
+    }
+
+    @Test
     fun `choosing a display mode syncs legacy switches and round-trips`() {
         for (mode in TokenStatsDisplay.entries) {
             val display = DisplaySetting().withTokenStatsDisplay(mode)

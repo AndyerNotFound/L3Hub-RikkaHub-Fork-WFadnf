@@ -205,7 +205,7 @@ fun ChatMessage(
     )
     var showActionsMenu by remember(message.id, onEdit != null) { mutableStateOf(false) }
     var showSelectCopySheet by remember { mutableStateOf(false) }
-    // 重新生成要确认一次；这个状态放在菜单外面，确认框不能挂在 Popup 里
+    // 确认框由消息持有，关闭菜单不会销毁确认状态。
     var showRegenerateConfirm by remember(allowRegenerate) { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
     // 用户消息不再在气泡下面常驻一排操作按钮：长按气泡把菜单拉起来，原来那排按钮都收进菜单。
@@ -254,15 +254,14 @@ fun ChatMessage(
             node = node,
             allowRegenerate = allowRegenerate,
             onRegenerateRequest = {
-                // 先收菜单再问：确认框弹在 Popup 上面时，落点算「点到菜单外」，
-                // 菜单会连同框一起被关掉，那一下点击也就丢了
+                // 先撤下菜单的点击拦截层，再展示确认框。
                 showActionsMenu = false
                 showRegenerateConfirm = true
             },
             onUpdate = onUpdate,
         )
     }
-    // 用户长按以气泡为锚点，助手以「更多」按钮为锚点。只在打开时创建可聚焦的 Popup。
+    // 用户长按以气泡为锚点，助手以「更多」按钮为锚点；浮层由同窗口宿主绘制。
     val actionsMenu: @Composable () -> Unit = {
         if (showActionsMenu) {
             MessageActionsMenu(

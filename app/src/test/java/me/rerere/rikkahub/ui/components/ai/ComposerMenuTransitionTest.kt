@@ -120,7 +120,7 @@ class ComposerMenuTransitionTest {
                                         }, content = content)
                                     }
                                 },
-                                overlay = { overlay.panel?.let { key(it) { ComposerMenuLayer(it) } } },
+                                overlay = { overlay.panel?.let { key(it) { ComposerMenuLayer(it, hazeState = null) } } },
                                 ),
                             ),
                         )
