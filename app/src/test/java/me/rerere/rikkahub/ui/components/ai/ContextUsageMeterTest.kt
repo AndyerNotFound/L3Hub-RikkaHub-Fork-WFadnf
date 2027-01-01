@@ -87,9 +87,11 @@ class ContextUsageMeterTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun `a narrow title yields space to the usage action and recovers it on exit`() {
         val visible = mutableStateOf(false)
-        val title = "Long conversation title ".repeat(5)
+        // 即使 Robolectric 按每个字符 1px 测量，标题也要占满可用宽度。
+        val title = "Long conversation title ".repeat(20)
         val settings = Settings.dummy()
         compose.setContent {
             CompositionLocalProvider(LocalSettings provides settings) {
@@ -120,20 +122,24 @@ class ContextUsageMeterTest {
         }
         fun titleEnd() = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.right
         val clock = compose.mainClock
+        // 检查过渡中确实有中间宽度，不依赖重排恰好发生在某一帧。
+        fun sampleTitleEnds() = List(4) {
+            clock.advanceTimeBy(48)
+            titleEnd()
+        }
         val full = titleEnd()
         clock.autoAdvance = false
         compose.runOnIdle { visible.value = true }
-        clock.advanceTimeBy(96)
-        val entering = titleEnd()
+        val entering = sampleTitleEnds()
         clock.advanceTimeBy(600)
         val compact = titleEnd()
-        assertTrue(compact < entering && entering < full)
+        assertTrue("Enter: $full -> $entering -> $compact", entering.any { compact < it && it < full })
         assertTrue(compact <= compose.onNodeWithText("100%").fetchSemanticsNode().boundsInRoot.left)
         compose.runOnIdle { visible.value = false }
-        clock.advanceTimeBy(96)
-        val leaving = titleEnd()
-        assertTrue(compact < leaving && leaving < full)
+        clock.advanceTimeByFrame()
         compose.onAllNodes(hasClickAction()).assertCountEquals(1) // Only the title is actionable.
+        val leaving = sampleTitleEnds()
+        assertTrue("Exit: $compact -> $leaving -> $full", leaving.any { compact < it && it < full })
         clock.advanceTimeBy(600)
         assertEquals(full, titleEnd(), 1f)
     }
