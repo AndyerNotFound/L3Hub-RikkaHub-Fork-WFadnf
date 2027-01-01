@@ -123,22 +123,21 @@ class ContextUsageMeterTest {
         fun titleEnd() = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.right
         val clock = compose.mainClock
         // 检查过渡中确实有中间宽度，不依赖重排恰好发生在某一帧。
-        fun sampleTitleEnds() = List(4) {
+        fun sampleTitleEnds(expectedActions: Int) = List(4) {
             clock.advanceTimeBy(48)
+            compose.onAllNodes(hasClickAction()).assertCountEquals(expectedActions)
             titleEnd()
         }
         val full = titleEnd()
         clock.autoAdvance = false
         compose.runOnIdle { visible.value = true }
-        val entering = sampleTitleEnds()
+        val entering = sampleTitleEnds(expectedActions = 2)
         clock.advanceTimeBy(600)
         val compact = titleEnd()
         assertTrue("Enter: $full -> $entering -> $compact", entering.any { compact < it && it < full })
         assertTrue(compact <= compose.onNodeWithText("100%").fetchSemanticsNode().boundsInRoot.left)
         compose.runOnIdle { visible.value = false }
-        clock.advanceTimeByFrame()
-        compose.onAllNodes(hasClickAction()).assertCountEquals(1) // Only the title is actionable.
-        val leaving = sampleTitleEnds()
+        val leaving = sampleTitleEnds(expectedActions = 1) // Only the title is actionable.
         assertTrue("Exit: $compact -> $leaving -> $full", leaving.any { compact < it && it < full })
         clock.advanceTimeBy(600)
         assertEquals(full, titleEnd(), 1f)
