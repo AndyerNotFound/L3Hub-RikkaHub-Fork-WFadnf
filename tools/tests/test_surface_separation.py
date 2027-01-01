@@ -140,7 +140,13 @@ class SurfaceSeparationGuardsTest(unittest.TestCase):
         self.assertNotIn('        color = colors.surfaceContainerLow,', sidebar)
 
         style = (MAIN / 'pages/setting/ProviderOpenAgwStyle.kt').read_text(encoding='utf-8')
-        self.assertEqual(2, style.count('border = separationBorder(containerColor = cardContainer)'))
+        card = style.split('internal fun ProviderOpenAgwCard(', 1)[1].split('private fun ProviderTypeTag(', 1)[0]
+        self.assertIn('border = separationBorder(containerColor = cardContainer)', card)
+        # Routing rows now use CardGroup's subpage border, not a second OpenAGW surface.
+        detail = (MAIN / 'pages/setting/SettingProviderDetailPage.kt').read_text(encoding='utf-8')
+        routing = detail.split('val openProxyDialog =', 1)[1].split('SettingProviderQuotaQuery(', 1)[0]
+        self.assertIn('CardGroup {', routing)
+        self.assertNotIn('containerColor = Color.Transparent', routing)
         piano = (MAIN / 'components/ai/ProviderPianoCard.kt').read_text(encoding='utf-8')
         self.assertIn('background = LocalUiSlots.current.card', piano)
         frame = (MAIN / 'components/ai/PianoCardFrame.kt').read_text(encoding='utf-8')

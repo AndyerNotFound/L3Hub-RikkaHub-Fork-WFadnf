@@ -3039,7 +3039,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_provider_openagw_style">OpenAGW 详细样式</string>
   <string name="setting_provider_openagw_style_desc">在卡片上显示地址、模型预览与快捷操作</string>
   <string name="setting_provider_card_no_models">未配置模型</string>
-  <string name="setting_provider_section_routing_title">分组与代理</string>
   <string name="profile_page_about_title">简介</string>
   <string name="profile_page_about_channels_line">启用渠道 %1$d / %2$d 个 · 助手 %3$d 个</string>
   <string name="profile_page_about_usage_line">累计会话 %1$d 场 · 消息 %2$d 条</string>

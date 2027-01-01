@@ -40,8 +40,6 @@ import me.rerere.rikkahub.data.ai.account.ChatGPTAuth
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapse
@@ -61,6 +59,7 @@ fun ProviderConfigure(
 ) {
     val toaster = LocalToaster.current
     val responseApiWarning = stringResource(R.string.setting_provider_page_response_api_warning)
+    var typeMenuExpanded by remember(provider.id) { mutableStateOf(false) }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -72,23 +71,21 @@ fun ProviderConfigure(
             // 账号类提供商的接口由登录方式决定，换成自填地址的类型会丢掉凭据
             val typeSwitchable = if (allowTypeSwitch) provider as? ProviderSetting.ApiKey else null
             if (typeSwitchable != null) {
-                formItem {
-                    ConnectedChoiceButtons(
-                        options = ProviderEditorType.entries,
-                        selected = typeSwitchable.editorType,
-                        onSelect = { type ->
-                            val converted = typeSwitchable.withEditorType(type)
-                            onEdit(converted)
-                            if (type == ProviderEditorType.RESPONSE &&
-                                converted.baseUrl.toHttpUrlOrNull()?.host != OPENAI_OFFICIAL_HOST
-                            ) {
-                                toaster.show(message = responseApiWarning, type = ToastType.Warning)
-                            }
-                        },
-                    ) { type, selected ->
-                        ConnectedChoiceLabel(text = type.displayName, selected = selected)
-                    }
-                }
+                providerTypeItem(
+                    options = ProviderEditorType.entries,
+                    selected = typeSwitchable.editorType,
+                    expanded = typeMenuExpanded,
+                    onExpandedChange = { typeMenuExpanded = it },
+                    onSelect = { type ->
+                        val converted = typeSwitchable.withEditorType(type)
+                        onEdit(converted)
+                        if (type == ProviderEditorType.RESPONSE &&
+                            converted.baseUrl.toHttpUrlOrNull()?.host != OPENAI_OFFICIAL_HOST
+                        ) {
+                            toaster.show(message = responseApiWarning, type = ToastType.Warning)
+                        }
+                    },
+                )
             }
             switchItem(
                 checked = provider.guard.defaultContentFilter,

@@ -100,15 +100,19 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
         self.assertIn('deleteTarget = entry.provider', page)
         self.assertIn('RikkaConfirmDialog(', page)
 
-    def test_detail_routing_section_uses_card_head_when_enabled(self):
+    def test_detail_uses_one_standard_group_and_proxy_card_for_both_list_styles(self):
         detail = DETAIL.read_text(encoding='utf-8')
         form = detail.split('private fun SettingProviderConfigPage(', 1)[1]
-        self.assertIn('rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false)', form)
-        self.assertIn('if (detailedStyle) {', form)
-        self.assertIn('ProviderOpenAgwSectionCard(', form)
-        self.assertIn('R.string.setting_provider_section_routing_title', form)
-        self.assertIn('ListItemDefaults.colors(containerColor = Color.Transparent)', form)
-        self.assertIn('CardGroup {', form)
+        routing = form.split('ProviderConfigure(', 1)[1].split('SettingProviderQuotaQuery(', 1)[0]
+        self.assertNotIn('PROVIDER_OPENAGW_STYLE_KEY', form)
+        self.assertNotIn('ProviderOpenAgwSectionCard(', routing)
+        self.assertEqual(1, routing.count('CardGroup {'))
+        card = routing.split('CardGroup {', 1)[1]
+        self.assertEqual(2, card.count('item('))
+        self.assertIn('onClick = { showGroupDialog = true }', card)
+        self.assertIn('onClick = openProxyDialog', card)
+        self.assertEqual(1, routing.count('group ?: stringResource(R.string.setting_provider_group_none)'))
+        self.assertIn('proxyUrl ?: stringResource(R.string.setting_provider_proxy_desc_short)', card)
         self.assertNotIn('ProvideDock(', form)
 
     def test_strings_exist_in_all_locales_and_xml_is_valid(self):
@@ -116,7 +120,8 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
             'setting_provider_openagw_style',
             'setting_provider_openagw_style_desc',
             'setting_provider_card_no_models',
-            'setting_provider_section_routing_title',
+            'setting_provider_group_title',
+            'setting_provider_proxy_title',
         }
         for folder in ('values', 'values-zh', 'values-zh-rTW'):
             path = ROOT / 'app/src/main/res' / folder / 'strings.xml'

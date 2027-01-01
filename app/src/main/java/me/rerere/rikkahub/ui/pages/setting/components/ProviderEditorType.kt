@@ -3,13 +3,13 @@ package me.rerere.rikkahub.ui.pages.setting.components
 import kotlin.reflect.KClass
 import me.rerere.ai.provider.ProviderSetting
 
-/** 编辑页的协议类型；Response 沿用 OpenAI 的存储格式，兼容已有配置与导入导出。 */
+/** 编辑页的协议类型；Responses 沿用 OpenAI 的存储格式，兼容已有配置与导入导出。 */
 internal enum class ProviderEditorType(
     val displayName: String,
     val providerClass: KClass<out ProviderSetting.ApiKey>,
 ) {
     OPENAI("OpenAI", ProviderSetting.OpenAI::class),
-    RESPONSE("Response", ProviderSetting.OpenAI::class),
+    RESPONSE("Responses", ProviderSetting.OpenAI::class),
     GOOGLE("Google", ProviderSetting.Google::class),
     CLAUDE("Claude", ProviderSetting.Claude::class),
 }

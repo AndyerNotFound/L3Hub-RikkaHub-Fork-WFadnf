@@ -3049,7 +3049,6 @@
   <string name="setting_provider_openagw_style">OpenAGW detailed style</string>
   <string name="setting_provider_openagw_style_desc">Show URLs, model previews and quick actions on cards</string>
   <string name="setting_provider_card_no_models">No models configured</string>
-  <string name="setting_provider_section_routing_title">Group &amp; proxy</string>
   <string name="profile_page_about_title">Profile</string>
   <string name="profile_page_about_channels_line">Enabled %1$d / %2$d channels · %3$d assistants</string>
   <string name="profile_page_about_usage_line">%1$d conversations · %2$d messages</string>

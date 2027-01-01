@@ -21,9 +21,9 @@ import org.junit.Test
 
 class ProviderEditorTypeTest {
     @Test
-    fun `editor offers Response alongside the existing protocol types`() {
+    fun `editor offers Responses alongside the existing protocol types`() {
         assertEquals(
-            listOf("OpenAI", "Response", "Google", "Claude"),
+            listOf("OpenAI", "Responses", "Google", "Claude"),
             ProviderEditorType.entries.map { it.displayName },
         )
     }

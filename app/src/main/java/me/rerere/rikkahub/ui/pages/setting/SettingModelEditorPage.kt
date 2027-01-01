@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -63,15 +66,19 @@ import me.rerere.rikkahub.data.model.applyContextMaxPreset
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.modelSettingItem
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
+import me.rerere.rikkahub.ui.components.ui.ActionMenuOverlay
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.components.ui.ConnectedMultiChoiceButtons
+import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.NumberDraftField
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
+import me.rerere.rikkahub.ui.components.ui.actionMenuBackdrop
+import me.rerere.rikkahub.ui.components.ui.rememberActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.rememberNumberDraft
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -80,6 +87,8 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.PriceRuleSettings
 import me.rerere.rikkahub.ui.pages.setting.components.PricingInput
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
+import me.rerere.rikkahub.ui.pages.setting.components.ProviderTypeIcon
+import me.rerere.rikkahub.ui.pages.setting.components.editorType
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.Switch
 import me.rerere.rikkahub.ui.style.TextButton
@@ -845,10 +854,12 @@ private fun ProviderOverrideSettings(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AutoAIIcon(
-                            providerOverride.name,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        if (providerOverride is ProviderSetting.ApiKey) {
+                            val type = providerOverride.editorType
+                            ProviderTypeIcon(type, contentDescription = type.displayName)
+                        } else {
+                            AutoAIIcon(providerOverride.name, color = Color.Transparent)
+                        }
                         Text(
                             text = "${providerOverride.name} (Override)",
                             style = MaterialTheme.typography.bodyMedium,
@@ -907,26 +918,13 @@ private fun ProviderOverrideSettings(
             ) {
                 var internalProvider by remember(provider) { mutableStateOf(provider) }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.9f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        ProviderConfigure(
-                            provider = internalProvider,
-                            allowTypeSwitch = true,
-                            onEdit = { internalProvider = it }
-                        )
-                    }
+                ProviderOverrideSheetContent {
+                    ProviderConfigure(
+                        provider = internalProvider,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        allowTypeSwitch = true,
+                        onEdit = { internalProvider = it },
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -955,6 +953,23 @@ private fun ProviderOverrideSettings(
         }
     }
 }
+
+// 覆写面板和主页面不在同一窗口，选单要在面板内、滚动表单和操作栏之上绘制。
+@Composable
+private fun ProviderOverrideSheetContent(content: @Composable ColumnScope.() -> Unit) {
+    val host = rememberActionMenuHost()
+    Box(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
+        CompositionLocalProvider(LocalActionMenuHost provides host) {
+            Column(
+                modifier = Modifier.fillMaxSize().actionMenuBackdrop(host).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content,
+            )
+        }
+        ActionMenuOverlay(host)
+    }
+}
+
 // DeepSeek 账号也能用 OCR 工具端点，同样允许建 OCR 模型
 private fun ProviderSetting?.supportsOcrModels(): Boolean =
     this == null || this is ProviderSetting.OpenAI || this is ProviderSetting.DeepSeekAccount

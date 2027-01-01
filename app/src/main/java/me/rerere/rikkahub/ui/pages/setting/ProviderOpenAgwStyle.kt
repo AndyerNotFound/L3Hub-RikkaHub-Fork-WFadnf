@@ -58,13 +58,12 @@ import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
-import me.rerere.rikkahub.ui.theme.adaptiveShape
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberSizeSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
 import me.rerere.rikkahub.ui.theme.separationBorder
 
-/** 开启后提供商卡与配置分区用 OpenAGW 详细样式；关闭回到原来的琴键简洁卡。 */
+/** 仅切换提供商列表的 OpenAGW 详细卡与琴键简洁卡。 */
 internal const val PROVIDER_OPENAGW_STYLE_KEY = "provider_openagw_detailed_style"
 
 internal enum class ProviderTypeTagTone { OPENAI, CLAUDE, GOOGLE, NEUTRAL }
@@ -406,56 +405,5 @@ private fun ProviderSmallChip(label: String, background: Color, foreground: Colo
             maxLines = 1,
             softWrap = false,
         )
-    }
-}
-
-/** OpenAGW `.card-head` 分区卡：标题 + 副标题 + 右侧操作槽，分隔线下放内容。 */
-@Composable
-internal fun ProviderOpenAgwSectionCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val cardContainer = LocalUiSlots.current.card
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = adaptiveShape(20.dp),
-        color = cardContainer,
-        border = separationBorder(containerColor = cardContainer),
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmallEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                trailing?.invoke()
-            }
-            HorizontalDivider(color = colors.outlineVariant)
-            content()
-        }
     }
 }
