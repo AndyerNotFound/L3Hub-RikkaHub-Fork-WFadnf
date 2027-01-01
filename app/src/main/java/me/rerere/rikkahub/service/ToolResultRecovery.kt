@@ -20,6 +20,7 @@ internal suspend fun ConversationSession.collectAgentWithToolRecovery(
     hooks: AgentHooks,
     replyNodeId: Uuid,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    receipt: TurnInjectionReceipt? = null,
     collect: suspend (AgentEvent) -> Unit,
 ) {
     val checkpoint = ToolResultCheckpoint()
@@ -31,7 +32,8 @@ internal suspend fun ConversationSession.collectAgentWithToolRecovery(
             update { current ->
                 val latest = current.getMessageNodeByMessageId(completed.id)
                     ?.messages?.firstOrNull { it.id == completed.id }
-                current.upsertMessage(replyNodeId, checkNotNull(checkpoint.recover(latest)))
+                val recovered = checkNotNull(checkpoint.recover(latest))
+                receipt?.upsertReply(current, replyNodeId, recovered) ?: current.upsertMessage(replyNodeId, recovered)
             }
             replyMessageId.value = completed.id
         }

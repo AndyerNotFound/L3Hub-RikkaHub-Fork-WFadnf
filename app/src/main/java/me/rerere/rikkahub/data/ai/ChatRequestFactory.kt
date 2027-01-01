@@ -22,6 +22,7 @@ import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.priceUnitTokens
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isTruncatedOutput
@@ -49,6 +50,7 @@ import me.rerere.rikkahub.data.ai.transformers.TodoStateTransformer
 import me.rerere.rikkahub.data.ai.transformers.VideoRecognitionTransformer
 import me.rerere.rikkahub.data.ai.transformers.WorkspaceReminderTransformer
 import me.rerere.rikkahub.data.ai.transformers.collectInjections
+import me.rerere.rikkahub.data.ai.transformers.isRequestTodoState
 import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
 import me.rerere.rikkahub.data.ai.transformers.transformThinkTags
 import me.rerere.rikkahub.data.ai.transformers.transforms
@@ -271,6 +273,7 @@ class ChatRequestFactory(
         onOcrResults: suspend (List<OcrResult>) -> Unit = {},
         onInputError: (Throwable, String?) -> Unit = { _, _ -> },
         takePendingParts: suspend (UIMessage?) -> List<UIMessagePart> = { emptyList() },
+        onContextPrepared: suspend (List<ContextInjection>) -> Unit = {},
         // 清单的开关、间隔和内容都按最新状态读：一轮可能跑很久，用户中途关掉插入要当步生效。
         // 其它字段仍用 turn 的快照，避免一轮里换模型或改系统提示词
         liveAssistant: suspend () -> Assistant = { turn.assistant },
@@ -298,27 +301,36 @@ class ChatRequestFactory(
             toolOutbox = agentScheduler.toolOutbox,
         )
         val hooks = object : AgentHooks {
+            private var firstStep = true
+
             override suspend fun prepareStep(messages: List<UIMessage>): StepRequest {
                 Log.i(TAG, "prepareStep: ${turn.model.id}")
                 // 外部注入消息在每一步请求前取一次，取到后这一步之后的步骤也要继续带上。
                 // 按 id 去重，同一条不会进两次
                 injectedMessages += pendingInjections()
                     .filterNot { message -> injectedMessages.any { it.id == message.id } }
+                val sources = linkedSetOf<ContextInjection>()
                 val step = buildStep(
                     turn = turn,
+                    onInjection = { sources.add(it) },
                     messages = messages,
                     processingStatus = processingStatus,
                     onOcrResults = onOcrResults,
+                    syncAgentMdGitIgnore = firstStep && turn.assistant.executionPermission != ExecutionPermission.READ_ONLY,
                     onInputError = onInputError,
                     todoRemindersEnabled = liveAssistant().todoRemindersOn(),
                     todos = liveTodos(),
                     livePricing = livePricing,
                 )
-                return if (injectedMessages.isEmpty()) {
+                firstStep = false
+                val prepared = if (injectedMessages.isEmpty()) {
                     step
                 } else {
-                    step.copy(messages = step.messages + injectedMessages)
+                    step.copy(messages = step.messages + injectedMessages.map { it.withoutContextInjections() })
                 }
+                // 直接写回会话，不依赖首个 chunk 或 flowOn 缓冲中的事件能送达。
+                onContextPrepared(sources.toList())
+                return prepared
             }
 
             override suspend fun previewStep(message: UIMessage, newPartsFrom: Int) =
@@ -451,6 +463,8 @@ class ChatRequestFactory(
         onOcrResults: suspend (List<OcrResult>) -> Unit = {},
         onInputError: (Throwable, String?) -> Unit = { _, _ -> },
         respectMessageLimit: Boolean = true,
+        syncAgentMdGitIgnore: Boolean = false,
+        onInjection: ((ContextInjection) -> Unit)? = null,
         transformers: List<InputMessageTransformer> = inputTransformers,
         includeTools: Boolean = true,
         // 清单提醒的开关和内容；默认用 turn 的快照，循环里由调用方换成最新值
@@ -462,7 +476,7 @@ class ChatRequestFactory(
         val assistant = turn.assistant
         val tools = if (includeTools) turn.tools else emptyList()
         val baseMessages = buildList {
-            val system = buildSystemPrompt(turn = turn, messages = messages, tools = tools)
+            val system = buildSystemPrompt(turn, messages, tools, onInjection)
             if (system.isNotBlank()) {
                 add(UIMessage.system(prompt = system).copy(isSynthetic = true))
             }
@@ -473,11 +487,7 @@ class ChatRequestFactory(
             } else {
                 messages
             }
-            addAll(
-                contextMessages.map { message ->
-                    message
-                }
-            )
+            contextMessages.forEach { add(it.withoutContextInjections()) }
         }
         val transformedMessages = if (transformers.isEmpty()) {
             baseMessages
@@ -492,6 +502,8 @@ class ChatRequestFactory(
                 workspaceCwds = turn.workspaceCwds,
                 workspaceFolderBindings = turn.workspaceFolderBindings,
                 workspaceToolNames = if (includeTools) turn.workspaceToolNames else emptyMap(),
+                syncAgentMdGitIgnore = syncAgentMdGitIgnore,
+                onInjection = onInjection,
                 // 开关关掉后尾部也不贴；清单快照可能是这一轮开始时的，循环里按最新值传
                 todos = if (todoRemindersEnabled) todos else emptyList(),
                 onOcrResults = onOcrResults,
@@ -501,10 +513,14 @@ class ChatRequestFactory(
         // 收件箱里的通知在请求前拆成独立消息，位置固定，提示词缓存才不会每一步都失效。
         // 合成调用（引导、清单）也在这里换成 user 消息：模型一旦在历史里看到自己调过一个没声明过的工具，
         // 下一步就会照着再调一次，拿回一个空结果。关闭提醒或全部完成/取消后，历史提醒也不再发。
+        if (onInjection != null && transformedMessages.any { it.isRequestTodoState() }) {
+            onInjection(ContextInjection(ContextInjection.Kind.TODO))
+        }
         val requestMessages = transformedMessages
             .expandNotices()
             .expandInjectedTools(
                 includeTodoReminders = todoRemindersEnabled && todos.hasActiveTodo(),
+                onInjection = onInjection,
             )
         // 价目表中途改了，这一步之后的入账和消息费用都按新价目算
         val stepModel = turn.model.repriced(livePricing(turn.model))
@@ -536,6 +552,7 @@ private fun buildSystemPrompt(
     turn: ChatTurnContext,
     messages: List<UIMessage>,
     tools: List<Tool> = turn.tools,
+    onInjection: ((ContextInjection) -> Unit)? = null,
 ): String {
     val assistant = turn.assistant
     return buildString {
@@ -561,6 +578,7 @@ private fun buildSystemPrompt(
         if (assistant.enableMemory) {
             appendLine()
             append(buildMemoryPrompt(turn.memories, canWrite = assistant.enableMemoryWrite))
+            onInjection?.invoke(ContextInjection(ContextInjection.Kind.MEMORY))
         }
         // 工具prompt
         tools.forEach { tool ->
@@ -569,6 +587,10 @@ private fun buildSystemPrompt(
         }
     }
 }
+
+/** 回执不参与下一次请求、上下文匹配或工具执行。 */
+internal fun UIMessage.withoutContextInjections(): UIMessage =
+    if (contextInjections.isEmpty()) this else copy(contextInjections = emptyList())
 
 private val requestPreviewJson = Json {
     encodeDefaults = true

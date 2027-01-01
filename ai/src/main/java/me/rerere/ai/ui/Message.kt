@@ -63,6 +63,8 @@ data class UIMessage(
     val isSynthetic: Boolean = false,
     // 旧版本系统通知的历史标记。仅用于读写旧会话和导出时保留原语义，不再驱动运行时行为。
     val isSubAgentNotice: Boolean = false,
+    // 仅在本地展示；旧消息没有回执，不能根据现在的配置倒推。
+    val contextInjections: List<ContextInjection> = emptyList(),
 ) {
     fun summaryAsText(maxLength: Int = Int.MAX_VALUE): String {
         val text = "[${role.name}]: " + parts.joinToString(separator = "\n") { part ->

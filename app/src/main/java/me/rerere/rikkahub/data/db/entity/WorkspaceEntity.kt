@@ -75,6 +75,17 @@ data class WorkspaceEntity(
     // 空表表示全部按默认行为走，旧工作区升级后不会改变任何工具的行为
     @ColumnInfo("tool_runtime", defaultValue = "{}")
     val toolRuntime: String = "{}",
+    // 旧工作区由 47 → 48 迁移保留自动注入；新建工作区需要主动开启。
+    @ColumnInfo("agent_md_enabled", defaultValue = "0")
+    val agentMdEnabled: Boolean = false,
+    @ColumnInfo("agent_md_file", defaultValue = "AUTO")
+    val agentMdFile: String = "AUTO",
+    @ColumnInfo("agent_md_allow_edit", defaultValue = "0")
+    val agentMdAllowEdit: Boolean = false,
+    @ColumnInfo("agent_md_git_ignore", defaultValue = "0")
+    val agentMdGitIgnore: Boolean = false,
+    @ColumnInfo("agent_md_override", defaultValue = "")
+    val agentMdOverride: String = "",
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 

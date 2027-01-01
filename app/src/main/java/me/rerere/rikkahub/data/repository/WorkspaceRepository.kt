@@ -9,6 +9,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.AppDatabase
@@ -25,6 +27,12 @@ import me.rerere.rikkahub.data.model.encodeToolRuntimeSettings
 import me.rerere.rikkahub.data.model.normalizeStorageMountPath
 import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.data.sync.SyncTombstones
+import me.rerere.rikkahub.data.workspace.AGENT_MD_MAX_BYTES
+import me.rerere.rikkahub.data.workspace.AgentMdFile
+import me.rerere.rikkahub.data.workspace.AgentMdSource
+import me.rerere.rikkahub.data.workspace.agentMdIgnoreSuffix
+import me.rerere.rikkahub.data.workspace.fitsAgentMdLimit
+import me.rerere.rikkahub.data.workspace.resolveAgentMd
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.SecretCipher
 import me.rerere.workspace.RootfsInstallProgress
@@ -36,6 +44,7 @@ import me.rerere.workspace.WorkspaceCommandResult
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspacePaths
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.WorkspaceType
@@ -63,6 +72,8 @@ class WorkspaceRepository(
     private val database: AppDatabase? = null,
 ) {
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
+
+    fun observeById(id: String): Flow<WorkspaceEntity?> = dao.observeById(id)
 
     /**
      * 后端句柄按工作区缓存; 工作区记录一改 (updatedAt 变) 就重建。
@@ -206,6 +217,92 @@ class WorkspaceRepository(
     suspend fun isNameTaken(name: String, excludeId: String?): Boolean {
         val target = name.trim()
         return dao.getAll().any { it.id != excludeId && it.name.trim() == target }
+    }
+
+    internal suspend fun agentMdSource(
+        workspace: WorkspaceEntity,
+        cwd: String?,
+        preview: Boolean = false,
+    ): AgentMdSource? {
+        if (!preview && !workspace.agentMdEnabled) return null
+        // 本地文件区不依赖 Rootfs 安装。远程未就绪时只能使用手填内容。
+        if (workspace.agentMdOverride.isBlank() && !workspace.capabilities().localFiles &&
+            workspace.shellStatus != WorkspaceShellStatus.READY.name
+        ) return null
+        return resolveAgentMd(
+            workspaceDir = workspace.workspaceDir(),
+            cwd = cwd,
+            overrideText = workspace.agentMdOverride,
+            file = AgentMdFile.from(workspace.agentMdFile),
+        ) { path ->
+            withBackend(workspace, interruptible = true) {
+                it.readProjectFile(path, AGENT_MD_MAX_BYTES)?.toString(Charsets.UTF_8)
+            }
+        }
+    }
+
+    private val gitIgnoreLock = Mutex()
+
+    /** 只使用实际读到的项目文档的父目录。并发会话串行补缺；预览和压缩不调用此方法。 */
+    internal suspend fun syncAgentMdGitIgnore(workspace: WorkspaceEntity, sourcePath: String): Boolean {
+        if (!workspace.agentMdGitIgnore || workspace.agentMdOverride.isNotBlank()) return false
+        val dir = sourcePath.substringBeforeLast('/').ifEmpty { "/" }
+        val path = WorkspacePaths.join(dir, ".gitignore") ?: return false
+        return try {
+            gitIgnoreLock.withLock {
+                val latest = dao.getById(workspace.id) ?: return false
+                if (!latest.agentMdGitIgnore || latest.agentMdOverride.isNotBlank() ||
+                    latest.sshConfig != workspace.sshConfig || latest.root != workspace.root) return false
+                withBackend(latest, interruptible = true) { backend ->
+                    val existing = backend.readProjectFile(path, 1024 * 1024)?.toString(Charsets.UTF_8).orEmpty()
+                    val suffix = agentMdIgnoreSuffix(existing)
+                    if (suffix.isNotEmpty()) backend.appendGitIgnore(dir, suffix)
+                }
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to update project .gitignore: ${workspace.id}", e)
+            false
+        }
+    }
+
+    suspend fun setAgentMdGitIgnore(id: String, enabled: Boolean): WorkspaceEntity {
+        check(dao.setAgentMdGitIgnore(id, enabled, System.currentTimeMillis()) == 1)
+        return checkNotNull(dao.getById(id))
+    }
+
+    suspend fun setAgentMdEnabled(id: String, enabled: Boolean): WorkspaceEntity {
+        check(dao.setAgentMdEnabled(id, enabled, System.currentTimeMillis()) == 1)
+        return checkNotNull(dao.getById(id))
+    }
+
+    internal suspend fun setAgentMdFile(id: String, file: AgentMdFile): WorkspaceEntity {
+        check(dao.setAgentMdFile(id, file.name, System.currentTimeMillis()) == 1)
+        return checkNotNull(dao.getById(id))
+    }
+
+    suspend fun setAgentMdAllowEdit(id: String, allowed: Boolean): WorkspaceEntity {
+        check(dao.setAgentMdAllowEdit(id, allowed, System.currentTimeMillis()) == 1)
+        return checkNotNull(dao.getById(id))
+    }
+
+    suspend fun setAgentMdOverride(id: String, previous: String, text: String): WorkspaceEntity {
+        val value = text.ifBlank { "" }
+        require(value.fitsAgentMdLimit())
+        check(dao.setAgentMdOverride(id, previous, value, System.currentTimeMillis()) == 1) {
+            "AGENT.md changed. Reload before saving."
+        }
+        return checkNotNull(dao.getById(id))
+    }
+
+    /** 模型只可更新已有覆盖；原文或权限发生变化时不能覆盖用户刚保存的设置。 */
+    internal suspend fun editAgentMdOverride(id: String, previous: String, text: String): Long {
+        require(text.isNotBlank() && text.fitsAgentMdLimit()) { "AGENT.md must be nonblank and at most 64 KiB." }
+        val now = System.currentTimeMillis()
+        check(dao.editAgentMdOverride(id, previous, text, now) == 1) { "AGENT.md or its permissions changed." }
+        return now
     }
 
     suspend fun setShellCompatibilityMode(id: String, enabled: Boolean) {
@@ -545,19 +642,6 @@ class WorkspaceRepository(
         return withBackend(workspace, interruptible = true) {
             it.executeCommand(command, cwd, timeoutMillis, stdin)
         }
-    }
-
-    /**
-     * 应用内部写死的探测命令（如 $HOME），不是用户或模型写的，不套用户规则。
-     * 用户/AI 命令一律走 [executeCommand]，别为了绕规则把输入接到这里。
-     */
-    internal suspend fun executeInternalCommand(
-        id: String,
-        command: String,
-        cwd: String = "",
-        timeoutMillis: Long = WorkspaceManager.DEFAULT_COMMAND_TIMEOUT_MS,
-    ): WorkspaceCommandResult = withBackend(id, interruptible = true) {
-        it.executeCommand(command, cwd, timeoutMillis, null)
     }
 
     /** 在后台启动命令并立即返回, 进程的生命周期由调用方管理；同样先过命令拦截规则。 */

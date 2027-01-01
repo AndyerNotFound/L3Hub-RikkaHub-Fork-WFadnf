@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +29,8 @@ import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
 import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.data.workspace.AgentMdFile
+import me.rerere.rikkahub.data.workspace.AgentMdSource
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstallStage
@@ -141,7 +144,13 @@ class WorkspaceDetailVM(
     }
 
     init {
-        loadWorkspace()
+        // 全局指令也可能由进行中的对话写回，或在 SSH 编辑页切换工作目录。
+        viewModelScope.launch {
+            repository.observeById(id).distinctUntilChanged().collect { workspace ->
+                val layout = workspace?.let { repository.layout(it) }
+                _state.update { it.copy(workspace = workspace, layout = layout) }
+            }
+        }
         refresh()
     }
 
@@ -509,7 +518,6 @@ class WorkspaceDetailVM(
                 repository.installRootfs(workspace.id, url) { progress ->
                     _installProgress.value = progress
                 }
-                loadWorkspace()
                 refresh()
             } catch (e: CancellationException) {
                 throw e
@@ -570,11 +578,32 @@ class WorkspaceDetailVM(
         _terminalState.update { it.copy(history = emptyList()) }
     }
 
-    private fun loadWorkspace() {
-        viewModelScope.launch {
-            val workspace = repository.getById(id)
-            val layout = workspace?.let { repository.layout(it) }
-            _state.update { it.copy(workspace = workspace, layout = layout) }
+    internal suspend fun previewAgentMd(workspace: WorkspaceEntity, cwd: String?): AgentMdSource? =
+        repository.agentMdSource(workspace, cwd, preview = true)
+
+    internal fun setAgentMdFile(file: AgentMdFile) = saveSecuritySwitch { repository.setAgentMdFile(id, file) }
+
+    internal fun setAgentMdEnabled(enabled: Boolean) = saveSecuritySwitch { repository.setAgentMdEnabled(id, enabled) }
+
+    internal fun setAgentMdAllowEdit(allowed: Boolean) = saveSecuritySwitch { repository.setAgentMdAllowEdit(id, allowed) }
+
+    internal fun setAgentMdOverride(previous: String, text: String, onSaved: () -> Unit) {
+        saveSecuritySwitch {
+            repository.setAgentMdOverride(id, previous, text).also { onSaved() }
+        }
+    }
+
+    internal fun setAgentMdGitIgnore(enabled: Boolean, cwd: String?) {
+        saveSecuritySwitch {
+            val saved = repository.setAgentMdGitIgnore(id, enabled)
+            if (enabled) {
+                val source = repository.agentMdSource(saved, cwd, preview = true)
+                if (source?.path != null && !repository.syncAgentMdGitIgnore(saved, source.path)) {
+                    repository.setAgentMdGitIgnore(id, false)
+                    error(context.getString(R.string.workspace_agent_md_ignore_failed))
+                }
+            }
+            saved
         }
     }
 }

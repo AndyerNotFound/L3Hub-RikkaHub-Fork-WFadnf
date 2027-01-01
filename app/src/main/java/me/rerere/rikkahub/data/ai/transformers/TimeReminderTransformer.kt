@@ -4,6 +4,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.ZoneId
@@ -22,7 +23,9 @@ object TimeReminderTransformer : InputMessageTransformer {
         messages: List<UIMessage>,
     ): List<UIMessage> {
         if (!ctx.assistant.enableTimeReminder) return messages
-        return applyTimeReminder(messages, ctx.assistant.timeReminderIntervalMinutes)
+        val result = applyTimeReminder(messages, ctx.assistant.timeReminderIntervalMinutes)
+        if (result.size > messages.size) ctx.onInjection?.invoke(ContextInjection(ContextInjection.Kind.TIME))
+        return result
     }
 }
 

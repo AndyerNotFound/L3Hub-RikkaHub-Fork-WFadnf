@@ -412,10 +412,8 @@ internal fun ChatInput(
                     )
                 }
                 if (injectedLorebookCount > 0) {
-                    Text(
+                    InjectionHintText(
                         text = stringResource(R.string.chat_page_worldbook_injected, injectedLorebookCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
                     )
                 }
@@ -597,3 +595,14 @@ private data class InputStatus(
     val guidances: List<Guidance>,
     val questions: List<AskUserPendingSummary>,
 )
+
+/** 输入框的世界书提示和历史回执共用同一种注入说明。 */
+@Composable
+internal fun InjectionHintText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}

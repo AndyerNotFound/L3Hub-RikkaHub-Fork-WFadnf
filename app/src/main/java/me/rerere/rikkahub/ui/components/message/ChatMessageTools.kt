@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.ServerToolStatus
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
@@ -56,10 +57,12 @@ import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.toolCallTimeout
 import me.rerere.rikkahub.data.model.Assistant
 import com.moriafly.salt.ui.sheet.SheetDisplayMode
+import me.rerere.rikkahub.ui.components.ai.InjectionHintText
 import me.rerere.rikkahub.ui.components.message.tools.DefaultToolPreview
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIContext
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
 import me.rerere.rikkahub.ui.components.richtext.ZoomableAsyncImage
+import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtProgress
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
 import me.rerere.rikkahub.ui.components.ui.LocalChainOfThoughtCollapsed
@@ -87,6 +90,7 @@ import me.rerere.ui.components.rememberDialogDismiss
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
+import kotlin.uuid.Uuid
 
 @Composable
 fun ChainOfThoughtScope.ChatMessageServerToolStep(tool: UIMessagePart.ServerTool) {
@@ -178,10 +182,68 @@ fun ChainOfThoughtScope.ChatMessageNoticeStep(notice: UIMessagePart.Notice) {
     )
 }
 
-/** 应用注入的引导：模型看到的是工具结果，界面上是一张提示卡片 */
+private const val CONTEXT_RECEIPT_TOOL = "context_injection"
+
+/** 仅在界面生成这一条合成调用，永远不放进消息 parts、执行器或模型历史。 */
 @Composable
-fun ChainOfThoughtScope.GuidanceToolStep(text: String) {
-    ChainOfThoughtStep(
+internal fun ContextInjectionReceipt(
+    messageId: Uuid,
+    sources: List<ContextInjection>,
+    modifier: Modifier = Modifier,
+) {
+    if (sources.isEmpty()) return
+    val labels = linkedSetOf<String>()
+    val lines = mutableListOf<String>()
+    // 文件名优先出现在折叠标题里，完整来源留在展开区。只读取历史快照，不回查当前设置。
+    for (source in sources.sortedBy { it.kind != ContextInjection.Kind.AGENT_MD }) {
+        val label = when (source.kind) {
+            ContextInjection.Kind.AGENT_MD -> source.path?.substringAfterLast('/')
+                ?: stringResource(R.string.workspace_agent_md_global)
+            ContextInjection.Kind.WORKSPACE -> stringResource(R.string.chat_context_workspace)
+            ContextInjection.Kind.MEMORY -> stringResource(R.string.assistant_page_memory)
+            ContextInjection.Kind.MODE -> stringResource(R.string.prompt_page_mode_injection_tab)
+            ContextInjection.Kind.LOREBOOK -> stringResource(R.string.prompt_page_lorebook_tab)
+            ContextInjection.Kind.TIME -> stringResource(R.string.assistant_page_time_reminder)
+            ContextInjection.Kind.TODO -> stringResource(R.string.todo_reminder_tool_label)
+            ContextInjection.Kind.GUIDANCE -> stringResource(R.string.guidance_tool_label)
+        }
+        labels.add(label)
+        val name = source.name.takeIf { it.isNotBlank() }
+        lines.add(listOfNotNull(source.path ?: label, name).joinToString(" · "))
+    }
+    val title = stringResource(R.string.chat_context_injected, labels.joinToString(" · "))
+    val text = lines.joinToString("\n")
+    val steps = remember(messageId, text) {
+        listOf(
+            UIMessagePart.Tool(
+                toolCallId = "context_$messageId",
+                toolName = CONTEXT_RECEIPT_TOOL,
+                input = "{}",
+                output = listOf(UIMessagePart.Text(text)),
+            )
+        )
+    }
+    ChainOfThought(
+        modifier = modifier,
+        steps = steps,
+        style = LocalSettings.current.displaySetting.chainOfThoughtStyle,
+    ) { tool ->
+        ChatMessageToolStep(tool = tool, receiptLabel = title)
+    }
+}
+
+/** 引导与本地回执共用合成调用的图标和标题。单独显示的回执不随思考链一起折叠。 */
+@Composable
+private fun ChainOfThoughtScope.InjectionToolStep(text: String, receiptLabel: String? = null) {
+    var expanded by remember { mutableStateOf(false) }
+    val standalone = receiptLabel != null
+    val card = style == ChainOfThoughtStyle.CARD
+    val showContent = if (card && !standalone) !LocalChainOfThoughtCollapsed.current else expanded
+    ControlledChainOfThoughtStep(
+        expanded = showContent,
+        onExpandedChange = { expanded = it },
+        expandable = !card,
+        onClick = if (card && standalone) ({ expanded = !expanded }) else null,
         icon = {
             Icon(
                 imageVector = HugeIcons.Notification01,
@@ -192,7 +254,7 @@ fun ChainOfThoughtScope.GuidanceToolStep(text: String) {
         },
         label = {
             Text(
-                text = stringResource(R.string.guidance_tool_label),
+                text = receiptLabel ?: stringResource(R.string.guidance_tool_label),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.secondary,
                 maxLines = 2,
@@ -200,11 +262,15 @@ fun ChainOfThoughtScope.GuidanceToolStep(text: String) {
             )
         },
         content = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (standalone) {
+                InjectionHintText(text)
+            } else {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
     )
 }
@@ -248,11 +314,18 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
+    receiptLabel: String? = null,
 ) {
+    // 只有本地展示入口传入标题，来自模型的同名工具不能伪装成回执。
+    if (receiptLabel != null && tool.toolName == CONTEXT_RECEIPT_TOOL) {
+        val text = (tool.output.singleOrNull() as? UIMessagePart.Text)?.text.orEmpty()
+        InjectionToolStep(text = text, receiptLabel = receiptLabel)
+        return
+    }
     // 引导和任务清单是应用注入的合成工具调用：模型没有真的调用过它们，
     // 走下面的通用渲染会显示成一个不存在的工具，这里单独画成提示卡片
     tool.guidanceText()?.let { text ->
-        GuidanceToolStep(text = text)
+        InjectionToolStep(text = text)
         return
     }
     tool.todoReminderText()?.let { text ->

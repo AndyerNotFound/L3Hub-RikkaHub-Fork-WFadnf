@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import me.rerere.ai.core.Tool
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.local.buildTodoPrompt
@@ -162,6 +163,7 @@ fun UIMessagePart.Tool.todoReminderText(): String? =
  */
 fun List<UIMessage>.expandInjectedTools(
     includeTodoReminders: Boolean = true,
+    onInjection: ((ContextInjection) -> Unit)? = null,
 ): List<UIMessage> = flatMap { message ->
     if (message.parts.none { it is UIMessagePart.Tool && it.isInjectedTool() }) {
         return@flatMap listOf(message)
@@ -178,6 +180,7 @@ fun List<UIMessage>.expandInjectedTools(
             if (guidanceText != null) {
                 flush()
                 add(UIMessage.user(guidanceText).copy(createdAt = message.createdAt, isSynthetic = true))
+                onInjection?.invoke(ContextInjection(ContextInjection.Kind.GUIDANCE))
                 return@forEach
             }
             val todoText = tool?.todoReminderText()
@@ -186,6 +189,7 @@ fun List<UIMessage>.expandInjectedTools(
                 if (includeTodoReminders) {
                     flush()
                     add(UIMessage.user(todoText).copy(createdAt = message.createdAt, isSynthetic = true))
+                    onInjection?.invoke(ContextInjection(ContextInjection.Kind.TODO))
                 }
                 return@forEach
             }

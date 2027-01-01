@@ -23,3 +23,7 @@ keystore/*.pass
 
 # 运行层迁 Rust 的工作底稿，不进版本库
 /TRANS/
+
+# 本项目的工作区指令，不影响子目录
+/AGENT.md
+/AGENTS.md

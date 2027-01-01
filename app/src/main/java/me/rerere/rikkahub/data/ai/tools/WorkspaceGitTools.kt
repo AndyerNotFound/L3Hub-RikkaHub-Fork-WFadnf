@@ -116,6 +116,10 @@ internal fun createGitTool(
                     )
                 )
             }
+            if (action == "discard" || action == "discard_hunk") {
+                val discarded = if (action == "discard") paths else listOfNotNull(params.str("path"))
+                discarded.forEach { requireWritableProjectPath(it.trim().trimEnd('/')) }
+            }
             val payload = when (action) {
                 "status" -> {
                     val status = git.status(target.id, cwd)

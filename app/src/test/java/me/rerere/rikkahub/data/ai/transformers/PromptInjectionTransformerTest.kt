@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai.transformers
 
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Assistant
@@ -13,6 +14,28 @@ import org.junit.Test
 import kotlin.uuid.Uuid
 
 class PromptInjectionTransformerTest {
+
+    @Test
+    fun `receipt only contains names of nonempty matched sources without changing the prompt`() {
+        val mode = createModeInjection(name = "selected", content = "private mode text")
+        val blank = createModeInjection(name = "blank", content = "")
+        val book = createLorebook(entries = listOf(
+            createRegexInjection(name = "matched", content = "private book text"),
+            createRegexInjection(name = "disabled", enabled = false),
+            createRegexInjection(name = "unmatched", keywords = listOf("missing")),
+        ))
+        val assistant = createAssistant(setOf(mode.id, blank.id), setOf(book.id))
+        val messages = listOf(UIMessage.user("trigger"))
+        val sources = mutableListOf<ContextInjection>()
+        val modes = listOf(mode, blank)
+        val result = transformMessages(messages, assistant, modes, listOf(book)) { sources.add(it) }
+        assertEquals(transformMessages(messages, assistant, modes, listOf(book)).map { it.toText() },
+            result.map { it.toText() })
+        assertEquals(listOf(
+            ContextInjection(ContextInjection.Kind.MODE, "selected"),
+            ContextInjection(ContextInjection.Kind.LOREBOOK, "matched"),
+        ), sources)
+    }
 
     // region Helper functions
     private fun createAssistant(

@@ -1,7 +1,11 @@
 package me.rerere.rikkahub.data.ai.transformers
 
 import kotlinx.coroutines.test.runTest
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
+import me.rerere.rikkahub.data.workspace.AGENT_MD_OVERRIDE_PATH
+import me.rerere.rikkahub.data.workspace.AgentMdSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,18 +13,53 @@ import java.io.IOException
 
 class WorkspaceReminderTransformerTest {
 
+    private val workspace = WorkspaceEntity(
+        id = "ws", name = "test", root = "ws", createdAt = 0, updatedAt = 0, pathMaskEnabled = true,
+    )
+
     @Test
-    fun `instruction files are ordered from user scope to working directory`() {
-        assertEquals(
-            listOf("/home/user/.agents/AGENTS.md", "/workspace/AGENTS.md", "/workspace/src/AGENTS.md"),
-            workspaceAgentsPaths("/workspace/", "/workspace/src/.", "/home/user/"),
-        )
+    fun `new workspaces and missing documents add no instructions`() {
+        assertFalse(workspace.agentMdEnabled)
+        assertFalse(workspace.agentMdAllowEdit)
+        assertFalse(workspace.agentMdGitIgnore)
+        assertEquals("AUTO", workspace.agentMdFile)
+        assertEquals("", buildAgentMdPrompt(workspace, AgentMdSource(null, "hidden"), emptySet()))
+        assertEquals("", buildAgentMdPrompt(workspace.copy(agentMdEnabled = true), null, emptySet()))
     }
 
     @Test
-    fun `the same instruction file is included once`() {
-        assertEquals(listOf("/AGENTS.md"), workspaceAgentsPaths("/", "//./", home = null))
-        assertEquals(listOf("/workspace/AGENTS.md"), workspaceAgentsPaths("/workspace", null, null))
+    fun `history hides real roots even when the workspace does not mask its prompt`() {
+        val unmasked = workspace.copy(pathMaskEnabled = false)
+        val receipt = unmasked.agentMdReceipt("/workspace/app/AGENTS.md")
+        assertEquals("~/app/AGENTS.md", receipt.path)
+        assertEquals(unmasked.name, receipt.name)
+        assertNull(unmasked.agentMdReceipt(null).path)
+        assertEquals("~/AGENT.md", unmasked.agentMdReceipt("/outside/private/AGENT.md").path)
+    }
+
+    @Test
+    fun `project document is always read only and its source respects masking`() {
+        val prompt = buildAgentMdPrompt(
+            workspace.copy(agentMdEnabled = true, agentMdAllowEdit = true),
+            AgentMdSource("/workspace/app/AGENTS.md", "one project only"),
+            setOf("workspace_edit_file"),
+        )
+        assertTrue(prompt.contains("~/app/AGENTS.md"))
+        assertFalse(prompt.contains("/workspace/app"))
+        assertTrue(prompt.contains("one project only"))
+        assertTrue(prompt.contains("read-only"))
+        assertFalse(prompt.contains(AGENT_MD_OVERRIDE_PATH))
+    }
+
+    @Test
+    fun `only the global override may advertise edits and only with permission and an edit tool`() {
+        val source = AgentMdSource(null, "use UTF-8")
+        val tools = setOf("workspace_edit_file")
+        val enabled = workspace.copy(agentMdEnabled = true, agentMdOverride = source.content)
+        assertFalse(buildAgentMdPrompt(enabled, source, tools).contains(AGENT_MD_OVERRIDE_PATH))
+        val editable = enabled.copy(agentMdAllowEdit = true)
+        assertFalse(buildAgentMdPrompt(editable, source, emptySet()).contains(AGENT_MD_OVERRIDE_PATH))
+        assertTrue(buildAgentMdPrompt(editable, source, tools).contains(AGENT_MD_OVERRIDE_PATH))
     }
 
     @Test

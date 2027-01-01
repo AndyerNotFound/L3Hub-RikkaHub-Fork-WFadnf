@@ -15,6 +15,9 @@ interface WorkspaceDAO {
     @Query("SELECT * FROM workspaces WHERE id = :id")
     suspend fun getById(id: String): WorkspaceEntity?
 
+    @Query("SELECT * FROM workspaces WHERE id = :id")
+    fun observeById(id: String): Flow<WorkspaceEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(workspace: WorkspaceEntity)
 
@@ -72,6 +75,44 @@ interface WorkspaceDAO {
         WHERE id = :id AND tool_runtime = :previous
     """)
     suspend fun updateToolRuntime(id: String, previous: String, runtime: String, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE workspaces SET agent_md_enabled = :enabled,
+            agent_md_allow_edit = CASE WHEN :enabled THEN agent_md_allow_edit ELSE 0 END,
+            updated_at = :updatedAt WHERE id = :id
+    """)
+    suspend fun setAgentMdEnabled(id: String, enabled: Boolean, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE workspaces SET agent_md_allow_edit = :allowed, updated_at = :updatedAt
+        WHERE id = :id AND agent_md_enabled = 1 AND agent_md_override != ''
+    """)
+    suspend fun setAgentMdAllowEdit(id: String, allowed: Boolean, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE workspaces SET agent_md_git_ignore = :enabled, updated_at = :updatedAt WHERE id = :id
+    """)
+    suspend fun setAgentMdGitIgnore(id: String, enabled: Boolean, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE workspaces SET agent_md_file = :file, updated_at = :updatedAt WHERE id = :id
+    """)
+    suspend fun setAgentMdFile(id: String, file: String, updatedAt: Long): Int
+
+    // 切换自动/手填来源时，不能把之前授予的写权限转给另一份内容。
+    @Query("""
+        UPDATE workspaces SET agent_md_override = :text, updated_at = :updatedAt,
+            agent_md_allow_edit = CASE WHEN :text = '' THEN 0 ELSE agent_md_allow_edit END
+        WHERE id = :id AND agent_md_override = :previous
+    """)
+    suspend fun setAgentMdOverride(id: String, previous: String, text: String, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE workspaces SET agent_md_override = :text, updated_at = :updatedAt
+        WHERE id = :id AND agent_md_enabled = 1 AND agent_md_allow_edit = 1
+            AND agent_md_override != '' AND agent_md_override = :previous
+    """)
+    suspend fun editAgentMdOverride(id: String, previous: String, text: String, updatedAt: Long): Int
 
     @Query("DELETE FROM workspaces WHERE id = :id")
     suspend fun deleteById(id: String): Int

@@ -184,17 +184,56 @@ class SshWorkspaceBackend(
 
     override fun readAbsoluteFile(path: String, maxBytes: Int): ByteArray =
         withAbsoluteFile(path, retry = false) { connection, sftp, file, attrs ->
-            readBoundedWorkspaceFile(path, attrs.size, maxBytes) { output ->
-                try {
-                    sftp.get(file.sftpQuote(), output)
-                } catch (e: Exception) {
-                    // The transfer stopped mid-stream, so the channel must not be reused.
-                    val limitError = e.fileTooLargeCause() ?: throw e
-                    connection.invalidateSftp()
-                    throw limitError
-                }
+            connection.readBoundedFile(sftp, file, attrs.size, maxBytes)
+        }
+
+    private fun SshConnection.readBoundedFile(
+        sftp: ChannelSftp,
+        path: String,
+        size: Long,
+        maxBytes: Int,
+    ): ByteArray = readBoundedWorkspaceFile(path, size, maxBytes) { output ->
+        try {
+            sftp.get(path.sftpQuote(), output)
+        } catch (e: Exception) {
+            // The transfer stopped mid-stream, so the channel must not be reused.
+            val limitError = e.fileTooLargeCause() ?: throw e
+            invalidateSftp()
+            throw limitError
+        }
+    }
+
+    private fun ChannelSftp.projectFile(path: String): SftpATTRS? {
+        require(layout.contains(path))
+        val directory = path.parentPath()
+        require(realpath(directory) == directory) { "Project directory must not traverse symlinks." }
+        val attrs = try {
+            lstat(path.sftpQuote())
+        } catch (e: SftpException) {
+            if (e.id == ChannelSftp.SSH_FX_NO_SUCH_FILE) return null
+            throw e
+        }
+        require(attrs.isReg && !attrs.isLink) { "Expected a regular project file." }
+        return attrs
+    }
+
+    override fun readProjectFile(path: String, maxBytes: Int): ByteArray? =
+        pool.use(id, config, retry = false) { connection ->
+            connection.sftp { sftp ->
+                val attrs = sftp.projectFile(path) ?: return@sftp null
+                connection.readBoundedFile(sftp, path, attrs.size, maxBytes)
             }
         }
+
+    override fun appendGitIgnore(directory: String, suffix: String) {
+        val path = requireNotNull(WorkspacePaths.join(directory, ".gitignore"))
+        pool.use(id, config, retry = false) { connection ->
+            connection.sftp { sftp ->
+                sftp.projectFile(path)
+                sftp.put(ByteArrayInputStream(suffix.toByteArray(Charsets.UTF_8)), path.sftpQuote(), ChannelSftp.APPEND)
+            }
+        }
+    }
 
     private fun <T> withAbsoluteFile(
         path: String,

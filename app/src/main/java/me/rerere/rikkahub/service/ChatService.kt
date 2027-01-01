@@ -1138,6 +1138,7 @@ class ChatService(
             } ?: return TurnResult.Failed
 
             var target = replyTargetOf(conversation, regenerateNodeId)
+            val receipt = TurnInjectionReceipt(target)
             // 接着上一条助手消息写时就是它，否则等第一次输出。要在 createContext 之前换掉，
             // 它会挂起也可能失败，期间或失败后不能还指着上一轮的回复
             session.replyMessageId.value = target.continuedMessageId
@@ -1173,6 +1174,12 @@ class ChatService(
                         turn = turn,
                         messages = target.history,
                         processingStatus = session.processingStatus,
+                        onContextPrepared = { sources ->
+                            // 首次发给提供商之前就展示、保存。即使随后取消，finally 仍会兜底落库。
+                            if (session.tryUpdate { receipt.prepared(it, sources) } != null) {
+                                saveTurnCheckpoint(session)
+                            }
+                        },
                         pauseAfterTools = pause@{ message ->
                             if (!canCompress || compressionUseless) return@pause false
                             // 同一条回复只试一次，压缩失败后接着它写时不再重试
@@ -1210,12 +1217,12 @@ class ChatService(
                         },
                     )
                     finishReason = null
-                    session.collectAgentWithToolRecovery(request, hooks, replyNodeId) { event ->
+                    session.collectAgentWithToolRecovery(request, hooks, replyNodeId, receipt = receipt) { event ->
                         when (event) {
                             is AgentEvent.MessageUpdated -> {
                                 // 生成过程中只有网络重试的提示会留着，收到新内容说明重试已经成功
                                 session.processingStatus.value = null
-                                session.update { it.upsertMessage(replyNodeId, event.message) }
+                                session.update { receipt.upsertReply(it, replyNodeId, event.message) }
                                 session.replyMessageId.value = event.message.id
                                 // 内存更新完就把这一帧投给草稿文件：进程被杀时这一轮还能从这里恢复
                                 draftStore.record(conversationId, replyNodeId, event.message)

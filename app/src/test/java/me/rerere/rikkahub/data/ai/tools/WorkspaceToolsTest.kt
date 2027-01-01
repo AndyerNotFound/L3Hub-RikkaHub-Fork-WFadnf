@@ -251,4 +251,33 @@ class WorkspaceToolsTest {
         assertFalse(target.requiresShellApproval("sudo rm -rf /"))
         assertFalse(target.needsApproval("workspace_git"))
     }
+
+    @Test
+    fun `project instructions cannot be written via normalized file paths or explicit commands`() {
+        val target = targets.first().copy(pathMaskEnabled = true)
+        for (path in listOf("~/AGENT.md", "~/sub/../AGENTS.md", "/root/projects/app/AGENTS.md")) {
+            assertThrows(IllegalStateException::class.java) { requireWritableProjectPath(target.normalizeWritePath(path)) }
+        }
+        requireWritableProjectPath("/root/projects/note-AGENT.md")
+        checkAgentMdCommand("cat app/AGENTS.md")
+        checkAgentMdCommand("echo ok > notes.md")
+        assertThrows(IllegalStateException::class.java) { checkAgentMdCommand("echo change >> AGENT.md") }
+        assertThrows(IllegalStateException::class.java) { checkAgentMdCommand("rm 'app/AGENTS.md'") }
+    }
+
+    @Test
+    fun `model edits require a nonblank active override and explicit permission`() {
+        val workspace = WorkspaceEntity(
+            id = "ws", name = "ws", root = "ws", createdAt = 0, updatedAt = 0,
+            agentMdEnabled = true, agentMdAllowEdit = true, agentMdOverride = "original",
+        )
+        assertEquals("original", workspace.editableAgentMdOverride())
+        for (invalid in listOf(
+            workspace.copy(agentMdEnabled = false),
+            workspace.copy(agentMdAllowEdit = false),
+            workspace.copy(agentMdOverride = "  "),
+        )) {
+            assertThrows(IllegalStateException::class.java) { invalid.editableAgentMdOverride() }
+        }
+    }
 }

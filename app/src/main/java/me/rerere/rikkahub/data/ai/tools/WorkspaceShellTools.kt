@@ -195,6 +195,7 @@ internal fun createShellTool(
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
         val command = params.string("command") ?: error("command is required")
+        checkAgentMdCommand(command)
         // 命令拦截统一在 repository 层做（每次读库，开关和规则都是最新的）；这里只把拦下的
         // 结果按工具 JSON 回给模型，不让异常栈进工具输出
         // 会话里存的是相对路径（旧数据可能是绝对路径），归一化后再交给 shell

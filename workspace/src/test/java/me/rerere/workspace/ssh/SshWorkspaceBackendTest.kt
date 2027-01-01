@@ -212,6 +212,34 @@ class SshWorkspaceBackendTest {
     }
 
     @Test
+    fun projectInstructionsAndGitIgnoreStayInTheSelectedDirectory() {
+        val backend = backend()
+        val area = remoteDir
+        val project = File(area, "app").apply { mkdirs() }
+        val directory = project.path
+        val outside = File(area, "AGENT.md").apply { writeText("parent") }
+        val doc = File(project, "AGENT.md")
+        assertEquals(null, backend.readProjectFile("$directory/AGENT.md", 10))
+        doc.writeText("child")
+        assertEquals("child", backend.readProjectFile("$directory/AGENT.md", 10)?.toString(Charsets.UTF_8))
+        assertThrows(WorkspaceFileTooLargeException::class.java) {
+            backend.readProjectFile("$directory/AGENT.md", 4)
+        }
+        val ignore = File(project, ".gitignore")
+        backend.appendGitIgnore(directory, "/AGENT.md\n")
+        backend.appendGitIgnore(directory, "/AGENTS.md\n")
+        assertEquals("/AGENT.md\n/AGENTS.md\n", ignore.readText())
+        assertFalse(File(area, ".gitignore").exists())
+        assertTrue(ignore.delete())
+        java.nio.file.Files.createSymbolicLink(ignore.toPath(), outside.toPath())
+        assertThrows(IllegalArgumentException::class.java) { backend.appendGitIgnore(directory, "invalid") }
+        assertEquals("parent", outside.readText())
+        assertTrue(doc.delete())
+        java.nio.file.Files.createSymbolicLink(doc.toPath(), outside.toPath())
+        assertThrows(IllegalArgumentException::class.java) { backend.readProjectFile("$directory/AGENT.md", 10) }
+    }
+
+    @Test
     fun fileOperationsInWorkspaceArea() {
         val backend = backend()
 

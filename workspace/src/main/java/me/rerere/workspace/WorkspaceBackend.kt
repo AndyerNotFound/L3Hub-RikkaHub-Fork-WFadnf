@@ -51,6 +51,12 @@ interface WorkspaceBackend {
     /** Read an absolute-path file with a byte limit, including files that grow during the read. */
     fun readAbsoluteFile(path: String, maxBytes: Int): ByteArray
 
+    /** 自动加载的项目文件不得跟随软链。仅文件不存在时返回 null，读取错误不得当成空文件。 */
+    fun readProjectFile(path: String, maxBytes: Int): ByteArray?
+
+    /** 在指定项目目录追加 .gitignore 条目；不建父目录，不覆盖已有内容。 */
+    fun appendGitIgnore(directory: String, suffix: String)
+
     /** 按环境内绝对路径写入 UTF-8 文本, 父目录不存在时自动创建; 返回的条目 path 为绝对路径 */
     fun writeAbsoluteText(path: String, text: String, overwrite: Boolean): WorkspaceFileEntry
 

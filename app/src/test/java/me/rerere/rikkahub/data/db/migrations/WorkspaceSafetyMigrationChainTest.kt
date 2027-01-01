@@ -144,4 +144,27 @@ class WorkspaceSafetyMigrationChainTest {
         )
         assertEquals(emptyList<String>(), again)
     }
+
+    @Test
+    fun `47 to 48 preserves existing injection once without granting edit or git writes`() {
+        val statements = mutableListOf<String>()
+        Migration_47_48.migrate(recordingDatabase(statements, listOf("id"), emptyList()))
+        assertEquals(
+            listOf(
+                "ALTER TABLE `workspaces` ADD COLUMN `agent_md_enabled` INTEGER NOT NULL DEFAULT 0",
+                "UPDATE `workspaces` SET `agent_md_enabled` = 1",
+                "ALTER TABLE `workspaces` ADD COLUMN `agent_md_file` TEXT NOT NULL DEFAULT 'AUTO'",
+                "ALTER TABLE `workspaces` ADD COLUMN `agent_md_allow_edit` INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE `workspaces` ADD COLUMN `agent_md_git_ignore` INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE `workspaces` ADD COLUMN `agent_md_override` TEXT NOT NULL DEFAULT ''",
+            ),
+            statements,
+        )
+        val existing = listOf(
+            "agent_md_enabled", "agent_md_file", "agent_md_allow_edit", "agent_md_git_ignore", "agent_md_override",
+        )
+        val repeated = mutableListOf<String>()
+        Migration_47_48.migrate(recordingDatabase(repeated, existing, emptyList()))
+        assertEquals(emptyList<String>(), repeated)
+    }
 }

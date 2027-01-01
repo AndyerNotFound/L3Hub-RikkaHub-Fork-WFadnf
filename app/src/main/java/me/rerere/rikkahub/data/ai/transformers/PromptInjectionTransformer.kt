@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai.transformers
 
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Assistant
@@ -26,6 +27,7 @@ object PromptInjectionTransformer : InputMessageTransformer {
             assistant = ctx.assistant,
             modeInjections = ctx.settings.modeInjections,
             lorebooks = ctx.settings.lorebooks,
+            onInjection = ctx.onInjection,
         )
     }
 }
@@ -38,9 +40,9 @@ internal fun transformMessages(
     assistant: Assistant,
     modeInjections: List<PromptInjection.ModeInjection>,
     lorebooks: List<Lorebook>,
+    onInjection: ((ContextInjection) -> Unit)? = null,
 ): List<UIMessage> {
-    // 收集所有需要注入的内容
-    val lorebookInjections = collectLorebookInjections(messages, assistant, lorebooks)
+    // 只匹配一次：注入、位置判定和回执共享同一批实际命中的条目。
     val injections = collectInjections(
         messages = messages,
         assistant = assistant,
@@ -54,7 +56,19 @@ internal fun transformMessages(
 
     // 世界书是动态触发的：放在系统提示词里的保持原位，其余统一放到最后一条消息之前。
     // 这样上面的系统提示词和历史消息保持稳定，能尽可能命中提示词缓存。
-    val lorebookIds = lorebookInjections.mapTo(mutableSetOf()) { it.id }
+    val lorebookIds = injections.filterIsInstance<PromptInjection.RegexInjection>()
+        .mapTo(mutableSetOf()) { it.id }
+    if (onInjection != null) {
+        injections.forEach { injection ->
+            if (injection.content.isNotBlank()) {
+                val kind = when (injection) {
+                    is PromptInjection.ModeInjection -> ContextInjection.Kind.MODE
+                    is PromptInjection.RegexInjection -> ContextInjection.Kind.LOREBOOK
+                }
+                onInjection(ContextInjection(kind, injection.name))
+            }
+        }
+    }
     val stablePositions = setOf(
         InjectionPosition.BEFORE_SYSTEM_PROMPT,
         InjectionPosition.AFTER_SYSTEM_PROMPT,

@@ -117,6 +117,7 @@ import me.rerere.rikkahub.service.canContinueMessage
 import me.rerere.rikkahub.ui.components.dock.LocalDock
 import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.components.message.ChatMessage
+import me.rerere.rikkahub.ui.components.message.ContextInjectionReceipt
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.components.ui.glassOverlayColor
 import me.rerere.rikkahub.ui.hooks.ImeLazyListAutoScroller
@@ -646,6 +647,10 @@ private fun ChatListNormal(
                         if (itemGap > 0.dp) {
                             Spacer(Modifier.height(itemGap))
                         }
+                        val message = node.currentMessage
+                        if (message.role == MessageRole.ASSISTANT && message.contextInjections.isNotEmpty()) {
+                            ContextInjectionReceipt(message.id, message.contextInjections, Modifier.padding(bottom = 8.dp))
+                        }
                         ChatSelectableMessage(
                             progress = selectionProgress,
                             endAligned = groupRole == MessageRole.USER,
@@ -752,6 +757,10 @@ private fun ChatListNormal(
                                     )
                                 }
                             }
+                        }
+                        // 没有首帧时仍显示在用户消息之后，不依赖 loading 或助手气泡。
+                        if (message.role != MessageRole.ASSISTANT && message.contextInjections.isNotEmpty()) {
+                            ContextInjectionReceipt(message.id, message.contextInjections, Modifier.padding(top = 8.dp))
                         }
                         // 加载行计入内容高度，置顶所需的空白只补在它下面。
                         if (index == lastMessageIndex) {

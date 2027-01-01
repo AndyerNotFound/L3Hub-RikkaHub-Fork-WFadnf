@@ -117,6 +117,9 @@ internal fun FilesPicker(
     val sshStates by workspaceRepository.sshStates.collectAsState()
     val workspaces by workspaceRepository.listFlow().collectAsState(initial = emptyList())
 
+    val effectiveCwds = WorkspaceCwd.effectiveCwds(
+        conversation.workspaceCwd, conversation.workspaceCwds, assistant.primaryWorkspaceId?.toString(),
+    )
     // 每个已绑定且 shell 就绪的工作区都有自己的工作目录入口
     val cwdWorkspaces = remember(workspaces, assistant.allWorkspaceIds) {
         val boundIds = assistant.allWorkspaceIds.map { it.toString() }.toSet()
@@ -222,7 +225,7 @@ internal fun FilesPicker(
                                 onUpdateAssistant = onUpdateAssistant,
                                 onNavigateToDetail = { id ->
                                     onDismiss()
-                                    navController.navigate(Screen.WorkspaceDetail(id))
+                                    navController.navigate(Screen.WorkspaceDetail(id, effectiveCwds[id]))
                                 },
                                 onNavigateToTerminal = { id ->
                                     onDismiss()
@@ -268,7 +271,7 @@ internal fun FilesPicker(
                                         Text(
                                             text = buildWorkspaceFolderSummary(
                                                 bindings = conversation.workspaceFolderBindings[workspace.id].orEmpty(),
-                                                relativeCwd = conversation.workspaceCwds[workspace.id],
+                                                relativeCwd = effectiveCwds[workspace.id],
                                                 workspaceDir = workspace.workspaceDir(),
                                                 displayPath = { absolute -> workspace.displayPath(absolute) },
                                                 rootLabel = stringResource(R.string.workspace_cwd_root),
@@ -384,7 +387,7 @@ internal fun FilesPicker(
         workspaceId = cwdWorkspace?.id.orEmpty(),
         workspaceDir = cwdWorkspace?.workspaceDir().orEmpty(),
         displayWorkspaceDir = cwdWorkspace?.displayWorkspaceDir().orEmpty(),
-        currentCwd = cwdWorkspace?.let { conversation.workspaceCwds[it.id] },
+        currentCwd = cwdWorkspace?.let { effectiveCwds[it.id] },
         pathMaskEnabled = cwdWorkspace?.pathMaskEnabled == true,
         selectedFolders = cwdWorkspace?.let { conversation.workspaceFolderBindings[it.id].orEmpty() }.orEmpty(),
         onSelectFolders = { folders, defaultAbsoluteFolder ->

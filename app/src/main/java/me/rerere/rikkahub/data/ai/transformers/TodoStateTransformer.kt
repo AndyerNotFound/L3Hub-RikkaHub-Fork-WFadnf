@@ -87,6 +87,6 @@ private fun UIMessage.currentTodoReminderIndices(): Set<Int> {
     }
 }
 
-private fun UIMessage.isRequestTodoState(): Boolean =
+internal fun UIMessage.isRequestTodoState(): Boolean =
     isSynthetic && role == MessageRole.USER &&
         (parts.singleOrNull() as? UIMessagePart.Text)?.metadata?.get(REQUEST_TODO_STATE) == JsonPrimitive(true)

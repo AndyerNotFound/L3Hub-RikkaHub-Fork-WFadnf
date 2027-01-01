@@ -23,6 +23,7 @@ import me.rerere.rikkahub.data.db.migrations.Migration_43_44
 import me.rerere.rikkahub.data.db.migrations.Migration_44_45
 import me.rerere.rikkahub.data.db.migrations.Migration_45_46
 import me.rerere.rikkahub.data.db.migrations.Migration_46_47
+import me.rerere.rikkahub.data.db.migrations.Migration_47_48
 import me.rerere.rikkahub.data.db.migrations.Migration_6_7
 import me.rerere.rikkahub.data.sync.SyncTombstones
 import java.io.File
@@ -52,6 +53,7 @@ internal object AppDatabaseFactory {
                 Migration_44_45,
                 Migration_45_46,
                 Migration_46_47,
+                Migration_47_48,
             )
 
     fun create(context: Context, name: String = SQLiteConfiguration.DATABASE_NAME): AppDatabase =

@@ -86,6 +86,7 @@ internal fun createTestTool(
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
         val baseCommand = params.str("command") ?: error("command is required")
+        checkAgentMdCommand(baseCommand)
         val cwd = params.str("cwd").orEmpty()
         val timeoutSeconds = params.str("timeout")?.toLongOrNull()
             ?.coerceIn(1L, TEST_TIMEOUT_MAX_SECONDS)

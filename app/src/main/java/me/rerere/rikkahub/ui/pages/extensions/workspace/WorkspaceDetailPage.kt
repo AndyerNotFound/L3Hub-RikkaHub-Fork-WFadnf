@@ -150,7 +150,7 @@ private enum class WorkspaceDetailTab(
 }
 
 @Composable
-fun WorkspaceDetailPage(id: String) {
+fun WorkspaceDetailPage(id: String, cwd: String? = null) {
     val navController = LocalNavController.current
     val vm: WorkspaceDetailVM = koinViewModel(parameters = { parametersOf(id) })
     val state by vm.state.collectAsStateWithLifecycle()
@@ -255,6 +255,9 @@ fun WorkspaceDetailPage(id: String) {
                         onInstallRootfs = { showInstallDialog = true },
                         onShellCompatibilityModeChange = vm::setShellCompatibilityMode,
                         onStorageMountsChange = vm::setStorageMounts,
+                        agentMdCard = { workspace ->
+                            WorkspaceAgentMdCard(workspace, cwd, state.securitySaving, vm)
+                        },
                         onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
                     )
 
@@ -462,6 +465,7 @@ private fun WorkspaceBasicPage(
     onInstallRootfs: () -> Unit,
     onShellCompatibilityModeChange: (Boolean) -> Unit,
     onStorageMountsChange: (List<WorkspaceStorageMount>) -> Unit,
+    agentMdCard: @Composable (WorkspaceEntity) -> Unit,
     onEditSsh: () -> Unit,
 ) {
     val shellStatus = workspace?.shellStatus
@@ -499,6 +503,9 @@ private fun WorkspaceBasicPage(
             }
         }
 
+        if (workspace != null) {
+            item(key = "agentMd") { agentMdCard(workspace) }
+        }
         if (workspace?.isSsh() == true) {
             item {
                 SshConnectionCard(workspace = workspace, onEdit = onEditSsh)

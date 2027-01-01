@@ -3,6 +3,9 @@ package me.rerere.workspace
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 
 /** 本机上的工作区: 文件落在 [WorkspaceManager] 管理的目录下, 命令在 PRoot Rootfs 内执行 */
 class LocalWorkspaceBackend(
@@ -73,6 +76,30 @@ class LocalWorkspaceBackend(
         return readBoundedWorkspaceFile(path, file.length(), maxBytes) { output ->
             file.inputStream().use { it.copyTo(output) }
         }
+    }
+
+    private fun projectFile(path: String): File {
+        val relative = requireNotNull(WorkspacePaths.relativeTo(layout.workspaceDir, path))
+        val file = File(manager.filesDir(root).canonicalFile, relative)
+        // localAbsoluteFile 同时执行路径屏蔽检查。规范路径不一致说明经过了链接或其他挂载。
+        require(localAbsoluteFile(path) == file && !Files.isSymbolicLink(file.toPath()))
+        return file
+    }
+
+    override fun readProjectFile(path: String, maxBytes: Int): ByteArray? {
+        val file = projectFile(path)
+        if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return null
+        require(file.isFile)
+        return readBoundedWorkspaceFile(path, file.length(), maxBytes) { output ->
+            Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS).use { it.copyTo(output) }
+        }
+    }
+
+    override fun appendGitIgnore(directory: String, suffix: String) {
+        val file = projectFile(requireNotNull(WorkspacePaths.join(directory, ".gitignore")))
+        Files.newOutputStream(
+            file.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS,
+        ).use { it.write(suffix.toByteArray(Charsets.UTF_8)) }
     }
 
     // 在 Rootfs 内用 shell 写入: Rootfs 里的绝对路径软链只有 PRoot 内才能正确解析

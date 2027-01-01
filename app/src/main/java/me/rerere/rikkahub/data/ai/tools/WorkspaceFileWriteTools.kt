@@ -14,9 +14,11 @@ import me.rerere.ai.ui.DiffMetadata
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.toMetadata
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.data.workspace.AGENT_MD_OVERRIDE_PATH
 import me.rerere.rikkahub.data.workspace.ApplyOutcome
 import me.rerere.rikkahub.data.workspace.UnifiedDiff
 import me.rerere.rikkahub.utils.generateUnifiedDiff
+import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspacePathMask
 import me.rerere.workspace.WorkspacePaths
 
@@ -58,6 +60,7 @@ internal fun createWriteFileTool(
         val path = params.writePath("path", target)
         val text = params.string("text") ?: error("text is required")
         val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
+        requireWritableProjectPath(path)
         val entry = workspaceRepository.writeAbsoluteText(target.id, path, text, overwrite)
         val payload = buildJsonObject {
             entry.toJson(displayPath = target.displayPath(entry.path)).forEach { (key, value) -> put(key, value) }
@@ -74,6 +77,7 @@ internal fun createEditFileTool(
     description = """
         Edit a UTF-8 text file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
         Use ${targets.workspaceDirHint} for the workspace files area. When path masking is enabled, ~ and ~/... address that root.
+        The only exception is a virtual settings path explicitly supplied by the workspace instructions.
         Provide old_text and new_text. By default old_text must occur exactly once; set replace_all=true to replace every occurrence.
         If no exact match is found, whitespace-tolerant line matching is attempted automatically.
         ${targets.workspaceNote()}
@@ -101,26 +105,42 @@ internal fun createEditFileTool(
     },
     needsApproval = { args ->
         targets.needsApproval(args) { target, params ->
-            target.requiresWriteApproval("workspace_edit_file", params.pathOutsideWritableRoots(target, "path"))
+            // 虚拟地址不能按真实路径解析，也不能绕开编辑工具自身的审批设置。
+            val outside = params.string("path") != AGENT_MD_OVERRIDE_PATH && params.pathOutsideWritableRoots(target, "path")
+            target.requiresWriteApproval("workspace_edit_file", outside)
         }
     },
     execute = {
         val params = it.jsonObject
         val target = targets.resolveForExecution(params)
-        val path = params.writePath("path", target)
+        val path = if (params.string("path") == AGENT_MD_OVERRIDE_PATH) {
+            AGENT_MD_OVERRIDE_PATH
+        } else {
+            params.writePath("path", target)
+        }
         val oldText = params.string("old_text") ?: error("old_text is required")
         val newText = params.string("new_text") ?: error("new_text is required")
         val replaceAll = params["replace_all"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
         require(oldText.isNotEmpty()) { "old_text must not be empty" }
 
-        val original = workspaceRepository.readTextInRootfs(target.id, path)
+        val original = if (path == AGENT_MD_OVERRIDE_PATH) {
+            checkNotNull(workspaceRepository.getById(target.id)).editableAgentMdOverride()
+        } else {
+            requireWritableProjectPath(path)
+            workspaceRepository.readTextInRootfs(target.id, path)
+        }
         // 逐级尝试 exact -> line_trimmed -> block_anchor 替换器, 见 TextReplacers.kt
         val result = try {
             replaceText(original, oldText, newText, replaceAll)
         } catch (e: IllegalArgumentException) {
             error("${e.message} (path: ${target.displayPath(path)})")
         }
-        val entry = workspaceRepository.writeAbsoluteText(target.id, path, result.updated, overwrite = true)
+        val entry = if (path == AGENT_MD_OVERRIDE_PATH) {
+            val updatedAt = workspaceRepository.editAgentMdOverride(target.id, original, result.updated)
+            WorkspaceFileEntry(path, path, false, result.updated.toByteArray().size.toLong(), updatedAt)
+        } else {
+            workspaceRepository.writeAbsoluteText(target.id, path, result.updated, overwrite = true)
+        }
         val diff = generateUnifiedDiff(original, result.updated, entry.path)
         listOf(
             UIMessagePart.Text(
@@ -234,6 +254,8 @@ private suspend fun applyUnifiedPatch(
             }
             return@forEach
         }
+        // 在规划阶段拒绝，防止多文件补丁部分落盘。
+        requireWritableProjectPath(absolutePath)
         if (!target.layout.isWritable(absolutePath)) {
             conflicts += buildJsonObject {
                 put("path", target.displayPath(rawPath))

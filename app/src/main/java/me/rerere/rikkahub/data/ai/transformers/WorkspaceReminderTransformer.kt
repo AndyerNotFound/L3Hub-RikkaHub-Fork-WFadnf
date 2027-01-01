@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.transformers
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.WORKSPACE_SHELL_TOOL_NAME
@@ -10,6 +11,8 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.data.workspace.AGENT_MD_OVERRIDE_PATH
+import me.rerere.rikkahub.data.workspace.AgentMdSource
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.WorkspacePathMask
@@ -23,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 当助手绑定了一个 shell 已就绪的 workspace 时, 在系统提示词中追加一段引导,
  * 让模型了解 workspace 环境与 workspace_* 工具的使用方式。
  * 提示中包含实际使用的 shell 与发行版, 避免模型默认按 bash / apt 来写命令。
- * 本地与远程工作区都会把 ~/.agents、工作区根和会话当前目录中的 AGENTS.md 作为工作区指令。
+ * 按工作区开关读取 AGENT.md / AGENTS.md 或手填覆盖，指令内容不随远程环境缓存。
  * shell 与发行版读到一次后缓存 (见 [RemoteEnvironmentCache]),
  * 连不上时只注入一段说明, 不阻塞对话。
  */
@@ -43,52 +46,58 @@ class WorkspaceReminderTransformer(
             workspaceIds,
         )
 
-        val prompts = buildList {
+        val prompts = buildList<Pair<WorkspaceEntity, String>> {
             workspaceIds.forEach { workspaceId ->
                 val workspace = workspaceRepository.getById(workspaceId) ?: return@forEach
+                val storedCwd = ctx.workspaceCwds[workspaceId]
+                // 手填指令无需连接或文件工具。远程不可达时不再为找文件反复重连。
+                suspend fun addPrompt(prompt: String, tools: Set<String> = emptySet(), offline: Boolean = false) {
+                    val source = if (offline && workspace.agentMdOverride.isBlank()) null else {
+                        workspaceRepository.agentMdSource(workspace, storedCwd)
+                    }
+                    if (ctx.syncAgentMdGitIgnore && workspace.agentMdGitIgnore && source?.path != null) {
+                        workspaceRepository.syncAgentMdGitIgnore(workspace, source.path)
+                    }
+                    val instructions = buildAgentMdPrompt(workspace, source, tools)
+                    add(workspace to (prompt + instructions))
+                    ctx.onInjection?.let { record ->
+                        record(ContextInjection(ContextInjection.Kind.WORKSPACE, workspace.name))
+                        if (instructions.isNotEmpty()) record(workspace.agentMdReceipt(source?.path))
+                    }
+                }
                 // 没就绪的工作区不注册工具（见 ChatToolFactory）。什么都不说会让模型
                 // 只看到「没有这个工具」而不知道原因，这里明确告诉它工作区存在但不可用。
                 if (workspace.shellStatus != WorkspaceShellStatus.READY.name) {
-                    add(workspace to buildNotReadyPrompt(workspace))
+                    addPrompt(buildNotReadyPrompt(workspace))
                     return@forEach
                 }
                 val layout = workspaceRepository.layout(workspace) ?: return@forEach
                 val tools = ctx.workspaceToolNames[workspaceId].orEmpty()
                 if (tools.isEmpty()) {
-                    add(workspace to buildNoToolsPrompt(workspace))
+                    addPrompt(buildNoToolsPrompt(workspace))
                     return@forEach
                 }
-                // Resolve the stored directory once for the prompt and instruction lookup.
-                val cwd = WorkspaceCwd.normalize(layout.workspaceDir, ctx.workspaceCwds[workspaceId])
+                val cwd = WorkspaceCwd.normalize(layout.workspaceDir, storedCwd)
                 // 没设置时提示词里不提工作目录；设置了才拼成执行环境里的绝对路径
                 val cwdPath = cwd?.let { WorkspaceCwd.absolute(layout.workspaceDir, it) }
 
                 val prompt: String
-                val home: String?
                 if (workspace.isSsh()) {
                     val environmentResult = remoteEnvironments.get(workspaceId, workspace.sshConfig) {
                         // shell 探测需要连接, 失败时不再读发行版, 以免再等一次超时
                         RemoteEnvironment(
                             shell = workspaceRepository.shell(workspace),
                             distro = readDistroName(workspace),
-                            home = runCatching {
-                                workspaceRepository.executeInternalCommand(
-                                    id = workspaceId,
-                                    command = "printf '%s' \"\$HOME\"",
-                                    timeoutMillis = 15_000,
-                                ).stdout.trim()
-                            }.getOrNull()?.takeIf { it.startsWith("/") },
                         )
                     }
                     if (environmentResult.isFailure) {
                         val error = environmentResult.exceptionOrNull()
                             ?: IllegalStateException("Workspace unreachable: $workspaceId")
                         Log.w("WorkspaceReminder", "Workspace unreachable: $workspaceId", error)
-                        add(workspace to buildUnreachablePrompt(workspace, layout, error))
+                        addPrompt(buildUnreachablePrompt(workspace, layout, error), offline = true)
                         return@forEach
                     }
                     val environment = environmentResult.getOrThrow()
-                    home = environment.home
                     prompt = buildSshWorkspacePrompt(
                         workspace = workspace,
                         layout = layout,
@@ -99,7 +108,6 @@ class WorkspaceReminderTransformer(
                         tools = tools,
                     )
                 } else {
-                    home = WorkspaceManager.ROOTFS_HOME_DIR
                     prompt = buildWorkspacePrompt(
                         workspace = workspace,
                         shell = if (WORKSPACE_SHELL_TOOL_NAME in tools) workspaceRepository.shell(workspace) else null,
@@ -109,8 +117,7 @@ class WorkspaceReminderTransformer(
                         tools = tools,
                     )
                 }
-                val instructions = buildAgentsPrompt(workspace, workspaceAgentsPaths(layout.workspaceDir, cwdPath, home))
-                add(workspace to (prompt + instructions))
+                addPrompt(prompt, tools)
             }
         }
         if (prompts.isEmpty()) return messages
@@ -153,25 +160,6 @@ class WorkspaceReminderTransformer(
         }
     }
 
-    private suspend fun buildAgentsPrompt(workspace: WorkspaceEntity, paths: List<String>): String {
-        val instructions = paths.mapNotNull { path ->
-            readRootfsText(workspace, path, MAX_AGENTS_BYTES)?.let { path to it }
-        }
-        if (instructions.isEmpty()) return ""
-        return buildString {
-            appendLine()
-            appendLine()
-            appendLine("<workspace_instructions>")
-            appendLine("Follow the AGENTS.md instructions below.")
-            instructions.forEach { (path, content) ->
-                appendLine()
-                appendLine("AGENTS.md source: ${WorkspacePathMask.displayPath(workspace.workspaceDir(), path, workspace.pathMaskEnabled)}")
-                appendLine(content)
-            }
-            append("</workspace_instructions>")
-        }
-    }
-
     private suspend fun readDistroName(workspace: WorkspaceEntity): String? =
         OS_RELEASE_PATHS.firstNotNullOfOrNull { path ->
             readRootfsText(workspace, path, MAX_OS_RELEASE_BYTES)?.let(::parseOsReleaseName)
@@ -191,22 +179,49 @@ class WorkspaceReminderTransformer(
         }
 
     private companion object {
-        const val MAX_AGENTS_BYTES = 64 * 1024
         const val MAX_OS_RELEASE_BYTES = 16 * 1024
         val OS_RELEASE_PATHS = listOf("/etc/os-release", "/usr/lib/os-release")
     }
 }
 
-/** List instruction files from user scope to the current directory. */
-internal fun workspaceAgentsPaths(workspaceDir: String, absoluteCwd: String?, home: String?): List<String> =
-    listOfNotNull(
-        home?.let { WorkspacePaths.join(it, ".agents/AGENTS.md") },
-        WorkspacePaths.join(workspaceDir, "AGENTS.md"),
-        absoluteCwd?.let { WorkspacePaths.join(it, "AGENTS.md") },
-    ).distinct()
+internal fun buildAgentMdPrompt(
+    workspace: WorkspaceEntity,
+    source: AgentMdSource?,
+    tools: Set<String>,
+): String {
+    if (!workspace.agentMdEnabled || source == null) return ""
+    val label = source.path?.let(workspace::displayPath) ?: "AGENT.md (workspace settings)"
+    val editable = source.path == null && workspace.agentMdOverride.isNotBlank() &&
+        workspace.agentMdAllowEdit && "workspace_edit_file" in tools
+    return buildString {
+        appendLine()
+        appendLine()
+        appendLine("<workspace_instructions>")
+        appendLine("Follow these instructions for workspace ${workspace.id}. Source: $label.")
+        appendLine("Project AGENT.md and AGENTS.md files are read-only. Do not modify them by any means.")
+        if (editable) {
+            appendLine("Only the in-app workspace instructions below are editable. " +
+                "Use workspace_edit_file with path `$AGENT_MD_OVERRIDE_PATH` to modify them.")
+        } else {
+            appendLine("These instructions are read-only.")
+        }
+        appendLine(source.content)
+        append("</workspace_instructions>")
+    }
+}
+
+/** 回执会随历史长期保存，即便当时关闭了路径掩盖也不写入真实根目录。 */
+internal fun WorkspaceEntity.agentMdReceipt(path: String?): ContextInjection = ContextInjection(
+    kind = ContextInjection.Kind.AGENT_MD,
+    name = name,
+    path = path?.let {
+        val relative = WorkspacePaths.relativeTo(workspaceDir(), it) ?: it.substringAfterLast('/')
+        WorkspacePathMask.ROOT + relative
+    },
+)
 
 /** 远程工作区提示词里描述的执行环境 */
-internal data class RemoteEnvironment(val shell: String, val distro: String?, val home: String? = null)
+internal data class RemoteEnvironment(val shell: String, val distro: String?)
 
 /**
  * 按工作区缓存远程执行环境。

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.transformers
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.rerere.ai.provider.Model
+import me.rerere.ai.ui.ContextInjection
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
@@ -22,6 +23,9 @@ class TransformerContext(
     /** 输入阶段的硬错误（比如视频识别失败）：直接弹给用户，不能只在请求里塞一段文字 */
     val onInputError: (Throwable, String?) -> Unit = { _, _ -> },
     val workspaceToolNames: Map<String, Set<String>> = emptyMap(),
+    val syncAgentMdGitIgnore: Boolean = false,
+    /** 只由真实对话的单次请求提供，预览、压缩和输出转换不记录。 */
+    val onInjection: ((ContextInjection) -> Unit)? = null,
 )
 
 interface MessageTransformer {
@@ -79,6 +83,8 @@ suspend fun List<UIMessage>.transforms(
     onOcrResults: suspend (List<OcrResult>) -> Unit = {},
     onInputError: (Throwable, String?) -> Unit = { _, _ -> },
     workspaceToolNames: Map<String, Set<String>> = emptyMap(),
+    syncAgentMdGitIgnore: Boolean = false,
+    onInjection: ((ContextInjection) -> Unit)? = null,
 ): List<UIMessage> {
     val ctx = TransformerContext(
         context = context,
@@ -92,6 +98,8 @@ suspend fun List<UIMessage>.transforms(
         onOcrResults = onOcrResults,
         onInputError = onInputError,
         workspaceToolNames = workspaceToolNames,
+        syncAgentMdGitIgnore = syncAgentMdGitIgnore,
+        onInjection = onInjection,
     )
     return transformers.fold(this) { acc, transformer ->
         transformer.transform(ctx, acc)
