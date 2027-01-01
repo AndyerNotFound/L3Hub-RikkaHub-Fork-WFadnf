@@ -23,8 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner[IP]lass)
-@Config(sdk = [35], application = Application[IP]lass)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
 class ContextUsageMeterTest {
     @get:Rule
     val compose = createComposeRule()
