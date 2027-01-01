@@ -122,25 +122,34 @@ class ContextUsageMeterTest {
         }
         fun titleEnd() = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.right
         val clock = compose.mainClock
-        // 检查过渡中确实有中间宽度，不依赖重排恰好发生在某一帧。
-        fun sampleTitleEnds(expectedActions: Int) = List(4) {
-            clock.advanceTimeBy(48)
-            compose.onAllNodes(hasClickAction()).assertCountEquals(expectedActions)
-            titleEnd()
+        fun checkActions(count: Int) = compose.onAllNodes(hasClickAction()).assertCountEquals(count)
+
+        // 时钟推进不代表 Android 已重排。按实际让位的第一帧开始检查点击目标。
+        fun transition(show: Boolean, start: Float): List<Float> {
+            compose.runOnIdle { visible.value = show }
+            return List(20) {
+                clock.advanceTimeByFrame()
+                compose.waitForIdle()
+                val end = titleEnd()
+                if (end != start) checkActions(if (show) 2 else 1)
+                end
+            }
         }
+
         val full = titleEnd()
+        checkActions(1)
         clock.autoAdvance = false
-        compose.runOnIdle { visible.value = true }
-        val entering = sampleTitleEnds(expectedActions = 2)
+        val entering = transition(show = true, start = full)
         clock.advanceTimeBy(600)
         val compact = titleEnd()
+        checkActions(2)
         assertTrue("Enter: $full -> $entering -> $compact", entering.any { compact < it && it < full })
         assertTrue(compact <= compose.onNodeWithText("100%").fetchSemanticsNode().boundsInRoot.left)
-        compose.runOnIdle { visible.value = false }
-        val leaving = sampleTitleEnds(expectedActions = 1) // Only the title is actionable.
+        val leaving = transition(show = false, start = compact)
         assertTrue("Exit: $compact -> $leaving -> $full", leaving.any { compact < it && it < full })
         clock.advanceTimeBy(600)
         assertEquals(full, titleEnd(), 1f)
+        checkActions(1)
     }
 
     private val usage = TokenUsage(promptTokens = 250, completionTokens = 128, cachedTokens = 100)
