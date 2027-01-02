@@ -8,7 +8,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ui.SnapTestMotionScheme
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
 import org.junit.Rule
 import org.junit.Test
@@ -23,9 +25,10 @@ class ProviderOpenAgwCardTest {
     val compose = createComposeRule()
 
     private fun setCard(provider: ProviderSetting) {
+        val settings = Settings(providers = listOf(provider))
         compose.setContent {
             MaterialTheme(motionScheme = SnapTestMotionScheme) {
-                CompositionLocalProvider(LocalAnimationsEnabled provides false) {
+                CompositionLocalProvider(LocalAnimationsEnabled provides false, LocalSettings provides settings) {
                     ProviderOpenAgwCard(
                         provider = provider,
                         group = null,

@@ -434,6 +434,7 @@ private val STORED_KEYS = setOf(
     "image_send_quality",
     "providers",
     "deleted_builtin_providers",
+    "provider_avatars",
     "provider_groups",
     "provider_group_assignments",
     "provider_proxies",
