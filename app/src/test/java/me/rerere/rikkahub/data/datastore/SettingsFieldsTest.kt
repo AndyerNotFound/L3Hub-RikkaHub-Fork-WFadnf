@@ -13,6 +13,7 @@ import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
@@ -33,6 +34,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SettingsFieldsTest {
+    @Test
+    fun `provider avatars belong to ids and reset or delete without changing other providers`() {
+        val first = ProviderSetting.OpenAI()
+        val second = ProviderSetting.OpenAI()
+        val image = Avatar.Image("https://example.com/avatar.png")
+        val video = Avatar.Video("file:///upload/avatar.mp4")
+        val settings = Settings(providers = listOf(first, second))
+            .withProviderAvatar(first.id, image)
+            .withProviderAvatar(second.id, video)
+        val reset = settings.withProviderAvatar(first.id, Avatar.Dummy)
+        assertEquals(mapOf(second.id.toString() to video), reset.providerAvatars)
+        assertEquals(emptyMap<String, Avatar>(), reset.removeProvider(second.id).providerAvatars)
+        val incoming = settings.withProviderAvatar(second.id, image)
+        assertEquals(settings.providerAvatars, reset.mergedWith(incoming).providerAvatars)
+        assertEquals(settings.providers, reset.providers)
+    }
+
     @Test
     fun `send quality defaults to 85 and preserves lossless zero`() {
         assertEquals(85, emptyPreferences().toSettings().imageSendQuality)
@@ -318,6 +336,7 @@ private val SAMPLE = Settings(
     assistantId = id(20),
     providers = listOf(ProviderSetting.OpenAI(id = id(31), name = "Provider")),
     deletedBuiltInProviderIds = setOf(id(32).toString()),
+    providerAvatars = mapOf(id(31).toString() to Avatar.Image("https://example.com/avatar.png")),
     providerGroups = listOf("work"),
     providerGroupAssignments = mapOf(id(31).toString() to "work"),
     providerProxies = mapOf("api.example.com" to "socks5://127.0.0.1:1080"),

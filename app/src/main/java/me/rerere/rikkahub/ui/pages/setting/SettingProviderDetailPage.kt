@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,8 @@ import me.rerere.hugeicons.stroke.Add01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.preserveCredential
 import me.rerere.rikkahub.data.datastore.removeProvider
+import me.rerere.rikkahub.data.datastore.withProviderAvatar
+import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
@@ -61,10 +64,11 @@ import me.rerere.rikkahub.ui.components.dock.DockAction
 import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.dock.SpectrumColors
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
+import me.rerere.rikkahub.ui.components.ui.ProviderAvatar
+import me.rerere.rikkahub.ui.components.ui.ProviderAvatarButton
 import me.rerere.rikkahub.ui.components.ui.ShareSheet
 import me.rerere.rikkahub.ui.components.ui.SiliconFlowPowerByIcon
 import me.rerere.rikkahub.ui.components.ui.rememberShareSheetState
@@ -118,9 +122,18 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     val toaster = LocalToaster.current
     val context = LocalContext.current
 
-    val onEdit = { newProvider: ProviderSetting ->
-        vm.updateSettings { latest ->
-            latest.copy(
+    val savedAvatar = settings.providerAvatars[id.toString()] ?: Avatar.Dummy
+    var avatarDraft by remember(id, savedAvatar) { mutableStateOf(savedAvatar) }
+    // 草稿归详情页持有；翻到模型页不丢图，换图或放弃编辑时才回收未保存的副本。
+    val pendingUrl = avatarDraft.mediaUrl?.takeUnless { it == savedAvatar.mediaUrl }
+    DisposableEffect(id, pendingUrl) {
+        onDispose { pendingUrl?.let { vm.discardUnusedProviderAvatar(it) } }
+    }
+
+    // 模型和高级设置各自直接保存，不能顺带提交配置页的头像草稿。
+    fun onEdit(newProvider: ProviderSetting, avatar: Avatar? = null) {
+        vm.updateProvider(id) { latest ->
+            val edited = latest.copy(
                 providers = latest.providers.map {
                     if (newProvider.id == it.id) {
                         newProvider.preserveCredential(it)
@@ -129,10 +142,11 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     }
                 }
             )
+            if (avatar == null) edited else edited.withProviderAvatar(newProvider.id, avatar)
         }
     }
     val onDelete = {
-        vm.updateSettings { latest -> latest.removeProvider(provider.id) }
+        vm.updateProvider(id) { latest -> latest.removeProvider(id) }
         navController.popBackStack()
     }
     val modelFabActions = remember(provider.id) { ProviderModelFabActions() }
@@ -141,7 +155,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showTestSheet by remember { mutableStateOf(false) }
     val saveConfig = { draft: ProviderSetting ->
-        onEdit(draft.copyProvider(name = draft.name.trim()))
+        onEdit(draft.copyProvider(name = draft.name.trim()), avatarDraft)
         toaster.show(
             context.getString(R.string.setting_provider_page_save_success),
             type = ToastType.Success,
@@ -216,9 +230,10 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AutoAIIcon(
-                            provider.name,
-                            modifier = Modifier.size(22.dp),
+                        ProviderAvatar(
+                            provider = internalProvider,
+                            modifier = Modifier.size(28.dp),
+                            value = avatarDraft,
                         )
                         Text(text = provider.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -266,6 +281,9 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                             vm = vm,
                             internalProvider = internalProvider,
                             onDraftChange = { internalProvider = it },
+                            baseUrlLeadingIcon = {
+                                ProviderAvatarButton(internalProvider, avatarDraft) { avatarDraft = it }
+                            },
                             onCommit = {
                                 internalProvider = it
                                 saveConfig(it)
@@ -276,7 +294,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     ProviderDetailTab.MODELS -> {
                         SettingProviderModelPage(
                             provider = provider,
-                            onEdit = onEdit,
+                            onEdit = { onEdit(it) },
                             fabActions = modelFabActions,
                         )
                     }
@@ -284,7 +302,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     ProviderDetailTab.ADVANCED -> {
                         SettingProviderAdvancedPage(
                             provider = provider,
-                            onEdit = onEdit
+                            onEdit = { onEdit(it) }
                         )
                     }
                 }
@@ -337,6 +355,7 @@ private fun SettingProviderConfigPage(
     vm: SettingVM,
     internalProvider: ProviderSetting,
     onDraftChange: (ProviderSetting) -> Unit,
+    baseUrlLeadingIcon: @Composable () -> Unit,
     onCommit: (ProviderSetting) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -571,6 +590,7 @@ private fun SettingProviderConfigPage(
             ProviderConfigure(
                 provider = internalProvider,
                 allowTypeSwitch = true,
+                baseUrlLeadingIcon = baseUrlLeadingIcon,
                 onEdit = onDraftChange,
                 // 模型的导入、选择、删除会直接动文件，设置不能只停在草稿里
                 onCommit = onCommit,

@@ -728,6 +728,22 @@ composable 内容作为参数传入即可。
 | `ui/context/NavContext.kt` | 栈操作与只读栈视图 |
 | `ui/components/ui/CardGroup.kt` | 条件项注册、统一收放与原生/Miuix 条目布局 |
 
+## 内置提供商与添加选单
+
+- `data/datastore/DefaultProviders.kt` 仅保留 10 家模型原厂和 5 家云平台或网关。移除 7 家第三方站点和 302.AI 的预置、推荐列表、试用凭据、专属图标及推广资源。`SettingProviderPage.kt` 与 `ProviderOpenAgwStyle.kt` 不再标注折扣，硅基流动不再附邀请链接。
+- `ProviderCategory.kt` 只用旧 ID 把已有条目归入「第三方」。`SettingsNormalization.kt` 不改写这些配置，也不自动补回；添加选单只从当前内置列表恢复。用户仍可手动配置兼容接口。
+- `mediagen` 移除 APIMart 图像和视频适配器、能力声明和注册，`SettingMediaPage.kt` 与 `MediaCreationCommon.kt` 去掉入口及参数预设。`SettingsFields.kt` 逐条读取本地列表，`RetiredFeatureSettings.kt` 在恢复备份时跳过旧媒体类型，不影响同名聊天配置或作品记录。
+
+`ui/pages/setting/SettingProviderPage.kt` 以右上角「＋」为锚点，用 LWA 的 `AnchoredActionMenu` 代替底部 Sheet。选单可滚动，列出六种新建类型；仅在有已删除的内置提供商时显示恢复分组。选单收起后再新建并进入详情，或按默认配置恢复。回归检查见 `tools/tests/test_floating_menu_effects.py`。
+
+### 头像与聊天背景选单
+
+- `UIAvatar.kt` 让助手、「我的」、个人资料与提供商的头像共用同一套原地悬浮选单。只改第一层入口，选单收起后再打开系统相册、表情面板或网址输入框。`SettingPreferencesGeneralPage.kt` 在个人资料面板内单独承载选单，面板高度仍由表单决定。
+- `BackgroundPicker.kt` 从「选择背景 / 更换背景」按钮展开图片、视频、网址选项，已有背景时再列出移除操作。保留原有裁剪、预览和透明度逻辑。
+- `ProviderConfigure.kt` 在 Base URL 框左侧留出头像按钮，右侧仍用于恢复地址。`ProviderAvatar.kt` 复用 `UIAvatar.kt` 的相册、表情、网址和重置动作，用 LWA 的 `AnchoredActionMenu` 展开。没有 Base URL 的账号和模型覆写不显示此入口。
+- `SettingProviderDetailPage.kt` 持有头像草稿，预览在输入框和顶栏，点保存才和配置一起写入。`ProviderPianoCard.kt`、`PianoCardFrame.kt` 及 `ProviderOpenAgwStyle.kt` 显示已保存的头像，未设置时按名称自动匹配。
+- `Settings.kt`、`PreferencesStore.kt`、`SettingsFields.kt`、`SettingsMerge.kt` 按提供商 ID 保存、备份及合并 `providerAvatars`，不写入分享二维码。`SettingVM.kt` 与 `FilesManager.kt` 只回收上传目录里不再使用的提供商头像副本。
+
 ## 模型编辑页（fork 新增）
 
 供应商模型卡片和模型选择弹窗共用 `ui/pages/setting/SettingModelEditorPage.kt` 的 `ModelEditorSheet`。新增和编辑都只改草稿，点底部操作栏的「确认」才写回；新增时模型 ID 与显示名称都不能为空。

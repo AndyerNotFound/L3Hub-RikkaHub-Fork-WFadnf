@@ -980,8 +980,6 @@
   <string name="stats_page_total_messages">Nachrichten insgesamt</string>
   <string name="stop">Stopp</string>
   <string name="shortcut_take_picture">Foto aufnehmen &amp; fragen</string>
-  <string name="silicon_flow_description">**Weltweit führender Anbieter von KI-Kapazitäten, der AGI beschleunigt, damit sie der Menschheit zugutekommt.**</string>
-  <string name="silicon_flow_website">Website: [https://cloud.siliconflow.cn/](https://cloud.siliconflow.cn/i/u1Ia4Ycf)</string>
   <string name="skill_detail_page_content">Inhalt</string>
   <string name="skill_detail_page_create">Erstellen</string>
   <string name="skill_detail_page_delete_confirm">Möchtest du die Datei „%s“ wirklich löschen?</string>
@@ -2206,7 +2204,6 @@
   <string name="setting_mcp_page_authorizing_hint">Autorisierung läuft, im Browser abschließen…</string>
   <string name="setting_mcp_page_cancel_authorization">Autorisierung abbrechen</string>
   <string name="setting_tts_page_provider_volcengine">Volcengine</string>
-  <string name="setting_provider_page_aihubmix_discount" formatted="false">10 % Rabatt</string>
   <string name="setting_network_ca_read_failed">Zertifikatsdatei kann nicht gelesen werden</string>
   <string name="setting_asr_configure_step_hotwords_placeholder">Hotword 1, Hotword 2, Hotword 3</string>
   <string name="markdown_table_label">Tabelle</string>

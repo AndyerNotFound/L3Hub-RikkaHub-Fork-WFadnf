@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +40,10 @@ import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.ActionMenuOverlay
+import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
+import me.rerere.rikkahub.ui.components.ui.actionMenuBackdrop
+import me.rerere.rikkahub.ui.components.ui.rememberActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.animatedFormItem
 import me.rerere.rikkahub.ui.components.ui.animatedSwitchItem
 import me.rerere.rikkahub.ui.components.ui.AppSlider
@@ -125,22 +131,11 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                 onDismissRequest = { editing = false },
                 title = stringResource(R.string.setting_page_profile),
             ) {
-                val focus = LocalFocusManager.current
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+                ProfileEditorMenuHost {
                     UIAvatar(
                         name = nickname.trim().ifBlank { defaultName },
                         value = avatar,
                         avatarSize = 88.dp,
-                        onClick = { focus.clearFocus() },
                         onUpdate = { avatar = it },
                     )
                     OutlinedTextField(
@@ -509,6 +504,27 @@ fun SettingPreferencesGeneralPage(embedded: Boolean = false, vm: SettingVM = koi
                 content()
             }
         }
+    }
+}
+
+// 资料面板按内容决定高度。选单与面板同窗，覆盖滚动表单，但不参与面板测量。
+@Composable
+private fun ProfileEditorMenuHost(content: @Composable ColumnScope.() -> Unit) {
+    val host = rememberActionMenuHost()
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+        CompositionLocalProvider(LocalActionMenuHost provides host) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .actionMenuBackdrop(host)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content,
+            )
+        }
+        Box(Modifier.matchParentSize()) { ActionMenuOverlay(host) }
     }
 }
 

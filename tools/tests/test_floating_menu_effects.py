@@ -44,6 +44,21 @@ class FloatingMenuEffectsTest(unittest.TestCase):
         self.assertIn('AnchoredMenuLayer(entry, host.backdrop,', host)
         self.assertIn('if (LocalSeparateWindow.current) null else hazeState', component('ui/GlassSurface.kt'))
 
+    def test_add_provider_menu_anchors_to_plus_and_dismisses_before_actions(self):
+        page = (APP / 'ui/pages/setting/SettingProviderPage.kt').read_text(encoding='utf-8')
+        button = page.split('private fun AddButton(', 1)[1].split('\n}', 1)[0]
+        self.assertNotIn('SaltModalSheet(', button)
+        anchor, menu = button.split('AnchoredActionMenu(', 1)
+        self.assertLess(anchor.index('Box {'), anchor.index('IconButton('))
+        self.assertIn('HugeIcons.Add01', anchor)
+        self.assertIn('setting_provider_page_add_provider', anchor)
+        self.assertIn('verticalScroll(rememberScrollState())', menu)
+        create, restore = menu.split('if (removedBuiltIns.isNotEmpty())', 1)
+        self.assertIn('template.typeName()', create)
+        self.assertIn('runAfterDismiss { onAdd(template.copyProvider(Uuid.random())) }', create)
+        self.assertIn('setting_provider_page_restore_builtin', restore)
+        self.assertIn('runAfterDismiss { onRestore(provider) }', restore)
+
     def test_idle_and_disabled_hosts_do_not_capture_the_page(self):
         host = component('ui/ActionMenuHost.kt')
         capture = host.index('return hazeSource(host.backdrop)')

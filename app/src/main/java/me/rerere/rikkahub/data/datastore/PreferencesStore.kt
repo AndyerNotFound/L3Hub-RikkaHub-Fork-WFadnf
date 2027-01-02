@@ -142,6 +142,7 @@ class SettingsStore internal constructor(
 
         // 提供商
         val PROVIDERS = stringPreferencesKey("providers")
+        val PROVIDER_AVATARS = stringPreferencesKey("provider_avatars")
         val PROVIDER_GROUPS = stringPreferencesKey("provider_groups")
         val PROVIDER_GROUP_ASSIGNMENTS = stringPreferencesKey("provider_group_assignments")
         val DELETED_BUILT_IN_PROVIDERS = stringPreferencesKey("deleted_builtin_providers")

@@ -139,6 +139,19 @@ class RetiredFeatureSettingsTest {
     }
 
     @Test
+    fun `retired media type does not block backup restore or remove matching chat providers`() {
+        val raw = """{
+            "providers":[{"type":"openai","name":"APIMart"}],
+            "mediaGenerationProviders":[{"type":"apimart","name":"renamed"},{"type":"openai","name":"kept"}]
+        }"""
+        val migrated = SettingsJsonMigrator.migrate(raw)
+        val settings = JsonInstant.decodeFromString<Settings>(migrated)
+        assertEquals("APIMart", settings.providers.single().name)
+        assertEquals("kept", settings.mediaGenerationProviders.single().name)
+        assertEquals(migrated, SettingsJsonMigrator.migrate(migrated))
+    }
+
+    @Test
     fun `backup migration stages cleanup durably and export never recreates retired settings`() {
         val raw = """{"advancedAppearanceSetting":{"globalBackground":"upload/a.png"},
             "displaySetting":{"userNickname":"kept","chatMessageBackgroundStyle":"future"},

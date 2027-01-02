@@ -8,8 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,12 +32,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -55,15 +56,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.lockState
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Delete01
@@ -79,12 +81,13 @@ import me.rerere.rikkahub.data.datastore.restoreProvider
 import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
 import me.rerere.rikkahub.data.datastore.ProviderCategory
-import me.rerere.rikkahub.data.datastore.RECOMMENDED_PROVIDERS
 import me.rerere.rikkahub.data.datastore.category
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.ProviderPianoCard
 import me.rerere.rikkahub.ui.components.ai.maxEnabledModels
+import me.rerere.rikkahub.ui.components.ui.ActionMenuItemShapes
+import me.rerere.rikkahub.ui.components.ui.AnchoredActionMenu
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
@@ -105,13 +108,10 @@ import me.rerere.rikkahub.ui.style.TextButton
 import kotlinx.coroutines.delay
 import kotlin.time.Instant
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.adaptiveCornerRadius
 import me.rerere.rikkahub.ui.theme.adaptiveHorizontalPadding
-import me.rerere.rikkahub.ui.theme.adaptiveStyledShape
 import me.rerere.rikkahub.utils.ImageUtils
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
-import me.rerere.ui.components.SaltModalSheet
 import me.rerere.ui.components.rememberDialogDismiss
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -487,7 +487,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             deleteTarget?.let { target ->
-                vm.updateSettings { latest -> latest.removeProvider(target.id) }
+                vm.updateProvider(target.id) { latest -> latest.removeProvider(target.id) }
             }
             deleteTarget = null
         },
@@ -741,7 +741,7 @@ private fun AddButton(
     onRestore: (ProviderSetting) -> Unit,
     onAdd: (ProviderSetting) -> Unit,
 ) {
-    var showSheet by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
     val templates = remember {
         buildList<ProviderSetting> {
             add(ProviderSetting.OpenAI())
@@ -753,103 +753,50 @@ private fun AddButton(
         }
     }
 
-    IconButton(
-        onClick = { showSheet = true }
-    ) {
-        Icon(HugeIcons.Add01, stringResource(R.string.add))
-    }
-
-    SaltModalSheet(
-        visible = showSheet,
-        onDismissRequest = { showSheet = false },
-        title = stringResource(R.string.setting_provider_page_add_provider),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                templates.fastForEachIndexed { index, template ->
-                    Surface(
-                        onClick = {
-                            showSheet = false
-                            onAdd(template.copyProvider(Uuid.random()))
-                        },
-                        shape = adaptiveStyledShape(
-                            topRadius = if (index == 0) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                            bottomRadius = if (index == templates.size - 1) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                        ),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val typeName = template.typeName()
-                            AutoAIIcon(
-                                name = typeName,
-                                modifier = Modifier.size(40.dp),
-                            )
-                            Text(
-                                text = typeName,
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(HugeIcons.ArrowRight01, contentDescription = null)
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(HugeIcons.Add01, contentDescription = stringResource(R.string.setting_provider_page_add_provider))
+        }
+        if (expanded) {
+            AnchoredActionMenu(onDismissRequest = { expanded = false }) { runAfterDismiss ->
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    templates.forEach { template ->
+                        ProviderMenuItem(template.typeName()) {
+                            runAfterDismiss { onAdd(template.copyProvider(Uuid.random())) }
                         }
                     }
-                }
-            }
-
-            if (removedBuiltIns.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.setting_provider_page_restore_builtin),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    removedBuiltIns.fastForEachIndexed { index, provider ->
-                        Surface(
-                            onClick = {
-                                showSheet = false
-                                onRestore(provider)
-                            },
-                            shape = adaptiveStyledShape(
-                                topRadius = if (index == 0) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                                bottomRadius = if (index == removedBuiltIns.size - 1) adaptiveCornerRadius(20.dp) else adaptiveCornerRadius(4.dp),
-                            ),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AutoAIIcon(
-                                    name = provider.name,
-                                    modifier = Modifier.size(40.dp),
-                                )
-                                Text(
-                                    text = provider.name,
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(HugeIcons.Add01, contentDescription = null)
+                    if (removedBuiltIns.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(
+                            text = stringResource(R.string.setting_provider_page_restore_builtin),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+                        )
+                        removedBuiltIns.forEach { provider ->
+                            ProviderMenuItem(provider.name) {
+                                runAfterDismiss { onRestore(provider) }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ProviderMenuItem(label: String, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shapes = ActionMenuItemShapes,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = {
+            AutoAIIcon(name = label, modifier = Modifier.size(24.dp).clearAndSetSemantics {})
+        },
+    ) {
+        Text(label)
     }
 }
 
@@ -894,24 +841,14 @@ private fun ProviderItem(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onClick,
                 subtitle = {
-                    if (lockedUntil != null || provider.name == "AiHubMix") FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (lockedUntil != null) {
-                            Tag(type = TagType.ERROR) {
-                                Text(
-                                    stringResource(
-                                        R.string.setting_provider_page_locked,
-                                        formatGuardTime(context, lockedUntil),
-                                    )
+                    if (lockedUntil != null) {
+                        Tag(type = TagType.ERROR) {
+                            Text(
+                                stringResource(
+                                    R.string.setting_provider_page_locked,
+                                    formatGuardTime(context, lockedUntil),
                                 )
-                            }
-                        }
-                        if (provider.name == "AiHubMix") {
-                            Tag(type = TagType.INFO) {
-                                Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
-                            }
+                            )
                         }
                     }
                 },

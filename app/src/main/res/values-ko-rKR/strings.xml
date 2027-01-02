@@ -909,8 +909,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="share">공유</string>
   <string name="share_handler_page_title">어시스턴트 선택</string>
   <string name="shortcut_take_picture">사진 찍고 질문하기</string>
-  <string name="silicon_flow_description">**세계를 선도하는 AI 서비스 제공업체로, 인공 일반 지능(AGI)의 발전을 통해 인류에 기여합니다.**</string>
-  <string name="silicon_flow_website">웹사이트: [https://cloud.siliconflow.cn/](https://cloud.siliconflow.cn/i/u1Ia4Ycf)</string>
   <string name="skill_detail_page_content">콘텐츠</string>
   <string name="skill_detail_page_create">생성</string>
   <string name="skill_detail_page_delete_confirm">파일 "%s"을(를) 삭제하시겠습니까?</string>
@@ -2208,7 +2206,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_mcp_page_authorizing_hint">인증 중입니다. 브라우저에서 마무리하세요…</string>
   <string name="setting_mcp_page_cancel_authorization">인증 취소</string>
   <string name="setting_tts_page_provider_volcengine">Volcengine</string>
-  <string name="setting_provider_page_aihubmix_discount" formatted="false">10% 할인</string>
   <string name="setting_network_ca_read_failed">인증서 파일을 읽을 수 없습니다</string>
   <string name="setting_asr_configure_step_hotwords_placeholder">핫워드 1, 핫워드 2, 핫워드 3</string>
   <string name="markdown_table_label">표</string>

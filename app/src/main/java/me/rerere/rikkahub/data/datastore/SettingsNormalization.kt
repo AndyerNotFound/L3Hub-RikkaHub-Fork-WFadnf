@@ -39,35 +39,24 @@ internal fun Settings.withoutChatGPTCredentials(): Settings = mapChatGPTProvider
 private fun Settings.mapChatGPTProviders(transform: (ProviderSetting.ChatGPT) -> ProviderSetting): Settings =
     copy(providers = providers.map { if (it is ProviderSetting.ChatGPT) transform(it) else it })
 
-// 补齐没被删过的内置提供商/助手/TTS，内置提供商和推荐提供商的描述信息始终以代码里的为准
+// 补齐没被删过的内置提供商/助手/TTS，内置提供商的描述信息以代码里的为准
 internal fun Settings.withBuiltInDefaults(): Settings {
     // 只补回没被用户删过的内置提供商；全部删完也保持空列表，不再自动塞回去
-    var providers = this.providers.toMutableList()
+    val providers = this.providers.toMutableList()
     DEFAULT_PROVIDERS.forEach { defaultProvider ->
         if (defaultProvider.id.toString() in deletedBuiltInProviderIds) return@forEach
         if (providers.none { it.id == defaultProvider.id }) {
             providers.add(defaultProvider.copyProvider())
         }
     }
-    providers = providers.map { provider ->
-        val defaultProvider = DEFAULT_PROVIDERS.find { it.id == provider.id }
-        val recommendedProvider = RECOMMENDED_PROVIDERS.find { it.id == provider.id }
-        when {
-            defaultProvider != null -> provider.copyProvider(
-                builtIn = defaultProvider.builtIn,
-                description = defaultProvider.description,
-                shortDescription = defaultProvider.shortDescription,
-            )
-
-            // 描述不落盘，从推荐列表添加的提供商读盘后按 id 补回
-            recommendedProvider != null -> provider.copyProvider(
-                description = recommendedProvider.description,
-                shortDescription = recommendedProvider.shortDescription,
-            )
-
-            else -> provider
-        }
-    }.toMutableList()
+    val withMetadata = providers.map { provider ->
+        val default = DEFAULT_PROVIDERS.find { it.id == provider.id } ?: return@map provider
+        provider.copyProvider(
+            builtIn = default.builtIn,
+            description = default.description,
+            shortDescription = default.shortDescription,
+        )
+    }
     // 内置助手可以删除，只在一个都不剩时补回，不按 id 逐个补齐
     val assistants = this.assistants.ifEmpty { DEFAULT_ASSISTANTS }
     val ttsProviders = this.ttsProviders.ifEmpty { DEFAULT_TTS_PROVIDERS }.toMutableList()
@@ -77,7 +66,7 @@ internal fun Settings.withBuiltInDefaults(): Settings {
         }
     }
     return copy(
-        providers = providers,
+        providers = withMetadata,
         assistants = assistants,
         ttsProviders = ttsProviders,
     )

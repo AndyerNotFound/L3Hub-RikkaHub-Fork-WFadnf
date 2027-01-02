@@ -1423,8 +1423,6 @@
   <string name="share">Share</string>
   <string name="share_handler_page_title">Select an Assistant</string>
   <string name="shortcut_take_picture">Take Picture &amp; Ask</string>
-  <string name="silicon_flow_description">**Leading global AI capability provider, accelerating AGI to benefit humanity.**</string>
-  <string name="silicon_flow_website">Website: [https://cloud.siliconflow.cn/](https://cloud.siliconflow.cn/i/u1Ia4Ycf)</string>
   <string name="skill_detail_page_content">Content</string>
   <string name="skill_detail_page_create">Create</string>
   <string name="skill_detail_page_delete_confirm">Are you sure you want to delete file "%s"?</string>
@@ -2477,7 +2475,6 @@
   <string name="setting_mcp_page_authorizing_hint">Authorizing, finish in the browser…</string>
   <string name="setting_mcp_page_cancel_authorization">Cancel authorization</string>
   <string name="setting_tts_page_provider_volcengine">Volcengine</string>
-  <string name="setting_provider_page_aihubmix_discount" formatted="false">10% off</string>
   <string name="setting_network_ca_read_failed">Cannot read the certificate file</string>
   <string name="setting_asr_configure_step_hotwords_placeholder">Hotword 1, Hotword 2, Hotword 3</string>
   <string name="markdown_table_label">Table</string>

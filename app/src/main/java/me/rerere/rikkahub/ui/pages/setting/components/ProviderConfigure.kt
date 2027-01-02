@@ -52,6 +52,7 @@ fun ProviderConfigure(
     provider: ProviderSetting,
     modifier: Modifier = Modifier,
     allowTypeSwitch: Boolean = false,
+    baseUrlLeadingIcon: (@Composable () -> Unit)? = null,
     onEdit: (provider: ProviderSetting) -> Unit,
     // 账号操作会立即落盘，先保存配置页的名称、启用状态等草稿。
     onCommit: (provider: ProviderSetting) -> Unit = onEdit,
@@ -104,7 +105,7 @@ fun ProviderConfigure(
         when (provider) {
             is ProviderSetting.ApiKey -> {
                 ProviderOptions(provider, onEdit)
-                ProviderConnectionFields(provider, onEdit)
+                ProviderConnectionFields(provider, onEdit, baseUrlLeadingIcon)
                 if (provider is ProviderSetting.Google) GoogleServiceAccount(provider, onEdit)
             }
             is ProviderSetting.ChatGPT -> ProviderConfigureAccount(
@@ -274,6 +275,7 @@ private fun CardGroupScope.textFieldItem(
     maxLines: Int = Int.MAX_VALUE,
     monospace: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     visible: Boolean = true,
 ) {
@@ -295,6 +297,7 @@ private fun CardGroupScope.textFieldItem(
                 } else LocalTextStyle.current,
                 supportingText = supportingText,
                 visualTransformation = if (secret && !showValue) PasswordVisualTransformation() else VisualTransformation.None,
+                leadingIcon = leadingIcon,
                 trailingIcon = if (secret) {
                     {
                         IconButton(onClick = { showValue = !showValue }) {
@@ -320,6 +323,7 @@ internal fun CardGroupScope.nameItem(
 private fun ProviderConnectionFields(
     provider: ProviderSetting.ApiKey,
     onEdit: (ProviderSetting) -> Unit,
+    baseUrlLeadingIcon: (@Composable () -> Unit)?,
 ) {
     val google = provider as? ProviderSetting.Google
     val vertex = google?.vertexAI == true
@@ -346,6 +350,7 @@ private fun ProviderConnectionFields(
             supportingText = if (unexpectedPath) {
                 { Text("The base URL usually ends with `/v1beta`") }
             } else null,
+            leadingIcon = baseUrlLeadingIcon,
             trailingIcon = resetBaseUrlButton(provider) { updateBaseUrl(provider.defaultBaseUrlForReset()) },
         )
         if (!vertex || google?.useServiceAccount != true) {

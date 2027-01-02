@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ui.ProviderAvatar
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 
 internal fun List<ProviderSetting>.maxEnabledModels(): Int =
@@ -48,7 +49,7 @@ internal fun ProviderPianoCard(
     val stripe = 8.dp
     val band = 48.dp * fraction
     PianoCardFrame(
-        iconName = provider.name,
+        icon = { ProviderAvatar(provider, it, color = Color.Transparent) },
         description = status,
         title = provider.name,
         groupName = detail,

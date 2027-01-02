@@ -35,6 +35,7 @@ class FilesManager(
 ) {
     companion object {
         private const val TAG = "FilesManager"
+        private const val PROVIDER_AVATAR_PREFIX = "provider-avatar-"
     }
 
     suspend fun saveManagedFromUri(
@@ -104,7 +105,22 @@ class FilesManager(
     fun getFile(entity: ManagedFileEntity): File =
         File(context.filesDir, entity.relativePath)
 
-    fun createChatFilesByContents(uris: List<Uri>): List<Uri> {
+    fun createChatFilesByContents(uris: List<Uri>): List<Uri> = copyUploads(uris, prefix = "")
+
+    internal fun importProviderAvatar(uri: Uri): Uri? =
+        copyUploads(listOf(uri), prefix = PROVIDER_AVATAR_PREFIX).firstOrNull()
+
+    // 头像也可能来自外部链接或备份。只回收本应用为提供商生成的副本，不删原图或其他附件。
+    internal fun discardProviderAvatar(url: String) {
+        val uri = url.toUri()
+        if (uri.scheme != "file") return
+        val file = File(uri.path ?: return)
+        if (file.parentFile != context.filesDir.resolve(FileFolders.UPLOAD)) return
+        if (!file.name.startsWith(PROVIDER_AVATAR_PREFIX)) return
+        appScope.launch(Dispatchers.IO) { deleteChatFiles(listOf(file.toUri())) }
+    }
+
+    private fun copyUploads(uris: List<Uri>, prefix: String): List<Uri> {
         val newUris = mutableListOf<Uri>()
         val dir = context.filesDir.resolve(FileFolders.UPLOAD)
         if (!dir.exists()) {
@@ -114,7 +130,7 @@ class FilesManager(
             runCatching {
                 val sourceName = getFileNameFromUri(uri) ?: uri.lastPathSegment ?: "file"
                 val sourceMime = getFileMimeType(uri)
-                val fileName = buildUuidFileName(displayName = sourceName, mimeType = sourceMime)
+                val fileName = prefix + buildUuidFileName(displayName = sourceName, mimeType = sourceMime)
                 val file = dir.resolve(fileName)
                 if (!file.exists()) {
                     file.createNewFile()

@@ -23,12 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.theme.separationBorder
 
 @Composable
 internal fun PianoCardFrame(
-    iconName: String,
+    icon: @Composable (Modifier) -> Unit,
     description: String,
     title: String,
     groupName: String?,
@@ -59,14 +58,10 @@ internal fun PianoCardFrame(
                 .padding(start = 8.dp, end = if (tail == null) tailInset else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AutoAIIcon(
-                name = iconName,
-                modifier = Modifier.size(32.dp).semantics { contentDescription = description },
-                color = Color.Transparent,
-            )
+            icon(Modifier.size(32.dp).semantics { contentDescription = description })
             Column(Modifier.weight(1f).padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
                 Text(
-                    text = title.ifBlank { iconName },
+                    text = title,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

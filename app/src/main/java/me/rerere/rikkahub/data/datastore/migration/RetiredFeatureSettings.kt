@@ -52,6 +52,12 @@ internal object RetiredFeatureSettings {
         (fields["displaySetting"] as? JsonObject)?.let { display ->
             fields["displaySetting"] = JsonObject(display - displayKeys)
         }
+        // 备份整份解码，只跳过已移除的媒体类型，不影响同名聊天配置。
+        (fields["mediaGenerationProviders"] as? JsonArray)?.let { providers ->
+            fields["mediaGenerationProviders"] = JsonArray(providers.filterNot {
+                (it as? JsonObject)?.get("type").text() == "apimart"
+            })
+        }
         val removedModels = cleanup.models.toMutableSet()
         val removedProviders = mutableSetOf<String>()
         fun collect(provider: JsonObject) {

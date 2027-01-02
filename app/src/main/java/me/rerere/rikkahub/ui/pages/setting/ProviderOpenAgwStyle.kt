@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +52,7 @@ import me.rerere.rikkahub.data.ai.formatGuardTime
 import me.rerere.rikkahub.ui.components.ai.PianoTone
 import me.rerere.rikkahub.ui.components.ai.ProviderQuotaText
 import me.rerere.rikkahub.ui.components.ai.modelBandFraction
+import me.rerere.rikkahub.ui.components.ui.ProviderAvatar
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
@@ -235,7 +235,7 @@ internal fun ProviderOpenAgwCard(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // 头行：状态点 + 名称（弹性省略）+ 类型胶囊 + 右侧余额
+                // 头行：状态点 + 头像 + 名称（弹性省略）+ 类型胶囊 + 右侧余额
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -249,6 +249,7 @@ internal fun ProviderOpenAgwCard(
                                 shape = CircleShape,
                             )
                     )
+                    ProviderAvatar(provider, Modifier.size(28.dp))
                     Text(
                         text = provider.name,
                         style = MaterialTheme.typography.titleSmall,
@@ -324,21 +325,14 @@ internal fun ProviderOpenAgwCard(
                     }
                 }
 
-                if (lockedUntil != null || provider.name == "AiHubMix") {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (lockedUntil != null) {
-                            Tag(type = TagType.ERROR) {
-                                Text(stringResource(R.string.setting_provider_page_locked, formatGuardTime(context, lockedUntil)))
-                            }
-                        }
-                        if (provider.name == "AiHubMix") {
-                            Tag(type = TagType.INFO) {
-                                Text(stringResource(R.string.setting_provider_page_aihubmix_discount))
-                            }
-                        }
+                if (lockedUntil != null) {
+                    Tag(type = TagType.ERROR) {
+                        Text(
+                            stringResource(
+                                R.string.setting_provider_page_locked,
+                                formatGuardTime(context, lockedUntil),
+                            )
+                        )
                     }
                 }
 

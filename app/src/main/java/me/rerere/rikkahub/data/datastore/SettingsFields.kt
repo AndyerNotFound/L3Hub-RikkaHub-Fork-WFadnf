@@ -89,11 +89,12 @@ internal inline fun <reified T : Any> decodeListLenient(raw: String): List<T> {
             logSettingsError("设置里的列表整段读不出来，已丢弃", e)
             return emptyList()
         }
-        logSettingsWarning("设置有 ${elements.size} 条，其中有不认识的类型，改为逐条读", e)
+        // 已下线的提供商仍可能有密钥，异常消息也可能带出原始 JSON。
+        logSettingsWarning("设置有 ${elements.size} 条，其中有不认识的类型，改为逐条读")
         elements.mapNotNull { element ->
             runCatching { JsonInstant.decodeFromString<T>(element.toString()) }
                 .onFailure {
-                    logSettingsWarning("跳过一条读不出来的设置：${element.toString().take(120)}", it)
+                    logSettingsWarning("跳过一条读不出来的设置：${it.javaClass.simpleName}")
                 }
                 .getOrNull()
         }
@@ -182,6 +183,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 提供商
         jsonListLenient(PROVIDERS, Settings::providers) { copy(providers = it) },
+        json(PROVIDER_AVATARS, Settings::providerAvatars) { copy(providerAvatars = it) },
         json(PROVIDER_GROUPS, Settings::providerGroups) { copy(providerGroups = it) },
         json(PROVIDER_GROUP_ASSIGNMENTS, Settings::providerGroupAssignments) {
             copy(providerGroupAssignments = it)

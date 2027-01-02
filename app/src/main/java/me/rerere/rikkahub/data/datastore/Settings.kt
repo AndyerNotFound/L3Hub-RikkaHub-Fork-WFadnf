@@ -73,6 +73,8 @@ data class Settings(
     val imageSendQuality: Int = ImageSendEncoding.DEFAULT_QUALITY,
     val assistantId: Uuid = DEFAULT_ASSISTANT_ID,
     val providers: List<ProviderSetting> = DEFAULT_PROVIDERS,
+    // 头像属于界面配置，不随 ProviderSetting 进入请求、模型覆写或分享二维码。
+    val providerAvatars: Map<String, Avatar> = emptyMap(),
     // 用户删掉过的内置提供商 id：读盘时不再自动补回，可从「添加提供商」里恢复
     val deletedBuiltInProviderIds: Set<String> = emptySet(),
     // 手动维护的提供商分组（有序）与 提供商ID -> 分组名 的映射
@@ -406,9 +408,17 @@ fun DisplaySetting.withTokenStatsDisplay(display: TokenStatsDisplay): DisplaySet
     },
 )
 
+internal fun Settings.withProviderAvatar(id: Uuid, avatar: Avatar): Settings {
+    val key = id.toString()
+    if (avatar == Avatar.Dummy) return copy(providerAvatars = providerAvatars - key)
+    if (providers.none { it.id == id }) return this
+    return copy(providerAvatars = providerAvatars + (key to avatar))
+}
+
 /** 删除提供商。内置提供商删过后记住 id，读盘时不再自动补回 */
 fun Settings.removeProvider(id: Uuid): Settings = copy(
     providers = providers.filter { it.id != id },
+    providerAvatars = providerAvatars - id.toString(),
     deletedBuiltInProviderIds = if (DEFAULT_PROVIDERS.any { it.id == id }) {
         deletedBuiltInProviderIds + id.toString()
     } else {

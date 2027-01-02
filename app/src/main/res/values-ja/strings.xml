@@ -909,8 +909,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="share">共有</string>
   <string name="share_handler_page_title">共有を処理するアシスタントを選択</string>
   <string name="shortcut_take_picture">写真で質問</string>
-  <string name="silicon_flow_description">**世界をリードするAI能力プロバイダー、AGIの普及を加速して人類に貢献。**</string>
-  <string name="silicon_flow_website">公式サイト: [https://cloud.siliconflow.cn/](https://cloud.siliconflow.cn/i/u1Ia4Ycf)</string>
   <string name="skill_detail_page_content">コンテンツ</string>
   <string name="skill_detail_page_create">作成</string>
   <string name="skill_detail_page_delete_confirm">ファイル"%s"を削除してもよろしいですか？</string>
@@ -2208,7 +2206,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_mcp_page_authorizing_hint">認証中です。ブラウザで完了してください…</string>
   <string name="setting_mcp_page_cancel_authorization">認証をキャンセル</string>
   <string name="setting_tts_page_provider_volcengine">Volcengine</string>
-  <string name="setting_provider_page_aihubmix_discount" formatted="false">10% オフ</string>
   <string name="setting_network_ca_read_failed">証明書ファイルを読み取れません</string>
   <string name="setting_asr_configure_step_hotwords_placeholder">ホットワード1, ホットワード2, ホットワード3</string>
   <string name="markdown_table_label">表</string>

@@ -7,6 +7,21 @@ COMPONENTS = SETTING / 'components'
 
 
 class ProviderConfigurationTest(unittest.TestCase):
+    def test_only_current_builtins_are_restorable_and_cards_have_no_discount_badge(self):
+        page = (SETTING / 'SettingProviderPage.kt').read_text()
+        self.assertIn('DEFAULT_PROVIDERS.filter { it.id.toString() in settings.deletedBuiltInProviderIds }', page)
+        self.assertIn('ProviderCategory.THIRD_PARTY', page)
+        for card in (page, (SETTING / 'ProviderOpenAgwStyle.kt').read_text()):
+            self.assertNotIn('setting_provider_page_aihubmix_discount', card)
+            self.assertIn('setting_provider_page_locked', card)
+
+    def test_media_creation_has_no_retired_relay_entry_or_presets(self):
+        for path in (SETTING / 'SettingMediaPage.kt', COMPONENTS / 'MediaGenerationProviderConfigure.kt',
+                     SETTING.parent / 'mediacreation/MediaCreationCommon.kt'):
+            source = path.read_text()
+            self.assertNotIn('MediaGenerationProviderSetting.ApiMart', source)
+            self.assertIn('MediaGenerationProviderSetting.OpenRouter', source)
+
     def test_detail_owns_the_config_fab_even_when_the_pager_disposes_the_form(self):
         page = (SETTING / 'SettingProviderDetailPage.kt').read_text()
         detail, form = page.split('private fun SettingProviderConfigPage(', 1)
@@ -26,7 +41,7 @@ class ProviderConfigurationTest(unittest.TestCase):
         left, right = config_wings.split('DockAction(')[1:]
         for token in ('HugeIcons.FloppyDisk', 'setting_provider_page_save', 'saveConfig(internalProvider)'):
             self.assertIn(token, center)
-        self.assertIn('onEdit(draft.copyProvider(name = draft.name.trim()))', page)
+        self.assertIn('onEdit(draft.copyProvider(name = draft.name.trim()), avatarDraft)', page)
         self.assertIn('setting_provider_page_save_success', page)
         for token in ('HugeIcons.Connect', 'setting_provider_page_test_connection',
                       'SpectrumColors.first()', 'showTestSheet = true'):
@@ -75,11 +90,26 @@ class ProviderConfigurationTest(unittest.TestCase):
         self.assertIn('apiKeys = listOfNotNull(keyGroups.getOrNull(targetIndex)?.key)', models)
         self.assertIn('accountIds = listOfNotNull(accountGroups.getOrNull(targetIndex)?.key?.let { Uuid.parse(it) })', models)
 
+    def test_provider_avatar_only_edits_the_base_url_draft(self):
+        form = (COMPONENTS / 'ProviderConfigure.kt').read_text()
+        url = form.split('label = R.string.setting_provider_page_api_base_url,', 1)[1].split('if (!vertex', 1)[0]
+        self.assertIn('leadingIcon = baseUrlLeadingIcon', url)
+        self.assertIn('trailingIcon = resetBaseUrlButton(provider)', url)
+        self.assertEqual(form.count('leadingIcon = baseUrlLeadingIcon'), 1)
+        self.assertNotIn('baseUrlLeadingIcon', (SETTING / 'SettingModelEditorPage.kt').read_text())
+        page = (SETTING / 'SettingProviderDetailPage.kt').read_text()
+        self.assertIn('ProviderAvatarButton(internalProvider, avatarDraft) { avatarDraft = it }', page)
+        self.assertIn('edited.withProviderAvatar(newProvider.id, avatar)', page)
+        self.assertIn('shareSheetState.show(provider)', page)
+        self.assertIn('vm.discardUnusedProviderAvatar(it)', page)
+        for path in (SETTING / 'ProviderOpenAgwStyle.kt', SETTING.parent.parent / 'components/ai/ProviderPianoCard.kt'):
+            self.assertIn('ProviderAvatar(provider,', path.read_text())
+
     def test_protocol_options_precede_shared_connection_form(self):
         page = (COMPONENTS / 'ProviderConfigure.kt').read_text()
         positions = [page.index(token) for token in (
             'options = ProviderEditorType.entries', 'ProviderOptions(provider, onEdit)',
-            'ProviderConnectionFields(provider, onEdit)', 'nameItem(provider, onEdit)',
+            'ProviderConnectionFields(provider, onEdit, baseUrlLeadingIcon)', 'nameItem(provider, onEdit)',
             'setting_provider_page_api_base_url', 'setting_provider_page_api_keys_title',
             'setting_provider_page_api_path',
         )]

@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -42,9 +39,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,30 +75,6 @@ import me.rerere.ui.crop.NormalizedCrop
 import org.koin.compose.koinInject
 import java.security.MessageDigest
 import kotlin.math.abs
-
-@Composable
-private fun RowScope.AvatarActionButton(label: Int, icon: ImageVector, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(
-                text = stringResource(label),
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-                minLines = 2,
-            )
-        }
-    }
-}
 
 @Composable
 fun TextAvatar(
@@ -145,60 +118,18 @@ fun UIAvatar(
     onUpdate: ((Avatar) -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
-    val filesManager: FilesManager = koinInject()
-    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var showPickOption by remember { mutableStateOf(false) }
-    var showEmojiPicker by remember { mutableStateOf(false) }
-    var showUrlInput by remember { mutableStateOf(false) }
-    var urlInput by remember { mutableStateOf("") }
-
-    fun saveAvatarImage(uri: Uri) {
-        val localUris = filesManager.createChatFilesByContents(listOf(uri))
-        localUris.firstOrNull()?.let { localUri ->
-            onUpdate?.invoke(Avatar.Image(localUri.toString()))
-        }
-    }
-
-    val launchImageCrop = useCropLauncher(
-        onCroppedImageReady = { croppedUri ->
-            saveAvatarImage(croppedUri)
-        },
-        onCroppedAnimated = { sourceUri, crop ->
-            // 动图不压成静态图：源文件存下来，裁剪区域跟着头像一起保存，显示时再按区域裁切
-            val localUri = withContext(Dispatchers.IO) {
-                filesManager.createChatFilesByContents(listOf(sourceUri)).firstOrNull()
-            }
-            localUri?.let {
-                onUpdate?.invoke(Avatar.Image(it.toString(), crop.toImageCrop()))
-            }
-        },
-        aspectRatio = 1f,
-    )
-
-    val albumPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { source ->
-        if (source == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val mimeType = withContext(Dispatchers.IO) { filesManager.getFileMimeType(source) }
-            if (mimeType?.startsWith("video/", ignoreCase = true) == true) {
-                val localUri = withContext(Dispatchers.IO) {
-                    filesManager.createChatFilesByContents(listOf(source)).firstOrNull()
-                }
-                localUri?.let { onUpdate?.invoke(Avatar.Video(it.toString())) }
-            } else {
-                launchImageCrop(source)
-            }
-        }
-    }
-
     Box(modifier = modifier.then(Modifier.size(avatarSize))) {
         Surface(
             shape = shape,
             modifier = Modifier.fillMaxSize(),
             onClick = {
                 onClick?.invoke()
-                if (onUpdate != null) showPickOption = true
+                if (onUpdate != null) {
+                    focus.clearFocus()
+                    showPickOption = true
+                }
             },
             tonalElevation = 4.dp,
             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -225,46 +156,91 @@ fun UIAvatar(
                     tint = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
+            // AnchoredActionMenu 读取父布局的边界，和头像共用 Box，不能锚到整行或角标。
+            AvatarPicker(
+                visible = showPickOption,
+                onDismissRequest = { showPickOption = false },
+                onUpdate = onUpdate,
+            )
+        }
+    }
+}
+
+// 启动器、裁剪和二级选择器留在原页面，选单退场后仍可接收结果。
+@Composable
+internal fun AvatarPicker(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    onUpdate: (Avatar) -> Unit,
+    importMedia: ((Uri) -> Uri?)? = null,
+) {
+    val filesManager: FilesManager = koinInject()
+    val scope = rememberCoroutineScope()
+    var showEmojiPicker by remember { mutableStateOf(false) }
+    var showUrlInput by remember { mutableStateOf(false) }
+    var urlInput by remember { mutableStateOf("") }
+
+    fun saveMedia(source: Uri): Uri? = if (importMedia != null) {
+        importMedia(source)
+    } else {
+        filesManager.createChatFilesByContents(listOf(source)).firstOrNull()
+    }
+
+    val launchImageCrop = useCropLauncher(
+        onCroppedImageReady = { croppedUri ->
+            saveMedia(croppedUri)?.let { onUpdate(Avatar.Image(it.toString())) }
+        },
+        onCroppedAnimated = { sourceUri, crop ->
+            // 动图不压成静态图：源文件存下来，裁剪区域跟着头像一起保存，显示时再按区域裁切
+            val localUri = withContext(Dispatchers.IO) {
+                saveMedia(sourceUri)
+            }
+            localUri?.let {
+                onUpdate(Avatar.Image(it.toString(), crop.toImageCrop()))
+            }
+        },
+        aspectRatio = 1f,
+    )
+
+    val albumPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { source ->
+        if (source == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val mimeType = withContext(Dispatchers.IO) { filesManager.getFileMimeType(source) }
+            if (mimeType?.startsWith("video/", ignoreCase = true) == true) {
+                val localUri = withContext(Dispatchers.IO) {
+                    saveMedia(source)
+                }
+                localUri?.let { onUpdate(Avatar.Video(it.toString())) }
+            } else {
+                launchImageCrop(source)
+            }
         }
     }
 
-    SaltModalSheet(
-        visible = showPickOption,
-        onDismissRequest = { showPickOption = false },
-        title = stringResource(R.string.avatar_change_avatar),
-        closeButton = false,
-        actions = {
-            TextButton(onClick = { showPickOption = false }) {
-                Text(stringResource(R.string.avatar_cancel))
-            }
-        },
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AvatarActionButton(R.string.chat_album, HugeIcons.Image01) {
-                showPickOption = false
-                albumPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                )
-            }
-            AvatarActionButton(R.string.avatar_pick_emoji, HugeIcons.LookTop) {
-                showPickOption = false
-                showEmojiPicker = true
-            }
-            AvatarActionButton(R.string.avatar_input_url, HugeIcons.Link01) {
-                showPickOption = false
-                urlInput = ""
-                showUrlInput = true
-            }
-            AvatarActionButton(R.string.avatar_reset, HugeIcons.Undo) {
-                showPickOption = false
-                onUpdate?.invoke(Avatar.Dummy)
+    if (visible) {
+        AnchoredActionMenu(onDismissRequest = onDismissRequest) { runAfterDismiss ->
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ActionMenuItem(stringResource(R.string.chat_album), HugeIcons.Image01) {
+                    runAfterDismiss {
+                        albumPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    }
+                }
+                ActionMenuItem(stringResource(R.string.avatar_pick_emoji), HugeIcons.LookTop) {
+                    runAfterDismiss { showEmojiPicker = true }
+                }
+                ActionMenuItem(stringResource(R.string.avatar_input_url), HugeIcons.Link01) {
+                    runAfterDismiss {
+                        urlInput = ""
+                        showUrlInput = true
+                    }
+                }
+                ActionMenuItem(stringResource(R.string.avatar_reset), HugeIcons.Undo) {
+                    runAfterDismiss { onUpdate(Avatar.Dummy) }
+                }
             }
         }
     }
@@ -278,7 +254,7 @@ fun UIAvatar(
     ) {
         EmojiPicker(
             onEmojiSelected = { emoji ->
-                onUpdate?.invoke(Avatar.Emoji(content = emoji.emoji))
+                onUpdate(Avatar.Emoji(content = emoji.emoji))
                 showEmojiPicker = false
             },
             modifier = Modifier
@@ -311,7 +287,7 @@ fun UIAvatar(
                     onClick = {
                         if (urlInput.isNotBlank()) {
                             dismissThen {
-                                onUpdate?.invoke(Avatar.Image(urlInput.trim()))
+                                onUpdate(Avatar.Image(urlInput.trim()))
                                 showUrlInput = false
                             }
                         }
