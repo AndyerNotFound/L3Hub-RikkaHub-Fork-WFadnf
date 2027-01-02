@@ -1018,7 +1018,7 @@ private fun ChatPageContent(
             val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
             val showingDashboard = quotaModal || dashboard.currentState == ChatQuotaView.Expanded
             val showNotices = canWrite && !detailsOverlayVisible && !showingDashboard && queuedNotices.isNotEmpty()
-            // 首项留白在展开看板时保持不变，吸顶线则跟随看板和通知的实际可见高度。
+            // 首项留白在展开看板时保持不变，吸顶线跟随实际可见的顶栏、看板和通知。
             val stickyOverlayHeight = remember { mutableIntStateOf(0) }
             Box(
                 modifier = Modifier
@@ -1027,8 +1027,8 @@ private fun ChatPageContent(
                         val overlay = if (showChrome && (hasDashboard || showNotices)) {
                             stickyOverlayHeight.intValue.toFloat()
                         } else 0f
-                        // 没有看板时避开消息列表的顶部渐隐带；阅读模式仍保留系统安全区。
-                        innerPadding.calculateTopPadding().toPx() + maxOf(overlay, 24.dp.toPx() * fraction)
+                        // 始终贴在实际可见的顶栏下方；有看板或通知时再让出它们的实测高度。
+                        innerPadding.calculateTopPadding().toPx() + overlay
                     }
                     .onChatBlankTap(foldRequests)
                     .chatViewSwipe(

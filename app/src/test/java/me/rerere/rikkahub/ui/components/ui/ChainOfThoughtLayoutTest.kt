@@ -109,6 +109,9 @@ class ChainOfThoughtLayoutTest {
         checkTop(48)
         scrollIntoGroup(160) // 看板高度不变，只移动列表，开关仍应吸顶。
         checkTop(48)
+        compose.runOnIdle { dashboard.value = 0.dp }
+        checkTop(0) // 没有限额看板时仍然吸顶，贴着顶栏下沿或视口顶部。
+        compose.runOnIdle { dashboard.value = 48.dp }
         compose.runOnIdle { dashboard.value = 72.dp }
         checkTop(72)
         control.performTouchInput { click() }
@@ -117,6 +120,14 @@ class ChainOfThoughtLayoutTest {
         checkTop(40) // 组尾只剩 80dp，高 40dp 的按钮不能挡住下一组。
         compose.runOnIdle { list.requestScrollToItem(0) }
         checkTop(120)
+    }
+
+    @Test
+    fun `sticky header hides only the body band beneath it`() {
+        org.junit.Assert.assertEquals(0..0, stickyObscuredRange(0, 40, 600))
+        org.junit.Assert.assertEquals(0..20, stickyObscuredRange(20, 40, 600))
+        org.junit.Assert.assertEquals(60..100, stickyObscuredRange(100, 40, 600))
+        org.junit.Assert.assertEquals(560..600, stickyObscuredRange(600, 40, 600))
     }
 
     @Test

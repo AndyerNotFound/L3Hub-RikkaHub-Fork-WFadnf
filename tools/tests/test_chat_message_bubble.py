@@ -56,9 +56,18 @@ class ChatMessageBubbleTest(unittest.TestCase):
         self.assertIn("loading && settings.displaySetting.showThinkingContent", self.message)
         self.assertIn("collapseWhenLoadingEnds = settings.displaySetting.autoCloseThinking", self.message)
         self.assertEqual(2, chain.count("StickyChainLayout("))
-        self.assertIn(".chainStickyTop {", page)
+        sticky = page.split(".chainStickyTop {", 1)[1].split(".onChatBlankTap", 1)[0]
+        self.assertIn("stickyOverlayHeight.intValue.toFloat()", sticky)
+        self.assertIn("innerPadding.calculateTopPadding().toPx() + overlay", sticky)
+        self.assertNotIn("24.dp", sticky)
         self.assertIn("stickyOverlayHeight.intValue = it.height", page)
-        self.assertIn("innerPadding.calculateTopPadding().toPx()", page.split(".chainStickyTop {", 1)[1])
+        layout = (UI / "components/ui/StickyChainLayout.kt").read_text()
+        for added in ("drawBehind", "drawRect", "background", "surfaceContainerHigh", "pinned"):
+            self.assertNotIn(added, layout)
+        self.assertIn("clipPath(obscuredPath, ClipOp.Difference)", layout)
+        self.assertIn("obscuredStart.intValue", layout)
+        self.assertIn("obscuredEnd.intValue", layout)
+        self.assertIn("stickyObscuredRange(shift, control.height, body.height)", layout)
 
     def test_one_dp_border_is_unconditional_and_uses_the_same_shape(self):
         modifier = self.bubble.split("modifier = modifier", 1)[1].split(

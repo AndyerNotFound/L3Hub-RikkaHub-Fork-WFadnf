@@ -1,14 +1,15 @@
 package me.rerere.rikkahub.ui.components.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.HorizontalRuler
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -20,6 +21,10 @@ import kotlin.math.roundToInt
 // 由聊天视口提供，Compose 在放置时转成每组自己的坐标。无需逐帧回传窗口位置。
 private val ChainStickyTop = HorizontalRuler()
 
+/** 开关吸在 [shift] 时，正文局部坐标下被它盖住的闭区间；等值时无需裁切。 */
+internal fun stickyObscuredRange(shift: Int, headerHeight: Int, bodyHeight: Int): IntRange =
+    (shift - headerHeight).coerceAtLeast(0)..shift.coerceAtMost(bodyHeight)
+
 internal fun Modifier.chainStickyTop(top: Density.() -> Float): Modifier = layout { measurable, constraints ->
     val child = measurable.measure(constraints)
     layout(child.width, child.height, rulers = { ChainStickyTop provides top() }) {
@@ -27,7 +32,10 @@ internal fun Modifier.chainStickyTop(top: Density.() -> Float): Modifier = layou
     }
 }
 
-/** 只移动原来的开关，触摸和无障碍位置一起移动；组尾经过吸顶线时把开关一起带走。 */
+/**
+ * 只移动原来的开关，触摸和无障碍位置一起移动；组尾经过吸顶线时把开关一起带走。
+ * 正文被开关盖住的那一段用裁切藏起来，不在开关上垫底、描边或改变圆角。
+ */
 @Composable
 internal fun StickyChainLayout(
     enabled: Boolean,
@@ -35,13 +43,27 @@ internal fun StickyChainLayout(
     steps: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val background = MaterialTheme.colorScheme.surfaceContainerHigh
-    var pinned by remember { mutableStateOf(false) }
+    val obscuredStart = remember { mutableIntStateOf(0) }
+    val obscuredEnd = remember { mutableIntStateOf(0) }
+    val obscuredPath = remember { Path() }
     Layout(
         modifier = modifier,
         content = {
-            Box(Modifier.drawBehind { if (pinned) drawRect(background) }) { header() }
-            Box { steps() }
+            Box { header() }
+            Box(
+                Modifier.drawWithContent {
+                    val start = obscuredStart.intValue
+                    val end = obscuredEnd.intValue
+                    if (start < end) {
+                        // 只挡住正文与开关重叠的那一条带，正文其余部分仍按原位置绘制。
+                        obscuredPath.reset()
+                        obscuredPath.addRect(Rect(0f, start.toFloat(), size.width, end.toFloat()))
+                        clipPath(obscuredPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
+                    } else {
+                        drawContent()
+                    }
+                },
+            ) { steps() }
         },
     ) { children, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -56,7 +78,11 @@ internal fun StickyChainLayout(
                 coordinates?.positionInParent()
                 ChainStickyTop.current(0f).roundToInt().coerceIn(0, (height - control.height).coerceAtLeast(0))
             } else 0
-            pinned = shift > 0
+            // 开关在父坐标中占 [shift, shift + 控制条高度)；正文从控制条高度处起，
+            // 因此被盖住的是正文局部坐标 [shift - 控制条高度, shift)。只写到绘制阶段读取的状态。
+            val obscured = stickyObscuredRange(shift, control.height, body.height)
+            obscuredStart.intValue = obscured.first
+            obscuredEnd.intValue = obscured.last
             body.placeRelative(0, control.height)
             control.placeRelative(0, shift, zIndex = 1f)
         }
