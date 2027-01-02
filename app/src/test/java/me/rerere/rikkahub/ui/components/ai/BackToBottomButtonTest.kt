@@ -7,8 +7,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -57,9 +55,8 @@ class BackToBottomButtonTest {
         compose.mainClock.advanceTimeBy(300)
         compose.runOnIdle {
             assertEquals(
-                with(compose.density) { 36.dp.toPx() },
+                with(compose.density) { 36.dp.roundToPx() },
                 compose.onNodeWithTag("chat_back_to_bottom").fetchSemanticsNode().size.width,
-                1f,
             )
         }
         compose.mainClock.autoAdvance = true
