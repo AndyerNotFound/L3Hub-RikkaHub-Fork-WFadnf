@@ -85,6 +85,7 @@ val ProviderSetting.supportsQuota: Boolean
     get() = when (this) {
         is ProviderSetting.ApiKey -> quotaQuery.enabled
         is ProviderSetting.Grok -> credential != null
+        is ProviderSetting.DeepSeekAccount -> credential != null
         // OpenAI 没有开放用量接口，只能去 ChatGPT 设置里看
         is ProviderSetting.ChatGPT -> false
     }

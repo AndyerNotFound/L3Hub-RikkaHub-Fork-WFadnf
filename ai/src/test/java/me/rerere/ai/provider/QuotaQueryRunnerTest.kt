@@ -135,6 +135,17 @@ class QuotaQueryRunnerTest {
     }
 
     @Test
+    fun `DeepSeek quota requires at least one enabled account`() {
+        val provider = ProviderSetting.DeepSeekAccount()
+        val disabled = AccountBinding(credential = OAuthCredential(accessToken = "a"), disabled = true)
+        val active = AccountBinding(credential = OAuthCredential(accessToken = "b"))
+
+        assertFalse(provider.supportsQuota)
+        assertFalse(provider.copy(accounts = listOf(disabled)).supportsQuota)
+        assertTrue(provider.copy(accounts = listOf(disabled, active)).supportsQuota)
+    }
+
+    @Test
     fun `disabled query sends no request`() = runTest {
         val quota = client("{}").runQuotaQuery(ProviderSetting.OpenAI()) { "key" }
 
