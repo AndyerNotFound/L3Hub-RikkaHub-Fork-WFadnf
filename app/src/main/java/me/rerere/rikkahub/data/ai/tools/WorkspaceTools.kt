@@ -310,6 +310,13 @@ private fun JsonObject.requestedWorkspace(): String? {
 }
 
 private fun List<WorkspaceTarget>.resolveWorkspaceSelector(requested: String): WorkspaceTarget {
+    // Upstream labels bind to a specific workspace, not a potentially reused name.
+    val name = workspaceNameOfLabel(requested)
+    if (name != requested) {
+        val suffix = requested.substringAfterLast('#')
+        return singleOrNull { it.name == name && it.id.startsWith(suffix) }
+            ?: error("Unknown workspace '$requested'. Use the workspace ID. Available: ${availableWorkspaces()}")
+    }
     val normalized = requested.normalizeWorkspaceSelector()
     if (WORKSPACE_ID.matches(normalized)) {
         return firstOrNull { it.id.equals(normalized, ignoreCase = true) }

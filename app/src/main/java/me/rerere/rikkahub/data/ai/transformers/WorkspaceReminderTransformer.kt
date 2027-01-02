@@ -8,6 +8,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.WORKSPACE_SHELL_TOOL_NAME
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
+import me.rerere.rikkahub.data.model.SandboxWorkspaceSettings
 import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.WorkspaceFolderBinding
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -52,7 +53,8 @@ class WorkspaceReminderTransformer(
                 val storedCwd = ctx.workspaceCwds[workspaceId]
                 // 手填指令无需连接或文件工具。远程不可达时不再为找文件反复重连。
                 suspend fun addPrompt(prompt: String, tools: Set<String> = emptySet(), offline: Boolean = false) {
-                    val source = if (offline && workspace.agentMdOverride.isBlank()) null else {
+                    val avoidAccess = offline || workspace.capabilities().startsOnAccess
+                    val source = if (avoidAccess && workspace.agentMdOverride.isBlank()) null else {
                         workspaceRepository.agentMdSource(workspace, storedCwd)
                     }
                     if (ctx.syncAgentMdGitIgnore && workspace.agentMdGitIgnore && source?.path != null) {
@@ -82,8 +84,19 @@ class WorkspaceReminderTransformer(
                 val cwdPath = cwd?.let { WorkspaceCwd.absolute(layout.workspaceDir, it) }
 
                 val prompt: String
-                if (workspace.isSsh()) {
-                    val environmentResult = remoteEnvironments.get(workspaceId, workspace.sshConfig) {
+                if (workspace.isSandbox()) {
+                    // Reading the prompt or conversation details must not start a metered session.
+                    prompt = buildRemoteWorkspacePrompt(
+                        workspace = workspace,
+                        layout = layout,
+                        shell = null,
+                        distro = null,
+                        cwd = cwdPath,
+                        boundFolders = boundFoldersByWorkspace[workspaceId].orEmpty(),
+                        tools = tools,
+                    )
+                } else if (workspace.isSsh()) {
+                    val environmentResult = remoteEnvironments.get(workspaceId, workspace.sshConfig ?: workspace.sandboxConfig) {
                         // shell 探测需要连接, 失败时不再读发行版, 以免再等一次超时
                         RemoteEnvironment(
                             shell = workspaceRepository.shell(workspace),
@@ -98,7 +111,7 @@ class WorkspaceReminderTransformer(
                         return@forEach
                     }
                     val environment = environmentResult.getOrThrow()
-                    prompt = buildSshWorkspacePrompt(
+                    prompt = buildRemoteWorkspacePrompt(
                         workspace = workspace,
                         layout = layout,
                         shell = environment.shell,
@@ -117,7 +130,12 @@ class WorkspaceReminderTransformer(
                         tools = tools,
                     )
                 }
-                addPrompt(prompt, tools)
+                val links = fileLinksLine(
+                    workspace.displayWorkspaceDir(),
+                    canOpen = workspaceId == ctx.assistant.primaryWorkspaceId?.toString() && !workspace.pathMaskEnabled,
+                    showsImages = workspace.capabilities().localFiles,
+                )
+                addPrompt("$prompt\n$links", tools)
             }
         }
         if (prompts.isEmpty()) return messages
@@ -346,10 +364,10 @@ private fun buildWorkspacePrompt(
     append("</workspace>")
 }
 
-private fun buildSshWorkspacePrompt(
+private fun buildRemoteWorkspacePrompt(
     workspace: WorkspaceEntity,
     layout: WorkspaceLayout,
-    shell: String,
+    shell: String?,
     distro: String?,
     cwd: String?,
     boundFolders: Set<String>,
@@ -358,9 +376,13 @@ private fun buildSshWorkspacePrompt(
     val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" } ?: "the remote host"
     val filesRoot = workspace.displayWorkspaceDir()
     appendLine("<workspace>")
-    appendLine(
-        "You have access to a persistent remote workspace named \"${workspace.name}\" on a real machine, reached over SSH as `$address`."
-    )
+    val sandbox = workspace.sandboxSettings()
+    if (sandbox != null) {
+        appendLine("You have access to a remote cloud sandbox named ${workspace.name}.")
+        appendLine(sandboxPortsLine(sandbox))
+    } else {
+        appendLine("You have access to a remote workspace named ${workspace.name}, reached over SSH as `$address`.")
+    }
     appendLine(
         "- The workspace directory is `$filesRoot`. Use it as your working directory; files written there persist across turns of this conversation."
     )
@@ -379,13 +401,13 @@ private fun buildSshWorkspacePrompt(
                 "Treat that rejection as a user-configured rule, not a command failure to work around."
         )
     }
-    appendLine(
+    if (sandbox == null) appendLine(
         "- This is not a sandbox: commands run with the SSH user's real permissions and can affect other data and services on the machine. Avoid destructive or system-wide changes unless the user asks for them."
     )
     if (distro != null) {
         appendLine("- The remote operating system is $distro.")
     }
-    if (WORKSPACE_SHELL_TOOL_NAME in tools) appendShellLine(shell)
+    if (shell != null && WORKSPACE_SHELL_TOOL_NAME in tools) appendShellLine(shell)
     appendAvailableWorkspaceTools(tools)
     if (!cwd.isNullOrBlank()) {
         val displayCwd = WorkspacePathMask.displayPath(layout.workspaceDir, cwd, workspace.pathMaskEnabled)
@@ -485,6 +507,31 @@ private fun buildNotReadyPrompt(workspace: WorkspaceEntity): String =
         )
         append("</workspace>")
     }
+
+internal fun fileLinksLine(dir: String, canOpen: Boolean, showsImages: Boolean): String {
+    if (!canOpen) {
+        return "- The user cannot open links to files in this workspace, so do not write any. Mention the file path as plain text instead."
+    }
+    val images = if (showsImages) {
+        "Show images inline with `![description]($dir/chart.png)`."
+    } else {
+        "Images in this workspace cannot be shown inline, so link to them as well."
+    }
+    return "- To hand a file to the user, link to it in your reply with its absolute path, for example `[report.html]($dir/report.html)`. " +
+        "The user can tap the link to open the file. " +
+        "Put paths that contain spaces in angle brackets: `[my report](<$dir/my report.html>)`. $images"
+}
+
+internal fun sandboxPortsLine(settings: SandboxWorkspaceSettings): String = if (settings.publicAccess) {
+    "- A server listening on a port in the sandbox can be opened at `https://<port>-<sandbox host>`. " +
+        "Get the host with `echo \$SANDBOX_HOST`, make the server listen on 0.0.0.0, and give the user the complete link. " +
+        "Anyone who has the link can open it, so never serve secrets or an unprotected admin interface. " +
+        "The link stops working about ${settings.idleMinutes} minutes after your last tool call, because visits do not keep the sandbox running. Tell the user this."
+} else {
+    "- Servers in the sandbox cannot be reached from outside it, so do not give the user links to them. " +
+        "If the user wants to open one, tell them to turn on public port access in the settings of this workspace. " +
+        "An existing sandbox has to be reset first, which deletes its files."
+}
 
 private fun buildUnreachablePrompt(workspace: WorkspaceEntity, layout: WorkspaceLayout, error: Throwable): String =
     buildString {

@@ -27,10 +27,11 @@ internal class ChatErrorSink(private val context: Application) {
         conversationId: Uuid? = null,
         title: String? = null,
         solution: ChatErrorSolution? = null,
+        autoDismiss: Boolean = true,
     ) {
         if (error is CancellationException) return
         _errors.update {
-            it + ChatError(title = title, error = error, conversationId = conversationId, solution = solution)
+            it + ChatError(title = title, error = error, conversationId = conversationId, solution = solution, autoDismiss = autoDismiss)
         }
     }
 

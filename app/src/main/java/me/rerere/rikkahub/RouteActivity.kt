@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -479,7 +481,14 @@ open class RouteActivity : ComponentActivity() {
         val startScreen = childHost?.root ?: Screen.Home
 
         val backStack = rememberNavBackStack(startScreen)
-        val navigator = remember(backStack) { Navigator(backStack, childHost) }
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val navigator = remember(backStack, childHost, focusManager, keyboardController) {
+            Navigator(backStack, childHost) {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+            }
+        }
         if (childHost != null) {
             BackHandler(enabled = backStack.size == 1) { childHost.close() }
         }

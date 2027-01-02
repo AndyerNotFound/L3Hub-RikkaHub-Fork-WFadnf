@@ -26,6 +26,8 @@ class TransformerContext(
     val syncAgentMdGitIgnore: Boolean = false,
     /** 只由真实对话的单次请求提供，预览、压缩和输出转换不记录。 */
     val onInjection: ((ContextInjection) -> Unit)? = null,
+    /** 这次请求带了读取附件的工具，长附件可以只附开头一段 */
+    val canReadDocuments: Boolean = false,
 )
 
 interface MessageTransformer {
@@ -85,6 +87,7 @@ suspend fun List<UIMessage>.transforms(
     workspaceToolNames: Map<String, Set<String>> = emptyMap(),
     syncAgentMdGitIgnore: Boolean = false,
     onInjection: ((ContextInjection) -> Unit)? = null,
+    canReadDocuments: Boolean = false,
 ): List<UIMessage> {
     val ctx = TransformerContext(
         context = context,
@@ -100,6 +103,7 @@ suspend fun List<UIMessage>.transforms(
         workspaceToolNames = workspaceToolNames,
         syncAgentMdGitIgnore = syncAgentMdGitIgnore,
         onInjection = onInjection,
+        canReadDocuments = canReadDocuments,
     )
     return transformers.fold(this) { acc, transformer ->
         transformer.transform(ctx, acc)

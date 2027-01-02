@@ -195,7 +195,7 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         item {
             val containerColor = MaterialTheme.colorScheme.tertiaryContainer
             val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-            // 标题和聊天建议都由快速模型生成，相关的选项跟它放在一组
+            // 标题、聊天建议和工具审批都用快速模型，相关的选项跟它放在一组
             CardGroup {
                 // modelSettingItem 内部还是旧版行容器（在 components/ai 里，那份文件不在本次范围内）
                 formItem {
@@ -233,6 +233,16 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                         vm.updateSettings { latest -> latest.copy(enableSuggestion = it) }
                     },
                     headlineContent = { Text(text = stringResource(R.string.setting_model_page_enable_suggestion)) },
+                )
+                switchItem(
+                    checked = settings.enableToolAutoApproval,
+                    onCheckedChange = {
+                        vm.updateSettings { latest -> latest.copy(enableToolAutoApproval = it) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_enable_tool_auto_approval)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.setting_model_page_enable_tool_auto_approval_desc))
+                    },
                 )
             }
         }

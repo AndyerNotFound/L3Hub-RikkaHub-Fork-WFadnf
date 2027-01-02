@@ -45,6 +45,7 @@ fun computeAIIconByName(name: String, availableIcons: List<String> = emptyList()
         PATTERN_STA1N.containsMatchIn(lowerName) -> "sta1n.png"
         PATTERN_XIAOLIHAI.containsMatchIn(lowerName) -> "xiaolihai.png"
         PATTERN_SEAN_AI.containsMatchIn(lowerName) -> "seanai-color.svg"
+        PATTERN_XINXIWANG.containsMatchIn(lowerName) -> "xinxiwang.png"
         PATTERN_OLLAMA.containsMatchIn(lowerName) -> "ollama.svg"
         PATTERN_GITHUB.containsMatchIn(lowerName) -> "github.svg"
         PATTERN_CLOUDFLARE.containsMatchIn(lowerName) -> "cloudflare-color.svg"
@@ -108,6 +109,7 @@ fun computeAIIconByName(name: String, availableIcons: List<String> = emptyList()
         PATTERN_SEARCH_FIRECRAWL.containsMatchIn(lowerName) -> "firecrawl.svg"
         PATTERN_SEARCH_JINA.containsMatchIn(lowerName) -> "jina.svg"
         PATTERN_SEARCH_SEARXNG.containsMatchIn(lowerName) -> "searxng.svg"
+        PATTERN_SEARCH_ANYSEARCH.containsMatchIn(lowerName) -> "anysearch-color.svg"
         else -> null
     }
 
@@ -188,6 +190,7 @@ private val PATTERN_NAAPI = Regex("naapi|钠api|鈉api")
 private val PATTERN_STA1N = Regex("sta1n")
 private val PATTERN_XIAOLIHAI = Regex("小力孩|ygxnhzy")
 private val PATTERN_SEAN_AI = Regex("\\bsean\\s*ai|seanaiai|入梦")
+private val PATTERN_XINXIWANG = Regex("新希望|xinxiwang")
 private val PATTERN_OLLAMA = Regex("ollama")
 private val PATTERN_GITHUB = Regex("github")
 private val PATTERN_CLOUDFLARE = Regex("cloudflare")
@@ -252,3 +255,4 @@ private val PATTERN_NEMOTRON = Regex("nemotron")
 private val PATTERN_ARCEE = Regex("arcee")
 private val PATTERN_INFLECTION = Regex("inflection|\\bpi\\b")
 private val PATTERN_AZURE = Regex("azure")
+private val PATTERN_SEARCH_ANYSEARCH = Regex("anysearch")

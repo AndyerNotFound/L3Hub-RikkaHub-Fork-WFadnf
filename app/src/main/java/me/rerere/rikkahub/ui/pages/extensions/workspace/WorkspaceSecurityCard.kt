@@ -95,7 +95,7 @@ internal fun WorkspaceSecurityCard(
             }
         },
     ) {
-        if (!workspace.isSsh()) {
+        if (!workspace.isRemote()) {
             switchItem(
                 checked = workspace.allowNetwork,
                 onCheckedChange = { allowed ->

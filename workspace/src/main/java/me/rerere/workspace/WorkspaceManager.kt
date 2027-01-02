@@ -6,6 +6,7 @@ import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 
 class WorkspaceManager(
     private val baseDir: File,
@@ -83,7 +84,7 @@ class WorkspaceManager(
 
     fun rootfsShell(root: String): String = rootfsShell(linuxDir(root))
 
-    fun deleteWorkspace(root: String): Boolean = workspaceDir(root).deleteRecursively()
+    fun deleteWorkspace(root: String): Boolean = workspaceDir(root).deleteRecursivelyNoFollow()
 
     /**
      * 路径屏蔽下仍允许按绝对路径访问的私有目录落点: 这个工作区自己的目录 (文件区与
@@ -396,8 +397,13 @@ class WorkspaceManager(
             // 只清应用自己产生的临时文件（rootfs 安装包、解包暂存）。Rootfs 里的 /tmp 与
             // /var/tmp 归用户态程序所有, 后台任务、终端会话、包管理器都可能在用, 启动时整棵删掉
             // 会连活动文件一起清掉, 这里不再碰它们。
-            tempDir(root).let { if (it.exists()) it.deleteRecursively() }
+            deleteTempDir(tempDir(root))
         }
+    }
+
+    /** 只清理真实目录: 临时目录本身是软链时 (如 /var/tmp -> /tmp) 保留链接, 不碰它指向的内容 */
+    private fun deleteTempDir(dir: File) {
+        if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) dir.deleteRecursivelyNoFollow()
     }
 
     companion object {

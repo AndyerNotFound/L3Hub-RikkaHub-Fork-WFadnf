@@ -10,7 +10,7 @@ import org.junit.Test
 import kotlin.uuid.Uuid
 
 class ConversationToolApprovalIdentityTest {
-    private fun call(id: String = "shared", state: ToolApprovalState = ToolApprovalState.Pending) =
+    private fun call(id: String = "shared", state: ToolApprovalState = ToolApprovalState.Pending()) =
         UIMessagePart.Tool(id, "write", "{}", approvalState = state)
 
     private fun message(vararg calls: UIMessagePart.Tool) = UIMessage(role = MessageRole.ASSISTANT, parts = calls.toList())
@@ -29,14 +29,14 @@ class ConversationToolApprovalIdentityTest {
         assertEquals(hidden, updated.messageNodes[1].messages[0])
         assertEquals(ToolApprovalState.Approved, updated.messageNodes[1].messages[1].getTools().single().approvalState)
         assertEquals(1, updated.messageNodes[1].selectIndex)
-        assertEquals(ToolApprovalState.Pending, original.messageNodes[1].currentMessage.getTools().single().approvalState)
+        assertEquals(ToolApprovalState.Pending(), original.messageNodes[1].currentMessage.getTools().single().approvalState)
     }
 
     @Test
     fun `two pending calls with the same ID in one message are ambiguous and unchanged`() {
         val original = conversation(message(call(), call()).toMessageNode())
         assertNull(original.withToolApproval("shared", ToolApprovalState.Approved))
-        assertEquals(listOf(ToolApprovalState.Pending, ToolApprovalState.Pending), original.currentMessages.single().getTools().map { it.approvalState })
+        assertEquals(listOf(ToolApprovalState.Pending(), ToolApprovalState.Pending()), original.currentMessages.single().getTools().map { it.approvalState })
     }
 
     @Test
@@ -52,7 +52,7 @@ class ConversationToolApprovalIdentityTest {
         for (decision in listOf(ToolApprovalState.Approved, ToolApprovalState.Denied("no"), ToolApprovalState.Answered("answer"))) {
             val updated = checkNotNull(original.withToolApproval("target", decision))
             assertEquals(decision, updated.currentMessages.single().getTools()[0].approvalState)
-            assertEquals(ToolApprovalState.Pending, updated.currentMessages.single().getTools()[1].approvalState)
+            assertEquals(ToolApprovalState.Pending(), updated.currentMessages.single().getTools()[1].approvalState)
         }
     }
 

@@ -59,7 +59,7 @@ class SurfaceSeparationGuardsTest(unittest.TestCase):
                 offenders.append(str(path) + ' (barColors alias)')
             page_container_count += text.count('containerColor = CustomColors.pageContainerColor')
         self.assertEqual([], offenders)
-        self.assertEqual(50, page_container_count)
+        self.assertEqual(51, page_container_count)
 
     def test_shared_rows_and_cards_use_adaptive_border_with_matching_shape(self):
         group = (UI_COMP / 'CardGroup.kt').read_text(encoding='utf-8')

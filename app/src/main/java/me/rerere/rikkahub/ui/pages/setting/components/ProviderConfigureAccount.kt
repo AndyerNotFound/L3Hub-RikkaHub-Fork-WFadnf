@@ -1,5 +1,9 @@
 package me.rerere.rikkahub.ui.pages.setting.components
 
+import android.widget.Toast
+import me.rerere.ai.provider.ChatGPTRegistration
+import me.rerere.rikkahub.data.datastore.chatGPTAccountsFor
+import me.rerere.rikkahub.ui.context.LocalSettings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +78,13 @@ internal fun ProviderConfigureAccount(
     // CardGroup 的内容不是 @Composable，文案先在函数里取好
     val disabledLabel = stringResource(R.string.setting_provider_page_account_disabled)
     val signedInLabel = stringResource(R.string.setting_provider_page_signed_in)
-    val signInLabel = stringResource(R.string.setting_provider_page_sign_in_with, serviceName)
+    val settings = LocalSettings.current
+    val savedAccounts = (provider as? ProviderSetting.ChatGPT)?.let { settings.chatGPTAccountsFor(it) }.orEmpty()
+    val signInLabel = if (provider is ProviderSetting.ChatGPT) {
+        stringResource(R.string.setting_provider_page_continue_with_chatgpt)
+    } else {
+        stringResource(R.string.setting_provider_page_sign_in_with, serviceName)
+    }
     val addAccountLabel = stringResource(R.string.setting_provider_page_add_account)
     // 只有多账号的提供商才谈得上「添加账号」，单账号类型登录一次就是换人
     val multiAccount = provider is ProviderSetting.DeepSeekAccount
@@ -163,15 +173,34 @@ internal fun ProviderConfigureAccount(
             },
             onClick = {
                 commitDraft()
-                accountManager.startLogin(provider.id, context)
+                accountManager.startLogin(provider.id, context, savedAccounts.firstOrNull())
             },
             leadingContent = { CardGroupIcon(HugeIcons.Login03) },
-            supportingContent = (status as? AccountLoginStatus.Failed)?.let { failed ->
-                { Text(failed.message, color = MaterialTheme.colorScheme.error) }
+            supportingContent = when (status) {
+                is AccountLoginStatus.Failed -> { { Text(status.message, color = MaterialTheme.colorScheme.error) } }
+                else -> savedAccounts.firstOrNull()?.let { { Text(it.label(savedAccounts)) } }
             },
             trailingContent = { Icon(HugeIcons.ArrowRight01, contentDescription = null) },
             headlineContent = { Text(if (accounts.isEmpty()) signInLabel else addAccountLabel) },
         )
+        if (accounts.isEmpty() && savedAccounts.isNotEmpty() && status != AccountLoginStatus.Authorizing) {
+            savedAccounts.drop(1).forEach { registration ->
+                item(
+                    onClick = {
+                        commitDraft()
+                        accountManager.startLogin(provider.id, context, registration)
+                    },
+                    headlineContent = { Text(registration.label(savedAccounts)) },
+                )
+            }
+            item(
+                onClick = {
+                    commitDraft()
+                    accountManager.startLogin(provider.id, context)
+                },
+                headlineContent = { Text(stringResource(R.string.setting_provider_page_chatgpt_other_account)) },
+            )
+        }
     }
 
     // 退出一份登录会立刻改变路由，先确认一次
@@ -193,7 +222,13 @@ internal fun ProviderConfigureAccount(
                         dismissThen {
                             pendingLogout = null
                             commitDraft()
-                            scope.launch { accountManager.logout(provider.id, binding.id) }
+                            scope.launch {
+                                if (!accountManager.logout(provider.id, binding.id)) {
+                                    Toast.makeText(
+                                        context, R.string.setting_provider_page_chatgpt_session_not_revoked, Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     }
                 ) {
@@ -294,4 +329,9 @@ private fun AccountUsage(provider: ProviderSetting.Account) {
             }
         }
     }
+}
+
+private fun ChatGPTRegistration.label(accounts: List<ChatGPTRegistration>): String {
+    val email = email ?: return clientId
+    return if (accounts.count { it.email == email } > 1) "$email (${clientId.takeLast(6)})" else email
 }

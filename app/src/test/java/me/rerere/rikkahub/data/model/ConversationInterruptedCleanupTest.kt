@@ -27,7 +27,7 @@ class ConversationInterruptedCleanupTest {
                     toolCallId = "call_1",
                     toolName = "workspace_shell",
                     input = "{}",
-                    approvalState = ToolApprovalState.Pending,
+                    approvalState = ToolApprovalState.Pending(),
                 ),
                 UIMessagePart.Reasoning(reasoning = "thinking...", finishedAt = null),
             ),
@@ -40,7 +40,7 @@ class ConversationInterruptedCleanupTest {
                     toolCallId = "call_2",
                     toolName = "workspace_write_file",
                     input = "{}",
-                    approvalState = ToolApprovalState.Pending,
+                    approvalState = ToolApprovalState.Pending(),
                 ),
             ),
         )

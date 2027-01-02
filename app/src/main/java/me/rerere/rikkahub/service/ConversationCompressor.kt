@@ -221,6 +221,15 @@ internal class ConversationCompressor(
         val summary = requestFactory.generateCompressionSummary(
             turn = turn,
             messages = summaryMessages,
+            onRetry = { attempt ->
+                session.processingStatus.value = context.getString(
+                    R.string.chat_generation_network_retrying,
+                    context.getString(R.string.chat_page_compressing),
+                    attempt.retry,
+                    attempt.maxRetries,
+                )
+            },
+            onReceiving = { session.processingStatus.value = context.getString(R.string.chat_page_compressing) },
             compressPrompt = buildCompressPrompt(
                 additionalPrompt = additionalPrompt,
                 locale = Locale.getDefault().displayName,

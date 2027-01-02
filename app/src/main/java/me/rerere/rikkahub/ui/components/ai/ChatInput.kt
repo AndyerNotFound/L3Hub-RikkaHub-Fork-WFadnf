@@ -15,6 +15,16 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Cancel01
+import me.rerere.hugeicons.stroke.QuoteUp
+import me.rerere.rikkahub.utils.stripMarkdown
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
@@ -431,6 +441,7 @@ internal fun ChatInput(
                         slideOutVertically(rowSlideSpec) { it / 2 } +
                         fadeOut(rowFadeSpec) +
                         scaleOut(rowScaleSpec, targetScale = 0.96f)
+                state.quote?.let { QuoteRow(quote = it, onRemove = state::clearQuote) }
                 AnimatedVisibility(
                     visible = voiceState.phase != VoicePhase.Off,
                     enter = rowEnter,
@@ -608,4 +619,44 @@ internal fun InjectionHintText(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
+}
+
+@Composable
+private fun QuoteRow(quote: String, onRemove: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = HugeIcons.QuoteUp,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = remember(quote) { quote.stripMarkdown() },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = HugeIcons.Cancel01,
+                    contentDescription = stringResource(R.string.chat_input_remove_quote),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
 }

@@ -28,6 +28,10 @@ import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
 import me.rerere.rikkahub.data.model.toolMode
+import me.rerere.rikkahub.data.repository.SandboxApiKeyMissingException
+import me.rerere.rikkahub.data.repository.SandboxLockedException
+import me.rerere.rikkahub.data.repository.WorkspaceCredentialsException
+import me.rerere.rikkahub.data.repository.WorkspaceNameTakenException
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.workspace.AgentMdFile
 import me.rerere.rikkahub.data.workspace.AgentMdSource
@@ -39,6 +43,13 @@ import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspacePathExistsException
 import me.rerere.workspace.WorkspaceStorageArea
+import me.rerere.workspace.sandbox.SandboxAddressException
+import me.rerere.workspace.sandbox.SandboxAuthException
+import me.rerere.workspace.sandbox.SandboxBusyException
+import me.rerere.workspace.sandbox.SandboxLostException
+import me.rerere.workspace.sandbox.SandboxRedirectException
+import me.rerere.workspace.sandbox.SandboxRequestException
+import me.rerere.workspace.sandbox.SandboxStatus
 import java.io.File
 
 class WorkspaceDetailVM(
@@ -144,6 +155,7 @@ class WorkspaceDetailVM(
     }
 
     init {
+        // 终端页也用这个 VM 但不会调用 onResume, 工作区信息必须在这里加载
         // 全局指令也可能由进行中的对话写回，或在 SSH 编辑页切换工作目录。
         viewModelScope.launch {
             repository.observeById(id).distinctUntilChanged().collect { workspace ->
@@ -151,7 +163,55 @@ class WorkspaceDetailVM(
                 _state.update { it.copy(workspace = workspace, layout = layout) }
             }
         }
-        refresh()
+        viewModelScope.launch {
+            val startsOnAccess = repository.getById(id)?.capabilities()?.startsOnAccess ?: return@launch
+            if (!startsOnAccess) refresh()
+        }
+    }
+
+    private val _sandboxState = MutableStateFlow(SandboxUiState())
+    val sandboxState = _sandboxState.asStateFlow()
+
+    /** 页面回到前台时调用: 可能刚在编辑页改过配置, sandbox 也可能已经自动暂停 */
+    fun onResume() {
+        refreshSandboxStatus()
+    }
+
+    fun refreshSandboxStatus() = updateSandbox {}
+
+    fun pauseSandbox() = updateSandbox { repository.pauseSandbox(id) }
+
+    fun resetSandbox() = updateSandbox {
+        repository.resetSandbox(id)
+        state.value.workspace?.let { terminalSessionManager.closeWorkspace(it.root) }
+        _state.update { it.copy(path = "", entries = emptyList(), error = null) }
+        filesRequested = false
+    }
+
+    private fun updateSandbox(action: suspend () -> Unit) {
+        if (sandboxState.value.busy) return
+        _sandboxState.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                if (repository.getById(id)?.isSandbox() != true) return@launch
+                action()
+                val status = repository.sandboxStatus(id)
+                _sandboxState.update { it.copy(status = status) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _sandboxState.update { it.copy(error = error.toWorkspaceError(R.string.workspace_detail_load_failed)) }
+            } finally {
+                _sandboxState.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private var filesRequested = false
+
+    /** 列文件会启动沙箱并开始计费, 所以这类工作区等用户打开文件页才加载 */
+    fun onFilesTabOpened() {
+        if (!filesRequested) refresh()
     }
 
     fun selectArea(area: WorkspaceStorageArea) {
@@ -189,6 +249,7 @@ class WorkspaceDetailVM(
 
     fun refresh() {
         // 远程工作区列目录要走网络, 快速切换目录时旧请求可能晚到, 只保留最新一次
+        filesRequested = true
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
@@ -628,10 +689,18 @@ data class WorkspaceDetailState(
     val securitySaving: Boolean = false,
 )
 
-/** 界面展示的错误: 有 [detail] 时原样显示 (系统或远端给出的原因), 否则显示 [messageRes] */
+data class SandboxUiState(
+    /** 查询到之前为 null */
+    val status: SandboxStatus? = null,
+    val busy: Boolean = false,
+    val error: WorkspaceError? = null,
+)
+
+/** 界面展示的错误: 有 [detail] 时原样显示 (系统或远端给出的原因), 否则显示 [messageRes], [args] 是它的参数 */
 data class WorkspaceError(
     @param:StringRes val messageRes: Int,
     val detail: String? = null,
+    val args: List<Any> = emptyList(),
 )
 
 data class WorkspaceTransferFailure(
@@ -649,7 +718,19 @@ data class WorkspaceTransferResult(
 /** 原因由应用自己给出、需要本地化的失败 */
 private class WorkspaceUiException(@param:StringRes val messageRes: Int) : Exception()
 
-private fun Throwable.toWorkspaceError(@StringRes fallback: Int): WorkspaceError = when (this) {
+internal fun Throwable.toWorkspaceError(@StringRes fallback: Int): WorkspaceError = when (this) {
+    is SandboxLostException -> WorkspaceError(R.string.workspace_sandbox_lost)
+    is SandboxBusyException -> WorkspaceError(R.string.workspace_sandbox_error_busy)
+    is SandboxAuthException -> WorkspaceError(R.string.workspace_sandbox_error_auth, args = listOf(detail))
+    is SandboxRequestException -> WorkspaceError(R.string.workspace_sandbox_error_request, args = listOf(code, detail))
+    is SandboxAddressException -> WorkspaceError(R.string.workspace_sandbox_error_address, args = listOf(address))
+    is SandboxRedirectException ->
+        WorkspaceError(R.string.workspace_sandbox_error_redirect, args = listOf(target ?: "HTTP $code"))
+
+    is SandboxLockedException -> WorkspaceError(R.string.workspace_sandbox_locked)
+    is SandboxApiKeyMissingException -> WorkspaceError(R.string.workspace_sandbox_error_key_missing)
+    is WorkspaceCredentialsException -> WorkspaceError(R.string.workspace_error_credentials)
+    is WorkspaceNameTakenException -> WorkspaceError(R.string.workspace_page_name_duplicate)
     is WorkspaceUiException -> WorkspaceError(messageRes)
     is WorkspacePathExistsException -> WorkspaceError(R.string.workspace_detail_name_exists)
     else -> WorkspaceError(fallback, message)

@@ -7,6 +7,7 @@ import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.provider.ChatGPTRegistration
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
@@ -190,6 +191,7 @@ class SettingsFieldsTest {
         assertEquals(false, settings.sshServerEnabled)
         assertEquals(2222, settings.sshServerPort)
         assertEquals(false, settings.sshServerAllowLan)
+        assertEquals(false, settings.enableToolAutoApproval)
     }
 
     @Test
@@ -302,6 +304,7 @@ private val SAMPLE = Settings(
     imageGenerationModelId = id(3),
     enableAutoTitle = false,
     enableMessageQueue = false,
+    enableToolAutoApproval = true,
     titlePrompt = "title",
     translateModeId = id(4),
     translatePrompt = "translate",
@@ -321,6 +324,7 @@ private val SAMPLE = Settings(
     providerProxyUsernames = mapOf("api.example.com" to "user"),
     providerProxyPasswords = mapOf("api.example.com" to "pass"),
     customCaCertificates = listOf("-----BEGIN CERTIFICATE-----"),
+    chatGPTRegistrations = listOf(ChatGPTRegistration(clientId = "oaiapp_1", subject = "account")),
     assistants = listOf(Assistant(id = id(20), name = "Assistant")),
     assistantTags = listOf(Tag(id = id(7), name = "tag")),
     searchServices = listOf(
@@ -399,6 +403,7 @@ private val STORED_KEYS = setOf(
     "enable_suggestion",
     "enable_auto_title",
     "enable_message_queue",
+    "enable_tool_auto_approval",
     "image_generation_model",
     "title_prompt",
     "translation_prompt",
@@ -416,6 +421,7 @@ private val STORED_KEYS = setOf(
     "provider_proxy_usernames",
     "provider_proxy_passwords",
     "custom_ca_certificates",
+    "chatgpt_registrations",
     "select_assistant",
     "tool_max_parallel",
     "assistants",

@@ -130,6 +130,7 @@ class SettingsStore internal constructor(
         val IMAGE_GENERATION_MODEL = stringPreferencesKey("image_generation_model")
         val ENABLE_AUTO_TITLE = booleanPreferencesKey("enable_auto_title")
         val ENABLE_MESSAGE_QUEUE = booleanPreferencesKey("enable_message_queue")
+        val ENABLE_TOOL_AUTO_APPROVAL = booleanPreferencesKey("enable_tool_auto_approval")
         val TITLE_PROMPT = stringPreferencesKey("title_prompt")
         val TRANSLATION_PROMPT = stringPreferencesKey("translation_prompt")
         val TRANSLATE_THINKING_BUDGET = intPreferencesKey("translate_thinking_budget")
@@ -148,6 +149,7 @@ class SettingsStore internal constructor(
         val PROVIDER_PROXY_USERNAMES = stringPreferencesKey("provider_proxy_usernames")
         val PROVIDER_PROXY_PASSWORDS = stringPreferencesKey("provider_proxy_passwords")
         val CUSTOM_CA_CERTIFICATES = stringPreferencesKey("custom_ca_certificates")
+        val CHATGPT_REGISTRATIONS = stringPreferencesKey("chatgpt_registrations")
 
         // 助手
         val SELECT_ASSISTANT = stringPreferencesKey("select_assistant")

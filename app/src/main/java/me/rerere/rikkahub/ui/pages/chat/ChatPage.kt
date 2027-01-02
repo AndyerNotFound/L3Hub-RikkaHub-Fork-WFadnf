@@ -98,6 +98,7 @@ import me.rerere.rikkahub.data.model.WorkspaceCwd
 import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.isContextLimitReached
 import me.rerere.rikkahub.data.model.lastContextUsage
+import me.rerere.rikkahub.data.model.canForkFromCheckpoint
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellStatus
 import me.rerere.rikkahub.service.SessionActivity
@@ -297,6 +298,22 @@ private fun ChatPageContent(
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
+    var forkingMessageId by remember(state.conversationId) { mutableStateOf<Uuid?>(null) }
+    val forkAt: (Uuid, Boolean) -> Unit = { messageId, fromCheckpoint ->
+        scope.launch {
+            val fork = state.vm.forkMessage(messageId, fromCheckpoint)
+            navigateToChatPage(state.navController, chatId = fork.id)
+        }
+    }
+    forkingMessageId?.let { messageId ->
+        ForkConversationDialog(
+            onDismiss = { forkingMessageId = null },
+            onFork = { fromCheckpoint ->
+                forkingMessageId = null
+                forkAt(messageId, fromCheckpoint)
+            },
+        )
+    }
     val openFromFab = LocalFabLauncher.current
     val archived = state.status == ChatStatus.Archived
     val canWrite = state.vm.conversationReady && !archived
@@ -1097,10 +1114,16 @@ private fun ChatPageContent(
                             state.inputState.setContents(it.parts)
                         },
                         onForkMessage = {
-                            scope.launch {
-                                val fork = state.vm.forkMessage(message = it)
-                                navigateToChatPage(state.navController, chatId = fork.id)
+                            if (state.conversationState.value.canForkFromCheckpoint(it.id)) {
+                                forkingMessageId = it.id
+                            } else {
+                                forkAt(it.id, false)
                             }
+                        },
+                        onQuote = {
+                            if (reading) actions.onViewChange(ChatPageView.Messages)
+                            state.inputState.quoteText(it)
+                            state.inputState.requestGuidanceFocus = true
                         },
                         onDelete = deleteMessage,
                         onUpdateMessage = { newNode ->

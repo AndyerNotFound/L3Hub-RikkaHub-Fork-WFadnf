@@ -110,7 +110,7 @@ fun HighlightCodeBlock(
     val canInlinePreview = completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES
     // A streaming fence can close without changing its body, making a chart newly available.
     var previewMode by remember(canInlinePreview, chart != null, code, normalizedLanguage) {
-        mutableStateOf(chart != null)
+        mutableStateOf(canInlinePreview || chart != null)
     }
 
     var isExpanded by remember(settings.displaySetting.codeBlockAutoCollapse) {

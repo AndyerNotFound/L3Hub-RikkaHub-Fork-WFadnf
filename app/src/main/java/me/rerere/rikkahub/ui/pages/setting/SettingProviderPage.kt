@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import me.rerere.rikkahub.utils.plus
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +27,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
@@ -72,6 +78,9 @@ import me.rerere.rikkahub.data.ai.formatGuardTime
 import me.rerere.rikkahub.data.datastore.restoreProvider
 import me.rerere.rikkahub.data.remote.proxyHost
 import me.rerere.rikkahub.data.remote.proxyKey
+import me.rerere.rikkahub.data.datastore.ProviderCategory
+import me.rerere.rikkahub.data.datastore.RECOMMENDED_PROVIDERS
+import me.rerere.rikkahub.data.datastore.category
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ai.ProviderGroupHeader
 import me.rerere.rikkahub.ui.components.ai.ProviderPianoCard
@@ -138,6 +147,8 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var searchQuery by remember { mutableStateOf("") }
+    // null 表示全部；进详情页再返回时保留筛选
+    var selectedCategory by rememberSaveable { mutableStateOf<ProviderCategory?>(null) }
     var deleteTarget by remember { mutableStateOf<ProviderSetting?>(null) }
     val detailedStylePref = rememberSharedPreferenceBoolean(PROVIDER_OPENAGW_STYLE_KEY, defaultValue = false)
     val detailedStyle = detailedStylePref.value
@@ -159,15 +170,20 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     }
 
     val maximum = remember(settings.providers) { settings.providers.maxEnabledModels() }
-    val filteredProviders = remember(settings.providers, searchQuery) {
-        if (searchQuery.isBlank()) {
-            settings.providers
-        } else {
-            settings.providers.filter { provider ->
-                provider.name.contains(searchQuery, ignoreCase = true)
-            }
+    val availableCategories = remember(settings.providers) {
+        val present = settings.providers.map { it.category }.toSet()
+        ProviderCategory.entries.filter { it in present }
+    }
+    // 该类别的最后一个提供商被删掉后回到全部
+    val activeCategory = selectedCategory?.takeIf { it in availableCategories }
+    val filteredProviders = remember(settings.providers, searchQuery, activeCategory) {
+        settings.providers.filter { provider ->
+            (activeCategory == null || provider.category == activeCategory) &&
+                (searchQuery.isBlank() || provider.name.contains(searchQuery, ignoreCase = true))
         }
     }
+    // 拖动按完整列表的下标写回，列表被过滤时下标对不上
+    val canReorder = searchQuery.isBlank() && activeCategory == null
 
     val groupOf: (ProviderSetting) -> String? = { provider ->
         settings.providerGroupAssignments[provider.id.toString()]
@@ -223,7 +239,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     val currentEntries by rememberUpdatedState(entries)
 
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        if (searchQuery.isNotBlank()) return@rememberReorderableLazyListState
+        if (!canReorder) return@rememberReorderableLazyListState
         val entriesNow = currentEntries
         val fromEntry = entriesNow.getOrNull(from.index) ?: return@rememberReorderableLazyListState
         val toEntry = entriesNow.getOrNull(to.index) ?: return@rememberReorderableLazyListState
@@ -275,10 +291,11 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     }
 
     fun addProvider(provider: ProviderSetting) {
-        // 搜索词可能把新提供商过滤掉
+        // 搜索词和类别都可能把新提供商过滤掉
         searchQuery = ""
         // 新提供商没有分组，落在未分组里；它被折叠时滚不过去
         if (UNGROUPED_GROUP_KEY in collapsedGroups) setGroupCollapsed(UNGROUPED_GROUP_KEY, false)
+        selectedCategory = null
         pendingScrollId = provider.id.toString()
         vm.updateSettings { latest ->
             // 连点时第二次写入已经能看到第一次的结果，避免出现重复 id
@@ -360,6 +377,11 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 detailed = detailedStyle,
                 onDetailedChange = { detailedStylePref.value = it },
             )
+            ProviderCategoryFilter(
+                categories = availableCategories,
+                selected = activeCategory,
+                onSelect = { selectedCategory = it },
+            )
 
             LazyColumn(
                 modifier = Modifier
@@ -407,7 +429,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                                 ProviderItem(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .then(longPressReorder(isDragging, enabled = searchQuery.isBlank())),
+                                        .then(longPressReorder(isDragging, enabled = canReorder)),
                                     provider = entry.provider,
                                     group = groupOf(entry.provider),
                                     proxyUrl = proxyHost?.let { settings.providerProxies[it] },
@@ -474,6 +496,41 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
         Text(stringResource(R.string.setting_provider_page_delete_dialog_text))
     }
 }
+
+@Composable
+private fun ProviderCategoryFilter(
+    categories: List<ProviderCategory>,
+    selected: ProviderCategory?,
+    onSelect: (ProviderCategory?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        (listOf(null) + categories).forEach { category ->
+            FilterChip(
+                selected = category == selected,
+                onClick = { onSelect(category) },
+                label = { Text(category.label()) },
+                shape = CircleShape,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderCategory?.label(): String = stringResource(
+    when (this) {
+        null -> R.string.setting_provider_page_category_all
+        ProviderCategory.OFFICIAL -> R.string.setting_provider_page_category_official
+        ProviderCategory.AGGREGATOR -> R.string.setting_provider_page_category_aggregator
+        ProviderCategory.THIRD_PARTY -> R.string.setting_provider_page_category_third_party
+        ProviderCategory.CUSTOM -> R.string.setting_provider_page_category_custom
+    }
+)
 
 @Composable
 private fun ImportProviderButton(

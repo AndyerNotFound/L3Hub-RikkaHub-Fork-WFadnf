@@ -335,11 +335,7 @@ fun WorkspaceSshEditorPage(id: String?) {
     }
 
     state.error?.let { error ->
-        val message = when (error) {
-            is SshEditorError.Resource -> stringResource(error.id)
-            is SshEditorError.Message -> error.text
-            is SshEditorError.MessageArgs -> stringResource(error.id, error.arg)
-        }
+        val message = error.text()
         AnimatedAlertDialog(
             onDismissRequest = vm::dismissError,
             title = { Text(
@@ -393,7 +389,7 @@ private fun CardGroupScope.FormFieldRow(
 }
 
 @Composable
-private fun SecretTextField(
+internal fun SecretTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String?,

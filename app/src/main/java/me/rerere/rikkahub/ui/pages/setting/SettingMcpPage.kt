@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,6 +62,7 @@ import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.ai.mcp.exportMcpServersToJson
 import me.rerere.rikkahub.data.ai.mcp.parseMcpServersFromJson
 import me.rerere.rikkahub.ui.components.ai.McpStatusLight
+import me.rerere.rikkahub.ui.components.ai.McpServerAvatar
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
@@ -77,7 +75,6 @@ import me.rerere.rikkahub.ui.style.Card
 import me.rerere.rikkahub.ui.style.IconButton
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.AnimatedAlertDialog
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -311,32 +308,16 @@ private fun McpServerItem(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            McpStatusLight(status = status)
+            McpServerAvatar(server = item, status = status)
 
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = item.commonOptions.name.ifBlank { "MCP" },
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    val dotColor =
-                        if (item.commonOptions.enable) MaterialTheme.extendColors.green6 else MaterialTheme.extendColors.red6
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .drawWithContent {
-                                drawCircle(
-                                    color = dotColor
-                                )
-                            }
-                    )
-                }
+                Text(
+                    text = item.commonOptions.name.ifBlank { "MCP" },
+                    style = MaterialTheme.typography.titleLarge,
+                )
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -359,12 +340,16 @@ private fun McpServerItem(
                         modifier = Modifier.clickable { errorDetail = error },
                     )
                 }
-                if (status == McpStatus.NeedsAuthorization) {
+                (status as? McpStatus.NeedsAuthorization)?.let { needsAuthorization ->
+                    val error = needsAuthorization.error
                     val context = LocalContext.current
                     Text(
                         text = stringResource(R.string.setting_mcp_page_needs_oauth),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (error != null) Modifier.clickable { errorDetail = error } else Modifier,
                     )
                     Button(
                         onClick = { mcpManager.startAuthorization(item, context) },

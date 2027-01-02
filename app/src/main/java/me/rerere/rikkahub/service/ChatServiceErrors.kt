@@ -39,6 +39,7 @@ data class ChatError(
     val conversationId: Uuid? = null,
     val timestamp: Long = System.currentTimeMillis(),
     val solution: ChatErrorSolution? = null,
+    val autoDismiss: Boolean = true,
 )
 
 enum class ChatErrorSolution {

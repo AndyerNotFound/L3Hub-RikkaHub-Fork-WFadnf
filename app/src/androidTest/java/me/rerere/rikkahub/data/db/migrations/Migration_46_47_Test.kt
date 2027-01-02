@@ -11,14 +11,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit[IP]lass)
+@RunWith(AndroidJUnit4::class)
 class Migration_46_47_Test {
     private val testDb = "migration-46-47-test"
 
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
-        AppDatabas[IP]lass.java,
+        AppDatabase::class.java,
         emptyList(),
         RequerySQLiteOpenHelperFactory(),
     )
@@ -39,7 +39,7 @@ class Migration_46_47_Test {
         val room = AppDatabaseFactory.create(context, testDb)
         try {
             val db = room.openHelper.writableDatabase
-            assertEquals(47, db.version)
+            assertEquals(49, db.version)
             db.query("SELECT workspace_cwd, workspace_cwds, workspace_folder_bindings FROM conversationentity").use {
                 assertEquals(1, it.count)
                 it.moveToFirst()
@@ -68,7 +68,7 @@ class Migration_46_47_Test {
             val db = room.openHelper.writableDatabase
             Migration_46_47.migrate(db)
             Migration_46_47.migrate(db)
-            assertEquals(47, db.version)
+            assertEquals(49, db.version)
             db.query("SELECT workspace_folder_bindings FROM conversationentity").use {
                 assertEquals(1, it.count)
                 it.moveToFirst()

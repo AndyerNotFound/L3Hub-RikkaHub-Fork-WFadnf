@@ -88,6 +88,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert01
@@ -772,6 +773,16 @@ private fun PendingToolCard(
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val reviewReason = (tool.approvalState as? ToolApprovalState.Pending)?.reason.orEmpty()
+            if (reviewReason.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.chat_message_tool_review_reason, reviewReason),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )

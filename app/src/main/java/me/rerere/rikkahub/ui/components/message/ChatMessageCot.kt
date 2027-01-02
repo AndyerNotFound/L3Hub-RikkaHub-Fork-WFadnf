@@ -30,6 +30,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.mcp.toolDisplayName
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIContext
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
 import me.rerere.rikkahub.ui.modifier.shimmer
@@ -87,6 +89,7 @@ fun ThinkingStepsSummary(
     steps: List<ThinkingStep>,
     loading: Boolean,
     modifier: Modifier = Modifier,
+    assistant: Assistant? = null,
 ) {
     val activeStep = steps.lastOrNull()?.takeIf { loading && it.isRunning() }
     // 同一阶段只更新文字。切换时旧状态留给退场行，避免两行同时读到新摘要。
@@ -114,9 +117,10 @@ fun ThinkingStepsSummary(
             is ThinkingStep.ToolStep -> {
                 val tool = step.tool
                 SummaryText(
-                    text = ToolUIRegistry.resolve(tool.toolName).title(
-                        ToolUIContext(tool = tool, arguments = tool.inputAsJson(), content = null, loading = true)
-                    ),
+                    text = rememberMcpServer(tool.toolName, assistant)?.toolDisplayName(tool.toolName)
+                        ?: ToolUIRegistry.resolve(tool.toolName).title(
+                            ToolUIContext(tool = tool, arguments = tool.inputAsJson(), content = null, loading = true)
+                        ),
                     loading = true,
                 )
             }

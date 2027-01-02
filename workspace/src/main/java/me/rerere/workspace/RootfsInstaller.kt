@@ -1,5 +1,6 @@
 package me.rerere.workspace
 
+import org.tukaani.xz.XZInputStream
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.File
@@ -10,7 +11,6 @@ import java.net.URL
 import java.nio.file.Files
 import java.util.Locale
 import java.util.zip.GZIPInputStream
-import org.tukaani.xz.XZInputStream
 
 class RootfsInstaller(
     private val manager: WorkspaceManager,
@@ -34,9 +34,9 @@ class RootfsInstaller(
         val linuxDir = manager.linuxDir(root)
 
         try {
-            stagingDir.deleteRecursively()
+            stagingDir.deleteRecursivelyNoFollow()
             stagingDir.mkdirs()
-            previousDir.deleteRecursively()
+            previousDir.deleteRecursivelyNoFollow()
             download(url, archive, onProgress)
             extractTar(archive, stagingDir, format, onProgress)
 
@@ -57,7 +57,7 @@ class RootfsInstaller(
                 patcher.patch(linuxDir)
             } catch (e: Throwable) {
                 // 新根装不成就要能退回去, 否则用户从一个能用的工作区变成 BROKEN
-                linuxDir.deleteRecursively()
+                linuxDir.deleteRecursivelyNoFollow()
                 if (hadPrevious && !previousDir.renameTo(linuxDir)) {
                     throw IllegalStateException(
                         "Rootfs patch failed and the previous rootfs could not be restored; it is still at ${previousDir.absolutePath}",
@@ -66,13 +66,13 @@ class RootfsInstaller(
                 }
                 throw e
             }
-            previousDir.deleteRecursively()
+            previousDir.deleteRecursivelyNoFollow()
             onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
         } finally {
             archive.delete()
-            stagingDir.deleteRecursively()
+            stagingDir.deleteRecursivelyNoFollow()
             // previousDir 不在这里删: 只有确认新根可用之后才清掉, 回滚失败时留着还能手动救
-            if (WorkspaceManager.isUsableRootfs(linuxDir)) previousDir.deleteRecursively()
+            if (WorkspaceManager.isUsableRootfs(linuxDir)) previousDir.deleteRecursivelyNoFollow()
         }
     }
 

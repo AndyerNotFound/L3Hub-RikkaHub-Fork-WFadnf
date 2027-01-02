@@ -111,7 +111,7 @@ class ConversationPreviewMigrationTest {
             val room = AppDatabaseFactory.builder(context, name).build()
             try {
                 val db = room.openHelper.writableDatabase
-                assertEquals(48, db.version)
+                assertEquals(49, db.version)
                 db.query("SELECT title,preview,parent_conversation_id,todos,is_archived FROM ConversationEntity").use { row ->
                     assertTrue(row.moveToFirst())
                     assertEquals("原会话", row.getString(0))

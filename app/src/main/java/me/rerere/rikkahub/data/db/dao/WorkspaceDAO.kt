@@ -2,7 +2,6 @@ package me.rerere.rikkahub.data.db.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
@@ -18,8 +17,8 @@ interface WorkspaceDAO {
     @Query("SELECT * FROM workspaces WHERE id = :id")
     fun observeById(id: String): Flow<WorkspaceEntity?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(workspace: WorkspaceEntity)
+    @Insert
+    suspend fun insert(workspace: WorkspaceEntity)
 
     @Query("SELECT * FROM workspaces")
     suspend fun getAll(): List<WorkspaceEntity>
@@ -113,6 +112,21 @@ interface WorkspaceDAO {
             AND agent_md_override != '' AND agent_md_override = :previous
     """)
     suspend fun editAgentMdOverride(id: String, previous: String, text: String, updatedAt: Long): Int
+    // 下面几个在 SandboxSessions 的锁内同步调用, 必须在 IO 线程上
+    @Query("SELECT sandbox_id FROM workspaces WHERE id = :id")
+    fun getSandboxId(id: String): String?
+
+    @Query("UPDATE workspaces SET sandbox_id = :sandboxId WHERE id = :id")
+    fun setSandboxId(id: String, sandboxId: String?): Int
+
+    @Query("SELECT sandbox_config FROM workspaces WHERE id = :id")
+    fun getSandboxConfig(id: String): String?
+
+    @Query("UPDATE workspaces SET name = :name, sandbox_config = :config, updated_at = :updatedAt WHERE id = :id")
+    fun updateSandbox(id: String, name: String, config: String, updatedAt: Long): Int
+
+    @Query("DELETE FROM workspaces WHERE id = :id")
+    fun deleteByIdBlocking(id: String): Int
 
     @Query("DELETE FROM workspaces WHERE id = :id")
     suspend fun deleteById(id: String): Int

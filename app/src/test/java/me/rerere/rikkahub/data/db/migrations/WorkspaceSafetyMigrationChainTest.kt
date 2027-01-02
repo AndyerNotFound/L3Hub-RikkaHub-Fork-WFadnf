@@ -167,4 +167,20 @@ class WorkspaceSafetyMigrationChainTest {
         Migration_47_48.migrate(recordingDatabase(repeated, existing, emptyList()))
         assertEquals(emptyList<String>(), repeated)
     }
+
+    @Test
+    fun `48 to 49 adds nullable sandbox columns without replacing existing data`() {
+        val statements = mutableListOf<String>()
+        Migration_48_49.migrate(recordingDatabase(statements, listOf("id"), emptyList()))
+        assertEquals(
+            listOf(
+                "ALTER TABLE `workspaces` ADD COLUMN `sandbox_config` TEXT",
+                "ALTER TABLE `workspaces` ADD COLUMN `sandbox_id` TEXT",
+            ),
+            statements,
+        )
+        val repeated = mutableListOf<String>()
+        Migration_48_49.migrate(recordingDatabase(repeated, listOf("sandbox_config", "sandbox_id"), emptyList()))
+        assertEquals(emptyList<String>(), repeated)
+    }
 }

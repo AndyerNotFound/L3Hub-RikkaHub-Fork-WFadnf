@@ -14,6 +14,10 @@ import me.rerere.workspace.WorkspacePathExistsException
 import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.fileTooLargeCause
 import me.rerere.workspace.readBoundedWorkspaceFile
+import me.rerere.workspace.child
+import me.rerere.workspace.fileName
+import me.rerere.workspace.normalizeAbsolute
+import me.rerere.workspace.parentPath
 import me.rerere.workspace.shellQuote
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -452,9 +456,3 @@ printf '%s\n' "${'$'}!" > "${'$'}5"
         else -> IOException("SFTP error on $displayPath: $message", this)
     }
 }
-
-private fun String.child(name: String): String = if (this == "/") "/$name" else "$this/$name"
-
-private fun String.parentPath(): String = substringBeforeLast('/').ifEmpty { "/" }
-
-private fun String.fileName(): String = substringAfterLast('/').ifEmpty { "/" }

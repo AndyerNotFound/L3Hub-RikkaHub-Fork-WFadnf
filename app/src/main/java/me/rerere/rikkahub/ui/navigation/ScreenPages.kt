@@ -19,6 +19,7 @@ import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceSshEditorPage
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceSandboxEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceTerminalPage
 import me.rerere.rikkahub.ui.pages.favorite.FavoritePage
 import me.rerere.rikkahub.ui.pages.history.HistoryPage
@@ -170,6 +171,7 @@ fun ScreenContent(screen: Screen) {
         is Screen.WorkspaceDetail -> { WorkspaceDetailPage(screen.id, screen.cwd) }
         is Screen.WorkspaceTerminal -> { WorkspaceTerminalPage(screen.id) }
         is Screen.WorkspaceSshEditor -> { WorkspaceSshEditorPage(screen.id) }
+        is Screen.WorkspaceSandboxEditor -> { WorkspaceSandboxEditorPage(screen.id) }
         is Screen.WorkspaceFileEditor -> {
             WorkspaceFileEditorPage(
                 id = screen.id,

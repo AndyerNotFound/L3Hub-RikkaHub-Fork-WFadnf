@@ -15,11 +15,15 @@ import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.data.ai.subagent.PATCH_SUBAGENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.subagent.SEND_SUBAGENT_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
+import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.mcp.mcpToolName
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.ai.tools.local.buildReturnContentTool
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
+import me.rerere.rikkahub.data.files.DocumentReader
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.ToolOutputStore
 import me.rerere.rikkahub.data.model.Assistant
@@ -29,9 +33,9 @@ import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.service.BackgroundShellManager
-import me.rerere.workspace.WorkspaceShellStatus
 import java.io.File
 import kotlin.uuid.Uuid
+import me.rerere.workspace.WorkspaceShellStatus
 
 // 搜索结果的体积由用户设置的结果数决定，且结果列表 UI 与引用跳转都依赖完整的 JSON 结构，不参与截断
 // 同步等待拿到的是唯一一份子代理答复，不应被截成预览或替换为附件提示。
@@ -73,12 +77,14 @@ class ChatToolFactory(
     private val workspaceRepository: WorkspaceRepository,
     private val backgroundShellManager: BackgroundShellManager,
     private val toolOutputStore: ToolOutputStore,
+    private val documentReader: DocumentReader,
 ) {
     internal suspend fun createTools(
         settings: Settings,
         assistant: Assistant,
         model: Model,
         workspaceCwds: Map<String, String> = emptyMap(),
+        documents: List<UIMessagePart.Document> = emptyList(),
         conversationId: Uuid? = null,
         onReturnContent: ((String) -> Unit)? = null,
     ): ChatToolSet {
@@ -114,15 +120,19 @@ class ChatToolFactory(
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
-            addAll(workspaceTools.tools)
-            if (assistant.enabledSkills.isNotEmpty()) {
-                addAll(
-                    createSkillTools(
-                        enabledSkills = assistant.enabledSkills,
-                        allSkills = skillManager.listSkills(),
-                    )
-                )
+            // 模型不支持工具时长附件仍然直接附上全文
+            if (ModelAbility.TOOL in model.abilities) {
+                addAll(createDocumentTools(documents) { documentReader.read(it) })
             }
+            addAll(workspaceTools.tools)
+            addAll(
+                createSkillTools(
+                    enabledSkills = assistant.enabledSkills,
+                    allSkills = if (assistant.enabledSkills.isEmpty()) emptyList() else skillManager.listSkills(),
+                    mcpSkills = mcpManager.getAvailableSkills(assistant),
+                    readMcpSkill = mcpManager::readSkill,
+                )
+            )
 
             val mcpTools = mcpManager.getAllAvailableTools(assistant)
             val invalidNames = mcpTools
@@ -135,7 +145,7 @@ class ChatToolFactory(
             mcpTools.forEach { (serverId, serverName, tool) ->
                 add(
                     Tool(
-                        name = "mcp__${serverName}__${tool.name}",
+                        name = mcpToolName(serverName, tool.name),
                         mcpServerId = serverId,
                         description = tool.description ?: "",
                         parameters = { tool.inputSchema },
@@ -219,7 +229,7 @@ class ChatToolFactory(
                         .forEach { tool ->
                             add(
                                 ToolCatalogEntry(
-                                    name = "mcp__${server.commonOptions.name}__${tool.name}",
+                                    name = mcpToolName(server.commonOptions.name, tool.name),
                                     description = tool.description.orEmpty(),
                                     parameters = tool.inputSchema?.let { schema ->
                                         ToolOverrideJson.encodeToJsonElement(InputSchema.serializer(), schema)

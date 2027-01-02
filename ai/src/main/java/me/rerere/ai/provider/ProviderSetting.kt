@@ -14,9 +14,9 @@ data class OAuthCredential(
     val refreshToken: String? = null,
     // access token 过期时间（毫秒时间戳），0 表示未知
     val expiresAt: Long = 0L,
-    // 厂商侧的账号/工作区 ID，ChatGPT 请求需要带上
+    // 厂商侧的账号 ID，只用于区分账号
     val accountId: String? = null,
-    // 以下仅用于界面展示
+    // 仅用于界面展示
     val email: String? = null,
     val displayName: String? = null,
     val plan: String? = null,
@@ -35,6 +35,22 @@ data class AccountBinding(
     val credential: OAuthCredential,
     // 手动停用的账号不参与路由，凭据仍然保留
     val disabled: Boolean = false,
+)
+
+/**
+ * RikkaHub 在某个 ChatGPT 账号的某个工作区下的客户端注册，首次登录时由 OpenAI 签发。
+ * 同一个邮箱可以有多份，用 [clientId] 区分。
+ *
+ * 里面没有密钥。退出登录后也保留，再次登录同一账号时沿用，用户在 ChatGPT 里设置的用量上限才不会丢。
+ */
+@Serializable
+data class ChatGPTRegistration(
+    val clientId: String,
+    // ID token 的 sub，重新登录时用来确认还是同一个账号。已经签发、但登录没走完时还不知道
+    val subject: String? = null,
+    val email: String? = null,
+    // 用户是否允许使用套餐额度，没允许时下次登录要重新征求同意
+    val planUsageGranted: Boolean = true,
 )
 
 @Serializable
@@ -385,6 +401,7 @@ sealed class ProviderSetting {
         @Transient override val shortDescription: @Composable (() -> Unit) = {},
         override val credential: OAuthCredential? = null,
         override val guard: ProviderGuard = ProviderGuard(),
+        val registration: ChatGPTRegistration? = null,
     ) : Account() {
         override fun withCredential(credential: OAuthCredential?): Account = copy(credential = credential)
 

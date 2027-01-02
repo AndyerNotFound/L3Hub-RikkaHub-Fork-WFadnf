@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,11 +23,20 @@ import me.rerere.bettertext.latex.LatexSettings
 import me.rerere.bettertext.markdown.MarkdownInlineScope
 import me.rerere.bettertext.text.BetterInline
 import me.rerere.bettertext.text.ComposableInline
+import me.rerere.bettertext.text.BetterText
+import me.rerere.bettertext.text.appendInline
 
 private const val MAX_LATEX_RENDER_CHARS = 4096
 private val displayMathSettings = LatexSettings(displayMode = true)
 
-/** 块级公式，居中显示，太宽时横向滚动；字号和颜色默认跟随当前文字样式 */
+private const val FORMULA_ID = "formula"
+
+/**
+ * 块级公式，居中显示，太宽时横向滚动；字号和颜色默认跟随当前文字样式
+ *
+ * 选择容器只认 [BetterText]，直接放 [LatexBlock] 会选不中，所以把公式作为行内元素放进 [BetterText]：
+ * 长按选中整个公式，复制得到 `$$` 包裹的源码，和行内公式一致。
+ */
 @Composable
 fun MathBlock(
     latex: String,
@@ -39,20 +50,33 @@ fun MathBlock(
             LatexLayout.create(candidate, displayMathSettings, context).takeIf { it.isUsable() }
         }
     }
-    val size = fontSize.takeOrElse { style.fontSize.takeOrElse { 16.sp } }
+    val formulaSize = fontSize.takeOrElse { style.fontSize.takeOrElse { 16.sp } }
     val color = style.color.takeOrElse { LocalContentColor.current }
-    val padded = modifier.padding(8.dp)
-    if (layout != null) {
-        LatexBlock(layout = layout, modifier = padded, fontSize = size, color = color)
-    } else {
-        Text(
-            text = remember(latex) { readableLatexOrSource(latex) },
-            modifier = padded,
-            fontSize = size,
-            color = color,
-            fontFamily = FontFamily.Monospace,
+    val text = remember(latex) {
+        buildAnnotatedString { appendInline(FORMULA_ID, altText = "$$" + latex.trim() + "$$") }
+    }
+    val inlineContent = remember(latex, layout, formulaSize, color) {
+        mapOf(
+            FORMULA_ID to ComposableInline {
+                if (layout != null) {
+                    LatexBlock(layout = layout, fontSize = formulaSize, color = color)
+                } else {
+                    Text(
+                        text = readableLatexOrSource(latex),
+                        fontSize = formulaSize,
+                        color = color,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
         )
     }
+    BetterText(
+        text = text,
+        modifier = modifier.padding(8.dp),
+        style = TextStyle(fontSize = formulaSize, color = color),
+        inlineContent = inlineContent,
+    )
 }
 
 internal fun MarkdownInlineScope.renderInlineLatex(latex: String): BetterInline? {

@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -39,7 +38,7 @@ class WorkspaceSshEditorVM(
                     if (workspace == null || settings == null) {
                         state.copy(
                             loading = false,
-                            error = SshEditorError.Resource(R.string.workspace_ssh_editor_not_found)
+                            error = WorkspaceError(R.string.workspace_ssh_editor_not_found)
                         )
                     } else {
                         state.copy(
@@ -110,7 +109,7 @@ class WorkspaceSshEditorVM(
         val current = state.value
         if (current.busy) return
         val draft = current.toDraftOrNull() ?: run {
-            _state.update { it.copy(error = SshEditorError.Resource(R.string.workspace_ssh_editor_missing_fields)) }
+            _state.update { it.copy(error = WorkspaceError(R.string.workspace_ssh_editor_missing_fields)) }
             return
         }
         current.missingCredentialError()?.let { error ->
@@ -138,15 +137,15 @@ class WorkspaceSshEditorVM(
                         testing = false,
                         probeResult = null,
                         error = when {
-                            fingerprint != null -> SshEditorError.MessageArgs(
+                            fingerprint != null -> WorkspaceError(
                                 R.string.workspace_ssh_editor_auth_failed_key_fingerprint,
-                                fingerprint,
+                                args = listOf(fingerprint),
                             )
 
                             current.authType == SshAuthType.PASSWORD ->
-                                SshEditorError.Resource(R.string.workspace_ssh_editor_auth_failed_password)
+                                WorkspaceError(R.string.workspace_ssh_editor_auth_failed_password)
 
-                            else -> SshEditorError.Resource(R.string.workspace_ssh_editor_auth_failed_key)
+                            else -> WorkspaceError(R.string.workspace_ssh_editor_auth_failed_key)
                         },
                         saveAnywayDraft = draft.takeIf { saveAfter },
                     )
@@ -160,7 +159,7 @@ class WorkspaceSshEditorVM(
                     it.copy(
                         testing = false,
                         probeResult = null,
-                        error = SshEditorError.Message(e.message ?: e.javaClass.simpleName),
+                        error = e.toWorkspaceError(R.string.workspace_ssh_editor_connect_failed),
                         saveAnywayDraft = draft.takeIf { saveAfter },
                     )
                 }
@@ -170,7 +169,7 @@ class WorkspaceSshEditorVM(
 
     private fun persist(draft: SshWorkspaceDraft) {
         if (draft.remoteDir.isBlank()) {
-            _state.update { it.copy(error = SshEditorError.Resource(R.string.workspace_ssh_editor_missing_remote_dir)) }
+            _state.update { it.copy(error = WorkspaceError(R.string.workspace_ssh_editor_missing_remote_dir)) }
             return
         }
         _state.update { it.copy(saving = true) }
@@ -184,9 +183,7 @@ class WorkspaceSshEditorVM(
                 _state.update {
                     it.copy(
                         saving = false,
-                        error =
-                        e.message?.let(SshEditorError::Message)
-                            ?: SshEditorError.Resource(R.string.workspace_ssh_editor_save_failed)
+                        error = e.toWorkspaceError(R.string.workspace_ssh_editor_save_failed),
                     )
                 }
             }
@@ -194,17 +191,17 @@ class WorkspaceSshEditorVM(
     }
 
     /** 没有任何可用凭据时连服务器也只会被打回, 直接提示重新填写 */
-    private fun WorkspaceSshEditorState.missingCredentialError(): SshEditorError? = when {
+    private fun WorkspaceSshEditorState.missingCredentialError(): WorkspaceError? = when {
         authType == SshAuthType.PASSWORD && password.isEmpty() && !hasSavedPassword ->
-            SshEditorError.Resource(R.string.workspace_ssh_editor_missing_password)
+            WorkspaceError(R.string.workspace_ssh_editor_missing_password)
 
         authType == SshAuthType.PRIVATE_KEY && privateKey.isBlank() && !hasSavedPrivateKey ->
-            SshEditorError.Resource(R.string.workspace_ssh_editor_missing_private_key)
+            WorkspaceError(R.string.workspace_ssh_editor_missing_private_key)
 
         // 多半是把公钥或文件路径填进了私钥框, 提前说清楚, 不用连一次服务器
         authType == SshAuthType.PRIVATE_KEY && privateKey.isNotBlank() &&
             !privateKey.contains("PRIVATE KEY") ->
-            SshEditorError.Resource(R.string.workspace_ssh_editor_key_not_private)
+            WorkspaceError(R.string.workspace_ssh_editor_key_not_private)
 
         else -> null
     }
@@ -248,7 +245,7 @@ data class WorkspaceSshEditorState(
     val saving: Boolean = false,
     val probeResult: SshProbeResult? = null,
     val pendingHostKey: PendingHostKey? = null,
-    val error: SshEditorError? = null,
+    val error: WorkspaceError? = null,
     /** 保存前测试失败的配置, 用户可以选择仍然保存它 */
     val saveAnywayDraft: SshWorkspaceDraft? = null,
     val saved: Boolean = false,
@@ -260,17 +257,6 @@ data class WorkspaceSshEditorState(
         get() = saveAnywayDraft != null
 }
 
-/** 表单自己的提示用字符串资源, 连接和保存失败时直接显示异常信息 */
-sealed interface SshEditorError {
-    data class Resource(@StringRes val id: Int) : SshEditorError
-
-    data class Message(val text: String) : SshEditorError
-
-    /** 带一个参数的字符串资源, 例如公钥指纹 */
-    data class MessageArgs(@StringRes val id: Int, val arg: String) : SshEditorError
-}
-
-/** 等待用户确认的主机密钥, 属于 [draft] 这份配置; [expected] 不为空表示和之前信任的不一致 */
 data class PendingHostKey(
     val draft: SshWorkspaceDraft,
     val actual: SshHostKey,

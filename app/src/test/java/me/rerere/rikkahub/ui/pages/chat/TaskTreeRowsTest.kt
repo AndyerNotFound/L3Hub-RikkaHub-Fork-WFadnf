@@ -40,7 +40,7 @@ class TaskTreeRowsTest {
     @Test
     fun liveStateWinsOverStaleRunningAndOnlySelectedToolsAreShown() {
         val call = UIMessagePart.Tool(toolCallId = "same", toolName = "search", input = "{}")
-        val pending = call.copy(approvalState = ToolApprovalState.Pending)
+        val pending = call.copy(approvalState = ToolApprovalState.Pending())
         val messages = listOf(call, pending).map { UIMessage.assistant("").copy(parts = listOf(it)) }
         val row = MessageNode(messages = messages, selectIndex = 0)
         val chat = Conversation(assistantId = Uuid.random(), messageNodes = listOf(row), subAgentState = "running")

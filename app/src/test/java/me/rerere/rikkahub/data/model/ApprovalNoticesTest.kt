@@ -15,7 +15,7 @@ import org.junit.Test
 
 class ApprovalNoticesTest {
     private val notices = ApprovalNotices()
-    private val call = UIMessagePart.Tool("same", "write", "{}", approvalState = ToolApprovalState.Pending)
+    private val call = UIMessagePart.Tool("same", "write", "{}", approvalState = ToolApprovalState.Pending())
     private val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(call))
     private val chat = Conversation.ofId(Uuid.random()).copy(messageNodes = listOf(message.toMessageNode()))
 

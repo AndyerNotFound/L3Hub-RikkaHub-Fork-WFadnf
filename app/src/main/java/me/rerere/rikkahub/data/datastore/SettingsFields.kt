@@ -170,6 +170,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         uuid(IMAGE_GENERATION_MODEL, Settings::imageGenerationModelId) { copy(imageGenerationModelId = it) },
         plain(ENABLE_AUTO_TITLE, Settings::enableAutoTitle) { copy(enableAutoTitle = it) },
         plain(ENABLE_MESSAGE_QUEUE, Settings::enableMessageQueue) { copy(enableMessageQueue = it) },
+        plain(ENABLE_TOOL_AUTO_APPROVAL, Settings::enableToolAutoApproval) { copy(enableToolAutoApproval = it) },
         plain(TITLE_PROMPT, Settings::titlePrompt) { copy(titlePrompt = it) },
         plain(TRANSLATION_PROMPT, Settings::translatePrompt) { copy(translatePrompt = it) },
         plain(TRANSLATE_THINKING_BUDGET, Settings::translateThinkingBudget) { copy(translateThinkingBudget = it) },
@@ -192,6 +193,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         json(PROVIDER_PROXY_USERNAMES, Settings::providerProxyUsernames) { copy(providerProxyUsernames = it) },
         json(PROVIDER_PROXY_PASSWORDS, Settings::providerProxyPasswords) { copy(providerProxyPasswords = it) },
         json(CUSTOM_CA_CERTIFICATES, Settings::customCaCertificates) { copy(customCaCertificates = it) },
+        json(CHATGPT_REGISTRATIONS, Settings::chatGPTRegistrations) { copy(chatGPTRegistrations = it) },
 
         // 助手
         uuid(SELECT_ASSISTANT, Settings::assistantId) { copy(assistantId = it) },

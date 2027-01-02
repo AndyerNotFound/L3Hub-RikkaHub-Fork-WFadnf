@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -152,6 +153,7 @@ fun ChatMessage(
     loading: Boolean = false,
     model: Model? = null,
     assistant: Assistant? = null,
+    firstMessage: Boolean = false,
     lastMessage: Boolean = false,
     // 与上一条消息同组（同角色连续）：气泡上沿收紧，头像/模型名只在组首出现
     joinedToPrevious: Boolean = false,
@@ -177,11 +179,13 @@ fun ChatMessage(
     selected: Boolean = false,
     avatarNavigationEnabled: Boolean = false,
     onShowUsage: (() -> Unit)? = null,
+    onQuote: ((String) -> Unit)? = null,
 ) {
     val message = node.messages[node.selectIndex]
     if (message.isContextCheckpoint) {
         ChatMessageContextCheckpoint(
             message = message,
+            hasEarlierMessages = !firstMessage,
             onEdit = onEdit,
             onDelete = onDelete,
             modifier = modifier,
@@ -359,6 +363,7 @@ fun ChatMessage(
         CompositionLocalProvider(
             LocalTextStyle provides textStyle,
             LocalWorkspaceId provides assistant?.primaryWorkspaceId?.toString(),
+            LocalUriHandler provides rememberWorkspaceUriHandler(assistant?.primaryWorkspaceId?.toString()),
         ) {
             Box(
                 modifier = Modifier
@@ -402,26 +407,29 @@ fun ChatMessage(
                                 Alignment.Start
                             },
                         ) {
-                            MessagePartsBlock(
-                                assistant = assistant,
-                                role = message.role,
-                                parts = message.parts,
-                                annotations = message.annotations,
-                                loading = loading,
-                                reasoningStartedAt = message.createdAt.toInstant(TimeZone.currentSystemDefault()),
-                                reasoningFinishedAt = message.finishedAt?.toInstant(TimeZone.currentSystemDefault()),
-                                model = model,
-                                onToolApproval = onToolApproval,
-                                onToolAnswer = onToolAnswer,
-                                onOpenAskUserSheet = onOpenAskUserSheet,
-                                onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
-                                onUserMessageLongClick = onUserMessageLongClick,
-                                userMessageMenu = if (message.role == MessageRole.USER) actionsMenu else null,
-                                hazeState = hazeState,
-                                selected = selected,
-                                joinedToPrevious = joinedToPrevious,
-                                joinedToNext = joinedToNext,
-                            )
+                            val partsBlock = @Composable {
+                                MessagePartsBlock(
+                                    assistant = assistant,
+                                    role = message.role,
+                                    parts = message.parts,
+                                    annotations = message.annotations,
+                                    loading = loading,
+                                    reasoningStartedAt = message.createdAt.toInstant(TimeZone.currentSystemDefault()),
+                                    reasoningFinishedAt = message.finishedAt?.toInstant(TimeZone.currentSystemDefault()),
+                                    model = model,
+                                    onToolApproval = onToolApproval,
+                                    onToolAnswer = onToolAnswer,
+                                    onOpenAskUserSheet = onOpenAskUserSheet,
+                                    onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
+                                    onUserMessageLongClick = onUserMessageLongClick,
+                                    userMessageMenu = if (message.role == MessageRole.USER) actionsMenu else null,
+                                    hazeState = hazeState,
+                                    selected = selected,
+                                    joinedToPrevious = joinedToPrevious,
+                                    joinedToNext = joinedToNext,
+                                )
+                            }
+                            if (onQuote != null) QuotableContent(onQuote, partsBlock) else partsBlock()
                         }
                     }
                 }
@@ -782,7 +790,7 @@ private fun MessagePartsBlock(
                         autoExpandWhileLoading = loading && settings.displaySetting.showThinkingContent,
                         collapseWhenLoadingEnds = settings.displaySetting.autoCloseThinking,
                         collapsedSummary = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
-                            { ThinkingStepsSummary(steps = block.steps, loading = loading) }
+                            { ThinkingStepsSummary(steps = block.steps, loading = loading, assistant = assistant) }
                         } else {
                             null
                         },

@@ -76,7 +76,9 @@ class ProviderOpenAgwStyleTest(unittest.TestCase):
         self.assertIn('ItemActionMenu(', item)
         self.assertIn('detailedContent = {', item)
         self.assertIn('ProviderOpenAgwCard(', item)
-        self.assertIn('longPressReorder(isDragging, enabled = searchQuery.isBlank())', page)
+        self.assertIn('val canReorder = searchQuery.isBlank() && activeCategory == null', page)
+        self.assertIn('if (!canReorder) return@rememberReorderableLazyListState', page)
+        self.assertIn('longPressReorder(isDragging, enabled = canReorder)', page)
         self.assertIn('ProviderGroupHeader(', page)
 
         style = STYLE.read_text(encoding='utf-8')

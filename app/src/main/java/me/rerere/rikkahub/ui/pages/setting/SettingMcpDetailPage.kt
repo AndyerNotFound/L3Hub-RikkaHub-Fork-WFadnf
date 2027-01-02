@@ -7,6 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +46,7 @@ import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,20 +57,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.ai.core.InputSchema
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.FloppyDisk
+import me.rerere.hugeicons.stroke.Login03
+import me.rerere.hugeicons.stroke.Logout03
+import me.rerere.hugeicons.stroke.MagicWand01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.hugeicons.stroke.View
@@ -75,7 +92,14 @@ import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.ai.mcp.McpTool
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
 import me.rerere.rikkahub.ui.components.dock.PageDockClearance
+import me.rerere.rikkahub.data.ai.mcp.McpServerInfo
+import me.rerere.rikkahub.data.ai.mcp.McpSkill
+import me.rerere.rikkahub.data.ai.mcp.McpStatus
+import me.rerere.rikkahub.data.ai.mcp.withBasicSettings
+import me.rerere.rikkahub.ui.components.ai.McpServerAvatar
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.Tag
@@ -84,6 +108,7 @@ import me.rerere.rikkahub.ui.components.ui.ToolRuntimeSheet
 import me.rerere.rikkahub.ui.components.ui.glassColor
 import me.rerere.rikkahub.ui.components.ui.glassSegmentedButtonColors
 import me.rerere.rikkahub.ui.components.ui.shadow.Button
+import me.rerere.rikkahub.ui.components.ui.cardGroupItemShape
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.MotionExpandCollapseWhen
@@ -97,21 +122,24 @@ import me.rerere.rikkahub.ui.theme.motionContentSize
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberScaleFadeEnter
 import me.rerere.rikkahub.ui.theme.rememberScaleFadeExit
+import me.rerere.rikkahub.utils.openUrl
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Switch
-import me.rerere.ui.components.SwitchSize
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
+import me.rerere.ai.core.InputSchema
+import me.rerere.ui.components.SwitchSize
 
 private enum class McpDetailTab(
     override val icon: ImageVector,
     @param:StringRes private val labelRes: Int,
 ) : PagerTab {
     BASIC(HugeIcons.Settings03, R.string.setting_mcp_page_basic_settings),
-    TOOLS(HugeIcons.Tools, R.string.setting_mcp_page_tools);
+    TOOLS(HugeIcons.Tools, R.string.setting_mcp_page_tools),
+    SKILLS(HugeIcons.MagicWand01, R.string.extension_selector_tab_skills);
 
     override val label: String
         @Composable get() = stringResource(labelRes)
@@ -122,25 +150,21 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val config = settings.mcpServers.find { it.id == id } ?: return
-    val pager = rememberPagerState { McpDetailTab.entries.size }
+    val mcpManager = koinInject<McpManager>()
+    val status by remember(id) { mcpManager.getStatus(config) }.collectAsStateWithLifecycle(McpStatus.Idle)
+    val tabs = McpDetailTab.entries.filter { it != McpDetailTab.SKILLS || config.commonOptions.skills.isNotEmpty() }
+    val pager = rememberPagerState { tabs.size }
     val toaster = LocalToaster.current
     val context = LocalContext.current
     // 草稿放在页面这一层，切到工具页再切回来不会丢掉没保存的修改
     var draft by remember { mutableStateOf(config) }
 
     val onSave = {
-        // 只合并基础设置里能改的字段，工具列表和 OAuth 状态以后台同步写回的为准
         vm.updateSettings { latest ->
             latest.copy(
                 mcpServers = latest.mcpServers.map { server ->
                     if (server.id == id) {
-                        draft.clone(
-                            commonOptions = server.commonOptions.copy(
-                                enable = draft.commonOptions.enable,
-                                name = draft.commonOptions.name,
-                                headers = draft.commonOptions.headers,
-                            )
-                        )
+                        server.withBasicSettings(draft)
                     } else {
                         server
                     }
@@ -186,6 +210,26 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         }
     }
 
+    val onSkillEnableChange = { skill: McpSkill, enable: Boolean ->
+        vm.updateSettings { latest ->
+            latest.copy(
+                mcpServers = latest.mcpServers.map { server ->
+                    if (server.id == id) {
+                        server.clone(
+                            commonOptions = server.commonOptions.copy(
+                                skills = server.commonOptions.skills.map {
+                                    if (it.uri == skill.uri) it.copy(enable = enable) else it
+                                }
+                            )
+                        )
+                    } else {
+                        server
+                    }
+                }
+            )
+        }
+    }
+
     Scaffold(
         containerColor = CustomColors.pageContainerColor,
         topBar = {
@@ -195,11 +239,17 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 },
                 colors = CustomColors.topBarColors,
                 title = {
-                    Text(
-                        text = config.commonOptions.name.ifBlank { "MCP" },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        McpServerAvatar(server = config, status = status)
+                        Text(
+                            text = config.commonOptions.name.ifBlank { "MCP" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 },
             )
         },
@@ -212,7 +262,7 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         ) {
             PagerTabs(
                 pagerState = pager,
-                tabs = McpDetailTab.entries,
+                tabs = tabs,
                 modifier = Modifier.padding(vertical = 4.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             )
@@ -223,10 +273,12 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     .fillMaxWidth()
                     .weight(1f),
             ) { page ->
-                when (McpDetailTab.entries[page]) {
+                when (tabs[page]) {
                     McpDetailTab.BASIC -> {
                         McpBasicSettingsTab(
                             draft = draft,
+                            saved = config,
+                            status = status,
                             onEdit = { draft = it },
                             onSave = onSave,
                             onDelete = onDelete,
@@ -247,6 +299,13 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                             },
                         )
                     }
+
+                    McpDetailTab.SKILLS -> {
+                        McpSkillsConfigure(
+                            skills = config.commonOptions.skills,
+                            onEnableChange = onSkillEnableChange,
+                        )
+                    }
                 }
             }
         }
@@ -256,6 +315,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
 @Composable
 private fun McpBasicSettingsTab(
     draft: McpServerConfig,
+    saved: McpServerConfig,
+    status: McpStatus,
     onEdit: (McpServerConfig) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -271,6 +332,8 @@ private fun McpBasicSettingsTab(
     ) {
         McpCommonOptionsConfigure(
             config = draft,
+            saved = saved,
+            status = status,
             update = onEdit,
             modifier = Modifier.floatingToolbarVerticalNestedScroll(
                 expanded = expanded,
@@ -352,6 +415,8 @@ private fun McpFormItem(
 @Composable
 private fun McpCommonOptionsConfigure(
     config: McpServerConfig,
+    saved: McpServerConfig,
+    status: McpStatus,
     update: (McpServerConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -363,6 +428,10 @@ private fun McpCommonOptionsConfigure(
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp + PageDockClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        saved.commonOptions.serverInfo?.let { McpServerInfoGroup(it) }
+
+        McpOAuthGroup(server = saved, status = status)
+
         // 启用/禁用开关
         McpFormItem(
             label = {
@@ -675,6 +744,97 @@ private fun McpCommonOptionsConfigure(
 }
 
 @Composable
+private fun McpServerInfoGroup(info: McpServerInfo) {
+    if (info.title == null && info.description == null && info.version == null && info.websiteUrl == null) return
+    val context = LocalContext.current
+    CardGroup(title = { Text("服务器信息") }) {
+        if (info.title != null || info.description != null) {
+            item(
+                supportingContent = info.description?.takeIf { info.title != null }?.let { { Text(it) } },
+                headlineContent = { Text(info.title ?: info.description.orEmpty()) },
+            )
+        }
+        info.version?.let { version ->
+            item(
+                supportingContent = { Text(version) },
+                headlineContent = { Text(stringResource(R.string.about_page_version)) },
+            )
+        }
+        info.websiteUrl?.let { url ->
+            item(
+                onClick = { context.openUrl(url) },
+                supportingContent = { Text(url, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                headlineContent = { Text(stringResource(R.string.about_page_website)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun McpOAuthGroup(server: McpServerConfig, status: McpStatus) {
+    val mcpManager = koinInject<McpManager>()
+    val context = LocalContext.current
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    val authorizing = status == McpStatus.Authorizing
+    val needsAuthorization = status as? McpStatus.NeedsAuthorization
+    val canLogout = server.commonOptions.oauth?.isAuthorized == true && !authorizing
+    if (!authorizing && needsAuthorization == null && !canLogout) return
+
+    CardGroup(title = { Text("OAuth") }) {
+        if (authorizing) {
+            item(
+                onClick = { mcpManager.cancelAuthorization(server) },
+                leadingContent = { CardGroupIcon(HugeIcons.Cancel01) },
+                supportingContent = { Text("正在授权，请在浏览器中完成…") },
+                headlineContent = { Text("取消授权") },
+            )
+        }
+        if (needsAuthorization != null) {
+            val error = needsAuthorization.error
+            item(
+                onClick = { mcpManager.startAuthorization(server, context) },
+                leadingContent = { CardGroupIcon(HugeIcons.Login03) },
+                supportingContent = {
+                    Text(
+                        text = error?.message ?: "需要授权才能使用这个服务器",
+                        color = if (error != null) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                headlineContent = { Text(if (error != null) "重新授权" else "OAuth 授权") },
+            )
+        }
+        if (canLogout) {
+            item(
+                onClick = { showLogoutDialog = true },
+                leadingContent = {
+                    CardGroupIcon(
+                        icon = HugeIcons.Logout03,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                },
+                headlineContent = { Text(stringResource(R.string.setting_provider_page_sign_out)) },
+            )
+        }
+    }
+    RikkaConfirmDialog(
+        show = showLogoutDialog,
+        title = stringResource(R.string.setting_provider_page_sign_out),
+        confirmText = stringResource(R.string.setting_provider_page_sign_out),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            showLogoutDialog = false
+            mcpManager.clearAuthorization(server)
+        },
+        onDismiss = { showLogoutDialog = false },
+    ) {
+        Text("将删除本机保存的授权信息，之后需要重新授权才能使用这个服务器。")
+    }
+}
+
+@Composable
 private fun McpToolsConfigure(
     config: McpServerConfig,
     onToolChange: (McpTool) -> Unit,
@@ -712,7 +872,7 @@ private fun McpToolsConfigure(
  * 名字与 ChatToolFactory 注册时用的拼法一致，改名时两边要一起改。
  */
 private fun mcpToolName(config: McpServerConfig, tool: McpTool): String =
-    "mcp__${config.commonOptions.name}__${tool.name}"
+    me.rerere.rikkahub.data.ai.mcp.mcpToolName(config.commonOptions.name, tool.name)
 
 @Composable
 private fun McpToolCard(
@@ -747,7 +907,7 @@ private fun McpToolCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = tool.name,
+                    text = tool.title ?: tool.name,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
@@ -898,6 +1058,82 @@ private fun McpToolCard(
 
 /** 抽屉标题只显示工具本名，`mcp__server__` 前缀对用户没有意义。 */
 private fun mcpToolNameForDisplay(tool: McpTool): String = tool.name
+
+@Composable
+private fun McpSkillsConfigure(
+    skills: List<McpSkill>,
+    onEnableChange: (McpSkill, Boolean) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        item {
+            Text(
+                text = "技能是服务器写给模型的说明，模型可能照着它运行命令，不信任的可以关掉。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+            )
+        }
+        itemsIndexed(skills, key = { _, skill -> skill.uri }) { index, skill ->
+            McpSkillItem(
+                skill = skill,
+                shape = cardGroupItemShape(index, skills.size),
+                onEnableChange = { onEnableChange(skill, it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun McpSkillItem(
+    skill: McpSkill,
+    shape: Shape,
+    onEnableChange: (Boolean) -> Unit,
+) {
+    var expanded by rememberSaveable(skill.uri) { mutableStateOf(false) }
+    Surface(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = CustomColors.listItemColors.containerColor,
+    ) {
+        Row(
+            modifier = Modifier
+                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(text = skill.name, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(
+                    text = skill.description.trim(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (expanded) {
+                    Text(
+                        text = skill.uri,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Switch(checked = skill.enable, onCheckedChange = onEnableChange)
+        }
+    }
+}
 
 /** 收起来的卡片上也能看出这个工具被改过什么。 */
 @Composable

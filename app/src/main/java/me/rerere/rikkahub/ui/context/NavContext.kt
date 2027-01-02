@@ -13,6 +13,7 @@ enum class HomeRequest { Stats, Conversations, Profile, NewChat }
 class Navigator(
     private val backStack: MutableList<NavKey>,
     private val childHost: ChildHost? = null,
+    private val onBeforePop: () -> Unit = {},
 ) {
     /** 独立窗口只持有自己的下钻栈。 */
     interface ChildHost {
@@ -122,6 +123,7 @@ class Navigator(
     }
 
     fun popBackStack() {
+        onBeforePop()
         if (backStack.size > 1) backStack.removeLastOrNull() else childHost?.close()
     }
 }

@@ -1867,3 +1867,33 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
 - **验证**：`tools/tests` 全部 180 条通过（含更新后的 `test_chat_token_meter`）；
   Kotlin 单测 `ComposerMenuPositionTest` 更新为容器锚点与连续曲线断言。
   本机不编译，编译与单测走 CI。
+
+## 同步上游 3.5.1（2027-01-02）
+
+同步范围为 `upstream/master` 的 `52656fa1f..80c0440ae`（48 个提交）。保留 LWA 的独立包名、
+无 Firebase 构建和版本号 `409 / L.3.4.0.4`。未引入上游 README、赞助素材、指令文件及 Rust 迁移文档。
+
+- **工作区**：`WorkspaceRepository`、`WorkspaceEntity`、`WorkspaceDAO` 及 `workspace/sandbox/`
+  接入云沙箱、可选公网端口和远程终端。`RemoteTerminalTransport` 共用 SSH 和沙箱的终端通道；
+  清理时不跟随软链接，保留本地 rootfs 回滚、SSH 已存凭据校验和同步删除标记。
+  `WorkspaceReminderTransformer` 和 `WorkspaceCompletionProvider` 不为提示词或自动补全启动计费沙箱。
+- **兼容旧数据**：`AppDatabase`、`AppDatabaseFactory` 和 `Migration_48_49` 在本仓 48 版之后
+  新增可空的 `sandbox_config`、`sandbox_id`，不采用上游的 `36.json`。补迁移单测和 Android 测试；
+  本仓已入库的 Room 快照仍到 35，49 版 JSON 待 KSP 导出，不能用上游快照填补。
+  多工作区沿用 `workspaceId` / `workspaceIds`、各自的工作目录、文件夹绑定及工具运行设置，
+  不换成上游的 `extraWorkspaceIds`，也不限制只能选一个本地工作区。
+- **聊天**：`ChatInputState`、`ChatDraft`、`ChatMessage` 和 `ChatPage` 合入引用回复、从检查点创建分支
+  及工作区文件链接。引用和内联附件位置一起保存；继续用 LWA 的 Dock、消息选择和现有附件导入路径。
+  `ChatRequestFactory`、`DocumentReader`、`ChatToolFactory` 支持按需读取长附件与流式摘要；
+  保留 LWA 的音频处理、上下文投影、压缩输出检查、子代理和工具队列。
+- **审批与连接器**：`AgentLoop`、`ChatService`、`ToolApprovalReviewer` 支持快速模型审核。
+  与上游不同，`Settings.enableToolAutoApproval` 默认关闭，避免更新后改变用户的手动确认习惯。
+  `ask_user` 仍须本人回答。`McpSessionRegistry`、`SettingMcpDetailPage` 改用 mcp4k，加入连接器信息、
+  图标、授权、技能与工具标题，保留工具读写类型、回传和频率设置。Web 端同步审批状态和文案。
+- **账号、设置与显示**：`ProviderAccountManager` 和 `ProviderConfigureAccount` 采用 ChatGPT 官方登录，
+  旧凭据需重新登录；`BackupManager`、`EventsRoutes` 排除 ChatGPT 登录凭据。保留 DeepSeek 多账号和代理。
+  `SettingProviderPage` 叠加分类筛选，筛选时禁止重排。`MemorySerializer` 支持新格式与旧 LWA v1 导入。
+  同步 AnySearch、新希望、Google 工具参数过滤、OpenRouter 重试、超长 diff、WebView 和公式选择修复。
+- **本地验证**：`python3 -B -m unittest discover -s tools/tests` 通过 334 项；源码守卫覆盖分类筛选
+  期间的拖拽限制和新增沙箱页的背景色。Android 编译、JVM 测试、Lint 和 Web 类型检查需 CI；
+  迁移仪器测试需设备或模拟器。

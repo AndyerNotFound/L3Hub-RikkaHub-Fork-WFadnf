@@ -22,6 +22,7 @@ export interface ConversationConfig {
   builtInSearch?: boolean;
   mcpServers?: string[];
   workspaceId?: string | null;
+  workspaceIds?: string[];
   enabledSkills?: string[];
 }
 

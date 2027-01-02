@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.provider.ChatGPTRegistration
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.util.ImageSendEncoding
 import me.rerere.asr.ASRProviderSetting
@@ -58,6 +59,7 @@ data class Settings(
     val enableAutoTitle: Boolean = true,
     // 生成过程中发送的消息是否进入队列排队; 关闭后直接打断当前回复立即发送
     val enableMessageQueue: Boolean = true,
+    val enableToolAutoApproval: Boolean = false, // 需要审批的工具调用先由快速模型审核, 放行的直接执行
     val titlePrompt: String = DEFAULT_TITLE_PROMPT,
     val translateModeId: Uuid = Uuid.random(),
     val translatePrompt: String = DEFAULT_TRANSLATION_PROMPT,
@@ -87,6 +89,8 @@ data class Settings(
     val customCaCertificates: List<String> = emptyList(),
     // 全 APP 共用的工具并行上限（1..12，默认 4）；超出的调用排队，不报错
     val toolMaxParallel: Int = 4,
+    // 这台设备用过的 ChatGPT 客户端注册，最近用的在最后。不跟着提供商删除，否则重新添加后又要注册一个
+    val chatGPTRegistrations: List<ChatGPTRegistration> = emptyList(),
     val assistants: List<Assistant> = DEFAULT_ASSISTANTS,
     val assistantTags: List<Tag> = emptyList(),
     val searchServices: List<SearchServiceOptions> = listOf(SearchServiceOptions.DEFAULT),

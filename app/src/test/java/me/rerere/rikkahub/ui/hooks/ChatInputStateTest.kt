@@ -174,4 +174,54 @@ class ChatInputStateTest {
         state.restoreDraft(ChatDraft(text = "\uE000hello", parts = listOf(image)))
         assertEquals(listOf(UIMessagePart.Text("\uE000hello"), image), state.getContents())
     }
+
+    @Test
+    fun `quote is sent as a markdown quote before the text`() {
+        val image = UIMessagePart.Image("file:///a.png")
+        val state = ChatInputState().apply {
+            quoteText(" first line\n\nsecond line\n")
+            setMessageText("why?")
+            insertAttachments(listOf(image))
+        }
+
+        assertEquals(
+            listOf(UIMessagePart.Text("> first line\n>\n> second line\n\nwhy?"), image),
+            state.getContents(),
+        )
+
+        state.clearInput()
+        assertNull(state.quote)
+    }
+
+    @Test
+    fun `a quote alone is not a message`() {
+        val state = ChatInputState().apply { quoteText("quoted") }
+
+        assertTrue(state.isEmpty())
+        assertEquals(emptyList<UIMessagePart>(), state.getContents())
+    }
+
+    @Test
+    fun `quoting while editing goes into the edited text`() {
+        val image = UIMessagePart.Image("file:///a.png")
+        val state = editing(listOf(UIMessagePart.Text("old"), image))
+        state.quoteText("quoted")
+        state.setMessageText("new")
+
+        assertEquals(listOf(UIMessagePart.Text("> quoted\n\nnew"), image), state.getContents())
+    }
+
+    @Test
+    fun `starting to edit drops the quote and drafts keep it`() {
+        val state = ChatInputState().apply { quoteText("quoted") }
+        val draft = state.toDraft()
+        assertFalse(draft.isEmpty())
+        val decoded = JsonInstant.decodeFromString<ChatDraft>(JsonInstant.encodeToString(draft))
+        assertEquals("quoted", ChatInputState().apply { restoreDraft(decoded) }.quote)
+        assertEquals("quoted", draft.copy(editingMessageId = Uuid.random()).withoutEditing().quote)
+
+        state.editingMessage = Uuid.random()
+        state.setContents(listOf(UIMessagePart.Text("sent before")))
+        assertNull(state.quote)
+    }
 }

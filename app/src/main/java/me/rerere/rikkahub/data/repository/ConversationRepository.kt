@@ -48,6 +48,7 @@ import me.rerere.rikkahub.utils.splitSqliteMergedSurrogates
 import java.time.Instant
 import kotlin.uuid.Uuid
 
+private const val SAVE_NODES_BATCH_SIZE = 32
 private const val TAG = "ConversationRepository"
 
 // 无法确定原始列位置的旧备份只在读取时降级，不把摘要当配置，也不丢掉整条会话。
@@ -827,16 +828,20 @@ class ConversationRepository(
     }
 
     private suspend fun saveMessageNodes(conversationId: String, nodes: List<MessageNode>) {
-        val entities = nodes.mapIndexed { index, node ->
-            MessageNodeEntity(
-                id = node.id.toString(),
-                conversationId = conversationId,
-                nodeIndex = index,
-                messages = JsonInstant.encodeToString(node.messages).replaceLoneSurrogates(),
-                selectIndex = node.selectIndex
+        // 分批序列化和写入：长对话整份 JSON 可能有几十 MB，不能一次全部放在内存里
+        nodes.withIndex().chunked(SAVE_NODES_BATCH_SIZE).forEach { batch ->
+            messageNodeDAO.insertAll(
+                batch.map { (index, node) ->
+                    MessageNodeEntity(
+                        id = node.id.toString(),
+                        conversationId = conversationId,
+                        nodeIndex = index,
+                        messages = JsonInstant.encodeToString(node.messages).replaceLoneSurrogates(),
+                        selectIndex = node.selectIndex
+                    )
+                }
             )
         }
-        messageNodeDAO.insertAll(entities)
     }
 }
 

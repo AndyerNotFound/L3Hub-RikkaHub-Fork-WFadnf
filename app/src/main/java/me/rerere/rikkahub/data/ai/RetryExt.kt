@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai
 
 import me.rerere.ai.agent.RetryPolicy
+import me.rerere.ai.agent.isAdmissionTimeout
 import me.rerere.rikkahub.data.datastore.Settings
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -18,8 +19,9 @@ internal fun Settings.retryPolicy(): RetryPolicy {
         maxRetries = network.retryMaxCount.coerceIn(0, 64),
         initialDelay = network.retryIntervalSeconds.coerceIn(1, 60).seconds,
         exponentialBackoff = false,
+        delayFor = RetryPolicy.NETWORK.delayFor,
         retryOn = { error ->
-            error is IOException || errorCodes.any { error.hasStatusHint(it) }
+            error is IOException || error.isAdmissionTimeout() || errorCodes.any { error.hasStatusHint(it) }
         },
     )
 }

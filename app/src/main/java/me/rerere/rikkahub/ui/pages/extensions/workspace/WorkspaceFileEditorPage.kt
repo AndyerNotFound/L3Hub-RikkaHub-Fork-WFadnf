@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
+import me.rerere.rikkahub.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -28,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -55,6 +56,7 @@ fun WorkspaceFileEditorPage(
 ) {
     val repository = koinInject<WorkspaceRepository>()
     val toaster = LocalToaster.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val editable = area == WorkspaceStorageArea.FILES
     val fileName = path.substringAfterLast('/').ifBlank { path }
@@ -66,7 +68,7 @@ fun WorkspaceFileEditorPage(
     // 内容本就由下方 LaunchedEffect 从磁盘加载, 无需 saveable.
     val textState = remember(id, area, path) { TextFieldState() }
     var loading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf<WorkspaceError?>(null) }
     var saving by remember { mutableStateOf(false) }
     val loadFailedMessage = stringResource(R.string.workspace_file_editor_load_failed)
     val savedMessage = stringResource(R.string.workspace_file_editor_saved)
@@ -81,7 +83,7 @@ fun WorkspaceFileEditorPage(
             textState.setTextAndPlaceCursorAtEnd(content)
             loading = false
         }.onFailure {
-            loadError = it.message ?: loadFailedMessage
+            loadError = it.toWorkspaceError(R.string.workspace_detail_open_source_failed)
             loading = false
         }
     }
@@ -119,7 +121,8 @@ fun WorkspaceFileEditorPage(
                                     }.onSuccess {
                                         toaster.show(savedMessage, type = ToastType.Success)
                                     }.onFailure {
-                                        toaster.show(it.message ?: saveFailedMessage, type = ToastType.Error)
+                                        val error = it.toWorkspaceError(R.string.workspace_ssh_editor_save_failed)
+                                        toaster.show(error.text(context), type = ToastType.Error)
                                     }
                                     saving = false
                                 }
@@ -152,7 +155,7 @@ fun WorkspaceFileEditorPage(
                     .padding(16.dp),
             ) {
                 Text(
-                    text = loadError ?: "",
+                    text = loadError?.text().orEmpty(),
                     color = MaterialTheme.colorScheme.error,
                 )
             }

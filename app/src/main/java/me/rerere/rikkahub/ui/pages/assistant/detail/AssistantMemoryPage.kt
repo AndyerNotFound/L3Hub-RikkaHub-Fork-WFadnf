@@ -105,6 +105,14 @@ import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import android.content.Context
+import me.rerere.rikkahub.data.export.MemorySerializer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.ui.toast.ToastType
+import java.time.LocalDate
 
 // 记忆文件放第一页：从侧边栏的整理入口进来时能直接看到整理状态
 private enum class MemoryTab(
@@ -134,74 +142,57 @@ fun AssistantMemoryPage(id: String, embedded: Boolean = false) {
     val pagerState = rememberPagerState { MemoryTab.entries.size }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val memoryRepository: MemoryRepository = koinInject()
+    val toaster = LocalToaster.current
 
-    // 导出整个记忆库为 JSON；导入时按 path 覆盖同名文件、其余新增
-    val exportMemory = rememberLauncherForActivityResult(
+    val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             runCatching {
-                val files = memoryRepository.getFiles(vm.memoryId)
-                val json = buildJsonObject {
-                    put("version", 1)
-                    put("memoryId", vm.memoryId)
-                    putJsonArray("files") {
-                        files.forEach { file ->
-                            addJsonObject {
-                                put("path", file.path)
-                                put("content", file.content)
-                            }
-                        }
-                    }
+                withContext(Dispatchers.IO) {
+                    val json = MemorySerializer.exportToJson(vm.getMemoriesForExport())
+                    val output = context.contentResolver.openOutputStream(uri) ?: error("Cannot open $uri")
+                    output.use { it.write(json.toByteArray()) }
                 }
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    output.write(json.toString().toByteArray())
-                } ?: error("cannot open output stream")
             }.onSuccess {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.memory_export_done),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                toaster.show(
+                    context.getString(R.string.assistant_page_memory_export_success),
+                    type = ToastType.Success,
+                )
             }.onFailure {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.memory_export_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                if (it is CancellationException) throw it
+                toaster.show(
+                    context.getString(R.string.chat_page_export_failed, it.message.orEmpty()),
+                    type = ToastType.Error,
+                )
             }
         }
     }
-    val importMemory = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("cannot open input stream")
-                val files = Json.parseToJsonElement(text).jsonObject["files"]?.jsonArray
-                    ?: error("missing files array")
-                files.forEach { element ->
-                    val obj = element.jsonObject
-                    val path = obj["path"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-                    val content = obj["content"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-                    memoryRepository.writeFile(vm.memoryId, path, content)
+                withContext(Dispatchers.IO) {
+                    vm.importMemories(MemorySerializer.import(context, uri).getOrThrow())
                 }
-            }.onSuccess {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.memory_import_done),
-                    Toast.LENGTH_SHORT,
-                ).show()
+            }.onSuccess { result ->
+                toaster.show(
+                    context.getString(
+                        R.string.assistant_page_memory_import_result,
+                        result.added,
+                        result.updated,
+                        result.unchanged,
+                        result.skipped,
+                    ),
+                    type = ToastType.Success,
+                )
             }.onFailure {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.memory_import_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                if (it is CancellationException) throw it
+                toaster.show(
+                    context.getString(R.string.export_import_failed, it.message.orEmpty()),
+                    type = ToastType.Error,
+                )
             }
         }
     }
@@ -209,13 +200,13 @@ fun AssistantMemoryPage(id: String, embedded: Boolean = false) {
     val actions: @Composable RowScope.() -> Unit = {
         if (MemoryTab.entries[pagerState.currentPage] == MemoryTab.FILES) {
             IconButton(onClick = {
-                exportMemory.launch(
-                    "memory-${assistant.name.ifBlank { "assistant" }}-${System.currentTimeMillis()}.json"
+                exportLauncher.launch(
+                    memoryExportFileName(context, assistant)
                 )
             }) {
                 Icon(HugeIcons.ArrowDown01, contentDescription = stringResource(R.string.memory_export))
             }
-            IconButton(onClick = { importMemory.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+            IconButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
                 Icon(HugeIcons.ArrowUp01, contentDescription = stringResource(R.string.memory_import))
             }
             IconButton(onClick = { navController.navigate(Screen.MemoryFile(vm.memoryId, null)) }) {
@@ -305,6 +296,15 @@ fun AssistantMemoryPage(id: String, embedded: Boolean = false) {
             false,
         )
     }
+}
+
+private fun memoryExportFileName(context: Context, assistant: Assistant): String {
+    val owner = if (assistant.useGlobalMemory) {
+        "global"
+    } else {
+        assistant.name.ifBlank { context.getString(R.string.assistant_page_default_assistant) }
+    }
+    return "memory_${owner.replace(Regex("""[\\/:*?"<>|]"""), "_")}_${LocalDate.now()}.json"
 }
 
 @Composable

@@ -233,6 +233,7 @@ internal fun ChatList(
     onContinue: ((UIMessage) -> Unit)? = null,
     onEdit: (UIMessage) -> Unit = {},
     onForkMessage: (UIMessage) -> Unit = {},
+    onQuote: (String) -> Unit = {},
     onDelete: (UIMessage) -> Unit = {},
     onUpdateMessage: (MessageNode) -> Unit = {},
     onClickSuggestion: (String) -> Unit = {},
@@ -301,6 +302,7 @@ internal fun ChatList(
                     onContinue = onContinue,
                     onEdit = onEdit.takeUnless { archived },
                     onForkMessage = onForkMessage.takeUnless { archived },
+                    onQuote = onQuote.takeUnless { archived },
                     onDelete = onDelete.takeUnless { archived },
                     onUpdateMessage = { node ->
                         if (archivePreview != null) {
@@ -403,6 +405,7 @@ private fun ChatListNormal(
     onContinue: ((UIMessage) -> Unit)?,
     onEdit: ((UIMessage) -> Unit)?,
     onForkMessage: ((UIMessage) -> Unit)?,
+    onQuote: ((String) -> Unit)?,
     onDelete: ((UIMessage) -> Unit)?,
     onUpdateMessage: (MessageNode) -> Unit,
     onClickSuggestion: (String) -> Unit,
@@ -724,6 +727,8 @@ private fun ChatListNormal(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     ChatMessage(
                                         node = shownNode,
+                                        firstMessage = index == 0,
+                                        onQuote = onQuote.takeUnless { selectionState.selecting },
                                         // 确认导出后集合仍保留；退出多选就应立即恢复角色描边。
                                         selected = selectionState.selecting && node.id in selectedItems,
                                         avatarNavigationEnabled = !selectionState.selecting,

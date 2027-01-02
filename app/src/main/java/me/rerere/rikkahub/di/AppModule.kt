@@ -8,6 +8,7 @@ import me.rerere.rikkahub.data.ai.heartbeat.HeartbeatScheduler
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
+import me.rerere.rikkahub.data.files.DocumentReader
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.ChatFloatingTracker
@@ -24,6 +25,7 @@ import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.rikkahub.web.WebServerManager
 import me.rerere.tts.provider.TTSManager
 import org.koin.dsl.module
+import android.content.Context
 
 val appModule = module {
     single<Json> { JsonInstant }
@@ -111,6 +113,8 @@ val appModule = module {
         )
     }
 
+    single { DocumentReader(cacheDir = get<Context>().cacheDir) }
+
     single {
         ChatToolFactory(
             context = get(),
@@ -122,6 +126,7 @@ val appModule = module {
             workspaceRepository = get(),
             backgroundShellManager = get(),
             toolOutputStore = get(),
+            documentReader = get(),
         )
     }
 
@@ -147,6 +152,7 @@ val appModule = module {
             templateTransformer = get(),
             workspaceRepository = get(),
             agentScheduler = get(),
+            documentReader = get(),
         )
     }
 
@@ -161,6 +167,7 @@ val appModule = module {
             memoryConsolidationScheduler = get(),
             translationHandler = get(),
             metaGenerator = get(),
+            toolApprovalReviewer = get(),
             mcpManager = get(),
             filesManager = get(),
             folderRepository = get(),

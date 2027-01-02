@@ -33,6 +33,7 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.migration.RetiredFeatureSettings
 import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
+import me.rerere.rikkahub.data.datastore.withoutChatGPTCredentials
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
@@ -88,7 +89,7 @@ class BackupManager(
      * 整体带上最省事，也与恢复端的解析沿用同一套格式。
      */
     suspend fun settingsJson(): String {
-        val settings = settingsStore.awaitLoaded()
+        val settings = settingsStore.awaitLoaded().withoutChatGPTCredentials()
         return json.encodeSettings(
             settings = settings,
             launchCount = settingsStore.launchCountFlow.first(),

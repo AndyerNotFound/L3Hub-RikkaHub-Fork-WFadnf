@@ -4,6 +4,8 @@ import kotlinx.coroutines.test.runTest
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.workspace.AGENT_MD_OVERRIDE_PATH
 import me.rerere.rikkahub.data.workspace.AgentMdSource
+import me.rerere.rikkahub.data.model.SandboxService
+import me.rerere.rikkahub.data.model.SandboxWorkspaceSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,6 +62,33 @@ class WorkspaceReminderTransformerTest {
         val editable = enabled.copy(agentMdAllowEdit = true)
         assertFalse(buildAgentMdPrompt(editable, source, emptySet()).contains(AGENT_MD_OVERRIDE_PATH))
         assertTrue(buildAgentMdPrompt(editable, source, tools).contains(AGENT_MD_OVERRIDE_PATH))
+    }
+
+    @Test
+    fun `sandbox links are only offered with public access`() {
+        val settings = SandboxWorkspaceSettings(
+            service = SandboxService.CUSTOM,
+            apiUrl = "https://api.example.com",
+            domain = "example.com",
+            template = "base",
+            workspaceDir = "/home/user",
+        )
+        assertTrue(!sandboxPortsLine(settings).contains("https://"))
+
+        assertTrue(sandboxPortsLine(settings.copy(publicAccess = true)).contains("https://<port>-<sandbox host>"))
+    }
+
+    @Test
+    fun `file links are only offered where the app can open them`() {
+        val local = fileLinksLine("/workspace", canOpen = true, showsImages = true)
+        assertTrue(local.contains("](/workspace/report.html)"))
+        assertTrue(local.contains("![description](/workspace/chart.png)"))
+
+        val remote = fileLinksLine("/home/user", canOpen = true, showsImages = false)
+        assertTrue(remote.contains("](/home/user/report.html)"))
+        assertTrue(!remote.contains("!["))
+
+        assertTrue(!fileLinksLine("/home/user", canOpen = false, showsImages = false).contains("]("))
     }
 
     @Test

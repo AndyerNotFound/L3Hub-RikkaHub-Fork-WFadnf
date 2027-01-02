@@ -28,6 +28,10 @@ class ChatInputState {
 
     var editingMessage by mutableStateOf<Uuid?>(null)
 
+    /** 要引用回复的文字，显示在输入框上方；[getContents] 时作为 Markdown 引用块拼在正文前面 */
+    var quote by mutableStateOf<String?>(null)
+        private set
+
     /** 编辑中的消息允许改思考内容时不为 null，见 [setContents] */
     var editingReasoning by mutableStateOf<TextFieldState?>(null)
         private set
@@ -38,6 +42,7 @@ class ChatInputState {
         requestGuidanceFocus = false
         textContent.setTextAndPlaceCursorAtEnd("")
         markers = emptyMap()
+        quote = null
         editingMessage = null
         editingReasoning = null
         editingParts = null
@@ -50,6 +55,14 @@ class ChatInputState {
     }
 
     fun isEditing() = editingMessage != null
+
+    fun quoteText(text: String) {
+        quote = text.trim().ifEmpty { null }
+    }
+
+    fun clearQuote() {
+        quote = null
+    }
 
     /** 退出编辑，保留输入的文字和新加的附件；原消息的附件仍归原消息 */
     fun exitEditing() {
@@ -79,6 +92,7 @@ class ChatInputState {
             text = text,
             parts = parts,
             partOffsets = offsets,
+            quote = quote,
             editingMessageId = editingMessage,
             editingParts = editingParts.takeIf { editingMessage != null },
             editingReasoning = editingReasoning?.text?.toString(),
@@ -86,6 +100,7 @@ class ChatInputState {
     }
 
     fun restoreDraft(draft: ChatDraft) {
+        quote = draft.quote
         markers = emptyMap()
         // Legacy editing drafts also carried tool calls and signed reasoning in parts.
         val tokens = register(draft.parts.filter { it.attachmentUrlOrNull() != null }, draft.text)
@@ -122,6 +137,7 @@ class ChatInputState {
     }
 
     fun setContents(contents: List<UIMessagePart>) {
+        quote = null
         val reasoning = contents.editableReasoningOrNull()
         // Keep signed reasoning and tool calls outside the editable buffer.
         val complex = contents.any { it !is UIMessagePart.Text && it.attachmentUrlOrNull() == null }
@@ -147,6 +163,7 @@ class ChatInputState {
 
     fun getContents(): List<UIMessagePart> {
         val draft = toDraft()
+        val quoteBlock = quote?.takeUnless { isEmpty() }?.toMarkdownQuote()
         val parts = buildList<UIMessagePart> {
             var last = 0
             draft.parts.forEachIndexed { index, part ->
@@ -157,6 +174,14 @@ class ChatInputState {
             }
             val tail = draft.text.substring(last)
             if (tail.isNotEmpty() && (isNotEmpty() || tail.isNotBlank())) add(UIMessagePart.Text(tail))
+            if (quoteBlock != null) {
+                val first = firstOrNull()
+                if (first is UIMessagePart.Text) {
+                    this[0] = first.copy(text = "$quoteBlock\n\n${first.text}")
+                } else {
+                    add(0, UIMessagePart.Text(quoteBlock))
+                }
+            }
         }
         val original = editingParts ?: return parts
         if (original.all { it is UIMessagePart.Text || it.attachmentUrlOrNull() != null }) return parts
@@ -237,6 +262,9 @@ class ChatInputState {
         val reasoning = filterIsInstance<UIMessagePart.Reasoning>().singleOrNull() ?: return null
         return reasoning.takeIf { it.metadata.isNullOrEmpty() }
     }
+
+    private fun String.toMarkdownQuote(): String =
+        lines().joinToString("\n") { if (it.isBlank()) ">" else "> $it" }
 
     private fun UIMessagePart.attachmentUrlOrNull(): String? {
         return when (this) {
