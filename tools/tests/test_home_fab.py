@@ -86,9 +86,10 @@ class HomeFabTest(unittest.TestCase):
         self.assertIn("sides = emptyList(),", floating)
         self.assertIn("val home = (bar?.content as? FloatingBarContent.HomeNavigation)?.dock", host)
         self.assertIn("fabClearance = HomeDockClearance", HOME.read_text())
-        self.assertIn("if (embedded) HomeDockTabsClearance else PageDockClearance", (HOME_DIR / "ProfilePage.kt").read_text())
+        self.assertIn("if (embedded) HomeDockTabsClearance else 0.dp", (HOME_DIR / "ProfilePage.kt").read_text())
         stats = (HOME_DIR.parent / "stats/StatsPage.kt").read_text()
         self.assertEqual(stats.count("fabClearance = HomeDockClearance"), 1)
+        self.assertEqual(stats.count("fabClearance = PageDockClearance"), 1)
 
     def test_dock_primary_tabs_and_action_transitions(self):
         dock = (HOME_DIR.parents[1] / "components/dock/HomeDock.kt").read_text()
@@ -102,9 +103,9 @@ class HomeFabTest(unittest.TestCase):
         icon, label = actions.split("targetState = action.label")
         self.assertIn("targetState = action.icon to action.color", icon)
         self.assertIn("primary -> colors.onPrimary", icon)
-        self.assertIn("Icon(icon, null, Modifier.size(22.dp), tint = content)", icon)
+        self.assertIn("Icon(icon, null, Modifier.size(DockDimensions.IconSize), tint = content)", icon)
         self.assertIn("transitionSpec = { fade }", icon)
-        self.assertIn("modifier = Modifier.weight(1f)", label)
+        self.assertIn("modifier = Modifier.weight(1f, fill = false)", label)
         self.assertIn("slideInVertically(slide) { it }", label)
         self.assertIn("slideOutVertically(slide) { -it }", label)
 

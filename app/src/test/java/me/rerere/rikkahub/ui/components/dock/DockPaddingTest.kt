@@ -31,6 +31,20 @@ class FabPaddingTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun `a page without a dock only reserves the system inset`() {
+        compose.setContent {
+            DockScaffold(
+                modifier = Modifier.height(224.dp).testTag("page"),
+                contentWindowInsets = WindowInsets(bottom = 12.dp),
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding).testTag("content"))
+            }
+        }
+        fun bottom(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.bottom
+        assertEquals(with(compose.density) { 12.dp.toPx() }, bottom("page") - bottom("content"), 1f)
+    }
+
+    @Test
     fun `viewport keeps real insets and only the last row clears the FAB`() {
         val inset = 12.dp
         val clearance = mutableStateOf(FabStripHeight)

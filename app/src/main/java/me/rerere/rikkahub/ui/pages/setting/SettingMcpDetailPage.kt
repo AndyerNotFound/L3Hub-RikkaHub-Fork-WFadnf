@@ -91,7 +91,6 @@ import me.rerere.rikkahub.data.model.ToolRuntimeSetting
 import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.ai.mcp.McpTool
 import me.rerere.rikkahub.data.ai.mcp.McpToolType
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.data.ai.mcp.McpServerInfo
 import me.rerere.rikkahub.data.ai.mcp.McpSkill
 import me.rerere.rikkahub.data.ai.mcp.McpStatus
@@ -347,7 +346,7 @@ private fun McpBasicSettingsTab(
             visible = !WindowInsets.isImeVisible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -(ScreenOffset + PageDockClearance)),
+                .offset(y = -ScreenOffset),
             enter = rememberScaleFadeEnter(),
             exit = rememberScaleFadeExit(),
         ) {
@@ -425,7 +424,7 @@ private fun McpCommonOptionsConfigure(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp + PageDockClearance),
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         saved.commonOptions.serverInfo?.let { McpServerInfoGroup(it) }
@@ -844,7 +843,7 @@ private fun McpToolsConfigure(
     val mcpManager = koinInject<McpManager>()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + PageDockClearance),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

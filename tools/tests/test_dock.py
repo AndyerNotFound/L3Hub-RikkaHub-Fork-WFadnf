@@ -65,9 +65,17 @@ class DockHostTest(unittest.TestCase):
                 self.assertRegex(source, r"\bScaffold\s*[({]", page)
         self.assertNotIn("FabStripHeight", ROUTE.read_text(encoding="utf-8"))
         chat = (PAGES / "chat/ChatPage.kt").read_text(encoding="utf-8")
-        self.assertIn("fabClearance = if (hasComposerBar || showPreviewDock) 0.dp else PageDockClearance", chat)
-        general = (PAGES / "setting/SettingPreferencesGeneralPage.kt").read_text(encoding="utf-8")
-        self.assertIn("fabClearance = 0.dp", general)
+        self.assertIn("fabClearance: Dp = 0.dp", scaffold)
+        self.assertNotIn("fabClearance =", chat)
+        self.assertIn("+ PageDockClearance", chat.split("val browsePadding =", 1)[1])
+        for page in PAGES.rglob("*.kt"):
+            source = page.read_text(encoding="utf-8")
+            if "ProvidePageDock(" in source or page.name == "SettingProviderModels.kt":
+                self.assertIn("PageDockClearance", source, page)
+            else:
+                self.assertNotIn("PageDockClearance", source, page)
+        skill = (PAGES / "extensions/skills/SkillDetailPage.kt").read_text()
+        self.assertIn("fabClearance = if (readOnly) 0.dp else PageDockClearance", skill)
 
     def test_preview_and_translation_use_fixed_page_actions(self):
         for page in PAGES.rglob("*.kt"):
@@ -83,6 +91,7 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("if (translating) vm.cancelTranslation() else if (canTranslate) vm.translate()", dock)
         self.assertIn("avoidIme = true", dock)
         self.assertNotIn("HorizontalFloatingToolbar", translator)
+        self.assertIn(".imePadding()", translator)
         self.assertIn("bottom = PageDockClearance", translator)
         self.assertIn("1 -> listOf(sides[0], primary)", APP_FAB.read_text())
         row = APP_FAB.with_name("HomeDock.kt").read_text()
@@ -107,9 +116,9 @@ class DockHostTest(unittest.TestCase):
         for name in ("Basic", "LocalTool", "Prompt", "Request"):
             form = (PAGES / f"assistant/detail/Assistant{name}Page.kt").read_text(encoding="utf-8")
             self.assertIn("innerPadding = innerPadding.viewport", form)
-            self.assertLess(form.index(".verticalScroll("), form.index("bottom = 16.dp + PageDockClearance"))
+            self.assertLess(form.index(".verticalScroll("), form.index(".padding(bottom = 16.dp)"))
 
-    def test_chat_slot_and_bottom_bars_use_the_same_strip_height(self):
+    def test_chat_slot_is_independent_of_system_and_selection_bars(self):
         anchor = APP_FAB.with_name("DockAnchor.kt").read_text(encoding="utf-8")
         self.assertIn("(FabStripHeight - 8.dp).toPx()", anchor)
         slot = anchor.split("fun slot(): Modifier", 1)[1].split("internal data class FabDock", 1)[0]
@@ -117,9 +126,11 @@ class DockHostTest(unittest.TestCase):
         self.assertNotIn("wheelActive", slot)
         self.assertIn("Spacer(Modifier.width(ChatFabSize).then(anchor.slot()))", anchor)
         history = (PAGES / "history/HistoryPage.kt").read_text(encoding="utf-8")
-        self.assertIn("Box(Modifier.padding(bottom = PageDockClearance))", history)
+        self.assertIn("HistorySelectionBar(", history)
+        self.assertIn(".navigationBarsPadding()", history)
+        self.assertNotIn("PageDockClearance", history)
         imggen = (PAGES / "imggen/LegacyImageHistoryPage.kt").read_text(encoding="utf-8")
-        self.assertIn("Box(Modifier.padding(bottom = PageDockClearance))", imggen)
+        self.assertNotIn("bottomBar =", imggen)
         stats = (PAGES / "stats/StatsPage.kt").read_text(encoding="utf-8")
         self.assertIn("bottomInset: Dp = 0.dp", stats)
         self.assertIn("Spacer(Modifier.height(bottomInset))", stats)
@@ -136,6 +147,29 @@ class DockHostTest(unittest.TestCase):
             self.assertNotIn("bottom = 96.dp", (PAGES / name).read_text(encoding="utf-8"), name)
         skills = (PAGES / "extensions/skills/SkillsPage.kt").read_text(encoding="utf-8")
         self.assertNotIn("16.dp + 72.dp", skills)
+
+    def test_chat_home_and_page_docks_share_compact_geometry(self):
+        dimensions = APP_FAB.read_text().split("internal object DockDimensions {", 1)[1].split("}", 1)[0]
+        for value in ("ButtonSize = 36.dp", "IconSize = 24.dp", "Margin = 4.dp",
+                      "Height = ButtonSize + Margin * 2", "CornerRadius = Height / 2",
+                      "ButtonRadius = CornerRadius - Margin", "CompactInset = 32.dp", "ExpandedInset = 8.dp"):
+            self.assertIn(value, dimensions)
+        host = APP_FAB.with_name("DockHost.kt").read_text()
+        self.assertIn("docked -> DockDimensions.CornerRadius", host)
+        self.assertIn("if (imeBottom > 0) DockDimensions.ExpandedInset else DockDimensions.CompactInset", host)
+        self.assertIn("maxOf(navBottom, imeBottom)", host)
+        self.assertIn("safe.getLeft(density, direction) + inset", host)
+        self.assertIn("safe.getRight(density, direction) - inset", host)
+        self.assertIn("(bottom - inset)", host)
+        row = APP_FAB.with_name("HomeDock.kt").read_text()
+        self.assertIn("RowHeight = DockDimensions.ButtonSize", row)
+        self.assertIn("Gap = DockDimensions.Margin", row)
+        self.assertEqual(2, row.count(".padding(DockDimensions.Margin)"))
+        self.assertIn(".clip(RoundedCornerShape(DockDimensions.ButtonRadius))", row)
+        self.assertIn("Arrangement.spacedBy(Gap)", row)
+        self.assertIn("PageDockClearance = DockDimensions.CompactInset + DockDimensions.Height + 8.dp", row)
+        self.assertIn("HomeDockClearance = HomeDockTabsClearance + RowHeight + Gap", row)
+        self.assertIn("HomeDockShift = (RowHeight + Gap) / 2", row)
 
     def test_expanded_dock_handoff_uses_last_placed_surface(self):
         host = APP_FAB.with_name("DockHost.kt").read_text()
@@ -167,10 +201,10 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("val left = composerLeftButtonsWidth(unit, hasReasoning)", row)
         self.assertIn("modelBase + spare * progress, false, true,", row)
         fields = (APP_FAB.parents[1] / "ai/ChatInputFields.kt").read_text()
-        self.assertIn("CompactComposerHeight = 44.dp", row)
-        self.assertIn("ComposerButtonSize = 36.dp", row)
-        self.assertIn("ComposerButtonIconSize = 24.dp", row)
-        self.assertIn("ComposerButtonMargin = 4.dp", row)
+        self.assertIn("CompactComposerHeight = DockDimensions.Height", row)
+        self.assertIn("ComposerButtonSize = DockDimensions.ButtonSize", row)
+        self.assertIn("ComposerButtonIconSize = DockDimensions.IconSize", row)
+        self.assertIn("ComposerButtonMargin = DockDimensions.Margin", row)
         self.assertIn("else -> Color.Transparent", row)
         self.assertIn("primary -> if (stop) colors.error else colors.primary", row)
         self.assertIn(".background(background)", row)
@@ -182,8 +216,8 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("Spacer(Modifier.width(ComposerButtonMargin * recordingSlot))", row)
         chat = (APP_FAB.parents[1] / "ai/ChatInput.kt").read_text()
         self.assertIn("Box(Modifier.padding(horizontal = ComposerButtonMargin))", chat)
-        self.assertIn("ComposerCornerRadius = 22.dp", row)
-        self.assertIn("ComposerCornerRadius - ComposerButtonMargin", row)
+        self.assertIn("ComposerCornerRadius = DockDimensions.CornerRadius", row)
+        self.assertIn("DockDimensions.ButtonRadius", row)
         self.assertIn(".width(width).height(ComposerButtonSize)", row)
         self.assertIn(".height(ComposerButtonSize)", row)
         self.assertNotIn("LocalJoinedActionHeight", row)
@@ -222,7 +256,8 @@ class DockHostTest(unittest.TestCase):
         import re
         launcher = (APP / "ui/activity/FabPageActivity.kt").read_text()
         pages = set(re.findall(r"Screen\.(\w+)", launcher))
-        for path in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt", ROUTE):
+        self.assertNotIn("openFromFab(Screen.", ROUTE.read_text())
+        for path in (PAGES / "home/HomePage.kt", PAGES / "chat/ChatPage.kt"):
             source = path.read_text()
             if path.name == "ChatPage.kt":
                 source = source.split("onFloatingBarItemClick =", 1)[1].split("modifier = modifier,", 1)[0]
@@ -308,11 +343,14 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("ProvideDock(", home)
         self.assertIn("FloatingBarContent.HomeNavigation(", home)
 
-    def test_general_preferences_omits_generic_fab_but_provider_detail_keeps_its_own(self):
+    def test_only_explicit_page_actions_get_a_dock(self):
         route = ROUTE.read_text(encoding="utf-8")
-        self.assertIn("route != Screen.SettingPreferencesGeneral", route)
-        self.assertNotIn("route != Screen.SettingPreferencesUI", route)
-        self.assertIn("fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }", route)
+        dock = APP_FAB.read_text(encoding="utf-8")
+        self.assertNotIn("fallbackFab", route)
+        self.assertNotIn("presentFallback", route + dock)
+        self.assertNotIn("PageDockSpec(", route)
+        self.assertIn("get() = route()?.let { claims[it] }", dock)
+        self.assertIn("LocalFabLauncher provides openFromFab", route)
         provider = (PAGES / "setting/SettingProviderDetailPage.kt").read_text(encoding="utf-8")
         self.assertIn("ProvidePageDock(", provider)
 

@@ -100,5 +100,5 @@ class DockComposer(
     // 单行输入栏与展开编辑器都占用整块停靠区，只有前者接收轮盘手势。
     val compact: Boolean = false,
     val overlay: @Composable () -> Unit = {},
-    val cornerRadius: Dp = 32.dp,
+    val cornerRadius: Dp = DockDimensions.CornerRadius,
 )

@@ -61,6 +61,50 @@ class HomeDockTest {
         .fetchSemanticsNode().boundsInRoot
 
     @Test
+    fun twoRowsCollapseToTheSameHeightAsTheCompactComposer() {
+        mount()
+        val body = bounds(DOCK_TAG)
+        val primary = bounds("home_primary")
+        val tab = bounds("home_tab_1")
+        assertEquals(84f, body.height, 1f)
+        assertEquals(36f, primary.height, 1f)
+        assertEquals(36f, tab.height, 1f)
+        assertEquals(4f, primary.top - body.top, 1f)
+        assertEquals(4f, tab.top - primary.bottom, 1f)
+        assertEquals(4f, body.bottom - tab.bottom, 1f)
+        compose.runOnIdle { hidden.value = true }
+        val collapsed = bounds(DOCK_TAG)
+        assertEquals(44f, collapsed.height, 1f)
+        assertEquals(body.bottom, collapsed.bottom, 1f)
+        assertEquals(tab, bounds("home_tab_1"))
+    }
+
+    @Test
+    fun pageActionsShareTheCompactInsetAndKeepBothTargets() {
+        val state = DockState()
+        fun item(name: String) = DockAction(HugeIcons.BubbleChat, name, Color.Blue) { clicks += name }
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides false) {
+                    Box(Modifier.fillMaxSize()) {
+                        ProvidePageDock(primary = item("translate"), sides = listOf(item("language")))
+                        DockHost(state)
+                    }
+                }
+            }
+        }
+        val body = bounds(DOCK_TAG)
+        val primary = bounds("page_primary")
+        assertEquals(32f, body.left, 1f)
+        assertEquals(44f, body.height, 1f)
+        assertEquals(36f, primary.height, 1f)
+        assertEquals(4f, body.right - primary.right, 1f)
+        compose.onNodeWithContentDescription("language").performClick()
+        compose.onNodeWithTag("page_primary").performClick()
+        assertEquals(listOf("language", "translate"), clicks)
+    }
+
+    @Test
     fun shortcutsAndTabsStayInPlaceWhenPrimaryActionChangesOrCollapses() {
         mount()
         val before = List(3) { bounds("home_tab_$it") }

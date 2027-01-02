@@ -50,7 +50,6 @@ import me.rerere.hugeicons.stroke.FileZip
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
@@ -193,7 +192,7 @@ internal fun RemoteBackupLayout(
                 .verticalScroll(rememberScrollState())
                 // 底部留出悬浮工具栏的位置；横向 16dp 对齐上游，CardGroup 不带外距
                 .padding(horizontal = 16.dp)
-                .padding(top = 16.dp, bottom = 128.dp + PageDockClearance),
+                .padding(top = 16.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
@@ -203,7 +202,7 @@ internal fun RemoteBackupLayout(
             visible = !WindowInsets.isImeVisible,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -(ScreenOffset + PageDockClearance)),
+                .offset(y = -ScreenOffset),
             enter = rememberScaleFadeEnter(),
             exit = rememberScaleFadeExit(),
         ) {

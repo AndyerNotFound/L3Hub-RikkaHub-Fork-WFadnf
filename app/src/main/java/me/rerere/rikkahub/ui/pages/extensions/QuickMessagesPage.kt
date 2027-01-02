@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.SettingsItemSurface
@@ -77,6 +78,7 @@ fun QuickMessagesPage(vm: QuickMessagesVM = koinViewModel()) {
     )
 
     Scaffold(
+        fabClearance = PageDockClearance,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.assistant_page_quick_messages)) },

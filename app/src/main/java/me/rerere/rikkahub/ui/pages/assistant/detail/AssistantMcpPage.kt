@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -76,7 +75,7 @@ fun AssistantMcpPage(id: String, embedded: Boolean = false) {
     }
 
     if (embedded) {
-        content(PaddingValues(top = 8.dp, bottom = PageDockClearance))
+        content(PaddingValues(top = 8.dp))
         return
     }
 

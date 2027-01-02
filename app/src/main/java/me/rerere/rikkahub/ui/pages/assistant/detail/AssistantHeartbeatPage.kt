@@ -14,7 +14,6 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -181,7 +180,7 @@ fun AssistantHeartbeatPage(id: String, embedded: Boolean = false) {
     }
 
     if (embedded) {
-        content(PaddingValues(top = 8.dp, bottom = 16.dp + PageDockClearance))
+        content(PaddingValues(top = 8.dp, bottom = 16.dp))
         return
     }
 

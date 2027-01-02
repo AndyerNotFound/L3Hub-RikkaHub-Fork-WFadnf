@@ -85,21 +85,6 @@ import me.rerere.rikkahub.ui.activity.AppLockScreen
 import me.rerere.rikkahub.ui.activity.LocalFabLauncher
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.activity.rememberFabLauncher
-import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Brain02
-import me.rerere.hugeicons.stroke.BubbleChat
-import me.rerere.hugeicons.stroke.ChartColumn
-import me.rerere.hugeicons.stroke.ImageToVideo
-import me.rerere.hugeicons.stroke.LanguageCircle
-import me.rerere.hugeicons.stroke.MessageAdd01
-import me.rerere.hugeicons.stroke.Search01
-import me.rerere.hugeicons.stroke.UserCircle
-import me.rerere.rikkahub.ui.components.dock.DockActionSpec
-import me.rerere.rikkahub.ui.components.dock.DockAction
-import me.rerere.rikkahub.ui.components.dock.FloatingBarContent
-import me.rerere.rikkahub.ui.components.dock.FloatingBarSpec
-import me.rerere.rikkahub.ui.components.dock.PageDockSpec
-import me.rerere.rikkahub.ui.components.dock.SpectrumColors
 import me.rerere.rikkahub.ui.components.dock.DockHost
 import me.rerere.rikkahub.ui.components.dock.DockState
 import me.rerere.rikkahub.ui.components.dock.LocalDock
@@ -112,7 +97,6 @@ import me.rerere.rikkahub.ui.components.ui.LocalActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.actionMenuBackdrop
 import me.rerere.rikkahub.ui.components.ui.rememberActionMenuHost
 import me.rerere.rikkahub.ui.components.ui.TTSController
-import me.rerere.rikkahub.ui.context.HomeRequest
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -152,9 +136,6 @@ fun conversationIntent(context: Context, conversationId: String): Intent =
         flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         putExtra(EXTRA_CONVERSATION_ID, conversationId)
     }
-
-internal fun shouldShowGenericFallbackFab(route: NavKey?): Boolean =
-    route != Screen.SettingPreferencesGeneral
 
 internal fun routeNavEntry(screen: Screen, metadata: Map<String, Any>): NavEntry<NavKey> {
     if (screen is Screen.Chat) {
@@ -511,49 +492,7 @@ open class RouteActivity : ComponentActivity() {
         val routeMotion = rememberRouteMotionSpecs()
         val settingsPagePushOffset = rememberSettingsPagePushSpec()
         val appFab = remember(backStack) { DockState { backStack.lastOrNull() } }
-        val destinationNow = backStack.lastOrNull()
         val openFromFab = rememberFabLauncher(navigator)
-
-        val fallbackFab = FloatingBarSpec(
-            DockActionSpec(
-                icon = HugeIcons.MessageAdd01,
-                label = stringResource(R.string.history_page_new_conversation),
-                onClick = { navigator.openHome(HomeRequest.NewChat) },
-                wheel = listOf(
-                    DockAction(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                    DockAction(HugeIcons.BubbleChat, stringResource(R.string.home_page_tab_conversations), SpectrumColors[1]) { navigator.openHome(HomeRequest.Conversations) },
-                    DockAction(HugeIcons.LanguageCircle, stringResource(R.string.floating_bar_item_translator), SpectrumColors[2]) {
-                        openFromFab(Screen.Translator)
-                    },
-                    DockAction(HugeIcons.ImageToVideo, stringResource(R.string.floating_bar_item_media_creation), SpectrumColors[3]) {
-                        openFromFab(Screen.MediaCreationSessions)
-                    },
-                    DockAction(HugeIcons.Search01, stringResource(R.string.floating_bar_item_search), SpectrumColors[4]) {
-                        openFromFab(Screen.MessageSearch)
-                    },
-                    DockAction(HugeIcons.Brain02, stringResource(R.string.setting_page_providers), SpectrumColors[5]) {
-                        openFromFab(Screen.SettingProvider)
-                    },
-                    DockAction(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
-                ),
-            ),
-            FloatingBarContent.PageActions(
-                PageDockSpec(
-                    listOf(
-                        DockAction(HugeIcons.ChartColumn, stringResource(R.string.stats_page_title), SpectrumColors[0]) { navigator.openHome(HomeRequest.Stats) },
-                        DockAction(HugeIcons.MessageAdd01, stringResource(R.string.history_page_new_conversation), SpectrumColors[1]) {
-                            navigator.openHome(HomeRequest.NewChat)
-                        },
-                        DockAction(HugeIcons.UserCircle, stringResource(R.string.home_page_tab_mine), SpectrumColors[6]) { navigator.openHome(HomeRequest.Profile) },
-                    ),
-                ),
-            ),
-        )
-        SideEffect {
-            appFab.presentFallback(
-                fallbackFab.takeIf { shouldShowGenericFallbackFab(destinationNow) }
-            )
-        }
         val actionMenus = rememberActionMenuHost()
         val fabHider = rememberDockHider()
         val fabScroll = rememberDockScrollModifier(fabHider)

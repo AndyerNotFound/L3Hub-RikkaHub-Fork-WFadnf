@@ -71,6 +71,18 @@ import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
 internal const val DOCK_TAG = "app_fab"
 
+/** 聊天单行输入栏、首页和页面操作共用同一套尺寸；按钮与外壳的端头同心。 */
+internal object DockDimensions {
+    val ButtonSize = 36.dp
+    val IconSize = 24.dp
+    val Margin = 4.dp
+    val Height = ButtonSize + Margin * 2
+    val CornerRadius = Height / 2
+    val ButtonRadius = CornerRadius - Margin
+    val CompactInset = 32.dp
+    val ExpandedInset = 8.dp
+}
+
 /** 滚完停手多久把 FAB 放回来。 */
 internal const val FAB_IDLE_REVEAL_MILLIS = 450L
 
@@ -195,13 +207,6 @@ internal data class FabClaim(
 @Stable
 class DockState(private val route: () -> Any? = { Unit }) {
     private val claims = mutableStateMapOf<Any, FabClaim>()
-    private var fallback: FloatingBarSpec? by mutableStateOf(null)
-    private val fallbackOwner = Any()
-
-    /** 页面没声明自己的浮动栏时兜底用这一条；传 null 会移除全局兜底。 */
-    fun presentFallback(spec: DockActionSpec?) { fallback = spec?.let(::FloatingBarSpec) }
-
-    fun presentFallback(bar: FloatingBarSpec?) { fallback = bar }
 
     internal fun isCurrentRoute(screen: Any): Boolean = route() == screen
 
@@ -213,7 +218,7 @@ class DockState(private val route: () -> Any? = { Unit }) {
         (claims[screen]?.content as? FloatingBarContent.ChatEditor)?.anchor?.surfaceBounds ?: Rect.Zero
 
     internal val active: FabClaim?
-        get() = route()?.let { claims[it] } ?: fallback?.let { FabClaim(fallbackOwner, it) }
+        get() = route()?.let { claims[it] }
     val current: DockActionSpec? get() = active?.spec
 
     internal fun present(owner: Any, bar: FloatingBarSpec, screen: Any = Unit) {

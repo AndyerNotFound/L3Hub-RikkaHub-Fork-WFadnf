@@ -99,7 +99,6 @@ import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.data.model.runtimeSetting
 import me.rerere.rikkahub.data.model.toolMode
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
@@ -496,7 +495,7 @@ private fun WorkspaceBasicPage(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + PageDockClearance),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -596,7 +595,7 @@ private fun WorkspaceSecurityPage(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + PageDockClearance),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (workspace != null) {
@@ -835,7 +834,7 @@ private fun WorkspaceFilesPage(
                 top = 16.dp,
                 end = 16.dp,
                 // 多选时底部留出悬浮工具栏的位置
-                bottom = PageDockClearance + if (selecting) 128.dp else 16.dp,
+                bottom = if (selecting) 128.dp else 16.dp,
             ),
         ) {
             item {
@@ -934,7 +933,7 @@ private fun WorkspaceFilesPage(
             visible = selecting,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(y = -(ScreenOffset + PageDockClearance)),
+                .offset(y = -ScreenOffset),
             enter = rememberScaleFadeEnter(),
             exit = rememberScaleFadeExit(),
         ) {

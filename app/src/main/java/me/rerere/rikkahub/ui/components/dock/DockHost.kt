@@ -124,6 +124,8 @@ private fun FabOverlay(
     }
     val hideTarget = if (ready) !visible else retiring || lastBar?.action?.visible == false
     val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
+    // 离场画完就卸下旧按钮和标签，未声明 Dock 的页面不保留上一页的点击区域。
+    if (!ready && retiring && hide == 1f && lastBar != null) SideEffect { lastBar = null }
     val lastEditor = remember { EditorGeometry() }
     val expanded = composer?.expanded == true || composer?.compact == true || docked ||
         (!ready && !retiring && lastEditor.frame != null)
@@ -173,7 +175,7 @@ private fun FabOverlay(
         ?: FloatingActionButtonDefaults.containerColor
     val tint by animateColorAsState(target, rememberEffectsSpec(), label = "fabTint")
     val editorRadius = when {
-        docked -> 32.dp
+        docked -> DockDimensions.CornerRadius
         composer != null -> composer.cornerRadius * (1f - composer.fullscreen)
         else -> lastEditor.radius
     }
@@ -190,17 +192,16 @@ private fun FabOverlay(
     val navBottom = WindowInsets.navigationBars.getBottom(density)
     var origin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        val bottomInset = if (pageDock?.avoidIme == true) {
-            maxOf(navBottom, WindowInsets.ime.getBottom(density))
-        } else navBottom
-        val bottom = constraints.maxHeight - bottomInset
+        val imeBottom = if (pageDock?.avoidIme == true) WindowInsets.ime.getBottom(density) else 0
+        val bottom = constraints.maxHeight - maxOf(navBottom, imeBottom)
         val centerX = constraints.maxWidth / 2f
         val stripCenter = with(density) { bottom - FabDockOffset.toPx() }
         val interactive = visible && !expanded && hide < 1f && dockProgress == 0f
         val dock = if (docked) {
             val safe = WindowInsets.safeDrawing
             val direction = LocalLayoutDirection.current
-            val inset = with(density) { HomeDockInset.roundToPx() }
+            val edgeInset = if (imeBottom > 0) DockDimensions.ExpandedInset else DockDimensions.CompactInset
+            val inset = with(density) { edgeInset.roundToPx() }
             val left = safe.getLeft(density, direction) + inset
             val right = constraints.maxWidth - safe.getRight(density, direction) - inset
             FabDock(left.toFloat(), (bottom - inset).toFloat(), (right - left).coerceAtLeast(1))
@@ -461,7 +462,7 @@ private class EditorGeometry {
     var center: Offset? = null
     var width = 0
     var height = 0
-    var radius = 32.dp
+    var radius = DockDimensions.CornerRadius
     var color = Color.Transparent
 }
 

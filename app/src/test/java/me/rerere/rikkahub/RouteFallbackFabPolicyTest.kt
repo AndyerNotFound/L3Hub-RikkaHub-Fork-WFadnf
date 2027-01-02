@@ -7,9 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import me.rerere.rikkahub.ui.components.dock.DockActionSpec
 import me.rerere.rikkahub.ui.components.dock.DockState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RouteFallbackFabPolicyTest {
@@ -24,24 +22,25 @@ class RouteFallbackFabPolicyTest {
     private fun spec(label: String) = DockActionSpec(icon = icon, label = label, onClick = {})
 
     @Test
-    fun `general preferences page omits only the generic fallback and provider page keeps its own FAB`() {
+    fun `only the current route can show its own dock`() {
         val route = mutableStateOf<NavKey?>(Screen.SettingPreferencesGeneral)
         val state = DockState { route.value }
-        val generic = spec("generic")
-
-        assertFalse(shouldShowGenericFallbackFab(route.value))
-        state.presentFallback(generic.takeIf { shouldShowGenericFallbackFab(route.value) })
-        assertNull(state.current)
-
-        assertTrue(shouldShowGenericFallbackFab(Screen.SettingPreferencesUI))
-
         val providerRoute = Screen.SettingProviderDetail("provider")
-        route.value = providerRoute
-        assertTrue(shouldShowGenericFallbackFab(route.value))
-        state.presentFallback(generic.takeIf { shouldShowGenericFallbackFab(route.value) })
-        val providerOwner = Any()
+        val owner = Any()
         val providerFab = spec("provider configuration")
-        state.present(providerOwner, providerFab, providerRoute)
+
+        // A retained page can still publish during a transition, but must not supply another page's dock.
+        state.present(owner, providerFab, providerRoute)
+        assertNull(state.current)
+        route.value = providerRoute
         assertEquals(providerFab, state.current)
+        route.value = Screen.SettingPreferencesUI
+        assertNull(state.current)
+        route.value = providerRoute
+        assertEquals(providerFab, state.current)
+        state.release(owner, providerRoute)
+        assertNull(state.current)
+        route.value = null
+        assertNull(state.current)
     }
 }

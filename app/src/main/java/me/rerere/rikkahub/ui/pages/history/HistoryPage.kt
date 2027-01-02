@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +23,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -139,17 +137,14 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
                 }
             )
         },
-        fabClearance = if (selectedIds == null) PageDockClearance else 0.dp,
         bottomBar = {
             val selected = selectedIds
             if (selected != null) {
-                Box(Modifier.padding(bottom = PageDockClearance)) {
-                    HistorySelectionBar(
-                        selectedCount = selected.size,
-                        onExit = { selectedIds = null },
-                        onDelete = { showDeleteSelectedDialog = true },
-                    )
-                }
+                HistorySelectionBar(
+                    selectedCount = selected.size,
+                    onExit = { selectedIds = null },
+                    onDelete = { showDeleteSelectedDialog = true },
+                )
             }
         }
     ) { contentPadding ->

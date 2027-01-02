@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.ui.GridCardGap
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.theme.LocalAnimationsEnabled
@@ -44,7 +43,7 @@ internal fun AssistantManagementList(
         assistants = visible,
         columns = GridCells.Fixed(1),
         state = rememberLazyGridState(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + PageDockClearance),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         onMove = onMove,
         modifier = modifier,
         reorderEnabled = !filtering,

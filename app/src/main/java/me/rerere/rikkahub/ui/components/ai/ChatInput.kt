@@ -80,6 +80,7 @@ import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
+import me.rerere.rikkahub.ui.components.dock.DockDimensions
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
 import me.rerere.rikkahub.ui.components.message.StatusRows
@@ -229,7 +230,10 @@ internal fun ChatInput(
         if (!state.isEmpty()) onLongSendClick()
     }
 
-    val edgeInset by motionDpAsState(if (expanded || keyboardVisible) 8.dp else 32.dp, label = "composerEdgeInset")
+    val edgeInset by motionDpAsState(
+        if (expanded || keyboardVisible) DockDimensions.ExpandedInset else DockDimensions.CompactInset,
+        label = "composerEdgeInset",
+    )
     val keyboard = LocalSoftwareKeyboardController.current
     val safe = WindowInsets.safeDrawing
     val nav = WindowInsets.navigationBars

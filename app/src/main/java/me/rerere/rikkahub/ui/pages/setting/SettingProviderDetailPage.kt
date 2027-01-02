@@ -148,7 +148,7 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
         )
     }
 
-    // FAB 声明留在详情页：Pager 卸载配置页时也不会露出兜底 FAB。
+    // 详情页持有 Dock，避免 Pager 卸载配置页时一并收回模型操作。
     val currentTab = pager.currentPage
     val configTab = currentTab == ProviderDetailTab.CONFIG.ordinal
     val modelsTab = currentTab == ProviderDetailTab.MODELS.ordinal

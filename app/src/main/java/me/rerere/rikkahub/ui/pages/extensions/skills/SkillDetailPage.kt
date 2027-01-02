@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.subpageCardBorder
@@ -95,6 +96,7 @@ fun SkillDetailPage(skillName: String) {
     }
 
     Scaffold(
+        fabClearance = if (readOnly) 0.dp else PageDockClearance,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(skillName) },

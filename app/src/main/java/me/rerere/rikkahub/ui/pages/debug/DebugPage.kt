@@ -48,7 +48,6 @@ import me.rerere.hugeicons.stroke.Bug01
 import me.rerere.hugeicons.stroke.PaintBoard
 import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.data.model.Avatar
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.MathBlock
@@ -128,7 +127,6 @@ private fun MainPage(vm: DebugVM) {
         modifier = Modifier
             .padding(8.dp)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = PageDockClearance)
             .imePadding(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -312,8 +310,7 @@ private fun RecoveryPage(vm: DebugVM) {
     Column(
         modifier = Modifier
             .padding(8.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = PageDockClearance),
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
@@ -417,7 +414,7 @@ private fun ColorsPage() {
         )
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 8.dp + PageDockClearance),
+        contentPadding = PaddingValues(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(colorTokens, key = { it.first }) { (name, color) ->

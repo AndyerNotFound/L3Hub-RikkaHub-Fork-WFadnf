@@ -72,15 +72,13 @@ data class PageDockSpec(
     val primaryIndex: Int get() = actions.size / 2
 }
 
-private val RowHeight = 48.dp
-private val Gap = 4.dp
-internal val HomeDockInset = 16.dp
+private val RowHeight = DockDimensions.ButtonSize
+private val Gap = DockDimensions.Margin
 internal val HomeDockShift = (RowHeight + Gap) / 2
-// 列表一直按两行避让，滚动收起时不改变末项的滚动范围。
-internal val HomeDockClearance = RowHeight * 2 + Gap + HomeDockInset * 4
-// 单行悬浮栏（首页只有标签行、普通页面只有操作行）的避让高度。
-internal val PageDockClearance = RowHeight + HomeDockInset * 4
+// 窗口安全区由页面负责；末项与悬浮栏之间再留 8dp，收起上行时不改变列表滚动范围。
+internal val PageDockClearance = DockDimensions.CompactInset + DockDimensions.Height + 8.dp
 internal val HomeDockTabsClearance = PageDockClearance
+internal val HomeDockClearance = HomeDockTabsClearance + RowHeight + Gap
 
 @Composable
 internal fun HomeDock(
@@ -93,7 +91,7 @@ internal fun HomeDock(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(HomeDockInset)
+        modifier.fillMaxWidth().padding(DockDimensions.Margin)
             .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) * contentProgress }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
     ) {
@@ -132,7 +130,7 @@ internal fun PageDock(
         collapsed = false,
         primaryHit = primaryHit,
         primaryTag = "page_primary",
-        modifier = modifier.fillMaxWidth().padding(HomeDockInset).height(RowHeight)
+        modifier = modifier.fillMaxWidth().padding(DockDimensions.Margin).height(RowHeight)
             .graphicsLayer { alpha = ((progress - 0.2f) / 0.8f).coerceIn(0f, 1f) * contentProgress }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
     )
@@ -148,7 +146,7 @@ private fun DockActionRow(
     primaryIndex: Int? = null,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Gap)) {
         var lastCount by remember { mutableStateOf(actions.size) }
         if (actions.isNotEmpty()) SideEffect { lastCount = actions.size }
         // 按位置复用按钮，退出时只保留画面，不再响应旧操作。
@@ -197,7 +195,7 @@ private fun DockAction(
         else -> action.color
     }
     Box(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(4.dp))
+        modifier.fillMaxHeight().clip(RoundedCornerShape(DockDimensions.ButtonRadius))
             .background(container)
             .then(
                 if (primary) primaryHit.testTag(primaryTag)
@@ -207,13 +205,13 @@ private fun DockAction(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            Modifier.padding(horizontal = Gap),
+            horizontalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (action.loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(DockDimensions.IconSize),
                     color = content,
                     strokeWidth = 2.dp,
                 )
@@ -223,14 +221,14 @@ private fun DockAction(
                     targetState = action.icon to action.color,
                     transitionSpec = { fade }, label = "homeActionIcon",
                 ) { (icon, _) ->
-                    Icon(icon, null, Modifier.size(22.dp), tint = content)
+                    Icon(icon, null, Modifier.size(DockDimensions.IconSize), tint = content)
                 }
             }
             val slide = rememberSlideSpec<IntOffset>()
             val effects = rememberEffectsSpec<Float>()
             AnimatedContent(
                 targetState = action.label to action.color,
-                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
                 contentKey = { it.first },
                 transitionSpec = {
                     (slideInVertically(slide) { it } + fadeIn(effects)) togetherWith
@@ -261,11 +259,11 @@ private fun HomeTabs(dock: HomeDockSpec, active: Boolean) {
                 Row(
                     Modifier.weight(1f).fillMaxHeight().clip(CircleShape).testTag("home_tab_$i")
                         .selectable(position.roundToInt() == i, enabled = active, role = Role.Tab, onClick = tab.onClick)
-                        .padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        .padding(horizontal = Gap),
+                    horizontalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.primary)
+                    Icon(tab.icon, null, Modifier.size(DockDimensions.IconSize), tint = colors.primary)
                     Text(tab.label, color = colors.primary, style = MaterialTheme.typography.labelMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

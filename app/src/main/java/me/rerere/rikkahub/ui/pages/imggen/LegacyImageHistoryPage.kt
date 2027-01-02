@@ -51,7 +51,6 @@ import me.rerere.hugeicons.stroke.FloppyDisk
 import me.rerere.hugeicons.stroke.Image03
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.files.FilesManager
-import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.DockScaffold as Scaffold
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
@@ -79,10 +78,6 @@ fun LegacyImageHistoryPage(
                 title = { Text(stringResource(R.string.imggen_page_gallery)) },
                 navigationIcon = { BackButton() },
             )
-        },
-        fabClearance = 0.dp,
-        bottomBar = {
-            Box(Modifier.padding(bottom = PageDockClearance))
         },
     ) { innerPadding ->
         LegacyImageGallery(

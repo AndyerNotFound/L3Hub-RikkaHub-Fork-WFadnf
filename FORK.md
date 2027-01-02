@@ -35,6 +35,12 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - 就算补上，analytics / crashlytics 也会把数据发到原作者的项目
 - 需要自己的埋点或崩溃收集时：注册自己的 Firebase 项目、放回 `app/google-services.json`、恢复上面删掉的 4 处即可
 
+## 全局 Dock：按页面显示，共用聊天单行尺寸
+
+- `RouteActivity.kt` 只挂载 `DockHost`。`ui/components/dock/Dock.kt` 只读取栈顶页面的声明，没有专属操作时不再显示「统计 / 新建会话 / 我的」通用栏。首页标签、聊天输入栏和长按轮盘仍由原页面提供。
+- `DockDimensions` 由 `ui/components/ai/ChatInput.kt`、`ComposerActions.kt` 和 `ui/components/dock/DockHost.kt`、`HomeDock.kt` 共用。收起时距左右及底部安全区 32dp，单行高 44dp，外壳圆角 22dp；按钮高 36dp、圆角 18dp，图标 24dp，内边距与按钮间距 4dp。首页上行为独立胶囊，下行保留滑动标签；双行高 84dp。翻译栏随键盘抬起时边距为 8dp。
+- `DockScaffold.kt` 默认只保留系统和页面自身的边距。使用 `ProvidePageDock` 的页面按需给滚动末尾加 `PageDockClearance`，不要再给固定标题或多选工具栏加一遍。首页会话和内嵌统计按双行避让，内嵌「我的」按单行避让；只读技能详情不留空位。聊天输入区仍按实测高度布局，仅会话地图和任务树为返回按钮留位。
+
 ## 聊天 Dock 上方的工作目录（PWD）
 
 - 输入栏外侧上方用一行无底色文字显示当前会话的工作目录。单工作区只显示路径；多个工作区按绑定顺序横滑，主工作区在前，每项显示「工作区名 · 路径」。长路径省略开头，保留目录末尾。

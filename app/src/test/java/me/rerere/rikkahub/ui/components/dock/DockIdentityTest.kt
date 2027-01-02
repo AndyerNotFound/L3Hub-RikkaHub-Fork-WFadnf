@@ -296,7 +296,6 @@ class DockIdentityTest {
         val visible = mutableStateOf(true)
         val clicks = mutableListOf<String>()
         val icon = HugeIcons.BubbleChat
-        state.presentFallback(DockActionSpec(icon, "fallback", {}))
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides false) {
@@ -327,9 +326,12 @@ class DockIdentityTest {
         right.performClick()
         val owner = compose.runOnIdle { state.active!!.owner }
         compose.runOnIdle { visible.value = false }
-        listOf(left, save, right, compose.onNodeWithContentDescription("fallback")).forEach { it.assertDoesNotExist() }
-        compose.runOnIdle { assertSame(owner, state.active?.owner) }
-        compose.runOnIdle { visible.value = true }
+        listOf(left, save, right).forEach { it.assertDoesNotExist() }
+        compose.runOnIdle {
+            assertSame(owner, state.active?.owner)
+            assertEquals("save", state.current?.label)
+            visible.value = true
+        }
         save.performClick()
         compose.runOnIdle { assertEquals(listOf("test", "save", "delete", "save"), clicks) }
     }

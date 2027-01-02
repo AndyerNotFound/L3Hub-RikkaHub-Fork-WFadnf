@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * 列表直接使用这个值作为 contentPadding。固定标题、分页容器和 IME 只使用 [viewport]，
@@ -36,7 +37,8 @@ internal fun DockScaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
-    fabClearance: Dp = PageDockClearance,
+    // 只有声明了 Dock 的页面才需要为它留出滚动尾距。
+    fabClearance: Dp = 0.dp,
     content: @Composable (FabPadding) -> Unit,
 ) {
     Scaffold(

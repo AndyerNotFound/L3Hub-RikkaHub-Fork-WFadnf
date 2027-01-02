@@ -41,6 +41,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.dock.DockAction
+import me.rerere.rikkahub.ui.components.dock.PageDockClearance
 import me.rerere.rikkahub.ui.components.dock.ProvidePageDock
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -128,7 +129,7 @@ fun StatsPage(
     }
 
     if (!embedded) {
-        // 独立统计页只拥有自己的导出悬浮栏，不借用全局的新建会话兜底。
+        // 内嵌统计由首页上行提供两种导出操作。
         ProvidePageDock(
             primary = DockAction(
                 icon = HugeIcons.Download04,
@@ -165,6 +166,7 @@ fun StatsPage(
         }
     } else {
         Scaffold(
+            fabClearance = PageDockClearance,
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 LargeFlexibleTopAppBar(

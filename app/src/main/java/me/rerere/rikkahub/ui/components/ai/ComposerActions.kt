@@ -33,18 +33,18 @@ import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.dock.DockDimensions
 import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberFixedSpec
 
-internal val CompactComposerHeight = 44.dp
-// 所有按钮唯一的正方形边长；四边留白同值，22dp 外壳圆角减去 4dp 留白正好是 18dp 按钮圆角。
-internal val ComposerButtonSize = 36.dp
-internal val ComposerButtonIconSize = 24.dp
-internal val ComposerCornerRadius = 22.dp
-internal val ComposerButtonMargin = 4.dp
+internal val CompactComposerHeight = DockDimensions.Height
+internal val ComposerButtonSize = DockDimensions.ButtonSize
+internal val ComposerButtonIconSize = DockDimensions.IconSize
+internal val ComposerCornerRadius = DockDimensions.CornerRadius
+internal val ComposerButtonMargin = DockDimensions.Margin
 
 /** 模型槽基准占两个按钮位；推理档位显示时再加一格给推理图标。 */
 internal fun composerModelButtonsWidth(unit: Dp = ComposerButtonSize, hasReasoning: Boolean = false): Dp =
@@ -111,8 +111,14 @@ internal fun JoinedAction(
             }
         }
     }
-    val start by motionDpAsState(if (first || down) ComposerCornerRadius - ComposerButtonMargin else ComposerButtonMargin, label = "joinedStart")
-    val end by motionDpAsState(if (last || down) ComposerCornerRadius - ComposerButtonMargin else ComposerButtonMargin, label = "joinedEnd")
+    val start by motionDpAsState(
+        if (first || down) DockDimensions.ButtonRadius else ComposerButtonMargin,
+        label = "joinedStart",
+    )
+    val end by motionDpAsState(
+        if (last || down) DockDimensions.ButtonRadius else ComposerButtonMargin,
+        label = "joinedEnd",
+    )
     val colors = MaterialTheme.colorScheme
     val defaultContent = LocalContentColor.current
     // primary（发送/中止）保留原不透明底与原前景色；其余按钮用 M3 Standard 全透明底。

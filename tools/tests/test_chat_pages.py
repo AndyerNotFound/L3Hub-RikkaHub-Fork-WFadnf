@@ -65,7 +65,10 @@ class ChatPagesTest(unittest.TestCase):
         self.assertIn("contentSource = contentSource.takeUnless { showMap }", LIST)
 
     def test_browsing_pages_share_insets_and_open_the_selected_conversation(self):
-        self.assertIn("bottom = maxOf(safeArea.calculateBottomPadding(), PageDockClearance)", PAGE)
+        preview = PAGE.split("val browsePadding = PaddingValues(", 1)[1].split("Box(", 1)[0]
+        self.assertIn("bottom = maxOf(", preview)
+        self.assertIn("safeArea.calculateBottomPadding()", preview)
+        self.assertIn("insets.asPaddingValues().calculateBottomPadding() + PageDockClearance", preview)
         arguments = LIST.split("ChatListPreview(", 1)[1].split(")", 1)[0]
         self.assertIn("innerPadding = browsePadding", arguments)
         tree = LIST.split("SubAgentTaskTree(", 1)[1].split(")", 1)[0]

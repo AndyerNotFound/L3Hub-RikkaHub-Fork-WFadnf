@@ -1018,14 +1018,15 @@ private fun ChatPageContent(
             },
             containerColor = Color.Transparent,
             contentWindowInsets = insets,
-            // 消息按输入栏实测高度留白，浏览页单独为返回按钮留白。
-            fabClearance = if (hasComposerBar || showPreviewDock) 0.dp else PageDockClearance,
         ) { innerPadding ->
             // 侧页不跟随输入栏的挂载改变尾距，避免松手时末行跳动。
             val safeArea = WindowInsets.safeDrawing.asPaddingValues()
             val browsePadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = maxOf(safeArea.calculateBottomPadding(), PageDockClearance),
+                bottom = maxOf(
+                    safeArea.calculateBottomPadding(),
+                    insets.asPaddingValues().calculateBottomPadding() + PageDockClearance,
+                ),
             )
             Box(
                 modifier = Modifier
