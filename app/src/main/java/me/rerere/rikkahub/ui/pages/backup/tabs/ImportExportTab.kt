@@ -30,6 +30,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.WebDavConfig
 import me.rerere.rikkahub.data.sync.RestoreOptions
 import me.rerere.rikkahub.data.sync.RestoreStageResult
+import me.rerere.rikkahub.data.sync.UpstreamCompat
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -374,7 +375,9 @@ fun ImportExportTab(
                 icon = HugeIcons.FileExport,
                 loading = isExporting,
                 headlineContent = { Text(stringResource(R.string.backup_page_upstream_export)) },
-                supportingContent = { Text(stringResource(R.string.backup_page_upstream_export_desc)) },
+                supportingContent = {
+                    Text(stringResource(R.string.backup_page_upstream_export_desc, UpstreamCompat.TARGET_VERSION))
+                },
                 onClick = if (!isExporting) {
                     {
                         val timestamp = LocalDateTime.now()

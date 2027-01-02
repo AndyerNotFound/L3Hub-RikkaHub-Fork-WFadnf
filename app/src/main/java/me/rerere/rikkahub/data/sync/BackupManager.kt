@@ -150,15 +150,22 @@ class BackupManager(
         val staging = Files.createTempDirectory(context.cacheDir.toPath(), "upstream-").toFile()
         try {
             ZipOutputStream(FileOutputStream(archive)).use { zip ->
-                addText(zip, BundleFormat.ENTRY_SETTINGS, UpstreamCompat.downgradeSettings(settingsJson()))
-                if (includeDatabase) {
-                    val snapshot = File(staging, SQLiteConfiguration.DATABASE_NAME)
+                val settings = json.parseToJsonElement(settingsJson()).jsonObject
+                val snapshot = File(staging, SQLiteConfiguration.DATABASE_NAME)
+                val workspaces = if (includeDatabase) {
                     DatabaseBackup.createSnapshot(database.openHelper.writableDatabase, snapshot)
-                    UpstreamCompat.downgradeDatabase(context, snapshot)
-                    addFile(zip, snapshot, BundleFormat.ENTRY_DATABASE)
+                    UpstreamDatabase.downgradeDatabase(context, snapshot, settings)
+                } else {
+                    UpstreamWorkspaces()
                 }
+                addText(zip, BundleFormat.ENTRY_SETTINGS, UpstreamCompat.downgradeSettings(settings, workspaces))
+                if (includeDatabase) addFile(zip, snapshot, BundleFormat.ENTRY_DATABASE)
                 if (includeFiles) {
-                    for ((path, file) in attachmentFiles(UpstreamCompat.ATTACHMENT_FOLDERS)) {
+                    val files = attachmentFiles(
+                        folders = UpstreamCompat.ATTACHMENT_FOLDERS,
+                        nestedFolders = UpstreamCompat.NESTED_ATTACHMENT_FOLDERS,
+                    )
+                    for ((path, file) in files) {
                         currentCoroutineContext().ensureActive()
                         addFile(zip, file, path)
                     }
@@ -452,11 +459,14 @@ class BackupManager(
     }
 
     /** 白名单目录下可备份的附件，键是相对 filesDir 的路径 */
-    private fun attachmentFiles(folders: List<String> = ATTACHMENT_FOLDERS): Map<String, File> {
+    private fun attachmentFiles(
+        folders: List<String> = ATTACHMENT_FOLDERS,
+        nestedFolders: Set<String> = NESTED_ATTACHMENT_FOLDERS,
+    ): Map<String, File> {
         val map = LinkedHashMap<String, File>()
         for (folder in folders) {
             val directory = File(context.filesDir, folder)
-            val files = backupFiles(directory, nested = folder in NESTED_ATTACHMENT_FOLDERS)
+            val files = backupFiles(directory, nested = folder in nestedFolders)
             for (file in files) {
                 // A media result still being downloaded is incomplete and gets renamed when it finishes.
                 if ((folder == FileFolders.MEDIA_CREATION && file.name.endsWith(MediaCreationFiles.PARTIAL_SUFFIX)) ||

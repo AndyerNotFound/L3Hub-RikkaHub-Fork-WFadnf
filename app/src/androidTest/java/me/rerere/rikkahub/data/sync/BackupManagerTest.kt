@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.requery.android.database.sqlite.SQLiteDatabase
+import io.requery.android.database.sqlite.SQLiteDatabaseConfiguration
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -12,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
+import me.rerere.rikkahub.data.db.SQLiteConfiguration
 import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -96,6 +99,86 @@ class BackupManagerTest {
         }
         manager.stageRestore(archive, chatOnly())
         assertEquals("live", probe(liveDatabase))
+    }
+
+    @Test fun upstreamArchiveConvertsOnlyTheSnapshotAndKeepsMessageUris() = runBlocking {
+        val live = liveDatabase.openHelper.writableDatabase
+        val before = live.version
+        val config = """{"reasoningLevel":"minimal","workspaceId":"box","workspaceIds":["box","ssh"]}"""
+        live.execSQL(
+            "INSERT INTO ConversationEntity (id,title,nodes,create_at,update_at,config,preview) " +
+                "VALUES ('c','chat','[]',1,2,?,'preview')",
+            arrayOf(config),
+        )
+        val uri = "file:///data/user/0/com.rikkahub.l3hub.wfadnf/files/upload/image.png"
+        live.execSQL(
+            "INSERT INTO message_node (id,conversation_id,node_index,messages,select_index) VALUES ('n','c',0,?,0)",
+            arrayOf("""[{"url":"$uri"}]"""),
+        )
+        live.execSQL(
+            """
+            INSERT INTO workspaces (id,name,root,shell_status,created_at,updated_at,type,
+                                    sandbox_id,sandbox_config,tool_approvals)
+            VALUES ('box','sandbox','box','READY',1,2,'SANDBOX','box-id',
+                    '{"template":"base","encryptedApiKey":"old"}','{"read":"AUTO","write":"DISABLED"}')
+            """.trimIndent()
+        )
+        for (path in listOf("upload/image.png", "skills/a/SKILL.md", "images/old.png", "media_creation/x/tmp.part")) {
+            File(context.filesDir, path).apply { parentFile!!.mkdirs(); writeText(path) }
+        }
+        val archive = manager.createUpstreamCompatBackup(includeDatabase = true, includeFiles = true)
+        val snapshot = File(directory, "upstream.db")
+        ZipFile(archive).use { zip ->
+            assertEquals(
+                setOf("settings.json", "rikka_hub.db", "upload/image.png", "skills/a/SKILL.md"),
+                zip.entries().asSequence().map { it.name }.toSet(),
+            )
+            zip.getInputStream(zip.getEntry("rikka_hub.db")).use { input ->
+                snapshot.outputStream().use { input.copyTo(it) }
+            }
+        }
+        val options = SQLiteDatabaseConfiguration(snapshot.path, SQLiteDatabase.OPEN_READONLY)
+        SQLiteDatabase.openDatabase(SQLiteConfiguration.configure(context, options), null, null).use { db ->
+            assertEquals(36, db.version)
+            assertEquals(
+                "8f4773902922a17974986d8e4646c090",
+                db.stringForQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null),
+            )
+            assertEquals("ok", db.stringForQuery("PRAGMA integrity_check", null))
+            db.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            assertEquals("preview", db.stringForQuery("SELECT preview FROM ConversationEntity", null))
+            val savedConfig = db.stringForQuery("SELECT config FROM ConversationEntity", null)
+            val exported = JsonInstant.parseToJsonElement(savedConfig)
+            assertEquals("low", exported.jsonObject["reasoningLevel"]!!.jsonPrimitive.content)
+            assertEquals("""["ssh"]""", exported.jsonObject["extraWorkspaceIds"].toString())
+            assertEquals(
+                """[{"url":"file:///data/user/0/me.rerere.rikkahub/files/upload/image.png"}]""",
+                db.stringForQuery("SELECT messages FROM message_node", null),
+            )
+            assertEquals("box-id", db.stringForQuery("SELECT sandbox_id FROM workspaces", null))
+            assertEquals("""{"template":"base"}""", db.stringForQuery("SELECT sandbox_config FROM workspaces", null))
+            val modes = db.stringForQuery("SELECT tool_approvals FROM workspaces", null)
+            assertEquals("""{"read":false,"write":true}""", modes)
+            db.query("SELECT * FROM ConversationEntity").use { assertEquals(-1, it.getColumnIndex("is_archived")) }
+        }
+        assertEquals(before, live.version)
+        live.query("SELECT config, is_archived FROM ConversationEntity").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(config, it.getString(0))
+        }
+        live.query("SELECT sandbox_config FROM workspaces").use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.getString(0).contains("encryptedApiKey"))
+        }
+    }
+
+    @Test fun upstreamSettingsOnlyDoesNotIncludeAFileOrDatabase() = runBlocking {
+        val archive = manager.createUpstreamCompatBackup(includeDatabase = false, includeFiles = false)
+        ZipFile(archive).use { zip ->
+            assertEquals(listOf("settings.json"), zip.entries().asSequence().map { it.name }.toList())
+            val settings = zip.getInputStream(zip.getEntry("settings.json")).bufferedReader().use { it.readText() }
+            assertTrue(launchCountOf(settings) != null)
+        }
     }
 
     @Test fun launchCountStaysInSettingsJsonThroughBackupAndStaging() = runBlocking {

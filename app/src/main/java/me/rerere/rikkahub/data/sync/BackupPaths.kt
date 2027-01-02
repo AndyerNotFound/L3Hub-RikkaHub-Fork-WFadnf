@@ -39,11 +39,11 @@ internal object BackupPaths {
     fun firstPrefix(text: String): String? = FILES_PREFIX.find(text)?.value
 
     /** 改写备份数据库里所有文本列中的附件路径 */
-    fun rewriteDatabase(database: SupportSQLiteDatabase, filesDir: File) {
+    fun rewriteDatabase(database: SupportSQLiteDatabase, filesDir: File, exportSource: File? = null) {
         val target = filesPrefix(filesDir)
         for (table in textTables(database)) {
             for (column in textColumns(database, table)) {
-                rewriteColumn(database, table, column, target)
+                rewriteColumn(database, table, column, target, exportSource)
             }
         }
     }
@@ -82,13 +82,25 @@ internal object BackupPaths {
         table: String,
         column: String,
         target: String,
+        exportSource: File?,
     ) {
         val prefixes = linkedSetOf<String>()
         database.query(
             "SELECT `$column` FROM `$table` WHERE `$column` LIKE '%/files/%' LIMIT 500"
         ).use { cursor ->
             while (cursor.moveToNext() && prefixes.size < MAX_PREFIXES) {
-                firstPrefix(cursor.getString(0) ?: continue)?.let(prefixes::add)
+                val text = cursor.getString(0) ?: continue
+                if (exportSource != null) {
+                    // 有文件引用的列始终处理本机前缀，避免前 500 行全是旧路径时漏掉后面的附件。
+                    prefixes.add(filesPrefix(exportSource))
+                    // 只替换路径部分，同时兼容裸路径和 file:// URI，避免把 URI 的协议头删掉。
+                    for (match in FILES_PREFIX.findAll(text)) {
+                        prefixes.add(match.value.removePrefix("file://"))
+                        if (prefixes.size >= MAX_PREFIXES) break
+                    }
+                } else {
+                    firstPrefix(text)?.let { prefixes.add(it) }
+                }
             }
         }
         for (prefix in prefixes) {

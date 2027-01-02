@@ -46,6 +46,116 @@ class UpstreamCompatTest {
     """.trimIndent()
 
     @Test
+    fun `maps display and reasoning settings without editing user JSON`() {
+        val json = downgrade(
+            """{
+                "fastModelReasoningLevel":"minimal", "memoryModelReasoningLevel":"ultra", "launchCount":7,
+                "displaySetting":{"userAvatar":{"type":"me.rerere.rikkahub.data.model.Avatar.Video"},
+                    "backgroundEffectType":"off", "enableBlurEffect":true},
+                "assistants":[{"backgroundIsVideo":true,"background":"clip.mp4",
+                    "localTools":[{"type":"todo"},{"type":"phone_use"}]}],
+                "custom":{"reasoningLevel":"ultra","avatar":"unchanged"}
+            }"""
+        )
+        assertEquals("low", json["fastModelReasoningLevel"]!!.jsonPrimitive.content)
+        assertEquals("max", json["memoryModelReasoningLevel"]!!.jsonPrimitive.content)
+        assertEquals("7", json["launchCount"].toString())
+        val display = json["displaySetting"]!!.jsonObject
+        assertEquals("blur", display["backgroundEffectType"]!!.jsonPrimitive.content)
+        assertEquals("false", display["enableBlurEffect"].toString())
+        assertEquals(
+            "me.rerere.rikkahub.data.model.Avatar.Dummy",
+            display["userAvatar"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        val assistant = json["assistants"]!!.jsonArray.single().jsonObject
+        assertFalse("background" in assistant)
+        val tool = assistant["localTools"]!!.jsonArray.single().jsonObject
+        assertEquals("phone_use", tool["type"]!!.jsonPrimitive.content)
+        assertEquals("ultra", json["custom"]!!.jsonObject["reasoningLevel"]!!.jsonPrimitive.content)
+        assertEquals("unchanged", json["custom"]!!.jsonObject["avatar"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `filters modalities and nested providers and keeps DeepSeek speech endpoints usable`() {
+        val result = downgrade(
+            """{
+              "providers":[{"type":"deepseek-account"},{"type":"openai","models":[
+                {"inputModalities":["TEXT","AUDIO","IMAGE","VIDEO"],"outputModalities":["AUDIO"],
+                 "providerOverwrite":{"type":"deepseek-account"}},
+                {"type":"IMAGE","providerOverwrite":{"type":"chatgpt","credential":{},"models":[{"type":"OCR"}]}}
+              ]}],
+              "asrProviders":[{"type":"deepseek","baseUrl":"https://example.org/v1/"}],
+              "ttsProviders":[{"type":"deepseek","baseUrl":"https://example.org/proxy/v1"},
+                              {"type":"other","baseUrl":"https://example.org/v1"}]
+            }"""
+        )
+        val models = result["providers"]!!.jsonArray.single().jsonObject["models"]!!.jsonArray
+        assertEquals(2, models.size)
+        val inputs = models[0].jsonObject["inputModalities"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("TEXT", "IMAGE"), inputs)
+        assertEquals("TEXT", models[0].jsonObject["outputModalities"]!!.jsonArray.single().jsonPrimitive.content)
+        assertFalse("providerOverwrite" in models[0].jsonObject)
+        val nested = models[1].jsonObject["providerOverwrite"]!!.jsonObject
+        assertFalse("credential" in nested)
+        assertTrue(nested["models"]!!.jsonArray.isEmpty())
+        val speech = listOf("asrProviders", "ttsProviders").flatMap { result[it]!!.jsonArray }
+        assertEquals(
+            listOf("https://example.org", "https://example.org/proxy", "https://example.org/v1"),
+            speech.map { it.jsonObject["baseUrl"]!!.jsonPrimitive.content },
+        )
+    }
+
+    @Test
+    fun `projects local and remote bindings in both assistants and conversations`() {
+        val workspaces = UpstreamWorkspaces(setOf("local", "second"))
+        val config = """{"workspaceId":"ssh","workspaceIds":["ssh","local","second","box"],"reasoningLevel":"ultra"}"""
+        val settings = Json.parseToJsonElement("""{"assistants":[$config]}""").jsonObject
+        val converted = Json.parseToJsonElement(UpstreamCompat.downgradeSettings(settings, workspaces)).jsonObject
+        val assistant = converted["assistants"]!!.jsonArray.single().jsonObject
+        assertFalse("workspaceIds" in assistant)
+        assertEquals("local", assistant["workspaceId"]!!.jsonPrimitive.content)
+        assertEquals(listOf("ssh", "box"), assistant["extraWorkspaceIds"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val (projected, cwd) = workspaces.conversation(config, emptyList(), "old", """{"local":"new"}""", null)
+        assertEquals(assistant, Json.parseToJsonElement(projected))
+        assertEquals("max", assistant["reasoningLevel"]!!.jsonPrimitive.content)
+        assertEquals("new", cwd)
+        assertEquals("", workspaces.conversation(config, emptyList(), "old", "", null).second)
+        val folder = workspaces.conversation(config, listOf("box"), "", "", null)
+        assertEquals("box", Json.parseToJsonElement(folder.first).jsonObject["workspaceId"]!!.jsonPrimitive.content)
+        assertEquals("" to "", workspaces.conversation("", emptyList(), "", "", null))
+    }
+
+    @Test
+    fun `old conversations inherit secondary bindings but not the entire assistant`() {
+        val assistant = Json.parseToJsonElement(
+            """{"workspaceIds":["one","two"],"name":"helper","reasoningLevel":"ultra"}"""
+        ).jsonObject
+        val workspaces = UpstreamWorkspaces()
+        val (config, cwd) = workspaces.conversation(
+            """{"workspaceId":"one","workspaceIds":[]}""", emptyList(), "project", "", assistant,
+        )
+        val fields = Json.parseToJsonElement(config).jsonObject
+        assertEquals("two", fields["extraWorkspaceIds"]!!.jsonArray.single().jsonPrimitive.content)
+        assertEquals("project", cwd)
+        val folder = workspaces.conversation("", listOf("two"), "", "", assistant)
+        val bound = Json.parseToJsonElement(folder.first).jsonObject
+        assertFalse("name" in bound)
+        assertEquals("two", bound["workspaceId"]!!.jsonPrimitive.content)
+        assertEquals("max", bound["reasoningLevel"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `disabled provider keys never become active in the original app`() {
+        val result = downgrade(
+            """{"providers":[{"type":"openai","apiKey":"first,second","disabledApiKeys":["first"],
+                 "apiKeyLabels":{"first":"old"},"models":[{"type":"CHAT","apiKeys":["first"]}]}]}"""
+        )
+        val provider = result["providers"]!!.jsonArray.single().jsonObject
+        assertEquals("second", provider["apiKey"]!!.jsonPrimitive.content)
+        assertFalse(provider.toString().contains("first"))
+    }
+
+    @Test
     fun `drops providers the original build cannot deserialize`() {
         val providers = downgrade(settings)["providers"]!!.jsonArray
         assertEquals(1, providers.size)

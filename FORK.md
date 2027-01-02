@@ -225,6 +225,23 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 也可能成环；早期实现遇到前者直接抛错，整份导出作废，而失败提示还错用了「恢复失败」。现在这类条目跳过并记警告日志
 （`BackupManager.backupFiles`、`PendingRestore.targetFileOrNull`），导出失败另有「导出失败」文案。
 
+### 导出为原版 RikkaHub 兼容包（2027-01-02）
+
+- 目标为官方标签 `3.5.1`（`d5ff9163d`）。`data/sync/UpstreamCompat.kt` 的版本、Room 36 指纹与
+  `UpstreamDatabase.kt` 的列清单以原版 `app/schemas/me.rerere.rikkahub.data.db.AppDatabase/36.json` 为准。
+  本仓数据库仍为 49。只在 `BackupManager.createUpstreamCompatBackup` 的快照上转换，不走本仓迁移。
+- `UpstreamDatabase.kt` 按列名保留原版的会话、文件夹、工作区和用量表字段，再写版本与指纹。
+  保留 `preview`、云沙箱配置及 ID；去掉增量同步墓碑、归档标记、子代理关系、费用等原版没有的字段，
+  不删对应的会话和消息。SSH 和沙箱的密文不能跨包名使用，恢复后要重新填写。
+- `UpstreamWorkspaces.kt` 将助手和会话的绑定转成 `workspaceId` / `extraWorkspaceIds`。包含数据库时，
+  本地工作区只保留首个并作为主工作区，其他绑定只保留远程；文件夹绑定写入会话配置，只带主工作目录。
+  单导设置不查数据库，按已有顺序输出绑定。原版没有工作区工具禁用档，禁用项转为需要审批。
+- `UpstreamCompat.kt` 处理原版不认识的提供商、OCR 模型、音视频模态、视频头像、思考档与本地工具，
+  排除已停用的 API Key，适配 DeepSeek 语音地址。`BackupPaths.kt` 改写附件路径时保留 `file://`。
+  仅包含 `upload/`、`fonts/` 顶层文件及 `skills/`、`media_creation/` 子树。普通 ZIP 和 `.l3b` 不变。
+- `ImportExportTab.kt` 和英、简中、繁中 `strings.xml` 共用目标版本。升级时核对原版 `BackupManager`、
+  设置序列化取值和表结构，更新 `UpstreamCompatTest.kt`、`BackupManagerTest.kt` 与 `tools/tests/test_upstream_compat.py`。
+
 ## 自动压缩（设置随助手，行为走上游）
 
 助手 → 记忆 → 「自动压缩」：开关与触发比例（`Assistant.autoCompressRatio`，50%–95%，按 5% 取整）。
