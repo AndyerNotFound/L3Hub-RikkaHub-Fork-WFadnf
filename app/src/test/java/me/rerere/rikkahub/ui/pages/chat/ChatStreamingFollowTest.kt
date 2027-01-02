@@ -96,10 +96,15 @@ class ChatStreamingFollowTest {
         compose.runOnIdle { follow.input(true) }
         compose.mainClock.advanceTimeBy(64)
         compose.runOnIdle { height.value = 480.dp }
-        compose.mainClock.advanceTimeBy(64)
+        // 时钟暂停时新高度要几帧才落到测量上；逐帧等到 settle 之前，最多 8 帧（128ms）。
+        var frames = 0
+        while (!compose.runOnIdle { list.canScrollForward } && frames < 8) {
+            compose.mainClock.advanceTimeByFrame()
+            frames++
+        }
         compose.runOnIdle {
             assertFalse(follow.locked)
-            assertTrue(list.canScrollForward)
+            assertTrue("frames=$frames", list.canScrollForward)
         }
         compose.mainClock.advanceTimeBy(240)
         compose.mainClock.autoAdvance = true
