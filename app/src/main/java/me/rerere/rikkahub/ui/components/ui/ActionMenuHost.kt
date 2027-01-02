@@ -24,7 +24,7 @@ internal val LocalActionMenuHost = staticCompositionLocalOf<ActionMenuHostState?
 @Stable
 internal class ActionMenuHostState(val backdrop: HazeState) {
     var menu by mutableStateOf<AnchoredMenuEntry?>(null)
-    var wheelVisible by mutableStateOf(false)
+    var dockNeedsBackdrop by mutableStateOf(false)
 }
 
 internal class AnchoredMenuEntry(
@@ -40,22 +40,22 @@ internal fun rememberActionMenuHost(): ActionMenuHostState {
     return remember(backdrop) { ActionMenuHostState(backdrop) }
 }
 
-/** 只录制菜单下方的内容；正常滚动、逐字生成和关闭特效时不额外挂整页源。 */
+/** 菜单和 Dock 共用下方的页面源；聊天输入栏自带源，平时不额外录制整页。 */
 @Composable
 internal fun Modifier.actionMenuBackdrop(host: ActionMenuHostState): Modifier {
-    if (host.menu == null && !host.wheelVisible) return this
+    if (host.menu == null && !host.dockNeedsBackdrop) return this
     if (!LocalSettings.current.displaySetting.supportsPaneEffect) return this
     return hazeSource(host.backdrop)
 }
 
-/** 轮盘退场期间侧键仍在返回原位，最后一帧后才释放源。 */
+/** Dock 和长按轮盘只申请一次，避免轮盘退场时把仍在显示的 Dock 的源一并释放。 */
 @Composable
-internal fun rememberWheelBackdrop(visible: Boolean): HazeState? {
+internal fun rememberDockBackdrop(visible: Boolean): HazeState? {
     val host = LocalActionMenuHost.current ?: return null
     if (!visible || !canGlassPane(host.backdrop)) return null
     DisposableEffect(host) {
-        host.wheelVisible = true
-        onDispose { host.wheelVisible = false }
+        host.dockNeedsBackdrop = true
+        onDispose { host.dockNeedsBackdrop = false }
     }
     return host.backdrop
 }

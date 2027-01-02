@@ -2,10 +2,8 @@ package me.rerere.rikkahub.ui.components.dock
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -72,7 +70,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import me.rerere.rikkahub.ui.components.ui.effectSurface
 import me.rerere.rikkahub.ui.components.ui.effectSurfaceAlpha
-import me.rerere.rikkahub.ui.components.ui.rememberWheelBackdrop
+import me.rerere.rikkahub.ui.components.ui.rememberDockBackdrop
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.LocalUiSlots
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
@@ -118,24 +116,34 @@ private fun FabOverlay(
     val docked = home != null || pageDock != null
     val visible = readyBar?.action?.visible == true && (anchor != null || docked || !hidden)
     var retiring by remember { mutableStateOf(false) }
-    LaunchedEffect(ready) {
-        if (!ready) delay(80)
-        retiring = !ready
+    // 新页已声明聊天栏时等它量完，不把锚点尚未就绪当成没有 Dock。
+    val unclaimed = claim == null
+    LaunchedEffect(unclaimed) {
+        if (unclaimed) delay(80)
+        retiring = unclaimed
     }
-    val hideTarget = if (ready) !visible else retiring || lastBar?.action?.visible == false
-    val hide by animateFloatAsState(if (hideTarget) 1f else 0f, rememberFixedSpec(240), label = "fabHide")
+    val hideTarget = if (ready) !visible else lastBar?.action?.visible != true || (unclaimed && retiring)
+    val slide = remember { Animatable(1f) }
+    val slideSpec = rememberFixedSpec<Float>(240)
+    LaunchedEffect(hideTarget, slideSpec) {
+        slide.animateTo(if (hideTarget) 1f else 0f, slideSpec)
+    }
+    val hide by slide.asState()
     // 离场画完就卸下旧按钮和标签，未声明 Dock 的页面不保留上一页的点击区域。
-    if (!ready && retiring && hide == 1f && lastBar != null) SideEffect { lastBar = null }
+    if (unclaimed && retiring && hide == 1f && lastBar != null) SideEffect { lastBar = null }
     val lastEditor = remember { EditorGeometry() }
-    val expanded = composer?.expanded == true || composer?.compact == true || docked ||
-        (!ready && !retiring && lastEditor.frame != null)
-    val progress by animateFloatAsState(if (expanded) 1f else 0f,
-        rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
+    val waiting = !ready && lastBar != null && lastEditor.frame != null
+    val expanded = composer?.expanded == true || composer?.compact == true || docked || waiting
+    // 首次挂载就按最终尺寸滑入，只有同一栏内部的 FAB / 编辑器切换才做形变。
+    val progress by key(bar != null) {
+        animateFloatAsState(if (expanded) 1f else 0f,
+            rememberFixedSpec(if (expanded) 280 else 200), label = "composerBounds")
+    }
     val dockProgress = progress.coerceIn(0f, 1f)
     // 两端都已展开时 dockProgress 不变。只在栏类型交接时捕获上一帧，
     // 同页换行、键盘和轮盘仍直接跟随原 FAB 布局，不追着每次测量重启动画。
     val mode = when {
-        !ready && !retiring -> lastEditor.mode
+        waiting -> lastEditor.mode
         !expanded -> null
         else -> bar?.content?.let { it::class }
     }
@@ -147,7 +155,6 @@ private fun FabOverlay(
     LaunchedEffect(handoff) {
         if (startFrame != null) handoff.animateTo(1f, handoffSpec)
     }
-    val waiting = !ready && !retiring && lastEditor.frame != null
     val source = if (waiting) lastEditor.frame else startFrame
     val fraction = if (waiting) 0f else handoff.value.coerceIn(0f, 1f)
     val wheelState = remember(claim?.owner) { FabWheelState() }
@@ -205,7 +212,7 @@ private fun FabOverlay(
             val left = safe.getLeft(density, direction) + inset
             val right = constraints.maxWidth - safe.getRight(density, direction) - inset
             FabDock(left.toFloat(), (bottom - inset).toFloat(), (right - left).coerceAtLeast(1))
-        } else slot?.copy(left = slot.left - origin.x, bottom = slot.bottom - origin.y)
+        } else slot?.resolve(constraints.maxWidth, constraints.maxHeight, LocalLayoutDirection.current)
         val width = (dock?.width ?: constraints.maxWidth)
             .coerceIn(1, constraints.maxWidth.coerceAtLeast(1))
         // 聊天页的轮盘沿用首页的半径，手势原点取单行栏的实测中心。
@@ -216,7 +223,10 @@ private fun FabOverlay(
         val wheelTargets = remember(wheelItems.size, wheelPx) { wheelCenters(wheelItems.size, wheelPx) }
         // 手势随 owner 注销，同一组图标仍然滑完收起动画。
         val wheelProgress by key(wheelItems.map { it.icon }) { fabSidesToWheel(holding) }
-        val wheelBackdrop = rememberWheelBackdrop((holding || wheelProgress > 0f) && wheelItems.isNotEmpty())
+        val wheelVisible = (holding || wheelProgress > 0f) && wheelItems.isNotEmpty()
+        // 首页和页面栏滑出后才释放源；聊天输入栏只在轮盘展开期间借用整页源。
+        val dockBackdrop = rememberDockBackdrop((docked && (visible || hide < 1f)) || wheelVisible)
+        val wheelBackdrop = if (wheelVisible) dockBackdrop else null
         var compactCenter by remember(wheelState) { mutableStateOf<Offset?>(null) }
         val selected = wheelState.selected
         val wheelDiameter = minOf(48.dp, wheelRadius * 0.39f)
@@ -226,14 +236,14 @@ private fun FabOverlay(
         }.orEmpty()
         val carriedBySides = sideSlots.filter { it >= 0 }.toSet()
         val currentSides = spec?.takeIf { it.sides.size == 2 || it.sides.size == 4 }
-        // 保留离场的侧键画到淡出结束，但不再响应点击。
+        // 侧键也滑过导航栏，离场期间不再响应点击。
+        val sideInset = navBottom + with(density) { FabStripPadding.roundToPx() }
         AnimatedVisibility(
             visible = visible && currentSides != null,
-            enter = fadeIn(rememberFixedSpec(180)) + scaleIn(rememberFixedSpec(180), initialScale = 0.86f),
-            exit = fadeOut(rememberFixedSpec(160)) + scaleOut(rememberFixedSpec(160), targetScale = 0.86f),
+            enter = slideInVertically(rememberFixedSpec(240)) { it + sideInset },
+            exit = slideOutVertically(rememberFixedSpec(240)) { it + sideInset },
             modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = with(density) { navBottom.toDp() } + FabStripPadding)
-                .graphicsLayer { translationY = hide * size.height },
+                .padding(bottom = with(density) { sideInset.toDp() }),
         ) {
             // 只在整组退出时需要旧画面；随 AnimatedVisibility 销毁，不带走旧页的操作。
             var previous by remember { mutableStateOf<DockActionSpec?>(null) }
@@ -261,23 +271,21 @@ private fun FabOverlay(
             }
         }
         val elevation = 6.dp * (1f - t)
-        // 轮盘中心与各格共用页面源。切换时只保留一层特效，不能再叠编辑器的着色层。
+        // Dock 变成轮盘中心时仍只着色一次。只有原本实色的独立 FAB 需要渐变到全局浓度。
         val decoration = when {
-            wheelBackdrop != null -> {
-                // 编辑器的 editorColor 在特效开启时是透明黑，过渡取真正的输入框底色。
-                val base = lerp(tint, composer?.opaqueColor ?: surface, t)
-                val alpha = LocalSettings.current.displaySetting.effectSurfaceAlpha
-                Modifier.effectSurface(
-                    shape = shape,
-                    baseColor = base,
-                    hazeState = wheelBackdrop,
-                    tintAlpha = if (composer != null) alpha else androidx.compose.ui.util.lerp(1f, alpha, wheelProgress),
-                )
-            }
+            dockBackdrop != null -> Modifier.effectSurface(
+                shape = shape,
+                baseColor = lerp(tint, composer?.opaqueColor ?: surface, t),
+                hazeState = dockBackdrop,
+                tintAlpha = if (docked || composer != null) null else {
+                    val alpha = LocalSettings.current.displaySetting.effectSurfaceAlpha
+                    androidx.compose.ui.util.lerp(1f, alpha, wheelProgress)
+                },
+            )
             composer != null && (expanded || t > 0f) -> composer.decoration(shape)
             else -> Modifier
         }
-        val background = if (wheelBackdrop == null) restingBackground else Color.Transparent
+        val background = if (dockBackdrop == null) restingBackground else Color.Transparent
         val extended = spec?.expanded == true && !round && composer == null
         val extension by animateFloatAsState(
             if (extended) 1f else 0f, rememberFixedSpec(220), label = "fabExtension",
@@ -294,7 +302,7 @@ private fun FabOverlay(
         if (editorDock != null && dockProgress > 0f) {
             SideEffect {
                 lastEditor.radius = editorRadius
-                lastEditor.color = surface
+                lastEditor.color = composer?.opaqueColor ?: surface
             }
         }
         val placement = Modifier.layout { measurable, limits ->
@@ -313,22 +321,25 @@ private fun FabOverlay(
                 // 只插值形变。键盘移动多少就平移多少，即使收起动画比键盘先结束。
                 val destination = if (target == null || dockProgress == 0f) restCenter
                     else androidx.compose.ui.geometry.lerp(restCenter, target, dockProgress)
-                val center = if (source == null) destination else {
-                    androidx.compose.ui.geometry.lerp(source.center, destination, fraction)
+                // 按底边交接，单、双行切换只向上伸缩。旧帧已含键盘抬升，不能再减一次。
+                val targetBottom = destination.copy(y = destination.y + lastEditor.targetHeight / 2f - lift)
+                val bottomCenter = if (source == null) targetBottom else {
+                    androidx.compose.ui.geometry.lerp(source.bottomCenter, targetBottom, fraction)
                 }
                 lastEditor.mode = mode
                 lastEditor.frame = if (mode != null && ready) {
-                    FabFrame(center.copy(y = center.y - lift), lastEditor.surfaceWidth, lastEditor.surfaceHeight)
+                    FabFrame(bottomCenter, lastEditor.surfaceWidth, lastEditor.surfaceHeight)
                 } else if (mode == null) null else lastEditor.frame
+                // 整组从实际停靠位置滑到窗口外，包含底部留白和系统栏，不污染下一页的交接帧。
+                val top = (bottomCenter.y - (lastEditor.surfaceHeight + child.height) / 2f).roundToInt()
                 child.place(
-                    (center.x - child.width / 2f).roundToInt(),
-                    (center.y - child.height / 2f).roundToInt() - lift,
+                    (bottomCenter.x - child.width / 2f).roundToInt(),
+                    androidx.compose.ui.util.lerp(top, limits.maxHeight, hide),
                 )
             }
         }
         val body = Modifier.graphicsLayer {
-            alpha = if (spec == null) 0f else 1f - hide
-            translationY = hide * size.height
+            alpha = if (spec == null || hide == 1f) 0f else 1f
         }.testTag(DOCK_TAG)
             .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
             .shadow(elevation.coerceAtLeast(0.dp), shape, clip = false)
@@ -351,8 +362,9 @@ private fun FabOverlay(
                         }
                         HomeDock(
                             dock = home, collapsed = collapsed,
+                            hasBackdrop = dockBackdrop != null,
                             active = readyBar?.action != null && visible && !holding && t == 1f, progress = t,
-                            contentProgress = fraction,
+                            contentProgress = if (waiting) 1f else fraction,
                             primaryHit = hit, modifier = Modifier.offset(y = shift),
                         )
                     }
@@ -368,9 +380,10 @@ private fun FabOverlay(
                         }
                         PageDock(
                             dock = pageDock,
+                            hasBackdrop = dockBackdrop != null,
                             active = readyBar?.action != null && visible && !holding && t == 1f,
                             progress = t,
-                            contentProgress = fraction,
+                            contentProgress = if (waiting) 1f else fraction,
                             primaryHit = hit,
                         )
                     }
@@ -452,13 +465,14 @@ private fun FabOverlay(
     }
 }
 
-private data class FabFrame(val center: Offset, val width: Float, val height: Float)
+private data class FabFrame(val bottomCenter: Offset, val width: Float, val height: Float)
 
 private class EditorGeometry {
     var mode: kotlin.reflect.KClass<out FloatingBarContent>? = null
     var frame: FabFrame? = null
     var surfaceWidth = 0f
     var surfaceHeight = 0f
+    var targetHeight = 0f
     var center: Offset? = null
     var width = 0
     var height = 0
@@ -501,6 +515,7 @@ private fun Modifier.fabBounds(
         .roundToInt().coerceIn(0, limits.maxHeight)
     lastEditor.surfaceWidth = w.toFloat()
     lastEditor.surfaceHeight = h.toFloat()
+    lastEditor.targetHeight = targetHeight
     layout(w, h) {
         // 读数条和底部遮罩仍跟随输入栏的实际外框。
         if (composer != null) coordinates?.let {

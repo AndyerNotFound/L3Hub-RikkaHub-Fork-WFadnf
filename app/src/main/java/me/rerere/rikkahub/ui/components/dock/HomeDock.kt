@@ -83,6 +83,7 @@ internal val HomeDockClearance = HomeDockTabsClearance + RowHeight + Gap
 @Composable
 internal fun HomeDock(
     dock: HomeDockSpec,
+    hasBackdrop: Boolean,
     collapsed: Boolean,
     active: Boolean,
     progress: Float,
@@ -103,6 +104,7 @@ internal fun HomeDock(
         ) {
             DockActionRow(
                 actions = actions,
+                hasBackdrop = hasBackdrop,
                 active = active,
                 collapsed = collapsed,
                 primaryHit = primaryHit,
@@ -110,13 +112,14 @@ internal fun HomeDock(
                 modifier = Modifier.fillMaxWidth().padding(bottom = Gap).height(RowHeight),
             )
         }
-        HomeTabs(dock, active)
+        HomeTabs(dock, active, hasBackdrop)
     }
 }
 
 @Composable
 internal fun PageDock(
     dock: PageDockSpec,
+    hasBackdrop: Boolean,
     active: Boolean,
     progress: Float,
     contentProgress: Float = 1f,
@@ -125,6 +128,7 @@ internal fun PageDock(
 ) {
     DockActionRow(
         actions = dock.actions,
+        hasBackdrop = hasBackdrop,
         primaryIndex = dock.primaryIndex,
         active = active,
         collapsed = false,
@@ -139,6 +143,7 @@ internal fun PageDock(
 @Composable
 private fun DockActionRow(
     actions: List<DockAction>,
+    hasBackdrop: Boolean,
     active: Boolean,
     collapsed: Boolean,
     primaryHit: Modifier,
@@ -162,6 +167,7 @@ private fun DockActionRow(
             if (item != null && fraction > 0f) {
                 DockAction(
                     action = item,
+                    hasBackdrop = hasBackdrop,
                     primary = if (primaryIndex != null) index == primaryIndex else
                         (actions.size == 3 && index == 1) || (actions.size == 1 && index == 0),
                     enabled = active && !collapsed && action != null && !item.loading,
@@ -177,6 +183,7 @@ private fun DockActionRow(
 @Composable
 private fun DockAction(
     action: DockAction,
+    hasBackdrop: Boolean,
     primary: Boolean,
     enabled: Boolean,
     primaryHit: Modifier,
@@ -187,6 +194,7 @@ private fun DockAction(
     val container = when {
         action.containerColor != Color.Unspecified -> action.containerColor
         primary -> colors.primary
+        hasBackdrop -> Color.Transparent
         else -> colors.surfaceContainerHigh
     }
     val content = when {
@@ -244,15 +252,21 @@ private fun DockAction(
 }
 
 @Composable
-private fun HomeTabs(dock: HomeDockSpec, active: Boolean) {
+private fun HomeTabs(dock: HomeDockSpec, active: Boolean, hasBackdrop: Boolean) {
     val colors = MaterialTheme.colorScheme
     val tabs = dock.tabs
     val position = dock.position().coerceIn(0f, tabs.lastIndex.toFloat())
-    BoxWithConstraints(Modifier.fillMaxWidth().height(RowHeight).clip(CircleShape).background(colors.surfaceContainerHigh)) {
+    val track = if (hasBackdrop) Color.Transparent else colors.surfaceContainerHigh
+    val highlight = if (hasBackdrop) {
+        colors.primary.copy(alpha = 0.26f)
+    } else {
+        lerp(colors.surfaceContainerHigh, colors.primary, 0.26f)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(RowHeight).clip(CircleShape).background(track)) {
         val step = maxWidth / tabs.size
         Box(
             Modifier.offset(x = step * position).width(step).fillMaxHeight().clip(CircleShape)
-                .background(lerp(colors.surfaceContainerHigh, colors.primary, 0.26f)),
+                .background(highlight),
         )
         Row(Modifier.fillMaxSize().selectableGroup()) {
             tabs.forEachIndexed { i, tab ->

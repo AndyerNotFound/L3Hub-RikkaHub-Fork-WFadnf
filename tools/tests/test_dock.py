@@ -176,14 +176,39 @@ class DockHostTest(unittest.TestCase):
         self.assertIn("val transitionKey = if (docked) claim?.owner else mode", host)
         self.assertIn("val startFrame = remember(transitionKey)", host)
         self.assertIn("if (waiting) lastEditor.frame else startFrame", host)
-        self.assertIn("contentProgress = fraction", host)
+        self.assertEqual(2, host.count("contentProgress = if (waiting) 1f else fraction"))
         dock = APP_FAB.with_name("HomeDock.kt").read_text()
         self.assertIn("* contentProgress", dock)
-        self.assertIn("FabFrame(center.copy(y = center.y - lift)", host)
-        self.assertIn("lerp(source.center, destination, fraction)", host)
+        self.assertIn("FabFrame(bottomCenter, lastEditor.surfaceWidth, lastEditor.surfaceHeight)", host)
+        self.assertIn("lerp(source.bottomCenter, targetBottom, fraction)", host)
+        self.assertNotIn("lerp(source.center,", host)
         for axis in ("width", "height"):
             target = "target" + axis.capitalize()
             self.assertIn(f"lerp(source?.{axis} ?: {target}, {target}, fraction)", host)
+
+    def test_chat_slot_uses_local_insets_not_animated_page_coordinates(self):
+        anchor = APP_FAB.with_name("DockAnchor.kt").read_text()
+        host = APP_FAB.with_name("DockHost.kt").read_text()
+        chat = (APP_FAB.parents[1] / "ai/ChatInput.kt").read_text()
+        self.assertIn("Box(anchor.pane())", chat)
+        self.assertIn("pane.localPositionOf(coordinates, Offset.Zero)", anchor)
+        self.assertNotIn("positionInRoot()", anchor)
+        self.assertIn("pane.size.height - local.y - coordinates.size.height - imeLiftPx", anchor)
+        self.assertIn("direction == LayoutDirection.Ltr", anchor)
+        self.assertIn("hostWidth - paneWidth", anchor)
+        self.assertIn("slot?.resolve(constraints.maxWidth, constraints.maxHeight", host)
+        self.assertNotIn("slot.left - origin.x", host)
+
+    def test_dock_slides_as_a_group_without_restarting_on_route_handoff(self):
+        host = APP_FAB.with_name("DockHost.kt").read_text()
+        self.assertIn("val slide = remember { Animatable(1f) }", host)
+        self.assertIn("LaunchedEffect(hideTarget, slideSpec)", host)
+        self.assertIn("unclaimed && retiring", host)
+        self.assertIn("val progress by key(bar != null)", host)
+        placement = host.split("val placement = Modifier.layout", 1)[1].split("Box(placement,", 1)[0]
+        self.assertIn("lerp(top, limits.maxHeight, hide)", placement)
+        self.assertNotIn("1f - hide", placement)
+        self.assertNotIn("translationY = hide * size.height", host)
 
     def test_compact_composer_keeps_the_dock_and_editor_while_wheel_morphs(self):
         host = APP_FAB.with_name("DockHost.kt").read_text()

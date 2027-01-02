@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,12 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -99,13 +103,19 @@ class DockIdentityTest {
         pageInsets: Modifier = Modifier,
         editorHeight: () -> Dp = { 192.dp },
         compactWheel: List<DockAction> = emptyList(),
+        pageMotion: Modifier = Modifier,
     ) {
         val state = DockState()
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.align(Alignment.BottomCenter).then(pageInsets)) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .then(pageMotion)
+                                .then(anchor.pane())
+                                .then(pageInsets),
+                        ) {
                             Spacer(Modifier.fillMaxWidth().testTag("chat-slot").then(anchor.slot()))
                         }
                         PublishFloatingBar(
@@ -177,6 +187,65 @@ class DockIdentityTest {
         assertEquals(initial, chatBounds())
         assertEquals(listOf(3), picks)
         assertEquals(id, field.fetchSemanticsNode().id)
+    }
+
+    @Test
+    fun `page translation and scale move the slot but not the dock`() {
+        val progress = mutableStateOf(0f)
+        setChatContent(
+            expanded = mutableStateOf(true),
+            pageInsets = Modifier.padding(32.dp),
+            pageMotion = Modifier.graphicsLayer {
+                translationX = size.width * progress.value / 2f
+                translationY = -size.height * progress.value / 4f
+                scaleX = 1f - progress.value * 0.3f
+                scaleY = scaleX
+            },
+        )
+        val dock = chatBounds()
+        val slot = chatBounds("chat-slot")
+        for (step in listOf(0.5f, 1f, 0.25f)) {
+            compose.runOnIdle { progress.value = step }
+            assertTrue(chatBounds("chat-slot") != slot)
+            assertEquals(dock, chatBounds())
+        }
+    }
+
+    @Test
+    fun `page dock slides past the bottom gap at full width in both directions`() {
+        val state = DockState()
+        val visible = mutableStateOf(true)
+        val action = DockAction(HugeIcons.BubbleChat, "translate") {}
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalDock provides state, LocalAnimationsEnabled provides true) {
+                    Box(Modifier.fillMaxSize()) {
+                        ProvidePageDock(primary = action, visible = visible.value)
+                        DockHost(state)
+                    }
+                }
+            }
+        }
+        val body = compose.onNodeWithTag(DOCK_TAG, useUnmergedTree = true)
+        val initial = body.getUnclippedBoundsInRoot()
+        val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        compose.mainClock.autoAdvance = false
+        fun frames(show: Boolean) = run {
+            compose.runOnIdle { visible.value = show }
+            List(24) {
+                compose.mainClock.advanceTimeByFrame()
+                body.getUnclippedBoundsInRoot()
+            }
+        }
+        val exit = frames(false)
+        val enter = frames(true)
+        assertEquals(bottom, exit.last().top)
+        assertEquals(initial, enter.last())
+        for (steps in listOf(exit, enter.asReversed())) {
+            assertTrue(steps.any { it.top > initial.top && it.top < bottom })
+            assertTrue(steps.all { it.left == initial.left && it.right == initial.right })
+            assertTrue(steps.zipWithNext().all { (a, b) -> a.top <= b.top })
+        }
     }
 
     @Test

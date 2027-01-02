@@ -11,16 +11,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -43,8 +47,12 @@ class DockAnchor(
         return lift
     }
 
-    // 只发布不随编辑高度变化的底边；键盘位移留给宿主在放置时读取。
-    internal var dock by mutableStateOf<FabDock?>(null)
+    // 输入区和占位一起随页面平移、缩放。只传两者间的局部距离，不把转场带到窗口级 Dock。
+    private var paneCoordinates: LayoutCoordinates? = null
+
+    internal fun pane(): Modifier = Modifier.onPlaced { paneCoordinates = it }
+
+    internal var dock by mutableStateOf<DockSlot?>(null)
         private set
     var heightLimit by mutableIntStateOf(0)
         private set
@@ -63,8 +71,23 @@ class DockAnchor(
         val child = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
         layout(child.width, height) { child.place(0, 0) }
     }.onGloballyPositioned { coordinates ->
-        val origin = coordinates.positionInRoot()
-        dock = FabDock(origin.x, origin.y + coordinates.size.height + imeLiftPx, coordinates.size.width)
+        val pane = paneCoordinates ?: coordinates.findRootCoordinates()
+        if (!pane.isAttached) return@onGloballyPositioned
+        val local = pane.localPositionOf(coordinates, Offset.Zero)
+        dock = DockSlot(
+            paneWidth = pane.size.width,
+            left = local.x,
+            bottomInset = pane.size.height - local.y - coordinates.size.height - imeLiftPx,
+            width = coordinates.size.width,
+        )
+    }
+}
+
+internal data class DockSlot(val paneWidth: Int, val left: Float, val bottomInset: Float, val width: Int) {
+    fun resolve(hostWidth: Int, hostHeight: Int, direction: LayoutDirection): FabDock {
+        // 聊天详情在逻辑末端；单栏时输入区等宽，偏移自然为零。
+        val paneLeft = if (direction == LayoutDirection.Ltr) (hostWidth - paneWidth).coerceAtLeast(0) else 0
+        return FabDock(paneLeft + left, hostHeight - bottomInset, width)
     }
 }
 

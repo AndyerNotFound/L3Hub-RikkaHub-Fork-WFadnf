@@ -35,8 +35,12 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - 就算补上，analytics / crashlytics 也会把数据发到原作者的项目
 - 需要自己的埋点或崩溃收集时：注册自己的 Firebase 项目、放回 `app/google-services.json`、恢复上面删掉的 4 处即可
 
-## 全局 Dock：按页面显示，共用聊天单行尺寸
+## 全局 Dock：按页面显示，共用聊天单行尺寸与背景特效
 
+- `ui/components/ai/ChatInput.kt`、`ChatInputContainer.kt` 与 `ui/components/dock/DockAnchor.kt` 只传输入区内的占位尺寸和边距，不把页面转场的平移、缩放带入 Dock。`DockHost.kt` 按窗口底边定位，宽屏聊天靠详情栏，键盘抬升只算一次。
+- 两页都有 Dock 时按底边交接，单、双行切换向上伸缩；只有显隐时整栏才从窗口底部滑入或滑出，跨过底部留白和导航栏。短暂等待新页布局时保留旧栏外观，不保留旧页操作。
+- `ui/components/dock/DockHost.kt` 让首页和普通页面的 Dock 与聊天输入栏共用 `inputBar` 底色和 `effectSurface`，按全局模糊或玻璃档的透明度渲染一次。`HomeDock.kt` 在特效生效时让次按钮和标签底透明，保留主按钮、指定色和滑动高亮；关闭特效或无法采样时沿用实色样式。
+- `ui/components/ui/ActionMenuHost.kt` 让 Dock、长按轮盘和菜单共用同一窗口的页面背景源，退场结束后按需释放。聊天输入栏仍用聊天页自己的源，不为它常驻整页采样。
 - `RouteActivity.kt` 只挂载 `DockHost`。`ui/components/dock/Dock.kt` 只读取栈顶页面的声明，没有专属操作时不再显示「统计 / 新建会话 / 我的」通用栏。首页标签、聊天输入栏和长按轮盘仍由原页面提供。
 - `DockDimensions` 由 `ui/components/ai/ChatInput.kt`、`ComposerActions.kt` 和 `ui/components/dock/DockHost.kt`、`HomeDock.kt` 共用。收起时距左右及底部安全区 32dp，单行高 44dp，外壳圆角 22dp；按钮高 36dp、圆角 18dp，图标 24dp，内边距与按钮间距 4dp。首页上行为独立胶囊，下行保留滑动标签；双行高 84dp。翻译栏随键盘抬起时边距为 8dp。
 - `DockScaffold.kt` 默认只保留系统和页面自身的边距。使用 `ProvidePageDock` 的页面按需给滚动末尾加 `PageDockClearance`，不要再给固定标题或多选工具栏加一遍。首页会话和内嵌统计按双行避让，内嵌「我的」按单行避让；只读技能详情不留空位。聊天输入区仍按实测高度布局，仅会话地图和任务树为返回按钮留位。

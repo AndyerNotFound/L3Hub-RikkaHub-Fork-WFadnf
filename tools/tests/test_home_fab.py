@@ -69,7 +69,7 @@ class HomeFabTest(unittest.TestCase):
         components = HOME_DIR.parents[1] / "components/dock"
         dock = (components / "HomeDock.kt").read_text()
         host = (components / "DockHost.kt").read_text()
-        top = dock.split("visible = !collapsed && actions.isNotEmpty(),", 1)[1].split("HomeTabs(dock, active)", 1)[0]
+        top = dock.split("visible = !collapsed && actions.isNotEmpty(),", 1)[1].split("HomeTabs(", 1)[0]
         self.assertIn("DockActionRow(", top)
         row = dock.split("private fun DockActionRow(", 1)[1].split("private fun DockAction(", 1)[0]
         self.assertIn("actions.getOrNull(index)", row)

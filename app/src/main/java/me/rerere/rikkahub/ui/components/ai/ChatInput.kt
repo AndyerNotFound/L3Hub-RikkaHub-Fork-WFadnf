@@ -80,6 +80,7 @@ import me.rerere.rikkahub.data.model.TodoItem
 import me.rerere.rikkahub.data.model.TodoStatus
 import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
+import me.rerere.rikkahub.ui.components.dock.DockAnchor
 import me.rerere.rikkahub.ui.components.dock.DockDimensions
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.ConversationTodoCard
@@ -350,7 +351,9 @@ internal fun ChatInput(
         startAsr()
         return asr::stop
     }
-    Box {
+    val imeLift = if (applyWindowInsets && !deferImeInset) imeInsets.exclude(nav) else WindowInsets()
+    val anchor = remember(inputDensity, imeLift) { DockAnchor(inputDensity, imeLift) }
+    Box(anchor.pane()) {
         Column(
             modifier = modifier
                 .then(
@@ -487,7 +490,7 @@ internal fun ChatInput(
             ChatInputContainer(
                 overlay = overlay,
                 // 宿主的停靠点已避开导航栏，只传本页实际多让出的键盘高度。
-                imeLift = if (applyWindowInsets && !deferImeInset) imeInsets.exclude(nav) else WindowInsets(),
+                anchor = anchor,
                 fullscreenProgress = fullscreenProgress,
                 appearance = fabAppearance(status, draft, dictating),
                 expanded = expanded,
