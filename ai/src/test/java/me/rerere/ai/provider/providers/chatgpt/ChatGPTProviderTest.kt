@@ -248,7 +248,9 @@ class ChatGPTProviderTest {
                 .body("""{"models":[]}""".toResponseBody("application/json".toMediaType()))
                 .build()
         }.build()
-        val provider = ChatGPTProvider(client) { _, _ -> OAuthCredential(accessToken = "access", accountId = "user-1") }
+        val provider = ChatGPTProvider(client) { _, _, _ ->
+            OAuthCredential(accessToken = "access", accountId = "user-1")
+        }
 
         provider.listModels(ProviderSetting.ChatGPT())
 
