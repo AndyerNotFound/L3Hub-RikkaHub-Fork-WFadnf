@@ -69,6 +69,9 @@ data class Tool(
     /** 仅用于本地预览区分同名 MCP 服务，随工具覆写的 copy 保留，不进入模型请求。 */
     @Transient
     val mcpServerId: Uuid? = null,
+    /** 审批时复用执行端的目标选择器，不把其他工作区的目录送给审核模型。 */
+    @Transient
+    val workspaceIdForArguments: ((JsonElement) -> String?)? = null,
     /** 只管当前会话收件箱，和发件箱的读写互斥、外部等待、结果详情策略无关。 */
     @Transient
     val inboxModeForArguments: (JsonElement) -> ToolInboxMode = { ToolInboxMode.BLOCKING },

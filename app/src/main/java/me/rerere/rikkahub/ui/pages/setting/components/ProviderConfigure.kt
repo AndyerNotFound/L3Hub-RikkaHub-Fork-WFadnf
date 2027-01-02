@@ -36,7 +36,6 @@ import me.rerere.hugeicons.stroke.Refresh03
 import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.ai.account.ChatGPTAuth
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
@@ -113,7 +112,7 @@ fun ProviderConfigure(
                 onEdit = onEdit,
                 onCommit = onCommit,
                 serviceName = "ChatGPT",
-                plan = provider.credential?.plan?.let { "ChatGPT ${ChatGPTAuth.planDisplayName(it)}" },
+                plan = provider.credential?.plan?.let { "ChatGPT $it" },
                 disclaimer = stringResource(R.string.setting_provider_page_chatgpt_disclaimer),
             )
 

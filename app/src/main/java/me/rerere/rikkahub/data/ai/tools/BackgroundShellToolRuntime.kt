@@ -49,6 +49,7 @@ internal fun Tool.withBackgroundShellRuntime(
         if (target == null) false else target.runtimeFor(toolName).returnDetails
 
     return copy(
+        workspaceIdForArguments = { args -> taskTarget(args)?.id },
         hasReturnDetailsOverride = true,
         returnDetailsForArguments = { args -> returnDetails(taskTarget(args)) },
         returnDetailsForResult = { args, output -> returnDetails(resultTarget(args, output)) },

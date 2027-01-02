@@ -34,8 +34,9 @@ class SymlinkDeletionTest {
     @Test
     fun cleanupDoesNotFollowLinksInsideTempDirs() {
         val linux = manager.linuxDir(root)
-        val tempDirs = listOf(manager.tempDir(root), File(linux, "tmp"), File(linux, "var/tmp"))
-        tempDirs.forEach { dir ->
+        val appTemp = manager.tempDir(root)
+        val rootfsTemps = listOf(File(linux, "tmp"), File(linux, "var/tmp"))
+        (rootfsTemps + appTemp).forEach { dir ->
             File(dir, "nested").mkdirs()
             File(dir, "nested/file").writeText("temp")
             link(File(dir, "sdcard"), sdcard)
@@ -46,7 +47,13 @@ class SymlinkDeletionTest {
         manager.cleanupAllTempDirs()
 
         assertPhotoIntact()
-        tempDirs.forEach { assertFalse("$it should be removed", it.exists()) }
+        assertFalse(Files.exists(appTemp.toPath(), LinkOption.NOFOLLOW_LINKS))
+        // LWA 只清理应用暂存，Rootfs 临时目录可能仍有任务在使用。
+        rootfsTemps.forEach { dir ->
+            assertEquals("temp", File(dir, "nested/file").readText())
+            assertTrue(Files.isSymbolicLink(File(dir, "nested/photo").toPath()))
+            assertTrue(Files.isSymbolicLink(File(dir, "dangling").toPath()))
+        }
     }
 
     @Test

@@ -21,9 +21,13 @@ import me.rerere.rikkahub.data.model.runtimeSetting
 internal fun Tool.withWorkspaceRuntime(targets: WorkspaceToolTargets): Tool {
     val toolName = name
     val merged = targets.enabled.map { it.runtimeFor(toolName) }.mergedForSharedTool()
-    if (merged == ToolRuntimeSetting.DEFAULT) return this
+    val resolveId: (JsonElement) -> String? = { args ->
+        (args as? JsonObject)?.let { targets.resolve(it).id }
+    }
+    if (merged == ToolRuntimeSetting.DEFAULT) return copy(workspaceIdForArguments = resolveId)
     val anyReturnOverride = targets.enabled.any { it.runtimeFor(toolName).returnDetails != null }
     return copy(
+        workspaceIdForArguments = resolveId,
         returnDetailsForArguments = { args -> returnDetailsFor(targets, toolName, args) },
         hasReturnDetailsOverride = anyReturnOverride,
         minRoundsForArguments = { args -> minRoundsFor(targets, toolName, args) },

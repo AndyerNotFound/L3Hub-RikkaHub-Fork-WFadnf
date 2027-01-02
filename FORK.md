@@ -1896,6 +1896,8 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   保留 LWA 的音频处理、上下文投影、压缩输出检查、子代理和工具队列。
 - **审批与连接器**：`AgentLoop`、`ChatService`、`ToolApprovalReviewer` 支持快速模型审核。
   与上游不同，`Settings.enableToolAutoApproval` 默认关闭，避免更新后改变用户的手动确认习惯。
+  `Tool.workspaceIdForArguments` 复用 `WorkspaceToolRuntime` 的选择器或 `BackgroundShellToolRuntime`
+  的任务归属，只把该工作区的会话目录交给审核模型。
   `ask_user` 仍须本人回答。`McpSessionRegistry`、`SettingMcpDetailPage` 改用 mcp4k，加入连接器信息、
   图标、授权、技能与工具标题，保留工具读写类型、回传和频率设置。Web 端同步审批状态和文案。
 - **账号、设置与显示**：`ProviderAccountManager` 和 `ProviderConfigureAccount` 采用 ChatGPT 官方登录，

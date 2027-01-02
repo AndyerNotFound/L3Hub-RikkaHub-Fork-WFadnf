@@ -537,7 +537,7 @@ class ProviderAccountManager(
         )
         if (!granted) {
             // 没有套餐额度的权限就发不了请求，这个会话没有用处
-            token.refreshToken?.let { revokeChatGPT(clientId, it) }
+            token.refreshToken?.let { revokeChatGPT(clientId, it, client) }
             return ChatGPTLogin(credential = null, registration = newRegistration)
         }
         return ChatGPTLogin(ChatGPTAuth.toCredential(token, newRegistration), newRegistration)

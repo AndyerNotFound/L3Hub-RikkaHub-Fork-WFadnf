@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.tools
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.ExecutionPermission
 import me.rerere.rikkahub.data.model.WorkspaceToolMode
@@ -42,6 +43,17 @@ class WorkspaceToolsTest {
     }
 
     private fun select(workspace: String?) = scope().resolve(args(workspace))
+
+    @Test
+    fun `approval uses the execution target even with default runtime settings`() {
+        val tool = Tool(name = WORKSPACE_SHELL_TOOL_NAME, description = "", execute = { emptyList() })
+            .withWorkspaceRuntime(scope())
+        val resolve = requireNotNull(tool.workspaceIdForArguments)
+        assertEquals(targets.first().id, resolve(args()))
+        assertEquals(targets.last().id, resolve(args(targets.last().name)))
+        assertEquals(targets.last().id, resolve(args(targets.last().id.take(8))))
+        assertThrows(IllegalStateException::class.java) { resolve(args("missing")) }
+    }
 
     @Test
     fun `omitted workspace uses the first target`() {

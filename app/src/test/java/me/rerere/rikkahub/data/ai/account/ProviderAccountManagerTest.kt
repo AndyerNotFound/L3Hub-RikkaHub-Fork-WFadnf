@@ -273,7 +273,8 @@ class ProviderAccountManagerTest {
     fun `refresh uses the issued client id`() = runBlocking {
         val manager = ProviderAccountManager(createStore(), appScope, authServer())
 
-        assertEquals("access", manager.getCredential(provider, rejectedAccessToken = null).accessToken)
+        val credential = manager.getCredential(provider, rejectedAccessToken = null, preferredAccountId = null)
+        assertEquals("access", credential.accessToken)
         assertEquals(
             mapOf(
                 "grant_type" to "refresh_token",

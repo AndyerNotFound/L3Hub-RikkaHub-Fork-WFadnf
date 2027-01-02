@@ -52,7 +52,7 @@ class ToolApprovalReviewer(
 ) {
     /**
      * 返回每个调用 id 的审核结果。[messages] 是包含 [calls] 所在消息的对话。
-     * 没有可用的快速模型时返回空结果，和没开自动审批一样由用户审批：这个功能默认开启，不能因此一直报错。
+     * 没有可用的快速模型时返回空结果，和没开自动审批一样由用户审批。
      * 请求失败或超时时抛出异常，调用方应当退回手动审批。
      */
     suspend fun review(
@@ -83,10 +83,12 @@ class ToolApprovalReviewer(
                             val reason = context.getString(R.string.auto_approval_arguments_too_long)
                             return@async call.toolCallId to ApprovalReview(approved = false, reason = reason)
                         }
+                        val tool = turn.tools.find { it.name == call.toolName }
+                        val workspaceId = tool?.workspaceIdForArguments?.invoke(call.inputAsJson())
                         val input = buildApprovalInput(
                             transcript = transcript,
-                            workspaceCwd = turn.workspaceCwd,
-                            tool = turn.tools.find { it.name == call.toolName },
+                            workspaceCwd = workspaceId?.let { turn.workspaceCwds[it] },
+                            tool = tool,
                             call = call,
                         )
                         val reply = withRetry(settings.retryPolicy()) {
