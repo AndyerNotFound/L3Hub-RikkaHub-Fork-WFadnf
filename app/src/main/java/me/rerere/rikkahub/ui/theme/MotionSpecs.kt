@@ -7,6 +7,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -365,6 +367,21 @@ fun Modifier.motionContentSize(
     alignment = alignment,
     finishedListener = finishedListener,
 )
+
+/** 正文连续换行时保留上一次伸缩的速度，不像固定时长缓动那样每次都从静止起步。 */
+@Composable
+internal fun Modifier.replyContentSize(): Modifier {
+    if (!LocalAnimationsEnabled.current) return this
+    // 系统档与 Compose 默认的 animateContentSize 一致。快、缓档只调刚度，不让文字回弹。
+    val stiffness = when (LocalAnimationSpeed.current) {
+        AnimationSpeed.SYSTEM -> Spring.StiffnessMediumLow
+        AnimationSpeed.FAST -> 900f
+        AnimationSpeed.GENTLE -> 220f
+    }
+    return animateContentSize(
+        animationSpec = spring(stiffness = stiffness, visibilityThreshold = IntSize.VisibilityThreshold),
+    )
+}
 
 /** 纯淡入：菜单、提示条、浮层这类不改变尺寸的显隐，与 [rememberFadeExit] 同参。 */
 @Composable

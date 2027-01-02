@@ -116,18 +116,21 @@ internal class MessageEnterTracker(
 internal fun LazyItemScope.MessageEnterSlide(
     messageId: Uuid,
     animateEnter: Boolean,
+    animatePlacement: Boolean,
     onEnterFinished: (Uuid) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // 只有最外层参与列表补位。新消息的入场由内层独立完成，不叠加列表淡入。
     val animate = remember(messageId) { animateEnter }
-    Box(
+    // 贴底时按本帧气泡的实际高度放置，不能再让整条消息追逐预估的最终位置。
+    // 新消息的入场由内层独立完成，不受跟随开关影响。
+    val placement = if (animatePlacement) {
         Modifier.animateItem(
             fadeInSpec = null,
             placementSpec = rememberFastOffsetSpec(),
             fadeOutSpec = null,
-        ).fillMaxWidth(),
-    ) {
+        )
+    } else Modifier
+    Box(placement.fillMaxWidth()) {
         if (animate) {
             EnteringContent(messageId, onEnterFinished, content)
         } else {

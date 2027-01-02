@@ -134,6 +134,7 @@ import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
 import me.rerere.rikkahub.ui.theme.rememberOffsetSpec
 import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
+import me.rerere.rikkahub.ui.theme.replyContentSize
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.restoreInlineThinkingTags
@@ -893,9 +894,7 @@ private fun MessagePartsBlock(
                                                     color = LocalUiSlots.current.aiBubble.copy(alpha = settings.displaySetting.bubbleOpacity),
                                                     hazeState = hazeState,
                                                     selected = selected,
-                                                    // 回归原版节奏：气泡高度随内容平滑伸缩（档位化的 animateContentSize），
-                                                    // 流式追加与生成结束的高度变化不再硬跳
-                                                    modifier = Modifier.motionContentSize(),
+                                                    modifier = Modifier.replyContentSize(),
                                                     // 拆段后首尾仍与相邻消息相连，中间各段自成一只气泡
                                                     joinedToPrevious = joinedToPrevious && index == 0,
                                                     joinedToNext = joinedToNext && index == paragraphs.lastIndex,
@@ -916,7 +915,7 @@ private fun MessagePartsBlock(
                                             content = paragraphs.single(),
                                             streaming = streamingText,
                                             onClickCitation = handleClickCitation,
-                                            modifier = Modifier.motionContentSize(),
+                                            modifier = Modifier.replyContentSize(),
                                         )
                                     }
                                     if (bubble) {

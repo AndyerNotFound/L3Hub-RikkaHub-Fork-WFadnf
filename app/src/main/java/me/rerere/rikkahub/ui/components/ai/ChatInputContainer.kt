@@ -1,11 +1,14 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,8 @@ internal fun ChatInputContainer(
     onClick: () -> Unit,
     startVoice: StartFabVoice?,
     onWheelAction: (FloatingBarItem) -> Unit,
+    backToBottom: Boolean = false,
+    onBackToBottom: () -> Unit = {},
     editor: @Composable (ready: Boolean, compactHit: Modifier) -> Unit,
 ) {
     val usage = LocalFabUsage.current
@@ -140,5 +145,15 @@ internal fun ChatInputContainer(
             ),
         ),
     )
-    Spacer(Modifier.fillMaxWidth().then(anchor.slot()))
+    Box(Modifier.fillMaxWidth().then(anchor.slot())) {
+        BackToBottomButton(
+            visible = backToBottom && fullscreenProgress == 0f,
+            onClick = onBackToBottom,
+            hazeState = haze,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = ComposerButtonMargin)
+                .offset(y = -(ComposerButtonSize + BackToBottomGap)),
+        )
+    }
 }

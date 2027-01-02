@@ -62,6 +62,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -248,6 +249,7 @@ internal fun ChatList(
     injectionMessages: @Composable () -> Unit,
     // 滚到最底部后继续上拉、松手时回调；不传就不启用这个手势
     onCreateNewChat: (() -> Unit)? = null,
+    backToBottom: ChatBackToBottomState? = null,
 ) {
     val scope = rememberCoroutineScope()
     val currentView by rememberUpdatedState(view)
@@ -321,6 +323,7 @@ internal fun ChatList(
                     onToggleFavorite = onToggleFavorite.takeUnless { archived },
                     injectionMessages = injectionMessages,
                     onCreateNewChat = onCreateNewChat,
+                    backToBottom = backToBottom,
                     selectionState = selectionState,
                     enteringMessageIds = enteringMessageIds,
                     onMessageEnterFinished = onMessageEnterFinished,
@@ -421,12 +424,46 @@ private fun ChatListNormal(
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     injectionMessages: @Composable () -> Unit,
     onCreateNewChat: (() -> Unit)? = null,
+    backToBottom: ChatBackToBottomState? = null,
 ) {
     val conversation = conversationState.value
     val scope = rememberCoroutineScope()
     val follow = remember(state, conversation.id, loading, scrollAnchor, scrollAnchor.scrollRequest) {
         ChatFollowLock(loading && scrollAnchor.followReply &&
             (scrollAnchor.scrollPending || (!scrollAnchor.restoringReading && !state.canScrollForward)))
+    }
+    val backToBottomVisibility = remember(state, follow, selectionState) {
+        {
+            shouldShowBackToBottom(
+                canScrollForward = state.canScrollForward,
+                followLocked = follow.locked,
+                followPending = follow.pending,
+                selecting = selectionState.selecting,
+            )
+        }
+    }
+    val jumpToBottom = remember(state, scope, scrollAnchor, follow, loading) {
+        {
+            if (state.canScrollForward) {
+                scrollAnchor.pinned = false
+                val resumeFollow = loading && scrollAnchor.followReply
+                val target = state.layoutInfo.totalItemsCount - 1
+                if (target >= 0) {
+                    scope.launch {
+                        state.animateScrollToItem(target)
+                        // 滚动结束再恢复跟随，避免跟随逻辑提前把动画掐成瞬间跳转。
+                        if (resumeFollow) {
+                            follow.input(true)
+                            follow.settle()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (backToBottom != null) {
+        SideEffect { backToBottom.bind(backToBottomVisibility, jumpToBottom) }
+        DisposableEffect(backToBottom) { onDispose { backToBottom.clear() } }
     }
     // 首次测量前 canScrollForward 可能还是离开时的值。跟随锁初始化后才消费阅读标记。
     if (scrollAnchor.restoringReading) SideEffect { scrollAnchor.restoringReading = false }
@@ -675,6 +712,7 @@ private fun ChatListNormal(
                 MessageEnterSlide(
                     messageId = node.id,
                     animateEnter = node.id in enteringMessageIds,
+                    animatePlacement = !follow.locked,
                     onEnterFinished = onMessageEnterFinished,
                 ) {
                     Column(

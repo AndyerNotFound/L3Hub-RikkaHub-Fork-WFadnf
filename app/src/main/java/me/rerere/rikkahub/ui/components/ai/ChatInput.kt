@@ -136,6 +136,8 @@ internal fun ChatInput(
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
     onLongSendClick: () -> Unit,
+    backToBottom: Boolean = false,
+    onBackToBottom: () -> Unit = {},
     // 强制插话：打断当前回复，立刻发送输入框里的内容
     onInterjectClick: () -> Unit = {},
     messageQueue: InboxState = InboxState(),
@@ -508,6 +510,8 @@ internal fun ChatInput(
                 },
                 startVoice = if (mic) ::startFabVoice else null,
                 onWheelAction = { onFloatingBarItemClick(it, null, true) },
+                backToBottom = backToBottom,
+                onBackToBottom = onBackToBottom,
             ) { ready, compactHit ->
                 Box(Modifier.padding(horizontal = ComposerButtonMargin)) {
                     val quickMessages = remember(settings.quickMessages, assistant.quickMessageIds) {

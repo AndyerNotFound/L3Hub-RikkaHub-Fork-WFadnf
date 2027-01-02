@@ -32,8 +32,12 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.hugeicons.stroke.Tick01
+import dev.chrisbanes.haze.HazeState
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.BackgroundEffectType
+import me.rerere.rikkahub.data.datastore.effectiveBackgroundEffect
 import me.rerere.rikkahub.ui.components.dock.DockDimensions
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.motionColorAsState
 import me.rerere.rikkahub.ui.theme.motionDpAsState
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
@@ -93,6 +97,7 @@ internal fun JoinedAction(
     toggled: Boolean? = null,
     stop: Boolean = false,
     primary: Boolean = false,
+    effectHazeState: HazeState? = null,
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -121,7 +126,7 @@ internal fun JoinedAction(
     )
     val colors = MaterialTheme.colorScheme
     val defaultContent = LocalContentColor.current
-    // primary（发送/中止）保留原不透明底与原前景色；其余按钮用 M3 Standard 全透明底。
+    // primary（发送/中止）默认保留不透明底与原前景色；独立按钮传 effectHazeState 时按全局特效着色。
     val bg = when {
         primary -> if (stop) colors.error else colors.primary
         else -> Color.Transparent
@@ -134,10 +139,21 @@ internal fun JoinedAction(
     }
     val background by motionColorAsState(bg, label = "joinedBackground")
     val foreground by motionColorAsState(fg, label = "joinedForeground")
+    val shape = RoundedCornerShape(start, end, end, start)
+    val surface = if (effectHazeState != null) {
+        val displaySetting = LocalSettings.current.displaySetting
+        if (displaySetting.effectiveBackgroundEffect == BackgroundEffectType.OFF) {
+            Modifier.background(background)
+        } else {
+            Modifier.chatInputHaze(effectHazeState, displaySetting, background, shape)
+        }
+    } else {
+        Modifier.background(background)
+    }
     Box(
         modifier.width(width).height(ComposerButtonSize)
-            .clip(RoundedCornerShape(start, end, end, start))
-            .background(background)
+            .clip(shape)
+            .then(surface)
             .semantics { if (toggled != null) selected = toggled }
             .combinedClickable(
                 interactionSource = source, indication = ripple(), enabled = enabled,
@@ -150,7 +166,7 @@ internal fun JoinedAction(
 }
 
 @Composable
-private fun reveal(visible: Boolean): Float {
+internal fun composerReveal(visible: Boolean): Float {
     val fraction by motionFloatAsState(
         if (visible) 1f else 0f, 200, label = "composerReveal",
     )
@@ -181,9 +197,9 @@ internal fun ComposerRow(
     field: @Composable (SingleLineExpansion) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sending = reveal(actions.send && !recording)
-        val recordingSlot = reveal(mic)
-        val interrupt = reveal(actions.interject && !recording)
+        val sending = composerReveal(actions.send && !recording)
+        val recordingSlot = composerReveal(mic)
+        val interrupt = composerReveal(actions.interject && !recording)
         val extras = sending + recordingSlot + interrupt
         val unit = ComposerButtonSize
         val modelBase = composerModelButtonsWidth(unit, hasReasoning)

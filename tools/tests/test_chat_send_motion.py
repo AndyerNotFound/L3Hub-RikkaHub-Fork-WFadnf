@@ -99,6 +99,26 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('alpha = alphaAnim.value', item)
         self.assertNotIn('renderEffect', item)
 
+    def test_stream_follow_does_not_compete_with_item_placement_or_user_scroll(self):
+        listing = (UI / 'pages/chat/ChatList.kt').read_text()
+        item = (UI / 'pages/chat/MessageEnterAnimation.kt').read_text()
+        follow = (UI / 'pages/chat/ChatFollowLock.kt').read_text()
+        self.assertIn('animatePlacement = !follow.locked', listing)
+        self.assertRegex(item, r'if \(animatePlacement\) \{\s*Modifier.animateItem\(')
+        self.assertNotIn('.scrollBy(', follow)
+        self.assertNotIn('.animateScrollToItem(', follow)
+        self.assertIn('state.requestScrollToItem(lastIndex, offset)', follow)
+
+    def test_split_and_single_reply_bodies_keep_the_same_spring_after_streaming(self):
+        message = (UI / 'components/message/ChatMessage.kt').read_text()
+        body = message.split('val split = bubble &&', 1)[1].split('if (bubble)', 1)[0]
+        self.assertEqual(2, body.count('modifier = Modifier.replyContentSize()'))
+        motion = (UI / 'theme/MotionSpecs.kt').read_text()
+        reply = motion.split('fun Modifier.replyContentSize()', 1)[1].split('\n}', 1)[0]
+        self.assertIn('if (!LocalAnimationsEnabled.current) return this', reply)
+        self.assertIn('AnimationSpeed.SYSTEM -> Spring.StiffnessMediumLow', reply)
+        self.assertIn('animationSpec = spring(', reply)
+
     def test_continue_targets_the_selected_reply_even_with_a_trailing_summary(self):
         listing = (UI / 'pages/chat/ChatList.kt').read_text()
         target = (UI.parent / 'service/ChatReplyTarget.kt').read_text()

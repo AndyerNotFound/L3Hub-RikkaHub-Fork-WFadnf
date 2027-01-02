@@ -63,6 +63,11 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - `DockDimensions` 由 `ui/components/ai/ChatInput.kt`、`ComposerActions.kt` 和 `ui/components/dock/DockHost.kt`、`HomeDock.kt` 共用。收起时距左右及底部安全区 32dp，单行高 44dp，外壳圆角 22dp；按钮高 36dp、圆角 18dp，图标 24dp，内边距与按钮间距 4dp。首页上行为独立胶囊，下行保留滑动标签；双行高 84dp。翻译栏随键盘抬起时边距为 8dp。
 - `DockScaffold.kt` 默认只保留系统和页面自身的边距。使用 `ProvidePageDock` 的页面按需给滚动末尾加 `PageDockClearance`，不要再给固定标题或多选工具栏加一遍。首页会话和内嵌统计按双行避让，内嵌「我的」按单行避让；只读技能详情不留空位。聊天输入区仍按实测高度布局，仅会话地图和任务树为返回按钮留位。
 
+## 输入栏上方的回到底部按钮（fork）
+
+- `ui/components/ai/ChatInputContainer.kt`、`BackToBottomButton.kt`：按钮浮在输入栏占位槽上方、与发送键右对齐，随输入栏和键盘一起移动，不占消息列表高度。用发送键相同的 36dp 主色胶囊、24dp 图标和 200ms 宽度展开进退场，图标是倒转的 `ArrowUp02`。全局模糊或玻璃特效开启时复用输入栏的 Haze 源和着色。
+- `ui/pages/chat/ChatBackToBottom.kt`、`ChatList.kt`、`ChatInput.kt`、`ChatPage.kt`：列表离开底部时显示；贴底、正在生成跟随或重新触底等待、进入多选、全屏编辑时隐藏。点击会解除置顶、恢复生成中的底部跟随，并快速滚动到列表末尾的占位项。回归检查见 `tools/tests/test_chat_back_to_bottom.py`。
+
 ## 聊天 Dock 上方的工作目录（PWD）
 
 - 输入栏外侧上方用一行无底色文字显示当前会话的工作目录。单工作区只显示路径；多个工作区按绑定顺序横滑，主工作区在前，每项显示「工作区名 · 路径」。长路径省略开头，保留目录末尾。
@@ -336,7 +341,10 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 背景和抽屉不跟着走；抽屉和顶栏只拿会话 id / 有没有消息，旧消息的分享回调不再捕获整份会话，
 模型对象按节点缓存；输入框的玻璃底改取静息背景源，不再在每个 token 到达时重新模糊聊天列表。
 
-生成中列表贴底跟随是程序滚动，不再给这段位移叠整屏滚动模糊（用户自己往回翻时照常保留）；
+- `ChatFollowLock.kt`、`ChatList.kt`、`MessageEnterAnimation.kt`：贴底后，新内容超出可见区域时直接把列表末项对齐到底部，不再按上一帧的高度差逐次滚动。跟随期间暂停整条消息的位置动画，保留新消息入场。上翻后停止跟随，重新触底并停稳 200 毫秒后恢复。
+- `ChatMessage.kt`、`MotionSpecs.kt`：助手正文和分段气泡都用无回弹的弹簧衔接连续换行，系统档与原版 `animateContentSize` 一致。关闭动效时直接显示，不调整生成速度或合并输出。
+
+生成中列表贴底跟随不叠整屏滚动模糊（用户自己往回翻时照常保留）；
 弹性伸缩只保留高度动画，不再按高度差挂 RenderEffect；头像的旋转形状只在生成中的那一个头像上跑，
 其余头像不挂无限动画；思考全文随消息列表滚动，不再单独滚动预览窗口。
 

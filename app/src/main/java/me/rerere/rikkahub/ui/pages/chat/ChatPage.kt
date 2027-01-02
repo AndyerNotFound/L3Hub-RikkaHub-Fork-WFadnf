@@ -479,6 +479,7 @@ private fun ChatPageContent(
             followReply = state.setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY,
         )
     }
+    val backToBottom = remember(state.conversationId) { ChatBackToBottomState() }
     val sendActions = ChatSendActions(state.inputState, state.vm, chatScrollAnchor)
 
     val view = state.view
@@ -806,6 +807,8 @@ private fun ChatPageContent(
             onCancelClick = {
                 state.vm.stopGeneration()
             },
+            backToBottom = backToBottom.visible,
+            onBackToBottom = { backToBottom.jump?.invoke() },
             onSendClick = {
                 if (queueEditor != null) return@ChatInput finishQueueEdit(true)
                 sendInput()
@@ -1086,6 +1089,7 @@ private fun ChatPageContent(
                         replyMessageId = state.replyMessageId,
                         compressing = state.sessionActivity == SessionActivity.Compressing,
                         onCreateNewChat = actions.onCreateNewChat.takeUnless { reading },
+                        backToBottom = backToBottom,
                         processingStatus = state.processingStatus,
                         browsePadding = browsePadding,
                         previewProgress = previewProgress,
