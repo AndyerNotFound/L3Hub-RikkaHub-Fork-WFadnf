@@ -793,6 +793,7 @@ private fun ChatPageContent(
                             keyboardController?.hide()
                             cwdWorkspaceId = id
                         },
+                        hazeState = state.chromeHazeState,
                         modifier = Modifier.onSizeChanged { pwdHeightPx = it.height },
                     )
                 }

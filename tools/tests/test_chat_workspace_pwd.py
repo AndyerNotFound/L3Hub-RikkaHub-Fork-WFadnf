@@ -1,4 +1,4 @@
-"""Source guards for the chat Dock's text-only working-directory entry."""
+"""Source guards for the chat Dock's working-directory capsule."""
 from pathlib import Path
 import unittest
 
@@ -8,7 +8,7 @@ CHAT = UI / 'pages/chat'
 
 
 class ChatWorkspacePwdTest(unittest.TestCase):
-    def test_text_row_is_outside_the_dock_and_collapses_with_the_header(self):
+    def test_capsule_row_is_outside_the_dock_and_collapses_with_the_header(self):
         composer = (AI / 'ChatInput.kt').read_text()
         header = composer.split('Column(Modifier.clipToBounds().layout', 1)[1].split('ChatInputContainer(', 1)[0]
         self.assertIn('1f - fullscreenProgress', header)
@@ -19,8 +19,16 @@ class ChatWorkspacePwdTest(unittest.TestCase):
         self.assertIn('horizontalScroll(', row)
         self.assertIn('maxLines = 1', row)
         self.assertIn('TextOverflow.StartEllipsis', row)
-        for decoration in ('Icon(', 'Surface(', 'Card(', '.border(', '.background('):
-            self.assertNotIn(decoration, row)
+        # 玻璃胶囊：和输入栏共用底色与特效，图标、下拉箭头、描边、按压缩放都要在。
+        self.assertIn('LocalUiSlots.current.inputBar', row)
+        self.assertIn('effectSurface(', row)
+        self.assertIn('HugeIcons.Folder01', row)
+        self.assertIn('HugeIcons.ArrowDown01', row)
+        self.assertIn('.border(', row)
+        self.assertIn('collectIsPressedAsState', row)
+        self.assertIn('motionFastFloatAsState', row)
+        page = (CHAT / 'ChatPage.kt').read_text()
+        self.assertIn('hazeState = state.chromeHazeState', page)
 
     def test_dock_and_attachments_share_the_conversation_picker(self):
         page = (CHAT / 'ChatPage.kt').read_text()

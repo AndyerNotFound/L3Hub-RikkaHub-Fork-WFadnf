@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.components.ai
 import android.app.Application
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.WorkspaceCwd
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.workspace.WorkspaceShellStatus
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,12 +50,14 @@ class ChatWorkspacePwdTest {
         val candidates = listOf(primary.copy(shellStatus = WorkspaceShellStatus.DISABLED.name), secondary)
         compose.setContent {
             MaterialTheme {
-                ChatWorkspacePwd(
-                    workspaces = rememberCwdWorkspaces(assistant, candidates),
-                    effectiveCwds = emptyMap(),
-                    onSelect = {},
-                    modifier = Modifier.testTag("pwd"),
-                )
+                CompositionLocalProvider(LocalSettings provides Settings()) {
+                    ChatWorkspacePwd(
+                        workspaces = rememberCwdWorkspaces(assistant, candidates),
+                        effectiveCwds = emptyMap(),
+                        onSelect = {},
+                        modifier = Modifier.testTag("pwd"),
+                    )
+                }
             }
         }
         compose.onNodeWithTag("pwd").assertDoesNotExist()
@@ -64,7 +69,9 @@ class ChatWorkspacePwdTest {
         var selected: String? = null
         compose.setContent {
             MaterialTheme {
-                ChatWorkspacePwd(listOf(primary), cwds.value, onSelect = { selected = it })
+                CompositionLocalProvider(LocalSettings provides Settings()) {
+                    ChatWorkspacePwd(listOf(primary), cwds.value, onSelect = { selected = it })
+                }
             }
         }
         compose.onNodeWithText(primary.name).assertDoesNotExist()
@@ -90,12 +97,14 @@ class ChatWorkspacePwdTest {
         val selections = mutableListOf<String>()
         compose.setContent {
             MaterialTheme {
-                ChatWorkspacePwd(
-                    workspaces = rememberCwdWorkspaces(assistant, listOf(secondary, primary)),
-                    effectiveCwds = cwds,
-                    onSelect = { selections.add(it) },
-                    modifier = Modifier.width(160.dp),
-                )
+                CompositionLocalProvider(LocalSettings provides Settings()) {
+                    ChatWorkspacePwd(
+                        workspaces = rememberCwdWorkspaces(assistant, listOf(secondary, primary)),
+                        effectiveCwds = cwds,
+                        onSelect = { selections.add(it) },
+                        modifier = Modifier.width(160.dp),
+                    )
+                }
             }
         }
         compose.onNodeWithText(primary.name).assertIsDisplayed().performClick()

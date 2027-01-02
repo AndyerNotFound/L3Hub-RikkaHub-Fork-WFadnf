@@ -70,10 +70,10 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 
 ## 聊天 Dock 上方的工作目录（PWD）
 
-- 输入栏外侧上方用一行无底色文字显示当前会话的工作目录。单工作区只显示路径；多个工作区按绑定顺序横滑，主工作区在前，每项显示「工作区名 · 路径」。长路径省略开头，保留目录末尾。
+- 输入栏外侧上方是一排玻璃胶囊，显示当前会话的工作目录：和输入栏共用 `inputBar` 底色、`effectSurface` 特效和 1dp 描边，左侧圆形目录图标，右侧下拉箭头，按下有缩放和涟漪。单工作区只显示路径并占满一条；多个工作区按绑定顺序横滑，每项固定为可用宽度的 85%，主工作区在前，显示「工作区名 · 路径」。长路径省略开头，保留目录末尾。
 - 只列已绑定且 Shell 就绪的工作区。没有可选项时不占位。未指定默认目录时显示文件区根路径，沿用 `~/` 路径掩盖和旧会话的主工作区目录。
-- 点路径直接打开附件面板已有的文件管理器式目录选择器，保存和重置均调用 `ChatVM.updateWorkspaceFolders`。附件面板原入口保留。
-- `ui/components/ai/ChatInput.kt`、`ChatWorkspacePwd.kt` 和 `ui/pages/chat/ChatPage.kt` 负责布局与会话状态；`FilesPicker.kt`、`WorkspaceCwdPicker.kt` 复用筛选和选择器；`ChatList.kt`、`ChatListFadingEdge.kt` 按实测行高提前淡出消息，避免文字重叠。
+- 点胶囊直接打开附件面板已有的文件管理器式目录选择器，保存和重置均调用 `ChatVM.updateWorkspaceFolders`。附件面板原入口保留。
+- `ui/components/ai/ChatInput.kt`、`ChatWorkspacePwd.kt` 和 `ui/pages/chat/ChatPage.kt` 负责布局与会话状态（胶囊复用聊天页 `chromeHazeState`）；`FilesPicker.kt`、`WorkspaceCwdPicker.kt` 复用筛选和选择器；`ChatList.kt`、`ChatListFadingEdge.kt` 按实测行高提前淡出消息，避免文字重叠。
 
 ## 单个工具的运行设置（长按抽屉，fork 新增）
 
