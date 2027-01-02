@@ -1890,6 +1890,7 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   本仓已入库的 Room 快照仍到 35，49 版 JSON 待 KSP 导出，不能用上游快照填补。
   多工作区沿用 `workspaceId` / `workspaceIds`、各自的工作目录、文件夹绑定及工具运行设置，
   不换成上游的 `extraWorkspaceIds`，也不限制只能选一个本地工作区。
+  `ConversationConfig.kt` 仅在读取旧会话时沿用助手的工作区集合，写回助手时保留原始绑定（包括空集合）。
 - **聊天**：`ChatInputState`、`ChatDraft`、`ChatMessage` 和 `ChatPage` 合入引用回复、从检查点创建分支
   及工作区文件链接。引用和内联附件位置一起保存；继续用 LWA 的 Dock、消息选择和现有附件导入路径。
   `ChatRequestFactory`、`DocumentReader`、`ChatToolFactory` 支持按需读取长附件与流式摘要；
@@ -1899,7 +1900,7 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   `Tool.workspaceIdForArguments` 复用 `WorkspaceToolRuntime` 的选择器或 `BackgroundShellToolRuntime`
   的任务归属，只把该工作区的会话目录交给审核模型。
   `ask_user` 仍须本人回答。`McpSessionRegistry`、`SettingMcpDetailPage` 改用 mcp4k，加入连接器信息、
-  图标、授权、技能与工具标题，保留工具读写类型、回传和频率设置。Web 端同步审批状态和文案。
+  图标、授权、技能与工具标题，保留工具读写类型、回传和频率设置。技能卡片展开跟随主题动效。Web 端同步审批状态和文案。
 - **账号、设置与显示**：`ProviderAccountManager` 和 `ProviderConfigureAccount` 采用 ChatGPT 官方登录，
   旧凭据需重新登录；`BackupManager`、`EventsRoutes` 排除 ChatGPT 登录凭据。保留 DeepSeek 多账号和代理。
   `SettingProviderPage` 叠加分类筛选，筛选时禁止重排。`MemorySerializer` 支持新格式与旧 LWA v1 导入。

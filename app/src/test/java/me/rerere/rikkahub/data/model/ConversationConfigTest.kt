@@ -227,6 +227,18 @@ class ConversationConfigTest {
     }
 
     @Test
+    fun `legacy conversation inherits assistant workspaces only when read`() {
+        val legacy = conversation().copy(config = Json.decodeFromString(ConversationConfig.serializer(), "{}"))
+        val stored = assistant.copy(workspaceIds = setOf(Uuid.random()))
+        val view = stored.withConversation(legacy)
+        assertEquals(stored.workspaceIds, view.workspaceIds)
+
+        val edited = view.copy(workspaceIds = setOf(Uuid.random()))
+        assertEquals(stored.workspaceIds, edited.withoutConversationFields(legacy, stored).workspaceIds)
+        assertTrue(edited.withoutConversationFields(legacy, assistant).workspaceIds.isEmpty())
+    }
+
+    @Test
     fun `extra workspaces stay on the conversation and keep the working directory`() {
         val bound = conversation().bindConfig(settings()).copy(workspaceCwd = "/workspace/project")
         val extra = Uuid.random()

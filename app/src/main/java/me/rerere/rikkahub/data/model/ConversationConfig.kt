@@ -49,8 +49,7 @@ private fun Assistant.withConversationConfig(config: ConversationConfig) = copy(
     enableWebSearch = config.enableWebSearch,
     mcpServers = config.mcpServers,
     workspaceId = config.workspaceId,
-    // 旧会话没有保存多工作区集合，沿用助手当前的绑定，升级后无需重新开会话
-    workspaceIds = config.workspaceIds.ifEmpty { this.workspaceIds },
+    workspaceIds = config.workspaceIds,
     enabledSkills = config.enabledSkills,
 )
 
@@ -58,6 +57,8 @@ private fun Assistant.withConversationConfig(config: ConversationConfig) = copy(
 fun Assistant.withConversation(conversation: Conversation): Assistant {
     val config = conversation.config ?: return this
     return withConversationConfig(config).copy(
+        // 仅在读取旧会话时继承助手的绑定。写回助手时，原本的空集合也必须保留。
+        workspaceIds = config.workspaceIds.ifEmpty { this.workspaceIds },
         modeInjectionIds = conversation.modeInjectionIds,
         lorebookIds = conversation.lorebookIds,
     )
