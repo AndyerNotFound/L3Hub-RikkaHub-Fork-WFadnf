@@ -793,7 +793,11 @@ private fun ProviderMenuItem(label: String, onClick: () -> Unit) {
         shapes = ActionMenuItemShapes,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
-            AutoAIIcon(name = label, modifier = Modifier.size(24.dp).clearAndSetSemantics {})
+            AutoAIIcon(
+                name = label,
+                modifier = Modifier.size(24.dp).clearAndSetSemantics {},
+                color = Color.Transparent,
+            )
         },
     ) {
         Text(label)

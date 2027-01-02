@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -775,7 +776,8 @@ private fun ExportedChatMessage(
                 name = iconLabel,
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .size(36.dp)
+                    .size(36.dp),
+                color = Color.Transparent,
             )
 
             Text(

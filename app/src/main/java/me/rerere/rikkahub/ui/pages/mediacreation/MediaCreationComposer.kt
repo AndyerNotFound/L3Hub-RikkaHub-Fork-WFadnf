@@ -850,7 +850,7 @@ private fun ModelSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val name = provider.name.ifEmpty { provider.typeName }
-                            AutoAIIcon(name = name, modifier = Modifier.size(20.dp))
+                            AutoAIIcon(name = name, modifier = Modifier.size(20.dp), color = Color.Transparent)
                             Text(
                                 text = name,
                                 style = MaterialTheme.typography.labelLarge,

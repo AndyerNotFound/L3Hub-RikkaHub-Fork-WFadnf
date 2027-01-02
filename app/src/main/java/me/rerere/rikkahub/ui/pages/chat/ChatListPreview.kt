@@ -536,7 +536,7 @@ private fun PreviewReplyAvatar(
             modifier = avatarModifier,
         )
 
-        model != null -> AutoAIIcon(name = model.modelId, modifier = avatarModifier)
+        model != null -> AutoAIIcon(name = model.modelId, modifier = avatarModifier, color = Color.Transparent)
     }
 }
 

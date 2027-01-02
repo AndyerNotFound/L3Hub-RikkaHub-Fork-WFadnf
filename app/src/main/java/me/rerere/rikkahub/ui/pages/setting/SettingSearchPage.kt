@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -232,7 +233,8 @@ private fun AddProviderDialog(
                         ) {
                             AutoAIIcon(
                                 name = name,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(28.dp),
+                                color = Color.Transparent,
                             )
                             Text(
                                 text = name,
@@ -292,7 +294,8 @@ private fun SearchProviderCard(
         ) {
             AutoAIIcon(
                 name = service.displayName,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(32.dp),
+                color = Color.Transparent,
             )
 
             Column(

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ internal fun QuickStartDeepSeekTab(vm: QuickStartVM) {
                 AutoAIIcon(
                     name = "deepseek",
                     modifier = Modifier.size(36.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = Color.Transparent,
                 )
             },
         )

@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +37,23 @@ internal fun ProviderAvatar(
     provider: ProviderSetting,
     modifier: Modifier,
     value: Avatar = LocalSettings.current.providerAvatars[provider.id.toString()] ?: Avatar.Dummy,
-    color: Color = MaterialTheme.colorScheme.secondaryContainer,
+    // 提供商 Logo 不垫色块，直接落在卡片或栏底上
+    color: Color = Color.Transparent,
+) {
+    val resolved = if (value is Avatar.Image && value.url.isRemoteHttpUrl()) {
+        rememberCachedRemoteProviderAvatar(value)
+    } else {
+        value
+    }
+    ProviderAvatarContent(provider, modifier, resolved, color)
+}
+
+@Composable
+private fun ProviderAvatarContent(
+    provider: ProviderSetting,
+    modifier: Modifier,
+    value: Avatar,
+    color: Color,
 ) {
     if (value == Avatar.Dummy) {
         AutoAIIcon(name = provider.name, modifier = modifier, color = color)
@@ -46,6 +63,24 @@ internal fun ProviderAvatar(
         }
     }
 }
+
+/** 链接头像只下载一次，之后一直读本地缓存；换头像时旧缓存由设置页回收。 */
+@Composable
+private fun rememberCachedRemoteProviderAvatar(value: Avatar.Image): Avatar {
+    val filesManager: FilesManager = koinInject()
+    var cachedUrl by remember(value.url) {
+        mutableStateOf(filesManager.cachedProviderAvatarUrl(value.url))
+    }
+    LaunchedEffect(value.url) {
+        if (cachedUrl == null) {
+            cachedUrl = filesManager.cacheProviderAvatarFromUrl(value.url)
+        }
+    }
+    return cachedUrl?.let { value.copy(url = it) } ?: value
+}
+
+private fun String.isRemoteHttpUrl(): Boolean =
+    startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
 
 @Composable
 internal fun ProviderAvatarButton(provider: ProviderSetting, value: Avatar, onUpdate: (Avatar) -> Unit) {

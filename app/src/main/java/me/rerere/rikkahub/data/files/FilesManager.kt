@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -21,9 +23,14 @@ import me.rerere.rikkahub.utils.exportImage
 import me.rerere.rikkahub.utils.exportImageFile
 import me.rerere.rikkahub.utils.getActivity
 import me.rerere.workspace.deleteRecursivelyNoFollow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -32,11 +39,18 @@ class FilesManager(
     private val repository: FilesRepository,
     private val appScope: AppScope,
     private val documentReader: DocumentReader,
+    private val okHttpClient: OkHttpClient = OkHttpClient(),
 ) {
     companion object {
         private const val TAG = "FilesManager"
         private const val PROVIDER_AVATAR_PREFIX = "provider-avatar-"
+        private const val PROVIDER_AVATAR_CACHE_DIR = "provider_avatar_cache"
+        private const val MAX_PROVIDER_AVATAR_BYTES = 8L * 1024 * 1024
+        private const val PROVIDER_AVATAR_TIMEOUT_SECONDS = 20L
     }
+
+    private val providerAvatarCache = ProviderAvatarCache(context.filesDir.resolve(PROVIDER_AVATAR_CACHE_DIR))
+    private val providerAvatarCacheLock = Mutex()
 
     suspend fun saveManagedFromUri(
         folder: String,
@@ -110,8 +124,80 @@ class FilesManager(
     internal fun importProviderAvatar(uri: Uri): Uri? =
         copyUploads(listOf(uri), prefix = PROVIDER_AVATAR_PREFIX).firstOrNull()
 
+    /** 已缓存的链接 Logo；没有缓存或不是 http(s) 链接时返回 null。 */
+    internal fun cachedProviderAvatarUrl(url: String): String? =
+        if (url.isRemoteHttpUrl()) providerAvatarCache.uri(url) else null
+
+    /**
+     * 下载链接里的提供商 Logo 并写进本地缓存。
+     *
+     * 同一条链接已有缓存就直接复用，不再发请求；之后换头像由 [discardProviderAvatar] 回收。
+     */
+    internal suspend fun cacheProviderAvatarFromUrl(url: String): String? = withContext(Dispatchers.IO) {
+        if (!url.isRemoteHttpUrl()) return@withContext null
+        providerAvatarCacheLock.withLock {
+            providerAvatarCache.uri(url) ?: downloadProviderAvatar(url)
+        }
+    }
+
+    private fun downloadProviderAvatar(url: String): String? {
+        val httpUrl = url.toHttpUrlOrNull() ?: return null
+        val dir = context.filesDir.resolve(PROVIDER_AVATAR_CACHE_DIR)
+        if (!dir.exists() && !dir.mkdirs()) return null
+        val temp = File(dir, "tmp-${System.nanoTime()}.download")
+        return try {
+            val client = okHttpClient.newBuilder()
+                .callTimeout(PROVIDER_AVATAR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(PROVIDER_AVATAR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
+            client.newCall(Request.Builder().url(httpUrl).get().build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "cacheProviderAvatarFromUrl: HTTP ${response.code} for $url")
+                    null
+                } else {
+                    val body = response.body
+                    val contentType = body.contentType()?.toString()
+                    if (!copyProviderAvatarBody(body.byteStream(), temp)) {
+                        Log.w(TAG, "cacheProviderAvatarFromUrl: invalid body or too large for $url")
+                        null
+                    } else {
+                        providerAvatarCache.store(url, contentType, temp)?.toUri()?.toString()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "cacheProviderAvatarFromUrl: failed for $url", e)
+            null
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun copyProviderAvatarBody(input: InputStream, target: File): Boolean {
+        var total = 0L
+        input.use { source ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > MAX_PROVIDER_AVATAR_BYTES) return false
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+        return total > 0L
+    }
+
     // 头像也可能来自外部链接或备份。只回收本应用为提供商生成的副本，不删原图或其他附件。
     internal fun discardProviderAvatar(url: String) {
+        if (url.isRemoteHttpUrl()) {
+            appScope.launch(Dispatchers.IO) {
+                providerAvatarCacheLock.withLock { providerAvatarCache.discard(url) }
+            }
+            return
+        }
         val uri = url.toUri()
         if (uri.scheme != "file") return
         val file = File(uri.path ?: return)
@@ -119,6 +205,9 @@ class FilesManager(
         if (!file.name.startsWith(PROVIDER_AVATAR_PREFIX)) return
         appScope.launch(Dispatchers.IO) { deleteChatFiles(listOf(file.toUri())) }
     }
+
+    private fun String.isRemoteHttpUrl(): Boolean =
+        startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
 
     private fun copyUploads(uris: List<Uri>, prefix: String): List<Uri> {
         val newUris = mutableListOf<Uri>()

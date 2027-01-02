@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -506,7 +507,8 @@ private fun SpeechProviderItem(
         ) {
             AutoAIIcon(
                 name = name,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(40.dp),
+                color = Color.Transparent,
             )
 
             Column(

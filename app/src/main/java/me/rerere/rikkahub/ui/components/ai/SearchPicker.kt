@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -290,6 +291,7 @@ private fun SearchPicker(
                         AutoAIIcon(
                             name = currentService.displayName,
                             modifier = Modifier.size(24.dp),
+                            color = Color.Transparent,
                         )
                     } else {
                         Icon(HugeIcons.GlobalSearch, contentDescription = null)
@@ -396,6 +398,7 @@ internal fun SearchProviderPicker(
                         AutoAIIcon(
                             name = service.displayName,
                             modifier = Modifier.size(24.dp),
+                            color = Color.Transparent,
                         )
                     },
                     supportingContent = {

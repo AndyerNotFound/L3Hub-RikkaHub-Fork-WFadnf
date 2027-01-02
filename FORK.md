@@ -756,6 +756,10 @@ composable 内容作为参数传入即可。
 
 `ui/pages/setting/SettingProviderPage.kt` 以右上角「＋」为锚点，用 LWA 的 `AnchoredActionMenu` 代替底部 Sheet。选单可滚动，列出六种新建类型；仅在有已删除的内置提供商时显示恢复分组。选单收起后再新建并进入详情，或按默认配置恢复。回归检查见 `tools/tests/test_floating_menu_effects.py`。
 
+提供商 Logo 统一使用透明底，不垫 `secondaryContainer` 圆底色：`ProviderAvatar.kt` 默认 `Color.Transparent`，添加选单、媒体 / 语音 / 搜索提供商页、模型选择器的提供商分组和聊天模型头像同样传 `Color.Transparent`。回归检查见 `tools/tests/test_provider_logos.py`。
+
+通过链接设置的提供商 Logo 由 `data/files/ProviderAvatarCache.kt` 按 URL 的 SHA-256 缓存在 `files/provider_avatar_cache/`：`ProviderAvatar.kt` 优先读本地副本，首次缺失时用 `FilesManager.cacheProviderAvatarFromUrl` 下载并保存，之后不再请求远端，直到用户更换头像时由 `SettingVM.discardUnusedProviderAvatar` / `FilesManager.discardProviderAvatar` 删除旧缓存。缓存下载走应用 OkHttpClient 的代理与证书配置，单个文件上限 8 MB。
+
 ### 头像与聊天背景选单
 
 - `UIAvatar.kt` 让助手、「我的」、个人资料与提供商的头像共用同一套原地悬浮选单。只改第一层入口，选单收起后再打开系统相册、表情面板或网址输入框。`SettingPreferencesGeneralPage.kt` 在个人资料面板内单独承载选单，面板高度仍由表单决定。
