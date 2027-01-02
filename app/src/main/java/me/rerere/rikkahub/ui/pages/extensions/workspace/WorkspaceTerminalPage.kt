@@ -62,6 +62,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.TopTab
 import me.rerere.rikkahub.ui.components.ui.TopTabRow
 import me.rerere.rikkahub.ui.style.IconButton
+import me.rerere.rikkahub.ui.style.LocalFloatingNavigation
 import me.rerere.rikkahub.ui.style.TextButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
@@ -182,7 +183,8 @@ private fun WorkspaceTerminalContent(
                     .background(MaterialTheme.colorScheme.surface),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackButton()
+                val navigation = LocalFloatingNavigation.current
+                if (navigation == null) BackButton() else navigation { BackButton() }
                 Box(modifier = Modifier.weight(1f)) {
                     AnimatedContent(
                         targetState = selectedTab != null,

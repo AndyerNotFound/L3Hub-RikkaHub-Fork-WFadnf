@@ -4,7 +4,6 @@ import me.rerere.rikkahub.Screen
 
 internal const val SETTINGS_DOCUMENTATION_KEY = "documentation"
 internal const val SETTINGS_SHARE_KEY = "share"
-internal const val SETTINGS_SIDEBAR_EXPANDED_KEY = "settings_sidebar_expanded"
 
 private fun settingsEntryForSubpage(screen: Screen): SettingsEntry? = when (screen) {
     Screen.SettingPreferencesGeneral,
@@ -22,20 +21,26 @@ private fun settingsEntryForSubpage(screen: Screen): SettingsEntry? = when (scre
     is Screen.SettingMcpDetail -> SettingsEntry.Mcp
 
     Screen.Assistant,
+    is Screen.MemoryFile,
+    -> SettingsEntry.Assistants
+
+    else -> if (isAssistantSettingsEditor(screen)) SettingsEntry.Assistants else null
+}
+
+/** 仅实际承载八个表单的路由提供分类菜单；管理列表和记忆文件仍走各自的导航。 */
+internal fun isAssistantSettingsEditor(screen: Screen?): Boolean = when (screen) {
     is Screen.AssistantSettings,
     is Screen.AssistantDetail,
     is Screen.AssistantBasic,
     is Screen.AssistantPrompt,
     is Screen.AssistantMemory,
-    is Screen.MemoryFile,
     is Screen.AssistantRequest,
     is Screen.AssistantHeartbeat,
     is Screen.AssistantMcp,
     is Screen.AssistantLocalTool,
     is Screen.AssistantInjections,
-    -> SettingsEntry.Assistants
-
-    else -> null
+    -> true
+    else -> false
 }
 
 /** 旧版 saved state 可能仍带 Screen.Setting；归到默认设置页，不再生成概览高亮。 */
@@ -67,7 +72,7 @@ internal fun shouldShowSettingsSidebar(stack: List<Screen>, isSettingsWindow: Bo
 /** 设置窗口打开时的默认页：侧边栏第一个实际页面，不再经过设置首页。 */
 internal val SETTINGS_DEFAULT_SCREEN: Screen = requireNotNull(SettingsEntry.Preferences.screen)
 
-/** 侧边栏固定行；展开收合只改标签显隐，不插拔行，避免列表与胶囊位置跳动。 */
+/** 侧边栏固定行；列表与选中胶囊共用同一份高度和间距。 */
 internal data class SettingsRailRowSpec(
     val key: String,
     val heightDp: Int,

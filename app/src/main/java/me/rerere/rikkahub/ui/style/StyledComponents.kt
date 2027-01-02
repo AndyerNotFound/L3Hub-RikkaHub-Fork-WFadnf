@@ -342,6 +342,11 @@ fun TopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val navigation = LocalFloatingNavigation.current
+    if (navigation != null) {
+        FloatingPageHeader(navigation, navigationIcon, title, actions, modifier, windowInsets, scrollBehavior)
+        return
+    }
     androidx.compose.material3.TopAppBar(
         title = title,
         modifier = modifier,
@@ -365,6 +370,11 @@ fun LargeFlexibleTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val navigation = LocalFloatingNavigation.current
+    if (navigation != null) {
+        FloatingPageHeader(navigation, navigationIcon, title, actions, modifier, windowInsets, scrollBehavior)
+        return
+    }
     androidx.compose.material3.LargeFlexibleTopAppBar(
         title = title,
         modifier = modifier,
@@ -388,6 +398,11 @@ fun LargeFlexibleTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val navigation = LocalFloatingNavigation.current
+    if (navigation != null) {
+        FloatingPageHeader(navigation, navigationIcon, title, actions, modifier, windowInsets, scrollBehavior, subtitle)
+        return
+    }
     androidx.compose.material3.LargeFlexibleTopAppBar(
         title = title,
         subtitle = subtitle,

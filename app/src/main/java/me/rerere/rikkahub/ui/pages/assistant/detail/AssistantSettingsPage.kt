@@ -1,12 +1,6 @@
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,24 +14,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -60,8 +47,6 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.style.LargeFlexibleTopAppBar
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.ui.theme.rememberEffectsSpec
-import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.ui.components.SaltModalSheet
 import kotlin.uuid.Uuid
 
@@ -109,128 +94,65 @@ fun AssistantSettingsPage(
     var selectedTab by rememberSaveable(id) {
         mutableStateOf(AssistantSettingsTab.entries[initialTab.coerceIn(0, AssistantSettingsTab.entries.lastIndex)])
     }
-    // 分类栏与设置页侧边栏同款：收起 56dp 图标栏，展开成带标签的浮层。
-    var railExpanded by rememberSaveable { mutableStateOf(false) }
-    val isWide = LocalConfiguration.current.screenWidthDp >= 840
-    val railWidth = animateDpAsState(
-        targetValue = if (railExpanded) ASSISTANT_RAIL_EXPANDED_WIDTH else ASSISTANT_RAIL_COLLAPSED_WIDTH,
-        animationSpec = rememberSlideSpec(easing = AssistantRailMotionEasing),
-        label = "assistantRailWidth",
-    )
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (railExpanded) 0.38f else 0f,
-        animationSpec = rememberEffectsSpec(),
-        label = "assistantRailScrim",
-    )
-    val directionSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    val scrimInteraction = remember { MutableInteractionSource() }
-
-    BackHandler(enabled = railExpanded) { railExpanded = false }
-
     Scaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.assistant_page_title)) },
-                navigationIcon = { BackButton() },
-                colors = CustomColors.topBarColors,
-            )
+            // 仅向当前页的导航胶囊提供分类，切助手、切表单都不改页面返回栈。
+            val menu = AssistantSettingsMenu(assistantName, selectedTab) { tab -> selectedTab = tab }
+            CompositionLocalProvider(LocalAssistantSettingsMenu provides menu) {
+                LargeFlexibleTopAppBar(
+                    title = { Text(selectedTab.label(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = { BackButton() },
+                    colors = CustomColors.topBarColors,
+                )
+            }
         },
         containerColor = CustomColors.pageContainerColor,
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .clipToBounds(),
-        ) {
-            // 内容固定让出收起栏宽度，展开时用 translationX 推出去，表单不重排。
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = ASSISTANT_RAIL_COLLAPSED_WIDTH,
-                        bottom = innerPadding.calculateBottomPadding(),
-                    )
-                    .graphicsLayer {
-                        translationX = directionSign * (
-                            railWidth.value.toPx() - ASSISTANT_RAIL_COLLAPSED_WIDTH.toPx()
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            CardGroup(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                item(
+                    onClick = { showAssistantSwitcher = true },
+                    leadingContent = {
+                        UIAvatar(
+                            name = assistantName,
+                            value = currentAssistant.avatar,
+                            avatarSize = 40.dp,
+                            onClick = { showAssistantSwitcher = true },
                         )
                     },
-            ) {
-                CardGroup(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    item(
-                        onClick = { showAssistantSwitcher = true },
-                        leadingContent = {
-                            UIAvatar(
-                                name = assistantName,
-                                value = currentAssistant.avatar,
-                                avatarSize = 40.dp,
-                                onClick = { showAssistantSwitcher = true },
-                            )
-                        },
-                        headlineContent = {
-                            Text(text = assistantName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                        supportingContent = { Text(stringResource(R.string.safe_mode_switch_assistant)) },
-                        trailingContent = {
-                            Icon(
-                                imageVector = HugeIcons.ArrowDown01,
-                                contentDescription = stringResource(R.string.safe_mode_switch_assistant),
-                            )
-                        },
-                    )
-                }
+                    headlineContent = {
+                        Text(text = assistantName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    supportingContent = { Text(stringResource(R.string.safe_mode_switch_assistant)) },
+                    trailingContent = {
+                        Icon(
+                            imageVector = HugeIcons.ArrowDown01,
+                            contentDescription = stringResource(R.string.safe_mode_switch_assistant),
+                        )
+                    },
+                )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                ) {
-                    key(currentAssistantId) {
-                        when (selectedTab) {
-                            AssistantSettingsTab.BASIC -> AssistantBasicPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.PROMPT -> AssistantPromptPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.EXTENSIONS -> AssistantExtensionsPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.MEMORY -> AssistantMemoryPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.MCP -> AssistantMcpPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.LOCAL_TOOL -> AssistantLocalToolPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.HEARTBEAT -> AssistantHeartbeatPage(currentAssistantId.toString(), embedded = true)
-                            AssistantSettingsTab.REQUEST -> AssistantRequestPage(currentAssistantId.toString(), embedded = true)
-                        }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                key(currentAssistantId) {
+                    val editorId = currentAssistantId.toString()
+                    when (selectedTab) {
+                        AssistantSettingsTab.BASIC -> AssistantBasicPage(editorId, embedded = true)
+                        AssistantSettingsTab.PROMPT -> AssistantPromptPage(editorId, embedded = true)
+                        AssistantSettingsTab.EXTENSIONS -> AssistantExtensionsPage(editorId, embedded = true)
+                        AssistantSettingsTab.MEMORY -> AssistantMemoryPage(editorId, embedded = true)
+                        AssistantSettingsTab.MCP -> AssistantMcpPage(editorId, embedded = true)
+                        AssistantSettingsTab.LOCAL_TOOL -> AssistantLocalToolPage(editorId, embedded = true)
+                        AssistantSettingsTab.HEARTBEAT -> AssistantHeartbeatPage(editorId, embedded = true)
+                        AssistantSettingsTab.REQUEST -> AssistantRequestPage(editorId, embedded = true)
                     }
                 }
             }
-
-            // 遮罩盖在内容之上、侧边栏之下，展开时点一下收起。
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = scrimAlpha }
-                    .background(Color.Black)
-                    .then(
-                        if (railExpanded) {
-                            Modifier.clickable(
-                                indication = null,
-                                interactionSource = scrimInteraction,
-                            ) { railExpanded = false }
-                        } else {
-                            Modifier.clearAndSetSemantics {}
-                        },
-                    ),
-            )
-
-            AssistantSettingsRail(
-                width = railWidth,
-                expanded = railExpanded,
-                selectedTab = selectedTab,
-                onSelectTab = { tab ->
-                    selectedTab = tab
-                    if (!isWide && railExpanded) railExpanded = false
-                },
-                onToggle = { railExpanded = !railExpanded },
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
         }
     }
 

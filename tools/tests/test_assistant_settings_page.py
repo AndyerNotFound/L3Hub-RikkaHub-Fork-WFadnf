@@ -36,9 +36,10 @@ class AssistantSettingsPageTest(unittest.TestCase):
 
     def test_sidebar_keeps_assistants_highlight_for_settings_and_management_routes(self):
         logic = (APP / 'ui/pages/setting/SettingsSidebarLogic.kt').read_text(encoding='utf-8')
-        section = logic.split('private fun settingsEntryForSubpage', 1)[1].split('else -> null', 1)[0]
-        for token in ('Screen.Assistant,', 'is Screen.AssistantSettings,', 'is Screen.AssistantDetail,'):
-            self.assertIn(token, section)
+        section = logic.split('private fun settingsEntryForSubpage', 1)[1].split('\n}', 1)[0]
+        self.assertIn('Screen.Assistant,', section)
+        self.assertIn('is Screen.MemoryFile,', section)
+        self.assertIn('if (isAssistantSettingsEditor(screen)) SettingsEntry.Assistants', section)
 
     def test_link_hub_detail_page_is_removed_and_settings_entries_go_direct(self):
         hub = (DETAIL / 'AssistantDetailPage.kt').read_text(encoding='utf-8')
@@ -66,20 +67,46 @@ class AssistantSettingsPageTest(unittest.TestCase):
         self.assertIn('Assistant(Screen.AssistantSettings()),', fab_activity)
         self.assertNotIn('Assistant(Screen.Assistant),', fab_activity)
 
-    def test_unified_page_uses_rail_categories_and_eight_embedded_forms(self):
+    def test_editor_and_legacy_routes_use_categories_without_enabling_the_main_menu(self):
+        logic = (APP / 'ui/pages/setting/SettingsSidebarLogic.kt').read_text(encoding='utf-8')
+        pages = (APP / 'ui/navigation/ScreenPages.kt').read_text(encoding='utf-8')
+        editor = logic.split('internal fun isAssistantSettingsEditor(', 1)[1].split('else -> false', 1)[0]
+        routes = [line.strip().split(' -> ')[0] for line in pages.splitlines() if '-> { AssistantSettingsPage(' in line]
+        self.assertEqual(len(routes), 10)
+        for route in routes:
+            self.assertIn(route + ',', editor)
+        self.assertNotIn('Screen.Assistant,', editor)
+        self.assertNotIn('Screen.MemoryFile', editor)
+
+    def test_assistant_submenu_reuses_one_card_and_returns_to_the_main_level_in_place(self):
+        side = (APP / 'ui/pages/setting/SettingsSidebar.kt').read_text(encoding='utf-8')
+        self.assertIn('hasMainMenu || isAssistantSettingsEditor(backStack.lastOrNull())', side)
+        self.assertIn('LocalAssistantSettingsMenu.current', side)
+        self.assertIn('showAssistant && hasMainMenu', side)
+        self.assertIn('showAssistant = false', side)
+        self.assertIn('key == SettingsEntry.Assistants.name && assistantMenu != null', side)
+        self.assertIn('showAssistant = true', side)
+        self.assertIn('onManage = if (hasMainMenu)', side)
+        self.assertIn('assistantMenu.onSelectTab(tab)', side)
+        self.assertIn('AssistantSettingsRail(', side)
+        self.assertIn('targetState = showAssistant', side)
+
+    def test_unified_page_uses_the_floating_header_and_eight_full_width_forms(self):
         source = (DETAIL / 'AssistantSettingsPage.kt').read_text(encoding='utf-8')
         rail = (DETAIL / 'AssistantSettingsRail.kt').read_text(encoding='utf-8')
         self.assertIn('LargeFlexibleTopAppBar(', source)
-        self.assertIn('R.string.assistant_page_title', source)
+        self.assertIn('selectedTab.label()', source)
+        self.assertIn('LocalAssistantSettingsMenu provides menu', source)
         self.assertIn('CardGroup(', source)
-        self.assertIn('AssistantSettingsRail(', source)
-        self.assertIn('ASSISTANT_RAIL_COLLAPSED_WIDTH', source)
-        self.assertIn('ASSISTANT_RAIL_COLLAPSED_WIDTH = 56.dp', rail)
-        self.assertIn('ASSISTANT_RAIL_EXPANDED_WIDTH = 236.dp', rail)
+        self.assertIn('Modifier.fillMaxSize().padding(innerPadding)', source)
+        for token in ('ASSISTANT_RAIL_COLLAPSED_WIDTH', 'ASSISTANT_RAIL_EXPANDED_WIDTH', 'translationX',
+                      'railExpanded', 'screenWidthDp', 'BackHandler(', 'settings_sidebar_expand'):
+            self.assertNotIn(token, source + rail)
+        self.assertNotIn('AssistantSettingsRail(', source)
+        self.assertIn('SettingsMenuRow(', rail)
         self.assertIn('AssistantSettingsTab.entries', rail)
         self.assertIn('onSelectTab(tab)', rail)
         self.assertIn('selectedTab = tab', source)
-        self.assertNotIn('.width(144.dp)', source)
         self.assertNotIn('PagerTabs(', source)
         self.assertNotIn('HorizontalPager(', source)
         self.assertIn('SaltModalSheet(', source)

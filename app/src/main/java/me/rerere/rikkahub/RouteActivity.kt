@@ -514,67 +514,67 @@ open class RouteActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true }
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .actionMenuBackdrop(actionMenus)
-                                .then(fabScroll)
-                        ) {
-                            SettingsSidebarShell(
-                                backStack = backStack.mapNotNull { it as? Screen },
-                                isSettingsWindow = childHost?.isSettingsWindow == true,
-                                onSelectScreen = { target -> navigator.selectSettingsDestination(target) },
+                    SettingsSidebarShell(
+                        backStack = backStack.mapNotNull { it as? Screen },
+                        isSettingsWindow = childHost?.isSettingsWindow == true,
+                        onSelectScreen = { target -> navigator.selectSettingsDestination(target) },
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .actionMenuBackdrop(actionMenus)
+                                    .then(fabScroll)
                             ) {
-                            NavDisplay(
-                                backStack = backStack,
-                                sharedTransitionScope = this@SharedTransitionLayout,
-                                entryDecorators = listOf(
-                                    rememberSaveableStateHolderNavEntryDecorator(),
-                                    rememberViewModelStoreNavEntryDecorator(),
-                                ),
-                                modifier = Modifier.fillMaxSize(),
-                                sceneStrategies = listOf(listDetailStrategy),
-                                // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
-                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                                // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
-                                transitionSpec = {
-                                    val sidebarForward = settingsSidebarSceneSwitchForward(
-                                        fromKey = initialState.key,
-                                        toKey = targetState.key,
-                                        targetHasPreviousEntries = targetState.previousEntries.isNotEmpty(),
-                                    )
-                                    if (sidebarForward != null) {
-                                        settingsPagePush(sidebarForward, settingsPagePushOffset)
-                                    } else {
-                                        routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
-                                    }
-                                },
-                                popTransitionSpec = { routeReturn(routeMotion) },
-                                predictivePopTransitionSpec = { routeReturn(routeMotion) },
-                                entryProvider = { key ->
-                                    val screen = key as Screen
-                                    val metadata = when (screen) {
-                                        is Screen.AssistantDetail -> if (screen.fromHomeCard) assistantTransitions else emptyMap()
-                                        Screen.Home -> ListDetailSceneStrategy.listPane(
-                                            detailPlaceholder = { HomeDetailPlaceholder() },
+                                NavDisplay(
+                                    backStack = backStack,
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    entryDecorators = listOf(
+                                        rememberSaveableStateHolderNavEntryDecorator(),
+                                        rememberViewModelStoreNavEntryDecorator(),
+                                    ),
+                                    modifier = Modifier.fillMaxSize(),
+                                    sceneStrategies = listOf(listDetailStrategy),
+                                    // 同一帧内连续两次返回时 NavDisplay 的返回状态还没更新，会多回调一次，不加判断会把栈弹空
+                                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                    // 连续导航时栈可能已经变了，转场只看这一段的目标场景。
+                                    transitionSpec = {
+                                        val sidebarForward = settingsSidebarSceneSwitchForward(
+                                            fromKey = initialState.key,
+                                            toKey = targetState.key,
+                                            targetHasPreviousEntries = targetState.previousEntries.isNotEmpty(),
                                         )
-                                        is Screen.Chat -> ListDetailSceneStrategy.detailPane()
-                                        else -> emptyMap()
-                                    }
-                                    routeNavEntry(screen, metadata)
-                                },
-                            )
+                                        if (sidebarForward != null) {
+                                            settingsPagePush(sidebarForward, settingsPagePushOffset)
+                                        } else {
+                                            routeEnter(targetState.previousEntries.isEmpty(), routeMotion)
+                                        }
+                                    },
+                                    popTransitionSpec = { routeReturn(routeMotion) },
+                                    predictivePopTransitionSpec = { routeReturn(routeMotion) },
+                                    entryProvider = { key ->
+                                        val screen = key as Screen
+                                        val metadata = when (screen) {
+                                            is Screen.AssistantDetail -> if (screen.fromHomeCard) assistantTransitions else emptyMap()
+                                            Screen.Home -> ListDetailSceneStrategy.listPane(
+                                                detailPlaceholder = { HomeDetailPlaceholder() },
+                                            )
+                                            is Screen.Chat -> ListDetailSceneStrategy.detailPane()
+                                            else -> emptyMap()
+                                        }
+                                        routeNavEntry(screen, metadata)
+                                    },
+                                )
                             }
                         }
+                        // 各宿主在自己的页面内绘制，不再通过全局窗口标签互相替换。
+                        if (childHost == null) {
+                            TTSController(modifier = Modifier.matchParentSize())
+                        }
+                        DockHost(appFab, hidden = fabHider.hidden)
+                        ActionMenuOverlay(actionMenus, Modifier.safeDrawingPadding())
                     }
-                    // 各宿主在自己的页面内绘制，不再通过全局窗口标签互相替换。
-                    if (childHost == null) {
-                        TTSController(modifier = Modifier.matchParentSize())
-                    }
-                    DockHost(appFab, hidden = fabHider.hidden)
-                    ActionMenuOverlay(actionMenus, Modifier.safeDrawingPadding())
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",
