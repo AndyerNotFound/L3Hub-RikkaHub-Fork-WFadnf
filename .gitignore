@@ -24,6 +24,10 @@ keystore/*.pass
 # 运行层迁 Rust 的工作底稿，不进版本库
 /TRANS/
 
+# Python 回归测试的运行缓存，不入库（CI 用 python3 -B 不会生成）
+__pycache__/
+*.pyc
+
 # 本项目的工作区指令，不影响子目录
 /AGENT.md
 /AGENTS.md
