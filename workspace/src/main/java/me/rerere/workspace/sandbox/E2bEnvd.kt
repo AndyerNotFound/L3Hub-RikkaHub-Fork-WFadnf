@@ -119,10 +119,15 @@ internal class E2bEnvd(http: OkHttpClient, config: SandboxConnectionConfig, priv
     }
 
     /** 执行 [args], 超时后终止整个进程组并返回已有的输出 */
-    fun exec(args: List<String>, timeoutMillis: Long, stdin: ByteArray? = null): WorkspaceCommandResult {
+    fun exec(
+        args: List<String>,
+        timeoutMillis: Long,
+        stdin: ByteArray? = null,
+        stdoutSink: OutputStream? = null,
+    ): WorkspaceCommandResult {
         val call =
             newStartCall(PROCESS_GROUP_WRAPPER + args, COMMAND_ENVS, timeoutMillis) { put("stdin", stdin != null) }
-        val execution = Execution(call, stdin)
+        val execution = Execution(call, stdin, stdoutSink)
         execution.start()
         try {
             execution.awaitStarted()
@@ -141,7 +146,11 @@ internal class E2bEnvd(http: OkHttpClient, config: SandboxConnectionConfig, priv
         }
     }
 
-    private inner class Execution(private val call: Call, private val stdin: ByteArray?) {
+    private inner class Execution(
+        private val call: Call,
+        private val stdin: ByteArray?,
+        private val stdoutSink: OutputStream?,
+    ) {
         private val started = CompletableFuture<Int>()
         val exitCode = CompletableFuture<Int>()
         private val stdout = OutputBuffer()
@@ -186,7 +195,11 @@ internal class E2bEnvd(http: OkHttpClient, config: SandboxConnectionConfig, priv
             val source = response.body.source()
             onStarted(source.readStartedPid())
             return source.readUntilExit { data ->
-                data["stdout"]?.let { stdout.append(it.jsonPrimitive.decodeBytes()) }
+                data["stdout"]?.let {
+                    val bytes = it.jsonPrimitive.decodeBytes()
+                    // 项目文件由接收方按字节限流，不能按终端文本的字符上限截断。
+                    if (stdoutSink == null) stdout.append(bytes) else stdoutSink.write(bytes)
+                }
                 data["stderr"]?.let { stderr.append(it.jsonPrimitive.decodeBytes()) }
             }
         }

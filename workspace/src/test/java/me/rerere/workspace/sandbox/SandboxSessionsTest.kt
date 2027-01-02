@@ -4,6 +4,7 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.workspace.WorkspaceFileTooLargeException
 import me.rerere.workspace.WorkspaceStorageArea
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -14,13 +15,17 @@ import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import okio.Buffer
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.net.InetAddress
+import java.nio.file.Files
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -52,6 +57,11 @@ class SandboxSessionsTest {
     private var beforeCommand: () -> Unit = {}
     private var beforeUpload: () -> Unit = {}
     private var onCommand: (String) -> Unit = {}
+    private var download: String? = null
+    private var commandOutput = "hi".toByteArray()
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private var pausedCode = 502
 
@@ -376,6 +386,53 @@ class SandboxSessionsTest {
     }
 
     @Test
+    fun `absolute reads enforce the limit even if the file grows after stat`() {
+        val backend = backend()
+        download = "hi"
+        assertArrayEquals("hi".toByteArray(), backend.readAbsoluteFile("/tmp/a", 2))
+        download = "hit"
+        assertThrows(WorkspaceFileTooLargeException::class.java) { backend.readAbsoluteFile("/tmp/a", 2) }
+    }
+
+    @Test
+    fun `project reads stay inside the workspace and bypass terminal text truncation`() {
+        val backend = backend()
+        val path = "/home/user/notes.txt"
+        assertNull(backend.readProjectFile(path, 2))
+        assertThrows(IllegalArgumentException::class.java) { backend.readProjectFile("/home/other/a", 2) }
+        assertThrows(IllegalArgumentException::class.java) { backend.appendGitIgnore("/tmp", "x") }
+        assertTrue(requests.isEmpty())
+
+        backend.run("a")
+        commandOutput = ByteArray(140_000) { it.toByte() }
+        assertArrayEquals(commandOutput, backend.readProjectFile(path, commandOutput.size))
+        assertThrows(WorkspaceFileTooLargeException::class.java) { backend.readProjectFile(path, 100) }
+    }
+
+    @Test
+    fun `project commands preserve existing bytes and refuse links and missing parents`() {
+        val root = temp.newFolder("project files").canonicalFile.toPath()
+        val file = root.resolve(".gitignore")
+        fun run(path: String, operation: String, value: String): Pair<Int, String> {
+            val args = SandboxWorkspaceBackend.projectCommand(path, operation, value)
+            val process = ProcessBuilder(args).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            return process.waitFor() to output
+        }
+        assertEquals(44, run(file.toString(), "read", "20").first)
+        Files.write(file, "# keep\n".toByteArray())
+        assertEquals(0, run(file.toString(), "append", "/notes.txt\n").first)
+        assertEquals(0 to "# keep", run(file.toString(), "read", "6"))
+        val link = Files.createSymbolicLink(root.resolve("link"), file)
+        val linkedDir = Files.createSymbolicLink(root.resolve("alias"), root)
+        for (target in listOf(link, linkedDir.resolve(".gitignore"), root.resolve("missing/.gitignore"))) {
+            assertTrue(run(target.toString(), "read", "20").first != 0)
+            assertTrue(run(target.toString(), "append", "bad").first != 0)
+        }
+        assertEquals("# keep\n/notes.txt\n", file.toFile().readText())
+    }
+
+    @Test
     fun `lists nothing before the workspace directory exists`() {
         val backend = backend()
         assertEquals(emptyList<Any>(), backend.listFiles(WorkspaceStorageArea.FILES, ""))
@@ -557,10 +614,14 @@ class SandboxSessionsTest {
             val command = request.body?.utf8().orEmpty()
             if (path.endsWith("/Connect") || "\"pty\"" in command) return terminal()
             if (path.endsWith("/Start")) onCommand(command)
+            download?.let {
+                if (path == "/files") return MockResponse(body = it)
+                if (path.endsWith("/Stat")) return MockResponse(body = """{"entry":{"size":"2"}}""")
+            }
             if (path.endsWith("/ListDir") || path.endsWith("/Stat")) {
                 return MockResponse(code = 404, body = """{"code":"not_found","message":"no such dir"}""")
             }
-            val stdout = Base64.getEncoder().encodeToString("hi".toByteArray())
+            val stdout = Base64.getEncoder().encodeToString(commandOutput)
             val body = Buffer()
                 .frame(0, """{"event":{"start":{"pid":7}}}""")
                 .frame(0, """{"event":{"data":{"stdout":"$stdout"}}}""")

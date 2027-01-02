@@ -1883,6 +1883,8 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   接入云沙箱、可选公网端口和远程终端。`RemoteTerminalTransport` 共用 SSH 和沙箱的终端通道；
   清理时不跟随软链接，保留本地 rootfs 回滚、SSH 已存凭据校验和同步删除标记。
   `WorkspaceReminderTransformer` 和 `WorkspaceCompletionProvider` 不为提示词或自动补全启动计费沙箱。
+  `SandboxWorkspaceBackend` 复用下载字节限制；项目文件另走 `E2bEnvd` 原始字节流，避免终端截断。
+  项目读取及 `.gitignore` 追加要求 Bash 和支持 `nofollow` 的 GNU dd；不支持时拒绝操作，不降级为普通重定向。
 - **兼容旧数据**：`AppDatabase`、`AppDatabaseFactory` 和 `Migration_48_49` 在本仓 48 版之后
   新增可空的 `sandbox_config`、`sandbox_id`，不采用上游的 `36.json`。补迁移单测和 Android 测试；
   本仓已入库的 Room 快照仍到 35，49 版 JSON 待 KSP 导出，不能用上游快照填补。

@@ -6,11 +6,13 @@ import me.rerere.workspace.WorkspaceConfig
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspacePathExistsException
+import me.rerere.workspace.WorkspacePaths
 import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.child
 import me.rerere.workspace.fileName
 import me.rerere.workspace.normalizeAbsolute
 import me.rerere.workspace.parentPath
+import me.rerere.workspace.readBoundedWorkspaceFile
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
@@ -132,6 +134,47 @@ class SandboxWorkspaceBackend(
 
     override fun exportAbsoluteFile(path: String, outputStream: OutputStream) =
         export(normalizeAbsolute(path), path, outputStream)
+
+    override fun readAbsoluteFile(path: String, maxBytes: Int): ByteArray {
+        val file = requireNotNull(WorkspacePaths.normalize(path))
+        require(maxBytes >= 0)
+        return use(TRANSFER_TIMEOUT_MS) { envd ->
+            val size = envd.requireFile(file, path).size
+            readBoundedWorkspaceFile(file, size, maxBytes) { envd.download(file, it) }
+        }
+    }
+
+    override fun readProjectFile(path: String, maxBytes: Int): ByteArray? {
+        require(path == WorkspacePaths.normalize(path) && layout.contains(path) && path != workspaceDir)
+        require(maxBytes >= 0)
+        if (!sessions.exists(id)) return null
+        return use { envd ->
+            var missing = false
+            val bytes = readBoundedWorkspaceFile(path, 0L, maxBytes) { output ->
+                // 多读一个字节检测超限，避免传输整个大文件。
+                val args = projectCommand(path, "read", (maxBytes.toLong() + 1).toString())
+                val result = envd.exec(args, DEFAULT_TIMEOUT_MS, stdoutSink = output)
+                missing = result.exitCode == MISSING_PROJECT_FILE && !result.timedOut
+                if (!missing) result.requireProjectSuccess(path)
+            }
+            if (missing) null else bytes
+        }
+    }
+
+    override fun appendGitIgnore(directory: String, suffix: String) {
+        val path = requireNotNull(WorkspacePaths.join(directory, ".gitignore"))
+        require(layout.contains(path) && path != workspaceDir)
+        if (!sessions.exists(id)) throw SandboxLostException()
+        use { envd ->
+            val args = projectCommand(path, "append", suffix)
+            envd.exec(args, DEFAULT_TIMEOUT_MS).requireProjectSuccess(path)
+        }
+    }
+
+    private fun WorkspaceCommandResult.requireProjectSuccess(path: String) {
+        if (timedOut) throw SandboxException("Timed out accessing $path")
+        if (exitCode != 0) throw SandboxException("Cannot access project file $path: ${stderr.trim()}")
+    }
 
     override fun writeAbsoluteText(path: String, text: String, overwrite: Boolean): WorkspaceFileEntry {
         val file = normalizeAbsolute(path)
@@ -268,6 +311,28 @@ class SandboxWorkspaceBackend(
         private const val DEFAULT_TIMEOUT_MS = 30_000L
         private const val TRANSFER_TIMEOUT_MS = 5 * 60_000L
         private const val EXISTS_EXIT_CODE = 73
+        private const val MISSING_PROJECT_FILE = 44
+
+        // 进入物理目录后只用相对文件名，打开时仍拒绝软链。路径和追加内容都不拼进脚本。
+        internal fun projectCommand(path: String, operation: String, value: String): List<String> {
+            val script = """
+                set -eo pipefail
+                cd -P -- "$1"
+                [[ "${'$'}PWD" == "$1" && -x . && ! -L "./$2" ]]
+                [[ ! -e "./$2" || -f "./$2" ]]
+                case "$3" in
+                    read)
+                        [[ -e "./$2" ]] || exit $MISSING_PROJECT_FILE
+                        exec dd if="./$2" iflag=nofollow,nonblock,count_bytes bs=64K count="$4" status=none
+                        ;;
+                    append)
+                        printf '%s' "$4" | dd of="./$2" oflag=nofollow,nonblock,append conv=notrunc status=none
+                        ;;
+                    *) exit 1 ;;
+                esac
+            """.trimIndent()
+            return listOf(SHELL, "-c", script, "rikkahub", path.parentPath(), path.fileName(), operation, value)
+        }
 
         /** 不需要连接即可得到的目录约定, 供界面展示路径使用 */
         fun layoutOf(workspaceDir: String): WorkspaceLayout {
