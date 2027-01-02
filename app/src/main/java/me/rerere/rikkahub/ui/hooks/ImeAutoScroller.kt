@@ -7,10 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 
@@ -22,19 +19,15 @@ fun ImeLazyListAutoScroller(
 ) {
     val ime = WindowInsets.ime
     val localDensity = LocalDensity.current
-    var imeHeight by remember { mutableIntStateOf(0) }
     val currentCanScroll by rememberUpdatedState(canScroll)
-    LaunchedEffect(Unit) {
-        snapshotFlow {
-            ime.getBottom(localDensity)
-        }.collect { keyboardHeight ->
-            if (keyboardHeight > 0) {
-                // 键盘升高和降低都按差值跟随：差值为负时 scrollBy 往回滚
-                val delta = keyboardHeight - imeHeight
-                if (currentCanScroll(delta)) {
-                    lazyListState.scrollBy(delta.toFloat())
-                }
-                imeHeight = keyboardHeight
+    LaunchedEffect(lazyListState, ime, localDensity) {
+        // 返回时屏幕上已有的键盘不是一次新弹出，只跟随挂载之后的高度变化。
+        var previous = ime.getBottom(localDensity)
+        snapshotFlow { ime.getBottom(localDensity) }.collect { height ->
+            val delta = height - previous
+            previous = height
+            if (height > 0 && delta != 0 && currentCanScroll(delta)) {
+                lazyListState.scrollBy(delta.toFloat())
             }
         }
     }

@@ -9,6 +9,23 @@ LIST = (CHAT / "ChatList.kt").read_text(encoding="utf-8")
 
 
 class ChatPagesTest(unittest.TestCase):
+    def test_position_is_restored_once_per_mount_not_on_resume(self):
+        position = (CHAT / "ChatPosition.kt").read_text(encoding="utf-8")
+        self.assertNotIn("LifecycleResumeEffect", position)
+        self.assertNotIn("withTimeoutOrNull", position)
+        self.assertNotIn("LaunchedEffect(vm, nodeId)", PAGE)
+        effect = position.split("DisposableEffect(vm, list) {", 1)[1]
+        self.assertLess(effect.index("restoreChatPosition("), effect.index("onDispose {"))
+        self.assertIn("list.captureViewport(", effect.split("onDispose {", 1)[1])
+        self.assertIn("if (messagesVisible) ChatPositionEffect(", PAGE)
+        self.assertLess(PAGE.index("ChatPositionEffect("), PAGE.index("ChatList("))
+
+    def test_map_selection_disarms_follow_before_requesting_position(self):
+        jump = PAGE.split("onJumpToMessage = { index ->", 1)[1].split("onToolApproval =", 1)[0]
+        self.assertLess(jump.index("onReadingJump()"), jump.index("requestScrollToItem(index)"))
+        self.assertNotIn("scope.launch", jump)
+        self.assertLess(LIST.index("ChatFollowLock("), LIST.index("scrollAnchor.restoringReading = false"))
+
     def test_new_chat_pull_setting_is_a_separate_switch_item(self):
         settings_page = (
             CHAT.parent / "setting/SettingPreferencesGeneralPage.kt"

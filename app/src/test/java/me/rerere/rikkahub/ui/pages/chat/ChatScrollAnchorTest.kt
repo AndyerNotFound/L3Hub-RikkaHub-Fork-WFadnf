@@ -5,6 +5,7 @@ import me.rerere.rikkahub.data.model.MessageNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatScrollAnchorTest {
@@ -69,6 +70,39 @@ class ChatScrollAnchorTest {
         assertEquals(user.id, state.nodeId)
         assertEquals(0, state.scrollRequest)
         assertFalse(state.pinned)
+    }
+
+    @Test
+    fun `only the same short turn reuses measured space`() {
+        val saved = ChatViewport(ChatPosition.Pinned(user.id, 0), user.id, reply.id, 80, 390)
+        val state = ChatScrollAnchorState()
+        state.restoreMeasurements(saved, listOf(user, reply))
+        assertEquals(80, state.anchorMessageHeight)
+        assertEquals(390, state.minHeight.intValue)
+        assertEquals(0, state.scrollRequest)
+
+        val other = MessageNode(messages = listOf(UIMessage.assistant("new reply")))
+        val changed = ChatScrollAnchorState()
+        changed.restoreMeasurements(saved, listOf(user, other))
+        assertEquals(0, changed.minHeight.intValue)
+        val follow = ChatScrollAnchorState(followReply = true)
+        follow.restoreMeasurements(saved, listOf(user, reply))
+        assertEquals(0, follow.minHeight.intValue)
+        state.onMessagesChanged(emptyList())
+        assertEquals(0, state.minHeight.intValue)
+    }
+
+    @Test
+    fun `jumping from the map releases pin and pending send scroll`() {
+        val state = ChatScrollAnchorState()
+        state.restorePin(user.id)
+        state.onReadingJump()
+        assertFalse(state.pinned)
+        assertTrue(state.restoringReading)
+        state.anchorTurnOf(listOf(user, reply), reply.currentMessage.id)
+        assertTrue(state.scrollPending)
+        state.onReadingJump()
+        assertFalse(state.scrollPending)
     }
 
     @Test

@@ -28,7 +28,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,13 +72,19 @@ import me.rerere.rikkahub.ui.theme.rememberSpatialSpec
  */
 val LocalChainOfThoughtCollapsed = compositionLocalOf { false }
 
-/**
- * 整组内容的展开档位。
- *
- * [Window] 只出现在文本样式的生成中：整组落在一扇 256dp 的可滚窗口里，
- * 既不占满整屏，也不是只剩一行摘要。点一次往下走一档，循环往复。
- */
-private enum class ChainExpandState { Collapsed, Window, Expanded }
+/** 只在生成开始和结束时应用偏好；同一轮的后续内容不能覆盖手动收放。 */
+@Composable
+internal fun rememberStepsExpanded(autoExpand: Boolean, autoClose: Boolean): MutableState<Boolean> {
+    val expanded = rememberSaveable { mutableStateOf(autoExpand) }
+    var previous by rememberSaveable { mutableStateOf(autoExpand) }
+    if (previous != autoExpand) {
+        SideEffect {
+            if (autoExpand || autoClose) expanded.value = autoExpand
+            previous = autoExpand
+        }
+    }
+    return expanded
+}
 
 /**
  * 以时间线/步骤卡片的形式展示一组思考过程。
@@ -96,12 +104,7 @@ private enum class ChainExpandState { Collapsed, Window, Expanded }
  * @param style 展示样式
  * @param collapsedSummary 仅文本样式使用：提供后顶部改为一行可点击的摘要，折叠时整组只剩这一行
  *   （外加 [collapsedVisibleCount] 指定的尾部步骤，可传 0），点开后列出全部步骤
- * @param windowWhileLoading 生成中把整组内容放进一扇可滚窗口（上下渐变遮罩），
- *   高度取 [windowHeight]：文本样式 256dp、卡片样式沿用原版的 100dp 预览。
- *   窗口只在生成中封顶：生成结束时窗口长到内容本身的高度、遮罩淡掉，之后只剩「全部展开 / 全部收起」
- * @param windowHeight 窗口封顶高度
- * @param autoExpandWhileLoading 生成中自动展开一次整组：窗口要露出来才有东西可看。
- *   展开后用户自己收起仍然有效，直到下一次生成开始
+ * @param autoExpandWhileLoading 生成时直接显示全文，期间仍可手动收起。
  * @param collapseWhenLoadingEnds 生成结束时把整组收回一行摘要（「自动收起思考」）。
  *   只在真的从生成中翻到结束时生效，历史消息进来不会被收一次
  * @param content 每个步骤的具体 UI，由 [ChainOfThoughtScope] 提供步骤构建能力
@@ -118,62 +121,24 @@ fun <T> ChainOfThought(
     collapsedAdaptiveWidth: Boolean = false,
     style: ChainOfThoughtStyle = ChainOfThoughtStyle.CARD,
     collapsedSummary: (@Composable () -> Unit)? = null,
-    windowWhileLoading: Boolean = false,
-    windowHeight: Dp = ScrollFadeWindowHeight,
     autoExpandWhileLoading: Boolean = false,
     collapseWhenLoadingEnds: Boolean = false,
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
-    var expandState by remember { mutableStateOf(ChainExpandState.Collapsed) }
-    // 生成中才有那扇窗口；生成结束后只剩「全部展开 / 全部收起」两态
-    val windowAvailable = windowWhileLoading
-    // 生成中先露一次窗口：用户随后自己收起不会被反复顶回去；
-    // 生成结束时窗口没了，停在窗口的那一档要么收掉、要么放开成全文
-    var wasLoading by remember { mutableStateOf(autoExpandWhileLoading) }
-    LaunchedEffect(autoExpandWhileLoading, collapseWhenLoadingEnds, windowAvailable) {
-        if (autoExpandWhileLoading) {
-            expandState = ChainExpandState.Window
-        } else if (wasLoading && expandState == ChainExpandState.Window) {
-            expandState = if (collapseWhenLoadingEnds) {
-                ChainExpandState.Collapsed
-            } else {
-                ChainExpandState.Expanded
-            }
-        } else if (!windowAvailable && expandState == ChainExpandState.Window) {
-            // 窗口没了（样式切走或生成结束）就落到最近的一档，别留在一个画不出来的状态里
-            expandState = ChainExpandState.Expanded
-        }
-        wasLoading = autoExpandWhileLoading
-    }
-    // 生成中的窗口也要有开关：只有一步时本来没得折叠，但窗口封着 100dp / 256dp，
-    // 不给一条「展开」就再也看不全了
-    val canCollapse = steps.size > collapsedVisibleCount || windowWhileLoading
-    val allVisible = expandState != ChainExpandState.Collapsed || (!canCollapse && !windowWhileLoading)
+    var expanded by rememberStepsExpanded(autoExpandWhileLoading, collapseWhenLoadingEnds)
+    val canCollapse = steps.size > collapsedVisibleCount
+    val allVisible = expanded || !canCollapse
     // 折叠时藏起来的是最前面那几步；收起的尾部步骤始终保留。
     val hiddenSteps = if (canCollapse) steps.dropLast(collapsedVisibleCount) else emptyList()
     val visibleSteps = if (canCollapse) steps.takeLast(collapsedVisibleCount) else steps
     val shouldFillCollapseControlWidth = allVisible || !collapsedAdaptiveWidth
     val summary = collapsedSummary.takeIf { style == ChainOfThoughtStyle.TEXT }
 
-    // 点一次往下走一档：收起 → 窗口 → 全文 → 收起。
-    // 卡片样式的窗口只是生成中的自动预览，点它直接就展开成全文（原版控制条的手感）
-    val tapOpensWindow = style == ChainOfThoughtStyle.TEXT && windowWhileLoading
-    val advance: () -> Unit = {
-        expandState = when (expandState) {
-            ChainExpandState.Collapsed ->
-                if (tapOpensWindow) ChainExpandState.Window else ChainExpandState.Expanded
-
-            ChainExpandState.Window -> ChainExpandState.Expanded
-            ChainExpandState.Expanded -> ChainExpandState.Collapsed
-        }
-    }
-
+    val advance: () -> Unit = { expanded = !expanded }
     val header: @Composable () -> Unit = {
-        // 展开/收起控件永远在窗口外面：它是开关，不该跟着内容一起滚
         if (summary != null) {
             ChainOfThoughtSummaryHeader(
-                // 窗口那一档也算「露出来了」，箭头跟着转下来
-                expanded = expandState != ChainExpandState.Collapsed,
+                expanded = allVisible,
                 // 所有步骤都已经露在外面（如第一步就在等待审批）时，没有可展开的内容
                 onClick = if (canCollapse) advance else null,
                 summary = summary,
@@ -194,7 +159,7 @@ fun <T> ChainOfThought(
         // 每个步骤只绘制自己的连线分段并在节点处留空，
         // 避免使用离屏合成 + BlendMode.Clear（离屏层过大时部分设备会退化，节点区域被清成黑块）。
         CompositionLocalProvider(
-            LocalChainOfThoughtCollapsed provides (canCollapse && expandState == ChainExpandState.Collapsed)
+            LocalChainOfThoughtCollapsed provides (!allVisible)
         ) {
             Column {
                 // 折叠掉的步骤整段收放，点「展开/收起」时高度和透明度一起过渡，
@@ -241,40 +206,19 @@ fun <T> ChainOfThought(
             shape = adaptiveShape(20.dp),
             border = border,
         ) {
-            // 这一层不要再套 animateContentSize：卡片高度由窗口与各步骤的收放负责，
-            // 外面再跟一层会让两层弹簧互相追，展开时高度在目标附近来回摆
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            ) {
-                header()
-                // 生成中整组也封顶成一扇窗口（原版卡片是 100dp），点一次展开就是全文；
-                // 步骤自己不再有第二层收放
-                ScrollFadeWindow(
-                    open = allVisible || visibleSteps.isNotEmpty(),
-                    windowed = expandState == ChainExpandState.Window,
-                    height = windowHeight,
-                ) {
-                    stepsColumn()
-                }
-            }
+            StickyChainLayout(
+                enabled = canCollapse && expanded,
+                header = header,
+                steps = stepsColumn,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
         }
-
-        // 文本样式没有容器，步骤直接平铺在消息流里。
-        // 整组始终在一扇可滚窗口里：生成中封顶 256dp（上下渐变遮罩），点一次放开成全文；
-        // 生成结束时窗口长到全文高度、遮罩淡掉，之后只剩「全部展开 / 全部收起」两态
-        ChainOfThoughtStyle.TEXT -> Column(modifier = modifier) {
-            header()
-            ScrollFadeWindow(
-                // 折叠时尾部还露着步骤（比如等待审批的工具）就不能把窗口收到零高，
-                // 否则那些按钮会跟着一起消失
-                open = allVisible || visibleSteps.isNotEmpty(),
-                windowed = expandState == ChainExpandState.Window,
-                height = windowHeight,
-            ) {
-                stepsColumn()
-            }
-        }
+        ChainOfThoughtStyle.TEXT -> StickyChainLayout(
+            enabled = canCollapse && expanded,
+            header = header,
+            steps = stepsColumn,
+            modifier = modifier,
+        )
     }
 }
 

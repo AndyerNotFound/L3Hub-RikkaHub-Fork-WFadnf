@@ -73,67 +73,50 @@ fun ChatMessageAssistantAvatar(
     assistant: Assistant?,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    afterIcon: (@Composable () -> Unit)? = null,
 ) {
-    val settings = LocalSettings.current
-    val showIcon = settings.displaySetting.showModelIcon
-    val useAssistantAvatar = assistant?.useAssistantAvatar == true
-    if (message.role == MessageRole.ASSISTANT && (model != null || useAssistantAvatar)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier
-        ) {
-            if (useAssistantAvatar) {
-                if (showIcon) {
-                    UIAvatar(
-                        name = assistant.name,
-                        modifier = Modifier.size(28.dp),
-                        value = assistant.avatar,
-                        onClick = onClick,
-                        loading = loading,
-                    )
-                }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (settings.displaySetting.showModelName) {
-                        Text(
-                            text = assistant.name.ifEmpty { stringResource(R.string.assistant_page_default_assistant) },
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            maxLines = 1,
-                        )
-                    }
-                }
+    if (message.role != MessageRole.ASSISTANT) return
+    val display = LocalSettings.current.displaySetting
+    val namedAssistant = assistant?.takeIf { it.useAssistantAvatar }
+    if (model == null && namedAssistant == null && afterIcon == null) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
+    ) {
+        if (display.showModelIcon) {
+            if (namedAssistant != null) {
+                UIAvatar(
+                    name = namedAssistant.name,
+                    modifier = Modifier.size(28.dp),
+                    value = namedAssistant.avatar,
+                    onClick = onClick,
+                    loading = loading,
+                )
             } else if (model != null) {
-                if (showIcon) {
-                    AutoAIIcon(
-                        name = model.modelId,
-                        modifier = Modifier.size(28.dp).then(
-                            if (onClick == null) Modifier else Modifier.clickable(
-                                onClickLabel = stringResource(R.string.assistant_page_title),
-                                onClick = onClick,
-                            ),
+                AutoAIIcon(
+                    name = model.modelId,
+                    modifier = Modifier.size(28.dp).then(
+                        if (onClick == null) Modifier else Modifier.clickable(
+                            onClickLabel = stringResource(R.string.assistant_page_title),
+                            onClick = onClick,
                         ),
-                        loading = loading
-                    )
-                }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (settings.displaySetting.showModelName) {
-                        Text(
-                            text = model.displayName,
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                    ),
+                    loading = loading,
+                )
             }
+        }
+        // 头像与收放各自响应点击；即使关闭图标或模型已经删除，开关也能单独显示。
+        afterIcon?.invoke()
+        if (display.showModelName && (namedAssistant != null || model != null)) {
+            Text(
+                text = namedAssistant?.name?.ifEmpty { stringResource(R.string.assistant_page_default_assistant) }
+                    ?: model?.displayName.orEmpty(),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                maxLines = if (namedAssistant != null) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

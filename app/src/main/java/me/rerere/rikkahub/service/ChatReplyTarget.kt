@@ -2,6 +2,7 @@ package me.rerere.rikkahub.service
 
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.isAwaitingToolApproval
 import kotlin.uuid.Uuid
@@ -12,11 +13,31 @@ internal class ReplyTarget(val history: List<UIMessage>, val nodeId: Uuid) {
     val continuedMessageId: Uuid? get() = history.lastOrNull()?.takeIf { it.role == MessageRole.ASSISTANT }?.id
 }
 
-internal fun Conversation.canContinueMessage(messageId: Uuid): Boolean {
-    val last = messageNodes.lastOrNull()?.currentMessage ?: return false
-    return last.id == messageId && last.role == MessageRole.ASSISTANT &&
-        !isArchived &&
-        last.getTools().all { it.isExecuted } && !isAwaitingToolApproval
+/** 只跳过尾部的压缩摘要。遇到真正的新提问，不能回头续写上一轮。 */
+internal fun Conversation.continuationIndex(): Int {
+    if (isArchived) return -1
+    val index = messageNodes.indexOfLast { !it.currentMessage.isContextCheckpoint }
+    val reply = messageNodes.getOrNull(index)?.currentMessage ?: return -1
+    if (reply.role != MessageRole.ASSISTANT || isAwaitingToolApproval) return -1
+    // 审批和问答已有处理结果时走专门的恢复流程，不能当成中断片段丢弃。
+    if (reply.getTools().any { it.canResumeExecution }) return -1
+    return index
+}
+
+internal fun Conversation.canContinueMessage(messageId: Uuid): Boolean =
+    messageNodes.getOrNull(continuationIndex())?.currentMessage?.id == messageId
+
+/** 只清理本次请求的副本；在新内容到达之前，保留原回复和其他分支。 */
+internal fun Conversation.forContinuation(messageId: Uuid): Conversation? {
+    val index = continuationIndex()
+    val node = messageNodes.getOrNull(index) ?: return null
+    val reply = node.currentMessage
+    if (reply.id != messageId) return null
+    // 尾部是检查点时，沿用中途压缩的路径：模型从摘要续写到新节点，不改摘要前的原文。
+    if (index != messageNodes.lastIndex) return this
+    val parts = reply.parts.filterNot { it is UIMessagePart.Tool && !it.isExecuted }
+    if (parts.size == reply.parts.size) return this
+    return upsertMessage(node.id, reply.copy(parts = parts))
 }
 
 internal fun replyTargetOf(conversation: Conversation, regenerateNodeId: Uuid?): ReplyTarget {

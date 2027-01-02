@@ -1,21 +1,27 @@
 package me.rerere.rikkahub.ui.components.ui
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.data.datastore.ChainOfThoughtStyle
 import me.rerere.rikkahub.ui.pages.chat.isGeneratingReply
@@ -46,6 +52,67 @@ class ChainOfThoughtLayoutTest {
         compose.onNodeWithTag("chain").fetchSemanticsNode().size.let { size ->
             org.junit.Assert.assertTrue("CARD history must enter without a layout crash", size.height > 0)
         }
+    }
+
+    @Test
+    fun `streaming card toggles directly between full content and collapsed`() = streaming(ChainOfThoughtStyle.CARD)
+
+    @Test
+    fun `streaming text toggles directly between full content and collapsed`() = streaming(ChainOfThoughtStyle.TEXT)
+
+    private fun streaming(style: ChainOfThoughtStyle) {
+        val loading = mutableStateOf(true)
+        host { chain(style, loading.value, autoClose = true) }
+        val group = compose.onNodeWithTag("chain")
+        group.assertHeightIsAtLeast(320.dp)
+        clickHeader()
+        compose.onNodeWithTag("body").assertDoesNotExist()
+        clickHeader()
+        group.assertHeightIsAtLeast(320.dp)
+        compose.runOnIdle { loading.value = false }
+        compose.onNodeWithTag("body").assertDoesNotExist()
+    }
+
+    @Test
+    fun `sticky control follows dashboard height stays clickable and leaves with its group`() {
+        val dashboard = mutableStateOf(48.dp)
+        val list = LazyListState()
+        var clicks = 0
+        compose.setContent {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.size(260.dp, 300.dp).testTag("viewport").chainStickyTop { dashboard.value.toPx() },
+            ) {
+                item(key = "before", contentType = "gap") { Box(Modifier.height(120.dp)) }
+                item(key = "group", contentType = "group") {
+                    StickyChainLayout(
+                        enabled = true,
+                        header = { Box(Modifier.size(240.dp, 40.dp).testTag("control").clickable { clicks++ }) },
+                        steps = { Box(Modifier.size(240.dp, 600.dp)) },
+                    )
+                }
+                item(key = "after", contentType = "gap") { Box(Modifier.height(400.dp)) }
+            }
+        }
+        val control = compose.onNodeWithTag("control")
+        fun checkTop(expected: Int) {
+            val top = control.getUnclippedBoundsInRoot().top
+            val origin = compose.onNodeWithTag("viewport").getUnclippedBoundsInRoot().top
+            org.junit.Assert.assertEquals(expected.toFloat(), (top - origin).value, 1f)
+        }
+        fun scrollIntoGroup(offset: Int) {
+            val px = with(compose.density) { offset.dp.roundToPx() }
+            compose.runOnIdle { list.requestScrollToItem(1, px) }
+        }
+        checkTop(120)
+        scrollIntoGroup(100)
+        checkTop(48)
+        compose.runOnIdle { dashboard.value = 72.dp }
+        checkTop(72)
+        control.performTouchInput { click() }
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, clicks) }
+        scrollIntoGroup(560)
+        checkTop(40) // 组尾只剩 80dp，高 40dp 的按钮不能挡住下一组。
     }
 
     @Test
@@ -133,15 +200,15 @@ class ChainOfThoughtLayoutTest {
     }
 
     @Composable
-    private fun chain(style: ChainOfThoughtStyle, loading: Boolean) {
+    private fun chain(style: ChainOfThoughtStyle, loading: Boolean, autoClose: Boolean = false) {
         ChainOfThought(
             modifier = Modifier.testTag("chain"),
             steps = listOf(1),
             collapsedVisibleCount = 0,
             style = style,
             collapsedSummary = { Text("Summary") },
-            windowWhileLoading = loading,
             autoExpandWhileLoading = loading,
+            collapseWhenLoadingEnds = autoClose,
         ) {
             Box(Modifier.height(320.dp).testTag("body"))
         }

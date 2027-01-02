@@ -35,6 +35,17 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - 就算补上，analytics / crashlytics 也会把数据发到原作者的项目
 - 需要自己的埋点或崩溃收集时：注册自己的 Firebase 项目、放回 `app/google-services.json`、恢复上面删掉的 4 处即可
 
+## 聊天消息的「继续生成」
+
+- `ChatList.kt`、`service/ChatReplyTarget.kt`：按钮和服务共用续写目标，只跳过末尾的压缩摘要，不越过新提问或切到旧分支。生成、压缩、归档、待审批和等待处理审批结果时不开放。
+- `service/ChatService.kt`：普通回复接着原节点写；末尾有摘要时沿用中途压缩机制，从摘要之后开新节点。中断的工具片段只从请求副本剔除，不重放未完成调用，不删除已有文字和已完成的工具结果。
+
+## 返回聊天页时保持消息位置
+
+- `ChatPage.kt`、`ChatPosition.kt`、`ChatVM.kt`：离开页面时保留阅读节点和偏移、置顶或贴底状态。页面重建时在列表第一次测量前定位一次；仅从后台回到仍在显示的页面不重放滚动，也不再用 700 毫秒的计时器反复追到末尾。
+- `ChatScrollAnchor.kt`、`ChatList.kt`：从地图或任务树滑回时，短回复下方的留白与列表位置一同保留。只有原本贴底时才跟上离开期间增长的回复。跨页面只复用同一锚点、同一末项的测量值。点选地图中的轮次或审批通知时，先解除之前的置顶和跟随。
+- `ui/hooks/ImeAutoScroller.kt`：以重新挂载时的键盘高度为起点，不重复滚动已经显示的键盘高度。
+
 ## 全局 Dock：按页面显示，共用聊天单行尺寸与背景特效
 
 - `ui/components/ai/ChatInput.kt`、`ChatInputContainer.kt` 与 `ui/components/dock/DockAnchor.kt` 只传输入区内的占位尺寸和边距，不把页面转场的平移、缩放带入 Dock。`DockHost.kt` 按窗口底边定位，宽屏聊天靠详情栏，键盘抬升只算一次。
@@ -299,7 +310,9 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 ## 后台运行与视图增强（fork）
 
 - 通知设置新增「请求电池优化白名单」：已加入白名单时显示状态，未加入时点击拉起系统授权（没有弹窗的系统退回电池优化列表页）；对应 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限
-- 消息视图双层折叠：最后一段正文之前的块整体折叠成「展开前面的 N 步」，展开后思考/工具仍按上游方式折叠；正文前只有一条工具循环链（合并成一个 ChainOfThought 块）时同样折叠，纯思考块仍交给上游折叠；生成中与含待审批工具时不折叠
+- 消息视图双层折叠（`ChatMessage.kt`、`ChatMessageAvatar.kt`）：总开关位于助手头像与名称之间，随头像滚走。隐藏头像或连续回复省略头像时仍可操作。正文和媒体不收进前置步骤，待审批的工具保持可见。
+- `ChainOfThought.kt`、`ChatMessageReasoning.kt`：生成中不再有 100dp / 256dp 的半折叠预览。卡片与文本样式都可直接展开或收起；保留「显示思考过程」「自动收起思考」偏好，流式更新不会反复打开手动收起的分组。
+- `ChatPage.kt`、`StickyChainLayout.kt`：只让展开的思考/工具分组开关吸顶，位置跟随顶栏和限额看板、通知的实测下沿。没有看板时避开顶部渐隐带，组尾滚过时开关随组离开，不增加列表项、不改滚动位置。
 
 ## 流式生成不掉帧（fork）
 
@@ -318,7 +331,7 @@ L3Hub 自己的设置都在 `Settings` 里，随 `settings.json` 整份序列化
 
 生成中列表贴底跟随是程序滚动，不再给这段位移叠整屏滚动模糊（用户自己往回翻时照常保留）；
 弹性伸缩只保留高度动画，不再按高度差挂 RenderEffect；头像的旋转形状只在生成中的那一个头像上跑，
-其余头像不挂无限动画；思考预览改为直接贴底，避免每个 token 重启一次滚动动画。
+其余头像不挂无限动画；思考全文随消息列表滚动，不再单独滚动预览窗口。
 
 ## 性能：只出的那个包按 release 方式编译
 
@@ -1862,8 +1875,7 @@ ui/.../crop/ImageCropDialog.kt, ImageCropState.kt, ImageCropImage.kt  裁剪结�
   `stepIconTint` / `StepContentBlock` 四个扩展按样式取值。
 - **`ChatMessageReasoning.kt`**：保留本仓的滚动标题（`extractLatestThinkingTitle` 取最新短句、
   `motionBlurOnToggle` 做几何切换的模糊、断在半路的段按失败收尾、只有确实在写才计时），
-  叠加上游的 style 感知：`previewWhileLoading = style == CARD`，文本样式生成中不自动展开
-  100dp 预览；标题前缀「深度思考 · 」只在卡片样式出现。
+  标题前缀「深度思考 · 」只在卡片样式出现。两种样式均不再使用生成中的限高预览。
 - **`ChatMessageTools.kt`**：保留本仓的图标切换动画（slide + fade + scale 同参同档），
   图标与着色换成上游的 `stepIconTint(failed)` / `stepLabelColor(failed)` / `stepLabelMaxLines`；
   `expanded` 初值改成「卡片样式才跟随 `showToolCallOutput`，文本样式一律先收起」；

@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.components.message
 
-import androidx.compose.ui.draw.rotate
 import me.rerere.rikkahub.ui.theme.motionFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -53,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +65,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
@@ -73,7 +74,6 @@ import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -118,8 +118,7 @@ import me.rerere.rikkahub.ui.components.richtext.RichChartCard
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.ComponentEffectBlurRadius
-import me.rerere.rikkahub.ui.components.ui.ScrollFadeCardWindowHeight
-import me.rerere.rikkahub.ui.components.ui.ScrollFadeWindowHeight
+import me.rerere.rikkahub.ui.components.ui.rememberStepsExpanded
 import me.rerere.rikkahub.ui.components.ui.effectSurfaceAlpha
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -296,8 +295,24 @@ fun ChatMessage(
         },
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // 同组后续消息不再重复头像/模型名，否则气泡之间会被头像行顶开，接不到一起。
-        // 想让每条消息都显示头像，把 joinedToPrevious 从这个判断里去掉即可。
+        val translation = message.translation
+        var showTranslationPage by remember(message.id) { mutableStateOf(false) }
+        // 头像行和正文共用一次分组。收放状态跟随消息分支，不跟随每个流式片段重置。
+        val blocks = remember(message, loading) { message.displayBlocks(loading) }
+        val count = blocks.collapsibleCount
+        val expansion = if (count > 0) key(message.id) {
+            rememberStepsExpanded(loading && settings.showThinkingContent, settings.autoCloseThinking)
+        } else null
+        val earlierStepsVisible = blocks.pending || expansion?.value == true
+        val toggle: (@Composable () -> Unit)? = if (expansion != null && !blocks.pending &&
+            !(showTranslationPage && translation != null)
+        ) {
+            {
+                EarlierStepsToggle(collapsed = !expansion.value, count = count) {
+                    expansion.value = !expansion.value
+                }
+            }
+        } else null
         val showMessageHeader = !message.parts.isEmptyUIMessage() && !joinedToPrevious
         if (showMessageHeader) {
             val destination = avatarDestination(message.role, assistant?.id, avatarNavigationEnabled)
@@ -316,6 +331,7 @@ fun ChatMessage(
                     model = model,
                     assistant = assistant,
                     loading = loading,
+                    afterIcon = toggle,
                     modifier = Modifier.weight(1f)
                 )
                 ChatMessageUserAvatar(
@@ -326,10 +342,11 @@ fun ChatMessage(
                     modifier = Modifier.weight(1f)
                 )
             }
+        } else {
+            // 同组消息省略重复头像，但不能丢掉这一条自己的开关。
+            toggle?.invoke()
         }
         val appSettings = LocalSettings.current
-        val translation = message.translation
-        var showTranslationPage by remember(message.id) { mutableStateOf(false) }
         var translating by remember(message.id) { mutableStateOf(false) }
         // 只有本次会话里从“无译文”变成“有译文”时才自动翻到译文页；
         // 从别的页面回来时消息本身就带着译文，应该留在原文
@@ -414,8 +431,8 @@ fun ChatMessage(
                                     parts = message.parts,
                                     annotations = message.annotations,
                                     loading = loading,
-                                    reasoningStartedAt = message.createdAt.toInstant(TimeZone.currentSystemDefault()),
-                                    reasoningFinishedAt = message.finishedAt?.toInstant(TimeZone.currentSystemDefault()),
+                                    blocks = blocks,
+                                    earlierStepsVisible = earlierStepsVisible,
                                     model = model,
                                     onToolApproval = onToolApproval,
                                     onToolAnswer = onToolAnswer,
@@ -530,6 +547,42 @@ fun ChatMessage(
     )
 }
 
+private data class MessageBlocks(
+    val parts: List<UIMessagePart>,
+    val groups: List<MessagePartBlock>,
+    val collapsibleCount: Int,
+    val pending: Boolean,
+)
+
+private fun UIMessage.displayBlocks(loading: Boolean): MessageBlocks {
+    if (role == MessageRole.USER) return MessageBlocks(parts, emptyList(), 0, false)
+    val rendered = if (role == MessageRole.ASSISTANT) {
+        val zone = TimeZone.currentSystemDefault()
+        val start = createdAt.toInstant(zone)
+        parts.restoreInlineThinkingTags(
+            startedAt = start,
+            finishedAt = if (loading) null else finishedAt?.toInstant(zone) ?: start,
+        )
+    } else parts
+    // 流式 TextStart 的空文本不能切断相邻的思考链，也不能提前改变折叠边界。
+    val groups = rendered.groupMessageParts().filterNot { block ->
+        block is MessagePartBlock.ContentBlock && (block.part as? UIMessagePart.Text)?.text?.isBlank() == true
+    }.mergeAdjacentThinkingBlocks()
+    val body = groups.indexOfLast { block ->
+        block is MessagePartBlock.ContentBlock && (block.part as? UIMessagePart.Text)?.text?.isNotBlank() == true
+    }
+    val media = groups.indexOfFirst {
+        it is MessagePartBlock.ContentBlock && (it.part is UIMessagePart.Image || it.part is UIMessagePart.Video)
+    }
+    val count = if (role == MessageRole.ASSISTANT) {
+        minOf(if (body < 0) groups.size else body, if (media < 0) groups.size else media)
+    } else 0
+    val pending = groups.subList(0, count).any { block ->
+        block is MessagePartBlock.ThinkingBlock && block.steps.any { it is ThinkingStep.ToolStep && it.tool.isPending }
+    }
+    return MessageBlocks(rendered, groups, count, pending)
+}
+
 // 最后一段正文之前的步骤整体折叠时显示的开关
 @Composable
 private fun EarlierStepsToggle(
@@ -539,7 +592,6 @@ private fun EarlierStepsToggle(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onToggle)
             .padding(vertical = 6.dp, horizontal = 4.dp),
@@ -549,11 +601,11 @@ private fun EarlierStepsToggle(
         val arrowRotation = motionFloatAsState(
             targetValue = if (collapsed) 0f else 180f,
             label = "earlierStepsArrow",
-        ).value
+        )
         Icon(
             imageVector = HugeIcons.ArrowDown01,
             contentDescription = null,
-            modifier = Modifier.size(16.dp).rotate(arrowRotation),
+            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = arrowRotation.value },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -565,6 +617,8 @@ private fun EarlierStepsToggle(
                 },
                 count,
             ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -582,9 +636,8 @@ private fun MessagePartsBlock(
     parts: List<UIMessagePart>,
     annotations: List<UIMessageAnnotation>,
     loading: Boolean,
-    // 这条消息自己的开始时刻：从正文里抽出来的思考要用它当 createdAt，不能每次重组都取当前时间
-    reasoningStartedAt: Instant,
-    reasoningFinishedAt: Instant?,
+    blocks: MessageBlocks,
+    earlierStepsVisible: Boolean,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onOpenAskUserSheet: ((toolCallId: String) -> Unit)? = null,
@@ -654,65 +707,7 @@ private fun MessagePartsBlock(
         return
     }
 
-    // Render parts in original order (group thinking/tool as chain-of-thought)
-    // 先把漏进正文的 <thinking> 收回思维链，再分组：这两步都在显示层做，不动消息数据本身。
-    // 归一化会改变 part 数量与下标，后面的「最后一段正文」「是否正在流式」都要按它算。
-    // 时间戳用这条消息自己的开始时刻：每次重组都换一个会把思考窗口的状态重置掉
-    val renderParts = remember(parts, role, loading, reasoningStartedAt, reasoningFinishedAt) {
-        if (role == MessageRole.ASSISTANT) {
-            parts.restoreInlineThinkingTags(
-                startedAt = reasoningStartedAt,
-                finishedAt = if (loading) null else reasoningFinishedAt ?: reasoningStartedAt,
-            )
-        } else {
-            parts
-        }
-    }
-    // 空白文本块直接丢掉：流式的 TextStart 会先建出一条还没有字的 Text，
-    // 留着它既会白占一段行间距，也会让「正文首字到达」那一刻折叠层的结构翻一次。
-    // 丢掉之后夹在中间的那条空白可能把一段思考切成两块卡片，所以要再把相邻的思考块合回去
-    val groupedParts = remember(renderParts) {
-        renderParts.groupMessageParts()
-            .filterNot { block ->
-                block is MessagePartBlock.ContentBlock &&
-                    (block.part as? UIMessagePart.Text)?.text?.isBlank() == true
-            }
-            .mergeAdjacentThinkingBlocks()
-    }
-    // 最后一段正文之前的内容整体再折叠一层；展开后思考和工具仍按原来的方式折叠
-    val lastBodyIndex = groupedParts.indexOfLast { block ->
-        block is MessagePartBlock.ContentBlock && (block.part as? UIMessagePart.Text)?.text?.isNotBlank() == true
-    }
-    // 流式过程中也参与折叠：正在输出的正文留在外面，之前的思考和工具先收起来
-    val firstMediaIndex = groupedParts.indexOfFirst {
-        it is MessagePartBlock.ContentBlock &&
-            (it.part is UIMessagePart.Image || it.part is UIMessagePart.Video)
-    }
-    val firstVisibleIndex = listOf(lastBodyIndex, firstMediaIndex).filter { it >= 0 }.minOrNull() ?: -1
-    val blocksBeforeBody = if (role == MessageRole.ASSISTANT && groupedParts.isNotEmpty()) {
-        when {
-            firstVisibleIndex > 0 -> groupedParts.subList(0, firstVisibleIndex)
-            // 还没有正文（只有一段思考或一次工具调用）时整段内容都参与折叠
-            firstVisibleIndex < 0 -> groupedParts
-            // 第一块就是正文：前面没有可折叠的东西
-            else -> emptyList()
-        }
-    } else {
-        emptyList()
-    }
-    // 正文之前的思考/工具内容整体再折叠一层；单个纯思考链或单张工具卡也走这层折叠
-    val hiddenBlocks = blocksBeforeBody
-    // 等待审批的工具不能藏起来，否则用户看不到审批按钮
-    val hiddenPendingTool = hiddenBlocks.any { block ->
-        block is MessagePartBlock.ThinkingBlock && block.steps.any { it is ThinkingStep.ToolStep && it.tool.isPending }
-    }
-    // 折叠层的结构只由「前面有几块」决定，不跟临时状态走：待审批时改成强制展开，
-    // 而不是把这一层摘掉——结构一变就是没有动画的硬切，卡片会整块闪现再消失
-    val collapsibleCount = hiddenBlocks.size
-    // 不能按 parts 记住：流式时每个 chunk 都会重建列表，展开状态会被重置
-    var showEarlierSteps by remember { mutableStateOf(false) }
-    val earlierStepsVisible = showEarlierSteps || hiddenPendingTool
-
+    val (renderParts, groupedParts, collapsibleCount) = blocks
     val renderBlock: @Composable (MessagePartBlock) -> Unit = { block ->
         when (block) {
             is MessagePartBlock.ThinkingBlock -> {
@@ -727,7 +722,7 @@ private fun MessagePartsBlock(
                     // - 卡片样式回到原版控制条：步骤多于两步时折叠后仍看得见尾部几步的标题行；
                     //   步骤本来就不多时把可见数压到 0，折叠后只剩那条「再显示 N 步」——
                     //   否则单步卡片没有可折叠的地方，一张长思考卡会一直铺满屏幕
-                    // - 文本样式整组收成一行摘要（含单步），展开一次全部露出，生成中则落在那扇 256dp 窗口里
+                    // - 文本样式整组收成一行摘要（含单步），展开一次全部露出
                     val collapsedVisibleCount = when (chainOfThoughtStyle) {
                         ChainOfThoughtStyle.CARD -> maxOf(
                             if (block.steps.size <= COLLAPSED_VISIBLE_STEPS) 0 else COLLAPSED_VISIBLE_STEPS,
@@ -778,15 +773,6 @@ private fun MessagePartsBlock(
                         },
                         collapsedAdaptiveWidth = isReasoningOnlyBlock,
                         style = chainOfThoughtStyle,
-                        // 生成中整组先落在一扇窗口里（文本 256dp、卡片沿用原版 100dp，上下渐变遮罩）：
-                        // 文本样式点一次放开成全文、再点整组收起；卡片样式点一次直接展开成全文。
-                        // 生成结束后窗口长到全文、遮罩淡掉，再按「自动收起思考」收回一行
-                        windowWhileLoading = loading && settings.displaySetting.showThinkingContent,
-                        windowHeight = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
-                            ScrollFadeWindowHeight
-                        } else {
-                            ScrollFadeCardWindowHeight
-                        },
                         autoExpandWhileLoading = loading && settings.displaySetting.showThinkingContent,
                         collapseWhenLoadingEnds = settings.displaySetting.autoCloseThinking,
                         collapsedSummary = if (chainOfThoughtStyle == ChainOfThoughtStyle.TEXT) {
@@ -1012,28 +998,11 @@ private fun MessagePartsBlock(
         }
     }
 
-    // 折叠起来的那些块整段收放：高度和透明度一起过渡，展开时再整段落回来。
-    // 开关和收放层套进一个无间距的 Column：AnimatedVisibility 收起动画播完会把内容从组合里摘掉，
-    // 它若直接作为 spacedBy 的子项，上下那两条 4dp 间距会在同一帧一起消失，下面的正文和统计行就硬跳 4dp。
-    // 收放层自己的上间距放进内容里，跟着高度一起缩到零，收起、展开两头都不会再挪这一下。
+    // 总开关在头像行，这里只负责前置内容，正文和引用不参与折叠。
     if (collapsibleCount > 0) {
-        Column {
-            EarlierStepsToggle(
-                collapsed = !earlierStepsVisible,
-                count = collapsibleCount,
-                onToggle = { showEarlierSteps = !showEarlierSteps },
-            )
-            MotionExpandCollapse(visible = earlierStepsVisible) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = MessageBlockGap),
-                    verticalArrangement = Arrangement.spacedBy(MessageBlockGap),
-                ) {
-                    groupedParts.take(collapsibleCount).fastForEach { hidden ->
-                        renderBlock(hidden)
-                    }
-                }
+        MotionExpandCollapse(visible = earlierStepsVisible) {
+            Column(verticalArrangement = Arrangement.spacedBy(MessageBlockGap)) {
+                groupedParts.take(collapsibleCount).fastForEach { renderBlock(it) }
             }
         }
     }

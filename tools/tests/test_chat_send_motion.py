@@ -99,6 +99,21 @@ class ChatSendMotionTest(unittest.TestCase):
         self.assertIn('alpha = alphaAnim.value', item)
         self.assertNotIn('renderEffect', item)
 
+    def test_continue_targets_the_selected_reply_even_with_a_trailing_summary(self):
+        listing = (UI / 'pages/chat/ChatList.kt').read_text()
+        target = (UI.parent / 'service/ChatReplyTarget.kt').read_text()
+        service = (UI.parent / 'service/ChatService.kt').read_text()
+        self.assertIn('onContinue != null && !loading && !compressing', listing)
+        self.assertIn('conversation.continuationIndex()', listing)
+        action = listing.split('onContinue = if (', 1)[1].split('} else null', 1)[0]
+        self.assertIn('index == continueIndex', action)
+        self.assertIn('shownMessageId == currentMessageId', action)
+        self.assertNotIn('lastMessageIndex', action)
+        self.assertIn('indexOfLast { !it.currentMessage.isContextCheckpoint }', target)
+        self.assertIn('latest.canContinueMessage(continueMessageId)', service)
+        self.assertIn('conversation.forContinuation(continueMessageId)', service)
+        self.assertIn('replyTargetOf(requestConversation, regenerateNodeId)', service)
+
     def test_action_gaps_collapse_with_buttons(self):
         source = (UI / 'components/message/ChatMessageActions.kt').read_text()
         slot = source.split('private fun ActionSlot')[1].split('fun ColumnScope.')[0]

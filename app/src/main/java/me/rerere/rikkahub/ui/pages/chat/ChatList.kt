@@ -63,6 +63,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -116,7 +117,7 @@ import me.rerere.rikkahub.data.model.inputTokenLimit
 import me.rerere.rikkahub.data.model.selectBranch
 import me.rerere.rikkahub.data.model.withConversation
 import me.rerere.rikkahub.service.ChatError
-import me.rerere.rikkahub.service.canContinueMessage
+import me.rerere.rikkahub.service.continuationIndex
 import me.rerere.rikkahub.ui.components.dock.LocalDock
 import me.rerere.rikkahub.ui.components.dock.LocalFabRoute
 import me.rerere.rikkahub.ui.components.message.ChatMessage
@@ -427,6 +428,8 @@ private fun ChatListNormal(
         ChatFollowLock(loading && scrollAnchor.followReply &&
             (scrollAnchor.scrollPending || (!scrollAnchor.restoringReading && !state.canScrollForward)))
     }
+    // 首次测量前 canScrollForward 可能还是离开时的值。跟随锁初始化后才消费阅读标记。
+    if (scrollAnchor.restoringReading) SideEffect { scrollAnchor.restoringReading = false }
     if (loading) {
         FollowStreamingReply(state, scrollAnchor, follow)
     }
@@ -475,6 +478,10 @@ private fun ChatListNormal(
             .associateBy { it.id }
     }
     val lastMessageIndex = conversation.messageNodes.lastIndex
+    // 压缩摘要可能占据末项。只在空闲时为整张列表解析一次目标，不在每条气泡里扫描历史。
+    val continueIndex = if (onContinue != null && !loading && !compressing) {
+        remember(conversation) { conversation.continuationIndex() }
+    } else -1
     // 捕获这个值而不是整份会话，消息条的 lambda 才能跨 chunk 复用
     val conversationId = conversation.id
 
@@ -749,8 +756,8 @@ private fun ChatListNormal(
                                             selectedMessageId = currentMessageId,
                                         ),
                                         allowRegenerate = !conversation.isArchived,
-                                        onContinue = if (onContinue != null && !loading && !compressing &&
-                                            index == lastMessageIndex && conversation.canContinueMessage(shownMessageId)
+                                        onContinue = if (onContinue != null && index == continueIndex &&
+                                            shownMessageId == currentMessageId
                                         ) {
                                             { onContinue(shownNode.currentMessage) }
                                         } else null,

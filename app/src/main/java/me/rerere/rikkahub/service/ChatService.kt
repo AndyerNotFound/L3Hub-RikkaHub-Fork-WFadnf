@@ -1131,9 +1131,11 @@ class ChatService(
             // 清掉上一轮的建议；没法继续执行的工具调用发给模型会被拒绝，先去掉。
             // 重新生成时只清理要发给模型的节点，被重新生成的节点保持原样，旧回复留作分支
             val conversation = session.tryUpdate { latest ->
-                // 加载设置期间可能切换了分支，不能把别的回复发出去。
-                if (continueMessageId != null && !latest.canContinueMessage(continueMessageId)) {
-                    return@tryUpdate null
+                // 加载设置期间可能切换了分支。续写的中断片段只能从请求副本里去掉，
+                // 不能让常规历史清理把整条回复（甚至当前分支）从会话里删掉。
+                if (continueMessageId != null) {
+                    if (!latest.canContinueMessage(continueMessageId)) return@tryUpdate null
+                    return@tryUpdate latest.copy(chatSuggestions = emptyList())
                 }
                 val untilNode = regenerateNodeId
                     ?.let { nodeId -> latest.messageNodes.indexOfFirst { it.id == nodeId } }
@@ -1144,7 +1146,11 @@ class ChatService(
                 if (isAutoApprovalEnabled()) cleaned else cleaned.revokeAutoApprovals(regenerateNodeId)
             } ?: return TurnResult.Failed
 
-            var target = replyTargetOf(conversation, regenerateNodeId)
+            val requestConversation = if (continueMessageId != null) {
+                conversation.forContinuation(continueMessageId)?.withoutUnresumableToolCalls()
+                    ?: return TurnResult.Failed
+            } else conversation
+            var target = replyTargetOf(requestConversation, regenerateNodeId)
             val receipt = TurnInjectionReceipt(target)
             // 接着上一条助手消息写时就是它，否则等第一次输出。要在 createContext 之前换掉，
             // 它会挂起也可能失败，期间或失败后不能还指着上一轮的回复

@@ -93,9 +93,6 @@ private fun rememberReasoningDuration(reasoning: UIMessagePart.Reasoning, runnin
  *
  * 展开只有一层：内容露不露由外层思考链的展开状态决定（[LocalChainOfThoughtCollapsed]），
  * 这一行自己不再有第二层收放——卡片样式与文本样式都一样，收起就是整组收起。
- *
- * 文本样式生成中的 256dp 可滚窗口由外层 [me.rerere.rikkahub.ui.components.ui.ChainOfThought] 负责，
- * 窗口罩住的是整组步骤，不是单独这一段。
  */
 @Composable
 fun ChainOfThoughtScope.ChatMessageReasoningStep(

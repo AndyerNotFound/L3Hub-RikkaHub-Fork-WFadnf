@@ -42,7 +42,7 @@ class ChatScrollAnchorState(val followReply: Boolean = false) {
     var nodeId: Uuid? by mutableStateOf(null)
         private set
 
-    /** 每次要求置顶时加一，列表据此滚过去 */
+    /** 发送或主动跳转时递增。只有 scrollPending 才执行发送滚动。 */
     internal var scrollRequest by mutableIntStateOf(0)
         private set
 
@@ -54,6 +54,16 @@ class ChatScrollAnchorState(val followReply: Boolean = false) {
     internal var pinned = false
     internal var selfScrolling = false
     internal var restoringReading = false
+
+    // 地图、任务树会卸载 LazyColumn。留白和列表位置需要一起保留，否则首帧会被推回上一轮。
+    internal val minHeight = mutableIntStateOf(0)
+
+    internal fun onReadingJump() {
+        pinned = false
+        restoringReading = true
+        scrollPending = false
+        scrollRequest++
+    }
 
     // 从要求置顶到滚到位之间
     internal var scrollPending by mutableStateOf(false)
@@ -98,6 +108,7 @@ class ChatScrollAnchorState(val followReply: Boolean = false) {
             pinned = false
             nodeId = lastUser?.id
             anchorMessageHeight = 0
+            minHeight.intValue = 0
         }
         if (!waitingForNewUserMessage || lastUser == null) return
         if (lastUser.id != lastUserNodeIdBeforeSend) {
@@ -143,7 +154,6 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     nodes: List<MessageNode>,
     bottomKey: Any,
 ): IntState {
-    val minHeight = remember(this) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
     // 转换一次，下游的定位、测量和回弹校正全部使用 LazyColumn 坐标。
     val anchorIndex by remember(this) {

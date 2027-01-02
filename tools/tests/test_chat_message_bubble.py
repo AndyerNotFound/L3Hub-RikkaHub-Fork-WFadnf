@@ -38,6 +38,28 @@ class ChatMessageBubbleTest(unittest.TestCase):
         cls.message = (MESSAGE / "ChatMessage.kt").read_text(encoding="utf-8")
         cls.chat_list = (UI / "pages/chat/ChatList.kt").read_text(encoding="utf-8")
 
+    def test_earlier_steps_toggle_shares_avatar_row_not_the_sticky_header(self):
+        avatar = (MESSAGE / "ChatMessageAvatar.kt").read_text().split("fun ChatMessageAssistantAvatar(", 1)[1]
+        self.assertIn("afterIcon = toggle,", self.message)
+        self.assertLess(avatar.index("UIAvatar("), avatar.index("afterIcon?.invoke()"))
+        self.assertLess(avatar.index("AutoAIIcon("), avatar.index("afterIcon?.invoke()"))
+        self.assertLess(avatar.index("afterIcon?.invoke()"), avatar.index("if (display.showModelName"))
+        self.assertIn("toggle?.invoke()", self.message)
+        self.assertNotIn("EarlierStepsToggle(", self.message.split("private fun MessagePartsBlock(", 1)[1])
+        self.assertIn("blocks.pending || expansion?.value == true", self.message)
+
+    def test_only_chain_controls_follow_the_dashboard_without_a_preview_window(self):
+        page = (UI / "pages/chat/ChatPage.kt").read_text()
+        chain = (UI / "components/ui/ChainOfThought.kt").read_text()
+        self.assertNotIn("ScrollFadeWindow", self.message + chain)
+        self.assertNotIn("windowWhileLoading", self.message + chain)
+        self.assertIn("loading && settings.displaySetting.showThinkingContent", self.message)
+        self.assertIn("collapseWhenLoadingEnds = settings.displaySetting.autoCloseThinking", self.message)
+        self.assertEqual(2, chain.count("StickyChainLayout("))
+        self.assertIn(".chainStickyTop {", page)
+        self.assertIn("stickyOverlayHeight.intValue = it.height", page)
+        self.assertIn("innerPadding.calculateTopPadding().toPx()", page.split(".chainStickyTop {", 1)[1])
+
     def test_one_dp_border_is_unconditional_and_uses_the_same_shape(self):
         modifier = self.bubble.split("modifier = modifier", 1)[1].split(
             "CompositionLocalProvider(", 1

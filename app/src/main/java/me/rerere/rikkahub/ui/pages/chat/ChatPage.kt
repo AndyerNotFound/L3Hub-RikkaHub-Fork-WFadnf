@@ -43,7 +43,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -73,7 +72,6 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.core.MessageRole
@@ -128,6 +126,7 @@ import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.message.AskUserPendingSummary
 import me.rerere.rikkahub.ui.components.message.AskUserSheet
 import me.rerere.rikkahub.ui.components.message.parseAskUserQuestions
+import me.rerere.rikkahub.ui.components.ui.chainStickyTop
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.style.TextButton
@@ -219,17 +218,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
     }
 
     val chatListState = rememberLazyListState()
-    // 深链只在初次进入时定位，返回时由会话保存的阅读位置接管。
-    LaunchedEffect(vm, nodeId) {
-        snapshotFlow { vm.conversationReady && conversationMessageCount == vm.conversation.value.messageNodes.size }
-            .first { it }
-        // 首次打开的是空会话时，到这里就结束。首条消息由发送锚点独占定位。
-        if (vm.chatPosition == null && conversationMessageCount > 0) {
-            val index = conversationState.value.messageNodes.indexOfFirst { it.id == nodeId }
-            if (index >= 0) chatListState.requestScrollToItem(chatListIndex(index))
-            else chatListState.requestScrollToItem(chatListIndex(conversationMessageCount) + 4)
-        }
-    }
 
     // 页面层的只读上下文与动作收成两个对象，不再把二十多个实参各写一遍。
     var currentView by rememberSaveable(conversationId.toString()) { mutableStateOf(ChatPageView.Messages) }
@@ -288,6 +276,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
 
     ChatPageContent(
         state = pageState,
+        nodeId = nodeId,
         actions = pageActions.copy(onOpenSidebar = { navController.popBackStack() }),
     )
 }
@@ -295,6 +284,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null, as
 @Composable
 private fun ChatPageContent(
     state: ChatPageUiState,
+    nodeId: Uuid?,
     actions: ChatPageActions,
 ) {
     val scope = rememberCoroutineScope()
@@ -487,12 +477,8 @@ private fun ChatPageContent(
     val chatScrollAnchor = remember(state.vm, state.setting.displaySetting.chatScrollMode) {
         ChatScrollAnchorState(
             followReply = state.setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY,
-        ).apply {
-            val position = state.vm.chatPosition
-            restoringReading = position is ChatPosition.Reading || position is ChatPosition.Header
-        }
+        )
     }
-    RestoreChatPosition(state.vm, state.chatListState, chatScrollAnchor)
     val sendActions = ChatSendActions(state.inputState, state.vm, chatScrollAnchor)
 
     val view = state.view
@@ -503,6 +489,7 @@ private fun ChatPageContent(
     val messagesVisible by remember(previewProgress) {
         derivedStateOf { kotlin.math.abs(previewProgress.value) < 1f }
     }
+    if (messagesVisible) ChatPositionEffect(state, chatScrollAnchor, nodeId)
     LaunchedEffect(view) {
         if (view != ChatPageView.Messages) {
             quotaExpanded = false
@@ -1028,9 +1015,21 @@ private fun ChatPageContent(
                     insets.asPaddingValues().calculateBottomPadding() + PageDockClearance,
                 ),
             )
+            val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
+            val showingDashboard = quotaModal || dashboard.currentState == ChatQuotaView.Expanded
+            val showNotices = canWrite && !detailsOverlayVisible && !showingDashboard && queuedNotices.isNotEmpty()
+            // 首项留白在展开看板时保持不变，吸顶线则跟随看板和通知的实际可见高度。
+            val stickyOverlayHeight = remember { mutableIntStateOf(0) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .chainStickyTop {
+                        val overlay = if (showChrome && (hasDashboard || showNotices)) {
+                            stickyOverlayHeight.intValue.toFloat()
+                        } else 0f
+                        // 没有看板时避开消息列表的顶部渐隐带；阅读模式仍保留系统安全区。
+                        innerPadding.calculateTopPadding().toPx() + maxOf(overlay, 24.dp.toPx() * fraction)
+                    }
                     .onChatBlankTap(foldRequests)
                     .chatViewSwipe(
                         enabled = hasMessages && !reading && !selectionState.selecting && !archived && !fullscreen,
@@ -1039,9 +1038,6 @@ private fun ChatPageContent(
                         onViewChange = actions.onViewChange,
                     ),
             ) {
-                val queuedNotices = remember(messageQueue.items) { messageQueue.notices }
-                val showingDashboard = quotaModal || dashboard.currentState == ChatQuotaView.Expanded
-                val showNotices = canWrite && !detailsOverlayVisible && !showingDashboard && queuedNotices.isNotEmpty()
                 // 配额和通知浮在列表上方，只让首项避让它们，不移动消息滚动锚点。
                 var overlayHeight by remember(state.conversationId, quotaProvider?.id, showNotices) { mutableIntStateOf(0) }
                 val injectionMessages: @Composable () -> Unit = {
@@ -1142,13 +1138,10 @@ private fun ChatPageContent(
                             state.vm.clearTranslationField(message.id)
                         },
                         onJumpToMessage = { index ->
+                            // 概览传入的是包含首项的列表下标。重挂前先定位，不等滑动动画结束。
+                            chatScrollAnchor.onReadingJump()
+                            state.chatListState.requestScrollToItem(index)
                             actions.onViewChange(ChatPageView.Messages)
-                            scope.launch {
-                                // 预览页滑出、主列表重新挂载都在这一帧，等下一次测量再定位，
-                                // 现在算距离用的是预览页那份还没挂上的布局。
-                                // 概览已带上固定首项，主列表直接用同一偏移定位。
-                                state.chatListState.requestScrollToItem(index)
-                            }
                         },
                         onToolApproval = { toolCallId, approved, reason ->
                             state.vm.handleToolApproval(toolCallId, approved, reason)
@@ -1195,6 +1188,7 @@ private fun ChatPageContent(
                         }
                         Column(
                             Modifier.align(Alignment.TopCenter).padding(innerPadding).clipToBounds()
+                                .onSizeChanged { stickyOverlayHeight.intValue = it.height }
                                 .readingBar(fraction, top = true)
                                 .onSizeChanged { if (!showingDashboard) overlayHeight = it.height },
                         ) {
@@ -1250,7 +1244,10 @@ private fun ChatPageContent(
                 if (notice.conversationId == state.conversationId) {
                     actions.onViewChange(ChatPageView.Messages)
                     val index = state.conversationState.value.messageNodes.indexOfFirst { it.id == notice.nodeId }
-                    if (index >= 0) state.chatListState.requestScrollToItem(chatListIndex(index))
+                    if (index >= 0) {
+                        chatScrollAnchor.onReadingJump()
+                        state.chatListState.requestScrollToItem(chatListIndex(index))
+                    }
                 } else {
                     navigateToChatPage(state.navController, notice.conversationId, nodeId = notice.nodeId)
                 }
