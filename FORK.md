@@ -46,6 +46,13 @@ Android 用 `applicationId` 识别应用，不是 Kotlin 包名：
 - `ChatScrollAnchor.kt`、`ChatList.kt`：从地图或任务树滑回时，短回复下方的留白与列表位置一同保留。只有原本贴底时才跟上离开期间增长的回复。跨页面只复用同一锚点、同一末项的测量值。点选地图中的轮次或审批通知时，先解除之前的置顶和跟随。
 - `ui/hooks/ImeAutoScroller.kt`：以重新挂载时的键盘高度为起点，不重复滚动已经显示的键盘高度。
 
+## 统计页的图表切换与用量趋势
+
+- `data/db/dao/UsageRecordDAO.kt`、`ui/pages/stats/StatsUsageWindow.kt`、`StatsVM.kt`：所有范围均按实际时长等分成 24 段。查询从所选首日零点到末日次日零点，不含右端点。「全部」从首条记录所在日零点起，无记录时显示今天。数据库直接汇总各段的用量和费用，空段补零；不改账本和热力图。
+- `StatsChartCards.kt`、`StatsFormats.kt`：柱状图与输入、输出双线共用这 24 个时段。副标题显示每段时长，点按查看该段的本地起止时间和实际读数。曲线使用单调三次插值，穿过数据点且不超出相邻点的取值范围。
+- `ui/pages/stats/StatsChartCards.kt`：用量趋势的柱状图与折线图、按模型和按来源的条形图与饼图，按选项顺序左右滑动。只移动图表，卡片高度随内容调整；标题和读数留在原位，切换日期仍原地刷新。
+- 图表和选中底色共用 `rememberSlideSpec`，跟随应用动效档位。胶囊两项按较宽的标签等分，常规字号下选项高 28dp、外框高 32dp。用 `selectable` 代替内层可点击 `Surface`，避免默认 48dp 最小布局高度撑开外框。
+
 ## 全局 Dock：按页面显示，共用聊天单行尺寸与背景特效
 
 - `ui/components/ai/ChatInput.kt`、`ChatInputContainer.kt` 与 `ui/components/dock/DockAnchor.kt` 只传输入区内的占位尺寸和边距，不把页面转场的平移、缩放带入 Dock。`DockHost.kt` 按窗口底边定位，宽屏聊天靠详情栏，键盘抬升只算一次。

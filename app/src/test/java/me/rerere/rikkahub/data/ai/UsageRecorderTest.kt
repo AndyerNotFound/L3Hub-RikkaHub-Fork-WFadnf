@@ -18,10 +18,10 @@ import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.DayCount
-import me.rerere.rikkahub.data.db.dao.ModelBucketUsage
 import me.rerere.rikkahub.data.db.dao.ModelUsage
 import me.rerere.rikkahub.data.db.dao.ProviderUsageEvent
 import me.rerere.rikkahub.data.db.dao.SourceModelUsage
+import me.rerere.rikkahub.data.db.dao.TimeBucketUsage
 import me.rerere.rikkahub.data.db.dao.UnpricedUsageRow
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.dao.UsageTotals
@@ -165,7 +165,8 @@ private class FakeUsageRecordDAO : UsageRecordDAO {
 
     override suspend fun getTotals(since: Long, before: Long) = UsageTotals()
 
-    override suspend fun getTotalsByModelBucket(format: String, since: Long, before: Long) = emptyList<ModelBucketUsage>()
+    override suspend fun getTotalsByTimeBucket(since: Long, before: Long, bucketCount: Int) =
+        emptyList<TimeBucketUsage>()
 
     override suspend fun getTotalsByModel(since: Long, before: Long) = emptyList<ModelUsage>()
 

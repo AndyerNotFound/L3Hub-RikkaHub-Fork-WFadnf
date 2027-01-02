@@ -23,7 +23,6 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.db.dao.ConversationDAO
 import me.rerere.rikkahub.data.db.dao.MessageNodeDAO
-import me.rerere.rikkahub.data.db.dao.ModelBucketUsage
 import me.rerere.rikkahub.data.db.dao.ModelUsage
 import me.rerere.rikkahub.data.db.dao.SourceModelUsage
 import me.rerere.rikkahub.data.db.dao.UnpricedUsageRow
@@ -31,8 +30,8 @@ import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.dao.UsageTotals
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import kotlin.uuid.Uuid
 
@@ -45,7 +44,7 @@ data class AppStats(
     val launchCount: Int = 0,
 )
 
-/** 用量统计的时间范围；[days] 为空表示全部，按月分桶 */
+/** 用量统计的时间范围；[days] 为空表示全部 */
 enum class UsageRange(val days: Int?) {
     DAY(1),
     WEEK(7),
@@ -54,12 +53,12 @@ enum class UsageRange(val days: Int?) {
 }
 
 data class UsagePoint(
-    // 按天时是当天，按月时是当月 1 号
-    val date: LocalDate,
+    val start: ZonedDateTime,
+    val endExclusive: ZonedDateTime,
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,
-    // 这天入账的费用，币种与模型价目一致
+    // 这个时段入账的费用，币种与模型价目一致
     val cost: Double = 0.0,
 ) {
     val totalTokens get() = promptTokens + completionTokens
@@ -86,7 +85,6 @@ data class UsageStats(
     // 本期是否有可看的费用：有入账费用，或用到的模型配置了价目
     val hasPricing: Boolean,
     val points: List<UsagePoint>,
-    val byMonth: Boolean,
     val models: List<ModelUsageItem>,
     val sources: List<SourceUsageItem>,
     val customRange: ClosedRange<LocalDate>? = null,
@@ -201,18 +199,13 @@ class StatsVM(
                         cost = usage.cost,
                     )
                 }
-                val buckets = bucketTotals(
-                    usageRecordDAO.getTotalsByModelBucket(
-                        format = if (window.byMonth) "%Y-%m" else "%Y-%m-%d",
-                        since = since,
-                        before = before,
-                    )
+                val trendStart = window.trendStartMillis(totals.firstCreatedAt, zone)
+                val points = usageTrendPoints(
+                    since = trendStart,
+                    before = before,
+                    zone = zone,
+                    rows = usageRecordDAO.getTotalsByTimeBucket(trendStart, before, TREND_BUCKET_COUNT),
                 )
-                val points = if (window.byMonth) {
-                    monthlyPoints(buckets, window.end)
-                } else {
-                    dailyPoints(buckets, window.start!!, window.end)
-                }
                 val sources = usageRecordDAO.getTotalsBySourceModel(since, before)
                     .groupBy { it.source }
                     .map { (source, rows) ->
@@ -230,7 +223,6 @@ class StatsVM(
                         totalCost = totals.cost,
                         hasPricing = totals.cost > 0 || modelRows.any { it.modelId.pricingOf(settings) != null },
                         points = points,
-                        byMonth = window.byMonth,
                         models = models,
                         sources = sources,
                         customRange = customRange,
@@ -240,29 +232,6 @@ class StatsVM(
                 if (request == usageRequest) _usageLoading.value = false
             }
         }
-    }
-
-    // 没有用量的日子补 0，柱子才能按日期均匀排开
-    private fun dailyPoints(
-        buckets: Map<String, BucketTotals>,
-        start: LocalDate,
-        end: LocalDate,
-    ): List<UsagePoint> = generateSequence(start) { it.plusDays(1) }
-        .takeWhile { !it.isAfter(end) }
-        .map { date -> buckets[date.toString()].toPoint(date) }
-        .toList()
-
-    // 全部范围按月，从最早有用量的月份排到本月
-    private fun monthlyPoints(buckets: Map<String, BucketTotals>, end: LocalDate): List<UsagePoint> {
-        val byMonth = buckets.mapNotNull { (bucket, totals) ->
-            runCatching { YearMonth.parse(bucket) to totals }.getOrNull()
-        }.toMap()
-        val first = byMonth.keys.minOrNull() ?: return emptyList()
-        val current = YearMonth.from(end)
-        return generateSequence(first) { it.plusMonths(1) }
-            .takeWhile { !it.isAfter(current) }
-            .map { month -> byMonth[month].toPoint(month.atDay(1)) }
-            .toList()
     }
 
     /**
@@ -309,34 +278,6 @@ class StatsVM(
 
 private val ModelUsage.totalTokens get() = promptTokens + completionTokens
 private val SourceModelUsage.totalTokens get() = promptTokens + completionTokens
-
-/** 按模型分桶的原始汇总，费用直接取流水里的快照 */
-private class BucketTotals {
-    var promptTokens: Long = 0
-    var completionTokens: Long = 0
-    var cachedTokens: Long = 0
-    var cost: Double = 0.0
-}
-
-private fun bucketTotals(rows: List<ModelBucketUsage>): Map<String, BucketTotals> {
-    val totals = mutableMapOf<String, BucketTotals>()
-    rows.forEach { row ->
-        val bucket = totals.getOrPut(row.bucket) { BucketTotals() }
-        bucket.promptTokens += row.promptTokens
-        bucket.completionTokens += row.completionTokens
-        bucket.cachedTokens += row.cachedTokens
-        bucket.cost += row.cost
-    }
-    return totals
-}
-
-private fun BucketTotals?.toPoint(date: LocalDate) = UsagePoint(
-    date = date,
-    promptTokens = this?.promptTokens ?: 0,
-    completionTokens = this?.completionTokens ?: 0,
-    cachedTokens = this?.cachedTokens ?: 0,
-    cost = this?.cost ?: 0.0,
-)
 
 private fun ModelUsage.displayName(settings: Settings): String? {
     val model = modelId.toModelUuid()?.let { settings.findModelById(it) }

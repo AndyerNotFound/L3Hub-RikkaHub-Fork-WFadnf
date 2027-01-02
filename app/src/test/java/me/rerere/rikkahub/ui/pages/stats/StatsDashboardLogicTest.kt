@@ -28,6 +28,22 @@ class StatsDashboardLogicTest {
     }
 
     @Test
+    fun smoothTrendKeepsPeaksPlateausAndZeroesWithinTheMeasuredRange() {
+        val values = floatArrayOf(0f, 0f, 1f, 990f, 5f, 0f, 0f, 42f, 42f)
+        val curve = UsageCurve(values)
+        for (i in 0 until values.lastIndex) {
+            val range = minOf(values[i], values[i + 1])..maxOf(values[i], values[i + 1])
+            assertTrue(curve.outgoing(i) in range)
+            assertTrue(curve.incoming(i + 1) in range)
+        }
+        // 峰顶两侧水平，连续上升处的切线不能被抹平。
+        assertEquals(990f, curve.incoming(3), 0f)
+        assertEquals(990f, curve.outgoing(3), 0f)
+        assertTrue(curve.outgoing(2) > values[2])
+        assertEquals(values[2] - curve.incoming(2), curve.outgoing(2) - values[2], 0.0001f)
+    }
+
+    @Test
     fun exportControllerOpensImmediatelyAndOnlyPausesWhileExporting() {
         val controller = StatsExportController()
         // 统计仍在加载时也直接弹格式选择，不做静默无响应的 ready 门控

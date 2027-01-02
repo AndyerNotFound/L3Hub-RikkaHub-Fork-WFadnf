@@ -28,25 +28,20 @@ interface UsageRecordDAO {
         "SELECT COALESCE(SUM(prompt_tokens), 0) AS promptTokens, " +
             "COALESCE(SUM(completion_tokens), 0) AS completionTokens, " +
             "COALESCE(SUM(cached_tokens), 0) AS cachedTokens, " +
-            "COALESCE(SUM(cost), 0) AS cost " +
+            "COALESCE(SUM(cost), 0) AS cost, MIN(created_at) AS firstCreatedAt " +
             "FROM usage_record WHERE created_at >= :since AND created_at < :before"
     )
     suspend fun getTotals(since: Long = 0, before: Long = Long.MAX_VALUE): UsageTotals
 
-    /** 按本地时间分桶、再按模型拆开汇总；[format] 是 strftime 格式，比如按天用 `%Y-%m-%d`、按月用 `%Y-%m` */
+    /** 按实际经过的时间等分 [since, before)，先乘后除，避免舍入产生额外的尾段。 */
     @Query(
-        "SELECT strftime(:format, created_at / 1000, 'unixepoch', 'localtime') AS bucket, " +
-            "model_id AS modelId, MAX(model_name) AS modelName, " +
+        "SELECT (created_at - :since) * :bucketCount / (:before - :since) AS bucket, " +
             "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
             "SUM(cached_tokens) AS cachedTokens, COALESCE(SUM(cost), 0) AS cost " +
             "FROM usage_record WHERE created_at >= :since AND created_at < :before " +
-            "GROUP BY bucket, COALESCE(model_id, model_name) ORDER BY bucket"
+            "GROUP BY bucket ORDER BY bucket"
     )
-    suspend fun getTotalsByModelBucket(
-        format: String,
-        since: Long,
-        before: Long = Long.MAX_VALUE,
-    ): List<ModelBucketUsage>
+    suspend fun getTotalsByTimeBucket(since: Long, before: Long, bucketCount: Int): List<TimeBucketUsage>
 
     /** 每天（本地日期 `yyyy-MM-dd`）某类请求的次数 */
     @Query(
@@ -117,6 +112,7 @@ data class UsageTotals(
     val completionTokens: Long = 0,
     val cachedTokens: Long = 0,
     val cost: Double = 0.0,
+    val firstCreatedAt: Long? = null,
 )
 
 data class DayCount(
@@ -124,10 +120,8 @@ data class DayCount(
     val count: Int,
 )
 
-data class ModelBucketUsage(
-    val bucket: String,
-    val modelId: String?,
-    val modelName: String?,
+data class TimeBucketUsage(
+    val bucket: Int,
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,

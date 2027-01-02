@@ -566,7 +566,8 @@ private class EmptyUsageDao(
 
     override suspend fun getTotals(since: Long, before: Long) = UsageTotals()
 
-    override suspend fun getTotalsByModelBucket(format: String, since: Long, before: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelBucketUsage>()
+    override suspend fun getTotalsByTimeBucket(since: Long, before: Long, bucketCount: Int) =
+        emptyList<me.rerere.rikkahub.data.db.dao.TimeBucketUsage>()
 
     override suspend fun getTotalsByModel(since: Long, before: Long) = emptyList<me.rerere.rikkahub.data.db.dao.ModelUsage>()
 

@@ -1,5 +1,7 @@
 """Source guards for the OpenAGW-inspired stats dashboard, export FAB and profile layout."""
 from pathlib import Path
+import re
+import sqlite3
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -39,6 +41,48 @@ class StatsPageTest(unittest.TestCase):
         dao = read(ROOT / "app/src/main/java/me/rerere/rikkahub/data/db/dao/UsageRecordDAO.kt")
         self.assertGreaterEqual(dao.count("created_at < :before"), 5)
 
+    def test_trend_sql_groups_real_usage_into_24_half_open_intervals(self):
+        dao = read(APP.parent / "data/db/dao/UsageRecordDAO.kt")
+
+        def query(name):
+            block = dao.split(f"suspend fun {name}(", 1)[0].rsplit("@Query(", 1)[1]
+            return "".join(re.findall(r'"([^"\n]+)"', block))
+
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE usage_record(created_at INTEGER, prompt_tokens INTEGER, "
+                   "completion_tokens INTEGER, cached_tokens INTEGER, cost REAL)")
+        since = 1_800_000_000_000
+        for span in (24 * 3600000, 7 * 86400000, 30 * 86400000, 23 * 3600000, 25 * 3600000, 123456789):
+            with self.subTest(span=span):
+                db.execute("DELETE FROM usage_record")
+                args = dict(since=since, before=since + span, bucketCount=24)
+                self.assertEqual([], db.execute(query("getTotalsByTimeBucket"), args).fetchall())
+                self.assertIsNone(db.execute(query("getTotals"), args).fetchone()[-1])
+                # 每个分界线两侧各放一条，窗口外再放两条；有效记录必须不重不漏。
+                for i in range(25):
+                    boundary = since + (span * i + 23) // 24
+                    db.execute("INSERT INTO usage_record VALUES (?, 1, 2, 1, NULL)", (boundary - 1,))
+                    db.execute("INSERT INTO usage_record VALUES (?, ?, 5, 3, 0.25)", (boundary, 10 + i))
+                rows = db.execute(query("getTotalsByTimeBucket"), args).fetchall()
+                self.assertEqual([(i, i + 11, 7, 4, 0.25) for i in range(24)], rows)
+                totals = db.execute(query("getTotals"), args).fetchone()
+                self.assertEqual(since, totals[-1])
+                self.assertEqual(totals[:-1], tuple(sum(col) for col in list(zip(*rows))[1:]))
+
+    def test_both_charts_use_the_same_time_intervals_and_smooth_lines(self):
+        window = read(STATS / "StatsUsageWindow.kt")
+        self.assertIn("TREND_BUCKET_COUNT = 24", window)
+        self.assertIn("List(TREND_BUCKET_COUNT)", window)
+        vm = read(STATS / "StatsVM.kt")
+        self.assertIn("getTotalsByTimeBucket(trendStart, before, TREND_BUCKET_COUNT)", vm)
+        charts = read(STATS / "StatsChartCards.kt")
+        self.assertEqual(charts.count("rememberTrendLabels(points, textMeasurer, labelStyle)"), 2)
+        self.assertIn("selected?.intervalLabel()", charts)
+        self.assertIn("path.cubicTo(", charts)
+        self.assertIn("drawSeries(input, colorScheme.primary)", charts)
+        self.assertIn("drawSeries(output, colorScheme.tertiary)", charts)
+
     def test_cards_stay_in_place_with_counter_and_progress_refresh(self):
         page = read(STATS / "StatsPage.kt")
         metric_cards = read(STATS / "StatsMetricCards.kt")
@@ -53,6 +97,44 @@ class StatsPageTest(unittest.TestCase):
         self.assertIn("animateFloatAsState(", chart_cards)
         self.assertIn("setCustomRange", page)
         self.assertIn("animateColorAsState", read(STATS / "StatsHeatmapCard.kt"))
+
+    def test_chart_mode_slides_only_the_plot(self):
+        charts = read(STATS / "StatsChartCards.kt")
+        slide = charts.split("StatsChartSlide(", 1)[1].split("internal fun UsageTrendCard(", 1)[0]
+        self.assertIn("targetState = mode", slide)
+        self.assertIn("SlideDirection.Start", slide)
+        self.assertIn("SlideDirection.End", slide)
+        self.assertIn("slideIntoContainer(direction, slideSpec)", slide)
+        self.assertIn("slideOutOfContainer(direction, slideSpec)", slide)
+        self.assertIn("SizeTransform(clip = true)", slide)
+        self.assertIn("rememberSlideSpec<IntOffset>()", slide)
+        self.assertIn("rememberSlideSpec<IntSize>()", slide)
+
+        # 读数和空态不随图表出入；新旧图表分别读取自己的模式。
+        trend = charts.split("internal fun UsageTrendCard(", 1)[1].split("private fun UsageReadout(", 1)[0]
+        breakdown = charts.split("internal fun UsageBreakdownCard(", 1)[1].split("private fun UsagePieContent(", 1)[0]
+        for card, fixed, mode in (
+            (trend, "UsageReadout(", "StatsChartMode.BAR"),
+            (breakdown, "if (rows.isEmpty())", "BreakdownChartMode.BARS"),
+        ):
+            before, content = card.split("StatsChartSlide(mode) { current ->", 1)
+            self.assertIn(fixed, before)
+            self.assertIn(f"current == {mode}", content)
+
+    def test_chart_switch_is_compact_and_slides_one_indicator(self):
+        charts = read(STATS / "StatsChartCards.kt")
+        switch = charts.split("StatsModeSwitch(", 1)[1].split("StatsChartSlide(", 1)[0]
+        # 选项不能再嵌可点击 Surface，否则默认的 48dp 最小高度会撑开外框。
+        self.assertEqual(switch.count("Surface("), 1)
+        self.assertIn(".selectable(", switch)
+        self.assertIn("role = Role.Tab", switch)
+        self.assertIn(".width(IntrinsicSize.Max)", switch)
+        self.assertIn(".weight(1f)", switch)
+        self.assertIn("minHeight = 28.dp", switch)
+        self.assertIn(".padding(2.dp)", switch)
+        self.assertIn("animationSpec = rememberSlideSpec()", switch)
+        self.assertIn(".drawBehind", switch)
+        self.assertIn("LayoutDirection.Rtl", switch)
 
     def test_conversation_dashboard_scrolls_inside_the_quota_card(self):
         # 顶栏使用限额卡片的统一滚动区；消息详情抽屉单独由 ChatList 持有。
@@ -109,7 +191,11 @@ class StatsPageTest(unittest.TestCase):
         self.assertIn("StatsModeSwitch(", chart_cards)
         self.assertIn("UsageLineChart(", chart_cards)
         self.assertIn("UsagePieContent(", chart_cards)
-        self.assertIn("BreakdownChartMode.BARS, BreakdownChartMode.PIE", chart_cards)
+        # 选项顺序和滑动方向都以枚举声明顺序为准。
+        self.assertIn("enum class StatsChartMode { BAR, LINE }", chart_cards)
+        self.assertIn("options = StatsChartMode.entries", chart_cards)
+        self.assertIn("enum class BreakdownChartMode { BARS, PIE }", chart_cards)
+        self.assertIn("options = BreakdownChartMode.entries", chart_cards)
 
     def test_profile_uses_compact_card_shell_without_duplicate_heatmap(self):
         profile = read(HOME / "ProfilePage.kt")

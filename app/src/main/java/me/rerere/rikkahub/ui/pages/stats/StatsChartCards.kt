@@ -1,9 +1,13 @@
 package me.rerere.rikkahub.ui.pages.stats
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -12,46 +16,62 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import java.time.Duration
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.motionColorAsState
+import me.rerere.rikkahub.ui.theme.rememberSlideSpec
 import me.rerere.rikkahub.utils.formatCost
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 private enum class StatsChartMode { BAR, LINE }
 
@@ -65,38 +85,82 @@ private fun <T> StatsModeSwitch(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val gap = 2.dp
+    val position by animateFloatAsState(
+        targetValue = options.indexOf(selected).toFloat(),
+        animationSpec = rememberSlideSpec(),
+        label = "statsModeIndicator",
+    )
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Row(modifier = Modifier.padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        // 按较宽的标签等分，不让可点击 Surface 的 48dp 最小布局高度撑开胶囊。
+        Row(
+            modifier = Modifier
+                .padding(2.dp)
+                .width(IntrinsicSize.Max)
+                .selectableGroup()
+                .drawBehind {
+                    val gapPx = gap.roundToPx()
+                    val step = (size.width + gapPx) / options.size
+                    val index = if (layoutDirection == LayoutDirection.Rtl) options.lastIndex - position else position
+                    drawRoundRect(
+                        color = colors.secondaryContainer,
+                        topLeft = Offset(step * index, 0f),
+                        size = Size(step - gapPx, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                },
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             options.forEach { option ->
                 val active = option == selected
-                Surface(
-                    onClick = { onSelect(option) },
-                    shape = CircleShape,
-                    color = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                val textColor by motionColorAsState(
+                    targetValue = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    label = "statsModeLabel",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .sizeIn(minWidth = 48.dp, minHeight = 28.dp)
+                        .clip(CircleShape)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(option) })
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier.height(28.dp).padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label(option),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (active) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                        )
-                    }
+                    Text(
+                        text = label(option),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
+    }
+}
+
+/** 只按图表模式切换，日期和用量变化仍由当前图表原地刷新。 */
+@Composable
+private fun <T : Enum<T>> StatsChartSlide(mode: T, content: @Composable (T) -> Unit) {
+    val slideSpec = rememberSlideSpec<IntOffset>()
+    val sizeSpec = rememberSlideSpec<IntSize>()
+    AnimatedContent(
+        targetState = mode,
+        modifier = Modifier.fillMaxWidth(),
+        transitionSpec = {
+            val direction = if (targetState > initialState) SlideDirection.Start else SlideDirection.End
+            (slideIntoContainer(direction, slideSpec) togetherWith slideOutOfContainer(direction, slideSpec))
+                .using(SizeTransform(clip = true) { _, _ -> sizeSpec })
+        },
+        label = "statsChartSlide",
+    ) { current ->
+        content(current)
     }
 }
 
@@ -105,23 +169,26 @@ internal fun UsageTrendCard(usage: UsageStats) {
     var mode by rememberSaveable { mutableStateOf(StatsChartMode.BAR) }
     var selectedIndex by rememberSaveable(
         usage.range,
-        usage.points.firstOrNull()?.date,
-        usage.points.lastOrNull()?.date,
+        usage.points.first().start,
+        usage.points.last().endExclusive,
     ) { mutableStateOf<Int?>(null) }
     val selected = selectedIndex?.let { usage.points.getOrNull(it) }
-    val dateFormatter = remember(usage.byMonth) {
-        if (usage.byMonth) DateTimeFormatter.ofPattern("yyyy-MM")
-        else DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val first = usage.points.first()
+    val duration = Duration.between(first.start, first.endExclusive)
+    val hours = duration.toHours().toInt()
+    val interval = if (duration == Duration.ofHours(hours.toLong())) {
+        pluralStringResource(R.plurals.provider_guard_duration_hours, hours, hours)
+    } else {
+        // 夏令时切换日均分后不是整小时，不能把 57 分 30 秒显示成 0 小时。
+        "%02d:%02d:%02d".format(hours, duration.toMinutes() % 60, duration.seconds % 60)
     }
 
     StatsSectionCard(
         title = stringResource(R.string.stats_page_trend_title),
-        subtitle = stringResource(
-            if (usage.byMonth) R.string.stats_page_usage_monthly else R.string.stats_page_usage_daily,
-        ),
+        subtitle = "${usage.points.size} × $interval",
         trailing = {
             StatsModeSwitch(
-                options = listOf(StatsChartMode.BAR, StatsChartMode.LINE),
+                options = StatsChartMode.entries,
                 selected = mode,
                 label = { option ->
                     stringResource(
@@ -136,27 +203,27 @@ internal fun UsageTrendCard(usage: UsageStats) {
         },
     ) {
         UsageReadout(
-            label = selected?.date?.format(dateFormatter)
+            label = selected?.intervalLabel()
                 ?: stringResource(R.string.stats_page_usage_period_total),
             promptTokens = selected?.promptTokens ?: usage.totals.promptTokens,
             cachedTokens = selected?.cachedTokens ?: usage.totals.cachedTokens,
             completionTokens = selected?.completionTokens ?: usage.totals.completionTokens,
             cost = selected?.cost ?: usage.totalCost,
         )
-        if (mode == StatsChartMode.BAR) {
-            UsageColumnChart(
-                points = usage.points,
-                byMonth = usage.byMonth,
-                selectedIndex = selectedIndex,
-                onSelect = { index -> selectedIndex = index.takeIf { it != selectedIndex } },
-            )
-        } else {
-            UsageLineChart(
-                points = usage.points,
-                byMonth = usage.byMonth,
-                selectedIndex = selectedIndex,
-                onSelect = { index -> selectedIndex = index.takeIf { it != selectedIndex } },
-            )
+        StatsChartSlide(mode) { current ->
+            if (current == StatsChartMode.BAR) {
+                UsageColumnChart(
+                    points = usage.points,
+                    selectedIndex = selectedIndex,
+                    onSelect = { index -> selectedIndex = index.takeIf { it != selectedIndex } },
+                )
+            } else {
+                UsageLineChart(
+                    points = usage.points,
+                    selectedIndex = selectedIndex,
+                    onSelect = { index -> selectedIndex = index.takeIf { it != selectedIndex } },
+                )
+            }
         }
     }
 }
@@ -212,9 +279,47 @@ private fun UsageReadout(
 }
 
 @Composable
+private fun rememberTrendLabels(points: List<UsagePoint>, measurer: TextMeasurer, style: TextStyle) =
+    remember(points, measurer, style) {
+        trendAxisLabels(points).map { (index, text) -> index to measurer.measure(text, style) }
+    }
+
+private fun DrawScope.drawTrendLabels(labels: List<Pair<Int, TextLayoutResult>>, plotLeft: Float, slot: Float) {
+    // 跨天标签更宽，窄屏优先保留首尾，避免中间标签覆盖它们。
+    val available = size.width - plotLeft
+    val gap = 6.dp.toPx()
+    val lastWidth = labels.lastOrNull()?.second?.size?.width ?: return
+    var nextLeft = plotLeft
+    labels.forEachIndexed { i, (index, label) ->
+        val width = label.size.width
+        if (width > available) return@forEachIndexed
+        val center = plotLeft + slot * (index + 0.5f)
+        val x = (center - width / 2f).coerceIn(plotLeft, size.width - width)
+        if (x < nextLeft || (i in 1 until labels.lastIndex && x + width + gap > size.width - lastWidth)) {
+            return@forEachIndexed
+        }
+        drawText(label, topLeft = Offset(x, size.height - label.size.height))
+        nextLeft = x + width + gap
+    }
+}
+
+@Composable
+private fun Modifier.trendSelection(count: Int, axisWidth: Float, onSelect: (Int) -> Unit): Modifier {
+    // 切换日期后点数不变，已启动的手势协程也必须使用新范围的选中状态。
+    val select by rememberUpdatedState(onSelect)
+    return pointerInput(count, axisWidth) {
+        detectTapGestures { offset ->
+            val left = axisWidth + 8.dp.toPx()
+            if (count == 0 || size.width <= left || offset.x < left) return@detectTapGestures
+            val slot = (size.width - left) / count
+            select(((offset.x - left) / slot).toInt().coerceIn(0, count - 1))
+        }
+    }
+}
+
+@Composable
 private fun UsageColumnChart(
     points: List<UsagePoint>,
-    byMonth: Boolean,
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
 ) {
@@ -222,15 +327,13 @@ private fun UsageColumnChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
     val textMeasurer = rememberTextMeasurer()
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
-    val axisMax = remember(points) { niceCeil(points.maxOfOrNull { it.totalTokens } ?: 0L) }
+    val axisMax = remember(points) {
+        niceCeil(points.maxOfOrNull { it.totalTokens } ?: 0L).coerceAtLeast(2L)
+    }
     val yLabels = remember(axisMax, labelStyle, binaryUnits) {
         listOf(axisMax, axisMax / 2, 0L).map { textMeasurer.measure(formatAxis(it, binaryUnits), labelStyle) }
     }
-    val xFormatter = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "yyyy-MM" else "M/d") }
-    val xLabels = remember(points, labelStyle) {
-        val indexes = if (points.size >= 3) listOf(0, points.lastIndex / 2, points.lastIndex) else points.indices.toList()
-        indexes.map { it to textMeasurer.measure(points[it].date.format(xFormatter), labelStyle) }
-    }
+    val xLabels = rememberTrendLabels(points, textMeasurer, labelStyle)
     val axisWidth = (yLabels.maxOfOrNull { it.size.width } ?: 0).toFloat()
     val chartProgress = remember { Animatable(0f) }
     LaunchedEffect(points, axisMax) {
@@ -242,14 +345,7 @@ private fun UsageColumnChart(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
-            .pointerInput(points.size, axisWidth) {
-                detectTapGestures { offset ->
-                    val plotLeft = axisWidth + 8.dp.toPx()
-                    if (points.isEmpty() || offset.x < plotLeft) return@detectTapGestures
-                    val slot = (size.width - plotLeft) / points.size
-                    onSelect(((offset.x - plotLeft) / slot).toInt().coerceIn(points.indices))
-                }
-            },
+            .trendSelection(points.size, axisWidth, onSelect),
     ) {
         val plotLeft = axisWidth + 8.dp.toPx()
         val xLabelHeight = (xLabels.maxOfOrNull { it.second.size.height } ?: 0) + 6.dp.toPx()
@@ -269,7 +365,7 @@ private fun UsageColumnChart(
             drawText(label, topLeft = Offset(axisWidth - label.size.width, y - label.size.height / 2f))
         }
 
-        if (points.isEmpty() || axisMax <= 0) return@Canvas
+        if (points.isEmpty() || plotWidth <= 0f) return@Canvas
         val slot = plotWidth / points.size
         val gap = minOf(2.dp.toPx(), slot * 0.3f)
         val barWidth = minOf(24.dp.toPx(), slot - gap).coerceAtLeast(1f)
@@ -303,19 +399,33 @@ private fun UsageColumnChart(
             drawPath(path, color)
         }
 
-        xLabels.forEach { (index, label) ->
-            val center = plotLeft + slot * (index + 0.5f)
-            val x = (center - label.size.width / 2f).coerceIn(plotLeft, size.width - label.size.width)
-            drawText(label, topLeft = Offset(x, size.height - label.size.height))
+        drawTrendLabels(xLabels, plotLeft, slot)
+    }
+}
+
+/** 等距节点的单调三次插值。拐点和平台切线置零，其余取相邻斜率的调和平均，避免画出虚假的峰谷。 */
+internal class UsageCurve(val values: FloatArray) {
+    private val slopes = FloatArray(values.size) { index ->
+        when {
+            values.size < 2 -> 0f
+            index == 0 -> values[1] - values[0]
+            index == values.lastIndex -> values[index] - values[index - 1]
+            else -> {
+                val left = values[index] - values[index - 1]
+                val right = values[index + 1] - values[index]
+                if (left * right <= 0f) 0f else 2f * left * right / (left + right)
+            }
         }
     }
+
+    fun outgoing(index: Int) = values[index] + slopes[index] / 3f
+    fun incoming(index: Int) = values[index] - slopes[index] / 3f
 }
 
 /** OpenAGW 双线趋势：输入 primary、输出 tertiary，点按位置同样驱动上方读数行。 */
 @Composable
 private fun UsageLineChart(
     points: List<UsagePoint>,
-    byMonth: Boolean,
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
 ) {
@@ -324,17 +434,15 @@ private fun UsageLineChart(
     val textMeasurer = rememberTextMeasurer()
     val binaryUnits = LocalSettings.current.displaySetting.binaryUnits
     val axisMax = remember(points) {
-        niceCeil(points.maxOfOrNull { maxOf(it.promptTokens, it.completionTokens) } ?: 0L)
+        niceCeil(points.maxOfOrNull { maxOf(it.promptTokens, it.completionTokens) } ?: 0L).coerceAtLeast(2L)
     }
     val yLabels = remember(axisMax, labelStyle, binaryUnits) {
         listOf(axisMax, axisMax / 2, 0L).map { textMeasurer.measure(formatAxis(it, binaryUnits), labelStyle) }
     }
-    val xFormatter = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "yyyy-MM" else "M/d") }
-    val xLabels = remember(points, labelStyle) {
-        val indexes = if (points.size >= 3) listOf(0, points.lastIndex / 2, points.lastIndex) else points.indices.toList()
-        indexes.map { it to textMeasurer.measure(points[it].date.format(xFormatter), labelStyle) }
-    }
+    val xLabels = rememberTrendLabels(points, textMeasurer, labelStyle)
     val axisWidth = (yLabels.maxOfOrNull { it.size.width } ?: 0).toFloat()
+    val input = remember(points) { UsageCurve(FloatArray(points.size) { points[it].promptTokens.toFloat() }) }
+    val output = remember(points) { UsageCurve(FloatArray(points.size) { points[it].completionTokens.toFloat() }) }
     val lineProgress = remember { Animatable(0f) }
     LaunchedEffect(points, axisMax) {
         lineProgress.snapTo(0f)
@@ -360,14 +468,7 @@ private fun UsageLineChart(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
-                .pointerInput(points.size, axisWidth) {
-                    detectTapGestures { offset ->
-                        val plotLeft = axisWidth + 8.dp.toPx()
-                        if (points.isEmpty() || offset.x < plotLeft) return@detectTapGestures
-                        val slot = (size.width - plotLeft) / points.size
-                        onSelect(((offset.x - plotLeft) / slot).toInt().coerceIn(points.indices))
-                    }
-                },
+                .trendSelection(points.size, axisWidth, onSelect),
         ) {
             val plotLeft = axisWidth + 8.dp.toPx()
             val xLabelHeight = (xLabels.maxOfOrNull { it.second.size.height } ?: 0) + 6.dp.toPx()
@@ -386,11 +487,12 @@ private fun UsageLineChart(
                 )
                 drawText(label, topLeft = Offset(axisWidth - label.size.width, y - label.size.height / 2f))
             }
-            if (points.isEmpty() || axisMax <= 0) return@Canvas
+            if (points.isEmpty() || plotWidth <= 0f) return@Canvas
 
             val slot = plotWidth / points.size
             fun xAt(index: Int) = plotLeft + slot * index + slot / 2f
-            fun yAt(value: Long) = plotBottom - plotHeight * (value.toFloat() / axisMax) * lineProgress.value
+            val scale = plotHeight * lineProgress.value / axisMax
+            fun yAt(value: Float) = plotBottom - value * scale
 
             selectedIndex?.let { selected ->
                 if (selected in points.indices) {
@@ -403,32 +505,32 @@ private fun UsageLineChart(
                 }
             }
 
-            listOf(
-                points.map { it.promptTokens } to colorScheme.primary,
-                points.map { it.completionTokens } to colorScheme.tertiary,
-            ).forEach { (values, color) ->
+            fun drawSeries(curve: UsageCurve, color: Color) {
                 val path = Path()
-                values.forEachIndexed { index, value ->
-                    val x = xAt(index)
-                    val y = yAt(value)
-                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                val handle = slot / 3f
+                path.moveTo(xAt(0), yAt(curve.values[0]))
+                for (i in 1 until curve.values.size) {
+                    path.cubicTo(
+                        xAt(i - 1) + handle, yAt(curve.outgoing(i - 1)),
+                        xAt(i) - handle, yAt(curve.incoming(i)),
+                        xAt(i), yAt(curve.values[i]),
+                    )
                 }
                 drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
-                values.forEachIndexed { index, value ->
+                curve.values.forEachIndexed { index, value ->
                     val selected = selectedIndex == null || selectedIndex == index
                     drawCircle(
                         color = color.copy(alpha = if (selected) 1f else 0.4f),
-                        radius = (if (selectedIndex == index) 3.5.dp else 2.4.dp).toPx(),
+                        radius = (if (selectedIndex == index) 3.5.dp else 1.8.dp).toPx(),
                         center = Offset(xAt(index), yAt(value)),
                     )
                 }
             }
 
-            xLabels.forEach { (index, label) ->
-                val center = plotLeft + slot * (index + 0.5f)
-                val x = (center - label.size.width / 2f).coerceIn(plotLeft, size.width - label.size.width)
-                drawText(label, topLeft = Offset(x, size.height - label.size.height))
-            }
+            drawSeries(input, colorScheme.primary)
+            drawSeries(output, colorScheme.tertiary)
+
+            drawTrendLabels(xLabels, plotLeft, slot)
         }
     }
 }
@@ -477,7 +579,7 @@ internal fun UsageBreakdownCard(title: String, items: List<RankingItem>) {
         subtitle = stringResource(R.string.stats_page_token_distribution),
         trailing = {
             StatsModeSwitch(
-                options = listOf(BreakdownChartMode.BARS, BreakdownChartMode.PIE),
+                options = BreakdownChartMode.entries,
                 selected = mode,
                 label = { option ->
                     stringResource(
@@ -497,22 +599,26 @@ internal fun UsageBreakdownCard(title: String, items: List<RankingItem>) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else if (mode == BreakdownChartMode.BARS) {
-            val total = rows.sumOf { it.tokens }
-            val max = rows.maxOf { it.tokens }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                rows.forEach { item ->
-                    RankingRow(
-                        label = item.label,
-                        tokens = item.tokens,
-                        cost = item.cost,
-                        fraction = item.tokens.toFloat() / max,
-                        total = total,
-                    )
+        } else {
+            StatsChartSlide(mode) { current ->
+                if (current == BreakdownChartMode.BARS) {
+                    val total = rows.sumOf { it.tokens }
+                    val max = rows.maxOf { it.tokens }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rows.forEach { item ->
+                            RankingRow(
+                                label = item.label,
+                                tokens = item.tokens,
+                                cost = item.cost,
+                                fraction = item.tokens.toFloat() / max,
+                                total = total,
+                            )
+                        }
+                    }
+                } else {
+                    UsagePieContent(rows = rows.map { it.label to it.tokens })
                 }
             }
-        } else {
-            UsagePieContent(rows = rows.map { it.label to it.tokens })
         }
     }
 }
