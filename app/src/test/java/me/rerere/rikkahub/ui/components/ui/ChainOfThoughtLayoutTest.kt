@@ -107,12 +107,16 @@ class ChainOfThoughtLayoutTest {
         checkTop(120)
         scrollIntoGroup(100)
         checkTop(48)
+        scrollIntoGroup(160) // 看板高度不变，只移动列表，开关仍应吸顶。
+        checkTop(48)
         compose.runOnIdle { dashboard.value = 72.dp }
         checkTop(72)
         control.performTouchInput { click() }
         compose.runOnIdle { org.junit.Assert.assertEquals(1, clicks) }
         scrollIntoGroup(560)
         checkTop(40) // 组尾只剩 80dp，高 40dp 的按钮不能挡住下一组。
+        compose.runOnIdle { list.requestScrollToItem(0) }
+        checkTop(120)
     }
 
     @Test

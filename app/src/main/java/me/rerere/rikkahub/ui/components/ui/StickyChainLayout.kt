@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.HorizontalRuler
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.roundToInt
@@ -51,6 +52,8 @@ internal fun StickyChainLayout(
         layout(width, height) {
             // 不修改组高和正文位置。导出和预览没有吸顶线，默认偏移为零。
             val shift = if (enabled) {
+                // 只读标尺时，列表滚动但标尺没动，Compose 可能跳过放置。读取本组位置来跟踪祖先位移。
+                coordinates?.positionInParent()
                 ChainStickyTop.current(0f).roundToInt().coerceIn(0, (height - control.height).coerceAtLeast(0))
             } else 0
             pinned = shift > 0
